@@ -1,16 +1,10 @@
-import type { Schemas } from "@/api/client";
-import { useApply, useEditProposal } from "@/api/planning-queries";
-import { Icon } from "@/components/icons";
+import { useEditProposal } from "@/api/planning-queries";
 import { TaskLink } from "@/components/links";
 import { EditCard } from "@/components/plan/edit-card";
 import { CreateCard } from "@/components/plan/proposal-cards";
 import { Empty } from "@/components/states";
-import { Button } from "@/components/ui/button";
+import { Callout } from "@/components/ui/callout";
 import {
-  applyCounts,
-  applyLabel,
-  asApplied,
-  asProposal,
   proposalRows,
   removeEdit,
   removeTask,
@@ -20,41 +14,31 @@ import {
   type Proposal,
 } from "@/lib/proposal";
 
-// The planning view's Tasks tab (docs/spec/11-ui-and-notifications.md, Planning view): the proposed tree as an
-// indented list of cards, under Apply, which counts what it will do. Apply has fact write the proposal through the
-// task source; it can be used several times. The proposal changes only while the step waits for the person.
+// The planning view's Tasks tab (docs/spec/11-ui-and-notifications.md, Planning view): the proposed tasks as cards
+// (DESIGN.md, Components: `ProposalCard`), indented under their parent, each new or edited, with its planned/ready
+// toggle, chips, and its body with Edit, Ask the planner about this and Remove. Every change stores the whole proposal
+// through the `edit` action; the planner hears of it on its next turn. Once committed, the cards link the tasks created.
 
-type Session = Schemas["SessionStatus"];
-
-/** A finished run's Tasks tab with no proposal at hand: the tasks its Applies created and edited. */
-function AppliedTasks({ project, applied }: { project: string; applied: Applied }) {
-  const created = Object.values(applied.created);
+/** A committed session's Tasks tab with no proposal at hand: the tasks its commit created and edited. */
+function CommittedTasks({ project, written }: { project: string; written: Applied }) {
+  const groups = [
+    { label: "Created", keys: Object.values(written.created) },
+    { label: "Edited", keys: written.edited },
+  ].filter((group) => group.keys.length > 0);
   return (
     <div className="flex flex-col gap-3 text-sm">
-      {created.length > 0 && (
-        <section aria-label="Created" className="flex flex-col gap-1">
-          <p className="font-medium">Created</p>
+      {groups.map((group) => (
+        <section key={group.label} aria-label={group.label} className="flex flex-col gap-1">
+          <p className="text-xs font-medium text-muted-foreground">{group.label}</p>
           <ul className="flex flex-col gap-1">
-            {created.map((key) => (
+            {group.keys.map((key) => (
               <li key={key}>
                 <TaskLink project={project} taskKey={key} />
               </li>
             ))}
           </ul>
         </section>
-      )}
-      {applied.edited.length > 0 && (
-        <section aria-label="Edited" className="flex flex-col gap-1">
-          <p className="font-medium">Edited</p>
-          <ul className="flex flex-col gap-1">
-            {applied.edited.map((key) => (
-              <li key={key}>
-                <TaskLink project={project} taskKey={key} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      ))}
     </div>
   );
 }
@@ -62,27 +46,26 @@ function AppliedTasks({ project, applied }: { project: string; applied: Applied 
 export function ProposalTasks({
   project,
   runId,
-  session,
-  finished,
-  result,
+  sessionKey,
+  proposal,
+  written,
+  editable,
   onAsk,
 }: {
   project: string;
   runId: string;
-  /** The session as last read: once the run finished, the last read of this visit, if any. */
-  session: Session | undefined;
-  finished: boolean;
-  /** The run's `tasks` output: what its Applies wrote. */
-  result: unknown;
+  /** The session's own task: a supersede closes it. */
+  sessionKey: string;
+  proposal: Proposal | undefined;
+  /** The run's `tasks` output: what its commit wrote. */
+  written: Applied | undefined;
+  /** The session waits for the person: only then can the proposal change. */
+  editable: boolean;
   onAsk: (about: string) => void;
 }) {
   const edit = useEditProposal(runId);
-  const apply = useApply(runId);
-  const proposal = asProposal(session?.output);
-  const applied = asApplied(session?.applied) ?? asApplied(result);
-  const editable = !finished && session?.state === "waiting";
   if (!proposal || proposal.create.length + proposal.edit.length === 0) {
-    if (finished && applied) return <AppliedTasks project={project} applied={applied} />;
+    if (written) return <CommittedTasks project={project} written={written} />;
     return (
       <Empty title="No proposal yet" sketch="seedling">
         The planner proposes the tasks once the open questions that shape the work are answered.
@@ -92,32 +75,17 @@ export function ProposalTasks({
   const save = (next: Proposal) => {
     edit.mutate(next);
   };
-  const counts = applyCounts(proposal, applied);
-  const error = edit.error ?? apply.error;
   return (
     <div className="flex flex-col gap-3">
-      {!finished && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
-            Your edits reach the planner with your next message.
-          </p>
-          <Button
-            writes
-            disabled={!editable || !session.can_apply || edit.isPending}
-            pending={apply.isPending || session?.state === "applying"}
-            onClick={() => {
-              apply.mutate();
-            }}
-          >
-            <Icon name="ready" />
-            {applyLabel(counts)}
-          </Button>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error.message}
+      {editable && (
+        <p className="text-xs text-muted-foreground">
+          Your edits reach the planner with your next message.
         </p>
+      )}
+      {edit.error && (
+        <Callout tone="error" role="alert">
+          Could not store the edit: {edit.error.message}
+        </Callout>
       )}
       <ul aria-label="Proposed tasks" className="flex flex-col gap-2">
         {proposalRows(proposal).map((row) =>
@@ -126,7 +94,7 @@ export function ProposalTasks({
               key={row.task.ref}
               project={project}
               task={row.task}
-              createdKey={applied?.created[row.task.ref]}
+              createdKey={written?.created[row.task.ref]}
               depth={row.depth}
               editable={editable}
               pending={edit.isPending}
@@ -157,6 +125,12 @@ export function ProposalTasks({
           ),
         )}
       </ul>
+      {proposal.subject === "supersede" && (
+        <p className="text-xs text-muted-foreground">
+          The commit closes <TaskLink project={project} taskKey={sessionKey} /> as not planned, with
+          a comment linking the tasks created.
+        </p>
+      )}
     </div>
   );
 }

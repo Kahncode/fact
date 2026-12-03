@@ -34,7 +34,7 @@ function BodyDiff({ before, after }: { before: string; after: string }) {
   );
 }
 
-/** Only what the person changed: a field left as it was stays out of the edit, so Apply leaves it alone. */
+/** Only what the person changed: a field left as it was stays out of the edit, so the commit leaves it alone. */
 function changedText(text: CardText, before: CardText): Partial<TaskEdit> {
   const change: Partial<TaskEdit> = {};
   if (text.title !== before.title) change.title = text.title;

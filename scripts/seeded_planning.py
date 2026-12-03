@@ -1,11 +1,14 @@
 """
-The seeded API's planning runs, for the Playwright scenario that opens New task, sends a message and applies.
+The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Abandon).
 
 There is no worker: a planning start (`workflows.plan: plan` in the demo project) is recorded running at its `plan`
 step, with the planner's opening reply in the task's conversation, and its interactive step is kept here, in memory, as
-the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue); an edit
-replaces the proposal; Apply says what it created (made-up issue numbers, nothing is written to the fake GitHub);
-Finish ends the run `succeeded`. The status query answers the step's `SessionStatus`.
+the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
+plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
+(`outputs.changes`); an edit replaces the proposal; Pause leaves the session open; Commit plan says what it created
+(made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends the run
+`succeeded`. Abandon (`cancel`) ends it `stopped`; Continue starts a new run that takes the stored proposal. The status
+query answers the step's `SessionStatus`.
 """
 
 import asyncio
@@ -50,7 +53,12 @@ PROPOSAL: dict[str, Any] = {
     ],
     "edit": [],
 }
-FIRST_ISSUE = 100  # the made-up issues an Apply "creates"
+SPEC = "spec/export.md"
+SPEC_DIFF = (
+    f"diff --git a/{SPEC} b/{SPEC}\nnew file mode 100644\n--- /dev/null\n+++ b/{SPEC}\n"
+    "@@ -0,0 +1,3 @@\n+# Export\n+\n+Items export as CSV, archived ones left out.\n"
+)
+FIRST_ISSUE = 100  # the made-up issues a commit "creates"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
 
 
@@ -60,7 +68,7 @@ class _Session:
     turns: int = 1
     reply: str = OPENING
     output: dict[str, Any] | None = None
-    applied: dict[str, Any] | None = None
+    plan_complete: bool = False
     messages: int = 0
     issues: dict[str, str] = field(default_factory=dict)
 
@@ -72,8 +80,8 @@ class _Session:
             reply=self.reply,
             output=self.output,
             session_id="seeded-session",
-            can_apply=self.output is not None,
-            applied=self.applied,
+            plan_complete=self.plan_complete,
+            can_commit=self.plan_complete and self.output is not None,
         )
 
 
@@ -91,7 +99,7 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
     """For a planning start, record its run at its `plan` step with the opening reply, once the run is stored."""
     if workflow != WORKFLOW:
         return
-    session = _Session(run_id=start.run_id)
+    session = _Session(run_id=start.run_id, output=start.proposal)  # a continued session takes its stored proposal
     SESSIONS[workflow_id] = session
     task = asyncio.get_running_loop().create_task(_started(client, session))
     STARTING.add(task)
@@ -140,22 +148,54 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     if action.action == SessionActionType.SEND:
         await _say(api, session, "person", action.author or "you", action.text)
         session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
+        session.plan_complete = True
+        await _store_proposal(api, session)
+        await _checkpoint(api, session)
         await _say(api, session, "agent", "Plan", REPLY)
     elif action.action == SessionActionType.EDIT:
         session.output = action.output
-    elif action.action == SessionActionType.APPLY:
-        await _apply(api, session)
-    else:
-        SESSIONS.pop(workflow_id)
-        _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+        await _store_proposal(api, session)
+    elif action.action == SessionActionType.COMMIT:
+        await _commit(api, workflow_id, session)
+    elif action.action != SessionActionType.PAUSE:  # a pause leaves the session open: the next message resumes it
+        raise HTTPException(
+            HTTPStatus.CONFLICT, "a planning session ends with Commit plan: it takes no Apply or Finish"
+        )
 
 
-async def _apply(api: httpx.AsyncClient, session: _Session) -> None:
-    if session.output is None:
-        raise HTTPException(HTTPStatus.CONFLICT, "there is no output to apply yet")
+async def cancel(api: httpx.AsyncClient, workflow_id: str) -> None:
+    """Abandon: the run ends `stopped`, its conversation and stored proposal kept (its session task closes dropped)."""
+    session = SESSIONS.pop(workflow_id, None)
+    if session is not None:
+        _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "stopped"}))
+
+
+async def _store_proposal(api: httpx.AsyncClient, session: _Session) -> None:
+    """Store the proposal as the run's `proposal` output, as the step does after every turn and edit."""
+    body = {"output_type": "proposal", "data": session.output or {}}
+    _ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/proposal", json=body))
+
+
+async def _checkpoint(api: httpx.AsyncClient, session: _Session) -> None:
+    """Record a planning checkpoint whose work branch changes one spec file, for the Spec tab."""
+    now = datetime.now(UTC).isoformat()
+    step = {"stage_id": "checkpoint", "executor": "shell", "started_at": now, "attempt": session.turns}
+    step_id = _ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
+    changes = [{"repo": "example/demo", "path": SPEC, "status": "A", "diff": SPEC_DIFF}]
+    update = {"status": "finished", "outcome": "passed", "outputs": {"pushed": {}, "changes": changes}}
+    _ok(await api.patch(f"/api/v1/steps/{step_id}", json=update))
+
+
+async def _commit(api: httpx.AsyncClient, workflow_id: str, session: _Session) -> None:
+    if session.output is None or not session.plan_complete:
+        raise HTTPException(HTTPStatus.CONFLICT, "the planner has not said its plan is complete")
     for task in session.output.get("create", []):
         number = FIRST_ISSUE + len(session.issues)
         session.issues.setdefault(task["ref"], f"gh:example/demo#{number}")
     created = {task["ref"]: session.issues[task["ref"]] for task in session.output.get("create", [])}
-    session.applied = {"created": created, "edited": [edit["key"] for edit in session.output.get("edit", [])]}
+    edited = [edit["key"] for edit in session.output.get("edit", [])]
     await _say(api, session, "fact", "fact", "Created " + ", ".join(created.values()))
+    tasks = {"output_type": "tasks", "data": {"created": created, "edited": edited}}
+    _ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/tasks", json=tasks))
+    SESSIONS.pop(workflow_id)
+    _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))

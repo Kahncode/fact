@@ -218,13 +218,12 @@ for (const theme of THEMES) {
   test(`a field on a card is an inset well in the ${theme} theme`, async ({ page }) => {
     await withSystemTheme(page, theme);
     await page.goto("/projects/demo/tasks");
-    await page.getByRole("button", { name: "New task" }).click();
-    const form = page.getByRole("form", { name: "New task" });
-    const field = form.getByRole("textbox", { name: "First message" });
+    await page.getByRole("button", { name: /^demo/ }).click();
+    const field = page.getByRole("textbox", { name: "Find a project" });
     await expect(field).toBeVisible();
-    // the form floats on the card colour; its field is the sunken paper, not the card with a 1 px border
-    const surface = await form.evaluate((element) => {
-      let at: Element | null = element;
+    // the switcher floats on the card colour; its field is the sunken paper, not the card with a 1 px border
+    const surface = await field.evaluate((element) => {
+      let at: Element | null = element.parentElement;
       while (at && getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)")
         at = at.parentElement;
       return at ? getComputedStyle(at).backgroundColor : "";

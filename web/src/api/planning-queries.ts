@@ -5,8 +5,8 @@ import { refusal, useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 
 // The planning view's reads and actions (docs/spec/08-planning.md, The planner): the interactive step's state and the
-// task's conversation, New task and Plan, and the person's actions in the step (Send, edit the proposal, Apply,
-// Finish). Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
+// task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
+// proposal, Commit plan, Pause, Abandon). Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
 // runs, which sends no hint until it records its reply, they also poll.
 
 const BUSY_MS = 1_500; // a turn or an Apply runs: its reply lands any moment
@@ -104,7 +104,7 @@ export function useSendMessage(runId: string) {
   });
 }
 
-/** Replace the proposal with the person's edit: Apply writes it, and the planner hears of it next turn. */
+/** Replace the proposal with the person's edit: it is stored, the commit writes it, the planner hears of it next turn. */
 export function useEditProposal(runId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -120,12 +120,17 @@ export function useEditProposal(runId: string) {
   });
 }
 
-/** Apply: fact writes the proposal through the task source. */
-export function useApply(runId: string) {
-  const refetch = useRefetchRuns();
+/** A session action that takes no body (`POST /runs/{id}/session/<action>`). */
+type SessionPath =
+  | "/api/v1/runs/{run_id}/session/commit"
+  | "/api/v1/runs/{run_id}/session/pause"
+  | "/api/v1/runs/{run_id}/session/abandon";
+
+function useSessionAction(runId: string, path: SessionPath) {
+  const refetch = useRefetchTasks(); // the session task's state follows the run
   return useMutation({
     mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/apply", {
+      const { data, error, response } = await api.POST(path, {
         params: { path: { run_id: runId } },
       });
       if (!response.ok || !data) throw refusal(error, response);
@@ -135,17 +140,17 @@ export function useApply(runId: string) {
   });
 }
 
-/** Finish: the interactive step ends and the run goes on to its end. */
-export function useFinish(runId: string) {
-  const refetch = useRefetchTasks();
-  return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/finish", {
-        params: { path: { run_id: runId } },
-      });
-      if (!response.ok || !data) throw refusal(error, response);
-      return data;
-    },
-    onSuccess: refetch,
-  });
+/** Commit plan: the spec lands, the tasks are written, the session ends; a failure shows as `commit_error`. */
+export function useCommitPlan(runId: string) {
+  return useSessionAction(runId, "/api/v1/runs/{run_id}/session/commit");
+}
+
+/** Pause: the session releases its workspace at once and stays open; the next message resumes it. */
+export function usePause(runId: string) {
+  return useSessionAction(runId, "/api/v1/runs/{run_id}/session/pause");
+}
+
+/** Abandon: the run stops with the reason `abandoned`, writing nothing; its conversation and proposal stay. */
+export function useAbandon(runId: string) {
+  return useSessionAction(runId, "/api/v1/runs/{run_id}/session/abandon");
 }

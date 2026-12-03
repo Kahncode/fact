@@ -2421,6 +2421,25 @@
         "title": "PinnedOut",
         "type": "object"
       },
+      "PlannedBy": {
+        "description": "The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.",
+        "properties": {
+          "run": {
+            "title": "Run",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run",
+          "task_key"
+        ],
+        "title": "PlannedBy",
+        "type": "object"
+      },
       "PlannedRequest": {
         "properties": {
           "detail": {
@@ -6837,6 +6856,16 @@
               }
             ],
             "title": "Parent"
+          },
+          "planned_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "position": {
             "anyOf": [

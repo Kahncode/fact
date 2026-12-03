@@ -11,11 +11,14 @@ import { cn } from "@/lib/utils";
 export function StatusChip({
   status,
   size = "default",
+  pulse = false,
   className,
   children,
 }: {
   status: Status;
   size?: "default" | "sm";
+  /** It is going on now (the planner thinking): its dot pulses. */
+  pulse?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -27,7 +30,7 @@ export function StatusChip({
         className,
       )}
     >
-      <StatusDot status={status} size={size === "sm" ? 8 : 12} />
+      <StatusDot status={status} size={size === "sm" ? 8 : 12} pulse={pulse} />
       {children}
     </span>
   );
