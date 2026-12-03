@@ -197,8 +197,8 @@ async def output_stream(
 def _stream_output(
     request: Request, step: Step, name: OutputName, start: int, scrubber: Scrubber | None
 ) -> EventSourceResponse:
-    ref = step.log_ref if name == OutputName.LOG else step.transcript_ref
-    key = ref or step_key(step.run_id, step.stage_id, step.attempt, FILE_NAMES[name])
+    # Always the attempt's own key, never the stored ref: a row written before refs were checked could point anywhere.
+    key = step_key(step.run_id, step.stage_id, step.attempt, FILE_NAMES[name])
     reader = _OutputReader(request.app.state, step.id, key, scrubber)
     return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
 

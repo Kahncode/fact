@@ -25,7 +25,7 @@ from fact.api.run_totals import close_running_steps, lock_run, recompute_totals
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.task_needs import run_needs
-from fact.core.artifacts import ArtifactStore
+from fact.core.artifacts import ArtifactStore, InvalidArtifactKeyError, run_prefix, validate_key
 from fact.core.enums import RunStatus, StepStatus
 from fact.core.models import Project, Run, Step
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
@@ -228,6 +228,20 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
     return StepOut.model_validate(existing)
 
 
+def _require_own_refs(run_id: str, body: StepUpdate) -> None:
+    """Refuse (422) a `log_ref` or `transcript_ref` outside `runs/<the step's run>/`: a run reads no other run's file."""
+    prefix = run_prefix(run_id) + "/"
+    for field, ref in (("log_ref", body.log_ref), ("transcript_ref", body.transcript_ref)):
+        if ref is None:
+            continue
+        try:
+            validate_key(ref)
+        except InvalidArtifactKeyError as exc:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field}: {exc}") from exc
+        if not ref.startswith(prefix):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field} must be under {prefix}")
+
+
 def _initial_status(body: StepCreate) -> StepStatus:
     return StepStatus.RUNNING if body.started_at else StepStatus.QUEUED
 
@@ -241,6 +255,7 @@ async def _existing_step(session: AsyncSession, run_id: str, body: StepCreate) -
 async def update_step(step_id: str, body: StepUpdate, session: Session, request: Request) -> StepOut:
     step = await _step_or_404(session, step_id)
     await require_run_pool(request, session, await _run_or_404(session, step.run_id))
+    _require_own_refs(step.run_id, body)
     run = await _locked_run_or_404(session, step.run_id)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status

@@ -7,7 +7,7 @@ from typing import Any
 from fact.api.events import ChangeEvent, ChangeType, Forwarder, session_class
 from fact.core.db import session_factory
 from fact.core.enums import RunStatus
-from fact.core.models import Run
+from fact.core.models import Run, Step
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sse_stream import SseStream, open_stream
@@ -184,6 +184,24 @@ async def test_output_replays_from_offset_follows_uploads_and_ends_with_the_step
         await _finish(client, step["id"])
         assert (await stream.next()).event == "end"
         assert await stream.ended()
+
+
+async def test_output_reads_only_its_own_attempt_even_if_the_row_points_elsewhere(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    secret, _ = await _run_and_step(client, workflow_id="wf-secret")
+    await client.put(f"/api/v1/artifacts/runs/{secret['id']}/handoff.md", content=b"secret")
+    run, step = await _run_and_step(client)
+    await client.put(f"/api/v1/artifacts/runs/{run['id']}/implement/1/output.log", content=b"own")
+    async with session_factory(app.state.engine)() as session:  # a row written before refs were checked
+        row = await session.get(Step, step["id"])
+        assert row is not None
+        row.log_ref = f"runs/{secret['id']}/handoff.md"
+        await session.commit()
+
+    path = f"/api/v1/runs/{run['id']}/stages/implement/attempts/1/output/log/stream"
+    async with open_stream(app, path) as stream:
+        assert json.loads((await stream.next()).data) == {"offset": 3, "text": "own"}
 
 
 async def test_output_of_an_unknown_step_is_404(app: FastAPI) -> None:
