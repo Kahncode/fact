@@ -25,7 +25,7 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import docker_cache, docker_cli
-from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
+from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError, lfs_hooks
 from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.local import commit_identity, github_url
 from fact.worker.runners.repo_cache import clone
@@ -177,7 +177,7 @@ class DockerRunner:
         argv = ["clone", "--no-checkout", *depth, url, str(clone)]
         await self._git(run_id, argv, WORKSPACE, await self._token_env(run_id, full_names))
         skip = ["--skip-smudge"] if spec.shallow else []  # a light clone leaves LFS files as pointers
-        await self._git(run_id, ["lfs", "install", "--local", *skip], clone, {})
+        await self._git(run_id, [*lfs_hooks(clone), "lfs", "install", "--local", *skip], clone, {})
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         try:
             await self._git(run_id, ["rev-parse", "--verify", "--quiet", remote_branch], clone, {})

@@ -34,7 +34,7 @@ from pathlib import Path, PurePath
 from typing import Protocol
 
 from fact.core.types import RepoCheckout
-from fact.worker.runners.base import RunnerError
+from fact.worker.runners.base import RunnerError, lfs_hooks
 from fact.worker.runners.workspace_files import cache_lock, make_writable_and_retry
 
 
@@ -151,7 +151,7 @@ async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str], *
     for key, value in [*settings, *(_PARTIAL if blobless else ())]:  # blobless: each blob read comes from GitHub
         await git(["config", key, value], path)
     try:
-        await git(["lfs", "install", "--local", "--skip-smudge"], path)  # LFS files stay pointers
+        await git([*lfs_hooks(path), "lfs", "install", "--local", "--skip-smudge"], path)  # LFS files stay pointers
     except RunnerError as exc:
         msg = f"git LFS is missing where the workspace is prepared: install it from https://git-lfs.com ({exc})"
         raise RunnerError(msg) from exc

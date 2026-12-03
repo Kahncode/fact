@@ -2,7 +2,7 @@
 
 from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Protocol
 
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
@@ -55,6 +55,16 @@ def clone_overrides(hooks_path: str) -> tuple[tuple[str, str], ...]:
         ("remote.origin.receivepack", "git-receive-pack"),
         ("remote.origin.uploadpack", "git-upload-pack"),
     )
+
+
+def lfs_hooks(clone: PurePath) -> list[str]:
+    """
+    Return the `-c` that `git lfs install --local` runs with: `core.hooksPath` the clone's own `.git/hooks`.
+
+    Given after `FactGit.config`, it wins over the `clone_overrides` location holding no hook (`/dev/null` on the
+    `docker` pool, where git-lfs cannot make its hooks folder), so the agent's git keeps LFS's hooks as before.
+    """
+    return ["-c", f"core.hooksPath={clone / '.git' / 'hooks'}"]
 
 
 @dataclass(frozen=True)
