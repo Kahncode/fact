@@ -120,7 +120,7 @@ function output(output_type: string, data: Record<string, unknown>): Schemas["Ou
 
 /**
  * Serve the session task and its planning run (`run`), waiting for the person with `session`; record each action the
- * page posts (`commit`, `pause`, `abandon`, `messages` with its text) and each edit of the proposal.
+ * page posts (`commit`, `pause`, `discard` of the draft, `messages` with its text) and each edit of the proposal.
  */
 function serve(session: Schemas["SessionStatus"] = SESSION, run: Schemas["RunDetail"] = RUN) {
   const calls: string[] = [];
@@ -142,12 +142,16 @@ function serve(session: Schemas["SessionStatus"] = SESSION, run: Schemas["RunDet
       sent.push((await request.json()).text);
       return response(200).json(OK);
     }),
-    ...(["commit", "pause", "abandon"] as const).map((action) =>
+    ...(["commit", "pause"] as const).map((action) =>
       http.post(`/api/v1/runs/{run_id}/session/${action}`, ({ response }) => {
         calls.push(action);
         return response(200).json(OK);
       }),
     ),
+    http.post("/api/v1/projects/{project}/tasks/{key}/draft/discard", ({ response }) => {
+      calls.push("discard");
+      return response(200).json({ run_id: run.id, cancelled: true, deleted_branches: [] });
+    }),
   );
   return { calls, edits, sent };
 }
@@ -331,22 +335,23 @@ test("a new message turns Commit plan off again", async () => {
   expect(screen.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
 });
 
-test("Abandon asks first; Pause pauses and goes back to the Tasks tab", async () => {
+test("Discard asks first, naming what it deletes; Pause pauses and goes back to the Tasks tab", async () => {
   const { calls } = serve();
   renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Abandon" }));
-  const confirm = screen.getByRole("dialog", { name: "Abandon this session?" });
+  fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+  const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
+  expect(confirm).toHaveTextContent("work branch");
   expect(calls).toEqual([]);
-  fireEvent.click(within(confirm).getByRole("button", { name: "Abandon session" }));
+  fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
   await vi.waitFor(() => {
-    expect(calls).toEqual(["abandon"]);
+    expect(calls).toEqual(["discard"]);
   });
 
   fireEvent.click(screen.getByRole("button", { name: "Spec 1" }));
   fireEvent.click(screen.getByRole("button", { name: "Pause" }));
   await vi.waitFor(() => {
-    expect(calls).toEqual(["abandon", "pause"]);
+    expect(calls).toEqual(["discard", "pause"]);
   });
   expect(await screen.findByRole("button", { name: "Tasks 2" })).toHaveAttribute(
     "aria-pressed",
@@ -354,14 +359,15 @@ test("Abandon asks first; Pause pauses and goes back to the Tasks tab", async ()
   );
 });
 
-test("an abandoned session opens with its stored proposal and Continue in the composer's place", async () => {
-  const abandoned = {
+test("a stopped session's draft opens with its proposal, Resume planning and Discard draft", async () => {
+  const stopped = {
     ...RUN,
     status: "finished",
     outcome: "stopped",
+    started_at: "2026-11-29T08:00:01Z",
     outputs: [output("proposal", PROPOSAL)],
   };
-  serve(SESSION, abandoned);
+  const { calls } = serve(SESSION, stopped);
   const plans: string[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
@@ -371,15 +377,39 @@ test("an abandoned session opens with its stored proposal and Continue in the co
   );
   renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
 
-  expect(await screen.findByText("Abandoned")).toBeInTheDocument();
+  expect(await screen.findByText("Draft saved", { selector: "span" })).toBeInTheDocument();
   expect(
     await screen.findByRole("listitem", { name: "feat(api): the CSV route" }),
   ).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Discard this draft?" })).getByRole("button", {
+      name: "Cancel",
+    }),
+  );
+  expect(calls).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Resume planning" }));
   await vi.waitFor(() => {
     expect(plans).toEqual([KEY]);
   });
+});
+
+test("a discarded session offers only Plan", async () => {
+  const discarded = {
+    ...RUN,
+    status: "finished",
+    outcome: "stopped",
+    started_at: "2026-11-29T08:00:01Z",
+    outputs: [{ ...output("proposal", PROPOSAL), state: "discarded" }],
+  };
+  serve(SESSION, discarded);
+  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+
+  expect(await screen.findByText("Discarded", { selector: "span" })).toBeInTheDocument(); // the header's state
+  expect(await screen.findByRole("button", { name: "Plan" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Resume planning" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
 });
 
 test("a committed session links the tasks it created, and Continue opens the new session", async () => {
@@ -413,6 +443,10 @@ test("a committed session links the tasks it created, and Continue opens the new
   expect(
     within(card("feat(api): the CSV route")).getByRole("button", { name: "Ready" }),
   ).toBeDisabled();
+  expect(screen.getByRole("link", { name: "New task" })).toHaveAttribute(
+    "href",
+    "/projects/acme/plan",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe("/projects/acme/tasks/fact%3Aacme%2Fplan-2/plan");
@@ -427,7 +461,7 @@ test("a public view shows the planning's actions, each off with why", async () =
   const route = card("feat(api): the CSV route");
   fireEvent.click(within(route).getByRole("button", { name: "Details" }));
   for (const button of [
-    screen.getByRole("button", { name: "Abandon" }),
+    screen.getByRole("button", { name: "Discard" }),
     screen.getByRole("button", { name: "Pause" }),
     screen.getByRole("button", { name: "Send" }),
     screen.getByRole("button", { name: /Commit plan/ }),
@@ -452,7 +486,7 @@ test("a new session's page creates nothing until its first Send, which opens the
   const { router } = renderWithRouter(<NewPlanPage project="acme" />);
 
   expect(await screen.findByRole("button", { name: /Commit plan/ })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Abandon" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Export items as CSV" },
   });

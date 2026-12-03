@@ -9,6 +9,7 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
+import { DraftCard } from "@/components/needs-you/draft";
 import { FiledCard } from "@/components/needs-you/filed";
 import { HeldCard } from "@/components/needs-you/held";
 import { NeedNotificationType, questionOf, type Need } from "@/components/needs-you/need";
@@ -177,6 +178,12 @@ function NeedCard(props: NeedsYouProps) {
         showTask={need.task_key !== taskHere}
         showRun={need.run_id !== here}
       />
+    ) : null;
+  }
+  if (need.notification_type === "draft_saved") {
+    const taskKey = need.task_key ?? run?.task_key;
+    return taskKey ? (
+      <DraftCard project={project} taskKey={taskKey} showTask={taskKey !== taskHere} />
     ) : null;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (

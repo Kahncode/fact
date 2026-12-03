@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { StatusChip } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
 import { formatUsd } from "@/lib/format";
+import { isDiscarded } from "@/lib/planning-draft";
 import type { Status } from "@/lib/status";
 
 // The planning view's header (docs/spec/11-ui-and-notifications.md, Planning view): the title and key, the session's
@@ -23,7 +24,8 @@ function sessionState(run: Run | undefined, session: Session | undefined): Sessi
   if (!run) return { status: "queued", words: "Not started" };
   if (run.status === "finished") {
     if (run.outcome === "succeeded") return { status: "passed", words: "Committed" };
-    if (run.outcome === "stopped") return { status: "queued", words: "Abandoned" };
+    if (isDiscarded(run)) return { status: "queued", words: "Discarded" };
+    if (run.outcome === "stopped") return { status: "queued", words: "Draft saved" };
     return { status: "failed", words: `Ended (${run.outcome ?? "finished"})` };
   }
   if (!session) return { status: "running", words: "Starting", pulse: true };
@@ -33,6 +35,8 @@ function sessionState(run: Run | undefined, session: Session | undefined): Sessi
   if (session.state === "committing")
     return { status: "running", words: "Committing the plan", pulse: true };
   if (session.state === "applying") return { status: "running", words: "Applying", pulse: true };
+  if (session.state === "stopping")
+    return { status: "running", words: "Saving the draft", pulse: true };
   return { status: "waiting", words: "Waiting for you" };
 }
 

@@ -189,6 +189,16 @@ def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | Non
     return httpx.Response(status, json=body)
 
 
+def _repo_answer(path: str, repo: str, files: dict[str, str | None]) -> httpx.Response:
+    """Answer a route under one repository: its installation, its open PRs (none), its `.fact/project.yaml`."""
+    if path == f"/repos/{repo}/installation":
+        return httpx.Response(200, json=INSTALLATION)
+    if path == f"/repos/{repo}/pulls":  # a planning draft's Discard: no work branch has an open PR
+        return httpx.Response(200, json=[])
+    text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
+    return _not_found() if text is None else httpx.Response(200, text=text)
+
+
 def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
     issues = _issues()
 
@@ -204,10 +214,7 @@ def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
         repo = next((name for name in files if path.startswith(f"/repos/{name}/")), None)
         if repo is None:
             return _not_found()
-        if path == f"/repos/{repo}/installation":
-            return httpx.Response(200, json=INSTALLATION)
-        text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
-        return _not_found() if text is None else httpx.Response(200, text=text)
+        return _repo_answer(path, repo, files)
 
     return httpx.MockTransport(handle)
 

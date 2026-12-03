@@ -102,7 +102,7 @@ export function HeldCard({
     return (
       <NeedsYouCard reason="Do what the task says, then choose Done." body={field} error={error}>
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
-          <Icon name="passed" />
+          <Icon name="done" />
           Done
         </Button>
         {planButton}

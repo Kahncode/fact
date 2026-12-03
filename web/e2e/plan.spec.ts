@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
-// it created, Abandon stops the run and Continue starts it again. It adds session tasks and runs, so it runs after
+// it created, Pause ends the run keeping its draft, Resume planning starts it again and Discard deletes the draft. It
+// adds session tasks and runs, so it runs after
 // every other scenario (`playwright.config.ts`).
 
 /** New task's empty page; the first Send creates the session task and opens its page. */
@@ -54,19 +55,22 @@ test("a message gets a proposal, and Commit plan lands it and files its tasks", 
   await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
 });
 
-test("Abandon asks first and ends the session; Continue opens it again", async ({ page }) => {
+test("Pause keeps the draft and Resume planning opens it again; Discard asks first and deletes it", async ({
+  page,
+}) => {
   await startSession(page, "Import items from CSV");
 
-  await page.getByRole("button", { name: "Abandon" }).click();
-  await page
-    .getByRole("dialog", { name: "Abandon this session?" })
-    .getByRole("button", { name: "Abandon session" })
-    .click();
-
-  await expect(page.getByRole("status").getByText("Abandoned")).toBeVisible();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Continue" }).click();
-
+  await page.getByRole("button", { name: "Resume planning" }).click();
   await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Discard", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Discard this draft?" })
+    .getByRole("button", { name: "Discard draft" })
+    .click();
+  await expect(page.getByRole("status").getByText("Discarded")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plan", exact: true })).toBeEnabled();
 });

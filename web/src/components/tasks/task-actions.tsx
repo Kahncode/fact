@@ -3,11 +3,13 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "@/api/client";
 import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { DiscardButton } from "@/components/plan/session-actions";
 import { usePlan } from "@/components/tasks/use-plan";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
+import { hasDraft } from "@/lib/planning-draft";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -47,7 +49,10 @@ function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
   return { runNow, ready, markReady, error };
 }
 
-/** Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. */
+/**
+ * Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. While
+ * the task holds a draft it reads Resume planning, with Discard draft (confirmed) beside it.
+ */
 function PlanButton({
   project,
   task,
@@ -58,19 +63,21 @@ function PlanButton({
   primary: boolean;
 }) {
   const { plan, start } = usePlan(project);
+  const draft = hasDraft(task);
   return (
     <>
       <Button
         writes
-        variant={primary ? "default" : "secondary"}
+        variant={primary || draft ? "default" : "secondary"}
         pending={plan.isPending}
         onClick={() => {
           start(task.key);
         }}
       >
         <Icon name="ai" />
-        Plan
+        {draft ? "Resume planning" : "Plan"}
       </Button>
+      {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
       {plan.error && (
         <p role="alert" className="basis-full text-sm text-status-failed">
           {plan.error.message}

@@ -1,14 +1,14 @@
 """
-The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Abandon).
+The seeded API's planning runs, for the Playwright scenario of the planning page (New task, Commit plan, Discard).
 
 There is no worker: a planning start (`workflows.plan: plan` in the demo project) is recorded running at its `plan`
 step, with the planner's opening reply in the task's conversation, and its interactive step is kept here, in memory, as
 the `plan` workflow would keep it. A message gets a reply carrying a proposal (a parent and one sub-issue) that says the
 plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
-(`outputs.changes`); an edit replaces the proposal; Pause leaves the session open; Commit plan says what it created
-(made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends the run
-`succeeded`. Abandon (`cancel`) ends it `stopped`; Continue starts a new run that takes the stored proposal. The status
-query answers the step's `SessionStatus`.
+(`outputs.changes`); an edit replaces the proposal; Pause ends the run `stopped`, keeping its draft; Commit plan says
+what it created (made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends
+the run `succeeded`. Discard cancels an open run (`cancel`), which ends it `stopped`; Resume planning starts a new run
+that takes the stored proposal. The status query answers the step's `SessionStatus`.
 """
 
 import asyncio
@@ -157,14 +157,16 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
         await _store_proposal(api, session)
     elif action.action == SessionActionType.COMMIT:
         await _commit(api, workflow_id, session)
-    elif action.action != SessionActionType.PAUSE:  # a pause leaves the session open: the next message resumes it
+    elif action.action == SessionActionType.PAUSE:  # the run ends `stopped`: the session lives on as its draft
+        await cancel(api, workflow_id)
+    else:
         raise HTTPException(
             HTTPStatus.CONFLICT, "a planning session ends with Commit plan: it takes no Apply or Finish"
         )
 
 
 async def cancel(api: httpx.AsyncClient, workflow_id: str) -> None:
-    """Abandon: the run ends `stopped`, its conversation and stored proposal kept (its session task closes dropped)."""
+    """End the run `stopped` (Pause, or Discard's cancel), its conversation and stored proposal kept."""
     session = SESSIONS.pop(workflow_id, None)
     if session is not None:
         _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "stopped"}))
