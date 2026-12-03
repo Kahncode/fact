@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { VIEWER_HINT } from "@/lib/access";
@@ -24,9 +25,20 @@ const filed = notification({
   dedupe_key: `r1:task_filed:${KEY}`,
 });
 
-function serveRun() {
+function serveRun(state: Schemas["TaskState"] = "planned") {
+  const labels = state === "idea" ? ["fact:idea"] : ["fact:planned"];
+  const detail = {
+    ...task({ key: KEY, state, labels }),
+    body: "",
+    acceptance_criteria: [],
+    runs: [],
+    needs: null,
+  };
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({}))),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json(detail),
+    ),
   );
 }
 
@@ -51,7 +63,7 @@ test("Mark ready marks the filed task ready, and the card links the task and the
     "href",
     "/projects/fact/runs/r1",
   );
-  fireEvent.click(within(card).getByRole("button", { name: "Mark ready" }));
+  fireEvent.click(await within(card).findByRole("button", { name: "Mark ready" }));
   await waitFor(() => {
     expect(marked).toEqual([KEY]);
   });
@@ -63,7 +75,20 @@ test("a viewer sees Plan and Mark ready, both off", async () => {
   const card = await screen.findByRole("region", { name: "Needs you" });
 
   await expectReadOnly(within(card).getByRole("button", { name: "Plan" }), VIEWER_HINT);
-  await expectReadOnly(within(card).getByRole("button", { name: "Mark ready" }), VIEWER_HINT);
+  await expectReadOnly(
+    await within(card).findByRole("button", { name: "Mark ready" }),
+    VIEWER_HINT,
+  );
+});
+
+test("an idea's card has Plan and no Mark ready: the API refuses an idea", async () => {
+  serveRun("idea");
+  renderWithRouter(<NeedsYou need={needOf(filed)} project="fact" />);
+  const card = await screen.findByRole("region", { name: "Needs you" });
+
+  expect(await within(card).findByText(/filed this idea/)).toBeInTheDocument();
+  expect(within(card).getByRole("button", { name: "Plan" })).toBeEnabled();
+  expect(within(card).queryByRole("button", { name: "Mark ready" })).not.toBeInTheDocument();
 });
 
 test("on its own task's page and its report's page, the card leaves out the link to where it is", async () => {

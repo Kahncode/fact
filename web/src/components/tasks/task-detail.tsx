@@ -16,7 +16,7 @@ import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd, taskRunSeconds } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
-import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
+import { taskStatus } from "@/lib/task-status";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -47,9 +47,10 @@ function Totals({ task, now }: { task: Detail; now: Date }) {
   );
 }
 
-/** "needs human" as a chip says it: "Needs human". */
-function capitalized(words: string): string {
-  return words.charAt(0).toUpperCase() + words.slice(1);
+/** The task's one state, the same as its row in the Tasks list shows (Planning while a planning run is open). */
+function TaskStateChip({ task }: { task: Detail }) {
+  const status = taskStatus(task);
+  return <StatusChip status={status.tone}>{status.label}</StatusChip>;
 }
 
 function Header({
@@ -71,9 +72,7 @@ function Header({
       below={note}
       facts={
         <>
-          <StatusChip status={STATE_TONES[task.state]}>
-            {capitalized(STATE_LABELS[task.state])}
-          </StatusChip>
+          <TaskStateChip task={task} />
           <Totals task={task} now={now} />
         </>
       }

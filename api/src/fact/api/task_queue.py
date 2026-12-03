@@ -32,7 +32,7 @@ from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, PlannedTask, hold_detail
 from fact.core.tasks import is_issue, parse_key
-from fact.core.tasks.github_fields import complexity, task_type
+from fact.core.tasks.github_fields import IDEA_LABEL, complexity, task_type
 from fact.core.tasks.views import open_state
 from fact.core.types import PRIORITIES
 from pydantic import BaseModel
@@ -123,6 +123,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         running=running,
         ready=is_ready(row),
         blocked_by=blocked_by,
+        idea=has_label(row, IDEA_LABEL),
     )
     return MirroredView(
         key=row.key,
