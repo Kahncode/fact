@@ -26,7 +26,7 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed
 from fact.api.deps import get_session
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_marked_ready, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
@@ -142,7 +142,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         closed=row.state == "closed",
         needs_human=has_label(row, NEEDS_HUMAN),
         running=row.key.lower() in running,
-        ready=is_ready(row),
+        ready=is_marked_ready(row),
         blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
         idea=has_label(row, IDEA_LABEL),
     )
@@ -152,7 +152,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         project=row.project or "",
         state=state,
         updated_at=row.updated_at,
-        can_start=state == TaskState.ready,
+        can_start=state == TaskState.ready and is_ready(row),  # an issue whose text is not trusted never starts
     )
 
 

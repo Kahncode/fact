@@ -60,6 +60,7 @@ from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_internal, is_session_task
+from fact.core.tasks.issue_trust import describe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -99,13 +100,14 @@ class RunStarted(BaseModel):
     temporal_url: str
 
 
-async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
+async def _find(settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False) -> FoundTask:
     try:
         if is_internal(body.task_key):  # its subject may be onboarding
             projects = await registered(session, onboarding=True)
             found = await find_internal(settings, session, projects, body.task_key, body.project)
         else:
-            found = await find_task(settings, await registered(session), body.task_key, body.project)
+            projects = await registered(session)
+            found = await find_task(settings, projects, body.task_key, body.project, trust=not plan)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
@@ -119,6 +121,9 @@ async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> Fo
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")
+    if (untrusted := found.check.untrusted) is not None:  # every start but a planning session's
+        detail = {"message": f"fact will not run {body.task_key}: {describe(untrusted)}", "untrusted": untrusted.how}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     ancestor = found.check.gated_by
     if ancestor and not body.override_deps:
         message = f"{body.task_key} is under {ancestor}, which is not marked ready"
@@ -280,7 +285,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
-    found = await _find(settings, session, body)
+    found = await _find(settings, session, body, plan=plan)
     if plan:
         found = _planning(found)
     elif is_session_task(found.check.task.key):

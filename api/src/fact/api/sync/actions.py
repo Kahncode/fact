@@ -5,6 +5,10 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
 - A ready task whose parent or dependency is in a repository no project syncs is held: fact cannot know that issue
   done, so it adds `fact:needs-human` and comments which reference it is, once per reference (`held_for`); a person
   releases it by removing the label (Run now stays off while the reference is listed in `blocked_by`).
+- A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
+  (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
+  maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
+  while a run of it is going (`fact:running`).
 
 Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
 while it waits on GitHub.
@@ -12,13 +16,18 @@ while it waits on GitHub.
 
 import httpx
 from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.issue import UNTRUSTED
 from fact.api.mirror.repos import SyncedRepos
+from fact.api.mirror.trust import distrust_of
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
+from fact.core.tasks.events import RUNNING, hold
+from fact.core.tasks.github_fields import READY_LABEL
+from fact.core.tasks.issue_trust import untrusted_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -106,5 +115,36 @@ async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, syn
         row.labels, row.held_for = [*row.labels, NEEDS_HUMAN], ref
         await session.commit()
         log.info("task_held_unreadable", task_key=row.key, reference=ref)
+        held.append(row.key)
+    return held
+
+
+def _untrusted_hold(row: MirroredTask) -> str | None:
+    """Return the `<how>:<login>` to hold an untrusted ready issue for; None if it is not one, or is held for it."""
+    if not (is_issue(row.key) and row.state == "open" and row.trust == UNTRUSTED and has_label(row, READY_LABEL)):
+        return None
+    if has_label(row, NEEDS_HUMAN) or has_label(row, RUNNING):
+        return None
+    marker = f"{row.untrusted_how}:{row.untrusted_by or ''}"
+    return None if (row.trust_held_for or "").lower() == marker.lower() else marker
+
+
+async def hold_untrusted(session: AsyncSession, app: GitHubApp, rows: Rows) -> list[str]:
+    """Hold each untrusted ready issue once for who and how made it untrusted; return their keys."""
+    held: list[str] = []
+    for row in rows.values():
+        if (marker := _untrusted_hold(row)) is None:
+            continue
+        distrust = distrust_of(row)
+        if distrust is None:
+            continue
+        try:
+            await hold(_writer(app, row), row.key, untrusted_text(row.key, distrust))
+        except (GitHubError, httpx.HTTPError) as exc:
+            log.warning("task_hold_failed", task_key=row.key, error=str(exc))
+            continue
+        row.labels, row.trust_held_for = [*row.labels, NEEDS_HUMAN], marker
+        await session.commit()
+        log.info("task_held_untrusted", task_key=row.key, by=row.untrusted_by, how=row.untrusted_how)
         held.append(row.key)
     return held

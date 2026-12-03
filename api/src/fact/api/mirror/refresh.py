@@ -3,7 +3,7 @@ Refresh one issue in the mirror and say whether `start_next` should look again.
 
 Shared by `POST /tasks/{key}/hydrate` (the worker's write-through) and the GitHub webhook (`fact.api.webhooks`): each
 hydrates the issue, commits, and fills the issue's project's pool when what the scheduler reads of it changed (its
-state, labels, what it waits on, its priority).
+state, labels, what it waits on, its priority, its trust).
 """
 
 from dataclasses import dataclass
@@ -30,7 +30,8 @@ def seen(row: MirroredTask | None) -> tuple[object, ...] | None:
     """Return what `start_next` reads of a row: a change to it may start work."""
     if row is None:
         return None
-    return row.project, row.state, sorted(row.labels or []), list(row.waiting_on or []), row.effective_priority
+    labels = sorted(row.labels or [])
+    return row.project, row.state, labels, list(row.waiting_on or []), row.effective_priority, row.trust
 
 
 async def rehydrate(session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str) -> Refreshed:

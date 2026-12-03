@@ -71,7 +71,7 @@ Decided 28 Nov 2026, holding until 1.0. **The organization is trusted; external 
 
 | Input | Author | Rule |
 | --- | --- | --- |
-| Issue title and body | Anyone, on a public repository | A run starts only when the issue's author, every person who edited its title or body, and whoever applied `fact:ready` are maintainers or fact's own bot; anything else holds the task with `fact:needs-human` and a comment saying who and why. Read from the issue's timeline and edit history on GitHub at each start: nothing stored. A maintainer approving an outsider's text (the text pinned when marked ready) waits for open source projects (`999-backlog.md`) |
+| Issue title and body | Anyone, on a public repository | A run starts only when the issue's author, every person who edited its title or body, and whoever applied `fact:ready` are maintainers or fact's own bot; anything else holds the task with `fact:needs-human` and a comment saying who and why, once. Read from the issue's timeline and edit history on GitHub: the mirror keeps the outcome so the scheduler never offers an untrusted issue, and every start reads it again. A failed permission lookup decides nothing: no start, no hold. A maintainer approving an outsider's text (the text pinned when marked ready) waits for open source projects (`999-backlog.md`) |
 | Issue comments, PR reviews and review comments | Anyone | Only maintainers' count; anyone else's is never shown to a session (`07-reference-workflow.md`, Only maintainers count) |
 | Gate notes, instructions, planning messages | Members, through the UI | Trusted |
 | fact's hidden markers (`<!-- fact:... -->`, which keep a retried post from posting twice) | Anyone can type one | Counted only in comments and bodies fact's own bot wrote |

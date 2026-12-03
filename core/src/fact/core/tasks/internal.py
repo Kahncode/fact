@@ -94,6 +94,10 @@ class InternalTaskSource:
         )
         return TaskView(task=found.task, state=state, labels=found.labels)
 
+    async def untrusted(self, key: str) -> None:
+        """Never: an internal task's text comes from the repository or from fact."""
+        del key
+
     async def is_closed(self, key: str) -> bool:
         """Tell whether the task is closed: a created one closed on its row, or the row gone (a schedule's file too)."""
         found = await self._tasks.read(key)
