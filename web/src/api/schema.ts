@@ -4388,7 +4388,7 @@ export interface components {
          * SetupCheckId
          * @enum {string}
          */
-        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules";
+        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules" | "secret_scanning";
         /**
          * SetupStatus
          * @enum {string}
