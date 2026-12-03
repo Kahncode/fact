@@ -23,8 +23,6 @@ Goal: a public project can take issues and PRs from strangers, and the public si
 
 | Item | Issue | Priority |
 |---|---|---|
-| railway-plan runs PR-branch code with the production Railway token | #516 | urgent |
-| Rendered markdown: no remote images, add a CSP | #527 | low |
 | Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
 | Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |
 | Open source projects: a maintainer approves an outsider's issue text (the text pinned when marked ready, held again on an outsider's edit) instead of runs taking maintainers' issues only | no issue | |
@@ -52,7 +50,7 @@ A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs a
 
 ### Insights and Runs UI
 
-Insights sidebar on narrow screens (decide) #536.
+Insights sidebar on narrow screens (decide) #536 · people shown with their GitHub avatar #652.
 
 ### Reliability and bugs
 
@@ -69,7 +67,7 @@ Insights sidebar on narrow screens (decide) #536.
 
 ### Runners and operations
 
-Runners and slots page with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
+A pool belongs to one organization or project, never shared; the factory has its own (#651, plan first) · runners and slots page with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
 
 ### Site and launch (big ticket)
 

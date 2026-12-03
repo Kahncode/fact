@@ -99,7 +99,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     """Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking)."""
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
-    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=author_of(request))
+    action = SessionAction(action=SessionActionType.SEND, text=body.text, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": body.text})
     return await touch(session, run)
@@ -113,7 +113,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     Apply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
-    action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=author_of(request))
+    action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.edit", run.id)
     return await touch(session, run)
@@ -122,7 +122,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
 @router.post("/runs/{run_id}/session/apply", dependencies=[USER, project("write", by_run())])
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
-    action = SessionAction(action=SessionActionType.APPLY, author=author_of(request))
+    action = SessionAction(action=SessionActionType.APPLY, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
     return await touch(session, run)
@@ -136,7 +136,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
     """
-    action = SessionAction(action=SessionActionType.COMMIT, author=author_of(request))
+    action = SessionAction(action=SessionActionType.COMMIT, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
     return await touch(session, run)
@@ -149,7 +149,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
 
     The next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.
     """
-    action = SessionAction(action=SessionActionType.PAUSE, author=author_of(request))
+    action = SessionAction(action=SessionActionType.PAUSE, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.pause", run.id)
     return await touch(session, run)
@@ -178,7 +178,7 @@ async def abandon(run_id: str, request: Request, session: Session) -> Touched:
 @router.post("/runs/{run_id}/session/finish", dependencies=[USER, project("write", by_run())])
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
-    action = SessionAction(action=SessionActionType.FINISH, author=author_of(request))
+    action = SessionAction(action=SessionActionType.FINISH, author=await author_of(request, session))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.finish", run.id)
     return await touch(session, run)

@@ -138,7 +138,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         for pool, slots in machine_.slots.items():
             slots.on_hold = _held(holds, pool)  # it polls for no new run meanwhile
         # until the runner knows its generation it reads and writes nothing; then only as the newest one
-        watch = UsageWatch(
+        usage = UsageWatch(
             http,
             settings.api_url,
             machine_.id,
@@ -147,19 +147,19 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             newest=lambda: False,
             enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
         )
-        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, watch, holds=holds)
+        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, usage, holds=holds)
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
         docker = [p for p in machine_.slots if (found := settings.pool(p)) is not None and found.type == "docker"]
-        watch = DockerWatch(http, settings.api_url, runner_who(machine_), docker, holds, cwd=Path.cwd())
-        await watch.check()  # before loading: without Docker it holds and refuses once, and the rounds load later
+        docker_watch = DockerWatch(http, settings.api_url, runner_who(machine_), docker, holds, cwd=Path.cwd())
+        await docker_watch.check()  # before loading: without Docker it holds and refuses once, and the rounds load later
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
-        watch.newest = lambda: still_newest(settings, served)  # a draining generation neither reads nor writes
+        usage.newest = lambda: still_newest(settings, served)  # a draining generation neither reads nor writes
         workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
-        ops = version_ops(workers, served, await factory_sha(), registry, before_round=watch.check)
+        ops = version_ops(workers, served, await factory_sha(), registry, before_round=docker_watch.check)
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)

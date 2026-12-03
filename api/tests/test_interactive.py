@@ -1,11 +1,16 @@
 """An interactive step through the API: its actions and state against a small workflow, and the task's conversation."""
 
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 import pytest
 import temporal_server
+from fact.api import organizations
+from fact.api.auth.session import Identity
+from fact.core.access_models import ProjectAccess, User
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
@@ -15,8 +20,11 @@ from fact.core.gates import (
     SessionStatus,
     WorkflowStatus,
 )
+from fact.core.models import Project
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers
+from sqlalchemy import select
 from temporalio import workflow
 from temporalio.client import Client, WorkflowFailureError
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -200,3 +208,55 @@ async def test_messages_join_the_tasks_conversation_once_across_its_runs(client:
         (second, "person", "Ada", "session", "and the gadget"),
     ]
     assert datetime.fromisoformat(said[0]["at"]) == at
+
+
+async def _signed_in(app: FastAPI, supabase_id: str, identity: Identity, **user: object) -> AsyncClient:
+    """Sign a new user in, a member of `open`, with a cookie carrying the provider's `identity` (name, email)."""
+    now = datetime.now(UTC)
+    async with app.state.sessions() as session, session.begin():
+        row = User(supabase_id=supabase_id, created_at=now, **user)
+        session.add(row)
+        await session.flush()
+        project_id = await session.scalar(select(Project.id).where(Project.name == "open"))
+        session.add(ProjectAccess(user_id=row.id, project_id=project_id, role="member", checked_at=now))
+        user_id = row.id
+    cookie = app.state.auth.sessions.issue(replace(identity, user_id=user_id))
+    headers = cookie_headers(cookie, origin="http://test")
+    return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
+
+
+async def test_people_are_authored_by_their_github_login_and_an_anonymous_conversation_shows_no_email(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    async with app.state.sessions() as session, session.begin():
+        orgs = await organizations.ensure(session)
+        session.add(
+            Project(name="open", home_repo="o/open", visibility="public", organization=orgs[DEFAULT_ORGANIZATION])
+        )
+    body = {"workflow_id": "run-authors-1", "project": "open", "task_key": "task:open", "workflow_type": "one_session"}
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+    base = f"/api/v1/runs/{run_id}/session"
+    github = Identity(name="Ada Lovelace", email="ada@example.com", provider="github")
+    email_link = Identity(email="root@example.com", provider="email")  # a factory admin's fallback sign-in
+    async with (
+        Worker(env.client, task_queue=QUEUE, workflows=[OneSession]),
+        await _signed_in(app, "sb-ada", github, github_id=7, github_login="ada-gh") as ada,
+        await _signed_in(app, "sb-root", email_link, factory_admin=True) as root,
+    ):
+        handle = await env.client.start_workflow(OneSession.run, id="run-authors-1", task_queue=QUEUE)
+        assert (await ada.post(f"{base}/messages", json={"text": "hello"})).status_code == HTTPStatus.OK
+        assert (await root.post(f"{base}/messages", json={"text": "hi"})).status_code == HTTPStatus.OK
+        assert (await root.post(f"{base}/finish")).status_code == HTTPStatus.OK
+        actions = await handle.result()
+    assert actions == ["send:ada-gh:hello", "send:factory admin:hi", "finish:factory admin:"]
+
+    for key, action in enumerate(actions[:2]):  # recorded as the worker records them (`record_message`)
+        _, author, text = action.split(":")
+        message = {"author_type": "person", "author": author, "source": "session", "body": text, "at": "2026-12-03"}
+        assert (await client.put(f"/api/v1/runs/{run_id}/messages/m{key}", json=message)).is_success
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as anonymous:
+        read = await anonymous.get(f"/api/v1/runs/{run_id}/conversation")
+    assert read.status_code == HTTPStatus.OK, read.text
+    assert [m["author"] for m in read.json()] == ["ada-gh", "factory admin"]
+    assert "@" not in read.text

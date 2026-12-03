@@ -95,11 +95,12 @@ async def test_steps_lifecycle_and_order(client: AsyncClient) -> None:
     step = await _make_step(client, run["id"], name="implement")
     assert step["status"] == "running"
     await _make_step(client, run["id"], stage="tests")
-    await _finish(client, step["id"], 5, "0.10", log_ref="runs/x/log", outputs={"k": 1})
+    log_ref = f"runs/{run['id']}/implement/1/output.log"
+    await _finish(client, step["id"], 5, "0.10", log_ref=log_ref, outputs={"k": 1})
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     assert [(s["stage_id"], s["name"]) for s in detail["steps"]] == [("implement", "implement"), ("tests", None)]
     assert detail["steps"][0]["outcome"] == "passed"
-    assert detail["steps"][0]["log_ref"] == "runs/x/log"
+    assert detail["steps"][0]["log_ref"] == log_ref
     assert detail["steps"][0]["outputs"] == {"k": 1}
 
 
@@ -193,6 +194,17 @@ async def test_unknown_ids_return_404(client: AsyncClient) -> None:
     step_body = {"stage_id": "s", "executor": "agent"}
     assert (await client.post("/api/v1/runs/nope/steps", json=step_body)).status_code == HTTPStatus.NOT_FOUND
     assert (await client.patch("/api/v1/steps/nope", json={})).status_code == HTTPStatus.NOT_FOUND
+
+
+async def test_a_step_refs_only_files_of_its_own_run(client: AsyncClient) -> None:
+    run, other = await _make_run(client), await _make_run(client, workflow_id="wf-2")
+    step = await _make_step(client, run["id"])
+    for ref in (f"runs/{other['id']}/transcript.jsonl", f"runs/{other['id']}/handoff.md", f"runs/{run['id']}x/a.log"):
+        for field in ("log_ref", "transcript_ref"):
+            response = await client.patch(f"/api/v1/steps/{step['id']}", json={field: ref})
+            assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT, (field, ref)
+    detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+    assert (detail["steps"][0]["log_ref"], detail["steps"][0]["transcript_ref"]) == (None, None)
 
 
 async def test_null_in_patch_is_ignored_for_required_fields(client: AsyncClient) -> None:

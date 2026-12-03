@@ -365,7 +365,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     instructions = body.instructions if body is not None else ""
     running = await _running(session, project)
     if is_internal(key):  # its row is its truth: written there, no hydrate
-        await run_instructions.add(session, project, key, author_of(request), instructions)
+        await run_instructions.add(session, project, key, await author_of(request, session), instructions)
         await release_internal(session, project, key)  # commits them with the release
         await audit.record(session, request, "task.release", key)
         await session.commit()
@@ -376,7 +376,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
-    await run_instructions.add(session, project, view.task.key, author_of(request), instructions)
+    await run_instructions.add(session, project, view.task.key, await author_of(request, session), instructions)
     await audit.record(session, request, "task.release", view.task.key)
     await session.commit()
     return TaskOut.of(_released(view, running))
