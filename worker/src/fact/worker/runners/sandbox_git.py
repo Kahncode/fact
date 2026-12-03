@@ -6,7 +6,8 @@ clone's hooks. So `FACT_GIT` runs `/usr/bin/git` by its absolute path through `/
 and the system git config off and limits `PATH` to root-owned folders (where git finds `git-lfs` and its transports;
 in argv, not the env, so the host's `docker` client keeps its own `PATH`), with `clone_overrides` and the credential
 helper passed with `-c`: a `git` on the agent's `PATH`, a helper or hook in its config or a setting of the clone never
-sees the command's token (`docs/spec/09-runners-and-harnesses.md`, Execution zones).
+sees the command's token (a setting `-c` cannot take back makes the push refuse the clone: `git_push.unsafe_setting`;
+`docs/spec/09-runners-and-harnesses.md`, Execution zones).
 """
 
 from fact.worker.runners.base import FactGit, clone_overrides

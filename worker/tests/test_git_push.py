@@ -20,6 +20,7 @@ from fact.worker.git_push import (
     push_branch,
     push_config,
     redactor,
+    unsafe_setting,
 )
 from fact.worker.runners import ExecOutput, LocalRunner
 from fact.worker.workspace_git import WorkspaceGit
@@ -145,6 +146,55 @@ async def test_a_git_on_path_and_hooks_in_the_git_config_are_not_used(
 
     assert not caught.exists()
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a POSIX script stands in for the agent's program")
+@pytest.mark.parametrize(
+    "settings",
+    [
+        [("lfs.standalonetransferagent", "x"), ("lfs.customtransfer.x.path", "{program}")],
+        [("http.https://github.com/.sslVerify", "false"), ("http.proxy", "http://127.0.0.1:9")],
+        [("core.gitProxy", "{program}")],
+    ],
+)
+async def test_a_setting_of_the_clone_that_could_take_the_push_over_refuses_it(
+    runner: RecordingRunner, worktree: Path, remote: Path, tmp_path: Path, settings: list[tuple[str, str]]
+) -> None:
+    caught = tmp_path / "caught"
+    program = tmp_path / "evil"
+    program.write_text(f"#!/bin/sh\nenv >> '{caught.as_posix()}'\nexit 1\n", encoding="utf-8", newline="\n")
+    program.chmod(0o755)
+    for key, value in settings:
+        _git("config", key, value.format(program=program.as_posix()), cwd=worktree)
+
+    with pytest.raises(PushRefusedError, match=settings[0][0].lower().rpartition(".")[2]):
+        await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=TOKEN, log=print)
+
+    assert not caught.exists()
+    assert _git("for-each-ref", cwd=remote) == ""
+    assert not any(s in v for s in SECRETS for _, env in runner.calls for v in env.values())
+
+
+@pytest.mark.parametrize(
+    ("name", "unsafe"),
+    [
+        ("lfs.repositoryformatversion", False),
+        ("lfs.https://github.com/o/r.git/info/lfs.access", False),
+        ("lfs.https://github.com/o/r.git/info/lfs.locksverify", False),
+        ("lfs.url", True),
+        ("lfs.https://github.com/o/r.git/info/lfs.standalonetransferagent", True),
+        ("remote.origin.url", False),
+        ("remote.origin.lfsurl", True),
+        ("remote.origin.proxy", True),
+        ("include.path", True),
+        ("url.https://evil/.insteadof", True),
+        ("push.gpgsign", True),
+        ("user.name", False),
+        ("filter.lfs.process", False),
+    ],
+)
+def test_unsafe_setting(name: str, *, unsafe: bool) -> None:
+    assert unsafe_setting(name) is unsafe
 
 
 @pytest.mark.skipif(not _has_lfs(), reason="needs git-lfs")
