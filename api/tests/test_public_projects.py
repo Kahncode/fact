@@ -23,7 +23,7 @@ from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
-from fact.core.models import MirroredTask, Project, Run, Step
+from fact.core.models import MirroredTask, Project, Run, RunOutputRow, Step
 from fact.core.scrub import MARKER
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -55,7 +55,7 @@ class _Temporal:
 
 @pytest.fixture
 async def seeded(app: FastAPI) -> FastAPI:
-    """Projects `pub`, `priv` and `inner` (internal), each with a run `r-<name>`, its finished step and a task."""
+    """Projects `pub`, `priv` and `inner` (internal), each with a run `r-<name>`, its finished step, an output and a task."""
     app.state.temporal = _Temporal()
     now = datetime.now(UTC)
     async with app.state.sessions() as session, session.begin():
@@ -90,6 +90,7 @@ async def seeded(app: FastAPI) -> FastAPI:
                     ended_at=now,
                 )
             )
+            session.add(RunOutputRow(run_id=run_id, key="log", output_type="proposal"))  # `_url` names an output `log`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
             for file in ["output.log", "transcript.jsonl"]:
                 app.state.artifacts.put_bytes(step_key(run_id, "implement", 1, file), LOG.encode())

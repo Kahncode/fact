@@ -439,13 +439,13 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "path": "/api/v1/runs/{run_id}/outputs/{name}",
     "class": "user",
     "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "PUT",
-    "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "path": "/api/v1/runs/{run_id}/outputs/{name}",
     "class": "service",
     "policy": "service"
   },

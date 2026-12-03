@@ -1290,7 +1290,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runs/{run_id}/outputs/{key}": {
+    "/api/v1/runs/{run_id}/outputs/{name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1299,16 +1299,16 @@ export interface paths {
         };
         /**
          * Get Output
-         * @description Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.
+         * @description Read the run's output `name`, such as a planning session's `proposal`; 404 when the run has none.
          */
-        get: operations["get_output_api_v1_runs__run_id__outputs__key__get"];
+        get: operations["get_output_api_v1_runs__run_id__outputs__name__get"];
         /**
          * Record Output
-         * @description Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
+         * @description Create the run's output `name`, or replace what it says: a step records it again as it changes (idempotent).
          *
          *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
          */
-        put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
+        put: operations["record_output_api_v1_runs__run_id__outputs__name__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -7348,13 +7348,13 @@ export interface operations {
             };
         };
     };
-    get_output_api_v1_runs__run_id__outputs__key__get: {
+    get_output_api_v1_runs__run_id__outputs__name__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 run_id: string;
-                key: string;
+                name: string;
             };
             cookie?: never;
         };
@@ -7380,13 +7380,13 @@ export interface operations {
             };
         };
     };
-    record_output_api_v1_runs__run_id__outputs__key__put: {
+    record_output_api_v1_runs__run_id__outputs__name__put: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 run_id: string;
-                key: string;
+                name: string;
             };
             cookie?: never;
         };

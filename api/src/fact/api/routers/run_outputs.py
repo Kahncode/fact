@@ -32,16 +32,16 @@ async def outputs_by_run(session: AsyncSession, run_ids: Sequence[str]) -> dict[
     return found
 
 
-@router.put("/runs/{run_id}/outputs/{key}", dependencies=[SERVICE, service()])
-async def record_output(run_id: str, key: Key, body: OutputIn, session: Session) -> OutputOut:
+@router.put("/runs/{run_id}/outputs/{name}", dependencies=[SERVICE, service()])
+async def record_output(run_id: str, name: Key, body: OutputIn, session: Session) -> OutputOut:
     """
-    Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
+    Create the run's output `name`, or replace what it says: a step records it again as it changes (idempotent).
 
     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
     """
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    return OutputOut.model_validate(await save_output(session, run_id, key, body))
+    return OutputOut.model_validate(await save_output(session, run_id, name, body))
 
 
 async def save_output(session: AsyncSession, run_id: str, key: str, body: OutputIn) -> RunOutputRow:
@@ -76,14 +76,14 @@ async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
     return (await outputs_by_run(session, [run_id])).get(run_id, [])
 
 
-@router.get("/runs/{run_id}/outputs/{key}", dependencies=[USER, project("read", by_run(), anonymous=True)])
-async def get_output(run_id: str, key: Key, session: Session) -> OutputOut:
-    """Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none."""
+@router.get("/runs/{run_id}/outputs/{name}", dependencies=[USER, project("read", by_run(), anonymous=True)])
+async def get_output(run_id: str, name: Key, session: Session) -> OutputOut:
+    """Read the run's output `name`, such as a planning session's `proposal`; 404 when the run has none."""
     if await session.get(Run, run_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    row = await _output(session, run_id, key)
+    row = await _output(session, run_id, name)
     if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no output {key!r}")
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no output {name!r}")
     return OutputOut.model_validate(row)
 
 

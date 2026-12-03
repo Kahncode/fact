@@ -12515,10 +12515,10 @@
         "summary": "List Outputs"
       }
     },
-    "/api/v1/runs/{run_id}/outputs/{key}": {
+    "/api/v1/runs/{run_id}/outputs/{name}": {
       "get": {
-        "description": "Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.",
-        "operationId": "get_output_api_v1_runs__run_id__outputs__key__get",
+        "description": "Read the run's output `name`, such as a planning session's `proposal`; 404 when the run has none.",
+        "operationId": "get_output_api_v1_runs__run_id__outputs__name__get",
         "parameters": [
           {
             "in": "path",
@@ -12531,11 +12531,11 @@
           },
           {
             "in": "path",
-            "name": "key",
+            "name": "name",
             "required": true,
             "schema": {
               "maxLength": 100,
-              "title": "Key",
+              "title": "Name",
               "type": "string"
             }
           }
@@ -12565,8 +12565,8 @@
         "summary": "Get Output"
       },
       "put": {
-        "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
-        "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
+        "description": "Create the run's output `name`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
+        "operationId": "record_output_api_v1_runs__run_id__outputs__name__put",
         "parameters": [
           {
             "in": "path",
@@ -12579,11 +12579,11 @@
           },
           {
             "in": "path",
-            "name": "key",
+            "name": "name",
             "required": true,
             "schema": {
               "maxLength": 100,
-              "title": "Key",
+              "title": "Name",
               "type": "string"
             }
           }
