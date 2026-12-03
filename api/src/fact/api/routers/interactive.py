@@ -1,10 +1,13 @@
 """
-An interactive step, for the UI: send, edit, commit a plan (apply, finish another step), its state; the conversation.
+An interactive step, for the UI: send, edit, commit, pause, abandon (apply, finish another step); the conversation.
 
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
 turn runs after the response, and the UI follows it through the session's state and the step's live transcript. A
 person's message carries who sent it, from their sign-in. Each message joins the task's conversation, which the
 workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, the `service` class).
+
+Abandon is no update: it cancels the workflow with the reason `abandoned`, as Stop does, so it ends the session
+whatever its step is doing (`08-planning.md`, Pause, abandon and continue).
 """
 
 from datetime import UTC, datetime
@@ -16,9 +19,11 @@ from fact.api.auth.policy import project, service
 from fact.api.auth.resolvers import by_run
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.planning_sessions import ABANDONED
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
+from fact.core.enums import RunStatus
 from fact.core.gates import SEND_MESSAGE, STATUS, SessionAction, SessionActionType, SessionStatus, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.models import Run
@@ -134,6 +139,39 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     action = SessionAction(action=SessionActionType.COMMIT, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
+    return await touch(session, run)
+
+
+@router.post("/runs/{run_id}/session/pause", dependencies=[USER, project("write", by_run())])
+async def pause(run_id: str, request: Request, session: Session) -> Touched:
+    """
+    Pause the session: release its workspace and slot at once (the long wait) and leave the run open.
+
+    The next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.
+    """
+    action = SessionAction(action=SessionActionType.PAUSE, author=author_of(request))
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.pause", run.id)
+    return await touch(session, run)
+
+
+@router.post("/runs/{run_id}/session/abandon", dependencies=[USER, project("write", by_run())])
+async def abandon(run_id: str, request: Request, session: Session) -> Touched:
+    """
+    Abandon the session: stop the run with the reason `abandoned`, writing nothing.
+
+    The conversation and the last stored `proposal` output stay, and a session task closes as dropped once the run
+    ends; Plan on it later resumes the session. 409 once the run ended.
+    """
+    run, handle = await run_handle(request, session, run_id)
+    if run.status == RunStatus.FINISHED:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} already ended {run.outcome}")
+    await audit.record(session, request, "session.abandon", run.id)
+    try:
+        await handle.cancel(reason=ABANDONED)
+    except RPCError as exc:
+        raise rpc_error(run, exc) from exc
+    log.info("session_abandoned", run_id=run.id)
     return await touch(session, run)
 
 

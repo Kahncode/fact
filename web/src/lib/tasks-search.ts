@@ -1,12 +1,13 @@
 import type { Schemas } from "@/api/client";
-import { isDraftKey } from "@/lib/task-key";
+import { isSessionTaskKey } from "@/lib/task-key";
 import { CLOSED_STATUSES, TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { taskStatus } from "@/lib/task-status";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
 // Pages, refined: Tasks): `?view=all&state=needs_you&label=fact:ready&type=bug&priority=high&text=login`, `&closed=true`
-// for the closed tasks, `&planning_phase=draft` for New task's drafts. `state` is the Status filter, on the task's one
-// state (`TASK_STATUSES`, `@/lib/task-states`); `done` and `closed` list closed tasks only, the others open ones.
+// for the closed tasks. `state` is the Status filter, on the task's one state (`TASK_STATUSES`, `@/lib/task-states`);
+// `done` and `closed` list closed tasks only, the others open ones. A closed planning session task (New task's,
+// `fact:<project>/plan-<n>`, the record of its session) shows only under Done or Closed.
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
 // tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled
@@ -15,11 +16,6 @@ import { taskStatus } from "@/lib/task-status";
 type Task = Schemas["TaskOut"];
 
 export const TASK_TYPES = ["feature", "bug", "chore"] as const;
-/** Planning phases beside the tracker's work: drafts (New task's, `fact:<project>/draft-<n>`). Ideas are a state. */
-export const PLANNING_PHASES = ["draft"] as const;
-export const PLANNING_PHASE_LABELS: Record<(typeof PLANNING_PHASES)[number], string> = {
-  draft: "Drafts",
-};
 export const COMPLEXITIES = ["trivial", "standard", "complex"] as const;
 /** Highest first, as the scheduler ranks them. */
 export const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
@@ -42,8 +38,6 @@ export interface TasksSearch {
   /** One of the task's labels, case-insensitive. */
   label?: string | undefined;
   type?: (typeof TASK_TYPES)[number] | undefined;
-  /** Only the drafts. */
-  planning_phase?: (typeof PLANNING_PHASES)[number] | undefined;
   complexity?: (typeof COMPLEXITIES)[number] | undefined;
   priority?: (typeof PRIORITIES)[number] | undefined;
   /** Priority when omitted. */
@@ -70,7 +64,6 @@ export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
     state: oneOf(TASK_STATUSES, search.state),
     label: text(search.label),
     type: oneOf(TASK_TYPES, search.type),
-    planning_phase: oneOf(PLANNING_PHASES, search.planning_phase),
     complexity: oneOf(COMPLEXITIES, search.complexity),
     priority: oneOf(PRIORITIES, search.priority),
     sort: oneOf(TASK_SORTS, search.sort),
@@ -81,17 +74,16 @@ export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
 
 /** The filters set besides the view, the Open / Closed toggle and the sort: what "Clear filters" clears. */
 export function hasFilters(search: TasksSearch): boolean {
-  const { state, label, type, planning_phase: phase, complexity, priority, text: words } = search;
-  return [state, label, type, phase, complexity, priority, words].some(
-    (value) => value !== undefined,
-  );
+  const { state, label, type, complexity, priority, text: words } = search;
+  return [state, label, type, complexity, priority, words].some((value) => value !== undefined);
 }
 
 /** Whether the task passes every filter given, the Open / Closed toggle aside. */
 export function matchesSearch(task: Task, search: TasksSearch): boolean {
-  if (search.state && taskStatus(task).state !== search.state) return false;
+  const state = taskStatus(task).state;
+  if (search.state && state !== search.state) return false;
+  if (!search.state && CLOSED_STATUSES.includes(state) && isSessionTaskKey(task.key)) return false;
   if (search.type && task.type !== search.type) return false;
-  if (search.planning_phase === "draft" && !isDraftKey(task.key)) return false;
   if (search.complexity && task.complexity !== search.complexity) return false;
   if (search.priority && task.priority !== search.priority) return false;
   const label = search.label?.toLowerCase();

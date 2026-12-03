@@ -2,14 +2,16 @@
 The filters of a project's task list (`GET /api/v1/projects/{project}/tasks`): each one given narrows the list.
 
 With `limit` the list comes in pages (`offset`), as the Tasks page's Finished view reads it while you scroll; the
-closed tasks (`scope` closed) come newest closed first.
+closed tasks (`scope` closed) come newest closed first. A closed planning session task, the record of a session, is
+left out of them unless `state` is `closed` (the Status filter's Closed and Done); `scope` all lists everything, as the
+Tasks page filters that list itself.
 """
 
 from datetime import UTC, datetime
 from typing import Literal
 
 from fact.api.task_schemas import TaskOut
-from fact.core.tasks import TaskState, is_draft
+from fact.core.tasks import TaskState, is_session_task
 from pydantic import BaseModel, Field
 
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
@@ -27,7 +29,6 @@ class TaskFilter(BaseModel):
     priority: str | None = None  # its own priority: `urgent`, `high`, `medium`, `low`
     label: str | None = Field(None, description="One of its labels, case-insensitive")
     text: str | None = Field(None, description="Case-insensitive, in the key or the title")
-    draft: bool | None = Field(None, description="True: only the drafts (New task's); false: none of them")
     closed_since: datetime | None = Field(
         None, description="Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all"
     )
@@ -45,13 +46,18 @@ class TaskFilter(BaseModel):
         """The mirror states `scope` lists."""
         return _SCOPES[self.scope]
 
+    def _hidden(self, task: TaskOut) -> bool:
+        """Tell whether the task is a closed session task in the closed list without `state` closed: hidden."""
+        closed_list = self.scope == "closed" and self.state != TaskState.closed
+        return closed_list and task.state == TaskState.closed and is_session_task(task.key)
+
     def matches(self, task: TaskOut) -> bool:
         if (self.state is not None and task.state != self.state) or not self._closed_since(task):
             return False
         fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
             return False
-        if self.draft is not None and is_draft(task.key) != self.draft:
+        if self._hidden(task):
             return False
         if self.label is not None and self.label.lower() not in (label.lower() for label in task.labels):
             return False

@@ -217,6 +217,9 @@ class RunInput(_Model):
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
     handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
+    # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
+    # ended uncommitted (abandoned, expired); its interactive step starts from it
+    proposal: dict[str, Any] | None = None
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
@@ -254,6 +257,7 @@ class RunOutput(_Model):
 
 CHANGE_SET_KEY = "change_set"
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
+PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
 
 
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:

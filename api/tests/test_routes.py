@@ -11,22 +11,28 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/apply", "POST"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/output", "PUT"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session/commit", "POST"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/pause", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/abandon", "POST"): [
+        "test_interactive.test_abandon_cancels_the_workflow_with_the_reason_abandoned"
     ],
     ("/api/v1/runs/{run_id}/session/finish", "POST"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session", "GET"): [
-        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state",
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state",
         "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
     ],
     ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
@@ -203,13 +209,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
         "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
     ],
-    ("/api/v1/projects/{project}/drafts", "POST"): [
-        "test_planning.test_new_task_creates_a_draft_and_starts_its_planning_run_past_the_pools_cap",
-        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+    ("/api/v1/projects/{project}/planning-sessions", "POST"): [
+        "test_planning.test_new_task_creates_a_session_task_and_starts_its_planning_run_past_the_pools_cap",
+        "test_planning.test_a_failed_start_leaves_nothing_new",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
         "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
-        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+        "test_planning.test_an_abandoned_session_closes_dropped_and_continue_resumes_it_with_its_proposal",
+        "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",

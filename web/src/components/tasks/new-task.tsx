@@ -12,7 +12,7 @@ import { usePageActions } from "@/lib/page-actions";
 import { useShortcuts } from "@/lib/shortcuts";
 
 // New task, the Tasks tab's main action (docs/spec/11-ui-and-notifications.md, New task): the person's first
-// message creates a draft (`fact:<project>/draft-<n>`) and starts its planning run, then its planning view opens. It
+// message creates a planning session task (`fact:<project>/plan-<n>`) and starts its planning run, then its planning view opens. It
 // starts work only once the form is sent, so the command box may offer it ("New task", on the Tasks tab) and `c` opens
 // it there. Its form opens in a `Popover`.
 
@@ -80,12 +80,12 @@ export function NewTask({ project }: { project: string }) {
           event.preventDefault();
           if (!message.trim()) return;
           create.mutate(message, {
-            onSuccess: (draft) => {
+            onSuccess: (started) => {
               setOpen(false);
               setMessage("");
               void navigate({
                 to: "/projects/$project/tasks/$key/plan",
-                params: { project, key: draft.key },
+                params: { project, key: started.key },
               });
             },
           });

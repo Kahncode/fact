@@ -8,7 +8,7 @@ import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-const KEY = "fact:acme/draft-1";
+const KEY = "fact:acme/plan-1";
 const RUN = runDetail({
   task_key: KEY,
   workflow_type: "plan",
@@ -36,7 +36,7 @@ const RUN = runDetail({
 });
 const TASK: Schemas["TaskDetail"] = {
   key: KEY,
-  id: "draft-1",
+  id: "plan-1",
   title: "Export items as CSV",
   state: "planned",
   blocked_by: [],
@@ -92,7 +92,7 @@ const MESSAGES: Schemas["MessageOut"][] = [
   },
 ];
 
-/** Serve the draft, its planning run waiting for the person with `session`, and record each edit of the output. */
+/** Serve the session task, its planning run waiting for the person with `session`, and record each edit of the output. */
 function serve(session: Schemas["SessionStatus"] = SESSION) {
   const edits: unknown[] = [];
   server.use(

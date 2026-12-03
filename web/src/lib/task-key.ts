@@ -69,7 +69,10 @@ export function splitTaskKeys(text: string, repo?: string): TextPart[] {
   return parts;
 }
 
-/** A draft, the internal task New task creates (`fact:<project>/draft-<n>`): its page is its planning view. */
-export function isDraftKey(taskKey: string): boolean {
-  return /^fact:[^/]+\/draft-[1-9]\d*$/.test(taskKey);
+/**
+ * A planning session task, the internal task New task creates (`fact:<project>/plan-<n>`): its page is its planning
+ * view, and once closed it stays as the record of its session.
+ */
+export function isSessionTaskKey(taskKey: string): boolean {
+  return /^fact:[^/]+\/plan-[1-9]\d*$/.test(taskKey);
 }

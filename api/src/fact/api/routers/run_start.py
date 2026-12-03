@@ -2,7 +2,8 @@
 `POST /api/v1/runs`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
-Plan, New task and Continue (`fact.api.routers.planning`). A draft runs nothing else, so `POST /runs` refuses one.
+Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`).
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
@@ -23,6 +24,7 @@ from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
+from fact.api.planning_sessions import latest_proposal
 from fact.api.pools import pool_load
 from fact.api.projects import is_paused, registered
 from fact.api.run_counts import run_histories
@@ -57,7 +59,7 @@ from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_draft, is_internal
+from fact.core.tasks import is_internal, is_session_task
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -272,7 +274,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
 
-    With `plan`, the project's planning workflow runs on the task, a draft's only workflow. `user` is the person who
+    With `plan`, the project's planning workflow runs on the task, a session task's only workflow. `user` is the person who
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`).
     """
@@ -281,8 +283,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     found = await _find(settings, session, body)
     if plan:
         found = _planning(found)
-    elif is_draft(found.check.task.key):
-        detail = f"{found.check.task.key} is a draft: it only runs its planning (Plan or Continue on its page)"
+    elif is_session_task(found.check.task.key):
+        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
@@ -301,6 +303,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         given = await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
+        proposal = await latest_proposal(session, run.project_id, run.task_key) if plan else None
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         pool = settings.pool(found.config.runner_pool)
@@ -315,6 +318,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             idle_release=settings.interactive.idle_release,
             runner_workflow=pool.runner_workflow if pool else None,
             job_deadline_margin=pool.job_deadline_margin if pool else None,
+            proposal=proposal,
         ).model_copy(update={"instructions": [each.instruction for each in given]})
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))

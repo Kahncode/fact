@@ -181,12 +181,6 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/projects/{project}/drafts",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
     "policy": "project(admin, by_project(project))"
@@ -214,6 +208,12 @@
     "path": "/api/v1/projects/{project}/pause",
     "class": "user",
     "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/planning-sessions",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
   },
   {
     "method": "GET",
@@ -463,6 +463,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/abandon",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/apply",
     "class": "user",
     "policy": "project(write, by_run(run_id))"
@@ -488,6 +494,12 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/session/output",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/pause",
     "class": "user",
     "policy": "project(write, by_run(run_id))"
   },

@@ -18,8 +18,9 @@ from fact.core.gates import (
 from fastapi import FastAPI
 from httpx import AsyncClient
 from temporalio import workflow
-from temporalio.client import Client
+from temporalio.client import Client, WorkflowFailureError
 from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.exceptions import CancelledError
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
@@ -95,7 +96,7 @@ async def _run(client: AsyncClient, workflow_id: str, task_key: str = "task:M9-0
     return response.json()["id"]
 
 
-async def test_send_edit_commit_apply_finish_and_the_sessions_state(
+async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
 ) -> None:
     app.state.temporal = _Connection(env.client)
@@ -120,6 +121,7 @@ async def test_send_edit_commit_apply_finish_and_the_sessions_state(
         edited = await client.put(f"{base}/output", json={"output": {"create": []}})
         assert edited.status_code == HTTPStatus.OK, edited.text
         assert (await client.post(f"{base}/commit")).status_code == HTTPStatus.OK
+        assert (await client.post(f"{base}/pause")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/apply")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
 
@@ -127,9 +129,36 @@ async def test_send_edit_commit_apply_finish_and_the_sessions_state(
             "send:you:plan the widget",
             "edit:you:{'create': []}",
             "commit:you:",
+            "pause:you:",
             "apply:you:",
             "finish:you:",
         ]
+
+
+async def test_abandon_cancels_the_workflow_with_the_reason_abandoned(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-abandon-1")
+    async with Worker(env.client, task_queue=QUEUE, workflows=[OneSession]):
+        handle = await env.client.start_workflow(OneSession.run, id="run-abandon-1", task_queue=QUEUE)
+
+        abandoned = await client.post(f"/api/v1/runs/{run_id}/session/abandon")
+
+        assert abandoned.status_code == HTTPStatus.OK, abandoned.text
+        with pytest.raises(WorkflowFailureError) as failure:
+            await handle.result()
+    assert isinstance(failure.value.cause, CancelledError)
+    canceled = [
+        e
+        async for e in handle.fetch_history_events()
+        if e.HasField("workflow_execution_cancel_requested_event_attributes")
+    ]
+    assert canceled[0].workflow_execution_cancel_requested_event_attributes.cause == "abandoned"
+    ended = {"status": "finished", "outcome": "stopped"}
+    assert (await client.patch(f"/api/v1/runs/{run_id}", json=ended)).status_code == HTTPStatus.OK
+    again = await client.post(f"/api/v1/runs/{run_id}/session/abandon")
+    assert again.status_code == HTTPStatus.CONFLICT
 
 
 async def test_a_run_not_in_an_interactive_step_has_no_session(

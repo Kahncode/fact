@@ -11,6 +11,7 @@ project's repositories: an onboarding subject's are its registered rows (its hom
 import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 
 from fact.api.mirror.internal import task_of
@@ -262,6 +263,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     idle_release: timedelta | None = None,
     runner_workflow: str | None = None,
     job_deadline_margin: timedelta | None = None,
+    proposal: dict[str, Any] | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
@@ -297,6 +299,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
+        proposal=proposal,
         **({} if idle_release is None else {"idle_release": idle_release}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

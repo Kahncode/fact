@@ -6,8 +6,8 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project, by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_artifacts, get_session
-from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import gate_step_changed, run_changed
+from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.run_detail import run_extras
 from fact.api.run_rows import LIST_DEFAULT, LIST_MAX, ProjectRunFilter, RunFilter, count_rows, list_rows
@@ -116,7 +116,7 @@ async def update_run(
         await close_running_steps(session, run)
         clear(run)  # its slot goes to the pool's next start
     await run_changed(session, run, was)
-    await draft_run_ended(session, run, was)
+    await session_run_ended(session, run, was)
     await session.commit()
     if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
