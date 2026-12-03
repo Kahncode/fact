@@ -1,11 +1,12 @@
 import type { Schemas } from "@/api/client";
 import { isDraftKey } from "@/lib/task-key";
-import { CLOSED_STATUSES, TASK_STATUSES, taskStatus, type TaskStatusName } from "@/lib/task-status";
+import { CLOSED_STATUSES, TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
+import { taskStatus } from "@/lib/task-status";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
 // Pages, refined: Tasks): `?view=all&state=needs_you&label=fact:ready&type=bug&priority=high&text=login`, `&closed=true`
 // for the closed tasks, `&planning_phase=draft` for New task's drafts. `state` is the Status filter, on the task's one
-// state (`TASK_STATUSES`, `@/lib/task-status`); `done` and `closed` list closed tasks only, the others open ones.
+// state (`TASK_STATUSES`, `@/lib/task-states`); `done` and `closed` list closed tasks only, the others open ones.
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
 // tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled

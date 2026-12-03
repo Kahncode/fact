@@ -18,7 +18,7 @@ import {
   withState,
   type TasksSearch,
 } from "@/lib/tasks-search";
-import { CLOSED_STATUSES, STATUS_LABELS, TASK_STATUSES } from "@/lib/task-status";
+import { CLOSED_STATUSES, STATUS_LABELS, TASK_STATUSES } from "@/lib/task-states";
 import { useSettled } from "@/lib/use-settled";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own

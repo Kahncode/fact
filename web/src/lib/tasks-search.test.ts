@@ -7,7 +7,7 @@ import {
   withState,
   type TasksSearch,
 } from "@/lib/tasks-search";
-import { TASK_STATUSES, type TaskStatusName } from "@/lib/task-status";
+import { TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { task } from "@/test/fixtures";
 
 test("the planning phase keeps only drafts: ideas are a state", () => {

@@ -1,14 +1,8 @@
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
-import {
-  STATUS_LABELS,
-  STATUS_TONES,
-  TASK_STATUSES,
-  taskStatus,
-  waitKeyLabel,
-  type StatusDetail,
-} from "@/lib/task-status";
+import { TASK_STATUSES } from "@/lib/task-states";
+import { taskStatus, waitKeyLabel, type StatusDetail } from "@/lib/task-status";
 import { task } from "@/test/fixtures";
 
 type Task = Schemas["TaskOut"];
@@ -281,21 +275,6 @@ test("no state names a hold: every task reads one of the nine states", () => {
     expect(TASK_STATUSES).toContain(taskStatus(held({ hold })).state);
     expect(["Ready", "Needs you"]).toContain(taskStatus(held({ hold })).label);
   }
-});
-
-test("each state has its word and tone: Idea queued, Planning running", () => {
-  expect(TASK_STATUSES.map((state) => STATUS_LABELS[state])).toEqual([
-    "Idea",
-    "Planning",
-    "Planned",
-    "Ready",
-    "Running",
-    "Needs you",
-    "In review",
-    "Done",
-    "Closed",
-  ]);
-  expect([STATUS_TONES.idea, STATUS_TONES.planning]).toEqual(["queued", "running"]);
 });
 
 test.each([

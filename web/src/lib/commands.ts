@@ -3,7 +3,7 @@ import type { Allowed } from "@/lib/access";
 import type { PageAction } from "@/lib/page-actions";
 import type { Recent } from "@/lib/recent";
 import { syncItem } from "@/lib/command-sync";
-import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-status";
+import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-states";
 
 // What the header's search-and-command box lists (docs/spec/11-ui-and-notifications.md, Keyboard and search): the
 // recent tasks and runs, the open page's actions, the pages to go to (project tabs and views, settings), and the
