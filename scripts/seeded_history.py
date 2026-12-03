@@ -4,8 +4,9 @@ The seeded API's run history, for the Playwright scenarios of a workflow's Insig
 Finished runs of workflow `standard` over two versions, ended on past days of the 30-day window with days between
 without a run: v1 (implement, review, wait for review) from 20 to 14 days ago, then v2 (implement, checks looping back
 to implement, wait for review: the loop run's and the live run's stages) from 12 to 8 days ago. So the dashboard has
-a version line for each, a stage new in v2 (Checks), one only v1 had (Review), repeated attempts, a cost a step did not
-report and time waiting for a person (on `wait_for_review`). None is within the last 7 days, so Home's numbers keep to
+a version line for each, a stage new in v2 (Checks), one only v1 had (Review), repeated attempts, costs that vary by
+day (each run's agent minutes at its own price), a cost a step did not report and time waiting for a person (on
+`wait_for_review`). None is within the last 7 days, so Home's numbers keep to
 the other seeded runs. Each run is recorded through the API as the worker would, then its `created_at` is moved to its
 start, which the API never sets from outside.
 """
@@ -40,16 +41,17 @@ class HistoryRun:
     stages: list[tuple[str, list[int]]]  # each stage with its attempts' minutes, in order
     wait_minutes: int = 0  # waiting for a person's review, at the end
     cost_unknown: bool = False  # its first agent step reported no cost
+    usd_per_minute: float = 0.09  # what a minute of its agent steps costs
 
 
 HISTORY: list[tuple[list[dict[str, str]], list[HistoryRun]]] = [
     (
         V1_MANIFEST,
         [
-            HistoryRun(20, "succeeded", [("implement", [30]), ("review", [8])], wait_minutes=180),
+            HistoryRun(20, "succeeded", [("implement", [30]), ("review", [8])], wait_minutes=180, usd_per_minute=0.12),
             HistoryRun(18, "succeeded", [("implement", [25, 15]), ("review", [10])], wait_minutes=60),
-            HistoryRun(18, "needs_human", [("implement", [40]), ("review", [12, 9])]),
-            HistoryRun(14, "succeeded", [("implement", [35]), ("review", [7])], wait_minutes=240),
+            HistoryRun(18, "needs_human", [("implement", [40]), ("review", [12, 9])], usd_per_minute=0.15),
+            HistoryRun(14, "succeeded", [("implement", [35]), ("review", [7])], wait_minutes=240, usd_per_minute=0.06),
         ],
     ),
     (
@@ -58,8 +60,10 @@ HISTORY: list[tuple[list[dict[str, str]], list[HistoryRun]]] = [
             HistoryRun(12, "succeeded", [("implement", [20]), ("checks", [3])], wait_minutes=90),
             HistoryRun(11, "succeeded", [("implement", [18, 6]), ("checks", [3, 2])], wait_minutes=30),
             HistoryRun(11, "succeeded", [("implement", [15]), ("checks", [2])], wait_minutes=45, cost_unknown=True),
-            HistoryRun(9, "succeeded", [("implement", [22, 8, 5]), ("checks", [3, 3, 2])], wait_minutes=20),
-            HistoryRun(8, "succeeded", [("implement", [16]), ("checks", [2])], wait_minutes=15),
+            HistoryRun(
+                9, "succeeded", [("implement", [22, 8, 5]), ("checks", [3, 3, 2])], wait_minutes=20, usd_per_minute=0.14
+            ),
+            HistoryRun(8, "succeeded", [("implement", [16]), ("checks", [2])], wait_minutes=15, usd_per_minute=0.05),
         ],
     ),
 ]
@@ -82,13 +86,13 @@ def _attempts(run: HistoryRun) -> list[tuple[str, int, int]]:
     return order
 
 
-def _usage(minutes: int, *, unknown: bool) -> dict[str, Any]:
+def _usage(minutes: int, usd_per_minute: float, *, unknown: bool) -> dict[str, Any]:
     return {
         "tokens_in": 40 * minutes,
         "tokens_out": 900 * minutes,
         "cache_read_tokens": 30_000 * minutes,
         "cache_write_tokens": 2_000 * minutes,
-        "cost_usd": None if unknown else f"{0.09 * minutes:.2f}",
+        "cost_usd": None if unknown else f"{usd_per_minute * minutes:.2f}",
     }
 
 
@@ -133,7 +137,7 @@ async def _steps(client: httpx.AsyncClient, run_id: str, start: datetime, run: H
             },
         )
         at += timedelta(minutes=minutes)
-        usage = _usage(minutes, unknown=unknown) if EXECUTORS[stage] == "agent" else {}
+        usage = _usage(minutes, run.usd_per_minute, unknown=unknown) if EXECUTORS[stage] == "agent" else {}
         unknown = unknown and EXECUTORS[stage] != "agent"  # only the first agent step reported no cost
         done = {"status": "finished", "outcome": outcome, "ended_at": at.isoformat(), **usage}
         await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", done)

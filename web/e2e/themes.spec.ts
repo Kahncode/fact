@@ -242,8 +242,20 @@ for (const theme of THEMES) {
     await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
     await page.goto("/projects/demo/insights?workflow=standard");
     await expect(page.locator("main svg").first()).toBeVisible();
+    await expect(page.getByRole("img", { name: /^What a run costs:/ })).toBeVisible();
     await test.info().attach(`insights-${theme}.png`, {
       body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    // the stage panel's time and cost charts
+    await page
+      .getByRole("table", { name: "Stages" })
+      .getByRole("row", { name: /^Implement/ })
+      .click();
+    const panel = page.getByRole("complementary", { name: "Stage Implement" });
+    await expect(panel.getByRole("img", { name: /^Cost per run, day by day:/ })).toBeVisible();
+    await test.info().attach(`insights-stage-${theme}.png`, {
+      body: await page.screenshot(),
       contentType: "image/png",
     });
     expect(errors).toEqual([]);

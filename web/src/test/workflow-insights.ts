@@ -22,7 +22,12 @@ export function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageI
     first_version: 1,
     tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
     attempt_runs: { once: 3, twice: 0, three_times: 1, four_or_more: 0 },
-    days: DAYS.map((day, index) => ({ day, seconds: index === 1 ? null : spread(400) })),
+    days: DAYS.map((day, index) => ({
+      day,
+      seconds: index === 1 ? null : spread(400),
+      cost_usd: index === 1 ? null : spread(0.5),
+      cost_unknown_runs: index === 2 ? 1 : 0,
+    })),
     ...fields,
   };
 }
@@ -113,6 +118,8 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
     total_seconds: index === 1 ? null : spread(3600),
     machine_seconds: index === 1 ? null : spread(900),
     waiting_seconds: index === 1 ? null : spread(1200),
+    cost_usd: index === 1 ? null : spread(2.5),
+    cost_unknown_runs: index === 2 ? 1 : 0, // Nov 29: one of its two runs reported no cost
   })),
   versions: VERSIONS,
   manifest: [

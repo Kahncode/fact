@@ -5,6 +5,7 @@ import { CompactNumber } from "@/components/compact-number";
 import { DrillLink } from "@/components/insights/drill-link";
 import { FailedRuns } from "@/components/insights/failed-runs";
 import { SpreadChart } from "@/components/insights/spread-chart";
+import { DOLLARS } from "@/components/insights/spread-format";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
 import { StatTile } from "@/components/ui/stat-tile";
@@ -17,9 +18,9 @@ import { cn } from "@/lib/utils";
 import type { VersionLine } from "@/lib/workflow-versions";
 
 // A workflow stage's panel (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stage panel), opened in the
-// split view as the run page's step panel: the stage's time per run day by day (median and band, with the version
-// lines), its runs by attempts (each row, and the runs that ran it more than once, a link to those runs), its totals,
-// its four sorts of token, then its newest failed runs (`FailedRuns`).
+// split view as the run page's step panel: the stage's time and cost per run day by day (median and band, with the
+// version lines, the cost's unknown days ringed), its runs by attempts (each row, and the runs that ran it more than
+// once, a link to those runs), its totals, its four sorts of token, then its newest failed runs (`FailedRuns`).
 
 type StageInsight = Schemas["StageInsight"];
 
@@ -241,6 +242,21 @@ export function StagePanel({
           highlight={highlight}
           onPickVersion={onPickVersion}
           level={3}
+        />
+        <SpreadChart
+          title="Cost per run, day by day"
+          id={`stage-cost-${stage.stage_id}`}
+          days={stage.days.map((day) => ({
+            day: day.day,
+            spread: day.cost_usd,
+            unknown: day.cost_unknown_runs,
+          }))}
+          versions={versions}
+          picked={picked}
+          highlight={highlight}
+          onPickVersion={onPickVersion}
+          level={3}
+          format={DOLLARS}
         />
         <RunsByAttempts stage={stage} scope={scope} />
         <Totals stage={stage} />

@@ -9,6 +9,7 @@ import {
   type TipContent,
 } from "@/components/insights/trend-frame";
 import { CompactNumber } from "@/components/compact-number";
+import { formatUsdTick } from "@/components/insights/spread-format";
 import { dayLabel } from "@/lib/day-chart";
 import type { DrillScope } from "@/lib/drill";
 import { formatUsd } from "@/lib/format";
@@ -27,11 +28,6 @@ const PLOT = 150;
 const BASE = TOP + PLOT;
 const LANE = BASE + 12; // the unknown-cost rings
 const HEIGHT = LANE + 26;
-
-/** A gridline's label: whole dollars without cents. */
-function dollars(value: number): string {
-  return Number.isInteger(value) ? `$${String(value)}` : formatUsd(value);
-}
 
 function steps(count: number): string {
   return `${String(count)} ${count === 1 ? "step" : "steps"}`;
@@ -131,7 +127,7 @@ function CostPlot(props: PlotProps<DayCost>) {
   const y = (value: number) => BASE - (value / top) * PLOT;
   return (
     <>
-      <YGrid at={props.at} ticks={ticks} y={y} format={dollars} />
+      <YGrid at={props.at} ticks={ticks} y={y} format={formatUsdTick} />
       <Lines {...props} y={y} />
       <UnknownRings {...props} y={y} />
       <Cursor {...props} y={y} />

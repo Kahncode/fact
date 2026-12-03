@@ -4339,9 +4339,12 @@ export interface components {
         };
         /**
          * StageDay
-         * @description A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.
+         * @description A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.
          */
         StageDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
@@ -4378,6 +4381,8 @@ export interface components {
             machine_seconds: number;
             /** Machine Seconds Per Run */
             machine_seconds_per_run: number;
+            /** Previous Cost Per Run Usd */
+            previous_cost_per_run_usd?: string | null;
             /** Previous Machine Seconds Per Run */
             previous_machine_seconds_per_run?: number | null;
             /** Retries */
@@ -4853,9 +4858,12 @@ export interface components {
         };
         /**
          * TimeDay
-         * @description The runs that ended on one UTC day: their total time, machine time and time waiting for a person.
+         * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
