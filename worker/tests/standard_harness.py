@@ -58,6 +58,7 @@ from standard_results import agent_sessions, change_set_states, checks, finished
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import Client, WorkflowHandle, WorkflowHistory
+from temporalio.exceptions import ApplicationError
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
@@ -171,7 +172,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RESTORE_SESSION)
     async def restore_session(self, spec: SessionFileInput) -> None:
         self._call(RESTORE_SESSION, spec)
-        assert self.sessions[spec.key] == spec.session_id
+        if self.sessions.get(spec.key) != spec.session_id:  # as the worker's: missing, a fallback's fails at once
+            msg = f"no session file {spec.key}"
+            raise ApplicationError(msg, non_retryable=True)
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:

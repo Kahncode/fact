@@ -15,7 +15,8 @@ run, whatever happened:
 
 Every end records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
 state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
-(`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and
+(`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
+sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
 `fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
@@ -58,7 +59,7 @@ BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
 # how a run's end reaches its task: a merged change set closes it, and so does a `succeeded` run with no change set
 # but a `tasks` output (`completed`: what it filed was its work); the others hold it (`fact:needs-human`,
-# `task_held`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
+# `task_held`), but a planning run's `stopped` says nothing (`_planning_stop`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
     RunOutcome.NEEDS_HUMAN: "needs_human",
@@ -179,8 +180,11 @@ class LifecycleSteps(Component):
 
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
-        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing.
+        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
+        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`).
         """
+        if self._planning_stop(result):
+            return
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
         if state == ChangeSetState.MERGED and self.run.merged_by_fact:
@@ -218,7 +222,13 @@ class LifecycleSteps(Component):
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
 
+    def _planning_stop(self, result: RunResult) -> bool:
+        """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""
+        return result.outcome == RunOutcome.STOPPED and type(self.run.workflow).planning
+
     def _end_event(self, result: RunResult) -> TaskEvent | None:
+        if self._planning_stop(result):
+            return None
         if result.outcome != RunOutcome.SUCCEEDED:
             return END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:

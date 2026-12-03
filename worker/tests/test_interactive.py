@@ -1,7 +1,8 @@
 """
 The `Interactive` step: turns, Apply and Finish through `send_message`, and the idle window.
 
-Turns resume one session, every message joins the conversation, and an idle session releases its slot and workspace.
+Turns resume one session, every message joins the conversation, and an idle session releases its slot and workspace
+(a planning session's run stops instead: `test_plan_workflow.py`).
 """
 
 import asyncio
@@ -162,7 +163,7 @@ async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> N
 async def test_an_idle_session_releases_its_slot_and_workspace_and_a_message_resumes_it_in_a_fresh_one() -> None:
     turns, fakes = Turns(), FakeActivities()
     env = await time_skipping_env()
-    run = run_input().model_copy(update={"idle_release": timedelta(minutes=10)})
+    run = run_input().model_copy(update={"idle_stop": timedelta(minutes=10)})
     async with workers(env.client, fakes, LightPlanning, real=[turns.agent_step, turns.record_message]):
         handle = await env.client.start_workflow(
             LightPlanning.run, run, id="run-interactive-idle", task_queue=WORKFLOW_QUEUE, result_type=RunResult

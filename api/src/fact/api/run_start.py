@@ -18,6 +18,7 @@ from urllib.parse import quote
 
 from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
+from fact.api.planning_sessions import proposal_discarded
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
 from fact.api.repository_admins import admitted
@@ -32,7 +33,7 @@ from fact.core.models import MirroredTask, Project, Repository, Run
 from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import branch_name, parse_key, safe_key
-from fact.core.types import RepoCheckout, RunInput
+from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -93,8 +94,9 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
 
     Runs that never started (a failed start) are skipped; the first other run back that was not stopped ends the
-    search, so a merged or failed run in between means the note is stale. A stopped run with no note (its plan was
-    rejected, or writing the note failed) is passed over for the older stopped run's note.
+    search, so a merged or failed run in between means the note is stale, and so does a planning run whose draft was
+    discarded (Plan starts afresh). A stopped run with no note (its plan was rejected, or writing the note failed) is
+    passed over for the older stopped run's note.
     """
     query = (
         select(Run.id, Run.outcome)
@@ -103,7 +105,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .order_by(Run.created_at.desc(), Run.id.desc())
     )
     for run_id, outcome in (await session.execute(query)).all():
-        if outcome != RunOutcome.STOPPED:
+        if outcome != RunOutcome.STOPPED or await proposal_discarded(session, run_id):
             return None
         if await asyncio.to_thread(store.exists, key := handoff_key(run_id)):
             return key
@@ -279,10 +281,11 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     *,
     webhooks: bool = False,
     number: int | None = None,
-    idle_release: timedelta | None = None,
+    idle_stop: timedelta | None = None,
     runner_workflow: str | None = None,
     job_deadline_margin: timedelta | None = None,
     proposal: dict[str, Any] | None = None,
+    resumed_session: SavedSession | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
@@ -319,7 +322,8 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
         proposal=proposal,
-        **({} if idle_release is None else {"idle_release": idle_release}),
+        resumed_session=resumed_session,
+        **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )
 

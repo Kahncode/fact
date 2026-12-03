@@ -10,6 +10,7 @@ from fact.api.deps import get_session
 from fact.api.notification_resolve import output_recorded
 from fact.api.run_schemas import OutputIn, OutputOut
 from fact.core.models import Run, RunOutputRow, utcnow
+from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -61,8 +62,11 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
             await output_recorded(session, run_id, body.output_type, body.state)
             await session.commit()
             return row
+    discarded = row.key == PROPOSAL_KEY and row.state == DISCARDED  # Discard deleted the draft
     for field, value in body.model_dump().items():
         setattr(row, field, value)
+    if discarded:  # a turn of the cancelled run recorded after it does not bring it back
+        row.state = DISCARDED
     row.updated_at = utcnow()
     await output_recorded(session, run_id, body.output_type, body.state)
     await session.commit()

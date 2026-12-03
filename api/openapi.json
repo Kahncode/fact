@@ -526,6 +526,32 @@
         "title": "DayRuns",
         "type": "object"
       },
+      "DraftDiscarded": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
+          },
+          "deleted_branches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted Branches",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "cancelled",
+          "deleted_branches"
+        ],
+        "title": "DraftDiscarded",
+        "type": "object"
+      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -2056,6 +2082,7 @@
           "task_held",
           "task_filed",
           "step_notice",
+          "draft_saved",
           "error"
         ],
         "title": "NotificationType",
@@ -2314,7 +2341,8 @@
           "deployment",
           "tasks",
           "proposal",
-          "project"
+          "project",
+          "session"
         ],
         "title": "OutputType",
         "type": "string"
@@ -5795,7 +5823,8 @@
           "thinking",
           "applying",
           "committing",
-          "waiting"
+          "waiting",
+          "stopping"
         ],
         "title": "SessionState",
         "type": "string"
@@ -11149,6 +11178,55 @@
         "summary": "Get Task"
       }
     },
+    "/api/v1/projects/{project}/tasks/{key}/draft/discard": {
+      "post": {
+        "description": "Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR.",
+        "operationId": "discard_draft_api_v1_projects__project__tasks__key__draft_discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDiscarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Draft"
+      }
+    },
     "/api/v1/projects/{project}/tasks/{key}/labels": {
       "patch": {
         "description": "Set the issue's ready, priority, type and complexity labels and return the task as the mirror then holds it.",
@@ -13159,46 +13237,6 @@
         "summary": "Session Status"
       }
     },
-    "/api/v1/runs/{run_id}/session/abandon": {
-      "post": {
-        "description": "Abandon the session: stop the run with the reason `abandoned`, writing nothing.\n\nThe conversation and the last stored `proposal` output stay, and a session task closes as dropped once the run\nends; Plan on it later resumes the session. 409 once the run ended.",
-        "operationId": "abandon_api_v1_runs__run_id__session_abandon_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Touched"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Abandon"
-      }
-    },
     "/api/v1/runs/{run_id}/session/apply": {
       "post": {
         "description": "Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.",
@@ -13421,7 +13459,7 @@
     },
     "/api/v1/runs/{run_id}/session/pause": {
       "post": {
-        "description": "Pause the session: release its workspace and slot at once (the long wait) and leave the run open.\n\nThe next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.",
+        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
         "operationId": "pause_api_v1_runs__run_id__session_pause_post",
         "parameters": [
           {

@@ -25,9 +25,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/session/pause", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
-    ("/api/v1/runs/{run_id}/session/abandon", "POST"): [
-        "test_interactive.test_abandon_cancels_the_workflow_with_the_reason_abandoned"
-    ],
     ("/api/v1/runs/{run_id}/session/finish", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
@@ -218,8 +215,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
         "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
-        "test_planning.test_an_abandoned_session_closes_dropped_and_continue_resumes_it_with_its_proposal",
+        "test_planning.test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_its_agent_session",
         "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
+        "test_planning.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
+        "test_planning.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",

@@ -19,7 +19,8 @@ A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md
 it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
 never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose commit's
 merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
-the step's next turn to be told; it never ends the run.
+the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason `discarded`)
+pushes nothing: Discard deletes its work branch.
 
 A step limited to paths (`Agent(paths=...)`) wraps its sessions in `limit_to` and `unlimit`: `limit_to` reads each
 clone's head (the `branch_heads` activity; a read-only one also the tree of its files, `worktree_states`), and every checkpoint until `unlimit` (its own, and a long wait's during
@@ -51,7 +52,7 @@ with workflow.unsafe.imports_passed_through():
         StepOutcomeInput,
     )
     from fact.core.enums import StepOutcome
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.core.types import DISCARDED, SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.activities import call_activity
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human
@@ -132,6 +133,9 @@ class CheckpointSteps(Component):
             return True
         if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
             return False
+        if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
+            self.dirty = []
+            return True
         pushing = asyncio.create_task(self._push())
         try:
             return await asyncio.shield(pushing)

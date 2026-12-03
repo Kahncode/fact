@@ -24,7 +24,7 @@ from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
-from fact.api.planning_sessions import latest_proposal
+from fact.api.planning_sessions import latest_draft
 from fact.api.pools import pool_load
 from fact.api.projects import is_paused, registered
 from fact.api.run_counts import run_histories
@@ -310,7 +310,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         given = await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
-        proposal = await latest_proposal(session, run.project_id, run.task_key) if plan else None
+        draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         pool = settings.pool(found.config.runner_pool)
@@ -322,10 +322,11 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             started_by,
             webhooks=settings.github_webhooks,
             number=number,
-            idle_release=settings.interactive.idle_release,
+            idle_stop=settings.interactive.idle_stop,
             runner_workflow=pool.runner_workflow if pool else None,
             job_deadline_margin=pool.job_deadline_margin if pool else None,
-            proposal=proposal,
+            proposal=draft.proposal if draft else None,
+            resumed_session=draft.saved if draft else None,
         ).model_copy(update={"instructions": [each.instruction for each in given]})
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))

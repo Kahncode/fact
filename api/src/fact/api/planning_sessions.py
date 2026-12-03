@@ -3,17 +3,19 @@ Planning session tasks (`08-planning.md`, The planner): the internal task New ta
 
 A session task is never in the tracker. It is created with the person's first message as its body
 (`create_session_task`) and its planning run starts at once (`fact.api.routers.planning`). It never queues
-(`fact.api.mirror.compute.is_ready`), and lives and ends with its run: `session_run_ended` closes it once the run ends,
-as completed when the run succeeded (the session committed; its page lists the tasks created, the run's `tasks`
-output) and as dropped otherwise (abandoned, expired, stopped, failed). A closed session task stays as the record of
-its session, hidden from the Tasks tab's default list.
+(`fact.api.mirror.compute.is_ready`), and lives as long as its session (`08-planning.md`, Drafts):
+`session_run_ended` closes it `completed` once a run of it succeeded (the session committed; its page lists the tasks
+created, the run's `tasks` output). Any other end (idle, paused, stopped, failed) leaves it open, listed in the Tasks
+tab, while it holds a draft (`latest_draft`); Discard closes it `dropped` (`fact.api.routers.planning_drafts`). A
+closed session task stays as the record of its session, hidden from the Tasks tab's default list.
 
-Continue (Plan on it): after an abandoned or expired session the same task opens again (`reopen_session_task`) and its
-new run gets the handoff, the conversation and the stored proposal (`latest_proposal`); after a committed one a new
-session task starts whose body is the old conversation and the keys it created (`continuation_body`), and the old one
-is left as it was.
+Resume planning (Plan on a task with a draft) starts a new run with the stored proposal and the agent session the last
+run saved (`latest_draft`). Continue (Plan on a closed session task): a `dropped` one (discarded, or closed before
+drafts) opens again (`reopen_session_task`); after a committed one a new session task starts whose body is the old
+conversation and the keys it created (`continuation_body`), and the old one is left as it was.
 """
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -25,8 +27,9 @@ from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.tasks import SESSION_TASK_PREFIX, internal_key, is_session_task, session_task_number
-from fact.core.types import PROPOSAL_KEY, TASKS_KEY
+from fact.core.types import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY, SavedSession
 from fastapi import HTTPException, status
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,8 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 COMPLETED = "completed"  # its session committed
-DROPPED = "dropped"  # its session ended uncommitted: abandoned, expired, stopped or failed
-ABANDONED = "abandoned"  # the stop reason of an abandoned session, and of one that expired
+DROPPED = "dropped"  # its session's draft was discarded (or, before drafts, its run ended uncommitted)
 CREATE_ATTEMPTS = 3
 DEFAULT_TITLE = "Planning session"
 
@@ -89,16 +91,19 @@ def reopen_session_task(row: MirroredTask) -> None:
 
 async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     """
-    Close the session task `run` worked on once it ends: completed when it succeeded, dropped otherwise; the caller commits.
+    Close the session task `run` worked on as completed once the run succeeded (it committed); the caller commits.
 
-    Any other task, a run that had already ended, or a session task closed already is left as it is.
+    Any other end leaves it open: it holds a draft until Resume planning commits it or Discard closes it. Any other
+    task, a run that had already ended, or a session task closed already is left as it is.
     """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED or not is_session_task(run.task_key):
+        return
+    if run.outcome != RunOutcome.SUCCEEDED:
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
         return
-    await close_session_task(session, row, COMPLETED if run.outcome == RunOutcome.SUCCEEDED else DROPPED)
+    await close_session_task(session, row, COMPLETED)
 
 
 async def session_not_started(session: AsyncSession, key: str, reason: str = DROPPED) -> None:
@@ -138,17 +143,45 @@ async def _output(session: AsyncSession, run_id: str, key: str) -> dict[str, Any
     return await session.scalar(query)
 
 
-async def latest_proposal(session: AsyncSession, project_id: int, task_key: str) -> dict[str, Any] | None:
-    """
-    Return the stored proposal a continued session starts from: the `proposal` output of the task's last run.
+async def proposal_discarded(session: AsyncSession, run_id: str) -> bool:
+    """Whether Discard deleted the draft of run `run_id`: its `proposal` output's state is `discarded`."""
+    query = select(RunOutputRow.state).where(RunOutputRow.run_id == run_id, RunOutputRow.key == PROPOSAL_KEY)
+    return await session.scalar(query) == DISCARDED
 
-    Only when that run was a planning session that ended uncommitted (abandoned, expired, stopped, failed): a committed
-    one wrote its proposal, and any other run since makes it stale. None otherwise.
+
+@dataclass(frozen=True)
+class Draft:
+    """What an uncommitted planning session keeps between runs, from its last run (`08-planning.md`, Drafts)."""
+
+    run: Run  # the task's last run: a planning run that ended uncommitted
+    proposal: dict[str, Any] | None  # its `proposal` output
+    saved: SavedSession | None  # the agent session it saved as it stopped (its `session` output)
+
+
+async def latest_draft(session: AsyncSession, project_id: int, task_key: str) -> Draft | None:
+    """
+    Return the task's draft: its last run, when that was a planning session that ended uncommitted and not discarded.
+
+    A committed one wrote its proposal, a discarded one deleted it, and any other run since makes it stale: None.
     """
     run = await _last_run(session, project_id, task_key)
     if run is None or run.trigger != RunTrigger.PLAN or run.outcome == RunOutcome.SUCCEEDED:
         return None
-    return await _output(session, run.id, PROPOSAL_KEY)
+    if await proposal_discarded(session, run.id):
+        return None
+    saved = None
+    if (data := await _output(session, run.id, SESSION_KEY)) is not None:
+        try:
+            saved = SavedSession.model_validate(data)
+        except ValidationError:
+            log.warning("saved_session_unreadable", run_id=run.id)
+    return Draft(run=run, proposal=await _output(session, run.id, PROPOSAL_KEY), saved=saved)
+
+
+async def latest_proposal(session: AsyncSession, project_id: int, task_key: str) -> dict[str, Any] | None:
+    """Return the stored proposal a continued session starts from: its draft's (`latest_draft`), else None."""
+    draft = await latest_draft(session, project_id, task_key)
+    return draft.proposal if draft is not None else None
 
 
 async def continuation_body(session: AsyncSession, row: MirroredTask) -> str:

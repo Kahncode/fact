@@ -64,6 +64,7 @@ class OutputType(StrEnum):
     TASKS = "tasks"  # the tasks a planning run's commit (or a run's Apply) created and edited in the task source
     PROPOSAL = "proposal"  # a planning session's current proposal, stored after every turn and every edit
     PROJECT = "project"  # the project an onboarding run made active
+    SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
 
 
 class ChangeSetState(StrEnum):
@@ -124,6 +125,7 @@ class NotificationType(StrEnum):
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
     TASK_FILED = "task_filed"  # a run nobody watches (a `report`) created a task: Plan it or mark it ready
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
+    DRAFT_SAVED = "draft_saved"  # a planning session's run stopped idle: its draft waits for Resume planning or Discard
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
 
 
@@ -155,5 +157,6 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.TASK_HELD: NotificationSeverity.WARNING,
     NotificationType.TASK_FILED: NotificationSeverity.INFO,
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
+    NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
 }

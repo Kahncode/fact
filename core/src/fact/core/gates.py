@@ -66,7 +66,7 @@ class SessionActionType(StrEnum):
     FINISH = "finish"  # end the step: it returns the last output
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
-    PAUSE = "pause"  # release the workspace and slot now (the long wait); the next message resumes the session
+    PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
 
 
 class SessionAction(_Model):
@@ -83,6 +83,7 @@ class SessionState(StrEnum):
     APPLYING = "applying"  # the apply callable runs
     COMMITTING = "committing"  # the commit runs: the spec lands, then the tasks are written
     WAITING = "waiting"  # waiting for you
+    STOPPING = "stopping"  # a planning run ends (idle or paused): it saves its draft first
 
 
 class SessionStatus(_Model):
