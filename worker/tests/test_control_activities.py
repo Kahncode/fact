@@ -48,8 +48,8 @@ async def test_record_run_started_stores_the_manifest_in_run_detail(client: Asyn
 
 
 async def test_record_run_started_records_the_pinned_version(client: AsyncClient, run_id: str) -> None:
-    home = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
-    config = "89abcdef0123456789abcdef0123456789abcdef"  # pragma: allowlist secret
+    home = "0123456789abcdef0123456789abcdef01234567"
+    config = "89abcdef0123456789abcdef0123456789abcdef"
     version = f"fedcba987654+{config}"
     activities = ControlActivities(BASE, client, home_sha=home, config_version=config)
 

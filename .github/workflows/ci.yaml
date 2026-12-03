@@ -75,6 +75,31 @@ jobs:
                 - "deploy/temporal/**"
                 - ".github/workflows/ci.yaml"
 
+  secrets:
+    # Every change, docs included, is scanned for secrets with betterleaks over the commits it adds: the PR's, the push's,
+    # or the last commit when run by hand. fact's config only (.github/betterleaks.toml, which waits for a person), with
+    # `betterleaks:allow` comments and ignore files disregarded, so a committed allowlist cannot pass a secret.
+    runs-on: ubuntu-latest
+    env:
+      BETTERLEAKS_VERSION: "1.10.1"
+      BETTERLEAKS_SHA256: c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install betterleaks
+        run: |
+          asset="betterleaks_${BETTERLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$asset" "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/$asset"
+          echo "${BETTERLEAKS_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP" betterleaks
+      - name: Scan the added commits
+        env:
+          RANGE: ${{ github.event_name == 'pull_request' && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || github.event_name == 'push' && format('{0}..{1}', github.event.before, github.sha) || '-1' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/no-ignore"
+          "$RUNNER_TEMP/betterleaks" git . --log-opts="$RANGE" --config .github/betterleaks.toml             --ignore-gitleaks-allow --gitleaks-ignore-path "$RUNNER_TEMP/no-ignore" --redact --no-banner --verbose
+
   check:
     needs: paths
     if: needs.paths.outputs.python == 'true'
@@ -120,12 +145,12 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_PASSWORD: postgres  # pragma: allowlist secret
+          POSTGRES_PASSWORD: postgres
         ports: ["5432:5432"]
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      FACT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres  # pragma: allowlist secret
+      FACT_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       # the assets are in git LFS (.gitattributes): check their files out, not their pointers
       - uses: actions/checkout@v4
@@ -302,7 +327,7 @@ jobs:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
     # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
     if: always()
-    needs: [paths, check, postgres, web, site, images, temporal-image]
+    needs: [paths, secrets, check, postgres, web, site, images, temporal-image]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

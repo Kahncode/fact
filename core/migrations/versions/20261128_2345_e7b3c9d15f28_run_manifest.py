@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "e7b3c9d15f28"  # pragma: allowlist secret
-down_revision: str | None = "d6a2b8c04e17"  # pragma: allowlist secret
+revision: str = "e7b3c9d15f28"
+down_revision: str | None = "d6a2b8c04e17"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

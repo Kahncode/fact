@@ -4,7 +4,7 @@ from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from pydantic import SecretStr
 
 # Samples are built from parts so no scanner mistakes this file for a leak
-_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # pragma: allowlist secret (a made-up sample)
+_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # a made-up sample
 _PEM = "\n".join(
     [
         "-----BEGIN " + "RSA PRIVATE KEY-----",

@@ -19,7 +19,7 @@ from httpx import ASGITransport, AsyncClient
 PROJECT = "https://project.supabase.co"
 ISSUER = f"{PROJECT}/auth/v1"
 KID = "test-key"
-SECRET = "session-secret-for-tests"  # noqa: S105  # pragma: allowlist secret
+SECRET = "session-secret-for-tests"  # noqa: S105
 KEY = ec.generate_private_key(ec.SECP256R1())
 ORIGIN = "https://fact.example"
 

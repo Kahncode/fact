@@ -30,7 +30,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update
 from sse_stream import SseStream, open_stream
 
-SECRET = "ghp_" + "a1B2" * 9  # a GitHub token an agent echoed into its log  # pragma: allowlist secret
+SECRET = "ghp_" + "a1B2" * 9  # a GitHub token an agent echoed into its log
 LOG = f"cloning\nexport GITHUB_TOKEN={SECRET}\ndone, no newline at the end {SECRET}"
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}

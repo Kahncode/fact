@@ -19,7 +19,7 @@ from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
 REPO = "acme/widget"
-SHA = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret - a fake commit SHA
+SHA = "0123456789abcdef0123456789abcdef01234567"  # a fake commit SHA
 PR = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha=SHA)
 TOKEN = "ghs_ci_secret_42"  # noqa: S105 - fake
 CHECK_RUNS = f"/repos/{REPO}/commits/{SHA}/check-runs"
