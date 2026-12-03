@@ -67,6 +67,8 @@ Decided 28 Nov 2026, holding until 1.0. **The organization is trusted; external 
 3. **The default branch changes only through checks the agent cannot fake.** Every change is a PR; whatever fact checks about it (the files it changes, the planning paths, classification's path signals) is read from GitHub, never from the sandbox, where the agent controls git itself.
 4. **Untrusted content is screened.** Text with no author to filter (CI logs, check output, web pages, repository and dependency files, tool output) is marked as data wherever fact assembles it into a prompt; a screening model is evaluated later, for untrusted text only.
 
+The layers keep secrets from reaching an agent; what one prints anyway is scrubbed on its way out of fact, on every read, every post to GitHub and every push (`19-cloud.md`, The scrubber).
+
 **Where each input stands:**
 
 | Input | Author | Rule |
