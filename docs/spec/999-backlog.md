@@ -23,7 +23,6 @@ Goal: a public project can take issues and PRs from strangers, and the public si
 
 | Item | Issue | Priority |
 |---|---|---|
-| railway-plan runs PR-branch code with the production Railway token | #516 | urgent |
 | Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
 | Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |
 | Open source projects: a maintainer approves an outsider's issue text (the text pinned when marked ready, held again on an outsider's edit) instead of runs taking maintainers' issues only | no issue | |
