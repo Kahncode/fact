@@ -1,5 +1,6 @@
 import hashlib
 import io
+import re
 import tarfile
 from pathlib import Path
 
@@ -66,3 +67,14 @@ def test_the_image_binary_is_used_when_installed(tmp_path: Path, monkeypatch: py
     installed.parent.mkdir(parents=True)
     installed.write_bytes(b"")
     assert betterleaks.binary(PLATFORM, tmp_path / "data") == installed
+
+
+def test_the_sandbox_image_installs_the_pinned_release() -> None:
+    """Fact's sandbox Dockerfile cannot run this module (its folder is the whole build context): it copies the pins."""
+    dockerfile = Path(__file__).resolve().parents[2] / ".fact" / "sandboxes" / "python" / "Dockerfile"
+    args = dict(re.findall(r"^ARG (BETTERLEAKS_\w+)=(\S+)$", dockerfile.read_text(encoding="utf-8"), re.MULTILINE))
+    assert args == {
+        "BETTERLEAKS_VERSION": betterleaks.VERSION,
+        "BETTERLEAKS_SHA256_LINUX_X64": betterleaks.SHA256["linux_x64"],
+        "BETTERLEAKS_SHA256_LINUX_ARM64": betterleaks.SHA256["linux_arm64"],
+    }

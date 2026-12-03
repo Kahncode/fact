@@ -17,7 +17,7 @@ from pathlib import Path
 import asyncpg
 import boto3
 import pytest
-from fact.core import secrets
+from fact.core import betterleaks, secrets
 from fact.core.db import render
 from fact.core.migrate import upgrade
 from fact.core.settings import S3Settings
@@ -138,15 +138,32 @@ def local_s3(_s3_server: str) -> S3Settings:
     return s3
 
 
-@pytest.fixture(autouse=True, scope="session")
-def _betterleaks_once(request: pytest.FixtureRequest) -> Iterator[None]:
-    """
-    Find betterleaks in one cache shared across the session's tests and runs (`.pytest_cache`).
+# Where the tests find betterleaks when no image installed it: CI installs it here before the tests
+# (`python -I core/src/fact/core/betterleaks.py .tools`), and so can a developer, once.
+TEST_TOOLS = Path(__file__).parent / ".tools"
 
-    Never in a test's own `data_dir`: fetched once, on the first scan, unless an image installed it.
+
+def _preinstalled_betterleaks() -> Path:
+    platform = betterleaks.host_platform()
+    executable = "betterleaks.exe" if platform.startswith("windows") else "betterleaks"
+    for root in (betterleaks.PREINSTALLED, TEST_TOOLS):
+        path = betterleaks.install_dir(root, platform) / executable
+        if path.is_file():
+            return path
+    msg = (
+        f"betterleaks {betterleaks.VERSION} is not installed for the tests, which never download it:"
+        " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
+    )
+    raise betterleaks.BetterleaksError(msg)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _preinstalled_betterleaks_only() -> Iterator[None]:
     """
-    tools = request.config.cache.mkdir("fact-betterleaks") if request.config.cache else None
+    Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`.tools`), never a download.
+
+    Network is localhost fakes only (the testing skill): a scan without either fails, saying how to install it.
+    """
     with pytest.MonkeyPatch.context() as patch:
-        if tools is not None:
-            patch.setattr(secrets, "_binary", lambda: secrets._binary_in(tools))  # noqa: SLF001
+        patch.setattr(secrets, "_binary", _preinstalled_betterleaks)
         yield
