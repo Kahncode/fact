@@ -39,8 +39,47 @@ class RunnerCapabilities:
     supports_resume: bool = True
 
 
+def clone_overrides(hooks_path: str) -> tuple[tuple[str, str], ...]:
+    """
+    Return what fact's own git commands pass with `-c`, over the clone's `.git/config` (which the agent can edit).
+
+    No hook (`core.hooksPath` at `hooks_path`, a location holding none), no fsmonitor command, no `ext::` remote
+    running a command, and git's own programs for the `ssh` and local transports, so no setting of the clone starts a
+    program of the agent's while the command holds a token.
+    """
+    return (
+        ("core.hooksPath", hooks_path),
+        ("core.fsmonitor", "false"),
+        ("protocol.ext.allow", "never"),
+        ("core.sshCommand", "ssh"),
+        ("remote.origin.receivepack", "git-receive-pack"),
+        ("remote.origin.uploadpack", "git-upload-pack"),
+    )
+
+
+@dataclass(frozen=True)
+class FactGit:
+    """
+    How fact runs git itself in a runner's workspace, so that the agent working there cannot take the command over.
+
+    `command` starts git by its absolute path, never looked up on `PATH` (where the agent can put its own `git`); on
+    the `docker` pool through `/usr/bin/env`, which turns the agent user's and the system git config off and limits
+    `PATH` to root-owned folders for the programs git starts itself (`git-lfs`, the transports). `config` is passed
+    with `-c`, so it wins over the clone's `.git/config` (`clone_overrides`, plus the runner's credential helper).
+    """
+
+    command: tuple[str, ...]
+    config: tuple[tuple[str, str], ...] = ()
+
+    def argv(self, args: Sequence[str]) -> list[str]:
+        """Return the command running `git <args>`."""
+        flags = [flag for key, value in self.config for flag in ("-c", f"{key}={value}")]
+        return [*self.command, *flags, *args]
+
+
 class Runner(Protocol):
     task_queue: str  # the queue its handles name: the workers that reach its workspaces poll it
+    fact_git: FactGit  # how fact runs its own git commands in its workspaces (`fact.worker.workspace_git`)
 
     async def prepare(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         """Create the run's workspace: one checkout per repository on its task branch."""

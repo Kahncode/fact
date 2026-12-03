@@ -102,7 +102,8 @@ class StepContext:
         """Log `warning` and add it to the outputs of the result the step finished with (`outputs.warning`)."""
         self.log(warning)
         if self.result is not None:
-            outputs = {**self.result.outputs, "warning": warning}
+            earlier = self.result.outputs.get("warning")
+            outputs = {**self.result.outputs, "warning": f"{earlier}\n{warning}" if earlier else warning}
             self.result = self.result.model_copy(update={"outputs": outputs})
 
     def close_log(self) -> None:

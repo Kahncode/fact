@@ -17,6 +17,7 @@ from fact.core.github.client import (
     GitHubForbiddenError,
     GitHubNotFoundError,
     github_client,
+    revoke_token,
 )
 from fact.core.github.etags import ETagCache
 from fact.core.github.labels import (
@@ -51,6 +52,7 @@ __all__ = [
     "bot_login",
     "by_app",
     "github_client",
+    "revoke_token",
     "shared_app",
     "split_full_name",
     "sync_labels",

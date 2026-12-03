@@ -5,10 +5,12 @@ The push runs `git lfs push origin <branch>` first, then `git push --no-verify o
 explicitly, so the repository's pre-push hooks (where `git lfs` would otherwise upload) never run. A project's checks
 belong in `pre-commit` hooks or check steps.
 
-The write token reaches the two commands only through their environment: as `GITHUB_TOKEN` (which the `docker` pool's
-credential helper reads, and which keeps the runner from adding its read token) and as an `http.<url>.extraHeader`
-for `https://github.com/` in `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`. It is never in argv, never
-written to a git config file, and is redacted from every output line handed to the caller.
+The write token reaches the two commands only through their environment: as `GITHUB_TOKEN` (which the credential helper
+fact passes on the `docker` pool reads, and which keeps the runner from adding its read token) and as an
+`http.<url>.extraHeader` for `https://github.com/` in `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`. It is never in argv, never
+written to a git config file, and is redacted from every output line handed to the caller. The commands run git as
+the runner's `fact_git` says (`fact.worker.workspace_git`), so nothing of the agent's sees the token, and the caller
+revokes it once its pushes end (`fact.worker.activities.plan_push`).
 
 A planning session's work branch is pushed with `push_branch` too, fast-forward only; its commit lands through
 `fact.worker.plan_land`. fact never forces a push.
@@ -21,8 +23,8 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
-from fact.worker.runners.docker import TOKEN_ENV
 from fact.worker.runners.process import build_env, spawn, stream
+from fact.worker.runners.sandbox_git import TOKEN_ENV
 from fact.worker.workspace_git import WorkspaceGit
 
 GIT_TIMEOUT = 600.0

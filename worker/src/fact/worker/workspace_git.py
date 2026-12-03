@@ -4,6 +4,11 @@ Git in a run's clone, always through `Runner.exec`: on the host with `LocalRunne
 Every workspace step that runs git (`sync_base`, `push_branch`, `checkpoint`, `land_plan`) goes through
 here, so no activity opens a path of `WorkspaceHandle.repos` itself. The runner adds what its pool gives every command
 (the `docker` pool: a fresh read token); a caller's `env` wins.
+
+The agent controls the sandbox, so every command here runs git as the runner's `fact_git` says
+(`fact.worker.runners.base.FactGit`): by its absolute path, never `PATH`, with the clone's hooks and the settings of
+`clone_overrides` turned off and, on the `docker` pool, the agent user's git config ignored
+(`docs/spec/09-runners-and-harnesses.md`, Execution zones).
 """
 
 from collections.abc import Callable, Mapping
@@ -31,7 +36,11 @@ class WorkspaceGit:
         lines: list[str] = []
         code = -1
         stream = self.runner.exec(
-            self.handle, ["git", *args], cwd=self.worktree, env={**GIT_ENV, **(env or {})}, timeout=GIT_TIMEOUT_S
+            self.handle,
+            self.runner.fact_git.argv(args),
+            cwd=self.worktree,
+            env={**GIT_ENV, **(env or {})},
+            timeout=GIT_TIMEOUT_S,
         )
         async for item in stream:
             if isinstance(item, ExecLine):

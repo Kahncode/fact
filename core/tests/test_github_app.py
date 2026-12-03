@@ -188,6 +188,15 @@ async def test_repositories_token_is_scoped_and_cached_apart(gh: GitHubApp, fake
     assert await gh.repositories_token(["kahncode/fact", "Kahncode/site"], {"contents": "read"}) is read
 
 
+async def test_a_fresh_token_is_minted_each_time_and_never_handed_out_again(gh: GitHubApp) -> None:
+    write = {"contents": "write"}
+    first = await gh.repositories_token(["Kahncode/fact"], write, fresh=True)
+    second = await gh.repositories_token(["Kahncode/fact"], write, fresh=True)
+    cached = await gh.repositories_token(["Kahncode/fact"], write)
+
+    assert len({first.token, second.token, cached.token}) == 3  # noqa: PLR2004 - three mints
+
+
 async def test_installation_token_not_installed(gh: GitHubApp) -> None:
     with pytest.raises(GitHubNotFoundError, match="installed") as exc:
         await gh.installation_token("someone/else")

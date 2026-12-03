@@ -6,6 +6,7 @@ A light workspace's repositories are local clones of the runner's repository cac
 """
 
 import asyncio
+import os
 import shutil
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path, PurePath
@@ -17,7 +18,7 @@ from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
+from fact.worker.runners.base import ExecLine, ExecOutput, FactGit, RunnerCapabilities, RunnerError, clone_overrides
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
 from fact.worker.runners.workspace_files import (
@@ -71,6 +72,10 @@ class LocalRunner:
 
     It keeps no coordination state in memory: a file lock on disk serializes a run's `prepare` and `teardown` across
     worker processes.
+
+    fact's own git commands on its clones (`fact_git`) run the git found on the worker's `PATH` when it starts, by
+    that absolute path, with the clone's hooks and the other settings of `clone_overrides` turned off. They keep your
+    user's git config, whose credentials reach GitHub for a fetch: here the agent already runs as you.
     """
 
     def __init__(
@@ -86,6 +91,7 @@ class LocalRunner:
         self.remote_url = remote_url
         self._github = github
         self._factory_root = factory_root
+        self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
         """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""

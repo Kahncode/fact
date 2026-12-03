@@ -4,10 +4,12 @@ GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong)
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
 runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`; an internal task with a
 subject: the subject project's, which its workspace holds), with `read` or `write`
-permissions (`fact.core.github.run_access`). It is granted only for an active run (409 once it has ended) of the
-caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
-(a GitHub runners job's, `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity`
-(`runner`) is the App's bot user, which the runner's clones commit as: no run's data, so a run token gets it too.
+permissions (`fact.core.github.run_access`). A `write` token is minted for that one push and never reused, since
+the runner revokes it as soon as the push ends (`fact.worker.git_push`); a `read` token is shared while fresh. It is
+granted only for an active run (409 once it has ended) of the caller's pool (403 for a pool token of another pool,
+`fact.api.auth.scope`), or the caller's own run with a run token (a GitHub runners job's, `fact.api.auth.run_tokens`;
+403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot user, which the runner's clones
+commit as: no run's data, so a run token gets it too.
 503 while the API has no GitHub App.
 """
 
@@ -101,7 +103,7 @@ async def github_token(run_id: str, body: GitHubTokenIn, request: Request, sessi
     app = _app(request)
     permissions = PERMISSIONS[body.access]
     try:
-        token = await app.repositories_token(body.repositories, permissions)
+        token = await app.repositories_token(body.repositories, permissions, fresh=body.access == "write")
     except GitHubError as exc:
         log.warning("runner_github_token_failed", run_id=run_id, error=str(exc))
         raise HTTPException(HTTPStatus.BAD_GATEWAY, f"GitHub refused the token: {exc}") from exc

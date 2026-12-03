@@ -1,4 +1,9 @@
-"""A stateful fake of the GitHub API for the push and PR steps: tokens, the repository, its branches and its PRs."""
+"""
+A stateful fake of the GitHub API for the push and PR steps: tokens, the repository, its branches and its PRs.
+
+Each write token it mints is new (`WRITE_TOKEN` and a number), as the API mints one per push; a revoked token
+(`DELETE /installation/token`) is refused from then on, with 401 as GitHub answers.
+"""
 
 import json
 from collections.abc import Callable, Sequence
@@ -32,7 +37,11 @@ class AppRunGitHub:
     app: GitHubApp
 
     async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:  # noqa: ARG002
-        return (await self.app.repositories_token(repositories, PERMISSIONS[access])).token
+        fresh = access == "write"  # as the API mints them
+        return (await self.app.repositories_token(repositories, PERMISSIONS[access], fresh=fresh)).token
+
+    async def revoke(self, token: str) -> None:
+        await self.app.revoke_token(token)
 
     async def identity(self) -> tuple[str, str]:
         bot = await self.app.bot_identity()
@@ -47,6 +56,9 @@ class FakeGitHub:
     open_prs: list[dict] = field(default_factory=list)
     requests: list[tuple[str, str, dict | None]] = field(default_factory=list)
     reject_create: bool = False  # answer 422 like GitHub does for a branch with no commits
+    refuse_revoke: bool = False  # answer 502 to a revocation
+    write_tokens: list[str] = field(default_factory=list)  # minted, in order
+    revoked: list[str] = field(default_factory=list)
 
     def app(self, key: str) -> GitHubApp:
         return GitHubApp(1, key, api_url="https://gh.test", transport=httpx.MockTransport(self.handle))
@@ -58,6 +70,8 @@ class FakeGitHub:
         path, method = request.url.path, request.method
         body = json.loads(request.content) if request.content else None
         self.requests.append((method, path, body))
+        if (refused := self._token_use(request)) is not None:
+            return refused
         if path == "/app":
             return httpx.Response(200, json={"id": 1, "slug": "fact", "name": "fact"})
         if path == "/users/fact[bot]":
@@ -66,7 +80,9 @@ class FakeGitHub:
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
         if path == "/app/installations/7/access_tokens":
             write = (body or {}).get("permissions", {}).get("contents") == "write"
-            token = WRITE_TOKEN if write else READ_TOKEN
+            token = f"{WRITE_TOKEN}_{len(self.write_tokens)}" if write else READ_TOKEN
+            if write:
+                self.write_tokens.append(token)
             return httpx.Response(201, json={"token": token, "expires_at": "2099-01-01T00:00:00Z"})
         if path == f"/repos/{FULL_NAME}":
             return httpx.Response(200, json={"default_branch": "main", "html_url": f"https://github.com/{FULL_NAME}"})
@@ -76,6 +92,18 @@ class FakeGitHub:
                 return httpx.Response(404, json={"message": "Not Found"})
             return httpx.Response(200, json={"object": {"sha": sha, "type": "commit"}})
         return self._pulls(path, method, request)
+
+    def _token_use(self, request: httpx.Request) -> httpx.Response | None:
+        """Refuse a revoked token, and revoke one; None for any other request."""
+        bearer = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        if bearer in self.revoked:
+            return httpx.Response(401, json={"message": "Bad credentials"})
+        if request.url.path != "/installation/token" or request.method != "DELETE":
+            return None
+        if self.refuse_revoke:
+            return httpx.Response(502, json={"message": "Server Error"})
+        self.revoked.append(bearer)
+        return httpx.Response(204)
 
     def _pulls(self, path: str, method: str, request: httpx.Request) -> httpx.Response:
         if path == f"/repos/{FULL_NAME}/pulls" and method == "GET":
