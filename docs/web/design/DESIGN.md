@@ -130,4 +130,5 @@ Derived from the light theme as the tokens above; rules that are not just "swap 
 - Destructive button text is `destructive-foreground`, not `text-white`.
 - Third-party palettes must have a dark pair: the ANSI colours (`lib/ansi.ts` reads `--ansi-0` to `--ansi-15`, black on dark being invisible otherwise), markdown code blocks (sunken paper), the graph canvas (`paper-raised` with `graph-dot`).
 - The logomark is a pencil drawing on a pale ground. In dark the header's logo cell needs a dark-ground version, or sit on `paper` with the drawing as is (the preview shows the pale tile); decide with the brand owner.
+- The empty states' sketches are one set of images for both themes: graphite and sage on transparency, drawn for the cream paper. On the charcoal paper the graphite lines read faintly; an inverted or dark-paper variant is still to be made and checked against `paper`.
 - The dark chart series are lifted by the same rule as light but still need the dataviz validator when built.
