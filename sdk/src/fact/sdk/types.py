@@ -27,6 +27,7 @@ from fact.core.types import (
     change_set_output,
     cut_text,
     limit_text,
+    untrusted_block,
 )
 
 __all__ = [
@@ -71,4 +72,5 @@ __all__ = [
     "change_set_output",
     "cut_text",
     "limit_text",
+    "untrusted_block",
 ]
