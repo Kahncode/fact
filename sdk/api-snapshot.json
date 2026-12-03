@@ -1,4 +1,566 @@
 {
+  "harness_protocol": {
+    "env": [
+      "FACT_HARNESS_REQUEST",
+      "FACT_HARNESS_EVENTS",
+      "FACT_HARNESS_RESULT"
+    ],
+    "events": {
+      "message": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "message",
+            "default": "message",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text"
+        ],
+        "type": "object"
+      },
+      "progress": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "progress",
+            "default": "progress",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "session": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "session",
+            "default": "session",
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "type": "object"
+      },
+      "tool_call": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "tool_call",
+            "default": "tool_call",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "tool_result": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "tool_result",
+            "default": "tool_result",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "is_error": {
+            "default": false,
+            "type": "boolean"
+          },
+          "output": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "usage": {
+        "$defs": {
+          "Usage": {
+            "properties": {
+              "cache_read_tokens": {
+                "default": 0,
+                "type": "integer"
+              },
+              "cache_write_tokens": {
+                "default": 0,
+                "type": "integer"
+              },
+              "cost_usd": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "partial": {
+                "default": false,
+                "type": "boolean"
+              },
+              "peak_context_tokens": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "tokens_in": {
+                "default": 0,
+                "type": "integer"
+              },
+              "tokens_out": {
+                "default": 0,
+                "type": "integer"
+              },
+              "turns": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "type": "object"
+          }
+        },
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "usage",
+            "default": "usage",
+            "type": "string"
+          },
+          "usage": {
+            "$ref": "#/$defs/Usage"
+          }
+        },
+        "required": [
+          "usage"
+        ],
+        "type": "object"
+      }
+    },
+    "request": {
+      "properties": {
+        "answer_schema": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "arguments": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "isolation": {
+          "default": "none",
+          "enum": [
+            "none",
+            "container"
+          ],
+          "type": "string"
+        },
+        "max_turns": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "permission_mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "resume_session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "prompt"
+      ],
+      "type": "object"
+    },
+    "result": {
+      "$defs": {
+        "ClaudeUsage": {
+          "properties": {
+            "windows": {
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/UsageWindow"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "ToolDenial": {
+          "properties": {
+            "tool_input": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "tool_name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "tool_name"
+          ],
+          "type": "object"
+        },
+        "Usage": {
+          "properties": {
+            "cache_read_tokens": {
+              "default": 0,
+              "type": "integer"
+            },
+            "cache_write_tokens": {
+              "default": 0,
+              "type": "integer"
+            },
+            "cost_usd": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "partial": {
+              "default": false,
+              "type": "boolean"
+            },
+            "peak_context_tokens": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "tokens_in": {
+              "default": 0,
+              "type": "integer"
+            },
+            "tokens_out": {
+              "default": 0,
+              "type": "integer"
+            },
+            "turns": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            }
+          },
+          "type": "object"
+        },
+        "UsageWindow": {
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "rejected": {
+              "default": false,
+              "type": "boolean"
+            },
+            "resets_at": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "utilization": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "name",
+            "utilization",
+            "resets_at"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "answer": {
+          "anyOf": [
+            {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "denied_tools": {
+          "items": {
+            "$ref": "#/$defs/ToolDenial"
+          },
+          "type": "array"
+        },
+        "detail": {
+          "default": "",
+          "type": "string"
+        },
+        "end": {
+          "enum": [
+            "answered",
+            "no_answer",
+            "credential_error",
+            "rate_limited",
+            "interrupted",
+            "error"
+          ],
+          "type": "string"
+        },
+        "final_message": {
+          "default": "",
+          "type": "string"
+        },
+        "limit_resets_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "model_time_ms": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "session_files": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "turn_limit_reached": {
+          "default": false,
+          "type": "boolean"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        },
+        "usage_windows": {
+          "$ref": "#/$defs/ClaudeUsage"
+        }
+      },
+      "required": [
+        "end"
+      ],
+      "type": "object"
+    },
+    "session_ends": [
+      "answered",
+      "no_answer",
+      "credential_error",
+      "rate_limited",
+      "interrupted",
+      "error"
+    ]
+  },
   "project_yaml": {
     "$defs": {
       "AgentStepDefaults": {
@@ -1094,5 +1656,5 @@
       "passed": 0
     }
   },
-  "version": "0.12.5"
+  "version": "0.12.6"
 }

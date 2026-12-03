@@ -8,6 +8,7 @@ dependencies = [
     "fact-sdk",
     "filelock>=4.3",
     "httpx",
+    "jsonschema>=4.26.0",
     "temporalio>=1.37.0",
 ]
 

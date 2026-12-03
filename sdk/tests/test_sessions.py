@@ -73,3 +73,10 @@ def test_retry_reason(result: StepResult, expected: str | None) -> None:
 @pytest.mark.parametrize("outcome", [StepOutcome.PASSED, BLOCKED, StepOutcome.FAILED_CHECKS])
 def test_only_failed_error_is_tried_again(outcome: StepOutcome) -> None:
     assert error_retry_context(StepResult(outcome=outcome, session_id="s")) is None
+
+
+def test_a_credential_error_is_not_tried_again() -> None:
+    failed = StepResult(outcome=StepOutcome.FAILED_ERROR, session_id="s")
+    assert error_retry_context(failed) is not None
+    refused = failed.model_copy(update={"outputs": {"session_end": "credential_error"}})
+    assert error_retry_context(refused) is None

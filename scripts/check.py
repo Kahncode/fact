@@ -25,8 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MODES = ("lint", "test")
 
 # A change to a package runs its tests and those of the packages that import it ([tool.importlinter]).
-PACKAGES = ("core", "api", "worker", "sdk", "cli")
-DEPENDENTS = {"core": ("api", "worker", "sdk", "cli"), "sdk": ("worker",)}
+PACKAGES = ("core", "api", "worker", "sdk", "cli", "harness")
+DEPENDENTS = {"core": ("api", "worker", "sdk", "cli", "harness"), "sdk": ("worker",)}
 DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
