@@ -18,7 +18,9 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
   requesting changes gets a `review_reply` session, whose `implement` runs the workflow's `rework` and loops CI again,
-  then review is asked again.
+  then review is asked again. A Comment review gets a reply-only round (`comment_round`): the same session, whose
+  only decision is `reply`, its replies posted, then the PR waits again: no rework, no review asked again, no
+  `prs_ready`.
 - **One ask per review round**: each round waiting on a person's review sends its own `prs_ready` (the first keyed
   `prs_ready`, each review asked again after a round `prs_ready:<n>`, with the same reasons); the API resolves it once
   that round's `wait_for_review` step ends (`fact.api.notification_resolve`), as a review answered it.
@@ -37,6 +39,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.types import CHANGE_SET_KEY, PRRef, RunOutput, StepResult
     from fact.sdk.checks import Checks
+    from fact.sdk.converse import Conversation
     from fact.sdk.failures import ci_failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, step_ended
     from fact.sdk.review import Review
@@ -197,10 +200,12 @@ class ChangeSetFlow:
         await self.run.human.notify_prs_ready(prs, reasons=self.reasons, key=key)
 
     async def on_review(self, event: ReviewEvent) -> None:
-        """Merge an approved PR alone (`merge_approved`); a review requesting changes gets a round."""
+        """Merge an approved PR alone (`merge_approved`); a review requesting changes or a Comment review gets a round."""
         self.own_head(event.pr)
         if event.review_event_type == "approved":
             await self.merge_approved(event)
+        elif event.review_event_type == "commented":
+            await self.comment_round(event)
         else:
             await self.review_round(event)
 
@@ -235,12 +240,21 @@ class ChangeSetFlow:
             left -= 1
             await self.take_base()
 
+    async def comment_round(self, event: ReviewEvent) -> None:
+        """Answer a Comment review with replies only: nothing changes, no review is asked again, the PR waits again."""
+        await self.reply_to(event)
+
+    async def reply_to(self, event: ReviewEvent) -> Conversation:
+        """Run the review's `review_reply` session and post its replies; end the run if it gave no usable answer."""
+        reply = await self.run.reviews.review_reply(event)
+        if reply.answer is None:
+            raise RunEnded(step_ended(REVIEW_REPLY_STAGE, reply.step))
+        return reply
+
     async def review_round(self, event: ReviewEvent) -> None:
         """Reply to a review requesting changes, rework the change if the session says so, and ask for a review."""
         run = self.run
-        reply = await run.reviews.review_reply(event)
-        if reply.answer is None:
-            raise RunEnded(step_ended(REVIEW_REPLY_STAGE, reply.step))
+        reply = await self.reply_to(event)
         if reply.decision == "implement":
             self.review = await run.workflow.rework(rework_context(event, reply)) or self.review
             if self.review is not None:

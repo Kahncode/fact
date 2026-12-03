@@ -255,3 +255,43 @@ async def test_a_failed_permission_lookup_fails_the_activity(private_key: str) -
         await _wait(fake, private_key, [_pr(7)])
     assert not raised.value.non_retryable
     assert fake.writes == []
+
+
+def _commented(review_id: int, body: str = "Why this name?", login: str = "octo") -> dict:
+    return {**_review(review_id, "COMMENTED", login=login), "body": body}
+
+
+async def test_a_maintainers_comment_review_is_returned_once_with_a_body_or_inline_comments(private_key: str) -> None:
+    reviews = [_commented(1, body=""), _commented(2, body=""), _commented(3)]  # 1 has no comment of its own
+    comments = {"/pulls/7/comments": [_note(11, "octo", pull_request_review_id=2)]}
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews}, comments=comments)
+    (event,) = await _wait(fake, private_key, [_pr(7)])
+    assert (event.review_event_type, event.review_id, event.reviewer) == ("commented", 2, "octo")
+    (event,) = await _wait(fake, private_key, [_pr(7)], (2,))
+    assert (event.review_event_type, event.review_id) == ("commented", 3)
+
+    fake.polls[7] = [OPEN, CLOSED]
+    assert _event_types(await _wait(fake, private_key, [_pr(7)], (2, 3))) == [(7, "closed")]
+
+
+async def test_a_change_request_comes_before_a_comment_review_and_takes_in_the_older_ones(private_key: str) -> None:
+    reviews = [_commented(1), _review(2, "CHANGES_REQUESTED"), _commented(3, login="carol")]
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews})
+    (event,) = await _wait(fake, private_key, [_pr(7)])
+    assert (event.review_event_type, event.review_id) == ("changes_requested", 2)
+    (event,) = await _wait(fake, private_key, [_pr(7)], (2,))
+    assert (event.review_event_type, event.review_id) == ("commented", 3)  # 1 was the change request's to answer
+
+
+async def test_an_approval_overtakes_the_comment_reviews_before_it(private_key: str) -> None:
+    reviews = [_commented(1), _review(2, "APPROVED"), _commented(3, login="carol")]
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: reviews})
+    (event,) = await _wait(fake, private_key, [_pr(7)])
+    assert (event.review_event_type, event.review_id, event.overtaken_comments) == ("approved", 2, [1])
+
+
+async def test_an_outsiders_comment_review_starts_nothing_and_gets_the_outsider_reply(private_key: str) -> None:
+    fake = FakeGitHub(polls={7: [OPEN, CLOSED]}, reviews={7: [_commented(1, login="mallory")]})
+    assert _event_types(await _wait(fake, private_key, [_pr(7)])) == [(7, "closed")]
+    ((_, body),) = fake.writes
+    assert body.endswith("<!-- fact:ignored 1 -->")
