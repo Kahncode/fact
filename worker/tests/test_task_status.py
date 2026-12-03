@@ -81,6 +81,7 @@ HELD = ("set_labels", (KEY, [NEEDS_HUMAN], [RUNNING]))
         ("gate_answered", {}, [("set_labels", (KEY, [], [NEEDS_HUMAN]))]),
         ("prs_opened", {"prs": [PR]}, [("link_prs", (KEY, [PR])), ("advance_status", (KEY, TaskStatus.in_review))]),
         ("merged", {}, [("close", KEY), ENDED]),
+        ("completed", {"detail": "gh:acme/widget#570"}, [("comment", None), ("close", KEY), ENDED]),
         ("closed", {"detail": "superseded"}, [HELD, ("comment", None)]),
         ("stopped", {"detail": "superseded"}, [HELD, ("comment", None)]),
     ],
@@ -168,6 +169,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
     [
         ("needs_human", [("labels", {"add": [NEEDS_HUMAN], "remove": []})]),
         ("merged", [("close", {"reason": "completed"}), ("labels", {"add": [], "remove": [NEEDS_HUMAN]})]),
+        ("completed", [("close", {"reason": "completed"}), ("labels", {"add": [], "remove": [NEEDS_HUMAN]})]),
     ],
 )
 async def test_an_internal_task_is_written_through_the_api(
@@ -189,3 +191,23 @@ async def test_an_internal_task_is_written_through_the_api(
     assert [(path, json.loads(body)) for path, body in sent] == [
         (f"/api/v1/tasks/fact:acme/nightly/{action}", body) for action, body in calls
     ]
+
+
+async def test_a_closing_event_hydrates_the_issue_after_closing_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The write-through: once the issue is closed, the mirror re-reads it, so the scheduler sees it closed at once."""
+    source = FakeSource()
+    order: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        order.append(request.url.raw_path.decode())
+        return httpx.Response(200, json={})
+
+    monkeypatch.setattr(task_status, "source_for", lambda *_: source)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = TaskStatusActivities(Settings(api_url="http://api"), http_client=http, registry=_project(tmp_path))
+        await activities.report_status(_spec("completed", detail="gh:acme/widget#570"))
+
+    assert ("close", KEY) in source.calls
+    assert order == ["/api/v1/tasks/gh:acme/widget%23199/hydrate"]

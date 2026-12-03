@@ -172,6 +172,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/tasks/{key:path}/fire", "POST"): [
         "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
         "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
     ],
     ("/api/v1/tasks/{key:path}/close", "POST"): [
         "test_created_internal_tasks.test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_open",
@@ -188,7 +189,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
-        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/planned", "POST"): [
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+        "test_internal_tasks.test_only_a_scheduled_task_is_switched",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/sync", "POST"): [
         "test_task_hydrate.test_sync_from_the_ui_mirrors_the_issue_now"

@@ -42,7 +42,8 @@ class FactoryActivities:
             msg = f"the API has no scheduled task {key}"
             raise ApplicationError(msg, non_retryable=True)
         response.raise_for_status()
-        log.info("scheduled_task_fired", key=key, due_since=response.json().get("due_since"))
+        fired = response.json()
+        log.info("scheduled_task_fired", key=key, due_since=fired.get("due_since"), ignored=fired.get("ignored", False))
 
 
 def factory_worker(client: Client, api_url: str, http: httpx.AsyncClient) -> Worker:

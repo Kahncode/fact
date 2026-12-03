@@ -54,6 +54,30 @@
       "justMyCode": true,
       "subProcess": false,
       "env": { "PYTHONUNBUFFERED": "1" }
+    },
+    {
+      "name": "site (landing page dev server)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm install --frozen-lockfile && pnpm dev",
+      "cwd": "${workspaceFolder}/site",
+      "serverReadyAction": {
+        "pattern": "localhost:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "site (built, with signup Functions)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm install --frozen-lockfile && pnpm preview:functions",
+      "cwd": "${workspaceFolder}/site",
+      "serverReadyAction": {
+        "pattern": "localhost:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
     }
   ]
 }

@@ -11,8 +11,9 @@ response (`start_project_pool`): a merged run frees its dependents at once.
 worker's `report_status` reports an internal task's events through them.
 
 `POST /tasks/{key}/fire` marks a scheduled task due (`due_since`; one already due stays as it is: fires coalesce) and
-fills its project's pool after the response. `fire_schedule`, the factory workflow its Temporal Schedule starts, calls
-it (`fact.api.schedule_firing`).
+fills its project's pool after the response; a task switched off (`fact:planned` on its row, `fact.api.schedule_switch`)
+ignores the fire and says so (`ignored`). `fire_schedule`, the factory workflow its Temporal Schedule starts, calls it
+(`fact.api.schedule_firing`).
 """
 
 from datetime import UTC, datetime
@@ -27,6 +28,7 @@ from fact.api.mirror.internal import internal_source
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered
+from fact.api.schedule_switch import is_off
 from fact.api.scheduler import start_project_pool
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
@@ -149,16 +151,23 @@ async def close_internal_task(key: str, body: Closing, session: Session) -> Mirr
 
 class Fired(BaseModel):
     key: str
-    due_since: datetime  # the fire not consumed yet: this one, or an earlier one it coalesced with
+    due_since: datetime  # the fire not consumed yet: this one, or an earlier one it coalesced with (ignored: this one)
     coalesced: bool  # the task was already due: this fire changed nothing
+    ignored: bool = False  # the task is switched off: this fire changed nothing and nothing is due
 
 
 @router.post("/tasks/{key:path}/fire")
 async def fire_scheduled_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Fired:
-    """Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task."""
+    """
+    Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
+
+    A task switched off ignores the fire: nothing becomes due.
+    """
     row = await mirror_store.find(session, key) if is_internal(key) else None
     if row is None or row.cron is None or row.project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"No scheduled task {key}")
+    if is_off(row):
+        return Fired(key=row.key, due_since=datetime.now(UTC), coalesced=False, ignored=True)
     project = row.project
     fired = Fired(key=row.key, due_since=row.due_since or datetime.now(UTC), coalesced=row.due_since is not None)
     if not fired.coalesced:

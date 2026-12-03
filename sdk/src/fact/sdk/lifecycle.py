@@ -13,7 +13,8 @@ run, whatever happened:
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
-Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification
+Every end records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
+state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
 `fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
@@ -55,7 +56,8 @@ with workflow.unsafe.imports_passed_through():
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
-# how a run's end reaches its task: a merged change set closes it; the others hold it (`fact:needs-human`,
+# how a run's end reaches its task: a merged change set closes it, and so does a `succeeded` run with no change set
+# but a `tasks` output (`completed`: what it filed was its work); the others hold it (`fact:needs-human`,
 # `task_held`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
@@ -115,7 +117,9 @@ class LifecycleSteps(Component):
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
         await run.record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome))
-        if (event := self._end_event(result)) is not None:
+        if (event := self._end_event(result)) == "completed":
+            await run.tasks.report_end(event, _filed(result))
+        elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
         if self._done(result) and not run.github_runner.enabled:
@@ -213,9 +217,21 @@ class LifecycleSteps(Component):
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
 
     def _end_event(self, result: RunResult) -> TaskEvent | None:
-        if result.outcome == RunOutcome.SUCCEEDED:
-            return CHANGE_SET_EVENTS.get(self.change_set_state() or "")
-        return END_EVENTS.get(result.outcome)
+        if result.outcome != RunOutcome.SUCCEEDED:
+            return END_EVENTS.get(result.outcome)
+        if (state := self.change_set_state()) is not None:
+            return CHANGE_SET_EVENTS.get(state)
+        # only the tasks it filed (a design's follow-ups): its work is done, so the task closes; a planning run's task
+        # is the one it plans, and stays open
+        if TASKS_KEY in self.run.outputs and not type(self.run.workflow).planning:
+            return "completed"
+        return None
+
+
+def _filed(result: RunResult) -> str:
+    """Name the tasks the run created (its `tasks` output), for the comment that closes its task; "" for none."""
+    tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
+    return ", ".join(tasks.get("created", {}).values())
 
 
 def _failure(exc: FailureError) -> str:

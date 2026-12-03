@@ -105,7 +105,11 @@ test("the range switch changes the search", async () => {
       }}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "7 days" }));
+  fireEvent.click(
+    within(await screen.findByRole("group", { name: "Time range" })).getByRole("button", {
+      name: "7 days",
+    }),
+  );
 
   expect(changes).toEqual([{ range: "7d" }]);
 });

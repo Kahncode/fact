@@ -20,7 +20,7 @@ from fact.api.auth.policy import signed_in
 from fact.api.auth.session import COOKIE, Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.factory_project import DEFAULT_ORGANIZATION
-from fact.core.models import AuditEntry, Project
+from fact.core.models import AuditEntry, MirroredTask, Project
 from fact.core.settings import Settings
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -160,3 +160,20 @@ async def test_the_service_records_no_actor(app: FastAPI, client: AsyncClient) -
 
     assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
     assert await _entries(app) == []
+
+
+async def test_a_member_switching_a_schedule_off_and_on_is_recorded(app: FastAPI) -> None:
+    key = "fact:fact/nightly"
+    async with app.state.sessions() as session:
+        session.add(MirroredTask(key=key, project="fact", title="Nightly", state="open", labels=[], cron="0 3 * * *"))
+        await session.commit()
+    headers = await _person(app, "ada", admin=False, role=True)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as person:
+        off = await person.post(f"/api/v1/projects/fact/tasks/{key}/planned")
+        on = await person.post(f"/api/v1/projects/fact/tasks/{key}/ready")
+
+    assert (off.status_code, on.status_code) == (HTTPStatus.OK, HTTPStatus.OK), off.text
+    async with app.state.sessions() as session:
+        ada = await session.scalar(select(User.id).where(User.supabase_id == "ada"))
+    assert await _entries(app) == [(ada, None, "task.planned", key), (ada, None, "task.ready", key)]

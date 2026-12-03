@@ -731,6 +731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/planned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Planned
+         * @description Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task.
+         */
+        post: operations["mark_planned_api_v1_projects__project__tasks__key__planned_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/ready": {
         parameters: {
             query?: never;
@@ -742,9 +762,10 @@ export interface paths {
         put?: never;
         /**
          * Mark Ready
-         * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
+         * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
          *
-         *     One task source reads the task and writes the labels.
+         *     One task source reads the task and writes the labels. A scheduled task drops `fact:planned` from its row, which
+         *     makes nothing due: its next fire does. Another internal task is 422.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
         delete?: never;
@@ -1807,6 +1828,8 @@ export interface paths {
         /**
          * Fire Scheduled Task
          * @description Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
+         *
+         *     A task switched off ignores the fire: nothing becomes due.
          */
         post: operations["fire_scheduled_task_api_v1_tasks__key__fire_post"];
         delete?: never;
@@ -2335,6 +2358,11 @@ export interface components {
              * Format: date-time
              */
             due_since: string;
+            /**
+             * Ignored
+             * @default false
+             */
+            ignored: boolean;
             /** Key */
             key: string;
         };
@@ -6413,6 +6441,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_planned_api_v1_projects__project__tasks__key__planned_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */

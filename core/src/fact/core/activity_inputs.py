@@ -38,6 +38,7 @@ TaskEvent = Literal[
     "gate_answered",
     "prs_opened",
     "merged",
+    "completed",
     "closed",
     "stopped",
     "needs_human",
