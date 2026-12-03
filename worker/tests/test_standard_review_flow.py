@@ -5,12 +5,14 @@ from datetime import UTC, datetime
 import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
+    CHECKPOINT,
     CLASSIFY_SIGNALS,
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
     POST_REPLIES,
+    RECORD_STEP_OUTCOME,
     REQUEST_REVIEW,
     SYNC_BASE,
     WAIT_FOR_CI,
@@ -21,7 +23,7 @@ from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from fact.worker.loader import sandbox_runner
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
-from standard_inputs import PR
+from standard_inputs import PR, REPO
 from standard_variants import Reviewed
 from temporalio.client import WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -165,3 +167,32 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
     assert (result.outcome, result.prs) == (RunOutcome.NEEDS_HUMAN, [PR])
     assert not fakes.of(POST_REPLIES)
     assert not fakes.of(REQUEST_REVIEW)
+
+
+async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothing_and_ends_the_run() -> None:
+    outside = {REPO: ["src/widget.py"]}
+    reply = _reply("implement", "Rename `widget` to `gadget`.")
+    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[outside])
+    fakes.review_reply = [reply.model_copy(update={"outputs": {**reply.outputs, "step_id": "step-reply"}})]
+    result, _ = await run_standard(fakes, "run-reply-refused", workflow_cls=Reviewed)
+
+    assert result.outcome == RunOutcome.FAILED
+    (corrected,) = fakes.of(RECORD_STEP_OUTCOME)
+    assert (corrected.step_id, corrected.outcome) == ("step-reply", StepOutcome.FAILED_ERROR)
+    assert corrected.outputs["outside_paths"] == outside
+    assert [s for _, _, s in agent_sessions(fakes)].count("implement") == 1  # no rework
+    assert not fakes.of(POST_REPLIES)
+    assert not fakes.of(REQUEST_REVIEW)
+    assert fakes.of(CHECKPOINT)[-1].read_only
+
+
+async def test_a_review_reply_that_changed_nothing_checkpoints_read_only_and_records_nothing() -> None:
+    fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT])
+    fakes.review_reply = [_reply("reply")]
+    await run_standard(fakes, "run-reply-read-only", workflow_cls=Reviewed)
+
+    reply_at = next(i for i, (n, s) in enumerate(fakes.calls) if n == AGENT_STEP and s.prompt_name == "review_reply")
+    limited = next(s for n, s in fakes.calls[reply_at:] if n == CHECKPOINT)
+    assert (limited.read_only, limited.allowed_paths, limited.since_trees) == (True, [], {REPO: "tree"})
+    assert not fakes.of(RECORD_STEP_OUTCOME)
+    assert len(fakes.of(POST_REPLIES)) == 1
