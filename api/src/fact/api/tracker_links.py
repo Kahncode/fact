@@ -14,11 +14,13 @@ from urllib.parse import quote_plus
 
 from fact.core.project_config import TaskSourceConfig
 from fact.core.tasks.base import parse_key
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from pydantic import BaseModel
 
 GITHUB = "https://github.com"
-_STATE_LABELS = {"ready": READY_LABEL, "planned": PLANNED_LABEL, "needs_human": "fact:needs-human"}
+# the Tasks page's Status values the tracker's labels can say; the others (planning, running, in review) search them all
+_STATE_LABELS = {"idea": IDEA_LABEL, "ready": READY_LABEL, "planned": PLANNED_LABEL, "needs_you": "fact:needs-human"}
+_CLOSED_STATES = {"done": "is:closed reason:completed", "closed": "is:closed"}
 
 
 class TrackerQuery(BaseModel):
@@ -45,7 +47,7 @@ def tasks_url(source: TaskSourceConfig | None) -> str | None:
 
 
 def _github_terms(query: TrackerQuery) -> list[str]:
-    terms = ["is:issue", "is:open"]
+    terms = ["is:issue", _CLOSED_STATES.get(query.state or "", "is:open")]
     if query.state in _STATE_LABELS:
         terms.append(f'label:"{_STATE_LABELS[query.state]}"')
     terms.extend(f'label:"{group}:{value}"' for group, value in _label_filters(query) if value)

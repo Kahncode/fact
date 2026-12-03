@@ -132,3 +132,33 @@ test("a click anywhere in a row opens fact's page of the task", async () => {
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#2")}`);
 });
+
+test("the Status filter picks one state; Done lists the closed tasks", async () => {
+  serve([]);
+  renderWithRouter(<Page />);
+
+  const status = await screen.findByRole("group", { name: "Status" });
+  expect(
+    within(status)
+      .getAllByRole("button")
+      .map((chip) => chip.textContent),
+  ).toEqual([
+    "All",
+    "Idea",
+    "Planning",
+    "Planned",
+    "Ready",
+    "Running",
+    "Needs you",
+    "In review",
+    "Done",
+    "Closed",
+  ]);
+  await screen.findByText("A bug");
+  fireEvent.click(within(status).getByRole("button", { name: "Planned" }));
+  expect(keys()).toEqual([BUG.key]);
+
+  fireEvent.click(within(status).getByRole("button", { name: "Done" }));
+  expect(await screen.findByRole("table", { name: "Closed tasks" })).toBeInTheDocument();
+  expect(keys()).toEqual([DONE.key]);
+});

@@ -7384,6 +7384,16 @@
             "title": "Status",
             "type": "string"
           },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting_for": {
             "anyOf": [
               {
@@ -7454,6 +7464,7 @@
         "enum": [
           "needs_human",
           "running",
+          "idea",
           "ready",
           "blocked",
           "planned",
@@ -10861,7 +10872,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.\n\nOne task source reads the task and writes the labels. A scheduled task drops `fact:planned` from its row, which\nmakes nothing due: its next fire does. Another internal task is 422.",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.\n\nOne task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning\nsession first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing\ndue: its next fire does. Another internal task is 422.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {

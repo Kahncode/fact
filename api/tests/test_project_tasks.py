@@ -39,6 +39,7 @@ def github() -> MirrorGitHub:
     github.add(7)  # no `fact:*` label: not a task
     github.add(10, PLANNED)  # a planned parent gates its sub-issue
     github.add(11, READY, parent=10)
+    github.add(12, "fact:idea", READY)  # an idea, whatever else it carries
     return github
 
 
@@ -56,8 +57,9 @@ async def _mirror(app: FastAPI, github: MirrorGitHub) -> None:
     await sync_pass(app.state.settings, app.state.sessions, FakeApp(github), Deadline(60))  # type: ignore[arg-type]
 
 
-async def _add_run(client: AsyncClient, n: int, task: str, **update: str) -> str:
+async def _add_run(client: AsyncClient, n: int, task: str, trigger: str = "manual", **update: str) -> str:
     body = {"workflow_id": f"run-{n}", "project": PROJECT, "task_key": task, "workflow_type": "standard"}
+    body["trigger"] = trigger
     run = (await client.post("/api/v1/run-records", json=body)).json()
     if update:
         await client.patch(f"/api/v1/runs/{run['id']}", json=update)
@@ -69,7 +71,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
 ) -> None:
     await _mirror(app, github)
     await connect_runner(app.state)
-    await _add_run(client, 1, "gh:acme/app#6")
+    await _add_run(client, 1, "gh:acme/app#6", trigger="plan")  # a planning run: the UI shows the task Planning
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
     pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}
     change_set = {"output_type": "change_set", "state": "closed", "data": {"prs": [pr]}}
@@ -86,6 +88,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
         "#6": ("running", []),
         "#10": ("planned", ["gh:acme/app#11"]),  # its open sub-issue
         "#11": ("blocked", ["gh:acme/app#10"]),  # its parent is not marked ready
+        "#12": ("idea", []),
     }
     split = {t["id"]: (t["waiting_on"], t["gated_by"]) for t in tasks if t["blocked_by"]}
     assert split == {"3": (["gh:acme/app#4"], None), "10": (["gh:acme/app#11"], None), "11": ([], "gh:acme/app#10")}
@@ -94,6 +97,8 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     assert next(t for t in tasks if t["key"] == "gh:acme/app#11")["parent"] == "gh:acme/app#10"
     last = {t["id"]: t["last_run"] and (t["last_run"]["id"], t["last_run"]["outcome"]) for t in tasks}
     assert (last["1"], last["3"]) == ((failed, "failed"), None)
+    triggers = {t["id"]: t["last_run"]["trigger"] for t in tasks if t["last_run"]}
+    assert triggers == {"1": "manual", "6": "plan"}
     prs = next(t for t in tasks if t["id"] == "1")["last_run"]["prs"]
     assert [(p["number"], p["state"]) for p in prs] == [(9, "closed")]  # its change set's
     places = [(t["id"], t["queue"], t["position"], t["hold"]) for t in tasks]
@@ -104,6 +109,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
         ("3", "held", None, "dependency"),
         ("5", "held", None, "needs_human"),
         ("10", "not_ready", None, None),
+        ("12", "not_ready", None, None),
         ("4", "not_ready", None, None),
     ]
 
@@ -119,7 +125,7 @@ async def test_filters_narrow_the_list(app: FastAPI, client: AsyncClient, github
     assert await keys(priority="medium", complexity="standard", state="planned") == ["10", "4"]
     assert await keys(text="ISSUE 5") == ["5"]
     assert await keys(scope="closed") == ["2"]
-    assert len(await keys(scope="all")) == 8  # noqa: PLR2004 - the 7 open ones and the closed one
+    assert len(await keys(scope="all")) == 9  # noqa: PLR2004 - the 8 open ones and the closed one
     closed = (await client.get(TASKS, params={"scope": "closed"})).json()[0]
     assert (closed["state"], closed["queue"], closed["position"]) == ("closed", None, None)
     assert (await client.get(TASKS, params={"state": "nope"})).status_code == 422  # noqa: PLR2004
@@ -254,6 +260,15 @@ async def test_mark_ready_adds_the_label_and_mirrors_it(
     async with app.state.sessions() as session:
         assert READY in (await load(session))["gh:acme/app#4"].labels
     assert (await client.post(f"{TASKS}/gh:acme/app%232/ready")).status_code == 409  # noqa: PLR2004 - closed
+
+
+async def test_mark_ready_refuses_an_idea(client: AsyncClient, github: MirrorGitHub) -> None:
+    labels = list(github.issues[12].labels)
+
+    response = await client.post(f"{TASKS}/gh:acme/app%2312/ready")
+
+    assert response.status_code == 409  # noqa: PLR2004
+    assert github.issues[12].labels == labels
 
 
 async def test_release_removes_the_hold_and_resolves_its_notification(

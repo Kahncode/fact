@@ -14,7 +14,7 @@ from typing import Any
 
 import httpx
 from fact.core.github.app import split_full_name
-from fact.core.tasks.github_fields import READY_LABEL, has_label, label_names
+from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import Task
 
@@ -62,6 +62,7 @@ class GitHubIssueViews:
             running=is_running(task.key, running),
             ready=has_label(issue, READY_LABEL),
             blocked_by=blocked_by,
+            idea=has_label(issue, IDEA_LABEL),
         )
         return TaskView(
             task=task,

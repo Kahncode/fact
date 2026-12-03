@@ -190,6 +190,7 @@ export function useReleaseTask(project: string) {
 }
 
 const READY_LABEL = "fact:ready";
+const IDEA_LABEL = "fact:idea";
 
 type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
 
@@ -208,10 +209,18 @@ export function canRunNow(task: RunNowFields): boolean {
   return task.state === "ready" && marked(task);
 }
 
-/** Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off. */
+/** Whether the task is an idea (`fact:idea`): it needs a planning session, and is never marked ready nor run. */
+export function isIdea(task: Pick<Task, "labels">): boolean {
+  return task.labels.some((label) => label.toLowerCase() === IDEA_LABEL);
+}
+
+/**
+ * Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off; never
+ * an idea, which needs planning first (the API refuses it, 409).
+ */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
-  return task.state !== "closed" && !marked(task);
+  return task.state !== "closed" && !marked(task) && !isIdea(task);
 }
 
 /** Whether Mark planned has something to do: a scheduled task switched on (an issue is planned in its tracker). */

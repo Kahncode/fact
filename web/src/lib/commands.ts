@@ -3,7 +3,7 @@ import type { Allowed } from "@/lib/access";
 import type { PageAction } from "@/lib/page-actions";
 import type { Recent } from "@/lib/recent";
 import { syncItem } from "@/lib/command-sync";
-import { STATE_LABELS } from "@/lib/tasks-search";
+import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-states";
 
 // What the header's search-and-command box lists (docs/spec/11-ui-and-notifications.md, Keyboard and search): the
 // recent tasks and runs, the open page's actions, the pages to go to (project tabs and views, settings), and the
@@ -252,7 +252,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     label: task.key,
     detail: task.title,
     project: task.project,
-    meta: STATE_LABELS[task.state],
+    meta: STATUS_LABELS[API_STATE_STATUS[task.state]],
     done: task.state === "closed",
     command: {
       commandType: "go",

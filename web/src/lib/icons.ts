@@ -14,6 +14,7 @@ import {
   GitPullRequestArrow,
   House,
   Info,
+  Lightbulb,
   Keyboard,
   ListOrdered,
   LogOut,
@@ -60,6 +61,7 @@ export const Icons = {
   inbox: MessageSquareDot,
   tasks: SquareCheck,
   planned: PencilSparkles, // a task planned, not yet marked ready
+  idea: Lightbulb, // an idea (`fact:idea`): a task that still needs a planning session
   runs: CirclePlay,
   insights: ChartNoAxesCombined,
   settings: Settings,

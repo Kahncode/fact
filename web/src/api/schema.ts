@@ -764,8 +764,9 @@ export interface paths {
          * Mark Ready
          * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
          *
-         *     One task source reads the task and writes the labels. A scheduled task drops `fact:planned` from its row, which
-         *     makes nothing due: its next fire does. Another internal task is 422.
+         *     One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
+         *     session first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing
+         *     due: its next fire does. Another internal task is 422.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
         delete?: never;
@@ -4650,6 +4651,7 @@ export interface components {
             stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;
+            trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
         };
         /**
@@ -4678,7 +4680,7 @@ export interface components {
          * TaskState
          * @enum {string}
          */
-        TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        TaskState: "needs_human" | "running" | "idea" | "ready" | "blocked" | "planned" | "closed";
         /** TaskSynced */
         TaskSynced: {
             /** Key */
