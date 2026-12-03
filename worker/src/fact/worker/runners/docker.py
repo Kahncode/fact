@@ -8,8 +8,9 @@ which fact alone fills and fetches, in a container of its own before the run's s
 
 GitHub access inside is a `contents: read` installation token for the run's repositories, asked of the API for the run
 (`fact.worker.run_github`; reused while fresh) for each command, prepare's network git commands included, and handed
-to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. Git reads it through a credential helper set
-in the container user's global git config, which holds the helper, never the token.
+to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. An agent's git reads it through a credential
+helper set in the container user's global git config, which holds the helper, never the token; fact's own git never
+reads that config (`sandbox_git.FACT_GIT`, `/usr/bin/git` checked to exist at prepare).
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
@@ -24,11 +25,11 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import docker_cache, docker_cli
-from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
-from fact.worker.runners.docker_cache import CREDENTIAL_HELPER, TOKEN_ENV
-from fact.worker.runners.docker_cli import WORKSPACE, container_name
+from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError, lfs_hooks
+from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
 from fact.worker.runners.local import commit_identity, github_url
 from fact.worker.runners.repo_cache import clone
+from fact.worker.runners.sandbox_git import AGENT_HELPER, CHECK_GIT, FACT_GIT, TOKEN_ENV
 from fact.worker.runners.workspace_files import (
     SHALLOW_CLONE,
     WORKSPACE_MD,
@@ -58,6 +59,8 @@ class DockerRunner:
     It keeps no coordination state in memory: a run's `prepare` and `teardown` take turns on the same lock file as
     the local runner's, beside where its folder would be (nothing of the run is written there).
     """
+
+    fact_git = FACT_GIT
 
     def __init__(  # noqa: PLR0913 - the options are keyword-only
         self,
@@ -146,8 +149,8 @@ class DockerRunner:
                 )
             run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache)
             await docker_cli.docker_ok(run)
-            helper = ["config", "--global", "credential.https://github.com.helper", CREDENTIAL_HELPER]
-            await self._git(spec.run_id, helper, WORKSPACE, {})
+            await self._run(spec.run_id, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
+            await self._run(spec.run_id, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
             if spec.light:
                 branches = {repo.full_name: await self._worktree(spec, repo, blobless) for repo in spec.repos}
             else:
@@ -174,7 +177,7 @@ class DockerRunner:
         argv = ["clone", "--no-checkout", *depth, url, str(clone)]
         await self._git(run_id, argv, WORKSPACE, await self._token_env(run_id, full_names))
         skip = ["--skip-smudge"] if spec.shallow else []  # a light clone leaves LFS files as pointers
-        await self._git(run_id, ["lfs", "install", "--local", *skip], clone, {})
+        await self._git(run_id, [*lfs_hooks(clone), "lfs", "install", "--local", *skip], clone, {})
         remote_branch = f"refs/remotes/origin/{repo.branch}"
         try:
             await self._git(run_id, ["rev-parse", "--verify", "--quiet", remote_branch], clone, {})
@@ -207,7 +210,7 @@ class DockerRunner:
     async def _write(self, run_id: str, path: PurePosixPath, text: str) -> None:
         """Write a file in the container and rename it into place, so a half-written one never counts."""
         partial = path.with_name(f".{path.name}.partial")
-        await self._run(run_id, ["sh", "-c", _WRITE_FILE, str(partial), str(path)], WORKSPACE, {"FACT_FILE_TEXT": text})
+        await self._run(run_id, [SH, "-c", _WRITE_FILE, str(partial), str(path)], WORKSPACE, {"FACT_FILE_TEXT": text})
 
     async def _token_env(self, run_id: str, full_names: Sequence[str]) -> dict[str, str]:
         if self._github is None or not full_names:
@@ -231,7 +234,7 @@ class DockerRunner:
         return out
 
     async def _git(self, run_id: str, args: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str]) -> str:
-        return (await self._run(run_id, ["git", *args], cwd, {**_GIT_ENV, **env})).strip()
+        return (await self._run(run_id, FACT_GIT.argv(args), cwd, {**_GIT_ENV, **env})).strip()
 
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,

@@ -11,7 +11,7 @@ fact reads from GitHub (`fact.worker.activities.plan_pr`): nothing here pushes a
 
 from collections.abc import Callable
 
-from fact.worker.git_push import PushError, push_env, redactor, run_logged
+from fact.worker.git_push import PushError, push_env, redactor, refuse_unsafe_clone, run_logged
 from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 
@@ -53,7 +53,8 @@ async def commit_pending(git: WorkspaceGit, log: Callable[[str], None]) -> bool:
 
 
 async def fetch_default(git: WorkspaceGit, default_branch: str, token: str | None, log: Callable[[str], None]) -> None:
-    """Bring `origin/<default branch>` up to date."""
+    """Bring `origin/<default branch>` up to date; refuses a clone whose config could take the token over."""
+    await refuse_unsafe_clone(git, f"fetch {default_branch!r}")
     ref = f"+refs/heads/{default_branch}:refs/remotes/origin/{default_branch}"
     await run_logged(git, ["fetch", "--no-tags", "origin", ref], push_env(token), log, redactor(token))
 
@@ -90,6 +91,7 @@ async def delete_remote_branch(
     git: WorkspaceGit, branch: str, *, token: str | None, log: Callable[[str], None]
 ) -> bool:
     """Delete `branch` on `origin` when it is there (never the default branch: the caller names a work branch); whether it was."""
+    await refuse_unsafe_clone(git, f"delete {branch!r}")
     env, redact = push_env(token), redactor(token)
     code, lines = await git("ls-remote", "--heads", "origin", f"refs/heads/{branch}", env=env, redact=redact)
     if code != 0:

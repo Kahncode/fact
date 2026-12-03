@@ -149,7 +149,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
         client = await connect(settings, api_key=credentials.temporal.token)
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)
-        github = await api_github(http, settings.api_url)
+        github = await api_github(http, settings.api_url, settings.github_api_url)
         workers = job_workers(client, settings, http, project, options.run_id, github, started_at=options.started_at)
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
