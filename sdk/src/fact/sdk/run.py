@@ -61,6 +61,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
     from fact.sdk.outcomes import needs_human
+    from fact.sdk.planning import PlanningSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.slots import SlotSteps, needs_slot
@@ -132,6 +133,7 @@ class Run:
         self.wakes = Wakes(self)
         self.github_runner = GitHubRunnerSteps(self)
         self.follow_up_steps = FollowUpSteps(self)
+        self.plan_commit = PlanningSteps(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input

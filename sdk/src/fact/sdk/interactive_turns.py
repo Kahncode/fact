@@ -1,9 +1,11 @@
-"""What an interactive turn's answer adds to its prompt's schema, and how an Apply is said in the conversation."""
+"""The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output, edit and commit refusals."""
 
 from typing import Any
 
-from fact.core.proposal import ApplyResult
-from pydantic import BaseModel
+from fact.core.enums import OutputType
+from fact.core.proposal import ApplyResult, Proposal, subject_refusal
+from fact.core.types import RunOutput
+from pydantic import BaseModel, ValidationError
 
 REPLY_PROPERTY = {
     "type": "string",
@@ -36,3 +38,35 @@ def applied_text(result: object) -> str:
 def applied_problem(result: object) -> str | None:
     """Say what an Apply did not write, for the conversation: a proposal's dropped labels; None when nothing."""
     return result.dropped_text() if isinstance(result, ApplyResult) else None
+
+
+PROPOSAL_KEY = "proposal"  # a planning session's run output: its current proposal
+
+
+def proposal_output(output: BaseModel) -> RunOutput:
+    """Return a planning session's current proposal as the run's `proposal` output."""
+    return RunOutput(output_type=OutputType.PROPOSAL, key=PROPOSAL_KEY, data=output.model_dump(mode="json"))
+
+
+def commit_refusal(output: BaseModel | None, *, plan_complete: bool, task_key: str) -> str | None:
+    """Say why Commit plan cannot run now: no output, a plan its agent did not call complete, a subject left an idea."""
+    if output is None:
+        return "there is no proposal to commit yet"
+    if not plan_complete:
+        return "the planner has not said the plan is complete: ask it to finish the plan first"
+    if isinstance(output, Proposal):
+        return subject_refusal(output, task_key)
+    return None
+
+
+def edit_refusal(model: type[BaseModel] | None, step_id: str, output: dict[str, Any] | None) -> str | None:
+    """Say why an edit cannot replace the step's output: no output model, none given, or one that does not match."""
+    if model is None:
+        return f"{step_id} has no output to edit"
+    if output is None:
+        return "the edit holds no output"
+    try:
+        model.model_validate(output)
+    except ValidationError as exc:
+        return f"the edited output does not match {model.__name__}: {exc}"
+    return None

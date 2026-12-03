@@ -76,6 +76,8 @@ const SESSION: Schemas["SessionStatus"] = {
   reply: "Here is a breakdown.",
   output: PROPOSAL,
   can_apply: true,
+  plan_complete: false,
+  can_commit: false,
 };
 const MESSAGES: Schemas["MessageOut"][] = [
   {

@@ -124,3 +124,21 @@ class GitHubIssueCreates:
                 return
             await client.post(url, json={"issue_id": await self._database_id(blocker)})
         log.info("task_blocker_added", task_key=key, blocker=blocker)
+
+    async def supersede(self, key: str, comment: str, marker: str) -> None:
+        """
+        Close issue `key` as not planned, after a comment (`comment`, holding `marker`) linking what replaces it.
+
+        Idempotent: a comment holding `marker` is not posted twice, and a closed issue is left as it is.
+        """
+        repo, path = _path(key)
+        async with self._client(repo) as client:
+            issue = (await client.get(path)).json()
+            if issue.get("state") == "closed":
+                log.info("task_already_closed", task_key=key)
+                return
+            comments = await self._pages(client, f"{path}/comments?per_page={PER_PAGE}")
+            if not any(marker in str(c.get("body") or "") for c in comments):
+                await client.post(f"{path}/comments", json={"body": comment})
+            await client.patch(path, json={"state": "closed", "state_reason": "not_planned"})
+        log.info("task_superseded", task_key=key)

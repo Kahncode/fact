@@ -171,9 +171,9 @@ class CheckpointInput(_Input):
     `pushed_heads` every commit the run pushed so far. `attempt` is the attempt of stage `checkpoint` it records,
     when it pushes anything.
 
-    `planning`: a planning run's checkpoint instead, which commits what the clones hold and lands it on each
-    repository's default branch (fetch, rebase, push, retried on rejection), refusing a commit touching a path outside
-    `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`).
+    `planning`: a planning run's checkpoint instead, which first commits what the clones hold, then pushes each work
+    branch as above and records what it changes against the default branch (`outputs.changes`); nothing reaches the
+    default branch before the session's commit (`LandPlanInput`).
 
     `allowed_paths`: the checkpoint of a step limited to these paths (`Agent(paths=...)`, globs matched whole,
     `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
@@ -187,7 +187,6 @@ class CheckpointInput(_Input):
     pushed_heads: list[str] = Field(default_factory=list)
     attempt: int = 1
     planning: bool = False
-    planning_paths: list[str] = Field(default_factory=list)
     allowed_paths: list[str] = Field(default_factory=list)
     since: dict[str, str] = Field(default_factory=dict)
 
@@ -201,9 +200,8 @@ class CheckpointResult(_Input):
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
     unstaged or untracked), which a teardown would lose.
 
-    A planning checkpoint only: `refused` says which commits touch paths outside the planning paths (nothing was
-    pushed); `conflict` which repository's rebase onto the default branch stopped on a conflict, left in progress in
-    its clone for the agent to resolve (nothing of that repository was pushed).
+    A planning checkpoint only: `conflict` says which repository still has the rebase of a commit (`land_plan`)
+    stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
 
     With `allowed_paths`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
     clone was restored to its head at the step's start, nothing was pushed and `refused` says so.
@@ -217,6 +215,37 @@ class CheckpointResult(_Input):
     conflict: str | None = None
     dirty: list[str] = Field(default_factory=list)
     outside: dict[str, list[str]] = Field(default_factory=dict)
+
+
+class LandPlanInput(_Input):
+    """
+    Land a planning session's work branches on their default branches: the first part of its commit (`land_plan`).
+
+    Every clone of `repos` commits what it holds, fetches its default branch and rebases onto it; a path the work
+    changes outside `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`) refuses the whole commit
+    before any push. Then each repository with commits pushes `HEAD:<default>`, retried on rejection, and its work
+    branch (`handle.branches`) is deleted. `attempt` is the attempt of stage `land` it records.
+    """
+
+    run_id: str
+    handle: WorkspaceHandle
+    repos: list[RepoCheckout]
+    planning_paths: list[str] = Field(default_factory=list)
+    attempt: int = 1
+
+
+class LandPlanResult(_Input):
+    """
+    What `land_plan` did: `landed` (full name -> the commit the default branch is at now), empty with nothing to land.
+
+    `refused`: paths outside the planning paths, by repository, said in `problem`; nothing was pushed. `conflict`: a
+    rebase stopped on a conflict, by repository and its files, left in progress for the agent; nothing was pushed.
+    """
+
+    landed: dict[str, str] = Field(default_factory=dict)
+    refused: dict[str, list[str]] = Field(default_factory=dict)
+    conflict: dict[str, list[str]] = Field(default_factory=dict)
+    problem: str | None = None  # what stopped the commit, for the conversation; None when it landed
 
 
 class WorkspaceChangedInput(_Input):

@@ -1,7 +1,8 @@
 """
 What a person sends a running workflow, and what it tells them: gates, steering, actions, status and `github_event`.
 
-The actions are an interactive step's (`send_message`: send, apply, finish).
+The actions are an interactive step's (`send_message`: send, edit, and commit for a planning session; apply and finish
+for any other).
 
 `github_event` is the signal a webhook delivery sends a run waiting on GitHub.
 
@@ -64,6 +65,7 @@ class SessionActionType(StrEnum):
     APPLY = "apply"  # the workflow's apply callable, on the current output; repeatable
     FINISH = "finish"  # end the step: it returns the last output
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
+    COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
 
 
 class SessionAction(_Model):
@@ -78,6 +80,7 @@ class SessionAction(_Model):
 class SessionState(StrEnum):
     THINKING = "thinking"  # a turn runs
     APPLYING = "applying"  # the apply callable runs
+    COMMITTING = "committing"  # the commit runs: the spec lands, then the tasks are written
     WAITING = "waiting"  # waiting for you
 
 
@@ -93,6 +96,9 @@ class SessionStatus(_Model):
     can_apply: bool = False  # the step has an apply callable and an output to apply
     applied: dict[str, Any] | None = None  # what the last Apply wrote, as JSON data (a model's result); None before
     conflict: str | None = None  # the last planning checkpoint's rebase conflict, left for the agent's next turn
+    plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
+    can_commit: bool = False  # a planning session with an output its last answer called complete: Commit plan is on
+    commit_error: str | None = None  # why the last commit failed, until the next action; committing again retries
 
 
 class WorkflowStatus(_Model):

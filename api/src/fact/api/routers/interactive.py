@@ -1,5 +1,5 @@
 """
-An interactive step, for the UI: send a message, edit its output, apply, finish, read its state; and the conversation.
+An interactive step, for the UI: send, edit, commit a plan (apply, finish another step), its state; the conversation.
 
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
 turn runs after the response, and the UI follows it through the session's state and the step's live transcript. A
@@ -114,7 +114,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     """
     Replace the step's current output with the person's edit (a card edited in the planning view).
 
-    Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+    Apply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=author_of(request))
@@ -129,6 +129,20 @@ async def apply(run_id: str, request: Request, session: Session) -> Touched:
     action = SessionAction(action=SessionActionType.APPLY, author=author_of(request))
     run = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
+    return await touch(session, run)
+
+
+@router.post("/runs/{run_id}/session/commit", dependencies=[USER, project("write", by_run())])
+async def commit(run_id: str, request: Request, session: Session) -> Touched:
+    """
+    Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).
+
+    Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
+    with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
+    """
+    action = SessionAction(action=SessionActionType.COMMIT, author=author_of(request))
+    run = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.commit", run.id)
     return await touch(session, run)
 
 

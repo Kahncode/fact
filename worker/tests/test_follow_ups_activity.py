@@ -61,6 +61,8 @@ class FakeWriter:
 
     async def advance_status(self, key: str, status: TaskStatus) -> None: ...
 
+    async def supersede(self, key: str, comment: str, marker: str) -> None: ...
+
 
 def _activities(tmp_path: Path, client: httpx.AsyncClient) -> FollowUpActivities:
     repo = tmp_path / "widget"

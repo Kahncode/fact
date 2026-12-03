@@ -53,7 +53,8 @@ class OutputType(StrEnum):
 
     CHANGE_SET = "change_set"  # the run's PRs, one per repository
     DEPLOYMENT = "deployment"  # something a step deployed, such as a preview, at its `url`
-    TASKS = "tasks"  # the tasks a planning run's Apply created and edited in the task source
+    TASKS = "tasks"  # the tasks a planning run's commit (or a run's Apply) created and edited in the task source
+    PROPOSAL = "proposal"  # a planning session's current proposal, stored after every turn and every edit
     PROJECT = "project"  # the project an onboarding run made active
 
 

@@ -2,7 +2,7 @@
 A stateful fake GitHub (`httpx.MockTransport`) for one repository's issues, as applying a proposal writes them.
 
 It creates issues (number and database id counting up), lists them by label, edits them, keeps their labels, native
-status (set through GraphQL), parent and blocked-by links. `fail` holds a predicate on the request: the first request
+status (set through GraphQL), parent and blocked-by links, and comments. `fail` holds a predicate on the request: the first request
 it matches answers 500 once, for a partial failure.
 """
 
@@ -23,6 +23,7 @@ class FakeTracker:
     issues: dict[int, dict] = field(default_factory=dict)
     parents: dict[int, int] = field(default_factory=dict)  # sub-issue number -> parent number
     blockers: dict[int, list[int]] = field(default_factory=dict)  # issue number -> its blockers' numbers
+    comments: dict[int, list[str]] = field(default_factory=dict)  # issue number -> its comments' bodies
     fail: Callable[[httpx.Request], bool] | None = None
     creates: int = 0
 
@@ -72,6 +73,11 @@ class FakeTracker:
             case [], "PATCH":
                 issue.update(payload)
                 return httpx.Response(200, json=issue)
+            case ["comments"], "GET":
+                return httpx.Response(200, json=[{"body": body} for body in self.comments.get(number, [])])
+            case ["comments"], "POST":
+                self.comments.setdefault(number, []).append(payload["body"])
+                return httpx.Response(201, json={"body": payload["body"]})
             case ["labels"], "POST":
                 issue["labels"] += [{"name": n} for n in payload["labels"] if n not in self.labels(number)]
                 return httpx.Response(200, json=issue["labels"])

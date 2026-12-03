@@ -7,11 +7,17 @@ a tracker write token. A task to create is named within the proposal by its `ref
 its dependents' `depends_on` use; they may name an existing task by its key instead. `ready` marks a task whose plan is
 complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` alone, no status set), else it is planned
 (`fact:planned`, status Backlog); a task is never both ready and an idea.
+
+A planning session on a tracker task (its *subject*) says what becomes of it in `subject`: `edit`, the proposal edits
+it into its plan (an edit of its key marking it planned or ready), or `supersede`, it is closed as not planned with a
+comment linking the tasks created. `subject_refusal` refuses a proposal that would leave that task an idea; a session
+on an internal task (a draft) needs neither.
 """
 
 import graphlib
+from enum import StrEnum
 
-from fact.core.tasks.base import parse_key
+from fact.core.tasks.base import is_internal, parse_key
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, WORK_TYPES, Priority
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -68,6 +74,13 @@ class TaskEdit(BaseModel):
     ready: bool | None = None  # True: `fact:ready` and Todo; False: `fact:planned` and Backlog; None: unchanged
 
 
+class SubjectFate(StrEnum):
+    """What a planning session's commit does with the tracker task the session is on."""
+
+    EDIT = "edit"  # the proposal edits it into its plan, marking it planned or ready
+    SUPERSEDE = "supersede"  # closed as not planned, with a comment linking the tasks created
+
+
 class Proposal(BaseModel):
     """The tasks to create and the edits to existing ones; every ref it names is one of its tasks, with no cycle."""
 
@@ -75,6 +88,13 @@ class Proposal(BaseModel):
 
     create: list[ProposedTask] = Field(default_factory=list)
     edit: list[TaskEdit] = Field(default_factory=list)
+    subject: SubjectFate | None = Field(
+        default=None,
+        description=(
+            "On a tracker task: edit (an edit of its key marks it planned or ready) or supersede (closed as not "
+            "planned, linking the tasks created). Left out on a draft."
+        ),
+    )
 
     @model_validator(mode="after")
     def _references(self) -> Proposal:
@@ -112,6 +132,28 @@ class Proposal(BaseModel):
         return ordered
 
 
+def subject_refusal(proposal: Proposal, task_key: str) -> str | None:
+    """
+    Say why committing `proposal` in a session on `task_key` would leave that task an idea; None when it would not.
+
+    An internal task (a draft) is not in the tracker and needs nothing. A tracker task needs `subject`: `edit` with an
+    edit of its key that sets `ready` (planned or ready), or `supersede` with at least one task created to link.
+    """
+    if is_internal(task_key):
+        return None
+    edits = [edit for edit in proposal.edit if edit.key == task_key]
+    if proposal.subject is None:
+        return f"the proposal does not say what becomes of {task_key}: set subject to edit or supersede"
+    if proposal.subject == SubjectFate.EDIT and not any(edit.ready is not None for edit in edits):
+        return f"the proposal edits {task_key} but leaves it an idea: its edit must mark it planned or ready"
+    if proposal.subject == SubjectFate.SUPERSEDE:
+        if edits:
+            return f"the proposal supersedes {task_key} and also edits it: do one or the other"
+        if not proposal.create:
+            return f"the proposal supersedes {task_key} with no task to link: create the tasks that replace it"
+    return None
+
+
 def _check_reference(name: str, refs: list[str]) -> None:
     """Check a parent or dependency names a task of the proposal by its ref, or an existing task by its key."""
     if name in refs:
@@ -128,7 +170,8 @@ class ApplyProposalInput(BaseModel):
     Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
 
     `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
-    sends none.
+    sends none. `task_key` is the planning session's own task: a proposal that supersedes it closes it as not planned,
+    with a comment linking the tasks created, once they are.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -137,6 +180,7 @@ class ApplyProposalInput(BaseModel):
     project: str  # the project whose `.fact/project.yaml` names the task source
     proposal: Proposal
     notify: bool = False
+    task_key: str | None = None
 
 
 class ApplyResult(BaseModel):
@@ -153,6 +197,7 @@ class ApplyResult(BaseModel):
     created: dict[str, str] = Field(default_factory=dict)
     edited: list[str] = Field(default_factory=list)
     dropped_labels: dict[str, list[str]] = Field(default_factory=dict)
+    superseded: str | None = None  # the session's task, closed as not planned in favour of the tasks created
 
     def dropped_text(self) -> str | None:
         """Say which labels were not written and why, for a person and the agent; None when none was dropped."""

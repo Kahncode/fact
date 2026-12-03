@@ -458,7 +458,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>) -> None"
+      "signature": "(*, created: dict[str, str] = <factory>, edited: list[str] = <factory>, dropped_labels: dict[str, list[str]] = <factory>, superseded: str | None = None) -> None"
     },
     "ChangeSet": {
       "entry_type": "class",
@@ -635,7 +635,7 @@
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "prompt": "property -> str",
-        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None) -> O | None"
+        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None"
       },
       "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True) -> None"
     },
@@ -740,7 +740,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>) -> None"
+      "signature": "(*, create: list[fact.core.proposal.ProposedTask] = <factory>, edit: list[fact.core.proposal.TaskEdit] = <factory>, subject: fact.core.proposal.SubjectFate | None = None) -> None"
     },
     "Review": {
       "entry_type": "class",
@@ -954,6 +954,7 @@
       "members": {
         "answer_gate": "def (self, answer: GateAnswer) -> None",
         "apply_proposal": "async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult",
+        "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult",
         "experiments": "property -> RunExperiments",
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
@@ -1031,6 +1032,7 @@
               "change_set",
               "deployment",
               "tasks",
+              "proposal",
               "project"
             ],
             "type": "string"
@@ -1091,5 +1093,5 @@
       "passed": 0
     }
   },
-  "version": "0.12.1"
+  "version": "0.12.2"
 }

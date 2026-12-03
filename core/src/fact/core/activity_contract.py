@@ -26,6 +26,8 @@ from fact.core.activity_inputs import (
     GateOpenedInput,
     HandoffInput,
     HandoffStep,
+    LandPlanInput,
+    LandPlanResult,
     ManifestEntry,
     MergeChangeSetInput,
     MergeResult,
@@ -104,6 +106,7 @@ __all__ = [
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
     "LABEL_CHANGE_SET",
+    "LAND_PLAN",
     "LONG_WAIT_RETRY",
     "MERGE_CHANGE_SET",
     "NOTHING_YET",
@@ -171,6 +174,8 @@ __all__ = [
     "HandoffInput",
     "HandoffStep",
     "LabelChangeSetInput",
+    "LandPlanInput",
+    "LandPlanResult",
     "ManifestEntry",
     "MergeChangeSetInput",
     "MergeMethod",
@@ -236,6 +241,7 @@ CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not
 # whether the run has a change at all: without one, the steps that check, review or ship it do nothing
 WORKSPACE_CHANGED = "workspace_changed"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
+LAND_PLAN = "land_plan"  # a planning session's commit: its work branches rebased onto and pushed to the default branch
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
@@ -357,6 +363,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
     BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
+    LAND_PLAN: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `checkpoint`
     WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
     CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
