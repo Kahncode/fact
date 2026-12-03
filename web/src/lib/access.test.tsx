@@ -9,18 +9,14 @@ import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 // The one decision of what a viewer may see and do (`@/lib/access`), and the rule that keeps it the only one.
 
 test.each([
-  ["anonymous", { access: "read", signedIn: false }, [false, false, false, false, "public"]],
-  ["viewer", { access: "read", signedIn: true }, [false, false, false, true, "reader"]],
-  ["member", { access: "write", signedIn: true }, [true, true, false, true, undefined]],
-  ["admin", { access: "admin", signedIn: true }, [true, true, true, true, undefined]],
-  [
-    "unknown session",
-    { access: "read", signedIn: undefined },
-    [false, false, false, false, undefined],
-  ],
-] as const)("%s: write, inbox, admin, signed in, banner", (_, viewing, expected) => {
-  const { write, inbox, admin, signedIn, banner } = allowed(viewing);
-  expect([write, inbox, admin, signedIn, banner]).toEqual(expected);
+  ["anonymous", { access: "read", signedIn: false }, [false, false, false, "public"]],
+  ["viewer", { access: "read", signedIn: true }, [false, false, true, "reader"]],
+  ["member", { access: "write", signedIn: true }, [true, false, true, undefined]],
+  ["admin", { access: "admin", signedIn: true }, [true, true, true, undefined]],
+  ["unknown session", { access: "read", signedIn: undefined }, [false, false, false, undefined]],
+] as const)("%s: write, admin, signed in, banner", (_, viewing, expected) => {
+  const { write, admin, signedIn, banner } = allowed(viewing);
+  expect([write, admin, signedIn, banner]).toEqual(expected);
 });
 
 function Controls() {

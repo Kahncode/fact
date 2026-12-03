@@ -9,30 +9,30 @@ import { notification } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A refused version's card, by its class (docs/spec/11-ui-and-notifications.md, Refusals), from the projects the API
-// lists; and Home's inbox, which shows the factory's own problems under Factory.
+// A refused version's card, by its class (docs/spec/11-ui-and-notifications.md, Refusals), from the project it is
+// about; and Home's inbox, which shows the factory's own problems under Factory.
 
 const SHA = "a".repeat(40);
 
+const ACME = {
+  id: 1,
+  name: "acme",
+  home_repo: "example/acme",
+  path: null,
+  paused: false,
+  status: "active",
+  repositories: [],
+  held: [],
+  visibility: "private",
+  access: "write",
+  open_runs: 0,
+} satisfies Schemas["ProjectOut"];
+
 function serveProjects() {
   server.use(
-    http.get("/api/v1/projects", ({ response }) =>
-      response(200).json([
-        {
-          id: 1,
-          name: "acme",
-          home_repo: "example/acme",
-          path: null,
-          paused: false,
-          status: "active",
-          repositories: [],
-          held: [],
-          visibility: "private",
-          access: "write",
-          open_runs: 0,
-        },
-      ]),
-    ),
+    http.get("/api/v1/projects", ({ response }) => response(200).json([ACME])),
+    // a card reads the project it is about on its own, as a public view's visitor may
+    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
   );
 }
 

@@ -230,6 +230,8 @@ export interface paths {
         /**
          * Mark Read
          * @description Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.
+         *
+         *     Read is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.
          */
         post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
         delete?: never;
@@ -497,6 +499,48 @@ export interface paths {
          * @description Create fact's labels on the project's task repository (409 when its tasks are not GitHub issues).
          */
         post: operations["sync_project_labels_api_v1_projects__project__labels_sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Notifications
+         * @description One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
+         *
+         *     A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
+         */
+        get: operations["list_project_notifications_api_v1_projects__project__notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Notification
+         * @description One item of the project's Inbox, whatever its filter; another project's is not found.
+         */
+        get: operations["get_project_notification_api_v1_projects__project__notifications__notification_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6137,6 +6181,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelSync"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_notifications_api_v1_projects__project__notifications_get: {
+        parameters: {
+            query?: {
+                resolved?: components["schemas"]["ResolvedFilter"];
+                unread?: boolean;
+                notification_type?: components["schemas"]["NotificationType"] | null;
+                severity?: components["schemas"]["NotificationSeverity"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_notification_api_v1_projects__project__notifications__notification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
                 };
             };
             /** @description Validation Error */

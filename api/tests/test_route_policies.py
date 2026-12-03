@@ -77,6 +77,7 @@ def _mismatched(route: Route) -> str:
         "name": "log",
         "stage_id": "implement",
         "attempt": "1",
+        "notification_id": "1",
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)
 

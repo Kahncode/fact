@@ -9171,7 +9171,7 @@
     },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
-        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.",
+        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.\n\nRead is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.",
         "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
         "parameters": [
           {
@@ -9879,6 +9879,169 @@
           }
         },
         "summary": "Sync Project Labels"
+      }
+    },
+    "/api/v1/projects/{project}/notifications": {
+      "get": {
+        "description": "One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.\n\nA `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.",
+        "operationId": "list_project_notifications_api_v1_projects__project__notifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notification_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Notification Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 0,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Notifications"
+      }
+    },
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+      "get": {
+        "description": "One item of the project's Inbox, whatever its filter; another project's is not found.",
+        "operationId": "get_project_notification_api_v1_projects__project__notifications__notification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Notification"
       }
     },
     "/api/v1/projects/{project}/onboarding": {

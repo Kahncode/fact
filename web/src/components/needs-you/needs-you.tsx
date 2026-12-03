@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectsQuery, runQuery } from "@/api/queries";
+import { projectQuery, runQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
@@ -67,8 +67,7 @@ function RunLink({
  * default branch. A refusal's card says whose problem it is (`RefusalCard`).
  */
 function ErrorFix({ need, project }: { need: Need; project: string | undefined }) {
-  const projects = useQuery(projectsQuery);
-  const known = projects.data?.find((each) => each.name === project);
+  const known = useQuery({ ...projectQuery(project ?? ""), enabled: Boolean(project) }).data;
   const link =
     need.link ?? (known && `https://github.com/${known.home_repo}/tree/${homeBranch(known)}/.fact`);
   return (

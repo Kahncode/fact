@@ -5,6 +5,7 @@ The seeded API's private project and its people, one of each role, for the UI's 
 on the fake GitHub (`seeded_github.py`), which serves its `.fact/project.yaml`. A viewer, a member and an admin of it
 are `users` with their `project_access` rows, as their GitHub permissions would give them, and each gets a session
 cookie signed as the API signs one at sign-in, written to `--roles-file` as `{role: cookie value}` for Playwright.
+Its Inbox holds one item, a task held for a person (`task_held`, no run), whose Done and Plan a viewer sees disabled.
 """
 
 import json
@@ -15,9 +16,9 @@ from fact.api import organizations
 from fact.api.auth.session import Identity
 from fact.api.project_access.rows import record
 from fact.core.access_models import User
-from fact.core.enums import AccessRole, ProjectStatus
+from fact.core.enums import DEFAULT_SEVERITY, AccessRole, NotificationType, ProjectStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION
-from fact.core.models import Project, Repository
+from fact.core.models import Notification, Project, Repository
 from fastapi import FastAPI
 
 PROJECT = "vault"
@@ -34,6 +35,7 @@ workflows:
   default: standard
 """
 ROLES = (AccessRole.VIEWER, AccessRole.MEMBER, AccessRole.ADMIN)
+HELD_TASK = f"gh:{HOME}#1"
 
 
 async def seed_roles(app: FastAPI) -> dict[str, str]:
@@ -46,6 +48,17 @@ async def seed_roles(app: FastAPI) -> dict[str, str]:
         session.add(project)
         await session.flush()
         session.add(Repository(project_id=project.id, full_name=HOME, role="app", default_branch="main"))
+        session.add(
+            Notification(
+                project_id=project.id,
+                notification_type=NotificationType.TASK_HELD,
+                severity=DEFAULT_SEVERITY[NotificationType.TASK_HELD],
+                title="Rotate the vault keys",
+                body="Only a person can do this.",
+                task_key=HELD_TASK,
+                dedupe_key=f"task_held:{HELD_TASK}",
+            )
+        )
         for role in ROLES:
             login = f"seeded-{role}"
             user = User(supabase_id=login, github_login=login, created_at=now)

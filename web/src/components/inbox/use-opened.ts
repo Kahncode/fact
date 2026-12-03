@@ -5,15 +5,26 @@ import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { gateOf, type Notification } from "@/components/inbox/model";
 
-/** Mark the opened item read once, when it is opened unread. */
-function useMarkRead(opened: Notification | undefined, markRead: (id: number) => void) {
+/** Mark the opened item read once, when it is opened unread by one who may (read is the item's, for everyone). */
+function useMarkRead(
+  opened: Notification | undefined,
+  writes: boolean,
+  markRead: (id: number) => void,
+) {
   const id = opened?.id;
   const unread = opened?.read_at === null;
   useEffect(() => {
-    if (id !== undefined && unread) {
+    if (id !== undefined && unread && writes) {
       markRead(id);
     }
-  }, [id, unread, markRead]);
+  }, [id, unread, writes, markRead]);
+}
+
+export interface OpenedScope {
+  /** The inbox's project: an item outside the list is read under it (a project read, a public view's too). */
+  project?: string | undefined;
+  /** Whether the viewer may act on `item`: answer it, and mark it read. A reader only looks. */
+  writes: (item: Notification) => boolean;
 }
 
 /**
@@ -25,6 +36,7 @@ export function useOpened(
   items: readonly Notification[],
   selected: number | undefined,
   onSelect: (id: number | undefined) => void,
+  { project, writes }: OpenedScope,
 ) {
   const [kept, keep] = useState<Notification>();
   const listed =
@@ -32,7 +44,7 @@ export function useOpened(
   // An item outside the shown list (another filter's, another project's, or opened from a desktop notification)
   // is read on its own.
   const single = useQuery({
-    ...notificationQuery(selected ?? 0),
+    ...notificationQuery(selected ?? 0, project),
     enabled: selected !== undefined && listed === undefined,
   });
   const opened = listed ?? (single.data?.id === selected ? single.data : undefined);
@@ -44,7 +56,8 @@ export function useOpened(
   }
   const { answer, markRead } = useInboxActions();
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
-  useMarkRead(opened, markRead);
+  const writable = opened !== undefined && writes(opened);
+  useMarkRead(opened, writable, markRead);
 
   const open = (item: Notification) => {
     keep(item);
@@ -53,7 +66,7 @@ export function useOpened(
   };
   const gateId = opened ? gateOf(opened) : undefined;
   // an open gate: what Approve and Reject answer
-  const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null);
+  const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const decide = (decision: Decision) => {
     if (!opened?.run_id || !gateId || !decidable) {
       return;

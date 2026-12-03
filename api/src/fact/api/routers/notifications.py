@@ -13,7 +13,11 @@ it to. The one resolution a caller asks for is the control worker's of a refusal
 `POST /refusals/resolve`, the service's only, for `error` notifications keyed as refusals and nothing else.
 
 A person sees only the notifications of their own projects (`listed`), and a factory admin those about no project too
-(the factory's problems); one outside that is not found. The service sees every one.
+(the factory's problems); one outside that is not found. The service sees every one. One project's Inbox is also read
+under the project (`GET /projects/{project}/notifications`, and one item of it): a project read, so a `viewer` and,
+on a public project, an anonymous visitor read the same items a member sees (`docs/spec/16-decisions.md`, Public
+projects). Marking an item read changes it for everyone, so it is a write: a person who may not write its project
+gets 403.
 """
 
 from datetime import datetime
@@ -21,8 +25,9 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from fact.api.auth import SERVICE, USER
-from fact.api.auth.access import Viewer, listed_ids, lists_unaddressed
-from fact.api.auth.policy import listed, service
+from fact.api.auth.access import Action, Viewer, can, listed_ids, lists_unaddressed
+from fact.api.auth.policy import listed, project, service
+from fact.api.auth.resolvers import by_project
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
 from fact.core.enums import DEFAULT_SEVERITY, NotificationSeverity, NotificationType
@@ -168,6 +173,15 @@ class NotificationFilter(BaseModel):
     severity: NotificationSeverity | None = None
 
 
+class ProjectNotificationFilter(BaseModel):
+    """One project's Inbox, filtered as the inbox is, its project the path's."""
+
+    resolved: ResolvedFilter = ResolvedFilter.UNRESOLVED
+    unread: bool = False
+    notification_type: NotificationType | None = None
+    severity: NotificationSeverity | None = None
+
+
 class NotificationList(BaseModel):
     """A page of the list, and how many match its filters over every page (the badge's number)."""
 
@@ -187,8 +201,8 @@ def _visible(viewer: Viewer) -> ColumnElement[bool] | None:
     return or_(Notification.project_id.in_(ids), unaddressed)
 
 
-def _filtered(query: Select[Any], scope: NotificationFilter, viewer: Viewer) -> Select[Any]:
-    if (visible := _visible(viewer)) is not None:
+def _filtered(query: Select[Any], scope: NotificationFilter, visible: ColumnElement[bool] | None) -> Select[Any]:
+    if visible is not None:
         query = query.where(visible)
     if scope.project is not None:
         project_ids = select(Project.id).where(Project.name == scope.project)
@@ -222,19 +236,48 @@ async def list_notifications(
     and `unread=true` narrow it. `count` is how many match the filters over every page; `limit=0` returns it alone
     (the badge).
     """
-    viewer = request.state.viewer
-    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope, viewer)) or 0
+    return await _page(session, scope, _visible(request.state.viewer), limit, offset)
+
+
+async def _page(
+    session: AsyncSession, scope: NotificationFilter, visible: ColumnElement[bool] | None, limit: int, offset: int
+) -> NotificationList:
+    count = await session.scalar(_filtered(select(func.count()).select_from(Notification), scope, visible)) or 0
     if limit == 0:
         return NotificationList(items=[], count=count)
     order = (Notification.created_at.desc(), Notification.id.desc())
-    query = _filtered(select(Notification), scope, viewer).order_by(*order).offset(offset).limit(limit)
+    query = _filtered(select(Notification), scope, visible).order_by(*order).offset(offset).limit(limit)
     return NotificationList(items=await _out(session, *(await session.scalars(query)).all()), count=count)
 
 
-async def _notification_or_404(session: AsyncSession, notification_id: int, request: Request) -> Notification:
-    """Return the notification, 404 when it is unknown or not the viewer's to see (`_visible`)."""
+@router.get("/projects/{project}/notifications", dependencies=[USER, project("read", by_project(), anonymous=True)])
+async def list_project_notifications(  # noqa: PLR0913 - the route's parameters
+    project: str,
+    request: Request,
+    session: Session,
+    scope: Annotated[ProjectNotificationFilter, Query()],
+    *,
+    limit: Annotated[int, Query(ge=0, le=LIST_MAX)] = LIST_DEFAULT,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> NotificationList:
+    """
+    One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
+
+    A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
+    """
+    del project  # the policy resolved it
+    found: Project = request.state.project
+    return await _page(
+        session, NotificationFilter(**scope.model_dump()), Notification.project_id == found.id, limit, offset
+    )
+
+
+async def _notification_or_404(
+    session: AsyncSession, notification_id: int, visible: ColumnElement[bool] | None
+) -> Notification:
+    """Return the notification, 404 when it is unknown or not `visible` to the viewer."""
     query = select(Notification).where(Notification.id == notification_id)
-    if (visible := _visible(request.state.viewer)) is not None:
+    if visible is not None:
         query = query.where(visible)
     notification = await session.scalar(query)
     if notification is None:
@@ -245,13 +288,43 @@ async def _notification_or_404(session: AsyncSession, notification_id: int, requ
 @router.get("/notifications/{notification_id}", dependencies=[USER, listed()])
 async def get_notification(notification_id: int, request: Request, session: Session) -> NotificationOut:
     """One notification, whatever its filter: what a link to an inbox item (`?item=<id>`) opens."""
-    return (await _out(session, await _notification_or_404(session, notification_id, request)))[0]
+    visible = _visible(request.state.viewer)
+    return (await _out(session, await _notification_or_404(session, notification_id, visible)))[0]
+
+
+@router.get(
+    "/projects/{project}/notifications/{notification_id}",
+    dependencies=[USER, project("read", by_project(), anonymous=True)],
+)
+async def get_project_notification(
+    project: str, notification_id: int, request: Request, session: Session
+) -> NotificationOut:
+    """One item of the project's Inbox, whatever its filter; another project's is not found."""
+    del project  # the policy resolved it
+    found: Project = request.state.project
+    visible = Notification.project_id == found.id
+    return (await _out(session, await _notification_or_404(session, notification_id, visible)))[0]
+
+
+async def _may_write(session: AsyncSession, viewer: Viewer, notification: Notification) -> None:
+    """Refuse (403) a person who sees the notification but may not write its project: a `viewer`."""
+    if notification.project_id is None:
+        return  # about no project: only a factory admin or the service sees it
+    found = await session.get(Project, notification.project_id)
+    if found is not None and not can(viewer, found, Action.WRITE):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, f"Your role on {found.name} does not allow this")
 
 
 @router.post("/notifications/{notification_id}/read", dependencies=[USER, listed()])
 async def mark_read(notification_id: int, request: Request, session: Session) -> NotificationOut:
-    """Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it."""
-    notification = await _notification_or_404(session, notification_id, request)
+    """
+    Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.
+
+    Read is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.
+    """
+    viewer = request.state.viewer
+    notification = await _notification_or_404(session, notification_id, _visible(viewer))
+    await _may_write(session, viewer, notification)
     if notification.read_at is None:
         notification.read_at = utcnow()
         if read_resolves(notification) and notification.resolved_at is None:

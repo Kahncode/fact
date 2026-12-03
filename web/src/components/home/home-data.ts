@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { activeRunsQuery } from "@/api/home-queries";
 import { notificationsQuery } from "@/api/queries";
-import { useAllowed } from "@/lib/access";
 import { groupRows, INFORMS, type InboxRow, type Notification } from "@/components/inbox/model";
 
 // What Home's Needs you and Running read of the notifications and the runs (docs/spec/11-ui-and-notifications.md,
@@ -13,14 +12,11 @@ type Run = Schemas["RunRow"];
 
 const LIMIT = 200;
 
-/** The unresolved notifications of `project` or every project. */
+/** The unresolved notifications of `project` (anyone who reads it reads its Inbox) or every project. */
 export function useOpenNotifications(project: string | undefined) {
-  // a viewer who has no Inbox has no notifications of it (`@/lib/access`)
-  const { inbox } = useAllowed();
-  return useQuery({
-    ...notificationsQuery({ resolved: "false", limit: LIMIT, ...(project && { project }) }),
-    enabled: inbox,
-  });
+  return useQuery(
+    notificationsQuery({ resolved: "false", limit: LIMIT, ...(project && { project }) }),
+  );
 }
 
 /** The rows that need a person, one per task, newest first, as the inbox groups them. */
