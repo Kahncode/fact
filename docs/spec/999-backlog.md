@@ -33,7 +33,7 @@ Revisit #496 (maintainers' comments in the agent's context) under the trust rule
 
 #### Secret redaction (first in the next security batch)
 
-A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs and transcripts anonymous visitors get, exact values of the API's own secrets plus vendor-prefixed patterns. Harden it, surface by surface, and file each as an issue: artifacts and diffs, comments and PR text fact posts (scrub before posting: a GitHub comment cannot be scrubbed later), notification text, run outputs, what a signed-in viewer without write rights sees. Check the run's own tokens (per-run GitHub token, harness credential in the sandbox) are in the exact-value list, since an agent can print them. Details in `docs/research/2026-12-software-factory-feature-gaps.md`, item 8.
+Decided 3 Dec 2026 (`16-decisions.md`, Secret redaction; `19-cloud.md`, Secrets are scrubbed on write): scrubbed where text is written, posted and pushed, with betterleaks plus fact's exact-value layer; nothing on read. Find secrets: #699 (first) · scrub on write, drop the read side #700 · posts to GitHub and `secret_scrubbed` #701 · push check #702 · push protection in the setup checklist #703.
 
 #### Edge protection (Cloudflare) and release gate
 
