@@ -14,7 +14,7 @@ from typing import Any
 
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput
 
-LINE_LIMIT = 1 << 26  # one line of Claude Code's stream-json carries a whole tool result
+LINE_LIMIT = 1 << 26  # one line of an agent's raw stream carries a whole tool result
 DROPPED_LINE = '{"type":"fact_dropped_line","reason":"line too long"}'
 STDERR_GRACE = 5.0  # seconds stderr may stay open after stdout closed and the process exited
 _CHUNK = 1 << 16
@@ -22,19 +22,11 @@ _QUEUED = 1024  # lines read ahead of the consumer
 _IS_WINDOWS = sys.platform == "win32"
 
 
-# Set by a Claude Code session the worker was started from (`CLAUDE_CODE_ENTRYPOINT=cli`): passed on, it would label
-# every session the worker runs, so a session reports Claude Code's own entrypoint unless a caller sets it.
-NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT"})
-
-
 def build_env(extra: Mapping[str, str] | None) -> dict[str, str]:
     """
     Return the worker's own environment plus what the caller passes: a local machine is a trusted environment.
-
-    The variables in `NOT_INHERITED` come only from the caller, never from the worker's environment.
     """
-    inherited = {k: v for k, v in os.environ.items() if k.upper() not in NOT_INHERITED}
-    return {**inherited, **(extra or {})}
+    return {**os.environ, **(extra or {})}
 
 
 async def kill_tree(proc: asyncio.subprocess.Process) -> None:

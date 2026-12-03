@@ -8,6 +8,7 @@ members = [
     "fact-api",
     "fact-cli",
     "fact-core",
+    "fact-harness",
     "fact-sdk",
     "fact-worker",
 ]
@@ -476,7 +477,7 @@ wheels = [
 
 [[package]]
 name = "fact"
-version = "0.12.5"
+version = "0.12.6"
 source = { virtual = "." }
 
 [package.dev-dependencies]
@@ -490,6 +491,7 @@ dev = [
     { name = "fact-api" },
     { name = "fact-cli" },
     { name = "fact-core" },
+    { name = "fact-harness" },
     { name = "fact-sdk" },
     { name = "fact-worker" },
     { name = "import-linter" },
@@ -515,6 +517,7 @@ dev = [
     { name = "fact-api", editable = "api" },
     { name = "fact-cli", editable = "cli" },
     { name = "fact-core", editable = "core" },
+    { name = "fact-harness", editable = "harness" },
     { name = "fact-sdk", editable = "sdk" },
     { name = "fact-worker", editable = "worker" },
     { name = "import-linter", specifier = ">=2.17" },
@@ -604,6 +607,16 @@ requires-dist = [
 ]
 
 [[package]]
+name = "fact-harness"
+source = { editable = "harness" }
+dependencies = [
+    { name = "fact-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "fact-core", editable = "core" }]
+
+[[package]]
 name = "fact-sdk"
 source = { editable = "sdk" }
 dependencies = [
@@ -625,6 +638,7 @@ dependencies = [
     { name = "fact-sdk" },
     { name = "filelock" },
     { name = "httpx" },
+    { name = "jsonschema" },
     { name = "temporalio" },
 ]
 
@@ -634,6 +648,7 @@ requires-dist = [
     { name = "fact-sdk", editable = "sdk" },
     { name = "filelock", specifier = ">=4.3" },
     { name = "httpx" },
+    { name = "jsonschema", specifier = ">=4.26.0" },
     { name = "temporalio", specifier = ">=1.37.0" },
 ]
 

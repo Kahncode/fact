@@ -26,8 +26,9 @@ INPUT_FILE = "input.json"
 RESULT_FILE = "result.json"
 EVENTS_FILE = "events.jsonl"
 WRITE_TIMEOUT_S = 60.0
-# `$0` is the step's folder: made afresh (a retry never reads an earlier attempt's result), the input from stdin
-_FRESH = f'rm -rf "$0" && mkdir -p "$0" && cat > "$0/{INPUT_FILE}" && : > "$0/{EVENTS_FILE}"'
+# `$0` is the step's folder: made afresh (a retry never reads an earlier attempt's result), the input from stdin into
+# the file `$1`, an empty events file `$2`
+_FRESH = 'rm -rf "$0" && mkdir -p "$0" && cat > "$0/$1" && : > "$0/$2"'
 
 
 def local(runner: Runner) -> bool:
@@ -35,12 +36,16 @@ def local(runner: Runner) -> bool:
     return runner.capabilities().isolation == "none"
 
 
-def step_folder(runner: Runner, handle: WorkspaceHandle, stage_id: str, attempt: int) -> str:
-    """Return the attempt's folder, in the runner's terms (a container path on `docker`)."""
-    name = f"{stage_id}-{attempt}"
+def step_folder(runner: Runner, handle: WorkspaceHandle, stage_id: str, attempt: int, base: str = STEPS_DIR) -> str:
+    """Return the attempt's folder under `base` of the root, in the runner's terms (a container path on `docker`)."""
+    return root_path(runner, handle, base, f"{stage_id}-{attempt}")
+
+
+def root_path(runner: Runner, handle: WorkspaceHandle, *parts: str) -> str:
+    """Return a path under the workspace root, in the runner's terms (resolved on `local`, posix on `docker`)."""
     if local(runner):
-        return str(Path(handle.root).resolve() / STEPS_DIR / name)
-    return str(PurePosixPath(handle.root, STEPS_DIR, name))
+        return str(Path(handle.root).resolve().joinpath(*parts))
+    return str(PurePosixPath(handle.root, *parts))
 
 
 def protocol_env(runner: Runner, folder: str) -> dict[str, str]:
@@ -49,13 +54,22 @@ def protocol_env(runner: Runner, folder: str) -> dict[str, str]:
     return {INPUT_ENV: join(INPUT_FILE), RESULT_ENV: join(RESULT_FILE), EVENTS_ENV: join(EVENTS_FILE)}
 
 
-async def prepare_folder(runner: Runner, handle: WorkspaceHandle, folder: str, input_json: str) -> None:
+async def prepare_folder(  # noqa: PLR0913 - the file names are keyword-only
+    runner: Runner,
+    handle: WorkspaceHandle,
+    folder: str,
+    input_json: str,
+    *,
+    input_file: str = INPUT_FILE,
+    events_file: str = EVENTS_FILE,
+) -> None:
     """Make the attempt's folder afresh, holding its input and an empty events file; `RunnerError` if it cannot."""
     if local(runner):
-        await asyncio.to_thread(_fresh_local, Path(folder), input_json)
+        await asyncio.to_thread(_fresh_local, Path(folder), input_json, input_file, events_file)
         return
     code, out = -1, []
-    stream = runner.exec(handle, ["sh", "-c", _FRESH, folder], timeout=WRITE_TIMEOUT_S, stdin=input_json.encode())
+    argv = ["sh", "-c", _FRESH, folder, input_file, events_file]
+    stream = runner.exec(handle, argv, timeout=WRITE_TIMEOUT_S, stdin=input_json.encode())
     async for item in stream:
         if isinstance(item, ExecLine):
             out.append(item.text)
@@ -66,13 +80,13 @@ async def prepare_folder(runner: Runner, handle: WorkspaceHandle, folder: str, i
         raise RunnerError(msg)
 
 
-def _fresh_local(folder: Path, input_json: str) -> None:
+def _fresh_local(folder: Path, input_json: str, input_file: str, events_file: str) -> None:
     try:
         if folder.exists():
             shutil.rmtree(folder, onexc=make_writable_and_retry)
         folder.mkdir(parents=True)
-        (folder / INPUT_FILE).write_text(input_json, encoding="utf-8")
-        (folder / EVENTS_FILE).write_text("", encoding="utf-8")
+        (folder / input_file).write_text(input_json, encoding="utf-8")
+        (folder / events_file).write_text("", encoding="utf-8")
     except OSError as exc:
         msg = f"cannot write {folder}: {exc}"
         raise RunnerError(msg) from exc

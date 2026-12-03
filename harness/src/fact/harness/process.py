@@ -1,0 +1,114 @@
+"""
+Run an agent CLI as a child of the harness: its prompt on stdin, its stdout line by line, the tail of its stderr.
+
+The child stays in the harness's process group, so when the runner kills the harness's tree (a stop, a timeout) the
+agent goes with it. A line over `LINE_LIMIT` bytes is replaced by `DROPPED_LINE`.
+"""
+
+import asyncio
+import contextlib
+import sys
+from collections.abc import AsyncIterator, Mapping, Sequence
+from pathlib import Path
+
+LINE_LIMIT = 1 << 26  # one line of a stream-json carries a whole tool result
+DROPPED_LINE = '{"type":"fact_dropped_line","reason":"line too long"}'
+STDERR_TAIL = 4096
+BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
+CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
+_CHUNK = 1 << 16
+
+
+class UnsafeBatchArgumentError(OSError):
+    """A `.cmd`/`.bat` would get an argument cmd.exe re-parses: refused rather than escaped."""
+
+
+def check_batch_args(argv: Sequence[str]) -> None:
+    """Raise `UnsafeBatchArgumentError` when `argv[0]` is a `.cmd`/`.bat` and an argument holds a cmd.exe metacharacter."""
+    if Path(argv[0]).suffix.lower() not in BATCH_SUFFIXES:
+        return
+    for arg in argv[1:]:
+        if any(c in CMD_SPECIAL for c in arg):
+            msg = f"argument {arg!r} is unsafe for {Path(argv[0]).name}: cmd.exe would re-parse it"
+            raise UnsafeBatchArgumentError(msg)
+
+
+async def lines(reader: asyncio.StreamReader) -> AsyncIterator[str]:
+    """Split output into lines; a line over `LINE_LIMIT` bytes is dropped whole and replaced by `DROPPED_LINE`."""
+    limit = LINE_LIMIT  # read at each call, so a test can lower it
+    buf = bytearray()
+    dropping = False
+    while chunk := await reader.read(_CHUNK):
+        buf += chunk
+        while (nl := buf.find(b"\n")) >= 0:
+            line = bytes(buf[:nl])
+            del buf[: nl + 1]
+            if dropping:
+                dropping = False
+            elif len(line) > limit:
+                yield DROPPED_LINE
+            else:
+                yield line.decode("utf-8", errors="replace").removesuffix("\r")
+        if len(buf) > limit and not dropping:
+            yield DROPPED_LINE
+            dropping = True
+        if dropping:
+            buf.clear()
+    if buf and not dropping:
+        yield bytes(buf).decode("utf-8", errors="replace").removesuffix("\r")
+
+
+class Child:
+    """A running agent CLI: iterate `stdout()`, then `wait()` for its exit code; `stderr_tail` keeps its last bytes."""
+
+    def __init__(self, proc: asyncio.subprocess.Process, stdin: bytes) -> None:
+        self._proc = proc
+        self.stderr_tail = ""
+        self._tasks = [asyncio.create_task(self._feed(stdin)), asyncio.create_task(self._stderr())]
+
+    @classmethod
+    async def start(cls, argv: Sequence[str], cwd: Path, env: Mapping[str, str], stdin: bytes) -> Child:
+        if sys.platform == "win32":
+            check_batch_args(argv)
+        proc = await asyncio.create_subprocess_exec(
+            *argv,
+            cwd=cwd,
+            env=dict(env),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        return cls(proc, stdin)
+
+    async def _feed(self, data: bytes) -> None:
+        stdin = self._proc.stdin
+        assert stdin is not None  # noqa: S101
+        with contextlib.suppress(BrokenPipeError, ConnectionResetError):
+            stdin.write(data)
+            await stdin.drain()
+        with contextlib.suppress(OSError):
+            stdin.close()
+
+    async def _stderr(self) -> None:
+        assert self._proc.stderr is not None  # noqa: S101
+        with contextlib.suppress(OSError):
+            async for text in lines(self._proc.stderr):
+                self.stderr_tail = (self.stderr_tail + text + "\n")[-STDERR_TAIL:]
+
+    def stdout(self) -> AsyncIterator[str]:
+        assert self._proc.stdout is not None  # noqa: S101
+        return lines(self._proc.stdout)
+
+    async def wait(self) -> int:
+        code = await self._proc.wait()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
+        return code
+
+    def kill(self) -> None:
+        with contextlib.suppress(ProcessLookupError):
+            self._proc.kill()
+        for task in self._tasks:
+            task.cancel()
+
+
+__all__ = ["DROPPED_LINE", "LINE_LIMIT", "Child", "UnsafeBatchArgumentError", "check_batch_args"]
