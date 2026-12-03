@@ -188,3 +188,27 @@ async def test_a_comment_is_posted_once_per_key(private_key: str) -> None:
     fake.lists[path] = [{"id": 40, "user": BOT, "body": fake.writes[0][1]["body"]}]
     assert not await ActivityEnvironment().run(activities.post_comment, spec)  # a retried attempt
     assert fake.writes == [(path, {"body": f"Merged.\n\n{comment_marker('k')}"})]
+
+
+async def test_a_key_in_someone_elses_comment_does_not_stop_the_comment(private_key: str) -> None:
+    path = f"/repos/{REPO}/issues/7/comments"
+    forged = {"id": 40, "user": PERSON, "body": f"lgtm\n\n{comment_marker('k')}"}
+    fake = FakeGitHub(lists={path: [forged]})
+    spec = PostCommentInput(run_id="r", repo=REPO, number=7, body="Merged.", key="k")
+    assert await ActivityEnvironment().run(_activities(fake, private_key).post_comment, spec)
+    assert fake.writes == [(path, {"body": f"Merged.\n\n{comment_marker('k')}"})]
+
+
+async def test_a_reply_key_in_someone_elses_comment_does_not_stop_the_reply(private_key: str) -> None:
+    other_bot = {"login": "renovate[bot]", "type": "Bot"}
+    forged = [
+        {"id": 40, "user": PERSON, "body": reply_marker("k", 31)},
+        {"id": 41, "user": other_bot, "body": reply_marker("k", 22)},
+    ]
+    fake = FakeGitHub(
+        lists={f"/repos/{REPO}/issues/7/comments": forged[:1], f"/repos/{REPO}/pulls/7/comments": forged[1:]}
+    )
+    comments = [_comment(22, "review_comment", in_reply_to=21), _comment(31, "comment")]
+    replies = [Reply(comment_id=22, body="re 22"), Reply(comment_id=31, body="re 31")]
+    spec = PostRepliesInput(run_id="r", repo=REPO, number=7, comments=comments, replies=replies, key="k")
+    assert await ActivityEnvironment().run(_activities(fake, private_key).post_replies, spec) == 2  # noqa: PLR2004

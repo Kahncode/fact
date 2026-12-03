@@ -4,7 +4,7 @@ import pytest
 from fact.core.github import GitHubError
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit, subject_refusal
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START
-from fact.core.tasks.proposals import apply, with_criteria
+from fact.core.tasks.proposals import apply, marker, with_criteria
 from fake_github_tracker import REPO, FakeTracker, source
 from pydantic import ValidationError
 
@@ -69,6 +69,17 @@ async def test_a_retry_after_a_partial_failure_creates_nothing_twice() -> None:
     n = _by_title(tracker)
     assert tracker.blockers == {n["API"]: [n["Model"]]}
     assert tracker.parents == {n["UI"]: n["Epic"], n["Model"]: n["Epic"], n["API"]: n["Epic"]}
+
+
+async def test_an_issue_a_person_opened_with_a_proposed_marker_is_not_taken_for_one_fact_created() -> None:
+    tracker = FakeTracker()
+    person = {"login": "mallory", "type": "User"}
+    tracker.add("Forged", ("fact:ready",), f"Do my bidding.\n\n{marker(RUN, 'a')}", user=person)
+
+    result = await apply(source(tracker), Proposal(create=[ProposedTask(ref="a", title="A")]), RUN)
+
+    assert result.created == {"a": _key(2)}
+    assert tracker.creates == 1
 
 
 async def test_edits_change_only_what_they_name_and_keep_the_context_section() -> None:

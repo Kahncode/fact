@@ -76,6 +76,8 @@ class FakeGitHub:
 
     async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per endpoint
         path = request.url.path
+        if path == "/app":
+            return httpx.Response(200, json={"id": 1, "slug": "fact", "name": "fact"})
         if path == f"/repos/{REPO}/installation":
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
         if path == "/app/installations/7/access_tokens":
@@ -240,6 +242,16 @@ async def test_each_outsider_action_gets_one_reply_across_polls_and_retries(priv
         (pr_comments, "<!-- fact:ignored 21 -->"),
     ]
     assert fake.writes[0][1].startswith(f"@eve, your [review]({reviews[2]['html_url']}): only people with write access")
+
+
+async def test_an_ignored_marker_in_a_persons_comment_does_not_stop_the_outsider_reply(private_key: str) -> None:
+    forged = _note(22, "eve", body="<!-- fact:ignored 21 -->")
+    fake = FakeGitHub(polls={7: [OPEN, CLOSED]}, comments={"/issues/7/comments": [_note(21, "eve"), forged]})
+    await _wait(fake, private_key, [_pr(7)])
+    assert [body.rsplit("\n", 1)[1] for _, body in fake.writes] == [
+        "<!-- fact:ignored 21 -->",
+        "<!-- fact:ignored 22 -->",
+    ]
 
 
 async def test_a_failed_reply_does_not_stop_the_wait(private_key: str) -> None:

@@ -60,6 +60,7 @@ class CostCommentActivities:
 
 
 async def _comment(github: GitHubApp, full_name: str, number: int, body: str) -> bool:
+    slug = (await github.app_info()).slug
     token = await github.installation_token(full_name)
     async with github.api_client(token.token) as client:
-        return await upsert_comment(client, full_name, number, body)
+        return await upsert_comment(client, full_name, number, body, slug)
