@@ -187,7 +187,7 @@ It runs when a prepared workspace's resumed branch is behind its base (`Workspac
 
 ## Workspace git steps
 
-Every step that runs git in a run's clone is a `workspace`-zone activity and runs it through `Runner.exec` (`fact.worker.workspace_git.WorkspaceGit`): `sync_base`, `push_branch`, `checkpoint` and `land_plan` (above). One code path for both pools: `LocalRunner` runs the commands on the host, `DockerRunner` in the run's container. No `control`-zone activity opens a path of `WorkspaceHandle.repos`.
+Every step that runs git in a run's clone is a `workspace`-zone activity and runs it through `Runner.exec` (`fact.worker.workspace_git.WorkspaceGit`): `sync_base`, `push_branch`, `checkpoint` and `land_plan` (above). One code path for both pools: `LocalRunner` runs the commands on the host, `DockerRunner` in the run's container. Each command runs git as the runner's `fact_git` says (`runners.base.FactGit`: by its absolute path, never `PATH`, with `clone_overrides` passed with `-c`, and on `docker` the agent user's and the system git config off; `DockerRunner` above), so the agent cannot take it over. No `control`-zone activity opens a path of `WorkspaceHandle.repos`.
 
 ## Script step (the step protocol)
 
