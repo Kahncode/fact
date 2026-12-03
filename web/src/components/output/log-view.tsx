@@ -167,7 +167,7 @@ export function LogView({
             onFollowChange={setFollow}
             scrollTo={matches[at]}
             className="min-w-0 flex-1 self-stretch"
-            row={(index) => (
+            renderRow={(index) => (
               <LogLine
                 number={index + 1}
                 line={index < count ? (items[index] ?? "") : tail}

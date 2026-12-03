@@ -131,7 +131,7 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
       ]}
       height={HEIGHT}
       gutters={{ left: 36, right: 40 }}
-      plot={(props) => (
+      renderPlot={(props) => (
         <>
           <Backlog days={props.days} at={props.at} />
           <Flow {...props} />

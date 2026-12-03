@@ -37,7 +37,7 @@ interface TrendChartProps<T extends { day: string }> {
   legend: readonly LegendEntry[];
   height: number; // the plot's, date labels included
   gutters: { left: number; right: number };
-  plot: (props: PlotProps<T>) => ReactNode;
+  renderPlot: (props: PlotProps<T>) => ReactNode;
   /** Drawn over the plot, outside its image, for marks of its own to click (a version line). */
   overlay?: (props: PlotProps<T>) => ReactNode;
   tooltip: (day: T) => TipContent;
@@ -238,7 +238,7 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
             className="fill-foreground/5"
           />
         )}
-        {props.plot({ days, hovered, at })}
+        {props.renderPlot({ days, hovered, at })}
         <DateTicks days={days} at={at} y={height - 2} />
         <HitColumns days={days} at={at} height={height} onHover={setHovered} />
       </svg>
