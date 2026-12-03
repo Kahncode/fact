@@ -5,10 +5,13 @@ from http import HTTPStatus
 
 import httpx
 import pytest
+from fact.api import organizations
+from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 from sqlalchemy import select
 from test_project_settings import HOME, FakeGitHub
 
@@ -92,3 +95,25 @@ async def test_without_the_app_every_check_it_reads_is_unknown_and_the_answer_is
     assert checks["access"]["status"] == "unknown"
     assert "not configured" in checks["access"]["message"]
     assert checks["access"]["link"] == f"https://github.com/{HOME}/settings/installations"
+
+
+@pytest.mark.parametrize(
+    ("role", "refused"),
+    [(None, HTTPStatus.UNAUTHORIZED), ("viewer", HTTPStatus.FORBIDDEN), ("member", HTTPStatus.FORBIDDEN)],
+)
+async def test_only_an_admin_reads_the_checklist_even_of_a_public_project(
+    app: FastAPI, github: SetupGitHub, role: str | None, refused: HTTPStatus
+) -> None:
+    async with app.state.sessions() as session, session.begin():
+        row = await session.scalar(select(Project).where(Project.name == "remote"))
+        row.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        row.visibility = "public"
+    readers = {"admin": cookie_headers(await person(app, "admin", {"remote": "admin"}))}
+    if role:
+        readers[role] = cookie_headers(await person(app, role, {"remote": role}))
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as anyone:
+        answer = await anyone.get(URL, headers=readers.get(role or "", {}))
+        assert answer.status_code == refused
+        assert github.requests == []  # refused before any GitHub call
+        assert (await anyone.get(URL, headers=readers["admin"])).status_code == HTTPStatus.OK
