@@ -1,8 +1,8 @@
 {
-  "fact_version": "0.10.0",
-  "as_of": "2026-12-02",
+  "fact_version": "0.12.2",
+  "as_of": "2026-12-03",
   "first_commit": "2026-11-24",
-  "days_since_first_commit": 8,
-  "commits_on_main": 345,
-  "merged_pull_requests_by_fact": 158
+  "days_since_first_commit": 9,
+  "commits_on_main": 450,
+  "merged_pull_requests": 300
 }
