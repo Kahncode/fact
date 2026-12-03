@@ -181,6 +181,15 @@ function stateStatus(task: Task, blocks: readonly string[]): TaskStatus {
   }
 }
 
+const PLANNED_LABEL = "fact:planned";
+
+/** Whether the task is a scheduled task a person switched off: `fact:planned` on its row, so it ignores its fires. */
+export function isScheduleOff(task: Pick<Task, "labels" | "schedule">): boolean {
+  return (
+    Boolean(task.schedule) && task.labels.some((label) => label.toLowerCase() === PLANNED_LABEL)
+  );
+}
+
 /**
  * The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish; `blocks`
  * are the open tasks waiting on a planned one.
@@ -203,6 +212,10 @@ export function taskStatus(
     );
   }
   if (task.queue === "held") return heldStatus(task);
+  // a scheduled task waiting for its next fire is on (Ready) unless a person switched it off (Planned)
+  if (task.schedule && (task.queue === "not_ready" || task.state === "planned")) {
+    return isScheduleOff(task) ? status("planned") : status("ready");
+  }
   return stateStatus(task, blocks);
 }
 

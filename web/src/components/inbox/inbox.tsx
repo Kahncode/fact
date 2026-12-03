@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import {
   notificationCountQuery,
@@ -30,6 +30,7 @@ import { useIdleProjects } from "@/components/inbox/use-idle-projects";
 import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
+import { SidebarSlot } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,11 @@ export interface InboxProps {
   onSelect: (id: number | undefined) => void;
   /** Where the filters, the sort and the Resolved switch go: above the list (Home), or in a left sidebar (a project's tab). */
   controls?: "above" | "sidebar" | undefined;
+  /**
+   * The page's title, with a sidebar: laid out here so the sidebar starts level with it (beside the title, as every
+   * tab's sidebar does) and the title sits over the list and the pane.
+   */
+  title?: ReactNode;
 }
 
 /** Whether the row is addressed to the factory, not a project: shown only in Home's inbox, under Factory. */
@@ -147,6 +153,7 @@ export function Inbox({
   selected,
   onSelect,
   controls = "above",
+  title,
 }: InboxProps) {
   const [notificationType, setNotificationType] = useState<NotificationTypeChoice>("all");
   const [resolved, setResolved] = useState(false);
@@ -176,11 +183,14 @@ export function Inbox({
   // Nothing open at all: no controls, no list and no pane, only the sketch, across the whole width.
   if (list.data?.length === 0 && !item.opened && idle.length === 0) {
     return (
-      <div className="flex min-h-[60vh] w-full items-center justify-center">
-        <Empty title="Nothing in your inbox" sketch="coffee" large>
-          Nothing waits on you.
-        </Empty>
-      </div>
+      <>
+        {controls === "sidebar" && title}
+        <div className="flex min-h-[60vh] w-full items-center justify-center">
+          <Empty title="Nothing in your inbox" sketch="coffee" large>
+            Nothing waits on you.
+          </Empty>
+        </div>
+      </>
     );
   }
 
@@ -192,22 +202,28 @@ export function Inbox({
     // scrolls sideways.
     <div
       className={cn(
-        "grid w-full grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6",
-        sidebar && "lg:grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)]",
+        "relative grid w-full grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)] items-start gap-4 sm:gap-6",
+        sidebar &&
+          "lg:grid-cols-[13rem_clamp(min(16rem,40%),30%,23.75rem)_minmax(0,1fr)] min-[108rem]:grid-cols-[clamp(min(16rem,40%),34%,26rem)_minmax(0,1fr)]",
       )}
     >
       {sidebar && (
-        <InboxSideNav
-          value={notificationType}
-          counts={counts ?? NO_COUNTS}
-          total={total}
-          onChange={setNotificationType}
-          sort={sort}
-          onSort={setSort}
-          resolved={resolved}
-          onResolved={setResolved}
-          className="col-span-2 lg:top-4 lg:col-span-1 lg:w-auto"
-        />
+        <SidebarSlot className="col-span-2 lg:col-span-1 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:w-auto min-[108rem]:w-52">
+          <InboxSideNav
+            value={notificationType}
+            counts={counts ?? NO_COUNTS}
+            total={total}
+            onChange={setNotificationType}
+            sort={sort}
+            onSort={setSort}
+            resolved={resolved}
+            onResolved={setResolved}
+            className="lg:top-4 lg:w-auto"
+          />
+        </SidebarSlot>
+      )}
+      {sidebar && title !== undefined && (
+        <div className="col-span-2 lg:col-start-2 min-[108rem]:col-start-1">{title}</div>
       )}
       <section aria-label="Inbox items" className="flex min-w-0 flex-col gap-3">
         {!sidebar && (

@@ -37,6 +37,7 @@ from fact.api.run_start import (
     workflow_id,
     workflow_type,
 )
+from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
@@ -236,8 +237,8 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
     run.outcome = RunOutcome.FAILED
     clear(run)  # it never ran: its slot is free at once
     row = await session.get(MirroredTask, run.task_id) if run.task_id is not None else None
-    if row is not None and found.due_since is not None and row.due_since is None:
-        row.due_since = found.due_since  # the run never started: it consumed no fire
+    if row is not None and found.due_since is not None and row.due_since is None and not is_off(row):
+        row.due_since = found.due_since  # the run never started: it consumed no fire (none while switched off)
     await session.commit()
 
 
