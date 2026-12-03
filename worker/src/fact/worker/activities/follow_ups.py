@@ -6,6 +6,9 @@ through the project's task source as `apply_proposal` does (`fact.core.tasks.pro
 proposal's marker, then hydrates each created task. It is reported as the `follow_ups` step with what it created (by
 ref, and their keys as `tasks.created`, which the step panel lists), the follow-ups past the limit (`not_created`)
 and the answers that were not valid follow-ups (`rejected`) in its outputs.
+Once created, each new task sends one `task_filed` notification, as an unattended Apply does (`apply_proposal`'s
+`_notify_filed`: same title, body, link and dedupe key `<run id>:task_filed:<task key>`, so a retry sends no second
+one), always, since no person files a follow-up; best effort, a failure logs and never changes the step.
 Filing is bookkeeping: a failure to create, or labels fact does not define and drops, is the step's `warning`, never an
 error, so it never fails the run.
 """
@@ -54,6 +57,7 @@ class FollowUpActivities(ApplyProposalActivities):
             )
             async with reporting as step:
                 created, problem = await self._create(spec)
+                await self._notify_filed(spec.run_id, spec.project, spec.proposal.create, created)
                 problems = _problems(spec, problem)
                 for line in problems:
                     step.log(line)
