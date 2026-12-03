@@ -15,6 +15,8 @@ class SessionFileInput(BaseModel):
     Session `session_id`, run by stage `stage_id` in `handle`, and its artifact key `key` (`artifacts.session_key`).
 
     `defaults` and `stages` route the stage to its harness as its agent step did, which knows where its sessions live.
+    `fallback`: the caller has another way on when the file is missing (Resume planning opens a new session), so a
+    restore that finds none fails at once instead of being retried.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -26,3 +28,4 @@ class SessionFileInput(BaseModel):
     key: str
     defaults: Route = DEFAULT_ROUTE
     stages: dict[str, StageSettings] = Field(default_factory=dict)
+    fallback: bool = False

@@ -41,10 +41,10 @@ task_sync:
   hydrate_max_age_seconds: 600
   crawl_interval_seconds: 86400 # a task repository is listed whole this often, finding what the mirror lacks
   crawl_pages_per_pass: 5 # 0 turns the crawl off
-# Interactive sessions: a planning run no person sent a message to for expire_after (seconds, or ISO 8601 such as
-# P14D) is stopped by the task sync's sweep, and its draft dropped.
+# Interactive sessions: a planning run with no message for idle_stop (seconds, or ISO 8601 such as PT30M) after its
+# last reply ends stopped, and the session lives on as its draft (Resume planning picks it up).
 interactive:
-  expire_after: P14D
+  idle_stop: PT30M
 # Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
 # .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
 # those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.

@@ -61,9 +61,9 @@ class SessionActivities:
         """Write the session's file from `spec.key` back into the workspace, where `--resume` finds it."""
         with bind_run(spec.run_id):
             data = await self._reporter.download(spec.key)
-            if data is None:
+            if data is None:  # missing, or the store out of reach: retried, unless the caller falls back
                 msg = f"downloading session {spec.session_id} ({spec.key}) failed"
-                raise ApplicationError(msg)
+                raise ApplicationError(msg, non_retryable=spec.fallback)
             try:
                 await self._harness(spec).write_session(spec.handle, spec.session_id, data)
             except (OSError, RunnerError) as exc:

@@ -21,7 +21,7 @@ const ICONS: Record<CalloutTone, IconName> = {
   neutral: "info",
   attention: "error",
   error: "failed",
-  success: "passed",
+  success: "done",
 };
 
 const ICON_TONES: Record<CalloutTone, string> = {

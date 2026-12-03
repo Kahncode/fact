@@ -1,5 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 
+import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
@@ -7,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 // The planning view's docked composer (docs/spec/11-ui-and-notifications.md, Planning view; DESIGN.md, Components:
 // `Composer`): the guide callout saying where the session stands, the message field, and every action on one bar
-// beside Send: what comes before it (Abandon, Pause) at its left, what comes after it (Commit plan) at its right. Enter
+// beside Send: what comes before it (Discard, Pause) at its left, what comes after it (Commit plan) at its right. Enter
 // sends, Shift+Enter starts a new line.
 
 export function Composer({
@@ -88,6 +89,7 @@ export function Composer({
           disabled={!canSend || !value.trim()}
           pending={sending}
         >
+          <Icon name="send" />
           Send
         </Button>
         {after}

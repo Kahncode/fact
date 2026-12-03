@@ -758,6 +758,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/draft/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Draft
+         * @description Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR.
+         */
+        post: operations["discard_draft_api_v1_projects__project__tasks__key__draft_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/labels": {
         parameters: {
             query?: never;
@@ -1435,29 +1455,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runs/{run_id}/session/abandon": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Abandon
-         * @description Abandon the session: stop the run with the reason `abandoned`, writing nothing.
-         *
-         *     The conversation and the last stored `proposal` output stay, and a session task closes as dropped once the run
-         *     ends; Plan on it later resumes the session. 409 once the run ended.
-         */
-        post: operations["abandon_api_v1_runs__run_id__session_abandon_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runs/{run_id}/session/apply": {
         parameters: {
             query?: never;
@@ -1575,9 +1572,10 @@ export interface paths {
         put?: never;
         /**
          * Pause
-         * @description Pause the session: release its workspace and slot at once (the long wait) and leave the run open.
+         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).
          *
-         *     The next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.
+         *     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
+         *     turn runs.
          */
         post: operations["pause_api_v1_runs__run_id__session_pause_post"];
         delete?: never;
@@ -2441,6 +2439,15 @@ export interface components {
              */
             other: number;
         };
+        /** DraftDiscarded */
+        DraftDiscarded: {
+            /** Cancelled */
+            cancelled: boolean;
+            /** Deleted Branches */
+            deleted_branches: string[];
+            /** Run Id */
+            run_id: string;
+        };
         /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
@@ -2969,7 +2976,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "error";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -3069,7 +3076,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -4317,7 +4324,7 @@ export interface components {
          * SessionState
          * @enum {string}
          */
-        SessionState: "thinking" | "applying" | "committing" | "waiting";
+        SessionState: "thinking" | "applying" | "committing" | "waiting" | "stopping";
         /**
          * SessionStatus
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
@@ -6697,6 +6704,38 @@ export interface operations {
             };
         };
     };
+    discard_draft_api_v1_projects__project__tasks__key__draft_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_task_labels_api_v1_projects__project__tasks__key__labels_patch: {
         parameters: {
             query?: never;
@@ -7809,37 +7848,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionStatus"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    abandon_api_v1_runs__run_id__session_abandon_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Touched"];
                 };
             };
             /** @description Validation Error */

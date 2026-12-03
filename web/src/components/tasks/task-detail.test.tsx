@@ -376,3 +376,37 @@ test("a public view shows the task's actions and fields, each off with why", asy
     await expectReadOnly(screen.getByRole("combobox", { name }));
   }
 });
+
+test("a task holding a planning draft reads Resume planning and offers Discard draft, confirmed", async () => {
+  const stopped = {
+    ...runDetail({ id: "p1", status: "finished", outcome: "stopped" }),
+    trigger: "plan",
+    started_at: "2026-12-01T09:00:01Z",
+  };
+  const drafted: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "idea",
+    labels: ["fact:idea"],
+    blocked_by: [],
+    queue: "not_ready",
+    hold: null,
+    task_hold: null,
+    runs: [stopped],
+  };
+  const discarded: string[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/draft/discard", ({ params, response }) => {
+      discarded.push(params.key);
+      return response(200).json({ run_id: "p1", cancelled: false, deleted_branches: [] });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={drafted} />);
+
+  expect(await screen.findByRole("button", { name: "Resume planning" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Plan" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
+  const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
+  await expect.poll(() => discarded).toEqual([drafted.key]);
+});

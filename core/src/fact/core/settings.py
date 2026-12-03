@@ -103,10 +103,9 @@ class AccessSettings(_Section):
 class InteractiveSettings(_Section):
     """Interactive sessions, such as a planning run's (`docs/spec/08-planning.md`, The planner)."""
 
-    # the sync's sweep stops a planning run no person sent a message to for this long (YAML: seconds or ISO 8601)
-    expire_after: timedelta = Field(default=timedelta(days=14), gt=timedelta(0))
-    # a session keeps its slot and workspace this long after its last reply, then releases them (the long wait)
-    idle_release: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
+    # a planning session's run ends `stopped` this long after its last reply without a message, keeping its draft
+    # (YAML: seconds or ISO 8601)
+    idle_stop: timedelta = Field(default=timedelta(minutes=30), gt=timedelta(0))
 
 
 class ClaudeReserve(_Section):  # share of each Claude usage window a runner leaves to the person (0..1)

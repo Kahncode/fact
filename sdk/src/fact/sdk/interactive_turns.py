@@ -1,5 +1,6 @@
 """The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
+from datetime import timedelta
 from typing import Any
 
 from fact.core.enums import OutputType
@@ -55,6 +56,26 @@ def edited_note(output: BaseModel) -> str:
 
 
 RESUMED = "## Your proposal from the last session"
+RESUMED_SESSION = (
+    "The person resumed this planning session: its run had stopped, and your session is restored as it was. Pick up "
+    "where you left off: say briefly where the plan stands and what you need from them next."
+)
+
+
+def stopped_text(*, idle: bool, after: timedelta) -> str:
+    """Say, in the conversation and the `draft_saved` notification, that a planning run stopped and kept its draft."""
+    why = f"No message for {_duration(after)}, so this planning run stopped." if idle else "Paused."
+    return f"{why} The draft is saved: Resume planning picks it up where it stopped, and Discard draft deletes it."
+
+
+def _duration(span: timedelta) -> str:
+    minutes = int(span.total_seconds() // 60)
+    if minutes and minutes % 60 == 0:
+        hours = minutes // 60
+        return f"{hours} hour{'' if hours == 1 else 's'}"
+    if minutes:
+        return f"{minutes} minute{'' if minutes == 1 else 's'}"
+    return f"{int(span.total_seconds())} seconds"
 
 
 def resumed_proposal(

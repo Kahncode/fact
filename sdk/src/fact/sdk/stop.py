@@ -42,9 +42,18 @@ class StopSteps(Component):
 
     async def stop(self) -> RunResult:
         """End the stopped run: handoff note, teardown, then the `stopped` end; every step is best effort."""
+        reason = workflow.cancellation_reason() or ""
+        result = await self.wind_down(reason)
+        return await self.run.lifecycle.end_run(result, detail=reason)  # and the cost comment, if a PR was opened
+
+    async def wind_down(self, reason: str) -> RunResult:
+        """
+        Write the handoff note and tear the workspace down; return the `stopped` end, which the caller records.
+
+        A stop calls it, and so does a planning run that ends itself, idle or paused (`fact.sdk.interactive`).
+        """
         run = self.run
         run.stopping = True
-        reason = workflow.cancellation_reason() or ""
         run_id = run.input.run_id
         stage_id, attempt = run.human.position()
         workflow.logger.info("run %s stopped: %s", run_id, reason or "no reason given")
@@ -65,5 +74,4 @@ class StopSteps(Component):
         if not run.github_runner.enabled:  # a `github` pool's job is cancelled at the end instead (`end_run`)
             await run.teardown()
         summary = f"stopped: {reason}" if reason else "stopped"
-        result = RunResult(outcome=RunOutcome.STOPPED, prs=run.prs, summary=summary, outputs=list(run.outputs.values()))
-        return await run.lifecycle.end_run(result, detail=reason)  # and the cost comment, if a PR was opened
+        return RunResult(outcome=RunOutcome.STOPPED, prs=run.prs, summary=summary, outputs=list(run.outputs.values()))

@@ -235,6 +235,20 @@ class PRRef(_Model):
 MergeMethod = Literal["squash", "merge", "rebase"]
 
 
+class SavedSession(_Model):
+    """
+    An agent session a run saved to the artifact store when it ended: its id, the stage that ran it, and its run.
+
+    A planning run records it as its `session` output when it stops (`fact.sdk.interactive`), and Resume planning hands
+    it to the next run (`RunInput.resumed_session`), which restores the file (`artifacts.session_key(run_id,
+    session_id)`) and resumes the session.
+    """
+
+    run_id: str
+    stage_id: str
+    session_id: str
+
+
 class RunInput(_Model):
     run_id: str
     project: str
@@ -262,8 +276,11 @@ class RunInput(_Model):
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
-    # an interactive step keeps its slot and workspace this long after its last reply (`interactive.idle_release`)
-    idle_release: timedelta = timedelta(minutes=10)
+    # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
+    idle_stop: timedelta = timedelta(minutes=30)
+    # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
+    # it, and falls back to a new session (the handoff and the stored proposal) when its file is missing
+    resumed_session: SavedSession | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
 
@@ -290,6 +307,8 @@ class RunOutput(_Model):
 CHANGE_SET_KEY = "change_set"
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
+DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
+SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:

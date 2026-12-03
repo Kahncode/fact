@@ -10,6 +10,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
 - `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
+- `draft_saved` (a planning run stopped idle, its draft waiting): a later run of the same task was created (Resume
+  planning, which a commit needs too), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
@@ -52,7 +54,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
-RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD)
+RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD, NotificationType.DRAFT_SAVED)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -148,6 +150,11 @@ async def run_created(session: AsyncSession, run: Run) -> None:
         Notification.notification_type == NotificationType.TASK_FILED,
         func.lower(Notification.task_key) == run.task_key.lower(),
     )
+
+
+async def draft_resolved(session: AsyncSession, task_key: str) -> None:
+    """Resolve the task's `draft_saved`: its draft was discarded."""
+    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.DRAFT_SAVED)
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:

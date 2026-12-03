@@ -17,8 +17,9 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   `output` model; the last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
-- **Pause**: the step releases its slot and workspace at once (the long wait, as `idle_release` does) and waits; the
-  next message resumes the session on a fresh workspace.
+- **Pause**: a planning session's run ends at once, as after `idle_stop` (below), with the reason `paused`; any other
+  step releases its slot and workspace (the long wait) and waits, and the next message resumes the session on a fresh
+  workspace.
 
 A step called with `commit` is a planning session (`docs/spec/08-planning.md`, Proposal and commit): its current
 output is the run's `proposal` output after every turn and every edit (a continued session starts from the stored one,
@@ -35,12 +36,16 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
 
 One action at a time: while a turn, an Apply or a commit runs, the update is refused. A turn that fails is said in the
 conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
-turn and for `interactive.idle_release` (`RunInput.idle_release`, 10 minutes) after the last reply, then takes the long
-wait (`fact.sdk.long_waits`); the next message (or commit) asks for a slot again, prepares a fresh workspace (the
-planning work branch included) and restores the session (`docs/spec/16-decisions.md`, Interactive sessions resume
-fast). Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding a
-commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
-session's state is `fact.sdk.interactive_session`.
+turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
+run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the run's
+`session` output, `SavedSession`), sends one `draft_saved` notification (not on Pause) and ends `stopped` with the
+reason `idle` (or `paused`), keeping its draft: the proposal, the conversation, the work branch and that file. Resume
+planning starts the next run with `RunInput.resumed_session`: the step restores the file and resumes that session
+(else, the file missing, it opens a new one from the stored proposal and the handoff). Any other step takes the long
+wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
+the session. Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding
+a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
+session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
 """
 
 from datetime import datetime
@@ -59,6 +64,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk import interactive_turns as turns
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
+    from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.planning import CommitError
 
@@ -81,6 +87,8 @@ class InteractiveSteps(Component):
         self._session = session
         if commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
+            if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
+                context = turns.RESUMED_SESSION
         try:
             await self._turn(session, context)
             while True:
@@ -119,26 +127,29 @@ class InteractiveSteps(Component):
 
     async def _wait(self, session: Session) -> None:
         """
-        Wait for the person's next action; idle past `idle_release`, release the slot and workspace first.
+        Wait for the person's next action; idle past `idle_stop`, a planning session's run ends (`stop_draft`).
 
-        Released, the wait is without a timer: the next turn asks for a slot again. A workspace the long wait keeps
-        (unpushed commits, uncommitted changes, a session not saved) stays as it is until then.
+        Any other step releases its slot and workspace instead (the long wait), then waits without a timer: the next
+        turn asks for a slot again. A workspace the long wait keeps (unpushed commits, uncommitted changes, a session
+        not saved) stays as it is until then.
         """
         run = self.run
-        if run.slots.holding:
+        if session.commit is not None or run.slots.holding:
             try:
-                await workflow.wait_condition(lambda: bool(self._actions), timeout=run.input.idle_release)
+                await workflow.wait_condition(lambda: bool(self._actions), timeout=run.input.idle_stop)
             except TimeoutError:
-                workflow.logger.info(
-                    "%s: idle for %s, releasing its slot and workspace", session.step.id, run.input.idle_release
-                )
+                workflow.logger.info("%s: idle for %s", session.step.id, run.input.idle_stop)
+                if session.commit is not None:
+                    await stop_draft(self.run, session, IDLE, self._message)
                 await run.long_waits.enter(session.step.id, session.session_id)
             else:
                 return
         await workflow.wait_condition(lambda: bool(self._actions))
 
     async def _pause(self, session: Session) -> None:
-        """Release the slot and workspace now (the long wait), as `idle_release` would; the next message resumes."""
+        """End a planning session's run now, keeping its draft; any other step takes the long wait at once."""
+        if session.commit is not None:
+            await stop_draft(self.run, session, PAUSED, self._message)
         if self.run.slots.holding:
             await self.run.long_waits.enter(session.step.id, session.session_id)
 

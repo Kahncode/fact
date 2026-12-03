@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import {
   conversationQuery,
   sessionQuery,
-  useAbandon,
   useCommitPlan,
   useNewTask,
   usePause,
@@ -21,21 +20,23 @@ import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader } from "@/components/plan/plan-header";
 import { PlanLayout, PlanPanel, type PlanTab } from "@/components/plan/plan-panel";
 import { ProposalTasks } from "@/components/plan/proposal-tasks";
-import { AbandonButton, CommitButton, PauseButton } from "@/components/plan/session-actions";
+import { CommitButton, DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import { SpecChanges } from "@/components/plan/spec-changes";
+import { Icon } from "@/components/icons";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
+import { hasDraft, isDiscarded } from "@/lib/planning-draft";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
 import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
 // The planning page (docs/spec/11-ui-and-notifications.md, Planning view): a full-page conversation with the plan in a
-// live side panel (Spec, Tasks) and every action docked beside Send (Abandon, Pause, Send, Commit plan); the header
-// holds no action. `/projects/<project>/tasks/<key>/plan` is a task's latest planning run (a session task's page opens
-// on it); once that run ended, Continue takes the composer's place. `/projects/<project>/plan` is a new session before
+// live side panel (Spec, Tasks) and every action docked beside Send (Discard, Pause, Send, Commit plan), each with its
+// icon; the header holds no action. `/projects/<project>/tasks/<key>/plan` is a task's latest planning run (a session
+// task's page opens on it); once that run ended, the draft's actions take the composer's place (`Ended`). `/projects/<project>/plan` is a new session before
 // its first message: nothing exists until Send creates the session task and opens its page.
 
 type Task = Schemas["TaskDetail"];
@@ -112,64 +113,106 @@ function Guide({
   }
   return (
     <Callout>
-      The planner is still asking questions. Answer it, or Pause to come back later: the session
-      keeps everything.
+      The planner is still asking questions. Answer it, or Pause to come back later: the draft keeps
+      everything.
     </Callout>
   );
 }
 
-/** Continue in the composer's place, once the session ended (or before a task's first one: Plan). */
+/** The words above the draft's actions, by how the session ended. */
+function endedWords(
+  task: Task,
+  run: Run | undefined,
+  written: ReturnType<typeof asApplied>,
+): ReactNode {
+  if (!run) return "No planning session yet.";
+  if (run.outcome === "succeeded") {
+    return (
+      <>
+        <b>Committed.</b> The plan landed
+        {written && ` and ${plural(Object.keys(written.created).length, "task")} were created`}.
+        Continue starts a new session from this one.
+      </>
+    );
+  }
+  if (isDiscarded(run)) {
+    return (
+      <>
+        <b>Discarded.</b> The conversation stays; Plan starts a new session afresh.
+      </>
+    );
+  }
+  if (hasDraft(task)) {
+    return (
+      <>
+        <b>Draft saved.</b> The proposal, the conversation, the spec changes and the planner&apos;s
+        session are kept: Resume planning picks it up where it stopped.
+      </>
+    );
+  }
+  return (
+    <>
+      <b>This session ended</b> ({run.outcome ?? "finished"}). Plan starts a new one.
+    </>
+  );
+}
+
+/**
+ * The composer's place once the session ended (or before a task's first one: Plan): Resume planning and Discard draft
+ * while the task holds a draft, Continue and New task after a commit, else Plan.
+ */
 function Ended({ project, task, run }: { project: string; task: Task; run: Run | undefined }) {
   const plan = usePlanTask(project);
   const navigate = useNavigate();
   const written = asApplied(outputData(run, "tasks"));
   const committed = run?.outcome === "succeeded";
-  const words: ReactNode = !run ? (
-    "No planning session yet."
-  ) : committed ? (
-    <>
-      <b>Committed.</b> The plan landed
-      {written && ` and ${plural(Object.keys(written.created).length, "task")} were created`}.
-      Continue starts a new session from this one.
-    </>
-  ) : (
-    <>
-      <b>This session ended</b> (
-      {run.outcome === "stopped" ? "abandoned" : (run.outcome ?? "finished")}): its conversation and
-      proposal are kept. Continue picks it up where it stopped.
-    </>
+  const draft = run !== undefined && !committed && hasDraft(task);
+  const start = (
+    <Button
+      writes
+      pending={plan.isPending}
+      onClick={() => {
+        plan.mutate(task.key, {
+          onSuccess: (started) => {
+            // on a committed session, a new session task holds the new session
+            if (started.key !== task.key) {
+              void navigate({
+                to: "/projects/$project/tasks/$key/plan",
+                params: { project, key: started.key },
+              });
+            }
+          },
+        });
+      }}
+    >
+      <Icon name="ai" />
+      {committed ? "Continue" : draft ? "Resume planning" : "Plan"}
+    </Button>
   );
   return (
     <div className="flex flex-col gap-2 border-t pt-3">
       <Callout
         tone={committed ? "success" : "neutral"}
         actions={
-          <Button
-            writes
-            pending={plan.isPending}
-            onClick={() => {
-              plan.mutate(task.key, {
-                onSuccess: (started) => {
-                  // on a committed session, a new session task holds the new session
-                  if (started.key !== task.key) {
-                    void navigate({
-                      to: "/projects/$project/tasks/$key/plan",
-                      params: { project, key: started.key },
-                    });
-                  }
-                },
-              });
-            }}
-          >
-            {run ? "Continue" : "Plan"}
-          </Button>
+          <>
+            {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
+            {committed && (
+              <Button variant="secondary" asChild>
+                <Link to="/projects/$project/plan" params={{ project }}>
+                  <Icon name="add" />
+                  New task
+                </Link>
+              </Button>
+            )}
+            {start}
+          </>
         }
       >
-        {words}
+        {endedWords(task, run, written)}
       </Callout>
       {plan.error && (
         <Callout tone="error" role="alert">
-          Could not continue: {plan.error.message}
+          Could not start the session: {plan.error.message}
         </Callout>
       )}
     </div>
@@ -191,7 +234,6 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const send = useSendMessage(runId);
   const commit = useCommitPlan(runId);
   const pause = usePause(runId);
-  const abandon = useAbandon(runId);
   const [tab, setTab] = useState<PlanTab>("tasks");
   const [composing, setComposing] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -207,7 +249,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
   const stale = session.dataUpdatedAt < sentAt || send.isPending;
   const ready = waiting && live.can_commit && !stale;
   const taskCount = proposal ? proposal.create.length + proposal.edit.length : 0;
-  const actionError = send.error ?? pause.error ?? abandon.error;
+  const actionError = send.error ?? pause.error;
   const append = (text: string) => {
     setComposing(composing.trim() ? `${composing.trimEnd()}\n${text}` : text);
     field.current?.focus();
@@ -274,13 +316,11 @@ function Planning({ project, task }: { project: string; task: Task }) {
               }
               before={
                 <>
-                  <AbandonButton
+                  <DiscardButton
+                    project={project}
+                    taskKey={task.key}
                     disabled={live?.state === "committing"}
                     why="The plan is being committed"
-                    pending={abandon.isPending}
-                    onAbandon={() => {
-                      abandon.mutate();
-                    }}
                   />
                   <PauseButton
                     disabled={!waiting}
@@ -433,7 +473,7 @@ export function NewPlanPage({ project }: { project: string }) {
             }
             before={
               <>
-                <AbandonButton disabled why={before} pending={false} onAbandon={() => undefined} />
+                <DiscardButton project={project} taskKey="" disabled why={before} />
                 <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
               </>
             }
