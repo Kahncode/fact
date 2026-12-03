@@ -124,6 +124,27 @@ test("Mark ready on a task not marked ready calls the API for it", async () => {
   await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
 });
 
+test.each([
+  { trigger: "plan", links: ["Open the planning view", "Open the run"] },
+  { trigger: "manual", links: ["Open the run"] },
+])("a task with a $trigger run going offers $links", async ({ trigger, links }) => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  const runs = [
+    { id: "r-1", status: "running", trigger, started_at: "2026-05-01T10:00:00Z", ended_at: null },
+  ] as unknown as Schemas["TaskDetail"]["runs"];
+  renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "running", runs }} />);
+
+  const actions = await screen.findAllByRole("link", { name: /^Open the/ });
+  expect(actions.map((link) => link.textContent)).toEqual(links);
+  expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute(
+    "href",
+    "/projects/acme/runs/r-1",
+  );
+  expect(screen.queryByRole("button", { name: "Run now" })).not.toBeInTheDocument();
+});
+
 test("the sidebar adds up every run of the task, its unknown costs counted apart", async () => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),

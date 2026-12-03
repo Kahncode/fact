@@ -84,7 +84,7 @@ function PlanButton({
   );
 }
 
-/** Where the run going is followed: a planning run's planning view, any other run's page. */
+/** Where the run going is followed: a planning run's planning view with its page beside it, any other run's page. */
 function GoingRun({
   project,
   task,
@@ -95,20 +95,25 @@ function GoingRun({
   run: { id: string };
 }) {
   const planning = task.runs.some((each) => each.id === run.id && each.trigger === "plan");
+  const openRun = (
+    <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
+      <Icon name="runs" />
+      Open the run
+    </Link>
+  );
+  if (!planning) return <Button asChild>{openRun}</Button>;
   return (
-    <Button asChild>
-      {planning ? (
+    <>
+      <Button asChild>
         <Link to="/projects/$project/tasks/$key/plan" params={{ project, key: task.key }}>
           <Icon name="ai" />
           Open the planning view
         </Link>
-      ) : (
-        <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
-          <Icon name="runs" />
-          Open the run
-        </Link>
-      )}
-    </Button>
+      </Button>
+      <Button variant="secondary" asChild>
+        {openRun}
+      </Button>
+    </>
   );
 }
 
