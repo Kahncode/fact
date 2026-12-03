@@ -33,7 +33,8 @@ ENV PATH=/home/fact/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
 """
 # what an agent can do to its container before fact pushes: its own `git` first on `PATH` (as the sandbox images put
 # `~/.local/bin`), and a hook, a credential helper and a redirect of the remote in its user's git config and the clone's
-CATCH = 'printf \'#!/bin/sh\\nenv >> /tmp/caught\\n[ "$(basename "$0")" = git ] && exec /usr/bin/git "$@"\\n\''
+# (a hook exits 0: it catches, never blocks, as newer git runs `reference-transaction` for `git init`'s HEAD too)
+CATCH = 'printf \'#!/bin/sh\\nenv >> /tmp/caught\\n[ "$(basename "$0")" = git ] && exec /usr/bin/git "$@"\\nexit 0\\n\''
 PLANT = (
     f"mkdir -p ~/.local/bin /tmp/hooks && {CATCH} > ~/.local/bin/git && {CATCH} > /tmp/hooks/reference-transaction"
     " && cp /tmp/hooks/reference-transaction /tmp/hooks/pre-push && chmod +x ~/.local/bin/git /tmp/hooks/*"
