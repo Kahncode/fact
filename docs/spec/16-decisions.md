@@ -16,6 +16,7 @@
 
 **Also decided**
 
+- **Instructions for the next run (3 Dec 2026)**: Done, Reschedule and Run now take optional instructions, recorded in the task's conversation and given to every agent session of the task's next run only. Not an issue comment: agents never read issue comments (untrusted input), and a `fact[bot]` comment would blur #496's maintainers-only rule. Mark ready takes none: a person changes a task through a planning session (`05-domain-model.md`, Instructions; `11-ui-and-notifications.md`, Needs you card).
 - **Hosting**: local-first for the first versions only. Remote hosting (Linux) and more users come later, so nothing in v0 may assume one machine forever.
 - **Platforms**: v0 runs on your Windows PC but must run on Windows, macOS and Linux. Tooling is cross-platform Python (no bash or make), paths use `pathlib`, and containers rely on Docker Desktop on Windows and macOS. CI (26 Nov 2026): PRs are checked on Linux only and every check must pass to merge; Windows runs on `main` after each merge (and by hand), so a Windows break shows as a red `main` before a new factory version is pinned.
 - **Repository**: one monorepo, [Kahncode/fact](https://github.com/Kahncode/fact): a uv workspace of Python packages `core/`, `api/`, `worker/`, `sdk/` and `cli/` (namespace `fact.*`, each with its own `tests/`), plus `web/` for the UI, `docs/spec/` for this spec and `tasks/` for the bootstrap tasks.
