@@ -1,12 +1,11 @@
 ---
-title: Come watch. Come talk.
+title: Talk to us and the community.
 discord:
   title: Discord
-  body: Questions, show-and-tell, red runs.
   cta: { label: Join the Discord, link: discord, primary: true }
 list:
   title: Keep me posted
-  body: Release notes and the odd blog post. Hosted access, when it opens, goes to this list first.
+  body: Release notes and blog posts. Hosted access is coming soon.
   label: Email
   placeholder: you@example.com
   button: Keep me posted

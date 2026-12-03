@@ -1,6 +1,6 @@
 ---
 title: Your factory is code.
-eyebrow: Infrastructure as code
+eyebrow: Config as code
 code_path: .fact/workflows/standard.py
 code_label: simplified
 code: |

@@ -1,13 +1,12 @@
 ---
 // The hero (approved: layout, copy, behaviour): the lockup, the headline with "humans." for the pencil to circle,
 // the lede and the calls to action on the left; on the right two Needs-you cards (an agent's question, a change to
-// review) taped over the wall of runs, and the margin note with its arrow to them. Below 900 px the right side is
-// hidden and the left stacks alone.
+// review) taped over the wall of runs, toward the right edge of a hero wider than the page's other sections. Below
+// 900 px the right side is hidden and the left stacks alone.
 import { z } from "astro/zod";
-import { Cta, fill, landing, links, resolve, samples, splitCircle } from "../../lib/copy";
+import { Cta, landing, links, resolve, splitCircle } from "../../lib/copy";
 import { pencilMasks } from "../../lib/pencil";
 import Button from "../Button.astro";
-import HandNote from "../HandNote.astro";
 import NeedsYouCard from "../NeedsYouCard.astro";
 import PencilImage from "../PencilImage.astro";
 import RunWall from "../RunWall.astro";
@@ -30,28 +29,22 @@ const Hero = z.object({
     )
     .min(1)
     .max(2),
-  note: z.string(),
   wall_label: z.string(),
 });
 const { data, Content } = await landing("hero", Hero);
-const { day } = await samples(z.object({ day: z.object({ runs: z.number() }) }));
 const all = await links();
 const [before, circled] = splitCircle(data.title, data.circle);
 const logo = pencilMasks("logomark");
-// each card's place on the wall, its angle and its tape, in turn
+// each card's angle and its tape, in turn (its place is the `hero-card-<n>` rule below)
 const looks = [
-  { place: "top-[40px] left-2.5", tilt: 2.2, tape: "left:128px;top:-12px;transform:rotate(3deg)" },
-  {
-    place: "top-[290px] left-[250px]",
-    tilt: -1.6,
-    tape: "right:60px;top:-12px;transform:rotate(-4deg)",
-  },
+  { tilt: 2.2, tape: "left:128px;top:-12px;transform:rotate(3deg)" },
+  { tilt: -1.6, tape: "right:60px;top:-12px;transform:rotate(-4deg)" },
 ];
 ---
 
 <section id="hero" class="hero relative pb-[70px] min-[901px]:min-h-[700px]" data-pencil-section>
   <div class="dot-grid" aria-hidden="true"></div>
-  <div class="wrap relative">
+  <div class="wrap hero-wrap relative">
     <div class="max-w-[540px] pt-10">
       <div class="mt-1.5 mb-1 flex items-center gap-3.5">
         {logo ? (
@@ -80,10 +73,10 @@ const looks = [
         ))}
       </div>
     </div>
-    <div class="hero-right absolute top-[70px] right-7 z-[1] h-[640px] w-[640px]">
+    <div class="hero-right absolute top-[70px] right-7 z-[1] h-[640px]">
       <RunWall label={data.wall_label} />
       {data.cards.map((card, i) => (
-        <div class:list={["absolute z-[4] w-[340px]", looks[i]?.place]}>
+        <div class={`hero-card-${String(i + 1)} absolute z-[4] w-[340px]`}>
           <NeedsYouCard
             {...card}
             index={i + 1}
@@ -94,18 +87,34 @@ const looks = [
           />
         </div>
       ))}
-      <HandNote
-        id="h1note"
-        class="top-[330px] left-0 w-[220px] rounded-md bg-paper/90 px-2.5 py-1 text-[25px]"
-        data-pencil-arrow={`herocard-${String(data.cards.length)}`}
-      >
-        {fill(data.note, { runs: day.runs })}
-      </HandNote>
     </div>
   </div>
 </section>
 
 <style>
+  /* The hero runs wider than the page's 1160 px, so the wall and the cards sit well right of the copy. */
+  .hero-wrap {
+    max-width: 1440px;
+  }
+  .hero-right {
+    width: 640px;
+  }
+  .hero-card-1 {
+    top: 40px;
+    right: 0;
+  }
+  .hero-card-2 {
+    top: 300px;
+    right: 150px;
+  }
+  @media (min-width: 1300px) {
+    .hero-right {
+      width: 840px;
+    }
+    .hero-card-2 {
+      right: 230px;
+    }
+  }
   @media (max-width: 900px) {
     .hero-right {
       display: none;

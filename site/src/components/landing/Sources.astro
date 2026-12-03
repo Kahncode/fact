@@ -31,8 +31,8 @@ const { data, Content } = await landing("sources", Sources);
       </div>
       <p class="max-w-[33em] text-[15px] text-ink/90">{data.small}</p>
     </div>
-    <div class="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-3">
-      <div class="grid gap-3" id="srcs" data-pencil-arrow="iss" data-pencil-bend="-18">
+    <div class="relative grid grid-cols-1 items-center gap-4 sm:grid-cols-[1.15fr_1fr_1fr] sm:gap-x-14">
+      <div class="grid gap-3" id="srcs" data-pencil-arrow="iss" data-pencil-bend="-10">
         {data.sources.map((source) => (
           <NoteCard class="flex items-center justify-between gap-2.5 px-3.5 py-3">
             <span>{source.name}</span>
@@ -46,7 +46,7 @@ const { data, Content } = await landing("sources", Sources);
         tapes={["left:20px;top:-12px;transform:rotate(-4deg)"]}
         class="p-4"
         data-pencil-arrow="prc"
-        data-pencil-bend="22"
+        data-pencil-bend="-10"
       >
         <Chip status="passed">{data.issue.chip}</Chip>
         <b class="mt-2 mb-1 block font-heading text-base font-semibold">{data.issue.title}</b>

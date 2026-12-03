@@ -1,6 +1,6 @@
 ---
-// The hero's wall of runs (site/DESIGN.md, Wall of runs): three columns of run lines scrolling up together, at one
-// speed and in step so their rows stay level, behind the Needs-you cards, at low contrast. Built here, at build time, from the seeded sample list; each column is written
+// The hero's wall of runs (site/DESIGN.md, Wall of runs): columns of run lines scrolling up together, at one
+// speed and in step so their rows stay level, behind the Needs-you cards, at low contrast, as many as the hero's right side fits, from its right edge. Built here, at build time, from the seeded sample list; each column is written
 // twice so its loop is seamless. Still under prefers-reduced-motion; hidden below 900 px with the hero's right side.
 import { z } from "astro/zod";
 import { samples } from "../lib/copy";
@@ -60,28 +60,24 @@ const columns = wall.columns.map((column) => ({
 <style>
   .run-wall {
     position: absolute;
-    top: 0;
-    right: 0;
-    width: 600px;
-    height: 640px;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 14px;
     overflow: hidden;
-    mask-image: linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%);
+    mask-image:
+      linear-gradient(180deg, transparent 0, #000 18%, #000 82%, transparent 100%),
+      linear-gradient(90deg, transparent 0, #000 14%);
+    mask-composite: intersect;
   }
   .run-wall-col {
-    position: absolute;
-    top: 0;
-    width: 190px;
+    flex: none;
+    width: 220px;
     font: 12px/2.15 var(--font-mono);
     color: var(--ink-muted);
     white-space: nowrap;
     opacity: 0.62;
     animation: run-wall-up linear infinite;
-  }
-  .run-wall-col:nth-child(2) {
-    left: 200px;
-  }
-  .run-wall-col:nth-child(3) {
-    left: 400px;
   }
   .ok {
     color: var(--ansi-2);

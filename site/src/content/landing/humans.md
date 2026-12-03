@@ -6,7 +6,7 @@ sample_label: sample data
 lanes: { fact: fact, you: you }
 # {runs}, {merged} and {asks} come from the sample day (src/samples/landing.yaml)
 summary: "{runs} runs · {merged} PRs merged · asked you {asks} times"
-note: coffee. design review. a walk.
+note: the rest of my day? real engineering.
 illustration:
   {
     name: desk,
@@ -17,4 +17,4 @@ illustration:
 
 fact is built to do a great deal and ask for very little. When it needs you, it says what happened, why, and what it would do. The rest of the day is yours: architecture, design, taste. The engineering you got into this for.
 
-How much can it get through in a day? The sky is the limit. Add a runner and it takes more tasks at once; the only real limiter is your credit card.
+How much can it get through in a day? The sky is the limit.

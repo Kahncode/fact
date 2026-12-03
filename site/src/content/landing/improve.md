@@ -1,19 +1,13 @@
 ---
 title: A process that improves itself.
 eyebrow: Experiments
-card_title: Two prompts for implement, same tasks
+card_title: Cost per run, median per day
 sample_label: sample data
-columns: [variant, runs, cost per PR, time to merge, needed a human]
-winner_label: kept
-note: b wins. ship it.
-illustration:
-  {
-    name: factory,
-    alt: "A small brick factory with crates on a conveyor, drawn in pencil",
-    description: "a small factory, crates rolling out",
-  }
+legend: { median: median, half: half of the runs }
+axis: { start: 4 weeks ago, end: today }
+note: cheaper with every version.
 ---
 
-Every run is measured, step by step: wall time, time waiting for a human, tokens and cost. Declare an experiment and fact splits runs between two versions of a workflow, a prompt or a model, so you compare them on your real work, not on a benchmark.
+Every run is measured: every step, every token, every dollar.
 
-Keep what wins: faster, cheaper, fewer questions for you. And a run ends by writing down what it learned, for the next one to read.
+Experiment on your own workflows and benchmark them on your real work. Agents do the analysis and suggest improvements.

@@ -18,9 +18,7 @@ cards:
     code: PR #431
     body: It changes the public API, so it waits for you. Checks are green.
     actions: [Review the PR]
-# {runs} is the sample day's run count (src/samples/landing.yaml)
-note: "{runs} runs today. two of them need me."
 wall_label: Runs going through fact, scrolling past.
 ---
 
-Agents write the code. You architect, steer and decide, and fact asks you only for what matters. Be the creative engineer you always wanted to be.
+Agents write the code. You specify, architect, steer and decide, and fact asks you only for what matters. Be the creative engineer you always wanted to be.
