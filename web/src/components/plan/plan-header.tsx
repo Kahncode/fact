@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -49,6 +49,7 @@ export function PlanHeader({
 }) {
   const finish = useFinish(run?.id ?? "");
   const plan = usePlanTask(project);
+  const navigate = useNavigate();
   const going = run !== undefined && run.status !== "finished";
   const error = finish.error ?? plan.error;
   return (
@@ -77,7 +78,17 @@ export function PlanHeader({
               writes
               pending={plan.isPending}
               onClick={() => {
-                plan.mutate(task.key, { onSuccess: onStarted });
+                plan.mutate(task.key, {
+                  onSuccess: (started) => {
+                    if (started.key === task.key) onStarted();
+                    // Continue on a committed session: a new session task holds the new session
+                    else
+                      void navigate({
+                        to: "/projects/$project/tasks/$key/plan",
+                        params: { project, key: started.key },
+                      });
+                  },
+                });
               }}
             >
               <Icon name="ai" />

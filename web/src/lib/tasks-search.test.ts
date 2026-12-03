@@ -10,13 +10,36 @@ import {
 import { TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { task } from "@/test/fixtures";
 
-test("the planning phase keeps only drafts: ideas are a state", () => {
-  expect(parseTasksSearch({ planning_phase: "draft" })).toEqual({ planning_phase: "draft" });
-  expect(parseTasksSearch({ planning_phase: "idea" })).toEqual({});
-  const draft = task({ key: "fact:acme/draft-3", labels: [] });
-  const work = task({ key: "gh:acme/app#5", labels: [] });
-  expect([draft, work].filter((each) => matchesSearch(each, { planning_phase: "draft" }))).toEqual([
-    draft,
+test("the planning phase filter is gone: ideas are a state, session tasks plain tasks", () => {
+  expect(parseTasksSearch({ planning_phase: "draft" })).toEqual({});
+});
+
+test("a closed session task shows only under Done or Closed, an open one everywhere", () => {
+  const committed = task({
+    key: "fact:acme/plan-3",
+    state: "closed",
+    queue: null,
+    close_reason: "completed",
+  });
+  const abandoned = task({
+    key: "fact:acme/plan-4",
+    state: "closed",
+    queue: null,
+    close_reason: "dropped",
+  });
+  const going = task({ key: "fact:acme/plan-5", labels: [] });
+  const closedTask = task({
+    key: "gh:acme/app#9",
+    state: "closed",
+    queue: null,
+    close_reason: "not_planned",
+  });
+  const all = [committed, abandoned, going, closedTask];
+  expect(all.filter((each) => matchesSearch(each, {}))).toEqual([going, closedTask]);
+  expect(all.filter((each) => matchesSearch(each, { state: "done" }))).toEqual([committed]);
+  expect(all.filter((each) => matchesSearch(each, { state: "closed" }))).toEqual([
+    abandoned,
+    closedTask,
   ]);
 });
 

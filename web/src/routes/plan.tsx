@@ -12,10 +12,10 @@ import { SpecCommits } from "@/components/plan/spec-commits";
 import { ErrorState, Loading } from "@/components/states";
 import { Segmented } from "@/components/ui/segmented";
 import { PAGE_CLASSES } from "@/lib/page";
-import { isDraftKey } from "@/lib/task-key";
+import { isSessionTaskKey } from "@/lib/task-key";
 import { cn } from "@/lib/utils";
 
-// `/projects/<project>/tasks/<key>/plan` (docs/spec/11-ui-and-notifications.md, Planning view; a draft's page opens on
+// `/projects/<project>/tasks/<key>/plan` (docs/spec/11-ui-and-notifications.md, Planning view; a session task's page opens on
 // it): the task's planning run, its conversation on the left and the plan on the right in two tabs, Tasks (the
 // proposal, its cards and Apply) and Spec (what the session pushed). The run is the task's latest planning run; once it
 // ended, the header offers Continue.
@@ -47,7 +47,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
   });
   const send = useSendMessage(runId);
   const [tab, setTab] = useState<"tasks" | "spec">("tasks");
-  const [draft, setDraft] = useState("");
+  const [composing, setComposing] = useState("");
   const composer = useRef<HTMLTextAreaElement>(null);
   const sessionData = going ? session.data : undefined;
   return (
@@ -65,16 +65,16 @@ function Planning({ project, task }: { project: string; task: Task }) {
           run={run.data}
           session={sessionData}
           messages={conversation.data ?? []}
-          opening={isDraftKey(task.key) ? task.body : undefined}
-          draft={draft}
-          onDraftChange={setDraft}
+          opening={isSessionTaskKey(task.key) ? task.body : undefined}
+          composing={composing}
+          onComposingChange={setComposing}
           composerRef={composer}
           sending={send.isPending}
           sendError={send.error}
           onSend={(text) => {
             send.mutate(text, {
               onSuccess: () => {
-                setDraft("");
+                setComposing("");
               },
             });
           }}
@@ -96,7 +96,7 @@ function Planning({ project, task }: { project: string; task: Task }) {
               finished={!going}
               result={run.data?.outputs?.find((output) => output.output_type === "tasks")?.data}
               onAsk={(about) => {
-                setDraft(draft.trim() ? `${draft.trimEnd()}\n${about}` : about);
+                setComposing(composing.trim() ? `${composing.trimEnd()}\n${about}` : about);
                 composer.current?.focus();
               }}
             />

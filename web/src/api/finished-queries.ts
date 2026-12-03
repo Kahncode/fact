@@ -16,8 +16,6 @@ export interface FinishedFilters {
   type?: string;
   complexity?: string;
   priority?: string;
-  /** Only the drafts (New task's). */
-  draft?: boolean;
 }
 
 async function closedTasks(

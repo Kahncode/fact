@@ -1,10 +1,10 @@
-"""The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output, edit and commit refusals."""
+"""The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
 from typing import Any
 
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal, subject_refusal
-from fact.core.types import RunOutput
+from fact.core.types import PROPOSAL_KEY, RunOutput
 from pydantic import BaseModel, ValidationError
 
 REPLY_PROPERTY = {
@@ -40,12 +40,46 @@ def applied_problem(result: object) -> str | None:
     return result.dropped_text() if isinstance(result, ApplyResult) else None
 
 
-PROPOSAL_KEY = "proposal"  # a planning session's run output: its current proposal
-
-
 def proposal_output(output: BaseModel) -> RunOutput:
     """Return a planning session's current proposal as the run's `proposal` output."""
     return RunOutput(output_type=OutputType.PROPOSAL, key=PROPOSAL_KEY, data=output.model_dump(mode="json"))
+
+
+EDITED = "## The person edited your output"
+
+
+def edited_note(output: BaseModel) -> str:
+    """Tell the agent, with the next message, of the person's edit of its output: the current one now."""
+    edited = output.model_dump_json(indent=2, exclude_defaults=True)
+    return f"{EDITED}\n\nThis is the current one now; build on it.\n\n```json\n{edited}\n```"
+
+
+RESUMED = "## Your proposal from the last session"
+
+
+def resumed_proposal(
+    stored: dict[str, Any] | None, model: type[BaseModel] | None, context: str
+) -> tuple[BaseModel | None, str]:
+    """
+    Return a continued session's stored proposal as its current output, and the opening context that shows it.
+
+    A proposal that no longer matches the step's model is left out, and the context says so.
+    """
+    if stored is None or model is None:
+        return None, context
+    try:
+        output = model.model_validate(stored)
+    except ValidationError as exc:
+        return (
+            None,
+            f"{context}\n\n{RESUMED}\n\nIt no longer matches {model.__name__}, so it is left out: {exc}".strip(),
+        )
+    shown = output.model_dump_json(indent=2, exclude_defaults=True)
+    note = (
+        f"{RESUMED}\n\nThis session continues one that ended uncommitted; this was its last proposal and is the current "
+        f"one now. Build on it.\n\n```json\n{shown}\n```"
+    )
+    return output, f"{context}\n\n{note}".strip()
 
 
 def commit_refusal(output: BaseModel | None, *, plan_complete: bool, task_key: str) -> str | None:

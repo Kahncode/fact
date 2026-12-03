@@ -439,26 +439,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project}/drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * New Task
-         * @description Create a draft (New task) whose body is the person's first message, and start its planning run at once.
-         */
-        post: operations["new_task_api_v1_projects__project__drafts_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project}/github/check": {
         parameters: {
             query?: never;
@@ -557,6 +537,26 @@ export interface paths {
          * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
          */
         post: operations["pause_project_api_v1_projects__project__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/planning-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Session
+         * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
+         */
+        post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -722,7 +722,8 @@ export interface paths {
          * Plan Task
          * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
          *
-         *     On a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.
+         *     On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
+         *     a new session task with the old conversation and the keys it created as its first context.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
         delete?: never;
@@ -1358,6 +1359,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/session/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abandon
+         * @description Abandon the session: stop the run with the reason `abandoned`, writing nothing.
+         *
+         *     The conversation and the last stored `proposal` output stay, and a session task closes as dropped once the run
+         *     ends; Plan on it later resumes the session. 409 once the run ended.
+         */
+        post: operations["abandon_api_v1_runs__run_id__session_abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/session/apply": {
         parameters: {
             query?: never;
@@ -1458,6 +1482,28 @@ export interface paths {
          */
         put: operations["edit_output_api_v1_runs__run_id__session_output_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause
+         * @description Pause the session: release its workspace and slot at once (the long wait) and leave the run open.
+         *
+         *     The next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.
+         */
+        post: operations["pause_api_v1_runs__run_id__session_pause_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2315,17 +2361,6 @@ export interface components {
              */
             other: number;
         };
-        /** DraftIn */
-        DraftIn: {
-            /** Message */
-            message: string;
-        };
-        /** DraftStarted */
-        DraftStarted: {
-            /** Key */
-            key: string;
-            run: components["schemas"]["RunStarted"];
-        };
         /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
@@ -3013,6 +3048,12 @@ export interface components {
             detail: string;
             hold?: components["schemas"]["Hold"] | null;
             task: components["schemas"]["ReadyTask"];
+        };
+        /** PlanningStarted */
+        PlanningStarted: {
+            /** Key */
+            key: string;
+            run: components["schemas"]["RunStarted"];
         };
         /**
          * PoolLoad
@@ -4110,6 +4151,11 @@ export interface components {
             title: string;
             /** Updated At */
             updated_at: string | null;
+        };
+        /** SessionIn */
+        SessionIn: {
+            /** Message */
+            message: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -5961,41 +6007,6 @@ export interface operations {
             };
         };
     };
-    new_task_api_v1_projects__project__drafts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
@@ -6143,6 +6154,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_session_api_v1_projects__project__planning_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningStarted"];
                 };
             };
             /** @description Validation Error */
@@ -6319,8 +6365,6 @@ export interface operations {
                 label?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
-                /** @description True: only the drafts (New task's); false: none of them */
-                draft?: boolean | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
                 /** @description At most this many tasks, from `offset` */
@@ -6442,7 +6486,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunStarted"];
+                    "application/json": components["schemas"]["PlanningStarted"];
                 };
             };
             /** @description Validation Error */
@@ -7509,6 +7553,37 @@ export interface operations {
             };
         };
     };
+    abandon_api_v1_runs__run_id__session_abandon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     apply_api_v1_runs__run_id__session_apply_post: {
         parameters: {
             query?: never;
@@ -7651,6 +7726,37 @@ export interface operations {
                 "application/json": components["schemas"]["fact__api__routers__interactive__OutputIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_api_v1_runs__run_id__session_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

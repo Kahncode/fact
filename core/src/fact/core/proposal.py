@@ -11,7 +11,7 @@ complete (`fact:ready`, status Todo), `idea` one not planned yet (`fact:idea` al
 A planning session on a tracker task (its *subject*) says what becomes of it in `subject`: `edit`, the proposal edits
 it into its plan (an edit of its key marking it planned or ready), or `supersede`, it is closed as not planned with a
 comment linking the tasks created. `subject_refusal` refuses a proposal that would leave that task an idea; a session
-on an internal task (a draft) needs neither.
+on an internal task (a session task) needs neither.
 """
 
 import graphlib
@@ -92,7 +92,7 @@ class Proposal(BaseModel):
         default=None,
         description=(
             "On a tracker task: edit (an edit of its key marks it planned or ready) or supersede (closed as not "
-            "planned, linking the tasks created). Left out on a draft."
+            "planned, linking the tasks created). Left out on a session task."
         ),
     )
 
@@ -136,7 +136,7 @@ def subject_refusal(proposal: Proposal, task_key: str) -> str | None:
     """
     Say why committing `proposal` in a session on `task_key` would leave that task an idea; None when it would not.
 
-    An internal task (a draft) is not in the tracker and needs nothing. A tracker task needs `subject`: `edit` with an
+    An internal task (a session task) is not in the tracker and needs nothing. A tracker task needs `subject`: `edit` with an
     edit of its key that sets `ready` (planned or ready), or `supersede` with at least one task created to link.
     """
     if is_internal(task_key):

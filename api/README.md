@@ -38,6 +38,8 @@ Route policy snapshot: `route-policies.json` lists each route's method, path, cl
 
 A task's state (`TaskState`, `fact.core.tasks.views.open_state`) is decided in this order: `closed`, `needs_human`, `running`, `idea` (labeled `fact:idea`: never ready, never startable, and `POST /projects/{project}/tasks/{key}/ready` refuses it with 409), `planned`, `blocked`, `ready`; `blocked` stays in the published API, though the UI shows it as a ready task with what holds it. Each task's `last_run` carries its `trigger` (`plan` for a planning run), on the list and on the task's page, so the UI shows `Planning` while one is open; the page's `last_run` also has its stage and what it waits for, as the list's.
 
+A planning session started from scratch (New task, `POST /projects/{project}/planning-sessions`) has a session task `fact:<project>/plan-<n>` (`fact.api.planning_sessions`), created with the person's first message and closed by its run's end: `completed` once committed, `dropped` once abandoned (`POST /runs/{id}/session/abandon`, a cancel with the reason `abandoned`), expired or stopped. Plan on a dropped one resumes it with its stored proposal (`RunInput.proposal`); on a completed one it starts a new session task holding the old conversation and the keys it created. The task list leaves closed session tasks out of `scope=closed` unless `state=closed`.
+
 A task's page (`GET /projects/{project}/tasks/{key}`) shown from the mirror hydrates its issue after the response only when the row was synced more than `VIEW_HYDRATE_AFTER` (60 s) ago, so the UI's refetches do not each read GitHub.
 
 ## Server push

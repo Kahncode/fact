@@ -213,3 +213,26 @@ async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -
             await terminate_if_running(handle)
 
     assert planner.order == []
+
+
+async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
+    planner, fakes = (
+        Planner([{"reply": "Where were we? Your proposal stands.", "plan_complete": True}], []),
+        FakeActivities(),
+    )
+    real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=real):
+        handle = await _start(env, run_input().model_copy(update={"proposal": PROPOSAL}), "run-plan-continued")
+        try:
+            opened = await _waiting(handle, 1)
+            assert opened.output is not None
+            assert opened.output["create"][0]["title"] == PROPOSAL["create"][0]["title"]
+            assert opened.can_commit  # the opening turn said complete, the stored proposal is the one to commit
+        finally:
+            await terminate_if_running(handle)
+
+    opening = planner.turns[0].context
+    assert "Your proposal from the last session" in opening
+    assert PROPOSAL["create"][0]["title"] in opening  # the opening turn reads it
+    assert [p["create"][0]["title"] for p in _proposals(fakes)] == [PROPOSAL["create"][0]["title"]]  # stored again

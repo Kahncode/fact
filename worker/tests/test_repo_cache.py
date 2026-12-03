@@ -13,7 +13,7 @@ from fact.worker.runners.base import RunnerError
 from fact.worker.runners.repo_cache import CachedCheckout, check_out
 
 FULL_NAME = "acme/widget"
-BRANCH = "fact/draft-1"
+BRANCH = "fact/plan-1"
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -39,7 +39,7 @@ def remote(tmp_path: Path) -> Path:
 
 def _spec(run_id: str) -> WorkspaceSpec:
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
-    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/draft-1", repos=[repo], light=True, shallow=True)
+    return WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=[repo], light=True, shallow=True)
 
 
 async def test_a_light_workspace_shares_the_cache_s_objects_and_the_next_one_fetches_what_was_pushed(

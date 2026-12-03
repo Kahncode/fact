@@ -221,7 +221,7 @@ def test_a_proposal_must_not_leave_its_sessions_tracker_task_an_idea(proposal: P
     problem = subject_refusal(proposal, SUBJECT)
 
     assert (problem is None) if refused is None else (refused in (problem or ""))
-    assert subject_refusal(proposal, "fact:acme/draft-1") is None  # a draft is not in the tracker
+    assert subject_refusal(proposal, "fact:acme/plan-1") is None  # a session task is not in the tracker
 
 
 async def test_an_idea_left_an_idea_is_refused_before_anything_is_written() -> None:
