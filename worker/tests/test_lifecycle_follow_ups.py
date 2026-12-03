@@ -6,6 +6,7 @@ import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     FILE_FOLLOW_UPS,
+    REPORT_STATUS,
     AgentStepInput,
     FileFollowUpsInput,
     FileFollowUpsResult,
@@ -63,22 +64,25 @@ class SecondSessionWorks(FakeActivities):
             await asyncio.sleep(POLL_S)
 
 
-async def _run(filer: Filer) -> RunResult:
+async def _run(filer: Filer) -> tuple[RunResult, FakeActivities]:
     answer = {"status": "done", "summary": "done", "follow_ups": FOLLOW_UPS}
     fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)])
     env = await time_skipping_env()
     async with workers(env.client, fakes, LeavesFollowUps, real=[filer.file_follow_ups]):
-        return await env.client.execute_workflow(
+        result = await env.client.execute_workflow(
             LeavesFollowUps.run, run_input(), id="run-follow-ups", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
+    return result, fakes
 
 
 async def test_a_run_that_only_left_follow_ups_files_five_never_ready_and_succeeds() -> None:
     filer = Filer()
 
-    result = await _run(filer)
+    result, fakes = await _run(filer)
 
     assert result.outcome == RunOutcome.SUCCEEDED  # its follow-ups are its `tasks` output
+    *_, ended = fakes.of(REPORT_STATUS)  # its work is done: the task closes, naming what it filed
+    assert (ended.event, ended.detail) == ("completed", ", ".join(f"gh:acme/widget#{i}" for i in range(5)))
     [tasks] = result.outputs
     assert tasks.data["created"] == {f"follow-up-{i}": f"gh:acme/widget#{i - 1}" for i in range(1, 6)}
     [spec] = filer.calls  # once per run
@@ -96,9 +100,10 @@ async def test_a_run_that_only_left_follow_ups_files_five_never_ready_and_succee
 
 
 async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
-    result = await _run(Filer(fail=ApplicationError("GitHub is down", non_retryable=True)))
+    result, fakes = await _run(Filer(fail=ApplicationError("GitHub is down", non_retryable=True)))
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+    assert fakes.of(REPORT_STATUS)[-1].event == "nothing_to_do"  # still held
 
 
 @pytest.mark.parametrize(
