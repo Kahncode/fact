@@ -27,7 +27,9 @@ no setup command and nothing of the repository executed in a factory process.
   approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
   at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
-  ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed.
+  ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed;
+  a `project.yaml` listing a repository none of the project's admins is `admin` on leaves it `onboarding` and ends the
+  run `needs_human` saying why. The API refuses a `configure` answer choosing a repository the person is not `admin` on.
 
 Neither agent session runs the repository: both read, search and edit files and run git, nothing else (`AGENT_TOOLS`, the
 only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.

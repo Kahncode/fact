@@ -20,7 +20,9 @@ Both are control activities on the run's subject, the project being onboarded, a
   for it (`docs/spec/12-integrations.md`, Repository setup) and records it on its step for the onboarding view. It is
   advice only: its step always passes, and a failed activity is logged and the run goes on.
 - `Activate` (`activate_project`) asks the API to make the project `active` with the repositories its merged
-  `.fact/project.yaml` names, closes the onboarding task as completed, and records the run's `project` output.
+  `.fact/project.yaml` names, closes the onboarding task as completed, and records the run's `project` output. When
+  the API refuses it (a repository none of the project's admins administers: `Activated.refused`), the project stays
+  `onboarding`, its step is `needs_human` and the run ends `needs_human` saying why.
 
 `seed_home` gives an empty home its first commit, so the onboarding branch has a base to open its PR on.
 """
@@ -45,6 +47,7 @@ with workflow.unsafe.imports_passed_through():
         SeedHomeInput,
     )
     from fact.core.types import RepoCheckout, RunOutput
+    from fact.sdk.outcomes import needs_human
     from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
@@ -126,6 +129,9 @@ class Activate(Step):
             run_id=run.input.run_id, stage_id=self.id, attempt=attempt, project=project, task_key=run.input.task.key
         )
         activated = await run.activity(ACTIVATE_PROJECT, spec, Activated)
+        if activated.refused:  # it lists a repository none of its admins administers: it stays `onboarding`
+            run.human.note_outcome(self.id, attempt, StepOutcome.NEEDS_HUMAN)
+            raise needs_human(activated.refused)
         run.human.note_outcome(self.id, attempt, StepOutcome.PASSED)
         output = RunOutput(
             output_type=OutputType.PROJECT, key=PROJECT_KEY, state=activated.status, data={"project": project}

@@ -5,7 +5,8 @@ Started by `fact dev`, a worker stops once its stop file appears (`fact.core.sto
 like Ctrl-C, the main task is canceled and the workers shut down gracefully, so a running agent step ends
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
 roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
-no Docker); only the control worker makes it current, records the swap in its generation and notifies a refusal; a
+no Docker); only the control worker has the API admit its repositories (`version_repositories.admit`), makes it
+current, records the swap in its generation and notifies a refusal; a
 runner notifies only what it alone sees: a sandbox that does not build on its own machine (a version the control worker
 may still have made current, `generation.serve`) and its own machine failing (`machine_refused:runner:<id>:<cause>`),
 which it resolves itself once the cause passes. A project the
@@ -49,6 +50,7 @@ from fact.worker.refusals import (
     sweep_runner,
 )
 from fact.worker.registry import Registry
+from fact.worker.version_repositories import admit
 from fact.worker.version_workers import Machine, VersionWorkers
 
 HTTP_TIMEOUT_S = 30.0
@@ -209,7 +211,7 @@ def version_ops(
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         # only a runner builds (or finds) its sandbox images: the control worker runs no container
-        return await load_project(
+        version = await load_project(
             project,
             home,
             local.remote_url,
@@ -219,6 +221,9 @@ def version_ops(
             settings=settings,
             build_sandboxes=not control,
         )
+        if control:  # the version's repositories, admitted by the API: the one serving it decides
+            await admit(workers.http, settings.api_url, version)
+        return version
 
     async def homes() -> dict[str, str]:
         return {ref.name: ref.home for ref in await registry.projects()}
