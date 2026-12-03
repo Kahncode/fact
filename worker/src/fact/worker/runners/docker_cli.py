@@ -41,22 +41,25 @@ _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); do
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
-def run_args(
-    run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str], repos_volume: str | None = None
-) -> list[str]:
-    """
-    `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
-
-    The only mounts are the run's named volume and, for a light workspace, its repository cache volume at `/repos`
-    (`repo_cache`): no bind mount, no Docker socket.
-    """
-    hardening = [
+def _hardening(pool: RunnerPoolSettings) -> list[str]:
+    return [
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--memory", pool.memory,
         "--cpus", str(pool.cpus),
         "--pids-limit", str(pool.pids),
     ]  # fmt: skip
+
+
+def run_args(
+    run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str], repos_volume: str | None = None
+) -> list[str]:
+    """
+    `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
+
+    The only mounts are the run's named volume and, for a light workspace, its repository cache volume at `/repos`,
+    read-only (`repo_cache`): no bind mount, no Docker socket.
+    """
     own = [
         "--name", container_name(run_id),
         "--init",
@@ -66,8 +69,30 @@ def run_args(
         "--workdir", str(WORKSPACE),
     ]  # fmt: skip
     if repos_volume is not None:
-        own += ["--mount", f"type=volume,source={repos_volume},target={REPOS}"]
-    return ["run", "--detach", *hardening, *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+        own += ["--mount", f"type=volume,source={repos_volume},target={REPOS},readonly"]
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+
+
+def cache_container(run_id: str) -> str:
+    """Name the short-lived container in which fact alone refreshes a run's repository cache (`docker_cache`)."""
+    return f"{container_name(run_id)}-cache"
+
+
+def cache_run_args(run_id: str, image: str, pool: RunnerPoolSettings, repos_volume: str) -> list[str]:
+    """
+    `docker run` arguments of the cache container: the run's hardening and the pool's `run_args`, the cache writable.
+
+    It mounts nothing else and takes none of the workflow's `sandbox_args`; it runs only fact's own git commands.
+    """
+    own = [
+        "--name", cache_container(run_id),
+        "--init",
+        "--user", USER,
+        "--label", f"{LABEL_RUN}={run_id}",
+        "--mount", f"type=volume,source={repos_volume},target={REPOS}",
+        "--workdir", str(REPOS),
+    ]  # fmt: skip
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, image, "sleep", "infinity"]
 
 
 async def docker(args: Sequence[str], timeout: float = CLI_TIMEOUT) -> tuple[int, list[str]]:  # noqa: ASYNC109
@@ -107,8 +132,8 @@ async def ensure_running(container: str) -> None:
 
 
 async def remove(run_id: str) -> None:
-    """Remove the run's container and its volume; both may already be gone."""
-    await docker_ok(["rm", "--force", "--volumes", container_name(run_id)])
+    """Remove the run's container, its cache container and its volume; each may already be gone."""
+    await docker_ok(["rm", "--force", "--volumes", container_name(run_id), cache_container(run_id)])
     await docker_ok(["volume", "rm", "--force", volume_name(run_id)])
 
 
