@@ -79,7 +79,7 @@ test("A held card names the stage that ended the run and its limit of attempts, 
   renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={run} />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
-  expect(card).toHaveTextContent("Needs you. Wait for CI still failing after 2 fix attempts.");
+  expect(card).toHaveTextContent("Needs you. Wait for CI still not passing after 2 attempts.");
   expect(within(card).getByText("Wait for CI").tagName).toBe("STRONG");
   expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
     "href",

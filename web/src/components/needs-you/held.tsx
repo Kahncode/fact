@@ -22,15 +22,19 @@ import { Button } from "@/components/ui/button";
 type RunEnd = Schemas["RunEnd"];
 type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
 
+// Stage-neutral: the limit counts fix sessions for CI and checks, resolve sessions for conflicts, and base merges for
+// `sync_base`, so the line says only that the stage still did not pass after that many.
 function attempts(limit: number): string {
-  return limit === 1 ? "1 fix attempt" : `${String(limit)} fix attempts`;
+  return limit === 1 ? "1 attempt" : `${String(limit)} attempts`;
 }
 
 /** Why the run's stage ended it, as the card's sentence after the stage's label. */
 function endedHow(end: RunEnd): string {
   if (end.cause === "timed_out") return "timed out.";
   if (end.cause === "not_passed") return "did not pass.";
-  return end.limit == null ? "ran out of attempts." : `still failing after ${attempts(end.limit)}.`;
+  return end.limit == null
+    ? "ran out of attempts."
+    : `still not passing after ${attempts(end.limit)}.`;
 }
 
 /** The reason line of a run its stage ended, and the step it links to (that attempt, else the stage's last). */
