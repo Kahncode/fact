@@ -26,7 +26,8 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   `prs_ready`, each review asked again after a round `prs_ready:<n>`, with the same reasons); the API resolves it once
   that round's `wait_for_review` step ends (`fact.api.notification_resolve`), as a review answered it.
 
-A loop out of attempts ends the run `needs_human` with the PRs open, with no gate.
+A loop out of attempts ends the run `needs_human` with the PRs open, with no gate, and says which stage ended it and how
+(`RunResult.end`: `wait_for_ci`, `sync_base` or `resolve_conflicts`).
 """
 
 from collections.abc import Sequence
@@ -37,12 +38,14 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import ReviewEvent
     from fact.core.classification import Classification
-    from fact.core.enums import StepOutcome
+    from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.types import CHANGE_SET_KEY, PRRef, RunOutput, StepResult
+    from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
     from fact.sdk.converse import Conversation
     from fact.sdk.failures import ci_failure_context
-    from fact.sdk.outcomes import RunEnded, needs_human, step_ended
+    from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
+    from fact.sdk.pull_requests import CI_STAGE
     from fact.sdk.review import Review
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, rework_context
     from fact.sdk.stages import declarations
@@ -51,8 +54,9 @@ if TYPE_CHECKING:
     from fact.sdk.change_set_step import ChangeSet
     from fact.sdk.run import Run
 
-# how a CI loop ended: green, a PR conflicting with its base (merge the base), or out of fixes
-CIOutcome = Literal["passed", "conflict", "needs_human"]
+# how a CI loop ended: green, a PR conflicting with its base (merge the base), or for a person: out of fixes, CI never
+# finished, or a fix that did not pass or committed nothing (`RunEndCause`)
+CIOutcome = Literal["passed", "conflict", "out_of_attempts", "timed_out", "not_passed"]
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
 AUTO_MERGE_OFF = "auto-merge is off for this workflow"
@@ -102,6 +106,8 @@ class ChangeSetFlow:
         A PR conflicting with its base takes the base, at most `max_syncs` times (by default `max_base_syncs`).
         """
         syncs, limit = 0, self.step.max_base_syncs if max_syncs is None else max_syncs
+        # only `merge_approved` passes `max_syncs` (what is left of its own limit): the end names the whole limit
+        sync_limit = self.step.max_base_syncs if max_syncs is None else self.step.max_approved_syncs
         while True:
             ci = await self.until_ci_green(prs)
             prs = list(self.run.prs)
@@ -113,17 +119,22 @@ class ChangeSetFlow:
                 prs = list(self.run.prs)
                 continue
             urls = ", ".join(pr.url for pr in prs)
-            msg = f"CI not green after up to {self.step.max_ci_fixes_on(self.run)} fix sessions: {urls}"
             if ci == "conflict":
                 msg = f"still conflicting with the base branch after {syncs} merges: {urls}"
-            raise needs_human(msg)
+                end = stage_end(self.run, SYNC_STAGE, RunEndCause.OUT_OF_ATTEMPTS, sync_limit)
+            else:
+                fixes = self.step.max_ci_fixes_on(self.run)
+                msg = f"CI not green after up to {fixes} fix sessions: {urls}"
+                end = stage_end(self.run, CI_STAGE, RunEndCause(ci), fixes)
+            raise needs_human(msg, end=end)
 
     async def until_ci_green(self, prs: list[PRRef]) -> CIOutcome:
         """
         Wait for CI on every PR; on failure, a `ci_fix` session gets the failing jobs, then push and wait again.
 
-        Returns `passed`; `conflict` at once when a PR conflicts with its base (GitHub runs no CI on it); or
-        `needs_human` once the fixes are exhausted, a fix does not pass or commits nothing, or CI never finished.
+        Returns `passed`; `conflict` at once when a PR conflicts with its base (GitHub runs no CI on it); or why a
+        person is needed: `out_of_attempts` once the fixes are exhausted, `timed_out` when CI never finished, or
+        `not_passed` when a fix does not pass or commits nothing.
         """
         current = list(prs)
         limit = self.step.max_ci_fixes_on(self.run)
@@ -134,16 +145,18 @@ class ChangeSetFlow:
                 return "passed"
             if any(r.outputs.get("conflict") for _, r in failed):
                 return "conflict"
-            if fixes == limit or any(r.outputs.get("timed_out") for _, r in failed):
-                break  # a fix cannot make a stuck CI finish
+            if any(r.outputs.get("timed_out") for _, r in failed):
+                return "timed_out"  # a fix cannot make a stuck CI finish
+            if fixes == limit:
+                break
             pushed = await self._fix_ci(failed)
             if pushed is None:
-                break
+                return "not_passed"
             if [pr.head_sha for pr in pushed] == [pr.head_sha for pr in current]:
                 workflow.logger.warning("the CI fix committed nothing; CI would fail the same way")
-                break
+                return "not_passed"
             current = pushed
-        return "needs_human"
+        return "out_of_attempts"
 
     async def _fix_ci(self, failed: list[tuple[PRRef, StepResult]]) -> list[PRRef] | None:
         """Run the `ci_fix` slot and push what it committed; None if it did not pass."""
@@ -155,8 +168,7 @@ class ChangeSetFlow:
         """Merge the base branch (conflicts resolved, then the checks looped again) and push it."""
         synced = await self.run.base_sync.sync_with_base()
         if synced == "needs_human":
-            msg = "conflicts with the base branch still unresolved after the resolve sessions"
-            raise needs_human(msg)
+            raise unresolved(self.run, "conflicts with the base branch still unresolved after the resolve sessions")
         if synced == "resolved":  # an agent changed code: the workflow's checks again
             for checks in [d for d in declarations(type(self.run.workflow)) if isinstance(d, Checks)]:
                 await checks.run_on(self.run)
@@ -244,8 +256,9 @@ class ChangeSetFlow:
                 await self.run.reviews.notify_merge_refused(event)
                 return
             if left == 0:
-                msg = f"{event.pr.url} is approved, but still out of date after {self.step.max_approved_syncs} base merges"
-                raise needs_human(msg)
+                limit = self.step.max_approved_syncs
+                msg = f"{event.pr.url} is approved, but still out of date after {limit} base merges"
+                raise needs_human(msg, end=stage_end(self.run, SYNC_STAGE, RunEndCause.OUT_OF_ATTEMPTS, limit))
             left -= 1
             await self.take_base()
 

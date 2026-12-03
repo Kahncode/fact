@@ -1,8 +1,10 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { heldNeed } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -38,4 +40,71 @@ test("Plan on a held task's card starts its planning and opens the planning view
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/fact/tasks/${encodeURIComponent(KEY)}/plan`);
+});
+
+// A task its run held says why when the run's stage ended it (`RunDetail.end`): the stage by its label, out of attempts
+// or timed out, and a link to that step on the run page; without one it reads as the notification says.
+
+const HELD_NEED = {
+  ...heldNeed(KEY),
+  notification_id: 7,
+  run_id: "r1",
+  title: `${KEY} is held: its run needs you`,
+};
+const MANIFEST = [
+  { id: "wait_for_ci", label: "Wait for CI", executor: "github" as const, loops_to: null },
+];
+const CI_STEPS = [1, 2, 3].map((attempt) =>
+  step({
+    id: `ci${String(attempt)}`,
+    stage_id: "wait_for_ci",
+    executor: "github",
+    attempt,
+    outcome: "failed_checks",
+  }),
+);
+
+function heldRun(end: Schemas["RunEnd"] | null) {
+  return runDetail({
+    status: "finished",
+    outcome: "needs_human",
+    manifest: MANIFEST,
+    steps: CI_STEPS,
+    end,
+  });
+}
+
+test("A held card names the stage that ended the run and its limit of attempts, and links to the step", async () => {
+  const run = heldRun({ stage: "wait_for_ci", attempt: 3, limit: 2, cause: "out_of_attempts" });
+  renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={run} />);
+  const card = await screen.findByRole("region", { name: "Needs you" });
+
+  expect(card).toHaveTextContent("Needs you. Wait for CI still failing after 2 fix attempts.");
+  expect(within(card).getByText("Wait for CI").tagName).toBe("STRONG");
+  expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
+    "href",
+    "/projects/fact/runs/r1?step=ci3",
+  );
+  expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
+});
+
+test("A held card says the stage timed out", async () => {
+  const run = heldRun({ stage: "wait_for_ci", attempt: 1, limit: 2, cause: "timed_out" });
+  renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={run} />);
+  const card = await screen.findByRole("region", { name: "Needs you" });
+
+  expect(card).toHaveTextContent("Needs you. Wait for CI timed out.");
+  expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
+    "href",
+    "/projects/fact/runs/r1?step=ci1",
+  );
+});
+
+test("A held card whose run recorded no end reads as its notification says", async () => {
+  renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={heldRun(null)} />);
+  const card = await screen.findByRole("region", { name: "Needs you" });
+
+  expect(card).toHaveTextContent("Needs you. Its run needs you.");
+  expect(within(card).queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
+  expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
 });

@@ -116,7 +116,8 @@ class LifecycleSteps(Component):
         """Record the end, report it to the task (`detail`, else the summary), notify, tear down, post the cost."""
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        await run.record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome))
+        finished = RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome, end=result.end)
+        await run.record(RECORD_RUN_FINISHED, finished)
         if (event := self._end_event(result)) == "completed":
             await run.tasks.report_end(event, _filed(result))
         elif event is not None:
@@ -209,7 +210,8 @@ class LifecycleSteps(Component):
         if outcome == RunOutcome.SUCCEEDED and not outputs:
             outcome = RunOutcome.NOTHING_TO_DO
         summary = ended.summary if ended is not None and ended.summary else ", ".join(o.url for o in outputs if o.url)
-        return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs)
+        end = ended.end if ended is not None else None
+        return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs, end=end)
 
     @staticmethod
     def _done(result: RunResult) -> bool:

@@ -14,6 +14,7 @@ from fact.core.enums import (
     StepOutcome,
     StepStatus,
 )
+from fact.core.run_end import RunEnd
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -49,6 +50,7 @@ class RunUpdate(BaseModel):
     fact_version: str | None = Field(default=None, max_length=32)
     config_version: str | None = Field(default=None, max_length=64)
     manifest: list[ManifestStage] | None = None  # the workflow's stages, recorded once at its start
+    end: RunEnd | None = None  # which stage ended a `needs_human` run and how, recorded with its end
 
 
 class StepCreate(BaseModel):
@@ -218,6 +220,8 @@ class RunDetail(RunOut):
 
     # the stages the workflow expected at the run's start, in graph order; None for a run that has not started
     manifest: list[ManifestStage] | None = None
+    # which stage ended a `needs_human` run and how (its last attempt, its limit, the cause); None when no loop said
+    end: RunEnd | None = None
     steps: list[StepOut]
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
     task_url: str | None = None  # the task's page in its tracker; None for an internal task

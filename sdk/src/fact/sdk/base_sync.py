@@ -7,16 +7,19 @@ component of the run: it uses the run's `input`, `workspace`, `next_attempt`, `h
 and `activity`.
 """
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import SYNC_BASE, SyncBaseInput
-    from fact.core.enums import StepOutcome
+    from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.types import StepResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import needs_human
+    from fact.sdk.outcomes import RunEnded, needs_human, stage_end
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 SYNC_STAGE = "sync_base"
 RESOLVE_STAGE = "resolve_conflicts"
@@ -35,6 +38,11 @@ def conflict_context(result: StepResult) -> str:
         f"### {repo}\n\n" + "\n".join(f"- `{path}`" for path in paths) for repo, paths in sorted(conflicts.items())
     ]
     return "Merging the base branch left these files unmerged:\n\n" + "\n\n".join(parts)
+
+
+def unresolved(run: Run, summary: str) -> RunEnded:
+    """Return the run's end once conflicts stay unresolved after the `resolve_conflicts` sessions."""
+    return needs_human(summary, end=stage_end(run, RESOLVE_STAGE, RunEndCause.OUT_OF_ATTEMPTS, MAX_RESOLVE_ATTEMPTS))
 
 
 class BaseSyncSteps(Component):
@@ -63,7 +71,7 @@ class BaseSyncSteps(Component):
             self.catching_up = False
         if synced == "needs_human":
             msg = "the task branch conflicts with the base branch, still unresolved after the resolve sessions"
-            raise needs_human(msg)
+            raise unresolved(self.run, msg)
         return synced != "up_to_date" and self.setup_inputs_changed
 
     async def sync_base(self, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:

@@ -44,14 +44,14 @@ with workflow.unsafe.imports_passed_through():
         FactDirChangedInput,
         ShellStepInput,
     )
-    from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.enums import RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import QUESTION_STAGE, question_of
     from fact.sdk.changes import skips_without_change
     from fact.sdk.failures import failure_context
-    from fact.sdk.outcomes import RunEnded, needs_human, step_ended
+    from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.script import Script
     from fact.sdk.step_defaults import resolve, timeout_s
     from fact.sdk.steps import Agent, Step, session_failed
@@ -218,7 +218,9 @@ class Checks(Step):
                 return list(run.check_results)
             instructions = await self.exhausted_slot(self, run, failures, fixes)
             if instructions is None:
-                raise needs_human(stuck(self, failures, fixes))
+                limit = self.max_fixes_on(run)
+                cause = RunEndCause.OUT_OF_ATTEMPTS if fixes >= limit else RunEndCause.NOT_PASSED
+                raise needs_human(stuck(self, failures, fixes), end=stage_end(run, self.id, cause, limit))
 
     async def _until_green(self, run: Run, instructions: str) -> tuple[list[Failure], int]:
         """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green) and the fixes."""

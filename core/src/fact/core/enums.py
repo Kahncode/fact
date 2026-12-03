@@ -48,6 +48,14 @@ class RunOutcome(StrEnum):
     STOPPED = "stopped"  # a person stopped the run (Stop on its page)
 
 
+class RunEndCause(StrEnum):
+    """How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism."""
+
+    OUT_OF_ATTEMPTS = "out_of_attempts"  # still not passing after the stage's limit of attempts
+    TIMED_OUT = "timed_out"  # the stage never finished, such as CI that never reported
+    NOT_PASSED = "not_passed"  # the stage did not pass, and another attempt would not help
+
+
 class OutputType(StrEnum):
     """What a run's step recorded the run produced (`fact.core.types.RunOutput`)."""
 

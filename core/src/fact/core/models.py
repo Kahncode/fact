@@ -181,6 +181,8 @@ class Run(Base):
     experiments: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     # the workflow's stage manifest at its start (`Workflow.manifest()`): the graph the UI draws; None before that
     manifest: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
+    # why a `needs_human` run ended, when a framework loop said (`fact.core.run_end.RunEnd`): the held card's reason
+    end: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     # its task's mirror row, once mirrored; set NULL before the row is deleted (`fact.api.mirror.store`)
     task_id: Mapped[int | None] = mapped_column(ForeignKey("tasks.id"), index=True)
     # whether the run holds one of its pool's slots (`max_concurrent_runs` counts these): from its start until a long

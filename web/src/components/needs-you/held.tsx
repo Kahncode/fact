@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import { useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
@@ -15,7 +16,39 @@ import { Button } from "@/components/ui/button";
 // runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`), with the
 // optional instructions for the task's next run written above their buttons (one card wherever it shows). Plan, the
 // card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
-// hold too, and the planning session decides what becomes of the task.
+// hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
+// framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step.
+
+type RunEnd = Schemas["RunEnd"];
+type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
+
+function attempts(limit: number): string {
+  return limit === 1 ? "1 fix attempt" : `${String(limit)} fix attempts`;
+}
+
+/** Why the run's stage ended it, as the card's sentence after the stage's label. */
+function endedHow(end: RunEnd): string {
+  if (end.cause === "timed_out") return "timed out.";
+  if (end.cause === "not_passed") return "did not pass.";
+  return end.limit == null ? "ran out of attempts." : `still failing after ${attempts(end.limit)}.`;
+}
+
+/** The reason line of a run its stage ended, and the step it links to (that attempt, else the stage's last). */
+function stageEnd(run: EndedRun & { end: RunEnd }): {
+  reason: ReactNode;
+  stepId: string | undefined;
+} {
+  const { end } = run;
+  const label = run.manifest?.find((stage) => stage.id === end.stage)?.label ?? end.stage;
+  const ofStage = run.steps.filter((step) => step.stage_id === end.stage);
+  const step = ofStage.find((candidate) => candidate.attempt === end.attempt) ?? ofStage.at(-1);
+  const reason = (
+    <>
+      <strong className="font-semibold">{label}</strong> {endedHow(end)}
+    </>
+  );
+  return { reason, stepId: step?.id };
+}
 
 export function HeldCard({
   project,
@@ -24,6 +57,7 @@ export function HeldCard({
   reason,
   showRun = true,
   handoffRef,
+  run,
 }: {
   project: string;
   taskKey: string;
@@ -34,6 +68,8 @@ export function HeldCard({
   showRun?: boolean;
   /** The note its run's stop left for the next run, shown on the card. */
   handoffRef?: string | null | undefined;
+  /** The run that held it, once loaded: its `end` says which stage ended it and how. */
+  run?: EndedRun | undefined;
 }) {
   const release = useReleaseTask(project);
   const { plan, start } = usePlan(project);
@@ -69,9 +105,10 @@ export function HeldCard({
       </NeedsYouCard>
     );
   }
+  const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
   return (
     <NeedsYouCard
-      reason={`${sentence(reason ?? "its last run ended and the task is held")}.`}
+      reason={ended?.reason ?? `${sentence(reason ?? "its last run ended and the task is held")}.`}
       body={
         <>
           {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
@@ -85,6 +122,18 @@ export function HeldCard({
           <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
             <Icon name="runs" />
             Open the last run
+          </Link>
+        </Button>
+      )}
+      {ended?.stepId && (
+        <Button size="sm" variant="secondary" asChild>
+          <Link
+            to="/projects/$project/runs/$runId"
+            params={{ project, runId }}
+            search={{ step: ended.stepId }}
+          >
+            <Icon name="failed" />
+            Open the step
           </Link>
         </Button>
       )}

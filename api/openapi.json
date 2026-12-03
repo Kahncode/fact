@@ -4175,6 +4175,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -4410,6 +4420,53 @@
         ],
         "title": "RunDetail",
         "type": "object"
+      },
+      "RunEnd": {
+        "description": "The stage that ended the run, the attempt number of its last step, its limit of attempts and how it ended.",
+        "properties": {
+          "attempt": {
+            "minimum": 0.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cause": {
+            "$ref": "#/components/schemas/RunEndCause"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "stage": {
+            "maxLength": 100,
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "attempt",
+          "cause"
+        ],
+        "title": "RunEnd",
+        "type": "object"
+      },
+      "RunEndCause": {
+        "description": "How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.",
+        "enum": [
+          "out_of_attempts",
+          "timed_out",
+          "not_passed"
+        ],
+        "title": "RunEndCause",
+        "type": "string"
       },
       "RunOut": {
         "properties": {
@@ -5061,6 +5118,16 @@
               }
             ],
             "title": "Config Version"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ended_at": {
             "anyOf": [

@@ -821,7 +821,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, outcome: <enum 'RunOutcome'>, prs: list[fact.core.types.PRRef] = <factory>, summary: <class 'str'> = '', outputs: list[fact.core.types.RunOutput] = <factory>) -> None"
+      "signature": "(*, outcome: <enum 'RunOutcome'>, prs: list[fact.core.types.PRRef] = <factory>, summary: <class 'str'> = '', outputs: list[fact.core.types.RunOutput] = <factory>, end: fact.core.run_end.RunEnd | None = None) -> None"
     },
     "ScaffoldInput": {
       "entry_type": "class",
@@ -1093,5 +1093,5 @@
       "passed": 0
     }
   },
-  "version": "0.12.3"
+  "version": "0.12.4"
 }

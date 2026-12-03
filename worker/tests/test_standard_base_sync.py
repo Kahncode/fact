@@ -15,8 +15,10 @@ from fact.core.activity_contract import (
     NotifyInput,
     SyncBaseInput,
 )
-from fact.core.enums import NotificationType, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunEndCause, RunOutcome, StepOutcome
+from fact.core.run_end import RunEnd
 from fact.core.types import RunResult
+from fact.sdk.base_sync import MAX_RESOLVE_ATTEMPTS
 from standard_harness import (
     MAX_BASE_SYNCS,
     MAX_FIX_ATTEMPTS,
@@ -28,6 +30,7 @@ from standard_harness import (
 )
 from standard_inputs import REPO
 from standard_pr_fakes import SyncScript
+from standard_results import finished_end
 
 RESOLVE = ("resolve_conflicts", 1, "resolve_conflicts")
 CHECKS = 2  # lint and test, one round
@@ -97,6 +100,9 @@ async def test_unresolved_conflicts_end_the_run_needing_a_person() -> None:
     assert _resolves(fakes) == [RESOLVE]  # a session that does not pass is not tried again
     assert "unresolved" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+    assert finished_end(fakes) == RunEnd(
+        stage="resolve_conflicts", attempt=1, limit=MAX_RESOLVE_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> None:
@@ -109,6 +115,10 @@ async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> No
     assert [g.stage for g in fakes.gates("record_gate_opened")] == ["needs_human"]
     assert "checks still failing" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+    last_check = checks(fakes)[-1].attempt
+    assert finished_end(fakes) == RunEnd(
+        stage="checks", attempt=last_check, limit=MAX_FIX_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_a_pr_conflicting_again_after_the_merges_ends_the_run_needing_a_person() -> None:
@@ -120,6 +130,9 @@ async def test_a_pr_conflicting_again_after_the_merges_ends_the_run_needing_a_pe
     assert len(fakes.of(WAIT_FOR_CI)) == MAX_BASE_SYNCS + 1
     assert "conflicting with the base branch" in result.summary
     assert fakes.of(MERGE_CHANGE_SET) == []
+    assert finished_end(fakes) == RunEnd(
+        stage="sync_base", attempt=MAX_BASE_SYNCS, limit=MAX_BASE_SYNCS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_an_out_of_date_merge_merges_the_base_and_tries_again() -> None:
@@ -213,5 +226,8 @@ async def test_a_resumed_branch_whose_conflicts_stay_unresolved_needs_a_person()
     result, _ = await run_standard(fakes, "run-sync-prepare-conflict")
 
     assert _needs_a_person(fakes, result)
+    end = finished_end(fakes)
+    assert end is not None
+    assert (end.stage, end.cause) == ("resolve_conflicts", RunEndCause.OUT_OF_ATTEMPTS)
     assert len(_resolves(fakes)) == 1
     assert len(_setups(fakes)) == 1  # set up once, before the merge
