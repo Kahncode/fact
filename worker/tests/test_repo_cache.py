@@ -1,6 +1,7 @@
 """A light workspace on LocalRunner: clones of the repository cache sharing its objects, fetched again on each prepare."""
 
 import asyncio
+import stat
 import subprocess
 from collections.abc import Sequence
 from pathlib import Path, PurePath
@@ -10,7 +11,7 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.base import RunnerError
-from fact.worker.runners.repo_cache import CachedCheckout, check_out
+from fact.worker.runners.repo_cache import REFSPEC, CachedCheckout, HostCache, check_out, clone, refresh
 
 FULL_NAME = "acme/widget"
 BRANCH = "fact/plan-1"
@@ -96,3 +97,136 @@ async def test_runs_sharing_a_cache_and_a_path_in_their_own_containers_keep_thei
     _commit(hidden, "a.md", "fact/plan-a")  # A's checkpoint lands on A's branch
     assert _git("ls-tree", "--name-only", "fact/plan-a", cwd=remote).splitlines() == ["README.md", "a.md"]
     assert not (cache / "worktrees").exists()  # nothing registered in the shared cache to prune
+
+
+def _plant_hook(folder: Path, marker: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("reference-transaction", "post-checkout", "pre-auto-gc"):
+        hook = folder / name
+        hook.write_text(f"#!/bin/sh\necho ran >> '{marker.as_posix()}'\n", encoding="utf-8")
+        hook.chmod(0o755)
+
+
+async def test_a_hook_or_config_planted_in_the_cache_takes_no_effect_in_the_refresh_or_the_next_run(
+    remote: Path, tmp_path: Path
+) -> None:
+    cache, marker = tmp_path / "cache" / "acme.widget.git", tmp_path / "hook-ran"
+    cache.parent.mkdir()
+    (tmp_path / "workspace").mkdir()
+    await check_out(_host_git, _checkout(remote, cache, tmp_path / "workspace" / "a", BRANCH), ("f", "f@example.com"))
+    evil, evil_seed = tmp_path / "evil.git", tmp_path / "evil-seed"
+    _git("init", "--bare", "-b", "main", str(evil), cwd=tmp_path)
+    _git("clone", str(evil), str(evil_seed), cwd=tmp_path)
+    _commit(evil_seed, "attacker.md", "main")
+    # what a steered session could have written while the cache was writable
+    _plant_hook(cache / "hooks", marker)
+    _plant_hook(tmp_path / "evil-hooks", marker)
+    _git("config", "core.hooksPath", str(tmp_path / "evil-hooks"), cwd=cache)
+    _git("config", "remote.origin.url", evil.as_uri(), cwd=cache)
+    _git("config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/elsewhere/*", cwd=cache)
+    (cache / "objects" / "info" / "alternates").write_text(f"{evil / 'objects'}\n", encoding="utf-8")
+
+    clone = tmp_path / "workspace" / "b"
+    await check_out(_host_git, _checkout(remote, cache, clone, BRANCH), ("f", "f@example.com"))
+
+    assert not marker.exists()
+    assert _git("config", "--file", str(cache / "config"), "--get-all", "remote.origin.url", cwd=tmp_path) == (
+        remote.as_uri()
+    )
+    assert _git("config", "--file", str(cache / "config"), "--get-all", "remote.origin.fetch", cwd=tmp_path) == (
+        REFSPEC
+    )
+    assert "hookspath" not in (cache / "config").read_text(encoding="utf-8").lower()
+    assert list((cache / "hooks").iterdir()) == []
+    assert not (cache / "objects" / "info" / "alternates").exists()
+    assert _git("log", "-1", "--format=%s", "origin/main", cwd=clone) == "README.md"  # GitHub's history, not theirs
+    _commit(clone, "spec.md", BRANCH)  # the run's own commits and pushes run none of them either
+    assert not marker.exists()
+
+
+class _Recorded:
+    """The host's cache (`HostCache`), recording each reset and git command in order."""
+
+    def __init__(self, calls: list[tuple[str, ...]]) -> None:
+        self.calls = calls
+        self.host = HostCache(_host_git)
+
+    async def git(self, args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+        self.calls.append(tuple(args))
+        return await self.host.git(args, cwd, network=network)
+
+    async def reset(self, cache: PurePath) -> None:
+        self.calls.append(("reset",))
+        await self.host.reset(cache)
+
+
+async def test_each_fetch_follows_a_reset_and_the_registered_url_and_refspec(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    calls: list[tuple[str, ...]] = []
+    checkout = _checkout(remote, cache, tmp_path / "unused", BRANCH)
+    refreshes = 2  # the first fill, then a refresh
+    for _ in range(refreshes):
+        await refresh(_Recorded(calls), checkout)
+
+    fetches = [i for i, call in enumerate(calls) if "fetch" in call]
+    assert len(fetches) == refreshes
+    for start, fetch in zip([0, *fetches], fetches, strict=False):
+        before = calls[start:fetch]
+        assert ("reset",) in before
+        assert any(call[-2:] == ("remote.origin.url", remote.as_uri()) for call in before)
+        assert any(call[-2:] == ("remote.origin.fetch", REFSPEC) for call in before)
+        assert calls[fetch][:2] == ("-c", f"core.hooksPath={cache / 'hooks'}")
+
+
+def _writable(folder: Path, *, writable: bool) -> None:
+    for path in [folder, *folder.rglob("*")]:
+        mode = path.stat().st_mode
+        path.chmod(mode | stat.S_IWUSR if writable else mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+
+
+async def test_a_clone_of_a_read_only_cache_commits_and_pushes_its_work_branch(remote: Path, tmp_path: Path) -> None:
+    cache, clone_path = tmp_path / "cache" / "acme.widget.git", tmp_path / "workspace" / "widget"
+    cache.parent.mkdir()
+    clone_path.parent.mkdir()
+    checkout = _checkout(remote, cache, clone_path, BRANCH)
+    blobless = await refresh(HostCache(_host_git), checkout)
+    _writable(cache, writable=False)  # as the sandbox's read-only mount
+    try:
+        await clone(_host_git, checkout, ("fact", "fact@example.com"), blobless=blobless)
+        _commit(clone_path, "spec.md", BRANCH)
+    finally:
+        _writable(cache, writable=True)
+
+    assert _git("ls-tree", "--name-only", BRANCH, cwd=remote).splitlines() == ["README.md", "spec.md"]
+
+
+def _full(checkout: CachedCheckout, path: Path) -> CachedCheckout:
+    return CachedCheckout(checkout.repo, checkout.cache, path, checkout.url, blobless=False)  # planning's
+
+
+async def test_refreshes_of_a_blobless_cache_at_once_keep_it_blobless(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    (tmp_path / "workspace").mkdir()
+    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
+    assert await refresh(HostCache(_host_git), onboarding)  # the first fill, blobless
+
+    paths = [tmp_path / "workspace" / name for name in ("a", "b", "c")]
+    identity = ("fact", "fact@example.com")
+    await asyncio.gather(*(check_out(_host_git, _full(onboarding, path), identity) for path in paths))
+
+    assert _git("config", "--file", str(cache / "config"), "remote.origin.partialclonefilter", cwd=tmp_path) == (
+        "blob:none"
+    )
+
+
+async def test_a_refresh_cut_short_after_its_reset_leaves_the_cache_blobless(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
+    await refresh(HostCache(_host_git), onboarding)
+    (cache / "config").unlink()  # a refresh stopped between its reset and its config
+
+    assert await refresh(HostCache(_host_git), _full(onboarding, tmp_path / "unused"))
+    assert _git("config", "--file", str(cache / "config"), "remote.origin.promisor", cwd=tmp_path) == "true"

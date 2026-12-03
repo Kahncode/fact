@@ -129,6 +129,10 @@ def test_run_args_order_and_no_host_mount() -> None:
     assert "--volume" not in args
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
     assert mounts == ["type=volume,source=fact-ws-r1,target=/workspace"]
+    light = run_args("r1", "img:tag", pool, [], "fact-repos-docker-abc")
+    assert [light[i + 1] for i, a in enumerate(light) if a == "--mount"][1:] == [
+        "type=volume,source=fact-repos-docker-abc,target=/repos,readonly"  # only fact's cache container writes it
+    ]
 
 
 async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app: FakeApp) -> None:

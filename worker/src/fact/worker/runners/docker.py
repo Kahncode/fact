@@ -3,7 +3,8 @@ Docker runner: one hardened container per run, the workspace on a Docker volume,
 
 No command of a run touches the host's disk: the worker drives the container through the `docker` CLI
 (`docker_cli.py`), and `WorkspaceHandle` paths are container paths (`/workspace/<repo name>`). A light workspace's
-repositories are local clones of the repository cache volume mounted at `/repos` instead (`repo_cache`).
+repositories are local clones of the repository cache volume mounted read-only at `/repos` instead (`repo_cache`),
+which fact alone fills and fetches, in a container of its own before the run's starts (`docker_cache`).
 
 GitHub access inside is a `contents: read` installation token for the run's repositories, asked of the API for the run
 (`fact.worker.run_github`; reused while fresh) for each command, prepare's network git commands included, and handed
@@ -19,15 +20,15 @@ from pathlib import Path, PurePath, PurePosixPath
 from fact.core.activity_contract import runner_queue
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
-from fact.core.sandboxes import LABEL_REPOS, repos_volume
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cli
+from fact.worker.runners import docker_cache, docker_cli
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
-from fact.worker.runners.docker_cli import REPOS, WORKSPACE, container_name
+from fact.worker.runners.docker_cache import CREDENTIAL_HELPER, TOKEN_ENV
+from fact.worker.runners.docker_cli import WORKSPACE, container_name
 from fact.worker.runners.local import commit_identity, github_url
-from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
+from fact.worker.runners.repo_cache import clone
 from fact.worker.runners.workspace_files import (
     SHALLOW_CLONE,
     WORKSPACE_MD,
@@ -42,9 +43,7 @@ log = get_logger(__name__)
 
 PROFILE = "docker"
 GIT_TIMEOUT = 600.0
-TOKEN_ENV = "GITHUB_TOKEN"  # noqa: S105 - the variable's name, not a token
 _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
-_CREDENTIAL_HELPER = f'!f() {{ test "$1" = get && echo username=x-access-token && echo "password=${TOKEN_ENV}"; }}; f'
 _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 
@@ -134,13 +133,25 @@ class DockerRunner:
             volume = docker_cli.volume_name(spec.run_id)
             await docker_cli.docker_ok(["volume", "create", "--label", f"{docker_cli.LABEL_RUN}={spec.run_id}", volume])
             full_names = [repo.full_name for repo in spec.repos]
-            cache = await self._repos_volume(full_names) if spec.light else None
+            cache: str | None = None
+            blobless: dict[str, bool] = {}
+            if spec.light:  # before any sandbox sees it
+
+                async def token_env() -> dict[str, str]:
+                    return await self._token_env(spec.run_id, full_names)
+
+                locks = self._settings.workspaces_dir
+                cache, blobless = await docker_cache.refresh(
+                    spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
+                )
             run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache)
             await docker_cli.docker_ok(run)
-            helper = ["config", "--global", "credential.https://github.com.helper", _CREDENTIAL_HELPER]
+            helper = ["config", "--global", "credential.https://github.com.helper", CREDENTIAL_HELPER]
             await self._git(spec.run_id, helper, WORKSPACE, {})
-            clone = self._worktree if spec.light else self._clone
-            branches = {repo.full_name: await clone(spec, repo, full_names) for repo in spec.repos}
+            if spec.light:
+                branches = {repo.full_name: await self._worktree(spec, repo, blobless) for repo in spec.repos}
+            else:
+                branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(spec.run_id, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))
         except BaseException:
             await docker_cli.remove(spec.run_id)
@@ -179,23 +190,17 @@ class DockerRunner:
         log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
-    async def _repos_volume(self, full_names: Sequence[str]) -> str:
-        """Create (or find) the repository cache volume of exactly these repositories (`repos_volume`)."""
-        volume = repos_volume(self._pool.name, full_names)
-        await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
-        return volume
-
-    async def _worktree(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
-        """Check the task branch out in a clone of the cache at `/repos` sharing its objects, after a fetch (`repo_cache`)."""
-        run_id = spec.run_id
+    async def _worktree(self, spec: WorkspaceSpec, repo: RepoCheckout, blobless: Mapping[str, bool]) -> str:
+        """Check the task branch out in a clone of the read-only cache at `/repos` sharing its objects (`repo_cache`)."""
+        run_id, full_names = spec.run_id, [r.full_name for r in spec.repos]
 
         async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
             env = await self._token_env(run_id, full_names) if network else {}
             return await self._git(run_id, args, PurePosixPath(cwd), env)
 
-        cache, url = REPOS / cache_name(repo.full_name), self.remote_url(repo.full_name)
-        checkout = CachedCheckout(repo, cache, _clone(repo.full_name), url, blobless=spec.shallow)
-        resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
+        identity = await commit_identity(self._github, self._settings)
+        checkout = docker_cache.cached_checkout(spec, repo, self.remote_url(repo.full_name))
+        resumed = await clone(git, checkout, identity, blobless=blobless[repo.full_name])
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
         return repo.branch
 
