@@ -55,7 +55,7 @@ class FactWorkflow:
     # each repository cloned shallow and blobless (`--depth 1 --filter=blob:none`): onboarding reads only the tip
     shallow_clone: ClassVar[bool] = False
     # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
-    # default branch, under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
+    # default branch, through a PR under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
@@ -114,7 +114,8 @@ class FactWorkflow:
         """
         Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
 
-        Lands the session's spec work on the default branch (under the planning paths), then writes the tasks, the
+        Lands the session's spec work through a PR (its files under the planning paths, as GitHub lists them,
+        squash-merged once its checks pass), then writes the tasks, the
         session's own tracker task edited or superseded as the proposal says; what it wrote is the run's `tasks`
         output. A failure raises `fact.sdk.planning.CommitError`, which the interactive step says and survives:
         committing again retries, landing nothing and creating nothing twice.

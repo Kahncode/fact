@@ -45,9 +45,10 @@ from fact.core.activity_contract import (
     WaitForCIInput,
     WaitForReviewInput,
 )
-from fact.core.classification import ClassifySignal
+from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
+from fact.worker.activities.classify import matches
 from standard_inputs import PR, REPO
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
@@ -78,6 +79,8 @@ class FakePRSteps:
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
     merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
+    # the PR's files on GitHub: `classify_signals` also raises `always_review` for those the input's globs match
+    changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
     # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
     changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
@@ -228,7 +231,8 @@ class FakePRSteps:
     @activity.defn(name=CLASSIFY_SIGNALS)
     async def classify_signals(self, spec: ClassifySignalsInput) -> list[ClassifySignal]:
         self._call(CLASSIFY_SIGNALS, spec)
-        return self.signals
+        flagged = [ChangedPath(repo=REPO, path=p) for p in self.changed_paths if matches(p, spec.always_review_paths)]
+        return [*self.signals, *([ClassifySignal(name="always_review", paths=flagged)] if flagged else [])]
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

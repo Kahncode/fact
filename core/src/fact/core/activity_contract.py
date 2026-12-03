@@ -30,8 +30,12 @@ from fact.core.activity_inputs import (
     LandPlanResult,
     ManifestEntry,
     MergeChangeSetInput,
+    MergePlanPRInput,
+    MergePlanPRResult,
     MergeResult,
     NotifyInput,
+    OpenPlanPRInput,
+    OpenPlanPRResult,
     PostCostCommentInput,
     PushBranchInput,
     RecordOutputInput,
@@ -109,10 +113,12 @@ __all__ = [
     "LAND_PLAN",
     "LONG_WAIT_RETRY",
     "MERGE_CHANGE_SET",
+    "MERGE_PLAN_PR",
     "NOTHING_YET",
     "NOTIFY",
     "NO_RETRY",
     "OPEN_CHANGE_SET",
+    "OPEN_PLAN_PR",
     "POLL_RETRY",
     "POST_COMMENT",
     "POST_COST_COMMENT",
@@ -180,9 +186,13 @@ __all__ = [
     "ManifestEntry",
     "MergeChangeSetInput",
     "MergeMethod",
+    "MergePlanPRInput",
+    "MergePlanPRResult",
     "MergeResult",
     "NotifyInput",
     "OpenChangeSetInput",
+    "OpenPlanPRInput",
+    "OpenPlanPRResult",
     "PRDescription",
     "PostCommentInput",
     "PostCostCommentInput",
@@ -242,7 +252,10 @@ CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not
 # whether the run has a change at all: without one, the steps that check, review or ship it do nothing
 WORKSPACE_CHANGED = "workspace_changed"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
-LAND_PLAN = "land_plan"  # a planning session's commit: its work branches landed as one commit on the default branch
+LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
+# then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged
+OPEN_PLAN_PR = "open_plan_pr"
+MERGE_PLAN_PR = "merge_plan_pr"
 # the tree of each clone's files as they are, uncommitted and untracked ones included: where a read-only step started
 WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
@@ -369,7 +382,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     LAND_PLAN: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `checkpoint`
     WORKTREE_STATES: ActivitySpec("workspace", CONTROL_DURATION),  # hashes each clone's files, in a scratch index
     WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
-    CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
+    OPEN_PLAN_PR: _CONTROL,  # reuses the work branch's open PR
+    MERGE_PLAN_PR: _CONTROL,  # an already merged PR is merged
+    CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,
     POST_COST_COMMENT: _CONTROL,
