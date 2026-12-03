@@ -64,11 +64,25 @@ class Standard(Workflow):
         rework=implement,
         merge_method="squash",
         auto_merge=True,
-        # Before 1.0 fact makes broad breaking changes all the time (AGENTS.md: no backwards compatibility), so no path
-        # forces a review: schema, API, SDK, workflow and CI changes go through the classify session like any other
-        # code, and `.fact/prompts/classify.md` tells it they (and the CLI bootstrapping: `fact dev`, `use`,
-        # `--follow`, `shutdown`) are not high risk or one-way doors. Restore the globs and that rule at 1.0.
-        classify=ClassifyRules(review_spec_ambiguous=False),
+        # The paths that hand out secrets or run on the host always ask for a review
+        # (`docs/spec/14-dogfooding-and-safety.md`, Until 1.0, fact's own work merges itself): under `merge_all` such a
+        # change set still merges, and these paths are among the reasons of its after-merge comment; at 1.0 `merge_all`
+        # becomes `merge` and they wait for a person first. Schema and API changes go through the classify session like
+        # any other code before 1.0 (no backwards compatibility).
+        classify=ClassifyRules(
+            always_review_paths=[
+                ".github/**",
+                ".railway/**",
+                "docker/**",
+                "deploy/**",
+                ".fact/workflows/**",
+                "factory/.fact/workflows/**",
+                "worker/**",
+                "sdk/**",
+                "core/**",
+            ],
+            review_spec_ambiguous=False,
+        ),
     )
 
     async def steps(self) -> RunResult | None:

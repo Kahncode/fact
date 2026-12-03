@@ -32,6 +32,10 @@ FULL_REPO = {
     "delete_branch_on_merge": True,
 }
 GRANTED = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
+RECOMMENDED = [  # a PR and the required CI check: nothing fact[bot] cannot satisfy
+    {"type": "pull_request", "parameters": {"required_approving_review_count": 0}},
+    {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci-ok"}]}},
+]
 CI = "jobs:\n  check:\n    steps:\n      - uses: Kahncode/fact/.github/actions/check@main\n"
 
 
@@ -49,7 +53,7 @@ def _reads(**changes: Any) -> RepositoryReads:  # noqa: ANN401 - any read
         "repo": Read(value=FULL_REPO),
         "labels": Read(value=labels),
         "workflows": Read(value=[CI]),
-        "rules": Read(value=[]),
+        "rules": Read(value=RECOMMENDED),
         "branch": Read(value={"protected": False}),
     }
     return RepositoryReads(**(base | changes))
@@ -66,9 +70,11 @@ def test_a_repository_set_up_as_fact_wants_passes_every_check() -> None:
     assert all(c.link.startswith(f"https://github.com/{HOME}/") for c in setup.checks)
 
 
-def test_no_ruleset_and_no_protection_passes_even_with_auto_merge() -> None:
+def test_a_default_branch_without_a_ruleset_is_advised_the_recommended_one() -> None:
     check = branch_rules(_reads(rules=Read(value=[]), branch=Read(value={"protected": False})), MergePolicy())
-    assert check.status is SetupStatus.PASSED
+    assert check.status is SetupStatus.ADVICE
+    assert "requiring a pull request and the required CI check" in check.message
+    assert "admins exempt" in check.message
 
 
 @pytest.mark.parametrize(

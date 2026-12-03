@@ -2,7 +2,8 @@
 An issue as the task mirror stores it, parsed from GitHub's REST issue JSON or a GraphQL `Issue`/`PullRequest` node.
 
 `Issue.parent`, `sub_issues` and `blockers` are None when the read did not carry relations (a REST listing): the
-row keeps those it had, and the hydrate phase reads them. A PR (a `Depends on` may name one) is only ever a minimal
+row keeps those it had, and the hydrate phase reads them. A GraphQL read also carries the issue's history (author,
+label events, edits), from which `fact.api.mirror.trust.judge` decides its `trust`. A PR (a `Depends on` may name one) is only ever a minimal
 row: closed as completed once merged, closed as not planned when closed without merging.
 """
 
@@ -12,6 +13,7 @@ from typing import Any
 
 from fact.core.tasks.base import GITHUB_PREFIX
 from fact.core.tasks.github_fields import depends_on_lines, label_names
+from fact.core.tasks.issue_trust import Distrust, IssueHistory
 
 FACT_LABEL_PREFIX = "fact:"
 _REASONS = {"COMPLETED": "completed", "NOT_PLANNED": "not_planned", "DUPLICATE": "duplicate"}
@@ -25,6 +27,18 @@ class Ref:
     node_id: str | None
     state: str
     close_reason: str | None
+
+
+@dataclass(frozen=True)
+class Trust:
+    """Whether an issue's text may reach an agent: decided (trusted, or untrusted for `distrust`), or not."""
+
+    decided: bool
+    distrust: Distrust | None = None
+
+
+UNDECIDED = Trust(decided=False)
+TRUSTED, UNTRUSTED = "trusted", "untrusted"  # a row's `trust`
 
 
 @dataclass(frozen=True)
@@ -45,6 +59,8 @@ class Issue:
     blockers: list[Ref] | None = None
     relations: bool = False  # whether `parent`, `sub_issues` and `blockers` were read
     body: str = ""  # its body, with `\n` line endings; a PR's is not read
+    history: IssueHistory | None = None  # read by GraphQL, for its trust
+    trust: Trust | None = None  # None: not judged (a REST read, or not `fact:ready`): the row's is not decided
 
     @property
     def ref(self) -> Ref:
@@ -137,4 +153,5 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         blockers=[] if is_pr else _refs(node.get("blockedBy")),
         relations=True,
         body=body,
+        history=IssueHistory.parse(node) if not is_pr and "author" in node else None,
     )

@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import Comment, CommentType, ReviewEvent
-from fact.core.github import GitHubNotFoundError
+from fact.core.github.permissions import is_maintainer
 from fact.core.types import PRRef
 
 PAGE_SIZE = 100
@@ -33,7 +33,6 @@ APPROVED = "APPROVED"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
 COMMENTED = "COMMENTED"
 BOT = "Bot"
-MAINTAINER_PERMISSIONS = frozenset({"admin", "write"})  # GitHub reports `maintain` as `write` here
 
 
 async def paged(client: httpx.AsyncClient, path: str, params: dict[str, str] | None = None) -> list[dict[str, Any]]:
@@ -85,11 +84,7 @@ class Maintainers:
         return frozenset([login for login in dict.fromkeys(logins) if await self.check(client, login)])
 
     async def _lookup(self, client: httpx.AsyncClient, login: str) -> bool:
-        try:
-            body = (await client.get(f"/repos/{self._repo}/collaborators/{login}/permission")).json()
-        except GitHubNotFoundError:
-            return False
-        return body.get("permission") in MAINTAINER_PERMISSIONS
+        return await is_maintainer(client, self._repo, login)
 
 
 def _after(review: dict[str, Any], since: datetime | None) -> bool:

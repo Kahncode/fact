@@ -25,7 +25,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
-from fact.api.mirror.compute import Rows, has_label, is_ready, load, not_ready_ancestor
+from fact.api.mirror.compute import Rows, has_label, is_marked_ready, is_ready, load, not_ready_ancestor
+from fact.api.mirror.trust import distrust_of
 from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
 from fact.core.holds import NEEDS_HUMAN
@@ -33,6 +34,7 @@ from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, PlannedTask, hold_detail
 from fact.core.tasks import is_issue, parse_key
 from fact.core.tasks.github_fields import IDEA_LABEL, complexity, task_type
+from fact.core.tasks.issue_trust import describe
 from fact.core.tasks.views import open_state
 from fact.core.types import PRIORITIES
 from pydantic import BaseModel
@@ -43,6 +45,13 @@ from starlette.datastructures import State
 _WAITING_TURN = {None, Hold.CAP, Hold.RUNNERS}
 _PARENT_WITHOUT_WORK = "a parent task without a work type does not run itself: its sub-issues do"
 _NOT_OFFERED = "the scheduler does not offer it now: a run of it has not finished"
+_UNDECIDED = "the scheduler does not offer it until fact has checked who wrote, edited and marked it ready"
+
+
+def untrusted_detail(row: MirroredTask) -> str:
+    """Say why an issue marked ready whose text is not trusted is not offered."""
+    distrust = distrust_of(row)
+    return f"the scheduler does not offer it: {describe(distrust)}" if distrust else _UNDECIDED
 
 
 class TaskQueue(StrEnum):
@@ -106,8 +115,10 @@ def _place(row: MirroredTask, *, running: bool, planned: Planned) -> QueuePlace:
         if entry.hold in _WAITING_TURN:
             return QueuePlace(queue=TaskQueue.next, position=position, **holds)
         return QueuePlace(queue=TaskQueue.held, **holds)
-    if not is_ready(row):
+    if not is_marked_ready(row):
         return QueuePlace(queue=TaskQueue.not_ready)
+    if not is_ready(row):  # an issue whose text is not trusted
+        return QueuePlace(queue=TaskQueue.held, hold_detail=untrusted_detail(row))
     parent = is_issue(row.key) and bool(row.sub_issues) and row.work_type is None
     return QueuePlace(queue=TaskQueue.held, hold_detail=_PARENT_WITHOUT_WORK if parent else _NOT_OFFERED)
 
@@ -121,7 +132,7 @@ def view_of(row: MirroredTask, rows: Rows, *, running: bool, planned: Planned) -
         closed=row.state == "closed",
         needs_human=has_label(row, NEEDS_HUMAN),
         running=running,
-        ready=is_ready(row),
+        ready=is_marked_ready(row),
         blocked_by=blocked_by,
         idea=has_label(row, IDEA_LABEL),
     )
