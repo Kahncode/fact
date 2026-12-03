@@ -13,6 +13,12 @@ ctas:
   - { label: See it for yourself →, link: see_it, primary: true }
   - { label: Read the code, link: github }
 run_chip: merged
+illustration:
+  {
+    name: selfbuild,
+    alt: "A robot arm at a workbench, drawing a sketch of itself, drawn in pencil",
+    description: "a robot arm drawing itself",
+  }
 note: a real run. red step included.
 ---
 

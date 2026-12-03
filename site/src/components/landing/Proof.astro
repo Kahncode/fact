@@ -1,11 +1,13 @@
 ---
 // "fact builds itself": the copy, the figures that src/data/facts.json holds (none when it has none), the two calls
-// to action; on the right a real run card, red step included, and its margin note.
+// to action; on the right a real run card, red step included, its margin note, and the self-building arm illustration
+// under it.
 import { z } from "astro/zod";
-import { Cta, facts, landing, links, resolve, samples } from "../../lib/copy";
+import { Cta, IllustrationSlot, facts, landing, links, resolve, samples } from "../../lib/copy";
 import Button from "../Button.astro";
 import Chip from "../Chip.astro";
 import HandNote from "../HandNote.astro";
+import Illustration from "../Illustration.astro";
 import NoteCard from "../NoteCard.astro";
 import Section from "../Section.astro";
 import SectionHeading from "../SectionHeading.astro";
@@ -21,6 +23,7 @@ const Proof = z.object({
   ctas: z.array(Cta),
   run_chip: z.string(),
   note: z.string(),
+  illustration: IllustrationSlot,
 });
 const Run = z.object({
   task: z.string(),
@@ -107,6 +110,14 @@ const shown = data.figures.flatMap((figure) => {
       <HandNote tilt={3} place="right:6px;top:-34px">
         {data.note}
       </HandNote>
+      <div class="flex justify-center">
+        <Illustration
+          {...data.illustration}
+          width={480}
+          height={400}
+          class="illustration-big pointer-events-none"
+        />
+      </div>
     </div>
   </div>
 </Section>
