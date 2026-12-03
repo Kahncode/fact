@@ -7,8 +7,8 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
   releases it by removing the label (Run now stays off while the reference is listed in `blocked_by`).
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
-  maintainer releases it; once per `<how>:<login>` (`trust_held_for`), and never while a run of it is going
-  (`fact:running`).
+  maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
+  while a run of it is going (`fact:running`).
 
 Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
 while it waits on GitHub.

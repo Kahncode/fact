@@ -125,6 +125,8 @@ def _trust(row: MirroredTask, issue: Issue) -> None:
     decided = trust is not None and trust.decided
     row.trust = None if not decided else (UNTRUSTED if distrust else TRUSTED)
     row.untrusted_by, row.untrusted_how = (distrust.login, distrust.how) if distrust else (None, None)
+    if row.trust == TRUSTED:
+        row.trust_held_for = None  # released: a later untrusted change is held again, even by the same person
 
 
 def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -> None:

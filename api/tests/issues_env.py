@@ -1,9 +1,8 @@
 """
 Shared by the `gh:` API tests: project `issues` whose task source is GitHub Issues on `acme/app`, and a fake GitHub.
 
-Each issue's history (`fact.core.tasks.issue_trust`) is read through GraphQL: by default written and labeled
-`fact:ready` by `MAINTAINER`, unless `authors`, `labelers` or `edits` say otherwise; the permission lookup answers
-`write` for `maintainers`, `read` for anyone else, or fails with `permission_status`.
+Each issue's history (`fact.core.tasks.issue_trust`) is read through GraphQL: written and labeled `fact:ready` by
+`MAINTAINER`, whose permission lookup answers `write`; anyone else's answers `read`.
 """
 
 import copy
@@ -79,11 +78,6 @@ class FakeIssues:
     writes: list[tuple[str, str]] = field(default_factory=list)  # shared with whatever else wants the order
     parents: dict[int, int] = field(default_factory=lambda: dict(PARENTS))
     blocked_by: dict[int, list[int]] = field(default_factory=dict)  # issue -> the issues blocking it
-    authors: dict[int, str] = field(default_factory=dict)  # issue -> its author, else `MAINTAINER`
-    labelers: dict[int, str] = field(default_factory=dict)  # issue -> who applied `fact:ready`, else `MAINTAINER`
-    edits: dict[int, list[tuple[str, int]]] = field(default_factory=dict)  # issue -> (editor, minute) of each edit
-    maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
-    permission_status: int = 200
 
     def __post_init__(self) -> None:  # noqa: D105
         for issue in self.issues.values():
@@ -97,13 +91,12 @@ class FakeIssues:
         n = json.loads(request.content)["variables"]["number"]
         if n not in self.issues:
             return httpx.Response(200, json={"data": {"repository": {"issue": None}}})
-        node = history(self.authors.get(n, MAINTAINER), self.labelers.get(n, MAINTAINER), self.edits.get(n, []))
+        node = history(MAINTAINER, MAINTAINER, [])
         return httpx.Response(200, json={"data": {"repository": {"issue": node}}})
 
-    def _permission(self, login: str) -> httpx.Response:
-        if self.permission_status != 200:  # noqa: PLR2004 - HTTP OK
-            return httpx.Response(self.permission_status, json={"message": "unavailable"})
-        return httpx.Response(200, json={"permission": "write" if login in self.maintainers else "read"})
+    @staticmethod
+    def _permission(login: str) -> httpx.Response:
+        return httpx.Response(200, json={"permission": "write" if login == MAINTAINER else "read"})
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         parts = request.url.path.strip("/").split("/")

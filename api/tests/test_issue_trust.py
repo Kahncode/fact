@@ -142,6 +142,24 @@ async def test_a_maintainer_applying_ready_again_after_reviewing_makes_it_ready(
     assert await _trust(app) == ("trusted", None, None)
 
 
+async def test_an_untrusted_change_after_a_release_is_held_again(
+    app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
+) -> None:
+    issue = github.add(1, READY, BUG, edits=[(STRANGER, 5)])
+    await _pass(app, github)
+    issue.labeled_by, issue.labeled_at = MAINTAINER, 10
+    issue.labels.remove(NEEDS_HUMAN)
+    github._touch(1)  # noqa: SLF001 - GitHub bumps `updated_at` on a label change
+    assert await _pass(app, github) == temporal.started == ["run-gh-acme-app-1-1"]
+
+    issue.edits = [*issue.edits, (STRANGER, 15)]  # the same stranger edits it again
+    github._touch(1)  # noqa: SLF001 - GitHub bumps `updated_at` on an edit
+    await _pass(app, github)
+
+    assert NEEDS_HUMAN in github.issues[1].labels
+    assert len(github.comments) == 2  # noqa: PLR2004 - one hold per untrusted change
+
+
 async def test_a_failed_permission_lookup_neither_starts_nor_holds_the_task(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
