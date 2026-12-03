@@ -260,7 +260,7 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
     """Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`)."""
     viewer = request.state.viewer.user_id
-    started = await start_task(request.app.state, body, session, user=viewer, author=author_of(request))
+    started = await start_task(request.app.state, body, session, user=viewer, author=await author_of(request, session))
     project = await session.scalar(select(Project).where(Project.name == started.project))
     await audit.record(session, request, "run.start", started.run_id, project=project)
     await session.commit()
