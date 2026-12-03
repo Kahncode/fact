@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { StepOutput } from "@/components/output/step-output";
 import { GateStep } from "@/components/run/gate-answer";
 import { StepTasks } from "@/components/run/step-tasks";
@@ -24,8 +25,6 @@ type Step = Schemas["StepOut"];
 // transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model,
 // cost and outputs) folded above them under a one-line summary; a gate also asks its question, and a step that filed
 // tasks lists them.
-
-const count = new Intl.NumberFormat("en-US");
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -80,13 +79,22 @@ function Cost({ step }: { step: Step }) {
       <Row term="Cost">
         <span className="font-mono font-semibold">{cost(step)}</span>
       </Row>
-      <Row term="Tokens in · out">{`${count.format(step.tokens_in)} · ${count.format(step.tokens_out)}`}</Row>
-      <Row term="Cache read · write">
-        {`${count.format(step.cache_read_tokens)} · ${count.format(step.cache_write_tokens)}`}
+      <Row term="Tokens in · out">
+        <CompactNumber value={step.tokens_in} /> · <CompactNumber value={step.tokens_out} />
       </Row>
-      {step.turns !== null && <Row term="Turns">{count.format(step.turns)}</Row>}
+      <Row term="Cache read · write">
+        <CompactNumber value={step.cache_read_tokens} /> ·{" "}
+        <CompactNumber value={step.cache_write_tokens} />
+      </Row>
+      {step.turns !== null && (
+        <Row term="Turns">
+          <CompactNumber value={step.turns} />
+        </Row>
+      )}
       {step.peak_context_tokens !== null && (
-        <Row term="Peak context">{count.format(step.peak_context_tokens)}</Row>
+        <Row term="Peak context">
+          <CompactNumber value={step.peak_context_tokens} />
+        </Row>
       )}
     </dl>
   );

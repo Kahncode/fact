@@ -1,10 +1,9 @@
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { formatCompact, formatCompactUsd, formatCount, formatUsd } from "@/lib/format";
 
-// An aggregate figure in its compact form (docs/spec/11-ui-and-notifications.md, Compact numbers): `1.2K`, `$3.4M`,
+// A count or cost in its compact form (docs/spec/11-ui-and-notifications.md, Compact numbers): `1.2K`, `$3.4M`,
 // with the exact value in a tooltip that opens on hover and on keyboard focus. Below 1,000 (a cost below $1,000) the
-// figure is already exact: no tooltip and no tab stop. Per-run views (the step panel, usage tables, the transcript)
-// stay exact and never use it.
+// figure is already exact: no tooltip and no tab stop. Every view showing token counts uses it, per-run ones included.
 
 export function CompactNumber({
   value,

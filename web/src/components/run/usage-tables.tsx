@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { DataTable } from "@/components/data-table";
 import { Section } from "@/components/ui/heading";
 import { Segmented } from "@/components/ui/segmented";
@@ -26,11 +27,9 @@ type Step = Schemas["StepOut"];
 // row, or (a toggle, shown when the run used more than one) the same totals per harness and model. A cost the harness did not report is unknown, never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
-const count = new Intl.NumberFormat("en-US");
-
-/** A count, or `—` for none, as the comment shows them. */
-function amount(value: number | null): string {
-  return value ? count.format(value) : NONE;
+/** A count in its compact form (the exact value on hover), or `—` for none, as the comment shows them. */
+function amount(value: number | null): ReactNode {
+  return value ? <CompactNumber value={value} /> : NONE;
 }
 
 interface StepRow {
