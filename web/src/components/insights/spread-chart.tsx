@@ -241,7 +241,7 @@ export function SpreadChart({
       gutters={{ left: 44, right: 16 }}
       controls={controls}
       level={level ?? 2}
-      plot={(props) => (
+      renderPlot={(props) => (
         <>
           <YGrid at={props.at} ticks={scale.ticks} y={y} format={scale.format} />
           {highlight ? (

@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import { createContext, memo, useContext, useMemo, useRef, type ReactNode } from "react";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import { TaskLink } from "@/components/links";
@@ -39,7 +39,40 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   );
 }
 
-export function Markdown({
+/** The project a body's task keys link into, for `TaskKeySpan`, which cannot take it as a prop. */
+const LinkProject = createContext<string | undefined>(undefined);
+
+/** A task key `remarkTaskKeys` marked is a task link; any other span stays a span. */
+const TaskKeySpan: Components["span"] = ({ node, children }) => {
+  const project = useContext(LinkProject);
+  const taskKey = node?.properties.dataTaskKey;
+  if (typeof taskKey !== "string") return <span>{children}</span>;
+  return (
+    <TaskLink
+      project={project}
+      taskKey={taskKey}
+      label={typeof children === "string" ? children : undefined}
+      inline
+    />
+  );
+};
+
+/**
+ * Every renderer at module level: react-markdown uses each as a component type, so a new function per render would
+ * remount its element (a code block's sideways scroll reset by the page's one-second clock). What one needs from the
+ * page comes through context (`LinkProject`), never a closure.
+ */
+const COMPONENTS: Components = {
+  a: ({ href, children }) => (
+    <a href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  ),
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
+  span: TaskKeySpan,
+};
+
+function MarkdownBody({
   text,
   className,
   reading = true,
@@ -56,33 +89,21 @@ export function Markdown({
 }) {
   const scope = useTaskTextScope();
   const inProject = project ?? scope.project;
+  const taskRepo = repo ?? scope.repo;
+  const remarkPlugins = useMemo<Options["remarkPlugins"]>(
+    () => [remarkGfm, [remarkTaskKeys, { repo: taskRepo }]],
+    [taskRepo],
+  );
   return (
     <div className={cn(STYLES, reading && "reading", className)}>
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm, [remarkTaskKeys, { repo: repo ?? scope.repo }]]}
-        components={{
-          span: ({ node, children }) => {
-            const taskKey = node?.properties.dataTaskKey;
-            if (typeof taskKey !== "string") return <span>{children}</span>;
-            return (
-              <TaskLink
-                project={inProject}
-                taskKey={taskKey}
-                label={typeof children === "string" ? children : undefined}
-                inline
-              />
-            );
-          },
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noreferrer">
-              {children}
-            </a>
-          ),
-          pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-        }}
-      >
-        {text}
-      </ReactMarkdown>
+      <LinkProject value={inProject}>
+        <ReactMarkdown remarkPlugins={remarkPlugins} components={COMPONENTS}>
+          {text}
+        </ReactMarkdown>
+      </LinkProject>
     </div>
   );
 }
+
+/** Memoized: a page that re-renders every second (a running duration) does not parse its markdown again. */
+export const Markdown = memo(MarkdownBody);
