@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import type { CSSProperties, FocusEventHandler, MouseEventHandler, ReactNode } from "react";
 
-import { drillSearch, type Drill } from "@/lib/drill";
+import { drillSearch, type DrillTarget } from "@/lib/drill";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,19 +10,28 @@ import { cn } from "@/lib/utils";
  */
 export function DrillLink({
   project,
+  workflow,
+  version,
+  range,
+  filter,
   className,
   children,
-  ...drill
-}: Drill & {
-  project: string;
+  ...rest
+}: DrillTarget & {
   className?: string;
-  children: ReactNode;
+  children?: ReactNode;
+  style?: CSSProperties;
+  title?: string;
+  "aria-label"?: string;
+  onMouseEnter?: MouseEventHandler<HTMLAnchorElement>;
+  onFocus?: FocusEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <Link
+      {...rest}
       to="/projects/$project/runs"
       params={{ project }}
-      search={drillSearch(drill)}
+      search={drillSearch({ workflow, version, range, filter })}
       className={cn("hover:underline", className)}
     >
       {children}

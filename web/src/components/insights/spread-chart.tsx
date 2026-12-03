@@ -7,6 +7,7 @@ import {
   type LegendEntry,
   type PlotProps,
   type TipContent,
+  type TrendDrill,
 } from "@/components/insights/trend-frame";
 import { VersionMark } from "@/components/insights/version-mark";
 import { formatDuration } from "@/lib/format";
@@ -174,7 +175,7 @@ function Cursor({ days, hovered, at, y }: Scaled) {
 }
 
 const LEGEND: LegendEntry[] = [
-  { label: "Median", mark: "line", color: "border-sage-ink" },
+  { label: "Median", mark: "line", color: "border-sage-ink", drill: true },
   { label: "Half of the runs (25th to 75th percentile)", mark: "area", color: "bg-sage" },
 ];
 
@@ -210,6 +211,7 @@ export function SpreadChart({
   onPickVersion,
   controls,
   level,
+  drill,
 }: {
   title: string;
   id: string;
@@ -221,6 +223,8 @@ export function SpreadChart({
   onPickVersion: ((version: number) => void) | undefined;
   controls?: ReactNode;
   level?: 2 | 3;
+  /** A day's column and the Median legend entry link to their runs; none: no links. */
+  drill?: TrendDrill | undefined;
 }) {
   const scale = durationScale(Math.max(0, ...days.map((day) => day.spread?.p75 ?? 0)));
   const y = (value: number) => BASE - (value / scale.top) * PLOT;
@@ -262,6 +266,7 @@ export function SpreadChart({
         ))
       }
       tooltip={tip}
+      drill={drill}
     />
   );
 }

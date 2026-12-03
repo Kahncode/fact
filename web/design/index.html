@@ -388,6 +388,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-log { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/18px var(--font-mono); overflow-x: auto; }
 .fx-bars { display: flex; align-items: flex-end; gap: 6px; height: 96px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-bars i { flex: 1; border-radius: 2px 2px 0 0; display: block; }
+.fx-bar-focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .fx-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-muted); } .fx-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 .fx-shell { background: var(--background); }
 .fx-header { display: flex; min-height: 96px; border-bottom: 1px solid var(--border); background: var(--paper-raised); }
@@ -802,7 +803,7 @@ uv run pytest core/tests</pre></div>
 <section id="charts">
   <header>
     <h2>Charts</h2>
-    <p>Each series has its own hue and lightness (checked with the dataviz validator in light). Below 3:1 contrast a chart always has a legend with each bucket's total and a tooltip. The dark series are lifted by the same rule and still need the validator's run when they are built.</p>
+    <p>Each series has its own hue and lightness (checked with the dataviz validator in light). Below 3:1 contrast a chart always has a legend with each bucket's total and a tooltip. The dark series are lifted by the same rule and still need the validator's run when they are built. A count with runs behind it is a link to them: a bar's segment (or a day's column) and its legend entry open Runs filtered to it, with the pointer, the 3 px <code>ring/50</code> focus ring and Enter, and the tooltip's last line says what a click opens. Human actions, tokens, the stage graph's nodes and a version's row never link.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -810,6 +811,10 @@ uv run pytest core/tests</pre></div>
         <i style="height:60%;background:var(--chart-auto-merged)"></i><i style="height:30%;background:var(--chart-human-review)"></i><i style="height:16%;background:var(--chart-other)"></i><i style="height:10%;background:var(--chart-failed)"></i><i style="height:76%;background:var(--chart-auto-merged)"></i><i style="height:44%;background:var(--chart-human-review)"></i><i style="height:22%;background:var(--chart-other)"></i><i style="height:34%;background:var(--chart-failed)"></i><i style="height:52%;background:var(--chart-opened)"></i><i style="height:64%;background:var(--chart-resolved)"></i>
       </div>
       <div class="fx-legend"><span style="--c:var(--chart-auto-merged)">Auto merged 24</span><span style="--c:var(--chart-human-review)">Human review 11</span><span style="--c:var(--chart-other)">Other 5</span><span style="--c:var(--chart-failed)">Failed 3</span><span style="--c:var(--chart-opened)">Opened</span><span style="--c:var(--chart-resolved)">Resolved</span></div>
+      <div class="row" style="align-items:flex-end;gap:20px">
+        <div class="fx-bars" style="width:120px" aria-label="A focused segment"><i style="height:60%;background:var(--chart-auto-merged)"></i><i class="fx-bar-focus" style="height:40%;background:var(--chart-failed)"></i><i style="height:50%;background:var(--chart-other)"></i></div>
+        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>3</b></div><span class="cap">Click: open these runs</span></div>
+      </div>
     </div>
   </div></div>
 </section>

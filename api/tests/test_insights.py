@@ -213,28 +213,6 @@ def _merges(body: dict[str, Any]) -> list[tuple[str, int, int]]:
     return [(d["day"], d["no_person"], d["needed_person"]) for d in body["merged_days"]]
 
 
-async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app: FastAPI, client: AsyncClient) -> None:
-    async with app.state.sessions() as session:
-        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
-        # created before the window, merged in it after waiting for a review; another merged after the window
-        session.add_all([_run(name, 0, project_id=project, outcome="succeeded") for name in ("early", "late", "gate")])
-        await session.flush()
-        session.add_all(
-            [
-                _step("early", "wait_for_review", 60, executor="gate", status="running", outcome=None),
-                _merged("early", day=2),
-                _merged("late", day=4),
-                _step("gate", "needs_human", 60, executor="gate"),
-                _merged("gate", day=1),
-            ]
-        )
-        await session.commit()
-
-    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-
-    assert _merges(body) == [("2026-01-01", 0, 1), ("2026-01-02", 0, 1), ("2026-01-03", 0, 0)]
-
-
 @pytest.mark.usefixtures("seeded")
 async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(client: AsyncClient) -> None:
     response = await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)

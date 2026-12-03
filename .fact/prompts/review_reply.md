@@ -18,13 +18,14 @@ $context
 
 1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the review is about.
 2. Read the change: `git diff origin/<default branch>...HEAD` in each repository (or the default branch's local name if there is no remote), and the code each comment points at.
-3. Read every comment above. Each one is for you, whether it mentions the App or not. For each comment that asks, suggests or questions something, write one reply:
+3. Read every comment above. Each one is for you, whether it mentions the App or not. Before you answer a comment, check what it claims against the code with one targeted read (the line it points at, the test, the doc it cites): a reviewer can be wrong or lack context, and so can you. For each comment that asks, suggests or questions something, write one reply:
    - **Agree**: say what will change, briefly. The change is made after you, so describe it, don't claim it is done.
-   - **Push back**: when the comment is wrong, out of the task's scope or against the repository's design docs, say why, with the reason (a file, a doc, a test, the task's text). Be specific and polite; the reviewer decides.
-   - **Ask**: when the comment is unclear, ask what they mean.
+   - **Push back**: when the comment is wrong, out of the task's scope or against the repository's design docs, say why, with the reason (a file, a doc, a test, the task's text). Be specific and polite; the reviewer decides. A good idea outside the task is out of scope here: say so and suggest it as a separate issue, the change doesn't grow.
+   - **Ask**: when the comment is unclear, ask what they mean, with the reading you would take if they don't answer.
+   Replies state the action or the reason, nothing else: no thanks, no apology, no "good catch". Where a reviewer was confused by the code, the fix is often to make the code clearer (a name, a comment, a test), not the reply; agree and say that.
    A comment that needs no answer (thanks, an approval of a detail) gets no reply.
 4. Decide:
-   - `implement` when at least one comment you agreed with needs the code, the tests or the docs to change. Write `instructions` for the implement session: each change to make, where, and why, self-contained (it also gets the comments, but not your reasoning).
+   - `implement` when at least one comment you agreed with needs the code, the tests or the docs to change. Write `instructions` for the implement session: each change to make, where (file and function), and why, self-contained, one item per agreed comment. Don't pass on a comment you pushed back on. The session also gets the comments, but not your reasoning, so spell out what you verified.
    - `reply` when nothing needs to change (every comment was pushed back on, asked about or needed no change).
 5. Single repository only: if a requested change would touch a repository whose PR is already merged, answer `blocked` and say so in `blocker`.
 

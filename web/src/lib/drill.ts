@@ -16,6 +16,7 @@ export type DrillFilter = Pick<
   | "needed_person"
   | "merge"
   | "bucket"
+  | "merged"
   | "sort"
 >;
 
@@ -27,6 +28,20 @@ export interface Drill {
   /** The range the count covers. */
   range: Range;
   filter?: DrillFilter | undefined;
+}
+
+/** Where a dashboard's counts lead: its project, workflow, version and range; each count adds its own filter. */
+export type DrillScope = Omit<Drill, "filter"> & { project: string };
+
+/** One count's link: its dashboard's scope and its filter (`DrillLink`'s props). */
+export type DrillTarget = DrillScope & { filter?: DrillFilter | undefined };
+
+/** The count's link in its dashboard's scope, or none when the dashboard links nowhere (Home's tiles, a panel's chart). */
+export function drillTo(
+  scope: DrillScope | undefined,
+  filter: DrillFilter,
+): DrillTarget | undefined {
+  return scope && { ...scope, filter };
 }
 
 /** The Runs page's search for a count: its workflow and version, its range, and its filter. */

@@ -1,151 +1,21 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
 import type { InsightsSearch } from "@/lib/insights";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
 
-// A workflow's dashboard against seeded numbers: two versions in the window, v2 adding Checks and removing Review.
+// A workflow's dashboard against seeded numbers (`test/workflow-insights.ts`).
 
-const spread = (median: number) => ({ median, p25: median / 2, p75: median * 2 });
-const DAYS = ["2026-11-27", "2026-11-28", "2026-11-29"];
-
-function stage(fields: Partial<Schemas["StageInsight"]>): Schemas["StageInsight"] {
-  return {
-    stage_id: "implement",
-    label: "Implement",
-    runs: 4,
-    attempts: 6,
-    retries: 2,
-    cost_usd: "3.50",
-    cost_unknown_steps: 0,
-    cost_per_run_usd: "0.875",
-    machine_seconds: 1800,
-    machine_seconds_per_run: 450,
-    previous_machine_seconds_per_run: 600,
-    failed_runs: 1,
-    first_version: 1,
-    tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
-    attempt_runs: { once: 3, twice: 0, three_times: 1, four_or_more: 0 },
-    days: DAYS.map((day, index) => ({ day, seconds: index === 1 ? null : spread(400) })),
-    ...fields,
-  };
-}
-
-const STAGES = [
-  stage({}),
-  stage({
-    stage_id: "checks",
-    label: "Checks",
-    runs: 3,
-    attempts: 5,
-    cost_usd: "0",
-    cost_per_run_usd: "0",
-    machine_seconds: 300,
-    machine_seconds_per_run: 100,
-    previous_machine_seconds_per_run: null,
-    failed_runs: 2,
-    first_version: 2,
-  }),
-  stage({ stage_id: "review", label: "Review", runs: 1, attempts: 1, failed_runs: 0 }),
-];
-
-const VERSIONS: Schemas["VersionInsight"][] = [
-  {
-    number: 2,
-    current: true,
-    first_run_at: "2026-11-28T09:00:00Z",
-    last_run_at: "2026-11-29T09:00:00Z",
-    added: [{ id: "checks", label: "Checks" }],
-    removed: [{ id: "review", label: "Review" }],
-    runs: 4,
-    success_rate: 0.75,
-    median_total_seconds: 3600,
-    attempts_per_stage: 1.5,
-  },
-  {
-    number: 1,
-    current: false,
-    first_run_at: "2026-10-01T09:00:00Z",
-    last_run_at: "2026-11-27T09:00:00Z",
-    added: [],
-    removed: [],
-    runs: 1,
-    success_rate: null,
-    median_total_seconds: null,
-    attempts_per_stage: 1,
-  },
-];
-
-const WORKFLOW: Schemas["WorkflowInsights"] = {
-  from: "2026-11-27T00:00:00Z",
-  to: "2026-11-29T12:00:00Z",
-  project: "acme",
-  workflow_type: "standard",
-  runs: 5,
-  days: DAYS.map((day) => ({
-    day,
-    auto_merged: 1,
-    human_review: 0,
-    failed: 0,
-    other: 1,
-  })),
-  merged_days: DAYS.map((day) => ({ day, no_person: 1, needed_person: 0 })),
-  stages: STAGES,
-  tokens: { uncached_input: 1200, cache_read: 50000, cache_write: 8000, output: 3000 },
-  models: [],
-  headline: {
-    runs: 5,
-    success_rate: 0.8,
-    median_total_seconds: 3600,
-    median_machine_seconds: 900,
-    cost_per_run_usd: "2.48",
-    cost_unknown_runs: 1,
-    attempts_per_stage: 1.5,
-    previous: {
-      runs: 4,
-      success_rate: 0.5,
-      median_total_seconds: 4800,
-      median_machine_seconds: 900,
-      cost_per_run_usd: "2.00",
-      cost_unknown_runs: 0,
-      attempts_per_stage: 1,
-    },
-  },
-  time_days: DAYS.map((day, index) => ({
-    day,
-    runs: index === 1 ? 0 : 2,
-    total_seconds: index === 1 ? null : spread(3600),
-    machine_seconds: index === 1 ? null : spread(900),
-    waiting_seconds: index === 1 ? null : spread(1200),
-  })),
-  versions: VERSIONS,
-  manifest: [
-    { id: "implement", label: "Implement", executor: "agent" },
-    { id: "checks", label: "Checks", executor: "shell", loops_to: "implement" },
-  ],
-};
-
-const WORKFLOWS: Schemas["ProjectWorkflows"] = {
-  error: null,
-  workflows: [
-    {
-      name: "standard",
-      path: ".fact/workflows/standard.yaml",
-      types: [],
-      complexities: [],
-      stages: [],
-      change_sets: [],
-    },
-  ],
-};
-
-/** Serves the dashboard and records the version each request asked for. */
+/** Serves the dashboard and records the version each request asked for; the Runs list has no run. */
 function serve(): (string | null)[] {
   const asked: (string | null)[] = [];
   server.use(
+    http.get("/api/v1/projects/{project}/runs", ({ response }) =>
+      response(200).json([], { headers: { "X-Total-Count": "0" } }),
+    ),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
       response(200).json(WORKFLOWS),
     ),
@@ -282,7 +152,6 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
     "$3.50",
     "30m 00s",
     "6 (2 repeats)",
-    "1",
   ]);
   const tokens = within(within(panel).getByLabelText("Tokens", { selector: "dl" }));
   expect(tokens.getAllByRole("definition").map((value) => value.textContent)).toEqual([

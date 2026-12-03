@@ -15,11 +15,15 @@ expression (`docs/spec/11-ui-and-notifications.md`, Insights navigation, drill-d
 - A failed run (`failed` or `needs_human`) failed at the stage of its last step that ended any way but `passed`, else
   at its last step.
 - A run's attempts at a stage are its step rows of that stage; it reached the stage with one or more.
+- A run merged in a window when a change set of its was recorded `merged` in it (the output row's `updated_at`, as
+  PRs merged per day counts it, `fact.api.insight_merges`); a person acted on it before the merge when someone touched
+  it (`human_touches`), answered a gate or it waited for a review (a `wait_for_review` step).
 """
 
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
@@ -30,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 FAILED = (RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN)
+REVIEW_STAGE = "wait_for_review"  # `ChangeSet`'s stage waiting for a person's review (`fact.sdk.review_wait`)
 ROUTES = ("auto_merge", "human_review")  # the routes classify chooses
 
 
@@ -47,6 +52,13 @@ class Merge(StrEnum):
 
     AUTO_MERGED = "auto_merged"  # `fact:auto-merge`
     HUMAN_REVIEW = "human_review"  # `fact:needs-review`
+
+
+class MergedBy(StrEnum):
+    """Whether a person acted on a run before its change set merged, as PRs merged per day splits it."""
+
+    PERSON = "person"
+    NO_PERSON = "no_person"
 
 
 MERGE_ROUTES = {Merge.AUTO_MERGED: "auto_merge", Merge.HUMAN_REVIEW: "human_review"}
@@ -120,6 +132,31 @@ def needed_person() -> ColumnElement[bool]:
 def needed_no_person() -> ColumnElement[bool]:
     """Match a finished run no person had to act on."""
     return and_(Run.status == RunStatus.FINISHED, not_(_touched_by_person()))
+
+
+def merged_between(start: datetime | None = None, end: datetime | None = None) -> ColumnElement[bool]:
+    """Match a run with a change set recorded `merged` in [`start`, `end`) (each bound when given)."""
+    window = [RunOutputRow.updated_at >= start] if start is not None else []
+    window += [RunOutputRow.updated_at < end] if end is not None else []
+    return exists().where(
+        RunOutputRow.run_id == Run.id,
+        RunOutputRow.output_type == OutputType.CHANGE_SET,
+        RunOutputRow.state == ChangeSetState.MERGED,
+        *window,
+    )
+
+
+def acted_before_merge() -> ColumnElement[bool]:
+    """Match a run a person acted on before its change set merged: touched, a gate answered or a wait for review."""
+    gated = or_(
+        Step.stage_id == REVIEW_STAGE, and_(Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED)
+    )
+    return or_(Run.human_touches > 0, exists().where(Step.run_id == Run.id, gated))
+
+
+def merged_by(value: MergedBy) -> ColumnElement[bool]:
+    acted = acted_before_merge()
+    return acted if value == MergedBy.PERSON else not_(acted)
 
 
 def failed_stage() -> ColumnElement[Any]:

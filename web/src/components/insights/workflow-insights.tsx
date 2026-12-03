@@ -13,6 +13,7 @@ import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
 import { StepLayout, type PanelType } from "@/components/run/step-layout";
 import { Heading } from "@/components/ui/heading";
+import type { DrillScope } from "@/lib/drill";
 import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 
@@ -106,6 +107,13 @@ export function WorkflowInsightsView({
   const table = useRef<HTMLElement>(null);
   const link = useStageLink(table);
   const { version } = pick;
+  // where its counts link: the project's runs of this workflow and version over the window
+  const scope: DrillScope = {
+    project: insights.project,
+    workflow: insights.workflow_type,
+    version,
+    range,
+  };
   const picked = insights.versions.find((candidate) => candidate.number === version);
   const highlight = picked ? (day: string) => versionCovers(picked, day) : undefined;
   const lines = versionLines(insights.versions, insights.time_days);
@@ -150,15 +158,21 @@ export function WorkflowInsightsView({
               pick.onVersion(number, false);
             }}
           />
-          <HeadlineNumbers headline={insights.headline} against={against} />
+          <HeadlineNumbers headline={insights.headline} against={against} scope={scope} />
           <RunTimeChart
             days={insights.time_days}
             versions={lines}
             picked={version}
             highlight={highlight}
             onPickVersion={fromLine}
+            scope={scope}
           />
-          <DayCharts days={insights.days} merged={insights.merged_days} highlight={highlight} />
+          <DayCharts
+            days={insights.days}
+            merged={insights.merged_days}
+            highlight={highlight}
+            scope={scope}
+          />
           <RunGraph manifest={manifest} now={now} annotations={annotations} link={link} />
           <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
             <Heading id="workflow-stages" level="section">
@@ -197,6 +211,8 @@ export function WorkflowInsightsView({
             highlight={highlight}
             onPickVersion={fromLine}
             onClose={link.close}
+            scope={scope}
+            now={now}
           />
         )
       }

@@ -16,13 +16,13 @@ $context
 
 ## How to work
 
-1. Read the question and every comment above, oldest first. The latest comments are the newest answer; earlier ones are the conversation so far, your own earlier replies not included.
-2. Read what you need in the workspace (`WORKSPACE.md`, the repositories' instructions, the design docs and the code) to understand the question and the answer.
-3. Decide:
-   - `continue` when the comments answer the question well enough for the blocked session to go on. Write `instructions` for it: the answer in your own words, self-contained, with every decision the people made and anything they asked for (it also gets the comments, but not your reasoning).
-   - `ask` when the comments do not answer the question yet: they are unclear, contradict each other, or raise a new point the session cannot settle alone. Write `reply`: what is still missing, as a short question addressed to the people who commented.
-   - `stop` when the people ask fact to stop working on the task, or say it should not be done.
-4. A `reply` is optional with `continue` and `stop` (a short acknowledgement); it is required with `ask`.
+1. Read the question and every comment above, oldest first. The latest comments are the newest answer; earlier ones are the conversation so far, your own earlier replies not included. When comments disagree, the latest one from the people who decide wins, unless it plainly contradicts itself.
+2. Read what you need in the workspace (`WORKSPACE.md`, the repositories' instructions, the design docs and the code) to understand the question and the answer. Check an answer that depends on a fact (a file, a name, a behavior) against the code before you pass it on as given.
+3. Decide, preferring to continue: the blocked session is waiting, and every round trip costs a person's time.
+   - `continue` when the comments settle what blocked the session. They need not settle everything: a detail they left open is the session's to decide and record as an assumption, so say so in the instructions. Write `instructions` for the session: the decision in your own words, self-contained, with every choice the people made, every constraint or preference they gave, and anything they asked for. Don't add your own opinions, scope or advice, and don't soften or drop what they said (the session also gets the comments, but not your reasoning). When they chose a workaround the session had refused to ship quietly, say that they chose it.
+   - `ask` only when the comments leave what blocked the session unanswered: they are unclear, contradict each other, answer a different question, or raise a new point the session cannot settle alone. Never ask again what a comment already answered. Write `reply`: one short question, addressed to the people who commented, saying what is still missing and, when there are options, the options.
+   - `stop` only when the people ask fact to stop working on the task, or say it should not be done.
+4. A `reply` is optional with `continue` and `stop` (one short line saying what happens next); it is required with `ask`. No thanks and no filler.
 
 ## Final answer
 
