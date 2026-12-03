@@ -1,9 +1,9 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { usePlanTask } from "@/api/planning-queries";
 import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
+import { usePlan } from "@/components/tasks/use-plan";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
@@ -57,8 +57,7 @@ function PlanButton({
   task: TaskDetail;
   primary: boolean;
 }) {
-  const navigate = useNavigate();
-  const plan = usePlanTask(project);
+  const { plan, start } = usePlan(project);
   return (
     <>
       <Button
@@ -66,13 +65,7 @@ function PlanButton({
         variant={primary ? "default" : "secondary"}
         pending={plan.isPending}
         onClick={() => {
-          plan.mutate(task.key, {
-            onSuccess: (started) =>
-              void navigate({
-                to: "/projects/$project/tasks/$key/plan",
-                params: { project, key: started.key },
-              }),
-          });
+          start(task.key);
         }}
       >
         <Icon name="ai" />

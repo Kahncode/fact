@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
-import { usePlanTask } from "@/api/planning-queries";
 import { taskQuery, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
+import { usePlan } from "@/components/tasks/use-plan";
 import { Button } from "@/components/ui/button";
 
 // A task a run nobody watches filed (`task_filed`, such as a `report`'s finding): it waits as `fact:planned` until a
@@ -28,19 +28,12 @@ export function FiledCard({
   /** Open the report, unless this is its run's page. */
   showRun?: boolean;
 }) {
-  const navigate = useNavigate();
-  const plan = usePlanTask(project);
+  const { plan, start } = usePlan(project);
   const ready = useMarkReady(project);
   const task = useQuery(taskQuery(project, taskKey));
   const canMarkReady = task.data ? task.data.state !== "idea" : task.isError;
   const onPlan = () => {
-    plan.mutate(taskKey, {
-      onSuccess: (started) =>
-        void navigate({
-          to: "/projects/$project/tasks/$key/plan",
-          params: { project, key: started.key },
-        }),
-    });
+    start(taskKey);
   };
   const onReady = () => {
     ready.mutate(taskKey);
