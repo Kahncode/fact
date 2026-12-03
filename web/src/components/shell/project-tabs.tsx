@@ -6,16 +6,16 @@ import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): the Inbox, Settings. */
+/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Settings. */
 const TABS: readonly {
   label: string;
   to: string;
   exact: boolean;
   icon: IconName;
-  needs?: keyof Pick<Allowed, "inbox" | "admin">;
+  needs?: keyof Pick<Allowed, "admin">;
 }[] = [
   { label: "Home", to: "/projects/$project", exact: true, icon: "home" },
-  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox", needs: "inbox" },
+  { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox" },
   { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks" },
   { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs" },
   {

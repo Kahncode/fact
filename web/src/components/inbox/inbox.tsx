@@ -1,6 +1,7 @@
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import {
   notificationCountQuery,
   notificationsQuery,
@@ -33,6 +34,7 @@ import { useOpened } from "@/components/inbox/use-opened";
 import { SidebarSlot } from "@/components/page";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
+import { allowed, ProjectAccess, useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
 // The inbox (docs/spec/11-ui-and-notifications.md, Inbox), direction A: a quiet list beside the opened item, filtered
@@ -40,7 +42,9 @@ import { cn } from "@/lib/utils";
 // review, a failure, a held task; muted when it only informs), one row per task, sorted by the task's priority or by
 // time. The notification type chips narrow it; Resolved adds the resolved items, dimmed, below the open ones, so
 // nothing open moves. In a project's Inbox tab these controls sit in the tab's left sidebar (`SideNav`), so the list
-// column holds only the list; on Home (no project tabs) they stay above the list.
+// column holds only the list; on Home (no project tabs) they stay above the list. A project's Inbox is every reader's
+// (a viewer, a public view's visitor): its answers are disabled and nothing is marked read for them. Across projects,
+// each item is shown with its own project's access.
 
 export interface InboxProps {
   /** The project whose notifications to show; every project's when omitted. */
@@ -90,6 +94,7 @@ function useRows(
   resolved: boolean,
   sort: InboxSort,
 ) {
+  const project = scope.project ?? undefined;
   const list = useQuery(notificationsQuery({ ...scope, resolved: "false" }));
   const done = useQuery({
     ...notificationsQuery({ ...scope, resolved: "true" }),
@@ -104,7 +109,7 @@ function useRows(
     () => [...(list.data ?? []), ...(resolved ? (done.data ?? []) : [])],
     [list.data, done.data, resolved],
   );
-  const taskOf = useInboxTasks([...openRows, ...doneRows]);
+  const taskOf = useInboxTasks([...openRows, ...doneRows], project);
   const sorted = [
     ...sortRows(
       openRows.filter((row) => ofNotificationType(row, notificationType)),
@@ -167,14 +172,24 @@ export function Inbox({
   );
   const stored = useQuery(notificationCountQuery({ ...scope, resolved: "false" })).data;
   const [cursor, setCursor] = useState<number>();
-  const item = useOpened(listed, selected, onSelect);
+  // one project's needs no list of every project (which a public view's visitor may not read)
+  const projects = useQuery({ ...projectsQuery, enabled: project === undefined });
+  const here = useAllowed();
+  const accessOf = (each: Notification) =>
+    projects.data?.find((known) => known.id === each.project_id)?.access;
+  // across projects, an item about no project is the factory's, which only a factory admin sees
+  const writes = (each: Notification) =>
+    project !== undefined
+      ? here.write
+      : each.project_id == null ||
+        allowed({ access: accessOf(each) ?? "read", signedIn: true }).write;
+  const item = useOpened(listed, selected, onSelect, { project, writes });
   const open = (each: Notification) => {
     setCursor(each.id);
     item.open(each);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
   useOpenFirst(order, selected, onSelect);
-  const projects = useQuery(projectsQuery);
   const nameOf = (id: number | null | undefined) =>
     projects.data?.find((known) => known.id === id)?.name;
   const projectName = project ?? nameOf(item.opened?.project_id);
@@ -256,20 +271,38 @@ export function Inbox({
       </section>
       <div className="sticky top-4 min-w-0">
         {item.opened && (
-          <ItemPane
-            item={item.opened}
-            run={item.run}
-            project={projectName}
-            note={item.note}
-            onNote={item.setNote}
-            onDecide={item.decide}
-            answering={item.answering}
-            error={item.error}
-          />
+          <OpenedAccess
+            across={project === undefined}
+            access={item.opened.project_id == null ? "admin" : accessOf(item.opened)}
+          >
+            <ItemPane
+              item={item.opened}
+              run={item.run}
+              project={projectName}
+              note={item.note}
+              onNote={item.setNote}
+              onDecide={item.decide}
+              answering={item.answering}
+              error={item.error}
+            />
+          </OpenedAccess>
         )}
       </div>
     </div>
   );
+}
+
+/** The opened item as its project's role sees it, across projects; in a project's Inbox, the project's own access. */
+function OpenedAccess({
+  across,
+  access,
+  children,
+}: {
+  across: boolean;
+  access: Schemas["ProjectOut"]["access"] | undefined;
+  children: ReactNode;
+}) {
+  return across ? <ProjectAccess access={access}>{children}</ProjectAccess> : <>{children}</>;
 }
 
 /** Open the first item while none is: the pane, always beside the list, is never empty while the list is not. */

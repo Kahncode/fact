@@ -322,6 +322,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
+    ("/api/v1/projects/{project}/notifications", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
+        "test_access_listing.test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing",
+    ],
+    ("/api/v1/projects/{project}/notifications/{notification_id}", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found"
+    ],
     ("/api/v1/refusals/resolve", "POST"): [
         "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",
         "test_refusal_notifications.test_a_factory_problem_sent_again_after_it_was_resolved_is_back_in_the_inbox",

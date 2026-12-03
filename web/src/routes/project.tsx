@@ -10,12 +10,11 @@ import { isOnboardingPath } from "@/lib/onboarding";
 
 // A project's pages; their tabs are in the header (`AppShell`), and the banners of a paused project and of a public
 // view top each of them. Until the project is active, every page of it opens its onboarding view, and once it is, the
-// view opens its Home. A page the viewer is not allowed (`@/lib/access`: a viewer's Inbox and onboarding, a member's
-// Settings) opens its Home.
+// view opens its Home. A page the viewer is not allowed (`@/lib/access`: a viewer's onboarding, a member's Settings)
+// opens its Home; the Inbox is every reader's, read only for a viewer.
 
 /** The pages not every viewer has, with what the viewer must be allowed to open each. */
-const GUARDED = new Map<string, keyof Pick<Allowed, "inbox" | "admin" | "onboarding">>([
-  ["inbox", "inbox"],
+const GUARDED = new Map<string, keyof Pick<Allowed, "admin" | "onboarding">>([
   ["settings", "admin"],
   ["onboarding", "onboarding"],
 ]);

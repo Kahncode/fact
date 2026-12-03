@@ -117,10 +117,11 @@ function inboxLink(project: string | undefined): LinkProps {
 /** Needs you, of `project` or, without it, of every project (each row then names its project). */
 export function NeedsYou({ project }: { project?: string | undefined }) {
   const list = useOpenNotifications(project);
-  const projects = useQuery(projectsQuery);
+  // one project's needs no list of every project (which a public view's visitor may not read)
+  const projects = useQuery({ ...projectsQuery, enabled: project === undefined });
   const names = new Map(projects.data?.map((known) => [known.id, known.name]));
   const rows = needsYouRows(list.data ?? []);
-  const taskOf = useInboxTasks(rows);
+  const taskOf = useInboxTasks(rows, project);
   const link = inboxLink(project);
   return (
     <HomeSection id="home-needs-you" title="Inbox" count={list.data && rows.length} link={link}>
