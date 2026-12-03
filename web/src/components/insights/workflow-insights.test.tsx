@@ -1,16 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
 import type { InsightsSearch } from "@/lib/insights";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
-import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
+import { WORKFLOW, WORKFLOWS, stage as seededStage } from "@/test/workflow-insights";
 
 // A workflow's dashboard against seeded numbers (`test/workflow-insights.ts`).
 
 /** Serves the dashboard and records the version each request asked for; the Runs list has no run. */
-function serve(): (string | null)[] {
+function serve(insights: Schemas["WorkflowInsights"] = WORKFLOW): (string | null)[] {
   const asked: (string | null)[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/runs", ({ response }) =>
@@ -23,7 +24,7 @@ function serve(): (string | null)[] {
       "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
       ({ request, response }) => {
         asked.push(new URL(request.url).searchParams.get("version"));
-        return response(200).json(WORKFLOW);
+        return response(200).json(insights);
       },
     ),
   );
@@ -304,3 +305,23 @@ test.each([
     expect(await screen.findByRole("tooltip")).toHaveTextContent(why);
   },
 );
+
+test("a change from a previous value of 0 says it was 0, not that no run reached the stage", async () => {
+  // the stage's steps all failed before (no machine time counted) and none reported a cost
+  serve({
+    ...WORKFLOW,
+    stages: [seededStage({ previous_machine_seconds_per_run: 0, previous_cost_per_run_usd: "0" })],
+  });
+  open();
+  const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Implement/,
+  });
+  expect(within(row).queryByLabelText(/No run reached this stage/)).toBeNull();
+  const time = within(row).getByLabelText("No change: 0s per run before: no change to take from 0");
+  fireEvent.focus(time);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("0s per run before");
+  fireEvent.blur(time);
+  expect(
+    within(row).getByLabelText("No change: $0.00 per run before: no change to take from 0"),
+  ).toBeInTheDocument();
+});

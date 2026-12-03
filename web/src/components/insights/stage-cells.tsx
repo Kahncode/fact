@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 // The cells of a workflow's stage table (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): a count
 // with its share; attempts per run beside a small bar of how many runs needed the stage once, twice, three times, four
 // or more (each segment's tooltip names its bucket, runs and share); and a value per run (time, cost): its average, a
-// sparkline of its daily median (`stage-sparkline.tsx`) and the change of its average, or `—` with a tooltip saying why there is nothing to compare against.
+// sparkline of its daily median (`stage-sparkline.tsx`) and the change of its average, or `—` with a tooltip saying why there is none (nothing to compare
+// against, or a previous value of 0).
 
 type StageInsight = Schemas["StageInsight"];
 
@@ -81,7 +82,9 @@ export function AttemptsCell({ stage }: { stage: StageInsight }) {
 
 /**
  * A value per run: its average, the sparkline of its daily median, and the change of its average against the previous
- * window or version, or `—` with `missing` (why there is nothing to compare against) in its tooltip.
+ * window or version, or `—` with a tooltip saying why there is none: `missing` when there is no previous value (no run
+ * reached the stage), or that it was 0, from which no percentage can be taken (its steps all failed, or none reported a
+ * cost).
  */
 export function PerRunCell({
   label,
@@ -89,6 +92,7 @@ export function PerRunCell({
   days,
   format,
   change,
+  previous,
   missing,
 }: {
   label: string;
@@ -96,18 +100,23 @@ export function PerRunCell({
   days: readonly SparkDay[];
   format: (value: number) => string;
   change: string | null;
+  previous: number | null | undefined;
   missing: string;
 }) {
+  const why =
+    previous === null || previous === undefined
+      ? missing
+      : `${format(previous)} per run before: no change to take from 0`;
   return (
     <span className="inline-flex items-center justify-end gap-3">
       <span className="text-right">{average}</span>
       <Sparkline label={label} days={days} format={format} />
       <span className="w-12 text-right">
         {change ?? (
-          <Tooltip content={missing}>
+          <Tooltip content={why}>
             <span
               tabIndex={0}
-              aria-label={`No change: ${missing}`}
+              aria-label={`No change: ${why}`}
               className={cn("text-muted-foreground", FOCUS_RING)}
             >
               —

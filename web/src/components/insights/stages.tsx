@@ -69,6 +69,7 @@ function perRunColumns(context: StageContext): Column<StageInsight>[] {
             stage.previous_machine_seconds_per_run,
             "relative",
           )}
+          previous={stage.previous_machine_seconds_per_run}
           missing={context.missing}
         />
       ),
@@ -90,6 +91,7 @@ function perRunColumns(context: StageContext): Column<StageInsight>[] {
             numberOrNull(stage.previous_cost_per_run_usd),
             "relative",
           )}
+          previous={numberOrNull(stage.previous_cost_per_run_usd)}
           missing={context.missing}
         />
       ),
