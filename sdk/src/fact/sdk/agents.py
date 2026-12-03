@@ -25,6 +25,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
+    from fact.sdk.run_instructions import with_run_instructions
     from fact.sdk.sessions import (
         INTERRUPTED,
         MAX_ERROR_RETRIES,
@@ -75,8 +76,9 @@ class AgentSteps(Component):
         answering `blocked` with a `question` (else its `blocker`) asks a person on the task (`fact.sdk.asking`) and is resumed with the
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
-        changes nothing); its `assumptions` and `spec_ambiguous` are always kept. Instructions queued by the `steer`
-        signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
+        changes nothing); its `assumptions` and `spec_ambiguous` are always kept. The run's instructions
+        (`RunInput.instructions`) go into every new session's context (`fact.sdk.run_instructions`); instructions queued
+        by the `steer` signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
         branch head gets a warning on its step. With `tools`, the session gets those tools only.
         """
         options = _Options(writes=writes, tools=tuple(tools))
@@ -154,7 +156,9 @@ class AgentSteps(Component):
             handle=handle,
             task=run.task,
             prompt_name=prompt.removesuffix(".md"),
-            context=self.run.human.with_steering(context),
+            context=self.run.human.with_steering(
+                context if resume else with_run_instructions(context, run.instructions)
+            ),
             defaults=run.defaults,
             stages=run.stages,
             max_turns=limits.max_turns,

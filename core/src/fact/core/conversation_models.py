@@ -28,3 +28,22 @@ class TaskMessage(Base):
     source: Mapped[str] = mapped_column(String(20))  # `MessageSource`
     body: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was said
+
+
+class PendingInstruction(Base):
+    """
+    Instructions a person gave for a task's next run, kept apart as a Done or Reschedule happens with no run.
+
+    The next run's start takes every one still pending (`run_id` NULL), oldest first, and sets `run_id` to it; a start
+    that fails takes none. Once taken it also joins the conversation (`TaskMessage`) under that run.
+    """
+
+    __tablename__ = "pending_instructions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
+    task_key: Mapped[str] = mapped_column(String(200), index=True)
+    author: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was given
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)  # the run that took it

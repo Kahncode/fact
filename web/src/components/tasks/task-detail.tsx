@@ -7,9 +7,11 @@ import { PullRequestLink, TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { Loading } from "@/components/states";
+import { RunNowForm } from "@/components/tasks/run-now-form";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { useRunNow } from "@/components/tasks/use-run-now";
 import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Heading, HeadingCount } from "@/components/ui/heading";
@@ -64,12 +66,18 @@ function Header({
   note: ReactNode;
   now: Date;
 }) {
+  const runNow = useRunNow(project, task);
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
-      actions={<TaskPageActions project={project} task={task} />}
-      below={note}
+      actions={<TaskPageActions project={project} task={task} runNow={runNow} />}
+      below={
+        <>
+          <RunNowForm runNow={runNow} />
+          {note}
+        </>
+      }
       facts={
         <>
           <TaskStateChip task={task} />

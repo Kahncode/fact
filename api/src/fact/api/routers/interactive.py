@@ -15,9 +15,9 @@ from typing import Annotated, Any
 
 from fact.api import audit
 from fact.api.auth import SERVICE, USER
-from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import project, service
 from fact.api.auth.resolvers import by_run
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.planning_sessions import ABANDONED
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
@@ -41,7 +41,6 @@ router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 Key = Annotated[str, Path(max_length=100)]
-LOCAL_AUTHOR = "you"  # a local sign-in names no one
 
 
 class MessageIn(BaseModel):
@@ -74,14 +73,6 @@ class MessageOut(BaseModel):
     source: MessageSource
     body: str
     at: datetime
-
-
-def author_of(request: Request) -> str:
-    """Name the signed-in person: their name, else their email; a local sign-in names no one."""
-    caller: Caller | None = getattr(request.state, "caller", None)
-    identity = caller.identity if caller is not None else None
-    name = (identity.name or identity.email) if identity is not None else None
-    return (name or LOCAL_AUTHOR)[:AUTHOR_MAX_CHARS]
 
 
 async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> Run:

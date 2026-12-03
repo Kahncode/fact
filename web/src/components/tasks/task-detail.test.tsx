@@ -63,17 +63,22 @@ const SCHEDULED: Schemas["TaskDetail"] = {
 
 test("a task held for a human is Done from its Needs you card, not with Run now", async () => {
   let released: string | undefined;
+  let sent: unknown;
   let answer: () => void = () => undefined;
   const answered = new Promise<void>((resolve) => {
     answer = resolve;
   });
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
-    http.post("/api/v1/projects/{project}/tasks/{key}/release", async ({ params, response }) => {
-      released = params.key;
-      await answered;
-      return response(200).json({ ...HELD, state: "ready", labels: ["fact:ready"] });
-    }),
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/release",
+      async ({ params, request, response }) => {
+        released = params.key;
+        sent = await request.json();
+        await answered;
+        return response(200).json({ ...HELD, state: "ready", labels: ["fact:ready"] });
+      },
+    ),
   );
   renderWithRouter(<TaskDetail project="acme" task={HELD} />);
 
@@ -82,11 +87,16 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
   // the hint is Run now's tooltip only, never a line under it
   expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
   const done = within(card).getByRole("button", { name: "Done" });
+  // what the person did, for the task's next run: optional, sent with the release
+  fireEvent.change(within(card).getByRole("textbox", { name: "Instructions for the next run" }), {
+    target: { value: " I rotated the key. " },
+  });
   fireEvent.click(done);
   // the click answers at once: Done is busy until the release settles
   await waitFor(() => {
     expect(released).toBe("gh:acme/app#1");
   });
+  expect(sent).toEqual({ instructions: "I rotated the key." });
   expect(done).toHaveAttribute("aria-busy", "true");
   expect(done).toBeDisabled();
   answer();
@@ -262,6 +272,10 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
   expect(within(screen.getByLabelText("About the task")).queryByText("Parent")).toBeNull(); // no tracker relations
 
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
+  // its form, under the header: Enter in its field starts with no instructions
+  const field = await screen.findByRole("textbox", { name: "Instructions for the next run" });
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field, { key: "Enter" });
 
   await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
   await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");

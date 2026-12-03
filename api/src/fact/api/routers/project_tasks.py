@@ -21,11 +21,12 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import httpx
-from fact.api import audit
+from fact.api import audit, run_instructions
 from fact.api.auth import USER
 from fact.api.auth.access import Principal
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import read_internal, release_internal
@@ -57,7 +58,8 @@ from fact.core.settings import Settings
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, acceptance_criteria
 from fact.core.tasks.views import is_running, open_state
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -334,20 +336,35 @@ async def mark_ready(
     return TaskOut.of(_marked_ready(view, running))
 
 
+class ReleaseIn(BaseModel):
+    """What a person says on Done or Reschedule: instructions for the task's next run, if any."""
+
+    instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
+
+
 @router.post("/projects/{project}/tasks/{key:path}/release", dependencies=[project("write", by_task())])
-async def release_task(
-    project: str, key: str, request: Request, session: Session, background: BackgroundTasks
+async def release_task(  # noqa: PLR0913 - the route's parameters
+    project: str,
+    key: str,
+    request: Request,
+    session: Session,
+    background: BackgroundTasks,
+    *,
+    body: Annotated[ReleaseIn | None, Body()] = None,
 ) -> TaskOut:
     """
     Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
 
     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-    is not held changes nothing.
+    is not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,
+    the signed-in person their author (`fact.api.run_instructions`). The body may be empty.
     """
     _check_key(key)
+    instructions = body.instructions if body is not None else ""
     running = await _running(session, project)
     if is_internal(key):  # its row is its truth: written there, no hydrate
-        await release_internal(session, project, key)
+        await run_instructions.add(session, project, key, author_of(request), instructions)
+        await release_internal(session, project, key)  # commits them with the release
         await audit.record(session, request, "task.release", key)
         await session.commit()
         background.add_task(start_project_pool, request.app.state, project)
@@ -357,6 +374,7 @@ async def release_task(
         await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
     await _write_through(request, session, background, view.task.key)
     log.info("task_released", task_key=view.task.key)
+    await run_instructions.add(session, project, view.task.key, author_of(request), instructions)
     await audit.record(session, request, "task.release", view.task.key)
     await session.commit()
     return TaskOut.of(_released(view, running))
