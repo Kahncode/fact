@@ -5,7 +5,7 @@ wordmark: fact
 logo_alt: fact's logomark, a pencil portrait on a sage disc
 ctas:
   - { label: See it for yourself →, link: see_it, primary: true }
-  - { label: Join the community, link: "#community" }
+  - { label: Keep me posted, link: "#community" }
 # What waits in the Inbox: an agent's question and a change to review. Two of them, never a red CI.
 cards:
   - chip: Needs you
@@ -21,4 +21,4 @@ cards:
 wall_label: Runs going through fact, scrolling past.
 ---
 
-Agents write the code. You specify, architect, steer and decide, and fact asks you only for what matters. Be the creative engineer you always wanted to be.
+Agents write the code. You specify, architect, steer and decide, and fact asks you only when it matters. Be the creative engineer you always wanted to be.

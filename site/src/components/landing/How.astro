@@ -1,25 +1,37 @@
 ---
 // "What it does": the whole process, and that it is yours to change; the lifecycle as a run graph at the page's
-// width, built from the app's node and edge rules.
+// width, built from the app's node and edge rules; the factory illustration large behind the heading's right side.
 import { z } from "astro/zod";
-import { landing, samples } from "../../lib/copy";
+import { IllustrationSlot, landing, samples } from "../../lib/copy";
+import Illustration from "../Illustration.astro";
 import { GraphNodes } from "../../lib/samples";
 import RunGraph from "../RunGraph.astro";
 import Section from "../Section.astro";
 import SectionHeading from "../SectionHeading.astro";
 
-const How = z.object({ title: z.string(), eyebrow: z.string(), caption: z.string() });
+const How = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  caption: z.string(),
+  illustration: IllustrationSlot,
+});
 const { data, Content } = await landing("how", How);
 const { lifecycle } = await samples(z.object({ lifecycle: GraphNodes }));
 ---
 
 <Section id="how">
-  <div class="mb-10 max-w-[760px]">
+  <Illustration
+    {...data.illustration}
+    width={560}
+    height={500}
+    class="illustration-big pointer-events-none min-[901px]:absolute min-[901px]:-top-12 min-[901px]:right-0"
+  />
+  <div class="relative z-[1] mb-10 max-w-[640px]">
     <SectionHeading title={data.title} eyebrow={data.eyebrow} />
     <div class="body-copy [&_p]:max-w-none">
       <Content />
     </div>
   </div>
-  <RunGraph nodes={lifecycle} label={data.eyebrow} />
+  <RunGraph nodes={lifecycle} label={data.eyebrow} class="relative z-[1]" />
   <p class="mt-3 text-sm text-ink-muted">{data.caption}</p>
 </Section>

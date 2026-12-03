@@ -1,11 +1,8 @@
 ---
 title: Code and agents, together.
-eyebrow: What we do about it
+eyebrow: Fighting AI slop
+soon: soon
 cards:
-  - {
-      title: Sandboxed agents,
-      body: "Each run works in its own container, on its own branch. An agent writes code; it never merges it itself.",
-    }
   - {
       title: Checks that are code,
       body: "Tests, lint and merge guards run as plain commands. The model doesn't get to say they passed.",

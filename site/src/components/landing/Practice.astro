@@ -1,16 +1,19 @@
 ---
-// "What we do about it": the copy and the shepherd illustration; the taped cards, one per practice, two by two.
+// "Fighting AI slop": the copy and the shepherd illustration; the taped cards, one per practice, two by two, a card
+// about something not built yet stamped "soon".
 import { z } from "astro/zod";
 import { IllustrationSlot, landing } from "../../lib/copy";
 import Illustration from "../Illustration.astro";
 import NoteCard from "../NoteCard.astro";
 import Section from "../Section.astro";
+import Soon from "../Soon.astro";
 import SectionHeading from "../SectionHeading.astro";
 
 const Practice = z.object({
   title: z.string(),
   eyebrow: z.string(),
-  cards: z.array(z.object({ title: z.string(), body: z.string() })),
+  soon: z.string(),
+  cards: z.array(z.object({ title: z.string(), body: z.string(), soon: z.boolean().optional() })),
   illustration: IllustrationSlot,
 });
 const { data, Content } = await landing("practice", Practice);
@@ -30,14 +33,22 @@ const looks = [
       <div class="body-copy">
         <Content />
       </div>
-      <Illustration {...data.illustration} width={520} height={420} class="mt-2" />
+      <Illustration
+        {...data.illustration}
+        width={600}
+        height={520}
+        class="illustration-bleed illustration-big"
+      />
     </div>
     <div class="grid content-center gap-6 sm:grid-cols-2">
       {data.cards.map((card, i) => {
         const look = looks[i % looks.length] ?? looks[0];
         return (
           <NoteCard tilt={look?.tilt ?? 0} tapes={look ? [look.tape] : []} class="p-4">
-            <b class="mb-1 block font-heading text-base font-semibold">{card.title}</b>
+            <b class="mb-1 block font-heading text-base font-semibold">
+              {card.title}
+              {card.soon && <Soon label={data.soon} class="ml-1.5" />}
+            </b>
             <p class="text-sm leading-5 text-ink/90">{card.body}</p>
           </NoteCard>
         );

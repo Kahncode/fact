@@ -1,6 +1,7 @@
 ---
 title: A process that improves itself.
 eyebrow: Experiments
+soon: soon
 card_title: Cost per run, median per day
 sample_label: sample data
 legend: { median: median, half: half of the runs }

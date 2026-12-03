@@ -1,6 +1,6 @@
 ---
-// "For humans" (right under the hero): on the right the copy and, under it, the day's timeline, fact's runs against the
-// two times it asked for you, labelled sample data; on the left the desk illustration, large.
+// "For humans" (right under the hero): the copy alone on the right; on the left the desk illustration, large, and over
+// its empty lower margin the day's timeline, fact's runs against the two times it asked for you, labelled sample data.
 import { z } from "astro/zod";
 import { IllustrationSlot, fill, landing, samples } from "../../lib/copy";
 import DayTimeline from "../DayTimeline.astro";
@@ -41,19 +41,28 @@ const summary = fill(data.summary, { runs: day.runs, merged: day.merged, asks: d
       <div class="body-copy">
         <Content />
       </div>
-      <NoteCard class="mt-10" tilt={-1.2} tapes={["left:50px;top:-12px;transform:rotate(-4deg)"]}>
+    </div>
+    <div class="relative flex min-w-0 flex-col items-center">
+      <Illustration
+        {...data.illustration}
+        width={600}
+        height={460}
+        class="illustration-big pointer-events-none"
+      />
+      <NoteCard
+        class="relative z-[1] w-full min-[901px]:-mt-32"
+        tilt={-1.2}
+        tapes={["left:50px;top:-12px;transform:rotate(-4deg)"]}
+      >
         <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5">
           <b class="font-heading text-base font-semibold">{data.card_title}</b>
           <span class="ml-auto font-mono text-xs text-ink-muted">{data.sample_label}</span>
         </div>
         <DayTimeline day={day} lanes={data.lanes} summary={summary} label={data.card_title} />
-        <HandNote tilt={2} place="right:20px;top:-36px">
+        <HandNote tilt={2} place="right:20px;bottom:-40px">
           {data.note}
         </HandNote>
       </NoteCard>
-    </div>
-    <div class="flex min-w-0 items-center justify-center">
-      <Illustration {...data.illustration} width={560} height={500} />
     </div>
   </div>
 </Section>

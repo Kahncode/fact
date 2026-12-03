@@ -4,8 +4,8 @@ eyebrow: Where work comes from
 small: "Today fact reads GitHub Issues. A source is a small adapter: write yours, or ask."
 sources:
   - { name: GitHub Issues, tag: today }
-  - { name: "Errors, incidents, feedback", tag: yours }
-issue: { chip: "fact:ready", title: Checkout fails on retry, note: from an error report }
+  - { name: "Errors, incidents, user feedback", tag: yours }
+issue: { chip: ready, title: Checkout fails on retry, note: from an error report }
 change: { chip: merged, title: "A fix, reviewed", note: checks green }
 note: bug → fix → fewer bugs.
 ---

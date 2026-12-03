@@ -1,5 +1,5 @@
 ---
-title: Talk to us and the community.
+title: Get in touch.
 discord:
   title: Discord
   cta: { label: Join the Discord, link: discord, primary: true }
@@ -22,5 +22,3 @@ illustration:
     description: "two coffees on a table",
   }
 ---
-
-fact is built in public, and the people building with it talk on Discord. Prefer quiet? Get a note when something real ships. No countdowns, no "last chance".

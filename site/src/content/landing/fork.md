@@ -11,4 +11,4 @@ illustration:
   }
 ---
 
-fact is open source, Apache 2.0. It's free to host, modify and adapt to your own workflows. If you find it useful, it makes us happy.
+fact is open source. It's free to host, modify and adapt to your own workflows. If you find it useful, it makes us happy.

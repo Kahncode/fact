@@ -1,5 +1,5 @@
 ---
-title: Lots of work. Few signals.
+title: fact does the work. You make the calls.
 eyebrow: For humans
 card_title: Your day with fact
 sample_label: sample data

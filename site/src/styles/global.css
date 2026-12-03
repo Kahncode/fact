@@ -127,6 +127,28 @@
   }
 }
 
+/* An illustration bleeding under its section's copy (`illustration-bleed`): the generated images carry wide empty
+   margins, so on a wide screen the box is pulled up under the text above it, which stays on top, and `illustration-big`
+   draws it larger than its column; a section clips what passes the page's edge. */
+@media (min-width: 901px) {
+  .illustration-bleed {
+    margin-top: -96px;
+    margin-bottom: -48px;
+    pointer-events: none;
+  }
+  /* drawn larger than its box: the image's own margins take the overflow */
+  .illustration-big {
+    scale: 1.3;
+  }
+  [data-pencil-section] {
+    overflow-x: clip;
+  }
+  .copy:has(.illustration-bleed) > :not(.illustration) {
+    position: relative;
+    z-index: 1;
+  }
+}
+
 /* Below 900 px an illustration is a small doodle in its section's top corner, beside the heading, rather than a block
    of its own; the heading's first lines keep clear of it. */
 @media (max-width: 900px) {

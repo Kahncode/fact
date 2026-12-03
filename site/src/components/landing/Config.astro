@@ -32,7 +32,12 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
       <div class="body-copy">
         <Content />
       </div>
-      <Illustration {...data.illustration} width={520} height={420} class="mt-2" />
+      <Illustration
+        {...data.illustration}
+        width={640}
+        height={560}
+        class="illustration-bleed illustration-big"
+      />
     </div>
     <div class="relative grid gap-[34px] [&>*]:min-w-0">
       <NoteCard tilt={1} tapes={["left:40px;top:-12px;transform:rotate(-3deg)"]} id="code-card">

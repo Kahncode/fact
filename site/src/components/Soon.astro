@@ -1,0 +1,18 @@
+---
+// A "soon" stamp (site/DESIGN.md, Soon stamp): a feature the page shows that is not built yet, inked on like a rubber
+// stamp: mono capitals in `status-waiting`, a double border, a slight turn. The honesty rule's mark, never decoration.
+interface Props {
+  label: string;
+  class?: string;
+}
+const { label, class: className } = Astro.props;
+---
+
+<span
+  class:list={[
+    "soon-stamp inline-block -rotate-6 rounded-sm border-2 border-double border-status-waiting px-1.5 font-mono text-[11px] leading-4 font-bold tracking-[0.12em] text-status-waiting uppercase opacity-90",
+    className,
+  ]}
+>
+  {label}
+</span>

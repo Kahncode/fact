@@ -1,7 +1,13 @@
 ---
 title: Your whole development process, automated.
 eyebrow: What it does
-caption: One of fact's workflows, as its run page shows it. What does your loop look like?
+caption: What will your loop look like?
+illustration:
+  {
+    name: factory,
+    alt: "A small brick factory with crates on a conveyor, drawn in pencil",
+    description: "a small factory, crates rolling out",
+  }
 ---
 
 fact runs the full software development lifecycle: it plans the work with you, writes the code, runs the checks, fixes what fails, reviews, merges, and learns from the run. Work on many projects and repositories at once.
