@@ -42,6 +42,7 @@ from fact.api.schedule_switch import switch_schedule
 from fact.api.scheduler import start_project_pool
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
+from fact.api.task_planned_by import planned_by
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
 from fact.api.task_run_waits import RunWhere, run_waits
@@ -303,7 +304,8 @@ async def get_task(
         "schedule": schedules.get(task_key.lower()),
     }
     needs = await task_needs(session, task_key, [r.id for r in found])
-    return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs)
+    planner = await planned_by(session, project, task_key)
+    return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs, planned_by=planner)
 
 
 @router.post("/projects/{project}/tasks/{key:path}/ready", dependencies=[project("write", by_task())])

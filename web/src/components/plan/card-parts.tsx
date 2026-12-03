@@ -3,30 +3,29 @@ import { useState, type ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
+import { StatusChip, Tag } from "@/components/ui/chip";
 import { Field, Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
+import type { Status } from "@/lib/status";
 
 // What every card of the Tasks tab shares: its badge, the planned/ready toggle, its chips, its actions and the form
 // that edits its title, body and acceptance criteria.
 
 export type Badge = "new" | "edited" | "created";
 
-const BADGE_CLASSES: Record<Badge, string> = {
-  new: "border-sage-ink/40 text-sage-ink",
-  edited: "border-status-waiting/50 text-status-waiting",
-  created: "border-status-passed/50 text-status-passed",
+const BADGE_STATUS: Record<Badge, Status> = {
+  new: "passed",
+  edited: "waiting",
+  created: "passed",
 };
 
-export function CardBadge({ badge, href }: { badge: Badge; href?: string | undefined }) {
-  const classes = cn("rounded-md border px-1.5 py-0.5 text-xs", BADGE_CLASSES[badge]);
-  return href ? (
-    <a href={href} className={cn(classes, "hover:underline")}>
+/** Whether the card's task is new, an edit of an existing one, or created by the commit: a small status chip. */
+export function CardBadge({ badge }: { badge: Badge }) {
+  return (
+    <StatusChip size="sm" status={BADGE_STATUS[badge]}>
       {badge}
-    </a>
-  ) : (
-    <span className={classes}>{badge}</span>
+    </StatusChip>
   );
 }
 
@@ -62,12 +61,9 @@ export function ReadyToggle({
   );
 }
 
+/** A label, the priority or a dependency on a card: a tag (DESIGN.md, Components: `Tag`). */
 export function Chip({ children }: { children: ReactNode }) {
-  return (
-    <span className="rounded-md bg-paper-sunken px-1.5 py-0.5 font-mono text-xs text-ink-muted">
-      {children}
-    </span>
-  );
+  return <Tag muted>{children}</Tag>;
 }
 
 export function CardActions({

@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
@@ -206,6 +207,17 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
       <Section term="All runs">
         <Totals task={task} />
       </Section>
+      {task.planned_by && (
+        <Section term="Planned in">
+          <Link
+            to="/projects/$project/tasks/$key/plan"
+            params={{ project, key: task.planned_by.task_key }}
+            className="font-mono text-sage-ink hover:underline"
+          >
+            {task.planned_by.task_key}
+          </Link>
+        </Section>
+      )}
       <TaskFields project={project} task={task} />
       {/* an internal task has no tracker, so no parent, sub-issues or dependencies */}
       {!isInternalKey(task.key) && <Relations project={project} task={task} list={list} />}

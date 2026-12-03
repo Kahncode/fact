@@ -303,6 +303,11 @@ class _SeededHandle:
             if answer.decision == GateDecision.APPROVE:
                 await move_on(client, run_id, step["stage_id"])
 
+    async def cancel(self, **_: object) -> None:
+        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
+        async with _client(self._app) as client:
+            await seeded_planning.cancel(client, self._workflow_id)
+
     async def query(self, name: str, **_: object) -> WorkflowStatus:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:

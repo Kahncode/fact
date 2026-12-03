@@ -1,136 +1,107 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { useFinish, usePlanTask } from "@/api/planning-queries";
-import { Icon } from "@/components/icons";
-import { Button } from "@/components/ui/button";
-import { formatUsd } from "@/lib/format";
+import { StatusChip } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
+import { formatUsd } from "@/lib/format";
+import type { Status } from "@/lib/status";
 
-// The planning view's header (docs/spec/11-ui-and-notifications.md, Planning view): the task's key and title, the
-// session's state, its cost and turns, Finish while it goes, and Continue (Plan again) once it ended.
+// The planning view's header (docs/spec/11-ui-and-notifications.md, Planning view): the title and key, the session's
+// state, its cost and turns, and no action: every action is docked beside Send.
 
 type Run = Schemas["RunDetail"];
 type Session = Schemas["SessionStatus"];
-type Task = Schemas["TaskDetail"];
 
-/** What the session is doing, in a few words. */
-function sessionState(run: Run | undefined, session: Session | undefined): string {
-  if (!run) return "not started";
-  if (run.status === "finished") return `ended (${run.outcome ?? "finished"})`;
-  if (!session) return "starting";
-  if (session.conflict) return "conflict with the default branch";
-  if (session.state === "waiting") return "waiting for you";
-  return session.state;
+interface SessionState {
+  status: Status;
+  words: string;
+  pulse?: boolean;
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-1.5">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{children}</dd>
-    </div>
-  );
+/** What the session is doing, as its chip says it. */
+function sessionState(run: Run | undefined, session: Session | undefined): SessionState {
+  if (!run) return { status: "queued", words: "Not started" };
+  if (run.status === "finished") {
+    if (run.outcome === "succeeded") return { status: "passed", words: "Committed" };
+    if (run.outcome === "stopped") return { status: "queued", words: "Abandoned" };
+    return { status: "failed", words: `Ended (${run.outcome ?? "finished"})` };
+  }
+  if (!session) return { status: "running", words: "Starting", pulse: true };
+  if (session.conflict) return { status: "waiting", words: "Conflict with the default branch" };
+  if (session.state === "thinking")
+    return { status: "running", words: "Planner is thinking", pulse: true };
+  if (session.state === "committing")
+    return { status: "running", words: "Committing the plan", pulse: true };
+  if (session.state === "applying") return { status: "running", words: "Applying", pulse: true };
+  return { status: "waiting", words: "Waiting for you" };
 }
 
 export function PlanHeader({
   project,
-  task,
+  title,
+  taskKey,
   run,
   session,
-  onStarted,
 }: {
   project: string;
-  task: Task;
+  title: string;
+  /** The session's task; none on a new session's page, before its first message. */
+  taskKey: string | undefined;
   run: Run | undefined;
   session: Session | undefined;
-  onStarted: () => void;
 }) {
-  const finish = useFinish(run?.id ?? "");
-  const plan = usePlanTask(project);
-  const navigate = useNavigate();
-  const going = run !== undefined && run.status !== "finished";
-  const error = finish.error ?? plan.error;
+  const state = sessionState(run, session);
+  const facts = [
+    "Planning session",
+    session ? `${String(session.turns)} turn${session.turns === 1 ? "" : "s"}` : undefined,
+    run ? `${formatUsd(run.cost_usd)}${run.cost_unknown_steps > 0 ? " +?" : ""}` : undefined,
+  ].filter(Boolean);
   return (
-    <header className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Heading level="page">{task.title}</Heading>
-          <span className="font-mono text-sm text-muted-foreground">{task.key}</span>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {going ? (
-            <Button
-              writes
-              variant="secondary"
-              disabled={session?.state !== "waiting"}
-              pending={finish.isPending}
-              onClick={() => {
-                finish.mutate();
-              }}
-            >
-              <Icon name="passed" />
-              Finish
-            </Button>
-          ) : (
-            <Button
-              writes
-              pending={plan.isPending}
-              onClick={() => {
-                plan.mutate(task.key, {
-                  onSuccess: (started) => {
-                    if (started.key === task.key) onStarted();
-                    // Continue on a committed session: a new session task holds the new session
-                    else
-                      void navigate({
-                        to: "/projects/$project/tasks/$key/plan",
-                        params: { project, key: started.key },
-                      });
-                  },
-                });
-              }}
-            >
-              <Icon name="ai" />
-              {run ? "Continue" : "Plan"}
-            </Button>
-          )}
-        </div>
-      </div>
-      <dl aria-label="Session" className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
-        <Fact label="Session">
-          <span role="status">{sessionState(run, session)}</span>
-        </Fact>
-        {run && (
-          <Fact label="Cost">
-            <span className="font-mono tabular-nums">
-              {formatUsd(run.cost_usd)}
-              {run.cost_unknown_steps > 0 && " +?"}
-            </span>
-          </Fact>
-        )}
-        {session && (
-          <Fact label="Turns">
-            <span className="font-mono tabular-nums">{session.turns}</span>
-          </Fact>
-        )}
-        {run && (
-          <Fact label="Run">
+    <header className="flex flex-wrap items-start gap-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
+          <Link
+            to="/projects/$project/tasks"
+            params={{ project }}
+            className="text-sage-ink hover:underline"
+          >
+            Tasks
+          </Link>
+          {" / "}
+          {taskKey ? (
             <Link
-              to="/projects/$project/runs/$runId"
-              params={{ project, runId: run.id }}
-              className="text-sage-ink hover:underline"
+              to="/projects/$project/tasks/$key"
+              params={{ project, key: taskKey }}
+              className="font-mono text-sage-ink hover:underline"
             >
-              its page
+              {taskKey}
             </Link>
-          </Fact>
-        )}
-      </dl>
-      {error && (
-        <p role="alert" className="text-sm text-status-failed">
-          {error.message}
+          ) : (
+            <span>New task</span>
+          )}
+        </nav>
+        <Heading level="page">{title}</Heading>
+        <p aria-label="Session" className="text-xs text-muted-foreground">
+          <span className="font-mono tabular-nums">{facts.join(" · ")}</span>
+          {run && (
+            <>
+              {" · "}
+              <Link
+                to="/projects/$project/runs/$runId"
+                params={{ project, runId: run.id }}
+                className="text-sage-ink hover:underline"
+              >
+                its run
+              </Link>
+            </>
+          )}
         </p>
-      )}
+      </div>
+      <span role="status">
+        <StatusChip status={state.status} pulse={state.pulse === true}>
+          {state.words}
+        </StatusChip>
+      </span>
     </header>
   );
 }

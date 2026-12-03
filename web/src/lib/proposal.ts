@@ -1,6 +1,7 @@
-// A planning proposal as the planning view shows and edits it (docs/spec/08-planning.md, Proposal and Apply): the
-// interactive step's current `output` (`fact.core.proposal.Proposal`, JSON data the schema leaves untyped), the tasks
-// to create named by `ref` and the edits to existing tasks by key. The person's edits replace the whole output
+// A planning proposal as the planning view shows and edits it (docs/spec/08-planning.md, Proposal and commit): the
+// session's current `output`, stored as the run's `proposal` output (`fact.core.proposal.Proposal`, JSON data the
+// schema leaves untyped), the tasks to create named by `ref`, the edits to existing tasks by key, and what becomes of
+// the session's own tracker task (`subject`). The person's edits replace the whole output
 // (`PUT /runs/{id}/session/output`), so every change here returns a new proposal.
 
 export interface ProposedTask {
@@ -13,6 +14,8 @@ export interface ProposedTask {
   parent?: string | null;
   depends_on?: string[];
   ready?: boolean;
+  /** An idea not planned yet (`fact:idea`, no status); never with `ready`. */
+  idea?: boolean;
 }
 
 export interface TaskEdit {
@@ -28,12 +31,16 @@ export interface TaskEdit {
   ready?: boolean | null;
 }
 
+/** What a commit does with the tracker task the session is on: edits it into its plan, or closes it as not planned. */
+export type SubjectFate = "edit" | "supersede";
+
 export interface Proposal {
   create: ProposedTask[];
   edit: TaskEdit[];
+  subject?: SubjectFate | null;
 }
 
-/** What the last Apply wrote (`ApplyResult`): each created task's key by ref, the keys edited. */
+/** What a commit (or an Apply) wrote (`ApplyResult`, the run's `tasks` output): each created task's key by ref, the keys edited. */
 export interface Applied {
   created: Record<string, string>;
   edited: string[];
@@ -48,7 +55,10 @@ export function asProposal(output: unknown): Proposal | undefined {
   if (!isRecord(output)) return undefined;
   const create = Array.isArray(output.create) ? (output.create as ProposedTask[]) : [];
   const edit = Array.isArray(output.edit) ? (output.edit as TaskEdit[]) : [];
-  return { create, edit };
+  const subject =
+    output.subject === "edit" || output.subject === "supersede" ? output.subject : undefined;
+  // an edit sends the whole proposal back: what becomes of the session's task goes with it
+  return subject ? { create, edit, subject } : { create, edit };
 }
 
 export function asApplied(value: unknown): Applied | undefined {
@@ -88,20 +98,17 @@ export function proposalRows(proposal: Proposal): ProposalRow[] {
   ];
 }
 
-/** What Apply will do: the tasks it creates, and the ones it updates (edits, and tasks an earlier Apply created). */
-export function applyCounts(proposal: Proposal, applied: Applied | undefined) {
-  const created = applied?.created ?? {};
-  const again = proposal.create.filter((task) => task.ref in created).length;
-  return { create: proposal.create.length - again, update: proposal.edit.length + again };
-}
-
-/** Apply's label: "Create 4 · Update 1", or just what it does. */
-export function applyLabel(counts: { create: number; update: number }): string {
-  const parts = [
-    counts.create > 0 ? `Create ${String(counts.create)}` : "",
-    counts.update > 0 ? `Update ${String(counts.update)}` : "",
-  ].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : "Apply";
+/** What a commit will write: the tasks to create by planned, ready or idea, and the edits of other tasks. */
+export function commitCounts(proposal: Proposal, sessionKey: string) {
+  const edits = proposal.edit.filter((edit) => edit.key.toLowerCase() !== sessionKey.toLowerCase());
+  return {
+    ready: proposal.create.filter((task) => task.ready).length,
+    idea: proposal.create.filter((task) => !task.ready && task.idea).length,
+    planned: proposal.create.filter((task) => !task.ready && !task.idea).length,
+    create: proposal.create.length,
+    edit: edits.length,
+    linked: proposal.create.some((task) => (task.depends_on ?? []).length > 0),
+  };
 }
 
 /** The proposal with the task `ref` changed by `change`. */
@@ -133,6 +140,7 @@ export function removeTask(proposal: Proposal, ref: string): Proposal {
     parent === ref ? (removed?.parent ?? null) : (parent ?? null);
   const drop = (names: string[] | undefined) => (names ?? []).filter((name) => name !== ref);
   return {
+    ...proposal,
     create: proposal.create
       .filter((task) => task.ref !== ref)
       .map((task) => ({

@@ -10,7 +10,7 @@ import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { OnboardingPage } from "@/routes/onboarding";
-import { PlanPage } from "@/routes/plan";
+import { NewPlanPage, PlanPage } from "@/routes/plan";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -183,6 +183,16 @@ const projectTaskPlanRoute = createRoute({
   },
 });
 
+// A new planning session before its first message (New task): Send creates its session task and opens its view.
+const projectNewPlanRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "plan",
+  component: function ProjectNewPlan() {
+    const { project } = projectNewPlanRoute.useParams();
+    return <NewPlanPage project={project} />;
+  },
+});
+
 // One run's page; the step attempt whose side panel is open is `?step=<id>`.
 const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -262,6 +272,7 @@ export const routeTree = rootRoute.addChildren([
     projectTasksRoute,
     projectTaskRoute,
     projectTaskPlanRoute,
+    projectNewPlanRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

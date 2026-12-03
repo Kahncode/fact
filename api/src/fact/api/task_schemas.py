@@ -139,6 +139,13 @@ class TaskOut(BaseModel):
         )
 
 
+class PlannedBy(BaseModel):
+    """The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session."""
+
+    run: str
+    task_key: str
+
+
 class TaskDetail(TaskOut):
     """A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first."""
 
@@ -146,3 +153,4 @@ class TaskDetail(TaskOut):
     acceptance_criteria: list[str]
     runs: list[RunOut]
     needs: TaskNeeds | None = None  # what it needs from a person, as far as fact knows; None when nothing asks
+    planned_by: PlannedBy | None = None  # the planning session whose commit created it; None for any other task

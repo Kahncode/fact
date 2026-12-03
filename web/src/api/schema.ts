@@ -3030,6 +3030,16 @@ export interface components {
             /** Project */
             project: string;
         };
+        /**
+         * PlannedBy
+         * @description The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.
+         */
+        PlannedBy: {
+            /** Run */
+            run: string;
+            /** Task Key */
+            task_key: string;
+        };
         /** PlannedRequest */
         PlannedRequest: {
             /**
@@ -4588,6 +4598,7 @@ export interface components {
             needs?: components["schemas"]["TaskNeeds"] | null;
             /** Parent */
             parent: string | null;
+            planned_by?: components["schemas"]["PlannedBy"] | null;
             /** Position */
             position?: number | null;
             /** Priority */

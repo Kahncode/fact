@@ -1,72 +1,70 @@
-import { useMemo, type ReactNode, type RefObject } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { RelativeTime } from "@/components/relative-time";
-import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
-import { landings, type Landing } from "@/lib/landings";
+import {
+  changedSince,
+  checkpointChanges,
+  diffStat,
+  statLabel,
+  type FileChange,
+} from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
-import { Surface } from "@/components/ui/surface";
 
-// The planning view's left column (docs/spec/11-ui-and-notifications.md, Planning view): the task's conversation, its
-// messages as the run recorded them, each push the session made noted where it happened, the turn running streamed
-// live, the planner's numbered questions as one-click answers, and the composer at the bottom.
+// The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
+// runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
+// live, and the planner's numbered questions as one-click answers. It scrolls; the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
 type Run = Schemas["RunDetail"];
 
-type Item = { at: string; message: Message } | { at: string; landing: Landing };
+type Item = { at: string; message: Message } | { at: string; edited: FileChange[] };
 
-function PersonMessage({ author, body }: { author: string; body: string }) {
+export function PersonMessage({ author, body }: { author: string; body: string }) {
   return (
-    <li className="flex flex-col items-end gap-1">
-      <span className="text-xs text-muted-foreground">{author}</span>
-      <div className="max-w-[85%] rounded-md bg-paper-sunken px-3 py-2 text-sm whitespace-pre-wrap">
-        {body}
-      </div>
+    <li className="flex max-w-[72ch] flex-col gap-1 self-end rounded-md border bg-sage-soft px-3 py-2">
+      <span className="text-xs font-medium text-muted-foreground">{author}</span>
+      <div className="text-sm whitespace-pre-wrap">{body}</div>
     </li>
   );
 }
 
 function AgentMessage({ message, project }: { message: Message; project: string }) {
   return (
-    <li className="flex flex-col gap-1">
-      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <Icon name="agent" />
-        {message.author} · <RelativeTime value={message.at} />
+    <li className="flex max-w-[72ch] flex-col gap-1">
+      <span className="flex items-baseline gap-2 text-sm">
+        <b className="font-medium">Planner</b>
+        <span className="text-xs text-muted-foreground">
+          <RelativeTime value={message.at} />
+        </span>
       </span>
-      <Surface padding="compact">
-        <Markdown text={message.body} reading={false} project={project} />
-      </Surface>
+      <Markdown text={message.body} reading={false} project={project} />
     </li>
   );
 }
 
+/** A line of what happened (`fact`'s own message, what a checkpoint edited): mono 12 px, muted. */
 function Note({ children }: { children: ReactNode }) {
-  return <li className="px-1 text-xs text-muted-foreground">{children}</li>;
+  return <li className="py-1 font-mono text-xs text-muted-foreground">{children}</li>;
 }
 
-function PushNote({ landing }: { landing: Landing }) {
-  const count = landing.commits.length;
+function EditedNote({ edited }: { edited: FileChange[] }) {
   return (
     <Note>
-      <Icon name="pr" /> Pushed {count} commit{count === 1 ? "" : "s"} to{" "}
-      <a
-        href={`https://github.com/${landing.repo}/commit/${landing.head}`}
-        target="_blank"
-        rel="noreferrer"
-        className="text-sage-ink hover:underline"
-      >
-        {landing.repo}@{landing.head.slice(0, 7)}
-      </a>
-      {landing.commits[0] && `: ${landing.commits.map((c) => c.subject).join(", ")}`}
+      ▸{" "}
+      {edited.map((change, index) => (
+        <span key={`${change.repo}:${change.path}`}>
+          {index > 0 && " · "}
+          <b className="font-bold text-ink">Edited</b> {change.path}{" "}
+          <b className="font-bold text-ink">{statLabel(diffStat(change.diff))}</b>
+        </span>
+      ))}
     </Note>
   );
 }
@@ -86,8 +84,7 @@ function Choices({
   const readOnly = useReadOnly(); // its buttons say so in their own tooltip
   return (
     <li aria-label="Answer the questions" role="group" className="flex flex-wrap gap-2">
-      <Button writes size="sm" pending={sending} onClick={onTakeAll}>
-        <Icon name="approve" />
+      <Button writes size="sm" variant="secondary" pending={sending} onClick={onTakeAll}>
         Take every recommendation
       </Button>
       {ids.map((id) => (
@@ -108,52 +105,54 @@ function Choices({
   );
 }
 
+/** The conversation with a note wherever a checkpoint changed the spec, oldest first. */
+function items(messages: readonly Message[], run: Run | undefined): Item[] {
+  const all: Item[] = messages.map((message) => ({ at: message.at, message }));
+  let before: FileChange[] = [];
+  for (const checkpoint of checkpointChanges(run)) {
+    const edited = changedSince(before, checkpoint.changes);
+    if (edited.length > 0) all.push({ at: checkpoint.at, edited });
+    before = checkpoint.changes;
+  }
+  return all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+}
+
 export function Conversation({
   project,
   run,
   session,
   messages,
   opening,
-  composing,
-  onComposingChange,
-  composerRef,
-  onSend,
   sending,
-  sendError,
+  onPick,
+  onSend,
+  empty,
 }: {
   project: string;
   run: Run | undefined;
   session: Session | undefined;
   messages: readonly Message[];
   /** A session task's first message, its body: the conversation starts with it. */
-  opening: string | undefined;
-  composing: string;
-  onComposingChange: (text: string) => void;
-  composerRef: RefObject<HTMLTextAreaElement | null>;
-  onSend: (text: string) => void;
+  opening?: string | undefined;
   sending: boolean;
-  sendError: Error | null;
+  /** A question's recommendation picked: it joins the composer. */
+  onPick: (answer: string) => void;
+  onSend: (text: string) => void;
+  /** What an empty conversation says (a new session, before its first message). */
+  empty?: ReactNode;
 }) {
-  const items = useMemo(() => {
-    const all: Item[] = [
-      ...messages.map((message) => ({ at: message.at, message })),
-      ...landings(run).map((landing) => ({ at: landing.at, landing })),
-    ];
-    return all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-  }, [messages, run]);
+  const listed = useMemo(() => items(messages, run), [messages, run]);
   const waiting = session?.state === "waiting";
   const last = messages.at(-1);
   const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
-  const send = () => {
-    if (composing.trim()) onSend(composing);
-  };
   return (
-    <section aria-label="Conversation" className="flex min-h-0 flex-col gap-3">
-      <ol className="flex flex-col gap-3">
+    <section aria-label="Conversation" className="flex min-h-0 flex-1 flex-col overflow-auto">
+      <ol className="flex flex-col gap-4 p-1 pb-4">
+        {!opening && listed.length === 0 && empty}
         {opening && <PersonMessage author="You" body={opening} />}
-        {items.map((item) =>
-          "landing" in item ? (
-            <PushNote key={`${item.landing.repo}:${item.landing.head}`} landing={item.landing} />
+        {listed.map((item) =>
+          "edited" in item ? (
+            <EditedNote key={`edited:${item.at}`} edited={item.edited} />
           ) : item.message.author_type === "person" ? (
             <PersonMessage
               key={item.message.id}
@@ -167,15 +166,13 @@ export function Conversation({
           ),
         )}
         {session?.state === "thinking" && run && <LiveTurn run={run} stageId={session.stage_id} />}
-        {session?.state === "applying" && <Note>Applying the proposal…</Note>}
+        {session?.state === "committing" && <Note>Committing the plan…</Note>}
         {ids.length > 0 && (
           <Choices
             ids={ids}
             sending={sending}
             onPick={(id) => {
-              onComposingChange(
-                composing.trim() ? `${composing.trimEnd()}\n${id} yes` : `${id} yes`,
-              );
+              onPick(`${id} yes`);
             }}
             onTakeAll={() => {
               onSend(`Yes to every recommendation (${ids.join(", ")}).`);
@@ -183,54 +180,6 @@ export function Conversation({
           />
         )}
       </ol>
-      <form
-        aria-label="Message the planner"
-        className="sticky bottom-0 flex flex-col gap-2 border-t bg-background pt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
-        }}
-      >
-        <Writes className="flex w-full flex-col">
-          {(readOnly) => (
-            <Textarea
-              ref={composerRef}
-              aria-label="Message"
-              rows={3}
-              value={composing}
-              disabled={readOnly}
-              placeholder={waiting ? "Answer, or ask for changes" : "The planner is busy…"}
-              onChange={(event) => {
-                onComposingChange(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                  event.preventDefault();
-                  if (waiting) send();
-                }
-              }}
-            />
-          )}
-        </Writes>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground">Ctrl+Enter sends</span>
-          <Button
-            writes
-            type="submit"
-            size="sm"
-            disabled={!waiting || !composing.trim()}
-            pending={sending}
-          >
-            <Icon name="instruct" />
-            Send
-          </Button>
-        </div>
-        {sendError && (
-          <p role="alert" className="text-sm text-status-failed">
-            Could not send the message: {sendError.message}
-          </p>
-        )}
-      </form>
     </section>
   );
 }

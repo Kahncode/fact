@@ -1,39 +1,72 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-// New task and the planning view against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning
-// workflow, and `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, a
-// proposal (a parent and one sub-issue) with the reply to the first message, and Apply saying what it created. It adds
-// a session task and a run, so it runs after every other scenario (`playwright.config.ts`).
+// The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
+// `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, then a reply carrying a
+// proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
+// it created, Abandon stops the run and Continue starts it again. It adds session tasks and runs, so it runs after
+// every other scenario (`playwright.config.ts`).
 
-test("New task opens the planning view; a message brings a proposal, which Apply creates", async ({
-  page,
-}) => {
+/** New task's empty page; the first Send creates the session task and opens its page. */
+async function startSession(page: Page, message: string) {
   await page.goto("/projects/demo/tasks");
   await page.getByRole("button", { name: "New task" }).click();
-  await page.getByRole("textbox", { name: "First message" }).fill("Export items as CSV");
-  await page.getByRole("button", { name: "Start planning" }).click();
+  await expect(page).toHaveURL(/\/projects\/demo\/plan$/);
+  await expect(page.getByRole("button", { name: /Commit plan/ })).toBeDisabled();
+  await page.getByRole("textbox", { name: "Message" }).fill(message);
+  await page.getByRole("button", { name: "Send" }).click();
 
   await expect(page).toHaveURL(/\/projects\/demo\/tasks\/fact%3Ademo%2Fplan-\d+\/plan$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Export items as CSV");
-  const conversation = page.getByRole("region", { name: "Conversation" });
-  await expect(conversation.getByText(/Should the export cover archived items/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(message);
+  await expect(
+    page
+      .getByRole("region", { name: "Conversation" })
+      .getByText(/Should the export cover archived items/),
+  ).toBeVisible();
+}
+
+test("a message gets a proposal, and Commit plan lands it and files its tasks", async ({
+  page,
+}) => {
+  await startSession(page, "Export items as CSV");
   await expect(page.getByText("No proposal yet")).toBeVisible();
 
   await page.getByRole("textbox", { name: "Message" }).fill("1.1 yes, 1.2 medium");
   await page.getByRole("button", { name: "Send" }).click();
 
+  const conversation = page.getByRole("region", { name: "Conversation" });
   await expect(conversation.getByText("1.1 yes, 1.2 medium")).toBeVisible();
-  const tasks = page.getByRole("list", { name: "Proposed tasks" });
-  await expect(
-    tasks.getByRole("listitem", { name: "feat(api): the CSV export route" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Create 2" }).click();
+  const route = page
+    .getByRole("list", { name: "Proposed tasks" })
+    .getByRole("listitem", { name: "feat(api): the CSV export route" });
+  await expect(route).toBeVisible();
+  await page.getByRole("button", { name: "Spec 1" }).click();
+  await expect(page.getByText("+Items export as CSV, archived ones left out.")).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Update 2" })).toBeVisible();
-  await expect(
-    tasks
-      .getByRole("listitem", { name: "feat(api): the CSV export route" })
-      .getByRole("link", { name: "gh:example/demo#101", exact: true }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: /Commit plan/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Commit plan" });
+  await expect(dialog.getByText("spec/export.md")).toBeVisible();
+  await dialog.getByRole("button", { name: "Commit plan" }).click();
+
+  await expect(page.getByRole("status").getByText("Committed")).toBeVisible();
+  await page.getByRole("button", { name: "Tasks 2" }).click();
+  await expect(route.getByRole("link", { name: "gh:example/demo#101", exact: true })).toBeVisible();
   await expect(conversation.getByText(/Created gh:example\/demo#100/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+});
+
+test("Abandon asks first and ends the session; Continue opens it again", async ({ page }) => {
+  await startSession(page, "Import items from CSV");
+
+  await page.getByRole("button", { name: "Abandon" }).click();
+  await page
+    .getByRole("dialog", { name: "Abandon this session?" })
+    .getByRole("button", { name: "Abandon session" })
+    .click();
+
+  await expect(page.getByRole("status").getByText("Abandoned")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue" }).click();
+
+  await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Message" })).toBeVisible();
 });

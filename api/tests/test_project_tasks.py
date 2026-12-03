@@ -190,6 +190,21 @@ async def test_task_detail_has_its_runs_and_tracker_url(app: FastAPI, client: As
     assert (await client.get(f"{TASKS}/gh:acme/app%2399")).status_code == 404  # noqa: PLR2004
 
 
+async def test_a_task_created_by_a_planning_commit_names_its_session(client: AsyncClient) -> None:
+    planner = await _add_run(client, 1, "fact:issues/plan-1", trigger="plan", status="finished", outcome="succeeded")
+    other = await _add_run(client, 2, "gh:acme/app#6")  # not a planning run: its `tasks` output names no session
+    for run_id, created in ((planner, {"t1": "gh:acme/app#1"}), (other, {"f1": "gh:acme/app#3"})):
+        tasks = {"output_type": "tasks", "data": {"created": created, "edited": ["gh:acme/app#4"]}}
+        await client.put(f"/api/v1/runs/{run_id}/outputs/tasks", json=tasks)
+
+    planned = (await client.get(f"{TASKS}/gh:acme/app%231")).json()
+    edited = (await client.get(f"{TASKS}/gh:acme/app%234")).json()
+    filed = (await client.get(f"{TASKS}/gh:acme/app%233")).json()
+
+    assert planned["planned_by"] == {"run": planner, "task_key": "fact:issues/plan-1"}
+    assert (edited["planned_by"], filed["planned_by"]) == (None, None)  # edited, or created by a run that is no session
+
+
 async def test_a_mirrored_tasks_page_shows_its_body_from_the_mirror_then_hydrates_it_once_stale(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:
