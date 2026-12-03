@@ -16,7 +16,7 @@ test("Plan on a held task's card starts its planning and opens the planning view
   server.use(
     http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
       planned.push(params.key);
-      return response(200).json({
+      return response(201).json({
         key: params.key,
         run: {
           run_id: "p1",
