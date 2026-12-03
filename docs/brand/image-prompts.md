@@ -4,10 +4,10 @@ Prompts for the pencil illustrations of fact: the app's empty states (issue #409
 
 ## How to use (Gemini app)
 
-1. Open a new chat and paste the **meta prompt** once.
-2. For each image send only the subject line from the lists below. Ask for four variants and pick one.
-3. If the style drifts, if text appears in the picture, or if the background is not flat, paste the meta prompt again, then re-roll.
-4. Save the original, full size, as a PNG or JPEG: `web/public/brand/sketches/<name>.png` (or `.jpg`) for the app, then run `uv run scripts/web_sketches.py` and commit what it writes beside it; `site/src/assets/illustrations/<name>.png` for the landing page (planned). The build turns the flat cream background into transparent paper, so a flat background matters more than anything else.
+1. Send the **meta prompt** and one `SUBJECT:` line from the lists below **together, in every message**: in a long chat Gemini drifts from the rules and copies the earlier images' composition.
+2. Attach a **reference image** with each message once you have one you like (the logomark, or the first illustration you kept): it holds the style better than any wording.
+3. Ask for four variants and pick one. Re-roll when text appears, the background is not flat, or the accent is not one clear green.
+4. Save the original, full size, as a PNG under `brand/pencil/`: `sketches/<name>.png` for the app, `illustrations/<name>.png` for the landing page, `logomark.png` for the logo. The source is never shipped: `scripts/pencil_masks.py` turns it into two masks the page colours with the design tokens (`docs/spec/20-site.md`, Illustrations), so exact colours do not matter, only three clean ones: a flat light background, graphite, one green accent. Commit the PNG with its masks (the pre-commit hook makes them). Until that script exists, the app's sketches are originals in `web/public/brand/sketches/` (`.png` or `.jpg`) that `uv run scripts/web_sketches.py` turns into transparent `.webp` files committed beside them.
 
 ## Meta prompt
 
@@ -20,7 +20,7 @@ A hand drawing in graphite pencil on warm cream paper, scanned flat. Confident, 
 PALETTE (three things only)
 1. Background: one flat, uniform warm cream (#F0ECE1), edge to edge. No vignette, no gradient, no shadows, no paper edges, no border. A very faint paper grain is fine.
 2. Line: graphite grey-black (#2F2E2B), with varying pressure.
-3. One accent: a single flat shape in muted sage green (#748D78), usually a solid disc behind or beside the subject, slightly off-register as in a risograph print. Use the accent exactly once, as the SUBJECT says. No other colours.
+3. One accent: a single flat shape in muted sage green (around #5A7560), usually a solid disc behind or beside the subject, slightly off-register as in a risograph print. Use the accent exactly once, as the SUBJECT says. No other colours.
 
 COMPOSITION
 Square, 1:1. One scene, centered, a few elements at most, with generous empty space around it (at least 15% margin on every side) so it can be cut out. Side-on or three-quarter view, calm and readable at small size.
@@ -32,10 +32,10 @@ NEVER
 Text, letters, numbers, logos, signatures, watermarks, frames or borders. Gradients, glow, neon, 3D, photorealism, digital airbrushing, heavy shading, busy backgrounds, symmetrical clip-art, a stock-icon look. No faces unless the SUBJECT asks for one.
 
 OUTPUT
-One image, square. The cream background must be perfectly flat so it can be removed later.
+One image, square. The cream background must be perfectly flat and the accent a single clear green, so the drawing can be separated from them later.
 ```
 
-What changed from the first logo prompt: it names no other brands (the model copies logos it is told to resemble); it asks for a flat, border-free background so the build can remove it; the accent is the brand's sage, used once, off-register; "risograph" describes only the accent, not the whole image; the drawing is described by how a person draws (overshoot, construction lines) instead of "minimalist"; and the never-list is short and specific.
+What changed from the first logo prompt: it names no other brands (the model copies logos it is told to resemble); it asks for a flat, border-free background and one clear green so the build can separate the pencil and the accent into masks; the accent is the brand's sage, used once, off-register; "risograph" describes only the accent, not the whole image; the drawing is described by how a person draws (overshoot, construction lines) instead of "minimalist"; and the never-list is short and specific.
 
 ## Subjects: the app's empty states (#409)
 

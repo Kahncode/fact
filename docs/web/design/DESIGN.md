@@ -50,7 +50,7 @@ Tints: a callout's fill is its status colour at 10–15% over the surface (`bg-s
 
 ### Notes on the values
 
-- `sage` is `#5a7560`: darkened so text on the primary button reads 4.68:1. `sage` and `sage-ink` are close in lightness; they are told apart by use (a fill, or a text colour; never small text in `sage`). The logomark's sage disc must match this tint (to be redrawn, with a dark version).
+- `sage` is `#5a7560`: darkened so text on the primary button reads 4.68:1. `sage` and `sage-ink` are close in lightness; they are told apart by use (a fill, or a text colour; never small text in `sage`). The logomark's disc takes this token at render time (its masks, below), so it always matches.
 - `ink-muted` is `#66625b`: muted text and placeholders on the sunken paper read 4.64:1 (5.61:1 on a card).
 
 ## Typography
@@ -129,6 +129,5 @@ Derived from the light theme as the tokens above; rules that are not just "swap 
 - The inbox badge uses `badge-fill` (the amber at 38% over the page in dark) with ordinary `ink` for its number; the full-brightness amber glares on charcoal. Text on any other full `status-*` fill needs checking in dark.
 - Destructive button text is `destructive-foreground`, not `text-white`.
 - Third-party palettes must have a dark pair: the ANSI colours (`lib/ansi.ts` reads `--ansi-0` to `--ansi-15`, black on dark being invisible otherwise), markdown code blocks (sunken paper), the graph canvas (`paper-raised` with `graph-dot`).
-- The logomark is a pencil drawing on a pale ground. In dark the header's logo cell needs a dark-ground version, or sit on `paper` with the drawing as is (the preview shows the pale tile); decide with the brand owner.
-- The empty states' sketches are one set of images for both themes: graphite and sage on transparency, drawn for the cream paper. On the charcoal paper the graphite lines read faintly; an inverted or dark-paper variant is still to be made and checked against `paper`.
+- The logomark and the empty states' generated sketches are two masks filled with `ink` and `sage` (`docs/spec/20-site.md`, Illustrations): in dark they read as light pencil on dark paper, with no separate dark version and no pale tile. Until the masks are built, the app's sketches are graphite and sage on transparency (`scripts/web_sketches.py`), drawn for the cream paper, and read faintly on the charcoal one.
 - The dark chart series are lifted by the same rule as light but still need the dataviz validator when built.
