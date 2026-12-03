@@ -119,6 +119,19 @@ export function failureRate(stage: StageInsight): number | null {
   return stage.runs ? stage.failed_runs / stage.runs : null;
 }
 
+/** A stage's share of the cost and of the machine time of every stage in the response (the picked version's). */
+export function workflowShares(
+  stage: StageInsight,
+  stages: readonly StageInsight[],
+): { cost: number | null; time: number | null } {
+  const cost = stages.reduce((sum, each) => sum + Number(each.cost_usd), 0);
+  const time = stages.reduce((sum, each) => sum + each.machine_seconds, 0);
+  return {
+    cost: cost > 0 ? Number(stage.cost_usd) / cost : null,
+    time: time > 0 ? stage.machine_seconds / time : null,
+  };
+}
+
 /** A known cost, marked when some steps reported none (their cost is unknown, never 0). */
 export function formatCost(usd: string, unknownSteps: number): string {
   return unknownSteps > 0 ? `${formatUsd(usd)}+` : formatUsd(usd);

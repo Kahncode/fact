@@ -88,6 +88,7 @@ class StageDay(BaseModel):
     """A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it."""
 
     day: date
+    runs: int  # the runs that ended that day and reached the stage
     seconds: Spread | None  # None on a day without a run that reached the stage
     cost_usd: Spread | None  # over the runs whose steps of the stage all reported a cost; None without one
     cost_unknown_runs: int  # runs with a step of the stage that reported no cost: unknown, never 0

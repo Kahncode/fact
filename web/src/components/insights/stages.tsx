@@ -2,35 +2,104 @@ import type { KeyboardEvent } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DataTable } from "@/components/data-table";
-import {
-  AttemptsCell,
-  CountShare,
-  StageName,
-  TimeCell,
-  TrendCell,
-} from "@/components/insights/stage-cells";
+import { AttemptsCell, CountShare, PerRunCell, StageName } from "@/components/insights/stage-cells";
+import type { SparkDay } from "@/components/insights/stage-sparkline";
 import type { StageLink } from "@/components/run/run-graph";
-import { formatUsd } from "@/lib/format";
+import { formatDuration, formatUsd } from "@/lib/format";
+import { formatCost } from "@/lib/insights";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
+import { formatChange } from "@/lib/workflow-versions";
 
-// A workflow's stage table (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): seven columns, the
-// stage, the runs that reached it, attempts per run, average time per run, its time day by day, average cost per run
-// and the runs that failed there. Stage time is the machine time of the stage's steps in a run, every attempt added;
-// averages are over the runs that reached the stage. Totals and tokens are in the stage panel. Linked to the
-// workflow's graph (`link`): a row the pointer or focus is on lights its node, and a click (or Enter, Space) picks it.
+// A workflow's stage table (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): six columns, the stage,
+// the runs that reached it, attempts per run (with its bar of runs by attempts, the only bar of the table), time per run
+// and cost per run (each its average per run, a sparkline of its daily median and the change of its average against the
+// previous window or version), and the runs that failed there. Stage time is the machine time of the stage's steps in
+// a run, every attempt added; averages are over the runs that reached the stage. Totals and tokens are in the stage
+// panel. Linked to the workflow's graph (`link`): a row the pointer or focus is on lights its node, and a click (or
+// Enter, Space) picks it.
 
 type StageInsight = Schemas["StageInsight"];
 
 const NUMBER = { align: "right", className: "font-mono whitespace-nowrap" } as const;
 
-/** What the columns need beyond a stage: the runs counted, the longest time per run, each stage's "new in". */
+/** What the columns need beyond a stage: the runs counted, each stage's "new in", why a change may be missing. */
 export interface StageContext {
   runs: number;
   newIn: (stage: StageInsight) => number | null;
+  /** Why a stage's change is `—`: nothing to compare against in the previous window or version. */
+  missing: string;
 }
 
-function columns(context: StageContext, largest: number): Column<StageInsight>[] {
+function timeDays(stage: StageInsight): SparkDay[] {
+  return stage.days.map((day) => ({
+    day: day.day,
+    median: day.seconds?.median ?? null,
+    runs: day.runs,
+  }));
+}
+
+function costDays(stage: StageInsight): SparkDay[] {
+  return stage.days.map((day) => ({
+    day: day.day,
+    median: day.cost_usd?.median ?? null,
+    runs: day.runs,
+    unknown: day.cost_unknown_runs,
+  }));
+}
+
+function numberOrNull(value: string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function perRunColumns(context: StageContext): Column<StageInsight>[] {
+  return [
+    {
+      id: "time",
+      header: "Time per run",
+      hint: "Its average per run (the machine time of the stage's steps, every attempt added), its daily median over the window, and the change of its average against the previous window or version",
+      cell: (stage) => (
+        <PerRunCell
+          label="Time per run"
+          average={formatDuration(stage.machine_seconds_per_run)}
+          days={timeDays(stage)}
+          format={formatDuration}
+          change={formatChange(
+            stage.machine_seconds_per_run,
+            stage.previous_machine_seconds_per_run,
+            "relative",
+          )}
+          missing={context.missing}
+        />
+      ),
+      sort: (stage) => stage.machine_seconds_per_run,
+      ...NUMBER,
+    },
+    {
+      id: "cost",
+      header: "Cost per run",
+      hint: "Its average per run (marked + when some of its steps reported no cost), its daily median over the window, and the change of its average against the previous window or version",
+      cell: (stage) => (
+        <PerRunCell
+          label="Cost per run"
+          average={formatCost(stage.cost_per_run_usd, stage.cost_unknown_steps)}
+          days={costDays(stage)}
+          format={formatUsd}
+          change={formatChange(
+            Number(stage.cost_per_run_usd),
+            numberOrNull(stage.previous_cost_per_run_usd),
+            "relative",
+          )}
+          missing={context.missing}
+        />
+      ),
+      sort: (stage) => Number(stage.cost_per_run_usd),
+      ...NUMBER,
+    },
+  ];
+}
+
+function columns(context: StageContext): Column<StageInsight>[] {
   return [
     {
       id: "stage",
@@ -49,42 +118,16 @@ function columns(context: StageContext, largest: number): Column<StageInsight>[]
     {
       id: "attempts",
       header: "Attempts per run",
-      hint: "Its bar: how many runs needed the stage once, twice, three times, four or more",
+      hint: "Its bar: the runs that needed the stage once (lightest green), twice, three times, or four or more (darkest)",
       cell: (stage) => <AttemptsCell stage={stage} />,
       sort: (stage) => (stage.runs ? stage.attempts / stage.runs : null),
       ...NUMBER,
     },
-    {
-      id: "time",
-      header: "Average time per run",
-      hint: "Machine time of the stage's steps in a run, every attempt added",
-      cell: (stage) => <TimeCell seconds={stage.machine_seconds_per_run} largest={largest} />,
-      sort: (stage) => stage.machine_seconds_per_run,
-      ...NUMBER,
-    },
-    {
-      id: "trend",
-      header: "Time day by day",
-      hint: "Its daily median over the window, and the change of its average against the previous window or version",
-      cell: (stage) => <TrendCell stage={stage} />,
-      sort: (stage) =>
-        stage.previous_machine_seconds_per_run
-          ? stage.machine_seconds_per_run / stage.previous_machine_seconds_per_run
-          : null,
-      ...NUMBER,
-    },
-    {
-      id: "cost",
-      header: "Average cost per run",
-      hint: "Marked + when some of its steps reported no cost",
-      cell: (stage) =>
-        `${formatUsd(stage.cost_per_run_usd)}${stage.cost_unknown_steps > 0 ? "+" : ""}`,
-      sort: (stage) => Number(stage.cost_per_run_usd),
-      ...NUMBER,
-    },
+    ...perRunColumns(context),
     {
       id: "failed",
       header: "Failed here",
+      hint: "The runs that failed at the stage, and their share of the runs that reached it",
       cell: (stage) => <CountShare count={stage.failed_runs} of={stage.runs} />,
       sort: (stage) => stage.failed_runs,
       ...NUMBER,
@@ -143,11 +186,10 @@ export function StagesTable({
   if (stages.length === 0) {
     return <p className="text-sm text-muted-foreground">No stage ran in this range.</p>;
   }
-  const largest = Math.max(0, ...stages.map((stage) => stage.machine_seconds_per_run));
   return (
     <DataTable
       label={label}
-      columns={columns(context, largest)}
+      columns={columns(context)}
       rows={stages}
       rowKey={(stage) => stage.stage_id}
       rowProps={(stage: StageInsight) => linkedRow(link, stage)}

@@ -72,7 +72,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
   expect(document.body).not.toHaveTextContent(/wall time|human wait/i);
 });
 
-test("the stage graph and its seven columns show time and attempts per run, new and older stages apart", async () => {
+test("the stage graph and its six columns show time, cost and attempts per run, new and older stages apart", async () => {
   serve();
   open();
 
@@ -81,15 +81,15 @@ test("the stage graph and its seven columns show time and attempts per run, new 
   ).toBeInTheDocument();
   const stages = screen.getByRole("table", { name: "Stages" });
   const rows = within(stages).getAllByRole("row");
-  expect(rows[0]?.textContent).toBe(
-    "StageRunsAttempts per runAverage time per runTime day by dayAverage cost per runFailed here",
-  );
+  expect(rows[0]?.textContent).toBe("StageRunsAttempts per runTime per runCost per runFailed here");
   expect(rows[1]).toHaveTextContent(
-    /^Implement\s*4 \(80%\)\s*1\.5\s*7m 30s\s*-25%\s*\$0\.88\s*1 \(25%\)$/,
+    /^Implement\s*4 \(80%\)\s*1\.5\s*7m 30s\s*-25%\s*\$0\.88\s*\+25%\s*1 \(25%\)$/,
   );
   expect(rows[2]).toHaveTextContent(
-    /^Checksnew in v2\s*3 \(60%\)\s*1\.7\s*1m 40s\s*—\s*\$0\.00\s*2 \(67%\)$/,
+    /^Checksnew in v2\s*3 \(60%\)\s*1\.7\s*1m 40s\s*—\s*\$0\.00\s*—\s*2 \(67%\)$/,
   );
+  // the attempts bar is the only bar left: one per row
+  expect(within(stages).getAllByRole("group", { name: "Runs by attempts" })).toHaveLength(2);
   expect(within(stages).queryByText("Review")).toBeNull();
   // the stage only v1 had is listed apart, without a node
   expect(
@@ -165,10 +165,16 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
   ).toBeInTheDocument();
   expect(within(panel).getByText("1 run ran it more than once")).toBeInTheDocument();
   const totals = within(within(panel).getByLabelText("Totals", { selector: "dl" }));
+  // the share is of every stage the response holds: $3.50 of $7.00, 30m of 65m
   expect(totals.getAllByRole("definition").map((value) => value.textContent)).toEqual([
     "$3.50",
+    "$0.88 per run",
     "30m 00s",
-    "6 (2 repeats)",
+    "7m 30s per run",
+    "6",
+    "2 repeats",
+    "50%",
+    "46% of the machine time",
   ]);
   const tokens = within(within(panel).getByLabelText("Tokens", { selector: "dl" }));
   expect(tokens.getAllByRole("definition").map((value) => value.textContent)).toEqual([
@@ -252,3 +258,49 @@ test("the graph and the stage table point at and pick the same stage, and a node
   fireEvent.keyDown(document, { key: "Escape" });
   expect(row).toHaveAttribute("aria-selected", "false");
 });
+
+test("a segment of the attempts bar and a day of each sparkline say what they show on focus", async () => {
+  serve();
+  open();
+  const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Implement/,
+  });
+
+  const segment = within(row).getByRole("img", { name: "Three times: 1 run (25%)" });
+  fireEvent.focus(segment);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Three times: 1 run (25%)");
+  fireEvent.blur(segment);
+
+  // focused, a sparkline shows its last day with a median; the arrow keys move between days
+  const time = within(row).getByRole("img", { name: /^Time per run, day by day/ });
+  fireEvent.focus(time);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Nov 29Median 6m 40s2 runs");
+  fireEvent.keyDown(time, { key: "ArrowLeft" });
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Nov 28No run reached the stage");
+  fireEvent.blur(time);
+
+  const cost = within(row).getByRole("img", { name: /^Cost per run, day by day/ });
+  fireEvent.focus(cost);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Nov 29Median $0.502 runs, 1 of unknown cost",
+  );
+});
+
+test.each([
+  [undefined, "Checks", "No run reached this stage in the previous 30 days"],
+  [2, "Checks", "No run of v1 reached this stage"],
+  [1, "Checks", "No version before v1"],
+])(
+  "with version %s, a change with nothing to compare against says why",
+  async (version, stage, why) => {
+    serve();
+    open({ workflow: "standard", ...(version === undefined ? {} : { version }) });
+    const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+      name: new RegExp(`^${stage}`),
+    });
+    const dash = within(row).getAllByLabelText(`No change: ${why}`)[0];
+    if (!dash) throw new Error("no missing change");
+    fireEvent.focus(dash);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(why);
+  },
+);
