@@ -219,8 +219,8 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
-        "test_planning.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
-        "test_planning.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
+        "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
+        "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",

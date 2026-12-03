@@ -3,7 +3,8 @@ Discard a planning draft (`08-planning.md`, Drafts): `POST /projects/{project}/t
 
 A draft is what an uncommitted planning session keeps between runs: the proposal, the conversation, the work branch
 and the agent's saved session (`fact.api.planning_sessions.latest_draft`). Discard deletes it: it cancels the planning
-run when one is open (reason `discarded`; that run pushes nothing more, `fact.sdk.checkpoints`), deletes the work
+run when one is open (reason `discarded`; that run pushes nothing more, `fact.sdk.checkpoints`) and waits for it to
+end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch `fact/<safe key>` in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
 Plan starts afresh), closes a session task `dropped` and resolves the task's `draft_saved`. The runs and the
@@ -13,6 +14,7 @@ Refused (409) unless the task's last run is an uncommitted planning run (open or
 while the work branch has an open PR: the work branch has the task branch's name, which the task's later runs reuse.
 """
 
+import asyncio
 from typing import Annotated
 
 from fact.api import audit
@@ -38,12 +40,15 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from temporalio.client import WorkflowFailureError
 from temporalio.service import RPCError
 
 log = get_logger(__name__)
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+
+STOP_WAIT = 120.0  # seconds a Discard waits for the cancelled run to end (its checkpoint push to settle)
 
 
 class DraftDiscarded(BaseModel):
@@ -109,10 +114,24 @@ async def _refuse_open_pr(app: GitHubApp, repos: list[str], branch: str) -> None
 
 
 async def _cancel(request: Request, run: Run) -> None:
+    """
+    Cancel the run and wait for its workflow to end; 503 when it has not within `STOP_WAIT`, nothing deleted yet.
+
+    A checkpoint push under way when the cancel lands is shielded and completes (`fact.sdk.checkpoints`): deleting
+    the work branch before the run ends could see that push recreate it.
+    """
+    handle = (await temporal_client(request)).get_workflow_handle(run.workflow_id)
     try:
-        await (await temporal_client(request)).get_workflow_handle(run.workflow_id).cancel(reason=DISCARDED)
+        await handle.cancel(reason=DISCARDED)
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
+    try:
+        await asyncio.wait_for(handle.result(), STOP_WAIT)
+    except TimeoutError as exc:
+        detail = f"Run {run.id} is still stopping: discard again once it has ended"
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from exc
+    except (WorkflowFailureError, RPCError) as exc:  # a cancelled workflow's result raises: it ended all the same
+        log.debug("draft_run_ended", run_id=run.id, error=str(exc))
 
 
 @router.post("/projects/{project}/tasks/{key:path}/draft/discard", dependencies=[project("write", by_task())])
@@ -131,7 +150,7 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
     branch, app = branch_name(key), _app(request)
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in ACTIVE_STATUSES
-    if cancelled:  # before the branch goes, so the run's checkpoints push nothing after it
+    if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it
         await _cancel(request, run)
     try:
         deleted = await delete_branches(app, repos, branch)
