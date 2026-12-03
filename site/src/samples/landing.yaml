@@ -1,4 +1,4 @@
-# The landing page's sample widgets: what the UI re-renders show (a sample day, a sample run, the wall of runs).
+# The landing page's sample widgets: what the UI re-renders show (a sample day, a cost trend, the wall of runs).
 # Illustrations of the product, labelled as such, not figures about fact: a figure is read from src/data/facts.json.
 # Kept here so no component or copy file types a number (docs/spec/20-site.md, honesty rules).
 
@@ -46,16 +46,6 @@ day:
   merged: 14
   # when fact asked for you, as a fraction of the day
   asks: [0.27, 0.717]
-
-# "fact builds itself": a real run, red step included.
-run:
-  task: "fact#388"
-  title: One header for tasks and runs
-  steps:
-    - { status: passed, label: "prepare, setup", time: "0:42", cost: "—" }
-    - { status: passed, label: implement, time: "11:08", cost: "$1.94" }
-    - { status: failed, label: checks, note: "red once, fixed once", time: "3:20", cost: "$0.31" }
-    - { status: passed, label: "ship: classified, merged by fact", time: "6:15", cost: "$0.12" }
 
 # "A process that improves itself": a workflow's cost per run over four weeks, each version's median lower than the
 # last (half of the runs within `spread` of it, a little more above than below).

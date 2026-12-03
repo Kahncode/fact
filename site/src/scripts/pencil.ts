@@ -1,8 +1,8 @@
 import rough from "roughjs";
 import type { Options } from "roughjs/bin/core";
 
-// The pencil's annotations (site/DESIGN.md, The pencil): rough.js loops around the words marked
-// `data-pencil="circle"` and arrows from an element marked `data-pencil-arrow="<id>"` to that element. Each section
+// The pencil's annotations (site/DESIGN.md, The pencil): a rough.js squiggle under the words marked
+// `data-pencil="mark"` and arrows from an element marked `data-pencil-arrow="<id>"` to that element. Each section
 // (`data-pencil-section`) gets its own overlay; its strokes draw themselves (stroke-dashoffset) when it scrolls into
 // view. They go beside or around text, never on data, tables, charts or the run graph (DESIGN.md, principle 2).
 
@@ -60,6 +60,19 @@ function arrowPath(from: Box, to: Box, bend: number): [string, string] {
   ];
 }
 
+/** A hand squiggle under a box: a wave along its baseline, a little longer than the words, its waves uneven. */
+function squigglePath(r: Box): string {
+  const y = r.y + r.h * 0.92;
+  const [start, end] = [r.x - 6, r.x + r.w + 10];
+  const wave = Math.max(14, Math.min(22, r.h * 0.35));
+  let d = `M${String(start)} ${String(y)}`;
+  for (let x = start, up = true; x < end; x += wave, up = !up) {
+    const lift = (up ? -1 : 1) * (4 + (Math.round(x * 7) % 3));
+    d += `Q${String(x + wave / 2)} ${String(y + lift)} ${String(Math.min(end, x + wave))} ${String(y)}`;
+  }
+  return d;
+}
+
 /** An element's box in its section's coordinates; `null` when it is not shown (the hero's right side on a phone). */
 function boxIn(element: Element, section: DOMRect): Box | null {
   const r = element.getBoundingClientRect();
@@ -85,11 +98,17 @@ function annotate(section: HTMLElement, reduced: boolean) {
     prepare(node, delay, reduced, drawn);
   };
 
-  for (const word of section.querySelectorAll("[data-pencil=circle]")) {
+  for (const word of section.querySelectorAll("[data-pencil=mark]")) {
     const r = boxIn(word, bounds);
     if (!r) continue;
-    const loop = { ...base, fill: "none", stroke: token("--sage"), strokeWidth: 2.6 };
-    add(pen.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w + 48, r.h + 16, loop), 0.2);
+    const squiggle = {
+      ...base,
+      roughness: 0.9,
+      bowing: 0.4,
+      stroke: token("--sage"),
+      strokeWidth: 2.4,
+    };
+    add(pen.path(squigglePath(r), squiggle), 0.2);
   }
   // the arrows join things side by side; stacked in one column (below 900 px) they would cross the cards
   if (innerWidth <= STACKED) return;

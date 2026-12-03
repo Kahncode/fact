@@ -72,10 +72,10 @@ export function fill(template: string, values: Record<string, string | number>):
   });
 }
 
-/** A title with the words the pencil circles split out: `[before, circled, after]`. */
-export function splitCircle(title: string, circle: string | undefined): [string, string, string] {
-  if (!circle) return [title, "", ""];
-  const at = title.indexOf(circle);
-  if (at < 0) throw new Error(`"${circle}" is not in "${title}"`);
-  return [title.slice(0, at), circle, title.slice(at + circle.length)];
+/** A title with the words the pencil underlines split out: `[before, marked, after]`. */
+export function splitMark(title: string, mark: string | undefined): [string, string, string] {
+  if (!mark) return [title, "", ""];
+  const at = title.indexOf(mark);
+  if (at < 0) throw new Error(`"${mark}" is not in "${title}"`);
+  return [title.slice(0, at), mark, title.slice(at + mark.length)];
 }

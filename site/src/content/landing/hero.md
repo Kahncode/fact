@@ -1,6 +1,6 @@
 ---
 title: A software factory for humans.
-circle: humans.
+mark: humans.
 wordmark: fact
 logo_alt: fact's logomark, a pencil portrait on a sage disc
 ctas:

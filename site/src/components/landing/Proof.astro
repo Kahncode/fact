@@ -1,17 +1,12 @@
 ---
 // "fact builds itself": the copy, the figures that src/data/facts.json holds (none when it has none), the two calls
-// to action; on the right a real run card, red step included, its margin note, and the self-building arm illustration
-// under it.
+// to action; on the right the self-building arm illustration, large.
 import { z } from "astro/zod";
-import { Cta, IllustrationSlot, facts, landing, links, resolve, samples } from "../../lib/copy";
+import { Cta, IllustrationSlot, facts, landing, links, resolve } from "../../lib/copy";
 import Button from "../Button.astro";
-import Chip from "../Chip.astro";
-import HandNote from "../HandNote.astro";
 import Illustration from "../Illustration.astro";
-import NoteCard from "../NoteCard.astro";
 import Section from "../Section.astro";
 import SectionHeading from "../SectionHeading.astro";
-import StatusDot from "../StatusDot.astro";
 
 const Proof = z.object({
   title: z.string(),
@@ -21,25 +16,9 @@ const Proof = z.object({
   ),
   figures_note: z.string(),
   ctas: z.array(Cta),
-  run_chip: z.string(),
-  note: z.string(),
   illustration: IllustrationSlot,
 });
-const Run = z.object({
-  task: z.string(),
-  title: z.string(),
-  steps: z.array(
-    z.object({
-      status: z.enum(["passed", "failed"]),
-      label: z.string(),
-      note: z.string().optional(),
-      time: z.string(),
-      cost: z.string(),
-    }),
-  ),
-});
 const { data, Content } = await landing("proof", Proof);
-const { run } = await samples(z.object({ run: Run }));
 const all = await links();
 const known = await facts();
 
@@ -78,46 +57,13 @@ const shown = data.figures.flatMap((figure) => {
       </div>
       {shown.length > 0 && <p class="mt-4 text-sm text-ink-muted">{data.figures_note}</p>}
     </div>
-    <div class="relative">
-      <NoteCard
-        tilt={-1.2}
-        tapes={[
-          "left:36px;top:-12px;transform:rotate(-5deg)",
-          "right:30px;bottom:-10px;transform:rotate(-3deg)",
-        ]}
-      >
-        <div class="flex flex-wrap items-center gap-2.5 border-b px-3.5 py-2.5">
-          <span class="font-mono text-xs text-ink-muted">{run.task}</span>
-          <b class="font-heading text-base font-semibold">{run.title}</b>
-          <Chip pr="merged" class="ml-auto">
-            {data.run_chip}
-          </Chip>
-        </div>
-        <div class="px-4 pt-1 pb-3">
-          {run.steps.map((step) => (
-            <div class="grid grid-cols-[14px_1fr_auto_auto] items-center gap-3 border-b border-dashed py-[7px] last:border-0">
-              <StatusDot status={step.status} />
-              <span>
-                {step.label}
-                {step.note && <span class="text-status-failed"> {step.note}</span>}
-              </span>
-              <span class="font-mono text-[12.5px] font-bold">{step.time}</span>
-              <span class="font-mono text-xs text-ink-muted">{step.cost}</span>
-            </div>
-          ))}
-        </div>
-      </NoteCard>
-      <HandNote tilt={3} place="right:6px;top:-34px">
-        {data.note}
-      </HandNote>
-      <div class="flex justify-center">
-        <Illustration
-          {...data.illustration}
-          width={480}
-          height={400}
-          class="illustration-big pointer-events-none"
-        />
-      </div>
+    <div class="flex min-w-0 items-center justify-center">
+      <Illustration
+        {...data.illustration}
+        width={560}
+        height={520}
+        class="illustration-big pointer-events-none"
+      />
     </div>
   </div>
 </Section>

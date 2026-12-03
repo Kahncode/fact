@@ -1,5 +1,5 @@
 ---
-// "Not happy? Fork it." (approved: the explanation and the single GitHub button): the copy, "Fork it." circled by
+// "Not happy? Fork it." (approved: the explanation and the single GitHub button): the copy, "Fork it." marked by
 // the pencil, one button to the repository and nothing else; the fork illustration beside it.
 import { z } from "astro/zod";
 import { Cta, IllustrationSlot, landing, links, resolve } from "../../lib/copy";
@@ -10,7 +10,7 @@ import SectionHeading from "../SectionHeading.astro";
 
 const Fork = z.object({
   title: z.string(),
-  circle: z.string(),
+  mark: z.string(),
   ctas: z.array(Cta).length(1),
   illustration: IllustrationSlot,
 });
@@ -21,7 +21,7 @@ const all = await links();
 <Section id="fork" alt>
   <div class="split">
     <div class="copy">
-      <SectionHeading title={data.title} circle={data.circle} />
+      <SectionHeading title={data.title} mark={data.mark} />
       <div class="body-copy">
         <Content />
       </div>

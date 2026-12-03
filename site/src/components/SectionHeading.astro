@@ -1,7 +1,7 @@
 ---
-// A section's eyebrow and title. `circle` names the words the pencil loops (src/scripts/pencil.ts); the loop is
+// A section's eyebrow and title. `mark` names the words the pencil underlines with a squiggle (src/scripts/pencil.ts); it is
 // drawn around them, beside the text, never on data.
-import { splitCircle } from "../lib/copy";
+import { splitMark } from "../lib/copy";
 import Soon from "./Soon.astro";
 
 interface Props {
@@ -9,13 +9,13 @@ interface Props {
   eyebrow?: string | undefined;
   /** the "soon" stamp's word, beside the eyebrow, for a section about something not built yet */
   soon?: string | undefined;
-  circle?: string | undefined;
+  mark?: string | undefined;
   size?: "section" | "display";
   class?: string;
 }
 
-const { title, eyebrow, soon, circle, size = "section", class: className } = Astro.props;
-const [before, circled, after] = splitCircle(title, circle);
+const { title, eyebrow, soon, mark, size = "section", class: className } = Astro.props;
+const [before, marked, after] = splitMark(title, mark);
 ---
 
 {eyebrow && (
@@ -32,9 +32,9 @@ const [before, circled, after] = splitCircle(title, circle);
   ]}
 >
   {before}
-  {circled && (
-    <span data-pencil="circle" class="relative inline-block">
-      {circled}
+  {marked && (
+    <span data-pencil="mark" class="relative inline-block">
+      {marked}
     </span>
   )}
   {after}

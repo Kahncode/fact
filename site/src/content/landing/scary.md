@@ -1,6 +1,6 @@
 ---
 title: Sounds scary? It's because it is.
-circle: It's because it is.
+mark: It's because it is.
 illustration:
   {
     name: tightrope,

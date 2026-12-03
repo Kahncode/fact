@@ -1,6 +1,6 @@
 ---
 title: Not happy? Fork it.
-circle: Fork it.
+mark: Fork it.
 ctas:
   - { label: Fork it on GitHub, link: github, primary: true }
 illustration:

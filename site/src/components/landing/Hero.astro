@@ -1,10 +1,10 @@
 ---
-// The hero (approved: layout, copy, behaviour): the lockup, the headline with "humans." for the pencil to circle,
+// The hero (approved: layout, copy, behaviour): the lockup, the headline with "humans." for the pencil to underline,
 // the lede and the calls to action on the left; on the right two Needs-you cards (an agent's question, a change to
 // review) taped over the wall of runs, toward the right edge of a hero wider than the page's other sections. Below
 // 900 px the right side is hidden and the left stacks alone.
 import { z } from "astro/zod";
-import { Cta, landing, links, resolve, splitCircle } from "../../lib/copy";
+import { Cta, landing, links, resolve, splitMark } from "../../lib/copy";
 import { pencilMasks } from "../../lib/pencil";
 import Button from "../Button.astro";
 import NeedsYouCard from "../NeedsYouCard.astro";
@@ -13,7 +13,7 @@ import RunWall from "../RunWall.astro";
 
 const Hero = z.object({
   title: z.string(),
-  circle: z.string(),
+  mark: z.string(),
   wordmark: z.string(),
   logo_alt: z.string(),
   ctas: z.array(Cta),
@@ -33,7 +33,7 @@ const Hero = z.object({
 });
 const { data, Content } = await landing("hero", Hero);
 const all = await links();
-const [before, circled] = splitCircle(data.title, data.circle);
+const [before, marked] = splitMark(data.title, data.mark);
 const logo = pencilMasks("logomark");
 // each card's angle and its tape, in turn (its place is the `hero-card-<n>` rule below)
 const looks = [
@@ -58,8 +58,8 @@ const looks = [
       </div>
       <h1 class="relative z-[3] mt-1.5 mb-4 max-w-[11em] text-[clamp(40px,5vw,58px)]">
         {before}
-        <span id="humans" data-pencil="circle" class="relative inline-block">
-          {circled}
+        <span id="humans" data-pencil="mark" class="relative inline-block">
+          {marked}
         </span>
       </h1>
       <div class="hero-lede relative z-[3] mb-6 max-w-[24em] text-[19px]">

@@ -1,6 +1,7 @@
 ---
 title: Every signal becomes work.
 eyebrow: Where work comes from
+soon: soon
 small: "Today fact reads GitHub Issues. A source is a small adapter: write yours, or ask."
 sources:
   - { name: GitHub Issues, tag: today }
