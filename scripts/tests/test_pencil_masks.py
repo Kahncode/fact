@@ -54,6 +54,22 @@ def test_the_stroke_and_the_accent_separate(tmp_path: Path) -> None:
     assert accent.getpixel(stroke_on_paper) <= CLEAR
 
 
+def test_a_small_accent_is_found(tmp_path: Path) -> None:
+    """An accent under 1% of the image (a coffee's steam) is still the accent, not a faint line."""
+    source = tmp_path / "steam.png"
+    image = Image.new("RGB", (240, 240), CREAM)
+    ImageDraw.Draw(image).ellipse((110, 110, 130, 130), fill=SAGE)  # about 0.5% of the pixels
+    image.save(source)
+
+    assert pencil_masks.main(["--input", str(source), "--output", str(tmp_path / "out" / "steam")]) == 0
+
+    accent = Image.open(tmp_path / "out" / "steam-accent.webp").getchannel("A")
+    line = Image.open(tmp_path / "out" / "steam-line.webp").getchannel("A")
+    assert accent.getpixel((120, 120)) >= SOLID
+    assert line.getpixel((120, 120)) <= CLEAR
+    assert accent.getpixel((30, 30)) <= CLEAR
+
+
 def drawing(path: Path, disc: tuple[int, int, int, int] = (60, 60, 180, 180)) -> None:
     """Draw a small source as Gemini makes one: a sage disc on cream, crossed by a pencil stroke."""
     image = Image.new("RGB", (240, 240), CREAM)

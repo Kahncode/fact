@@ -1,17 +1,19 @@
 import type { Schemas } from "@/api/client";
 import { useSetTaskLabels, type LabelsChange } from "@/api/task-label-queries";
+import { useMarkPlanned, useMarkReady } from "@/api/task-queries";
 import { Writes } from "@/components/read-only";
 import { None, Section } from "@/components/tasks/sidebar-section";
 import { Priority } from "@/components/tasks/task-bits";
 import { Tag } from "@/components/ui/chip";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { isScheduleOff } from "@/lib/task-status";
 
 type Detail = Schemas["TaskDetail"];
 
 // fact's labels on a task page's sidebar (`12-integrations.md`, Labels): Ready, Priority, Type and Complexity, each
 // edited in place on an open issue (`useSetTaskLabels`), then the labels these do not show. A scheduled task keeps them
-// in its schedule, so its are read-only.
+// in its schedule, so its are read-only but for Ready, its switch (Mark ready and Mark planned).
 
 const PRIORITIES = ["urgent", "high", "medium", "low"] as const;
 const TYPES = ["feature", "bug", "chore"] as const;
@@ -65,14 +67,19 @@ function Choice<T extends string>({
   );
 }
 
+const ISSUE_HINTS = { ready: "the scheduler may start it", planned: "not approved yet" };
+const SCHEDULE_HINTS = { ready: "runs when it fires", planned: "its fires are ignored" };
+
 function ReadySwitch({
   ready,
   onChange,
   disabled,
+  hints = ISSUE_HINTS,
 }: {
   ready: boolean;
   onChange: (ready: boolean) => void;
   disabled: boolean;
+  hints?: { ready: string; planned: string };
 }) {
   return (
     <Writes className="flex w-full">
@@ -89,7 +96,7 @@ function ReadySwitch({
           <span>
             {ready ? "Ready" : "Planned"}
             <span className="text-xs text-muted-foreground">
-              {ready ? " · the scheduler may start it" : " · not approved yet"}
+              {` · ${ready ? hints.ready : hints.planned}`}
             </span>
           </span>
         </Switch>
@@ -182,11 +189,36 @@ function EditableFields({ project, task }: { project: string; task: Detail }) {
   );
 }
 
-/** The task's fact labels: editable on an open issue, else as they are. */
+/** A scheduled task's switch: Mark planned turns it off (its fires are ignored), Mark ready on again. */
+function ScheduleReady({ project, task }: { project: string; task: Detail }) {
+  const ready = useMarkReady(project);
+  const planned = useMarkPlanned(project);
+  const error = ready.error ?? planned.error;
+  return (
+    <Section term="Ready">
+      <ReadySwitch
+        ready={!isScheduleOff(task)}
+        disabled={ready.isPending || planned.isPending}
+        hints={SCHEDULE_HINTS}
+        onChange={(on) => {
+          (on ? ready : planned).mutate(task.key);
+        }}
+      />
+      {error && (
+        <p role="alert" className="text-sm text-status-failed">
+          {error.message}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** The task's fact labels: editable on an open issue, else as they are (a scheduled task's Ready switch aside). */
 export function TaskFields({ project, task }: { project: string; task: Detail }) {
   if (canEdit(task)) return <EditableFields project={project} task={task} />;
   return (
     <>
+      {task.schedule && <ScheduleReady project={project} task={task} />}
       <Section term="Labels">
         <Labels labels={task.labels} />
       </Section>

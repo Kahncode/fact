@@ -232,11 +232,6 @@ export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">):
   return task.state !== "closed" && !marked(task) && !isIdea(task);
 }
 
-/** Whether Mark planned has something to do: a scheduled task switched on (an issue is planned in its tracker). */
-export function canMarkPlanned(task: Pick<Task, "labels" | "schedule">): boolean {
-  return Boolean(task.schedule) && !isScheduleOff(task);
-}
-
 /** Why Run now cannot start the task, in a few words; undefined when it can. */
 export function runNowBlocker(task: RunNowFields): string | undefined {
   if (canRunNow(task)) return undefined;
