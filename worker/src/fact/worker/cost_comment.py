@@ -5,13 +5,15 @@ It lists the step attempts with usage (`fact.core.step_usage`, which also makes 
 page), so steps without an agent (checks, scripts, gates) are left out of it and of its totals.
 
 `render_cost_comment` turns a run as the runs API returns it (`GET /runs/{id}`, with its steps) into markdown;
-`upsert_comment` creates fact's comment on the PR, or updates the one carrying `COST_MARKER`. Only reported usage is
+`upsert_comment` creates fact's comment on the PR, or updates the one carrying `COST_MARKER` among the comments of the
+App's bot user (a marker in anyone else's comment does not count). Only reported usage is
 shown: a cost the harness did not report reads `unknown` and is left out of the totals, which say how many are missing.
 """
 
 from typing import Any
 
 import httpx
+from fact.core.github import by_app
 from fact.core.step_usage import NONE, StepCost, by_route, from_api, total, with_usage
 
 COST_MARKER = "<!-- fact:cost -->"
@@ -130,23 +132,23 @@ def render_cost_comment(run: dict[str, Any]) -> str:
     return "\n".join(body) + "\n"
 
 
-async def find_cost_comment(client: httpx.AsyncClient, full_name: str, number: int) -> int | None:
-    """Return the id of the PR's comment that carries `COST_MARKER`, or None."""
+async def find_cost_comment(client: httpx.AsyncClient, full_name: str, number: int, slug: str) -> int | None:
+    """Return the id of the PR's comment by the App's bot user (App `slug`) that carries `COST_MARKER`, or None."""
     page = 1
     while True:
         params = {"per_page": str(COMMENTS_PAGE), "page": str(page)}
         comments = (await client.get(f"/repos/{full_name}/issues/{number}/comments", params=params)).json()
         for comment in comments:
-            if COST_MARKER in (comment.get("body") or ""):
+            if by_app(comment, slug) and COST_MARKER in (comment.get("body") or ""):
                 return comment["id"]
         if len(comments) < COMMENTS_PAGE:
             return None
         page += 1
 
 
-async def upsert_comment(client: httpx.AsyncClient, full_name: str, number: int, body: str) -> bool:
-    """Update fact's cost comment on the PR, or create it; True when it was created."""
-    existing = await find_cost_comment(client, full_name, number)
+async def upsert_comment(client: httpx.AsyncClient, full_name: str, number: int, body: str, slug: str) -> bool:
+    """Update fact's cost comment on the PR (App `slug`), or create it; True when it was created."""
+    existing = await find_cost_comment(client, full_name, number, slug)
     if existing is not None:
         await client.patch(f"/repos/{full_name}/issues/comments/{existing}", json={"body": body})
         return False

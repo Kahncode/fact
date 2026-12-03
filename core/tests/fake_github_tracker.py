@@ -11,10 +11,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import httpx
-from fact.core.github import github_client
+from fact.core.github import AppInfo, github_client
 from fact.core.tasks import GitHubIssuesSource
 
 REPO = "acme/app"
+SLUG = "fact"
+BOT = {"login": f"{SLUG}[bot]", "type": "Bot"}  # the App's bot user, which creates every issue and comment here
 STATUSES = ["Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate"]
 
 
@@ -27,7 +29,7 @@ class FakeTracker:
     fail: Callable[[httpx.Request], bool] | None = None
     creates: int = 0
 
-    def add(self, title: str, labels: tuple[str, ...] = (), body: str = "") -> int:
+    def add(self, title: str, labels: tuple[str, ...] = (), body: str = "", user: dict | None = None) -> int:
         number = len(self.issues) + 1
         self.issues[number] = {
             "number": number,
@@ -39,6 +41,7 @@ class FakeTracker:
             "labels": [{"name": name} for name in labels],
             "repository_url": f"https://api.github.com/repos/{REPO}",
             "status": None,
+            "user": user or BOT,
         }
         return number
 
@@ -74,7 +77,7 @@ class FakeTracker:
                 issue.update(payload)
                 return httpx.Response(200, json=issue)
             case ["comments"], "GET":
-                return httpx.Response(200, json=[{"body": body} for body in self.comments.get(number, [])])
+                return httpx.Response(200, json=[{"user": BOT, "body": body} for body in self.comments.get(number, [])])
             case ["comments"], "POST":
                 self.comments.setdefault(number, []).append(payload["body"])
                 return httpx.Response(201, json={"body": payload["body"]})
@@ -138,6 +141,9 @@ class _Token:
 @dataclass
 class _App:
     tracker: FakeTracker
+
+    async def app_info(self) -> AppInfo:
+        return AppInfo(id=1, slug=SLUG, name=SLUG)
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")
