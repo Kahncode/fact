@@ -6,10 +6,12 @@ the workflow its file names, never one `serves` routes to, with its body, or its
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 `serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
 project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read.
+A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
+never one a refused version adds on the default branch.
 """
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
@@ -18,6 +20,7 @@ from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
+from fact.api.repository_admins import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy
@@ -244,6 +247,16 @@ async def _subject(
         return Subject(ref, [_repository(r) for r in rows])
     config, _ = await project_files(settings, ref)
     return Subject(ref, config.repositories)
+
+
+async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
+    """Keep in the run's workspace only the repositories the API admitted, its project's and its subject's."""
+    repositories = await admitted(session, found.ref, found.config.repositories)
+    config = found.config.model_copy(update={"repositories": repositories})
+    subject = found.subject
+    if subject is not None:
+        subject = Subject(subject.ref, await admitted(session, subject.ref, subject.repositories))
+    return replace(found, config=config, subject=subject)
 
 
 def _repository(row: Repository) -> RepositoryConfig:

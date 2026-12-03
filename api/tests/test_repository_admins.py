@@ -13,11 +13,14 @@ import pytest
 from fact.api.auth.access import Principal, Viewer
 from fact.api.onboarding import chosen_repositories
 from fact.api.repository_admins import require_chosen_admin
+from fact.api.run_start import FoundTask, admitted_workspace
 from fact.core.access_models import User
+from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository, Run
-from fact.core.settings import Settings
+from fact.core.project_config import ProjectConfig, RepositoryConfig
+from fact.core.settings import ProjectRef, Settings
 from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
@@ -215,3 +218,20 @@ async def test_a_factory_admins_configure_answer_skips_the_check(
     assert answered.status_code == HTTPStatus.OK, answered.text
     assert temporal.answers == [data]
     assert github.asked == []  # never asked
+
+
+async def test_a_runs_workspace_holds_only_the_repositories_the_api_admitted(app: FastAPI) -> None:
+    """A version the worker refused still lists `other/repo` on the default branch: no run of it clones it."""
+    async with app.state.sessions() as session:
+        project = Project(name=NAME, home_repo=HOME, status=ProjectStatus.ACTIVE)
+        session.add(project)
+        await session.flush()
+        session.add(Repository(project_id=project.id, full_name=LIB))
+        await session.commit()
+        listed = [RepositoryConfig(full_name=n, role="code") for n in (HOME, LIB, "other/repo")]
+        config = ProjectConfig.model_construct(repositories=listed)
+        found = FoundTask(ProjectRef(name=NAME, home=HOME), config, check=None)  # type: ignore[arg-type]
+
+        workspace = await admitted_workspace(session, found)
+
+    assert [r.full_name for r in workspace.config.repositories] == [HOME, LIB]

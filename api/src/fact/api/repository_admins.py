@@ -11,6 +11,11 @@ A project's runs get write tokens for every repository it lists, so registering'
   already recorded, else `UnadministeredError` names them. A version that passes has its repositories recorded, so the
   next one checks only what it adds.
 
+Only what the API admitted reaches a run (`admitted`): a run's workspace and its tokens hold the repositories its
+`.fact/project.yaml` lists that are its home or recorded (`repositories` rows: activation and admitted versions), so a
+version the control worker refused grants nothing even though the default branch lists it. A project on a local
+checkout (`path`) is the machine owner's: its rows are read from it at start, and it is not filtered.
+
 A repository the GitHub App does not reach has no admin it can confirm, and no token reaches it: refused too.
 GitHub not answering decides nothing: `AccessUnresolvedError` (or `GitHubAppConfigError`) goes to the caller, who
 refuses for now and asks again later.
@@ -32,9 +37,9 @@ from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig
-from fact.core.settings import Settings
+from fact.core.settings import ProjectRef, Settings, project_path
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 RULE = "a project lists only repositories its admins administer"
@@ -101,6 +106,20 @@ async def added(session: AsyncSession, project: Project, repositories: list[Repo
         for n in await session.scalars(select(Repository.full_name).where(Repository.project_id == project.id))
     }
     return list(dict.fromkeys(r.full_name for r in repositories if r.full_name.lower() not in known))
+
+
+async def admitted(
+    session: AsyncSession, ref: ProjectRef, repositories: list[RepositoryConfig]
+) -> list[RepositoryConfig]:
+    """Keep the repositories of `repositories` the API admitted: the project's home and those it recorded."""
+    if project_path(ref) is not None:
+        return repositories
+    known = {ref.home.lower()}
+    project = await session.scalar(select(Project).where(func.lower(Project.name) == ref.name.lower()))
+    if project is not None:
+        query = select(Repository.full_name).where(Repository.project_id == project.id)
+        known |= {name.lower() for name in await session.scalars(query)}
+    return [r for r in repositories if r.full_name.lower() in known]
 
 
 async def check_listed(
