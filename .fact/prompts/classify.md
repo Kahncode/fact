@@ -2,7 +2,7 @@
 
 You are classifying a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The change is committed on the run's branch, reviewed, and its PR's CI is green. You did not write it: judge whether it can be merged without a person's review.
 
-**Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only.
+**Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. Don't run the tests or the linters: CI is green, and this session judges the change, it doesn't check it again.
 
 ## Task
 
@@ -18,12 +18,12 @@ $context
 
 1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the change touches.
 2. In each repository, read the diff of the run's branch against its default branch: `git diff origin/<default branch>...HEAD` (or the default branch's local name if there is no remote), and `git log` over the same range.
-3. Judge the whole change set, using the task, the review result, the assumptions and the rules' signals above:
+3. Judge the whole change set, using the task, the review result, the assumptions and the rules' signals above. Base every rating on what you read in the diff and the code around it, not on the task's wording or the PR's size alone, and check what the tests cover: green CI says the tests pass, not that they test the behavior that changed.
    - **Risk**: `high` when a mistake would be costly or hard to notice: it touches data integrity, money, authentication or permissions, concurrency or durability, migrations, deployment or CI, public interfaces other code or people rely on, or it is large and spread over many areas. `low` when it is contained, covered by tests and easy to verify.
    - **Door**: `one_way` when it is hard to undo once merged and released: it changes stored data or its schema, a published API or file format, deletes or renames something others depend on, or sends something outside (emails, external writes, published packages). `two_way` when reverting the commit undoes it completely.
-   - **Security**: every real security problem the change introduces or exposes: injection, missing authorization, secrets in code or logs, unsafe deserialization, path traversal, unsafe subprocess or shell use, weakened validation, vulnerable dependencies. Only problems in the change, not pre-existing code, and not style.
+   - **Security**: every real security problem the change introduces or exposes: injection, missing authorization, secrets in code or logs, unsafe deserialization, path traversal, unsafe subprocess or shell use, weakened validation, vulnerable dependencies. Only problems in the change, not pre-existing code, and not style. Report one only after you followed the data from its source to where it is used and saw the problem there; a pattern that looks risky but is guarded is not a finding, and a doubt you could not settle goes in `risk_reason`, not in `security_findings`.
    - **Before 1.0** (this project, see `AGENTS.md`: no backwards compatibility): databases are reset often and nothing outside this repository depends on its interfaces yet. A migration or schema change, a breaking API or OpenAPI change, a change to the SDK's public surface, to `.fact/` workflows and prompts, to CI, or to how the factory starts, pins, upgrades and stops itself (the `fact` CLI's `dev`, `use`, `--follow` and `shutdown`, its supervisor and follower, the processes and state files under `<data_dir>/run/`) is **not** by itself high risk or a one-way door; rate it on whether it is correct and tested like any other code. That bootstrapping changes all the time before 1.0, and if it breaks a person restarts the factory by hand from the source tree. Keep `high` and `one_way` for what a revert cannot undo or a test would not catch: secrets, security, writes outside the repository (published packages, external services), or data a reset does not clear.
-4. Give a short concrete reason for risk and door, naming the files or behavior behind it.
+4. Give a short concrete reason for risk and door, naming the files or behavior behind it. When you could not tell (for example, you found no test for a behavior that matters), say so in the reason and rate by what a revert and a reset could not undo, never by a guess.
 
 ## Final answer
 

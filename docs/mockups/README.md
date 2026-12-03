@@ -10,3 +10,4 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
+| [`planning-session/`](planning-session/index.html) | The planning session: a full-page conversation with a live Spec and Tasks panel, Abandon, Pause, Send and Commit plan docked beside the composer, the commit dialog, and the Tasks list with the one task state | Layout of the planning page and its docked actions, the commit dialog's behaviour, the Tasks list's Status filter; copy not final |
