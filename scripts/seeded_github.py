@@ -6,8 +6,10 @@ code: `example/demo` is the seeded project's home, `example/shop` can be registe
 `.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
-ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). The fake has no
-GraphQL, so `mirror_tasks` writes them into the task mirror as the task sync would, for the Tasks page's list.
+ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). Its only GraphQL is
+the history a start reads for the issue's trust (`fact.core.tasks.issue_trust`): every issue written and marked ready
+by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them into the task mirror as the task sync
+would, trusted, for the Tasks page's list.
 """
 
 import json
@@ -42,6 +44,7 @@ workflows:
 """
 
 TASKS_REPO = f"{OWNER}/demo"
+MAINTAINER = "seeded-maintainer"
 TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
 
 Rows link to the **tracker**; everything else stays there.
@@ -119,6 +122,36 @@ def _issue_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> 
     return _label_write(request, issue, parts[1:])
 
 
+def _history(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response:
+    """Answer a start's GraphQL read of an issue's history: `MAINTAINER` wrote it and applied `fact:ready`."""
+    body = json.loads(request.content)
+    if "issue(number: $number)" not in body["query"]:
+        return _not_found()
+    actor = {"__typename": "User", "login": MAINTAINER}
+    label = {"__typename": "LabeledEvent", "createdAt": "2026-11-01T00:00:00Z", "actor": actor}
+    node = {
+        "author": actor,
+        "timelineItems": {"nodes": [{**label, "label": {"name": "fact:ready"}}]},
+        "userContentEdits": {"totalCount": 0, "nodes": []},
+    }
+    found = node if body["variables"]["number"] in issues else None
+    return httpx.Response(200, json={"data": {"repository": {"issue": found}}})
+
+
+def _permission(path: str) -> httpx.Response:
+    login = path.rsplit("/", 2)[-2]
+    return httpx.Response(200, json={"permission": "write" if login == MAINTAINER else "read"})
+
+
+def _trust_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response | None:
+    """Answer what a start reads for an issue's trust: its history, and who maintains the repository."""
+    if request.url.path == "/graphql":
+        return _history(request, issues)
+    if request.url.path.startswith(f"/repos/{TASKS_REPO}/collaborators/"):
+        return _permission(request.url.path)
+    return None
+
+
 def _project_files(demo_yaml: str) -> dict[str, str | None]:
     """Each repository the App reaches, with its `.fact/project.yaml` (None: it has none)."""
     return {
@@ -161,7 +194,7 @@ def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
 
     def handle(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if (answer := _app_answer(path, files)) is not None:
+        if (answer := _app_answer(path, files) or _trust_answer(request, issues)) is not None:
             return answer
         if path == f"/repos/{TASKS_REPO}/issues" or path.startswith(f"/repos/{TASKS_REPO}/issues/"):
             return _issue_answer(request, issues)
@@ -209,6 +242,7 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     updated_at=now,
                     synced_at=now,
                     relations_synced_at=now,
+                    trust="trusted",  # `MAINTAINER` wrote and marked each one
                 )
             )
         await refresh(session)

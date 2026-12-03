@@ -1,9 +1,17 @@
-"""Shared by the `gh:` API tests: project `issues` whose task source is GitHub Issues on `acme/app`, and a fake GitHub."""
+"""
+Shared by the `gh:` API tests: project `issues` whose task source is GitHub Issues on `acme/app`, and a fake GitHub.
+
+Each issue's history (`fact.core.tasks.issue_trust`) is read through GraphQL: by default written and labeled
+`fact:ready` by `MAINTAINER`, unless `authors`, `labelers` or `edits` say otherwise; the permission lookup answers
+`write` for `maintainers`, `read` for anyone else, or fails with `permission_status`.
+"""
 
 import copy
 import json
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import httpx
 from fact.core.github import github_client
@@ -31,6 +39,36 @@ ISSUES = {
     21: {"number": 21, "title": "Its step", "body": "", "labels": _READY},
 }
 PARENTS = {21: 20}  # sub-issue -> parent
+MAINTAINER = "maint"
+BOT = "fact-test"  # the App's slug
+_START = datetime(2026, 11, 1, tzinfo=UTC)
+
+
+def _iso(minutes: int) -> str:
+    return (_START + timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _actor(login: str, bots: frozenset[str]) -> dict[str, str]:
+    return {"__typename": "Bot" if login in bots else "User", "login": login}
+
+
+def history(
+    author: str,
+    labeled_by: str,
+    edits: list[tuple[str, int]],
+    bots: frozenset[str] = frozenset({BOT}),
+    labeled_at: int = 1,
+) -> dict[str, Any]:
+    """Return the GraphQL history fields of an issue: `fact:ready` applied at `labeled_at`, edits `(editor, minute)`."""
+    label = {"__typename": "LabeledEvent", "createdAt": _iso(labeled_at), "actor": _actor(labeled_by, bots)}
+    return {
+        "author": _actor(author, bots),
+        "timelineItems": {"nodes": [{**label, "label": {"name": "fact:ready"}}]},
+        "userContentEdits": {
+            "totalCount": len(edits),
+            "nodes": [{"editedAt": _iso(at), "editor": _actor(who, bots)} for who, at in reversed(edits)],
+        },
+    }
 
 
 @dataclass
@@ -41,6 +79,11 @@ class FakeIssues:
     writes: list[tuple[str, str]] = field(default_factory=list)  # shared with whatever else wants the order
     parents: dict[int, int] = field(default_factory=lambda: dict(PARENTS))
     blocked_by: dict[int, list[int]] = field(default_factory=dict)  # issue -> the issues blocking it
+    authors: dict[int, str] = field(default_factory=dict)  # issue -> its author, else `MAINTAINER`
+    labelers: dict[int, str] = field(default_factory=dict)  # issue -> who applied `fact:ready`, else `MAINTAINER`
+    edits: dict[int, list[tuple[str, int]]] = field(default_factory=dict)  # issue -> (editor, minute) of each edit
+    maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
+    permission_status: int = 200
 
     def __post_init__(self) -> None:  # noqa: D105
         for issue in self.issues.values():
@@ -50,8 +93,27 @@ class FakeIssues:
     def labels(self, n: int) -> set[str]:
         return {label["name"] for label in self.issues[n]["labels"]}
 
+    def _graphql(self, request: httpx.Request) -> httpx.Response:
+        n = json.loads(request.content)["variables"]["number"]
+        if n not in self.issues:
+            return httpx.Response(200, json={"data": {"repository": {"issue": None}}})
+        node = history(self.authors.get(n, MAINTAINER), self.labelers.get(n, MAINTAINER), self.edits.get(n, []))
+        return httpx.Response(200, json={"data": {"repository": {"issue": node}}})
+
+    def _permission(self, login: str) -> httpx.Response:
+        if self.permission_status != 200:  # noqa: PLR2004 - HTTP OK
+            return httpx.Response(self.permission_status, json={"message": "unavailable"})
+        return httpx.Response(200, json={"permission": "write" if login in self.maintainers else "read"})
+
     def handle(self, request: httpx.Request) -> httpx.Response:
         parts = request.url.path.strip("/").split("/")
+        if request.url.path == "/graphql":
+            return self._graphql(request)
+        if parts[3:4] == ["collaborators"]:
+            return self._permission(parts[4])
+        return self._rest(request, parts)
+
+    def _rest(self, request: httpx.Request, parts: list[str]) -> httpx.Response:
         if request.method != "GET":
             return self._write(request, parts)
         if request.url.path == "/repos/acme/app/issues":  # GitHub keeps the issues carrying every label asked for
@@ -89,12 +151,20 @@ class _Token:
     token: str
 
 
+@dataclass(frozen=True)
+class AppInfo:
+    slug: str = BOT
+
+
 @dataclass
 class FakeApp:
     github: FakeIssues
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")
+
+    async def app_info(self) -> AppInfo:
+        return AppInfo()
 
     def api_client(self, token: str | None) -> httpx.AsyncClient:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self.github.handle))

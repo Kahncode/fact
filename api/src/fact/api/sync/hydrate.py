@@ -22,6 +22,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from fact.api.mirror.graphql import BATCH, Wanted, read_batch, read_one
 from fact.api.mirror.store import remove, upsert
+from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github import GitHubError, GitHubNotFoundError
@@ -68,6 +69,7 @@ async def _read_repo(ctx: SyncContext, repo: str, rows: list[MirroredTask], foun
                 found.gone.append(row.key)
                 await remove(session, row, "deleted" if issue is None else "transferred")
             if issue is not None:
+                issue = await judge(client, ctx.app, issue)
                 await upsert(session, issue, ctx.synced.project_of(issue.repo), now)
     found.read += len(rows)
 

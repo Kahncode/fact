@@ -231,8 +231,9 @@ async def test_the_hydrate_phase_goes_on_from_the_oldest_rows(
 
     github.node = node  # type: ignore[method-assign]
 
-    # the listing, then two batches of relations, then out of time
-    report = await _sync(app, github, seconds=3, clock=lambda: len(github.requests))
+    # the listing, then two batches of relations, then out of time (the permission lookups not counted)
+    reads = lambda: len([r for r in github.requests if "/collaborators/" not in r[1]])  # noqa: E731
+    report = await _sync(app, github, seconds=3, clock=reads)
     assert not report.finished
     assert [k for batch in asked for k in batch] == [key(n) for n in range(1, 5)]
     asked.clear()
