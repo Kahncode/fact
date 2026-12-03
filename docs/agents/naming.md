@@ -27,7 +27,7 @@ Why an owner-qualified name: `kind` and `type` were each used for a dozen differ
 | `task_source.kind: github`, `TaskSourceConfig.kind` | `task_source.type: github` | `.fact/project.yaml`, the SDK schema |
 | `SourceKind`, `TaskKey.kind` | `TaskKey.prefix` | `gh` or `fact`, a task key's prefix |
 | auth policy `Kind`, `PASSES`, the route matrix's `Kind` | `PolicyType` | `public`, `webhook`, `runner`, ..., `project` |
-| `ReviewEventKind`, `ReviewEvent.kind` | `ReviewEventType`, `ReviewEvent.review_event_type` | `merged`, `closed`, `approved`, `changes_requested` |
+| `ReviewEventKind`, `ReviewEvent.kind` | `ReviewEventType`, `ReviewEvent.review_event_type` | `merged`, `closed`, `approved`, `changes_requested`, `commented` |
 | `CommentKind` | `CommentType` | `review`, `review_comment`, `comment` |
 | `QUESTION_KIND`, `gate(kind, ...)`, `open_gate(kind, ...)` | `QUESTION_STAGE`, `gate(stage, ...)`, `open_gate(stage, ...)` | it is the gate's stage id |
 | `events.record(kind=...)`, `event_topics` `kind` | `change_type` (of `ChangeType`), `topic_type` | the `/stream` hints and topics |

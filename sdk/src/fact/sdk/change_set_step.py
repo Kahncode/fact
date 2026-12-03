@@ -36,7 +36,8 @@ How it merges and classifies are the step's own arguments: `merge_method` (`squa
 any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
 owner with the reasons, to review after the merge. A review asking for
 changes that its `review_reply` session decides to `implement` runs the workflow's `rework(context)` (the chain from
-`rework`, the stage the manifest loops back to), then pushes and loops CI again. An approval holds through fact's own pushes:
+`rework`, the stage the manifest loops back to), then pushes and loops CI again; a Comment review gets a reply-only
+round (the same session, deciding only `reply`), and the PR waits again. An approval holds through fact's own pushes:
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
 
 A run without a change (`fact.sdk.changes`: no commit ahead of the base, a clean working tree) ships nothing: the call

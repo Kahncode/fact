@@ -85,7 +85,7 @@ function Pane({
       onFollowChange={onFollowChange}
       scrollTo={scrollTo}
       className={cn(CARD, "min-h-64 flex-1 px-3")}
-      row={row}
+      renderRow={row}
     />
   );
 }
