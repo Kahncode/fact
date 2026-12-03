@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { projectInsightsQuery, workflowInsightsQuery } from "@/api/insight-queries";
 import { projectWorkflowsQuery } from "@/api/queries";
 import { ProjectInsightsView } from "@/components/insights/project-insights";
+import { RangeBar } from "@/components/insights/version-bar";
 import { RangeSwitch } from "@/components/insights/range-switch";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
 import type { ReactNode } from "react";
@@ -21,7 +22,7 @@ import { useNow } from "@/lib/use-now";
 // A project's Insights tab at `/<project>/insights` (docs/spec/11-ui-and-notifications.md, Insights; Insights
 // navigation: Left sidebar): the dashboard picked in the left sidebar, the project overview or one workflow's dashboard
 // (`?workflow=<type>`, and `?version=<n>` for one of its versions), over a time range (`?range=7d|30d|90d`, 30 days
-// by default) switched at the top right of the content.
+// by default) switched in the bar pinned to the top of the window (a workflow's version bar, or `RangeBar` on the overview).
 
 const INSIGHTS = "/projects/$project/insights";
 
@@ -107,7 +108,7 @@ function WorkflowBody({
   range: Range;
   version: number | undefined;
   sidebar: ReactNode;
-  /** The range switch, at the title's right. */
+  /** The range switch, in the pinned bar. */
   ranges: ReactNode;
   onVersion: (version: number | undefined) => void;
 }) {
@@ -120,7 +121,8 @@ function WorkflowBody({
   );
   if (insights.isPending || insights.isError) {
     return (
-      <Page title="Insights" subtitle={subtitle} actions={ranges} sidebar={sidebar}>
+      <Page title="Insights" subtitle={subtitle} sidebar={sidebar}>
+        <RangeBar ranges={ranges} />
         {insights.isPending ? (
           <Loading label="Loading the insights…" size="page" />
         ) : (
@@ -138,7 +140,8 @@ function WorkflowBody({
       now={now}
       range={range}
       sidebar={sidebar}
-      header={<PageTitle title="Insights" subtitle={subtitle} actions={ranges} />}
+      ranges={ranges}
+      header={<PageTitle title="Insights" subtitle={subtitle} />}
       pick={{
         version,
         onVersion: (picked, scroll) => {
@@ -160,8 +163,8 @@ export function InsightsPage({
   onSearchChange: (search: InsightsSearch) => void;
 }) {
   const range = search.range ?? DEFAULT_RANGE;
-  const sidebar = <Dashboards project={project} search={search} />;
   const ranges = <Ranges search={search} onSearchChange={onSearchChange} />;
+  const sidebar = <Dashboards project={project} search={search} />;
   if (search.workflow) {
     // a workflow's dashboard opens a stage in the split view, so it lays the page out itself
     return (
@@ -179,7 +182,8 @@ export function InsightsPage({
     );
   }
   return (
-    <Page title="Insights" actions={ranges} sidebar={sidebar}>
+    <Page title="Insights" subtitle="Overview" sidebar={sidebar}>
+      <RangeBar ranges={ranges} />
       <ProjectBody project={project} range={range} />
     </Page>
   );
