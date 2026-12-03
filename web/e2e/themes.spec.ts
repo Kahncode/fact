@@ -12,6 +12,9 @@ type Theme = (typeof THEMES)[number];
 const PAPER: Record<Theme, string> = { light: "rgb(240, 236, 225)", dark: "rgb(29, 28, 25)" };
 const RAISED: Record<Theme, string> = { light: "rgb(248, 246, 239)", dark: "rgb(39, 38, 34)" };
 const SUNKEN: Record<Theme, string> = { light: "rgb(230, 225, 211)", dark: "rgb(22, 21, 18)" };
+// what fills a pencil image's masks: the pencil (`ink`) and the accent (`sage`)
+const INK: Record<Theme, string> = { light: "rgb(47, 46, 43)", dark: "rgb(236, 231, 218)" };
+const SAGE: Record<Theme, string> = { light: "rgb(90, 117, 96)", dark: "rgb(134, 162, 139)" };
 
 /** Starts the page with `theme` as the system's setting and no saved choice; returns the errors the page throws. */
 async function withSystemTheme(page: Page, theme: Theme): Promise<Error[]> {
@@ -98,6 +101,37 @@ for (const theme of THEMES) {
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       expect(await background(page, "body")).toBe(PAPER[theme]);
     }
+    expect(errors).toEqual([]);
+  });
+
+  test(`the header's logomark is its masks in ink and sage in the ${theme} theme`, async ({
+    page,
+  }) => {
+    const errors = await withSystemTheme(page, theme);
+    await page.goto("/projects/demo");
+    const home = page.getByRole("link", { name: "fact home" });
+    const layer = (name: string) => home.locator(`[data-pencil-layer="${name}"]`);
+    const fill = (name: string) =>
+      layer(name).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { color: style.backgroundColor, mask: style.maskImage };
+      });
+    for (const [name, color] of [
+      ["line", INK[theme]],
+      ["accent", SAGE[theme]],
+    ] as const) {
+      const { color: filled, mask } = await fill(name);
+      expect(filled).toBe(color);
+      expect(mask).toContain(`/brand/pencil/logomark-${name}.webp`);
+    }
+    // no tile behind it: its cell is the page's paper
+    expect(
+      await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
+    ).toBe(PAPER[theme]);
+    await test.info().attach(`logomark-${theme}.png`, {
+      body: await home.screenshot(),
+      contentType: "image/png",
+    });
     expect(errors).toEqual([]);
   });
 

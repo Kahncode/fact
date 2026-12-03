@@ -352,7 +352,11 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); background: var(--card); color: var(--status-failed); }
 .fx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; text-align: center; }
 .fx-empty .t { font: 400 18px/28px var(--font-heading); } .fx-empty .d { max-width: 52ch; color: var(--muted-foreground); }
-.fx-sketch { width: 120px; height: 80px; object-fit: contain; user-select: none; }
+/* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
+.fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
+.fx-pencil svg { display: block; width: 100%; height: 100%; }
+.fx-sketch { width: 120px; height: 80px; display: flex; justify-content: center; flex: none; }
+.fx-sketch .fx-pencil { height: 100%; }
 .fx-sketch.lg { width: 240px; height: 160px; }
 .fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
 .fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -407,7 +411,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-muted); } .fx-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 .fx-shell { background: var(--background); }
 .fx-header { display: flex; min-height: 96px; border-bottom: 1px solid var(--border); background: var(--paper-raised); }
-.fx-header .logo { width: 96px; flex: none; border-right: 1px solid var(--border); background: var(--paper); margin-bottom: -1px; } .fx-header .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fx-header .logo { width: 96px; flex: none; border-right: 1px solid var(--border); background: var(--paper); margin-bottom: -1px; } .fx-header .logo .fx-pencil { width: 100%; height: 100%; display: block; }
 .fx-header .main { flex: 1; min-width: 0; padding: 0 20px; display: flex; flex-direction: column; justify-content: space-between; }
 .fx-header .toprow { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .fx-page { max-width: 1280px; margin: 0 auto; padding: 24px 20px 28px; display: flex; flex-direction: column; gap: 24px; }
@@ -452,7 +456,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 </svg>
 
 <header class="top">
-  <img src="../public/brand/logomark-96.png" alt="" width="36" height="36">
+  <span class="fx-pencil" data-name="logomark" style="width:36px"></span>
   <h1>fact web app · design system</h1>
   <nav aria-label="Sections">
     <a href="#principles">Principles</a><a href="#color">Colour</a><a href="#type">Type</a><a href="#shape">Shape &amp; space</a><a href="#layout">Layout</a>
@@ -743,7 +747,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style (<code>web/public/brand/sketches/</code>), transparent around the drawing so they sit on the paper with no square; on the dark paper they are not drawn for yet.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -757,17 +761,21 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-surface"><div class="fx-loading" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the tasks…</span></div></div>
       <div class="fx-surface"><div class="fx-loading page" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the run…</span></div></div>
       <div class="fx-surface"><div class="fx-empty">
-        <img class="fx-sketch lg" src="../public/brand/sketches/coffee-480.webp" alt="" aria-hidden="true">
+        <span class="fx-sketch lg" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span>
         <p class="t">Nothing needs you</p><p class="d">When a run asks a question or waits for a review, it lands here.</p>
       </div></div>
       <div class="fx-surface"><div class="fx-sketches">
-        <figure><img class="fx-sketch" src="../public/brand/sketches/coffee-240.webp" alt="" aria-hidden="true"><figcaption>coffee: nothing needs you</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/seedling-240.webp" alt="" aria-hidden="true"><figcaption>seedling: no project yet</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/ticked-240.webp" alt="" aria-hidden="true"><figcaption>ticked: no open task</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/clock-240.webp" alt="" aria-hidden="true"><figcaption>clock: no scheduled task</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/folder-240.webp" alt="" aria-hidden="true"><figcaption>folder: no file</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/signpost-240.webp" alt="" aria-hidden="true"><figcaption>signpost: nothing here</figcaption></figure>
-        <figure><img class="fx-sketch" src="../public/brand/sketches/boat-240.webp" alt="" aria-hidden="true"><figcaption>boat: no run yet</figcaption></figure>
+        <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:96px"></span><figcaption>logomark: the header, 96 px</figcaption></figure>
+        <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:40px"></span><figcaption>logomark: sign in, 40 px</figcaption></figure>
+      </div></div>
+      <div class="fx-surface"><div class="fx-sketches">
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span><figcaption>coffee: nothing needs you</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="seedling"></span></span><figcaption>seedling: no project yet</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="ticked"></span></span><figcaption>ticked: no open task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="clock"></span></span><figcaption>clock: no scheduled task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="folder"></span></span><figcaption>folder: no file</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="signpost"></span></span><figcaption>signpost: nothing here</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="boat"></span></span><figcaption>boat: no run yet</figcaption></figure>
       </div></div>
     </div>
   </div></div>
@@ -882,7 +890,7 @@ uv run pytest core/tests</pre></div>
   <div class="pair"><div class="specimen flush">
     <div class="fx-shell">
       <div class="fx-header">
-        <div class="logo"><img src="../../../web/public/brand/logomark-128.png" alt="fact"></div><!-- the pale tile in dark is a placeholder: a dark logomark is still to be made -->
+        <div class="logo"><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact"></span></div>
         <div class="main">
           <div class="toprow"><b style="font-family:var(--font-heading);font-size:16px">widgets</b><span class="cap">/ Tasks</span>
             <span style="margin-left:auto" class="fx-search"><input class="fx-field sm" placeholder="Search or run a command"><kbd class="fx-kbd">/</kbd></span>
@@ -976,6 +984,19 @@ uv run pytest core/tests</pre></div>
     spec.remove();
   });
   function swatchHtmlFor(theme, id) { return swatchHtml(theme, swatches[id.replace("sw-", "")]); }
+
+  // A pencil image (PencilImage in the app): its accent mask filled with sage, its line mask over it with ink. The app
+  // uses CSS mask-image; a page opened from the disk cannot (the browser refuses a CSS mask from file://), so here each
+  // is an SVG mask of the same files, made once the panels exist so every mask id is unique.
+  var pencils = 0;
+  document.querySelectorAll(".fx-pencil[data-name]").forEach(function (el) {
+    var layers = [["accent", "sage"], ["line", "ink"]].map(function (layer) {
+      var id = "pencil-" + (++pencils);
+      return '<mask id="' + id + '" mask-type="alpha"><image href="../public/brand/pencil/' + el.dataset.name + "-" + layer[0] + '.webp" width="100" height="100" preserveAspectRatio="none"/></mask>' +
+        '<rect width="100" height="100" style="fill:var(--' + layer[1] + ')" mask="url(#' + id + ')"/>';
+    }).join("");
+    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + layers + "</svg>";
+  });
   document.querySelectorAll("pre.fx-log").forEach(function (pre) { var theme = pre.closest(".panel").dataset.theme; pre.innerHTML = logHtml(theme); });
 
   document.addEventListener("click", function (e) {

@@ -9,7 +9,7 @@ from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
 from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
-from fact.core.conversation_models import TaskMessage
+from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import (
@@ -37,7 +37,11 @@ async def _delete(client: AsyncClient, project: str, name: str | None = None) ->
 
 
 async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISHED) -> str:
-    """Give `project` a run with a step, an output, a message, two notifications, a mirrored task, its cursor, an audit row."""
+    """
+    Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
+
+    Its run has a step, an output, a message and two notifications; one instruction it took, one is pending.
+    """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         key = f"gh:acme/{project}#1"
@@ -69,6 +73,10 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
                 MirroredTask(key=key, project=project, repo=f"acme/{project}", labels=["fact:ready"]),
                 TaskCursor(repo=f"acme/{project}", budgets={}),
                 AuditEntry(actor=user.id, project_id=project_id, action="run.stop", subject=run.id),
+                *(
+                    PendingInstruction(project_id=project_id, task_key=key, author="ada", body="b", at=at, run_id=by)
+                    for at, by in ((datetime.now(UTC), run.id), (datetime.now(UTC), None))
+                ),
             ]
         )
         await session.commit()
@@ -94,6 +102,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "tasks": select(func.count()).where(MirroredTask.project == project),
             "cursors": select(func.count()).where(TaskCursor.repo == f"acme/{project}"),
             "audit": select(func.count()).where(AuditEntry.project_id == project_id),
+            "instructions": select(func.count()).where(PendingInstruction.project_id == project_id),
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}
 

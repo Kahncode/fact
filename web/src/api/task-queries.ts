@@ -124,19 +124,27 @@ export function useRefetchTasks() {
 }
 
 /** Start the project's workflow for the task, as a person (`POST /runs`). */
-async function startRun(project: string, taskKey: string) {
+async function startRun(project: string, taskKey: string, instructions = "") {
   const { data, error, response } = await api.POST("/api/v1/runs", {
-    body: { task_key: taskKey, project, override_deps: false, scheduled: false, handoff: true },
+    body: {
+      task_key: taskKey,
+      project,
+      override_deps: false,
+      scheduled: false,
+      handoff: true,
+      instructions,
+    },
   });
   if (!response.ok || !data) throw refusal(error, response);
   return data;
 }
 
-/** Run now on one project's task. */
+/** Run now on one project's task, with instructions for the run (empty: none). */
 export function useStartRun(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: (taskKey: string) => startRun(project, taskKey),
+    mutationFn: ({ taskKey, instructions }: { taskKey: string; instructions?: string }) =>
+      startRun(project, taskKey, instructions),
     onSuccess: refetch,
   });
 }
@@ -177,10 +185,11 @@ export function useMarkReady(project: string) {
 export function useReleaseTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (key: string) => {
+    /** Release `key`, with instructions for its next run (empty: none). */
+    mutationFn: async ({ key, instructions }: { key: string; instructions: string }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/release",
-        { params: { path: { project, key } } },
+        { params: { path: { project, key } }, body: { instructions } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;

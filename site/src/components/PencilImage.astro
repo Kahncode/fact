@@ -1,0 +1,33 @@
+---
+// A generated pencil image from its two masks (site/DESIGN.md, Illustration): the accent filled with `--sage`, the
+// pencil over it with `--ink`, so the page's tokens colour it and no square shows on the paper. Square, sized by
+// `class`; with `alt` an image of that name, without it decorative.
+import type { PencilMasks } from "../lib/pencil";
+
+interface Props {
+  masks: PencilMasks;
+  alt?: string | undefined;
+  class?: string | undefined;
+}
+
+const { masks, alt, class: className } = Astro.props;
+const layers = [
+  { name: "accent", url: masks.accent, fill: "var(--sage)" },
+  { name: "line", url: masks.line, fill: "var(--ink)" },
+];
+---
+
+<span
+  role={alt ? "img" : undefined}
+  aria-label={alt}
+  aria-hidden={alt ? undefined : "true"}
+  class:list={["pencil-image relative inline-block aspect-square flex-none", className]}
+>
+  {layers.map((layer) => (
+    <span
+      data-pencil-layer={layer.name}
+      class="absolute inset-0"
+      style={`background-color:${layer.fill};mask:url("${layer.url}") 0 0 / 100% 100% no-repeat`}
+    />
+  ))}
+</span>

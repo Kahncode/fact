@@ -2,14 +2,14 @@
 // The hero (approved: layout, copy, behaviour): the lockup, the headline with "humans." for the pencil to circle,
 // the lede and the calls to action on the left; on the right the Needs-you card taped over the wall of runs, and the
 // margin note with its arrow to the card. Below 900 px the right side is hidden and the left stacks alone.
-import type { ImageMetadata } from "astro";
-import { Image } from "astro:assets";
 import { z } from "astro/zod";
 import { Cta, fill, landing, links, resolve, samples, splitCircle } from "../../lib/copy";
+import { pencilMasks } from "../../lib/pencil";
 import Button from "../Button.astro";
 import HandNote from "../HandNote.astro";
 import Header from "../Header.astro";
 import NeedsYouCard from "../NeedsYouCard.astro";
+import PencilImage from "../PencilImage.astro";
 import RunWall from "../RunWall.astro";
 
 const Hero = z.object({
@@ -33,11 +33,7 @@ const { data, Content } = await landing("hero", Hero);
 const { day } = await samples(z.object({ day: z.object({ runs: z.number() }) }));
 const all = await links();
 const [before, circled] = splitCircle(data.title, data.circle);
-const logos = import.meta.glob<ImageMetadata>("../../assets/logomark.webp", {
-  eager: true,
-  import: "default",
-});
-const logo = logos["../../assets/logomark.webp"];
+const logo = pencilMasks("logomark");
 ---
 
 <section id="hero" class="hero relative pb-[70px] min-[901px]:min-h-[700px]" data-pencil-section>
@@ -47,13 +43,7 @@ const logo = logos["../../assets/logomark.webp"];
     <div class="max-w-[540px]">
       <div class="mt-1.5 mb-1 flex items-center gap-3.5">
         {logo ? (
-          <Image
-            src={logo}
-            alt={data.logo_alt}
-            width={380}
-            class="size-[120px] flex-none mix-blend-multiply sm:size-[190px]"
-            loading="eager"
-          />
+          <PencilImage masks={logo} alt={data.logo_alt} class="size-[120px] sm:size-[190px]" />
         ) : (
           <span class="size-[120px] flex-none sm:size-[190px]" />
         )}

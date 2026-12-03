@@ -111,7 +111,7 @@ export function OnboardingActions({
               size="sm"
               pending={restart.isPending}
               onClick={() => {
-                restart.mutate(taskKey);
+                restart.mutate({ taskKey });
               }}
             >
               <Icon name="runs" />

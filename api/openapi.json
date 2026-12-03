@@ -1506,7 +1506,8 @@
       "MessageSource": {
         "description": "Where a message was given; the Inbox, the issue and approval notes join later.",
         "enum": [
-          "session"
+          "session",
+          "instructions"
         ],
         "title": "MessageSource",
         "type": "string"
@@ -3765,6 +3766,19 @@
         "title": "RefusalWorker",
         "type": "string"
       },
+      "ReleaseIn": {
+        "description": "What a person says on Done or Reschedule: instructions for the task's next run, if any.",
+        "properties": {
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "title": "ReleaseIn",
+        "type": "object"
+      },
       "RepositoryAccess": {
         "properties": {
           "account": {
@@ -4906,6 +4920,12 @@
             "default": true,
             "title": "Handoff",
             "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
           },
           "override_deps": {
             "default": false,
@@ -10955,7 +10975,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,\nthe signed-in person their author (`fact.api.run_instructions`). The body may be empty.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {
@@ -10977,6 +10997,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReleaseIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {

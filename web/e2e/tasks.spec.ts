@@ -45,6 +45,9 @@ test("a seeded task's page shows the issue and starts a run of it", async ({ pag
   );
 
   await page.getByRole("button", { name: "Run now" }).click();
+  // its form opens with the instructions field focused: Enter starts, with none
+  await expect(page.getByRole("textbox", { name: "Instructions for the next run" })).toBeFocused();
+  await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+$/);
   await expect(page.getByRole("main")).toContainText("gh:example/demo#1");

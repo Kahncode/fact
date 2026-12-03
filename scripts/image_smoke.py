@@ -1,8 +1,9 @@
 """
 Check a built `api` image (`docker/api.Dockerfile`): migrations, `/health`, the UI and its brand images.
 
-Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images as PNGs, not the git LFS
-pointers a checkout without LFS holds (the image's `lfs` stage fetches them).
+Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images: the logomark's mask (plain
+git, `scripts/pencil_masks.py`) as a WebP, and the favicon as a PNG, not the git LFS pointer a checkout without LFS
+holds (the image's `lfs` stage fetches it).
 
 CI's `images` job runs it after `docker build`: `uv run python scripts/image_smoke.py <image>`. It starts the image
 as Railway does (`FACT_ENV=production`), with no database URL, so the factory DB is SQLite in the container's `/data`.
@@ -20,7 +21,9 @@ PORT = 18000
 WAIT_S = 90.0
 CONTAINER = "fact-image-smoke"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-BRAND_IMAGE = "/brand/logomark-96.png"  # in git LFS: the `lfs` stage fetched it when the checkout had its pointer
+WEBP_SIGNATURE = (b"RIFF", b"WEBP")  # bytes 0-4 and 8-12 of a WebP file
+LOGOMARK_MASK = "/brand/pencil/logomark-line.webp"  # what the header draws the logomark from
+FAVICON = "/brand/avatar.png"  # in git LFS: the `lfs` stage fetched it when the checkout had its pointer
 
 
 def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -64,9 +67,13 @@ def check(image: str) -> None:
     if status != HTTPStatus.OK or b'<div id="root">' not in body:
         msg = f"a UI path answered {status} without the UI's index.html"
         raise RuntimeError(msg)
-    status, body = get(BRAND_IMAGE)
+    status, body = get(LOGOMARK_MASK)
+    if status != HTTPStatus.OK or (body[:4], body[8:12]) != WEBP_SIGNATURE:
+        msg = f"{LOGOMARK_MASK} answered {status} without a WebP"
+        raise RuntimeError(msg)
+    status, body = get(FAVICON)
     if status != HTTPStatus.OK or not body.startswith(PNG_SIGNATURE):
-        msg = f"{BRAND_IMAGE} answered {status} without a PNG (an LFS pointer?)"
+        msg = f"{FAVICON} answered {status} without a PNG (an LFS pointer?)"
         raise RuntimeError(msg)
 
 

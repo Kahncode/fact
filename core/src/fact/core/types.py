@@ -8,6 +8,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
+from fact.core.conversation import RunInstruction
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
@@ -231,6 +232,8 @@ class RunInput(_Model):
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
     # an interactive step keeps its slot and workspace this long after its last reply (`interactive.idle_release`)
     idle_release: timedelta = timedelta(minutes=10)
+    # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
+    instructions: list[RunInstruction] = Field(default_factory=list)
 
 
 class RunOutput(_Model):

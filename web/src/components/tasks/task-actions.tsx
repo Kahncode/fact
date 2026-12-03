@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
 import { canMarkPlanned, canMarkReady, useMarkPlanned, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
-import { useRunNow } from "@/components/tasks/use-run-now";
+import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
@@ -15,7 +15,7 @@ type RunNow = ReturnType<typeof useRunNow>;
 // A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
 // none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
 
-/** The Run now button, off with why in its tooltip while the task cannot start. */
+/** The Run now button, off with why in its tooltip while the task cannot start; it opens Run now's form. */
 export function RunNowButton({ runNow }: { runNow: RunNow }) {
   const { hint, start } = runNow;
   const button = (
@@ -38,8 +38,7 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
  * Run now, Mark ready and Mark planned (a scheduled task's switch: off, then on again with Mark ready). None (nor Plan)
  * is in the header's command box: it offers nothing that starts work (`page-actions.ts`).
  */
-function useTaskPageActions(project: string, task: TaskDetail) {
-  const runNow = useRunNow(project, task);
+function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
   const ready = useMarkReady(project);
   const planned = useMarkPlanned(project);
   const markReady = () => {
@@ -128,8 +127,17 @@ function GoingRun({
 /**
  * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
  * Mark planned (a scheduled task switched on), Open in task tracker. Run now stays on a scheduled task switched off.
+ * `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself (`RunNowForm`).
  */
-export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
+export function TaskPageActions({
+  project,
+  task,
+  runNow: pageRunNow,
+}: {
+  project: string;
+  task: TaskDetail;
+  runNow: RunNow;
+}) {
   const {
     runNow,
     ready,
@@ -137,7 +145,7 @@ export function TaskPageActions({ project, task }: { project: string; task: Task
     planned: off,
     markPlanned,
     error,
-  } = useTaskPageActions(project, task);
+  } = useTaskPageActions(project, task, pageRunNow);
   const { going } = runNow;
   // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action.
   const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
