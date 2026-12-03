@@ -60,6 +60,10 @@ COPY worker/pyproject.toml worker/
 COPY sdk/pyproject.toml sdk/
 COPY cli/pyproject.toml cli/
 RUN uv sync --locked --no-dev --package fact-api --no-install-workspace
+# The pinned betterleaks (`fact.core.secrets`), downloaded and checked against its SHA-256 by the module that pins it,
+# alone (standard library only), at /opt/fact/tools, where `fact.core.betterleaks.binary` looks first
+COPY core/src/fact/core/betterleaks.py /tmp/betterleaks.py
+RUN python -I /tmp/betterleaks.py /opt/fact/tools && rm /tmp/betterleaks.py
 COPY . .
 RUN uv sync --locked --no-dev --package fact-api
 COPY --from=ui /app/web/dist web/dist

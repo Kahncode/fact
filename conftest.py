@@ -17,6 +17,7 @@ from pathlib import Path
 import asyncpg
 import boto3
 import pytest
+from fact.core import secrets
 from fact.core.db import render
 from fact.core.migrate import upgrade
 from fact.core.settings import S3Settings
@@ -135,3 +136,17 @@ def local_s3(_s3_server: str) -> S3Settings:
         Bucket=s3.bucket
     )
     return s3
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _betterleaks_once(request: pytest.FixtureRequest) -> Iterator[None]:
+    """
+    Find betterleaks in one cache shared across the session's tests and runs (`.pytest_cache`).
+
+    Never in a test's own `data_dir`: fetched once, on the first scan, unless an image installed it.
+    """
+    tools = request.config.cache.mkdir("fact-betterleaks") if request.config.cache else None
+    with pytest.MonkeyPatch.context() as patch:
+        if tools is not None:
+            patch.setattr(secrets, "_binary", lambda: secrets._binary_in(tools))  # noqa: SLF001
+        yield
