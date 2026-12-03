@@ -18,7 +18,7 @@ const { data, Content } = await landing("fork", Fork);
 const all = await links();
 ---
 
-<Section id="fork">
+<Section id="fork" alt>
   <div class="split">
     <div class="copy">
       <SectionHeading title={data.title} circle={data.circle} />
@@ -33,8 +33,8 @@ const all = await links();
         ))}
       </div>
     </div>
-    <div class="grid place-items-center">
-      <Illustration {...data.illustration} width={300} height={230} />
+    <div class="flex min-w-0 items-center justify-center">
+      <Illustration {...data.illustration} width={540} height={560} />
     </div>
   </div>
 </Section>

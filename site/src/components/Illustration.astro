@@ -1,7 +1,7 @@
 ---
 // A generated pencil illustration (site/DESIGN.md, Illustration): its two masks (src/assets/pencil/<name>-line.webp
 // and -accent.webp, from brand/pencil/illustrations/<name>.png by scripts/pencil_masks.py) filled with the site's ink
-// and sage, a square centred in its box. Until its masks are committed the slot is a dashed box naming it.
+// and sage, a square centred in its box, which keeps its proportions as it shrinks on a narrow screen. Until its masks are committed the slot is a dashed box naming it.
 import { pencilMasks } from "../lib/pencil";
 import PencilImage from "./PencilImage.astro";
 
@@ -16,7 +16,7 @@ interface Props {
 
 const { name, alt, description, width, height, class: className } = Astro.props;
 const masks = pencilMasks(name);
-const box = `width:${String(width)}px;height:${String(height)}px`;
+const box = `width:${String(width)}px;aspect-ratio:${String(width)}/${String(height)}`;
 ---
 
 {masks ? (

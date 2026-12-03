@@ -6,7 +6,7 @@ eyebrow: The proof
 figures:
   - { key: days_since_first_commit, label: days since the first commit }
   - { key: commits_on_main, label: commits on main }
-  - { key: merged_pull_requests_by_fact, label: pull requests opened by fact and merged }
+  - { key: merged_pull_requests, label: pull requests merged }
   - { key: token_spend_usd, label: spent on tokens, unit: usd }
 figures_note: Numbers are read from the repository by a script, never typed.
 ctas:
@@ -16,4 +16,4 @@ run_chip: merged
 note: a real run. red step included.
 ---
 
-Every line of fact was written by fact, in public. Its own factory is open: the runs, the logs, the costs, the PRs, the mistakes. No account needed.
+fact is built with fact, in public. Its own factory is open: the runs, the logs, the costs, the PRs, the mistakes. No account needed.

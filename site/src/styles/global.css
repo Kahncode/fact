@@ -127,6 +127,29 @@
   }
 }
 
+/* Below 900 px an illustration is a small doodle in its section's top corner, beside the heading, rather than a block
+   of its own; the heading's first lines keep clear of it. */
+@media (max-width: 900px) {
+  [data-pencil-section] {
+    overflow-x: clip;
+  }
+  .illustration {
+    position: absolute;
+    top: -34px;
+    right: -18px;
+    z-index: 0;
+    width: 128px !important;
+    height: 128px;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+    rotate: -5deg;
+  }
+  [data-pencil-section]:has(.illustration) h2,
+  [data-pencil-section]:has(.illustration) .section-eyebrow {
+    padding-right: 96px;
+  }
+}
+
 /* A section's body copy (its Markdown): ink a shade softer than headings, lines kept short. */
 @utility body-copy {
   & p {

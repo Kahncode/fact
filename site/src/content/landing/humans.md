@@ -16,3 +16,5 @@ illustration:
 ---
 
 fact is built to do a great deal and ask for very little. When it needs you, it says what happened, why, and what it would do. The rest of the day is yours: architecture, design, taste. The engineering you got into this for.
+
+How much can it get through in a day? The sky is the limit. Add a runner and it takes more tasks at once; the only real limiter is your credit card.

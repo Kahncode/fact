@@ -1,5 +1,5 @@
 ---
-// "What we do about it": the copy and the shepherd illustration; three taped cards, one per practice.
+// "What we do about it": the copy and the shepherd illustration; the taped cards, one per practice, two by two.
 import { z } from "astro/zod";
 import { IllustrationSlot, landing } from "../../lib/copy";
 import Illustration from "../Illustration.astro";
@@ -19,19 +19,20 @@ const looks = [
   { tilt: -1.2, tape: "left:20px;top:-12px;transform:rotate(-4deg)" },
   { tilt: 1, tape: "right:24px;top:-12px;transform:rotate(4deg)" },
   { tilt: -1.2, tape: "left:60px;top:-12px;transform:rotate(2deg)" },
+  { tilt: 1.4, tape: "right:40px;top:-12px;transform:rotate(-3deg)" },
 ];
 ---
 
-<Section id="practice" alt>
+<Section id="practice">
   <div class="split">
     <div class="copy">
       <SectionHeading title={data.title} eyebrow={data.eyebrow} />
       <div class="body-copy">
         <Content />
       </div>
-      <Illustration {...data.illustration} width={250} height={180} />
+      <Illustration {...data.illustration} width={520} height={420} class="mt-2" />
     </div>
-    <div class="grid gap-6">
+    <div class="grid content-center gap-6 sm:grid-cols-2">
       {data.cards.map((card, i) => {
         const look = looks[i % looks.length] ?? looks[0];
         return (

@@ -9,4 +9,6 @@ illustration:
   }
 ---
 
-Every line of fact was written by an agent, and agents can be fooled: one comment on an issue can be a prompt injection. fact included. It's all open, so you can read every line, and change it.
+Agents are taking over the world. fact runs them by the dozen, day and night, through more tasks than you could read, and every one of them ends in code. Left alone, that is a lot of slop, very fast.
+
+The question is no longer whether agents write your software. It's how you stay in control of them.

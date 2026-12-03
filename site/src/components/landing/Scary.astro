@@ -11,10 +11,10 @@ const Scary = z.object({ title: z.string(), circle: z.string(), illustration: Il
 const { data, Content } = await landing("scary", Scary);
 ---
 
-<Section id="scary" wrapClass="max-w-[880px] text-center">
+<Section id="scary" alt wrapClass="max-w-[880px] text-center">
   <SectionHeading title={data.title} circle={data.circle} size="display" />
-  <div class="body-copy mt-[18px] mb-[26px] [&_p]:mx-auto [&_p]:mb-0 [&_p]:max-w-[36em]">
+  <div class="body-copy mt-[18px] mb-[26px] [&_p]:mx-auto [&_p]:mb-3 [&_p]:max-w-[36em]">
     <Content />
   </div>
-  <Illustration {...data.illustration} width={300} height={200} class="mx-auto" />
+  <Illustration {...data.illustration} width={720} height={600} class="mx-auto mt-2" />
 </Section>

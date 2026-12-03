@@ -1,6 +1,6 @@
 ---
-// The hero's wall of runs (site/DESIGN.md, Wall of runs): three columns of run lines scrolling up behind the
-// Needs-you card, at low contrast. Built here, at build time, from the seeded sample list; each column is written
+// The hero's wall of runs (site/DESIGN.md, Wall of runs): three columns of run lines scrolling up together, at one
+// speed and in step so their rows stay level, behind the Needs-you cards, at low contrast. Built here, at build time, from the seeded sample list; each column is written
 // twice so its loop is seamless. Still under prefers-reduced-motion; hidden below 900 px with the hero's right side.
 import { z } from "astro/zod";
 import { samples } from "../lib/copy";
@@ -19,7 +19,8 @@ const Wall = z.object({
     fail_at: z.number(),
     merged_every: z.number(),
     merged_at: z.number(),
-    columns: z.array(z.object({ seed: z.number(), seconds: z.number(), delay: z.number() })),
+    seconds: z.number(),
+    columns: z.array(z.object({ seed: z.number() })),
   }),
 });
 const { wall } = await samples(Wall);
@@ -42,7 +43,7 @@ const columns = wall.columns.map((column) => ({
   {columns.map((column) => (
     <div
       class="run-wall-col"
-      style={`animation-duration:${String(column.seconds)}s;animation-delay:-${String(column.delay)}s`}
+      style={`animation-duration:${String(wall.seconds)}s`}
       aria-hidden="true"
     >
       {[0, 1].map(() =>

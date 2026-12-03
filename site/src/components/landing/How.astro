@@ -1,5 +1,6 @@
 ---
-// "What it does": the lifecycle as a run graph at the page's width, built from the app's node and edge rules.
+// "What it does": the whole process, and that it is yours to change; the lifecycle as a run graph at the page's
+// width, built from the app's node and edge rules.
 import { z } from "astro/zod";
 import { landing, samples } from "../../lib/copy";
 import { GraphNodes } from "../../lib/samples";
@@ -12,7 +13,7 @@ const { data, Content } = await landing("how", How);
 const { lifecycle } = await samples(z.object({ lifecycle: GraphNodes }));
 ---
 
-<Section id="how" alt>
+<Section id="how">
   <div class="mb-10 max-w-[760px]">
     <SectionHeading title={data.title} eyebrow={data.eyebrow} />
     <div class="body-copy [&_p]:max-w-none">

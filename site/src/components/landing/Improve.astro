@@ -1,0 +1,90 @@
+---
+// "A process that improves itself": the copy and the factory illustration; on the left an experiment's two variants
+// compared on the same tasks, the winner marked, labelled sample data, and the margin note.
+import { z } from "astro/zod";
+import { IllustrationSlot, landing, samples } from "../../lib/copy";
+import Chip from "../Chip.astro";
+import HandNote from "../HandNote.astro";
+import Illustration from "../Illustration.astro";
+import NoteCard from "../NoteCard.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Improve = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  card_title: z.string(),
+  sample_label: z.string(),
+  winner_label: z.string(),
+  columns: z.array(z.string()).length(5),
+  note: z.string(),
+  illustration: IllustrationSlot,
+});
+const Experiment = z.object({
+  winner: z.string(),
+  variants: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string(),
+      runs: z.number(),
+      cost: z.string(),
+      time: z.string(),
+      human: z.number(),
+    }),
+  ),
+});
+const { data, Content } = await landing("improve", Improve);
+const { experiment } = await samples(z.object({ experiment: Experiment }));
+---
+
+<Section id="improve" alt>
+  <div class="split split-rev">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <Illustration {...data.illustration} width={520} height={500} class="mt-2" />
+    </div>
+    <div class="relative self-center">
+      <NoteCard tilt={1.2} tapes={["left:44px;top:-12px;transform:rotate(-4deg)"]}>
+        <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5">
+          <b class="font-heading text-base font-semibold">{data.card_title}</b>
+          <span class="ml-auto font-mono text-xs text-ink-muted">{data.sample_label}</span>
+        </div>
+        <div class="overflow-x-auto px-4 pt-1 pb-3">
+          <table class="w-full text-left">
+            <thead>
+              <tr class="font-mono text-xs text-ink-muted">
+                {data.columns.map((column) => (
+                  <th class="py-2 pr-3 font-normal">{column}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {experiment.variants.map((variant) => (
+                <tr class="border-t border-dashed">
+                  <td class="py-2 pr-3 whitespace-nowrap">
+                    <span class="font-mono font-bold">{variant.name}</span> {variant.label}
+                    {variant.name === experiment.winner && (
+                      <Chip status="passed" class="ml-1.5">
+                        {data.winner_label}
+                      </Chip>
+                    )}
+                  </td>
+                  <td class="py-2 pr-3 font-mono text-[12.5px]">{variant.runs}</td>
+                  <td class="py-2 pr-3 font-mono text-[12.5px] font-bold">{variant.cost}</td>
+                  <td class="py-2 pr-3 font-mono text-[12.5px]">{variant.time}</td>
+                  <td class="py-2 font-mono text-[12.5px]">{variant.human}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </NoteCard>
+      <HandNote tilt={-3} place="right:16px;bottom:-50px">
+        {data.note}
+      </HandNote>
+    </div>
+  </div>
+</Section>

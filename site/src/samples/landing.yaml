@@ -2,7 +2,8 @@
 # Illustrations of the product, labelled as such, not figures about fact: a figure is read from src/data/facts.json.
 # Kept here so no component or copy file types a number (docs/spec/20-site.md, honesty rules).
 
-# The hero's wall of runs: three columns of run lines built at build time from this seeded list.
+# The hero's wall of runs: three columns of run lines built at build time from this seeded list, scrolling together
+# (one loop of `seconds`).
 wall:
   first_run: 1040
   lines: 44
@@ -12,10 +13,11 @@ wall:
   fail_at: 5
   merged_every: 7
   merged_at: 3
+  seconds: 70
   columns:
-    - { seed: 0, seconds: 70, delay: 0 }
-    - { seed: 11, seconds: 52, delay: 9 }
-    - { seed: 23, seconds: 86, delay: 18 }
+    - { seed: 0 }
+    - { seed: 11 }
+    - { seed: 23 }
 
 # "What it does": the lifecycle as one of fact's workflows shows it on its run page.
 lifecycle:
@@ -27,7 +29,7 @@ lifecycle:
   - { label: Ship, status: not_started }
   - { label: Learn, status: not_started }
 
-# "Spec-driven development": the graph beside the workflow's code.
+# "Infrastructure as code": the graph beside the workflow's code.
 workflow:
   - { label: implement, status: passed, line: "11m 08s" }
   - { label: checks, status: waiting, line: "needs you" }
@@ -53,3 +55,10 @@ run:
     - { status: passed, label: implement, time: "11:08", cost: "$1.94" }
     - { status: failed, label: checks, note: "red once, fixed once", time: "3:20", cost: "$0.31" }
     - { status: passed, label: "ship: classified, merged by fact", time: "6:15", cost: "$0.12" }
+
+# "A process that improves itself": an experiment's two variants on the same tasks; the second wins.
+experiment:
+  winner: b
+  variants:
+    - { name: a, label: current prompt, runs: 24, cost: "$2.10", time: "41m", human: 6 }
+    - { name: b, label: shorter prompt, runs: 23, cost: "$1.45", time: "33m", human: 3 }
