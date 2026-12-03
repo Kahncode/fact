@@ -16,7 +16,16 @@ test("Plan on a held task's card starts its planning and opens the planning view
   server.use(
     http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
       planned.push(params.key);
-      return response(200).json({ key: params.key, run: "p1" });
+      return response(200).json({
+        key: params.key,
+        run: {
+          run_id: "p1",
+          project: "fact",
+          temporal_url: "",
+          workflow_id: "wf",
+          workflow_type: "plan",
+        },
+      });
     }),
   );
   const { router } = renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
