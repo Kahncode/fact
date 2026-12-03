@@ -4,8 +4,8 @@ The `docker` CLI as the docker runner uses it: the run's container and volume, a
 Values the container's commands get (a token among them) reach `docker exec` through the client's own environment, as
 `--env NAME` without a value: never in argv, so never in a process listing, a log line or the container's config.
 
-Every `docker exec` process is already the leader of its own process group. The command runs under a small `sh`
-wrapper that writes its pid (so the group id) to a file in the container's `/tmp` and stays the group's leader. When
+Every `docker exec` process is already the leader of its own process group. The command runs under a small `/bin/sh`
+wrapper (by its absolute path: the agent can put its own `sh` on `PATH`) that writes its pid (so the group id) to a file in the container's `/tmp` and stays the group's leader. When
 the command ends, a second `docker exec` kills that group, since killing the `docker` client stops nothing inside: on
 timeout or cancel to stop the command, and after a normal exit too, so background children (`server &`) die with the
 command as they do with the local runner.
@@ -30,6 +30,7 @@ DOCKER = "docker"  # the CLI, found on PATH
 REPOS = PurePosixPath("/repos")  # a light container's repository cache (`repo_cache`)
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
+SH = "/bin/sh"
 CLI_TIMEOUT = 300.0  # `docker run` may wait on a busy daemon
 KILL_TIMEOUT = 30.0
 # `$0` is the pid file, left for the kill to read and remove; the wrapper stays the group's leader so the group id is
@@ -156,7 +157,7 @@ async def exec_stream(  # noqa: PLR0913 - options are keyword-only
     pidfile = f"/tmp/fact-exec-{uuid.uuid4().hex}.pid"  # noqa: S108 - the container's own /tmp
     names = [flag for name in sorted(env) for flag in ("--env", name)]
     interactive = ["--interactive"] if stdin is not None else []
-    wrapped = [container, "sh", "-c", _WRAPPER, pidfile, *argv]
+    wrapped = [container, SH, "-c", _WRAPPER, pidfile, *argv]
     args = [DOCKER, "exec", *interactive, "--workdir", str(workdir), *names, *wrapped]
     proc = await spawn(args, _HOST_CWD, {**os.environ, **env}, pipe_stdin=stdin is not None, merge_stderr=merge_stderr)
     ended = False
@@ -174,7 +175,7 @@ async def exec_stream(  # noqa: PLR0913 - options are keyword-only
 
 async def _kill_group(container: str, pidfile: str, *, wait: bool) -> None:
     script = _KILL if wait else _KILL_GROUP
-    code, lines = await docker(["exec", container, "sh", "-c", script, pidfile], KILL_TIMEOUT)
+    code, lines = await docker(["exec", container, SH, "-c", script, pidfile], KILL_TIMEOUT)
     if code != 0:
         log.warning("exec_kill_failed", container=container, exit_code=code, output=lines[-5:])
 

@@ -37,7 +37,9 @@ class FakeApp:
     def __init__(self) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
 
-    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> InstallationToken:
+    async def repositories_token(
+        self, full_names: list[str], permissions: dict[str, str], **_: object
+    ) -> InstallationToken:
         self.minted.append((list(full_names), dict(permissions)))
         return InstallationToken("ghs_fake", datetime.now(UTC) + timedelta(hours=1), Installation(7, "Kahncode"))
 

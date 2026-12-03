@@ -4,7 +4,9 @@ A runner's GitHub access, through the API (`docs/spec/19-cloud.md`, Credentials 
 A runner holds no App key: each token its commands need comes from `POST /api/v1/runner/runs/{id}/github-token`,
 narrowed to the run's repositories, `read` for every command and `write` for the push alone
 (`fact.core.github.run_access`), and its clones commit as the App's bot user from `GET /api/v1/runner/github-identity`.
-`ApiGitHub` reuses a token until `REFRESH_MARGIN` before it expires; that cache is process-local and only saves calls.
+`ApiGitHub` reuses a read token until `REFRESH_MARGIN` before it expires; that cache is process-local and only saves
+calls. A write token is asked for each push and never reused: the push revokes it as soon as it ends (`revoke`, with
+the token itself on GitHub's API, so a token caught in the sandbox is worth nothing afterwards).
 Tokens travel in a command's environment, never in an activity's input or result, so none reaches Temporal.
 `api_github` asks the API once at startup: with no GitHub App there (503 on the identity), the runner gets no
 `RunGitHub`, and its commands and pushes run without a token, as for a local bare remote. A token the API refuses for
@@ -18,11 +20,13 @@ from http import HTTPStatus
 from typing import Protocol
 
 import httpx
+from fact.core.github.client import revoke_token
 from fact.core.github.run_access import Access
 from fact.core.logging import get_logger
 from temporalio.exceptions import ApplicationError
 
 API_PREFIX = "/api/v1"
+GITHUB_API_URL = "https://api.github.com"
 REFRESH_MARGIN = timedelta(minutes=5)  # GitHub's installation tokens last an hour
 REFUSED = frozenset({HTTPStatus.FORBIDDEN, HTTPStatus.CONFLICT})  # never granted on a retry
 log = get_logger(__name__)
@@ -35,6 +39,10 @@ class RunGitHub(Protocol):
 
     async def identity(self) -> tuple[str, str]: ...
 
+    async def revoke(self, token: str) -> None:
+        """Revoke a token it gave; `GitHubError` or `httpx.HTTPError` when GitHub does not confirm it."""
+        ...
+
 
 @dataclass(frozen=True)
 class _Token:
@@ -46,9 +54,16 @@ class ApiGitHub:
     """`RunGitHub` from the factory API, with the runner's credential (`fact.worker.client.api_http`)."""
 
     def __init__(
-        self, http: httpx.AsyncClient, api_url: str, clock: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self,
+        http: httpx.AsyncClient,
+        api_url: str,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        *,
+        github_api_url: str = GITHUB_API_URL,
+        github_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self._http, self._base, self._clock = http, api_url.rstrip("/") + API_PREFIX, clock
+        self._github_api_url, self._github_transport = github_api_url, github_transport
         self._tokens: dict[tuple[str, Access, tuple[str, ...]], _Token] = {}
         self._identity: tuple[str, str] | None = None
 
@@ -58,14 +73,14 @@ class ApiGitHub:
 
     async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:
         """
-        Return a token for the run's `repositories` with `access`.
+        Return a token for the run's `repositories` with `access`: a read token reused while fresh, a write one new.
 
         A refusal that never passes (403, 409) raises a non-retryable `ApplicationError`; any other failure
         `httpx.HTTPStatusError`, for the caller's retry policy.
         """
         names = sorted({name.lower(): name for name in repositories}.values(), key=str.lower)
         key = (run_id, access, tuple(names))
-        cached = self._tokens.get(key)
+        cached = self._tokens.get(key) if access == "read" else None
         if cached is not None and cached.expires_at - REFRESH_MARGIN > self._clock():
             return cached.value
         body = {"access": access, "repositories": names}
@@ -76,6 +91,8 @@ class ApiGitHub:
         response.raise_for_status()
         answer = response.json()
         token = _Token(answer["token"], datetime.fromisoformat(answer["expires_at"]))
+        if access == "write":  # revoked when its push ends: never handed out twice
+            return token.value
         now = self._clock()
         self._tokens = {k: t for k, t in self._tokens.items() if t.expires_at > now}  # ended runs' go
         self._tokens[key] = token
@@ -90,10 +107,14 @@ class ApiGitHub:
             self._identity = (answer["name"], answer["email"])
         return self._identity
 
+    async def revoke(self, token: str) -> None:
+        """Revoke `token` on GitHub with the token itself; never through the API, which holds no copy of it."""
+        await revoke_token(token, api_url=self._github_api_url, transport=self._github_transport)
 
-async def api_github(http: httpx.AsyncClient, api_url: str) -> ApiGitHub | None:
+
+async def api_github(http: httpx.AsyncClient, api_url: str, github_api_url: str = GITHUB_API_URL) -> ApiGitHub | None:
     """Return the runner's `ApiGitHub`, or None when the API has no GitHub App (503 on the identity)."""
-    github = ApiGitHub(http, api_url)
+    github = ApiGitHub(http, api_url, github_api_url=github_api_url)
     try:
         await github.identity()
     except httpx.HTTPStatusError as exc:

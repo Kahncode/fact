@@ -28,9 +28,13 @@ T0 = datetime(2026, 1, 1, tzinfo=UTC)
 class FakeApp:
     def __init__(self) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
+        self.fresh: list[bool] = []
 
-    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> InstallationToken:
+    async def repositories_token(
+        self, full_names: list[str], permissions: dict[str, str], *, fresh: bool = False
+    ) -> InstallationToken:
         self.minted.append((list(full_names), dict(permissions)))
+        self.fresh.append(fresh)
         return InstallationToken(TOKEN, T0 + timedelta(hours=1), Installation(7, "Kahncode"))
 
     async def bot_identity(self) -> BotIdentity:
@@ -71,6 +75,7 @@ async def test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token(
         ([REPO], {"contents": "read"}),
         ([REPO], {"contents": "write", "workflows": "write"}),
     ]
+    assert fake.fresh == [False, True]  # the push's token is its own: the runner revokes it when the push ends
     identity = await client.get("/api/v1/runner/github-identity", headers=own)
     assert identity.json() == {"name": "fact[bot]", "email": "7+fact[bot]@users.noreply.github.com"}
 

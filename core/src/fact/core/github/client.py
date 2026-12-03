@@ -87,3 +87,13 @@ def github_client(
         follow_redirects=True,  # renamed repositories answer 301; httpx drops auth on cross-origin hops
         event_hooks={"response": [_raise_on_error]},
     )
+
+
+async def revoke_token(token: str, *, api_url: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    """
+    Revoke an installation token with the token itself (`DELETE /installation/token`): GitHub refuses it from then on.
+
+    A refusal raises a `GitHubError` subclass, an unreachable GitHub an `httpx.HTTPError`.
+    """
+    async with github_client(token, api_url=api_url, transport=transport) as client:
+        await client.delete("/installation/token")

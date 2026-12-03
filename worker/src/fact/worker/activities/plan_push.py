@@ -17,10 +17,16 @@ on the remote. The work branch is never rewritten, nothing is forced, and no def
 already, the work adds nothing, so committing again after a later failure pushes nothing.
 
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
+Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
+pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. A revocation GitHub does not
+confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until it expires.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+import httpx
 from fact.core.activity_contract import (
     LAND_PLAN,
     CheckpointInput,
@@ -29,6 +35,8 @@ from fact.core.activity_contract import (
     LandPlanResult,
 )
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.github import GitHubError
+from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout
 from fact.worker.git_push import PushError, PushRejectedError, push_branch
 from fact.worker.plan_changes import work_changes
@@ -48,6 +56,7 @@ from temporalio import activity
 
 CHECKPOINT_STAGE = "checkpoint"
 LAND_STAGE = "land"
+log = get_logger(__name__)
 
 
 class PlanPushActivities:
@@ -93,7 +102,17 @@ class PlanPushActivities:
         self, spec: CheckpointInput, clones: list[Clone], stopped: dict[str, list[str]], step: StepContext
     ) -> CheckpointResult:
         """Commit each clone's changes, push each work branch with commits to push, and list what they change."""
-        token = await self._write_token(spec.run_id, list(spec.handle.repos))
+        async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
+            return await self._push_work_with(spec, clones, stopped, step, token)
+
+    async def _push_work_with(
+        self,
+        spec: CheckpointInput,
+        clones: list[Clone],
+        stopped: dict[str, list[str]],
+        step: StepContext,
+        token: str | None,
+    ) -> CheckpointResult:
         for name, files in stopped.items():
             step.log(
                 f"## {name}: a merge of the default branch is still in progress ({', '.join(files)}): nothing pushed"
@@ -134,8 +153,10 @@ class PlanPushActivities:
     async def land_plan(self, spec: LandPlanInput) -> LandPlanResult:
         """Merge the default branch into each work branch and push it for its PR (module docstring); records `land`."""
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
-        async with self._reporter.step(spec.run_id, LAND_STAGE, StepExecutor.SHELL, spec.attempt) as step:
-            token = await self._write_token(spec.run_id, list(spec.handle.repos))
+        async with (
+            self._reporter.step(spec.run_id, LAND_STAGE, StepExecutor.SHELL, spec.attempt) as step,
+            self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
+        ):
             result = await self._merge_all(clones, token, step)
             if result.problem is None:
                 result = await self._push_work_branches(spec, clones, token, step)
@@ -222,10 +243,26 @@ class PlanPushActivities:
         on_default = await git.ok("merge-base", "--is-ancestor", head, f"refs/remotes/origin/{repo.default_branch}")
         return Branch(repo=repo, name=name, git=git, head=head, remote=remote, on_default=on_default)
 
-    async def _write_token(self, run_id: str, full_names: list[str]) -> str | None:
+    @asynccontextmanager
+    async def _push_token(self, run_id: str, full_names: list[str], step: StepContext) -> AsyncIterator[str | None]:
+        """Yield a write token for the block's pushes, revoked when it ends, pushed or not; None without `github`."""
         if self._github is None:
-            return None
-        return await self._github.token(run_id, full_names, "write")
+            yield None
+            return
+        token = await self._github.token(run_id, full_names, "write")
+        try:
+            yield token
+        finally:
+            await revoke_push_token(self._github, token, step)
+
+
+async def revoke_push_token(github: RunGitHub, token: str, step: StepContext) -> None:
+    """Revoke the push's token; a revocation GitHub does not confirm is a warning on the step, never a failure."""
+    try:
+        await github.revoke(token)
+    except (GitHubError, httpx.HTTPError) as exc:
+        log.warning("push_token_not_revoked", run_id=step.run_id, error=str(exc) or type(exc).__name__)
+        step.warn(f"warning: GitHub did not revoke the push's token, valid until it expires: {exc}")
 
 
 @dataclass(frozen=True)

@@ -131,7 +131,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
         client = await _connect(settings, http, stack)
         machine_ = machine(settings, client, options, generation)
-        run_github = await api_github(http, settings.api_url)  # None: the API has no GitHub App
+        # None: the API has no GitHub App
+        run_github = await api_github(http, settings.api_url, settings.github_api_url)
         local = LocalRunner(settings, github=run_github)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool
         for pool, slots in machine_.slots.items():

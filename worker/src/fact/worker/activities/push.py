@@ -26,7 +26,8 @@ its checkpoint counts and undoes only what it changed, never what another step l
 
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the
 run's container. It is the only command of a run given a write installation token (`contents` and `workflows`), limited to the run's
-repositories, asked of the API for the run (`fact.worker.run_github`), in its environment alone. `open_change_set` then opens or updates the PR from what GitHub holds.
+repositories, asked of the API for the run (`fact.worker.run_github`), in its environment alone, and revoked as soon as
+the push ends (`PlanPushActivities._push_token`). `open_change_set` then opens or updates the PR from what GitHub holds.
 """
 
 from fact.core.activity_contract import (
@@ -70,18 +71,13 @@ class PushActivities(PlanPushActivities):
             msg = f"repository {spec.repo!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
         inputs = {"repo": spec.repo, "branch": spec.branch}
-        async with self._reporter.step(
-            spec.run_id, PUSH_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs
-        ) as step:
+        async with (
+            self._reporter.step(spec.run_id, PUSH_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs) as step,
+            self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
+        ):
             git = WorkspaceGit(self._runner, spec.handle, worktree)
             try:
-                sha = await push_branch(
-                    git,
-                    spec.branch,
-                    default_branch=spec.default_branch,
-                    token=await self._write_token(spec.run_id, list(spec.handle.repos)),
-                    log=step.log,
-                )
+                sha = await push_branch(git, spec.branch, default_branch=spec.default_branch, token=token, log=step.log)
             except PushRefusedError as exc:  # a bug or a tampered clone, not worth a retry
                 raise ApplicationError(str(exc), non_retryable=True) from exc
             step.finish(StepOutcome.PASSED, f"pushed {spec.branch} at {sha[:12]}", outputs={"head_sha": sha})
@@ -134,7 +130,11 @@ class PushActivities(PlanPushActivities):
         return False
 
     async def _push_all(self, spec: CheckpointInput, branches: list[Branch], step: StepContext) -> CheckpointResult:
-        token = await self._write_token(spec.run_id, list(spec.handle.repos))
+        async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
+            return await self._push_each(branches, step, token)
+
+    @staticmethod
+    async def _push_each(branches: list[Branch], step: StepContext, token: str | None) -> CheckpointResult:
         pushed: dict[str, str] = {}
         for branch in branches:
             step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
