@@ -7,7 +7,10 @@ edited its body after that label event are trusted actors: a maintainer of the t
 and `Distrust` says by whom and how (`author`, `label` or `edit`); a `fact:ready` label event or an edit history fact
 could not read whole counts as untrusted, naming nobody.
 
-A permission lookup that fails decides nothing: `decide` raises, and the caller neither runs nor holds the issue.
+A permission lookup that fails decides nothing: `decide` raises, and the caller neither runs nor holds the issue. So
+does an issue labeled `fact:ready` whose history shows no `fact:ready` label event yet (`LabelEventMissingError`): GitHub
+fills an issue's timeline after the issue itself, so one created with the label can be read before its event exists,
+and the next read decides.
 
 `HISTORY_FIELDS` is what a GraphQL `Issue` selection adds to carry it, read by `IssueHistory.parse`: the author, the
 label and rename events (the latest 100), and the body's edits (100, with their count).
@@ -19,6 +22,7 @@ from datetime import datetime
 from typing import Any, Literal
 
 import httpx
+from fact.core.github.client import GitHubError
 from fact.core.github.permissions import MAINTAINERS
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.tasks.github_fields import READY_LABEL
@@ -104,8 +108,20 @@ class IssueHistory:
 Trusts = Callable[[Actor], Awaitable[bool]]
 
 
-async def decide(history: IssueHistory, trusts: Trusts) -> Distrust | None:
-    """Return why the issue is untrusted, None when it is trusted; a failed lookup in `trusts` raises."""
+class LabelEventMissingError(GitHubError):
+    """The issue carries `fact:ready` but its history read shows no `fact:ready` label event yet: nothing is decided."""
+
+    def __init__(self) -> None:
+        super().__init__(f"the issue carries `{READY_LABEL}` but GitHub shows no event applying it yet")
+
+
+async def decide(history: IssueHistory, trusts: Trusts, *, ready: bool) -> Distrust | None:
+    """
+    Return why the issue is untrusted, None when it is trusted; a failed lookup in `trusts` raises.
+
+    `ready`: the issue carries `fact:ready` now, so a history without its label event is one GitHub has not filled yet
+    (`LabelEventMissingError`, raised), not one nobody marked ready.
+    """
 
     async def ok(actor: Actor | None) -> bool:
         return actor is not None and await trusts(actor)
@@ -113,6 +129,8 @@ async def decide(history: IssueHistory, trusts: Trusts) -> Distrust | None:
     if not await ok(history.author):
         return Distrust("author", history.author.login if history.author else None)
     readied = history.readied
+    if readied is None and ready:
+        raise LabelEventMissingError
     if readied is None or not await ok(readied.actor):
         return Distrust("label", readied.actor.login if readied and readied.actor else None)
     for change in history.changes:

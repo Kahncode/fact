@@ -17,10 +17,14 @@ import { Button } from "@/components/ui/button";
 // optional instructions for the task's next run written above their buttons (one card wherever it shows). Plan, the
 // card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
 // hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
-// framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step.
+// framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
+// says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
+// release it), else to do what the task says.
 
 type RunEnd = Schemas["RunEnd"];
 type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
+
+const DO_THE_TASK = "Do what the task says, then choose Done.";
 
 // Stage-neutral: the limit counts fix sessions for CI and checks, resolve sessions for conflicts, and base merges for
 // `sync_base`, so the line says only that the stage still did not pass after that many.
@@ -59,6 +63,7 @@ export function HeldCard({
   taskKey,
   runId,
   reason,
+  body,
   showRun = true,
   handoffRef,
   run,
@@ -68,6 +73,8 @@ export function HeldCard({
   /** The run that held it; none when a human or the planner did. */
   runId: string | null | undefined;
   reason: string | undefined;
+  /** Why a hold no run made holds the task (its notification's body); none says to do what the task says. */
+  body?: string | undefined;
   /** Open the last run, unless this is its page. */
   showRun?: boolean;
   /** The note its run's stop left for the next run, shown on the card. */
@@ -100,7 +107,7 @@ export function HeldCard({
   );
   if (!runId) {
     return (
-      <NeedsYouCard reason="Do what the task says, then choose Done." body={field} error={error}>
+      <NeedsYouCard reason={body?.trim() ? body : DO_THE_TASK} body={field} error={error}>
         <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
           <Icon name="passed" />
           Done

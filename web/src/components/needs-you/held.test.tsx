@@ -108,3 +108,18 @@ test("A held card whose run recorded no end reads as its notification says", asy
   expect(within(card).queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
   expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
 });
+
+// A hold no run made reads as its notification says: an untrusted issue's says who made it untrusted and how a
+// maintainer releases it, never to do what the task says.
+
+test("a run-less hold's card gives its notification's reason", async () => {
+  const body =
+    "fact will not run it: it was opened by @stranger, who is not a maintainer of this repository.";
+  renderWithRouter(
+    <NeedsYou need={{ ...heldNeed(KEY), notification_id: 9, body }} project="fact" />,
+  );
+  const card = await screen.findByRole("region", { name: "Needs you" });
+
+  expect(within(card).getByText(body)).toBeInTheDocument();
+  expect(within(card).queryByText(/Do what the task says/)).toBeNull();
+});

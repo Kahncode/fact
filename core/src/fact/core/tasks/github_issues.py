@@ -55,7 +55,8 @@ __all__ = ["READY_LABEL", "GitHubIssuesSource", "acceptance_criteria", "complexi
 PER_PAGE = 100
 HISTORY_QUERY = (
     "query($owner: String!, $name: String!, $number: Int!) {\n"
-    "  repository(owner: $owner, name: $name) { issue(number: $number) {\n    " + HISTORY_FIELDS + "\n  } }\n}"
+    "  repository(owner: $owner, name: $name) { issue(number: $number) {\n"
+    "    labels(first: 100) { nodes { name } }\n    " + HISTORY_FIELDS + "\n  } }\n}"
 )
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
 
@@ -252,7 +253,9 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             node = ((body.get("data") or {}).get("repository") or {}).get("issue")
             if node is None:
                 return Distrust("author", None)  # GitHub shows no such issue: nothing of it is trusted
-            return await decide(IssueHistory.parse(node), trusted_actors(client, self.repo, bot))
+            labels = ((node.get("labels") or {}).get("nodes")) or []
+            ready = READY_LABEL in (str(n.get("name") or "").lower() for n in labels if n)
+            return await decide(IssueHistory.parse(node), trusted_actors(client, self.repo, bot), ready=ready)
 
     async def is_closed(self, key: str) -> bool:
         """Whether issue `key` is closed, for any reason; an issue GitHub no longer shows counts as closed."""
