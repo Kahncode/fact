@@ -1,0 +1,181 @@
+"""
+`fact-harness claude-code`: `claude -p --output-format stream-json`, the prompt on stdin, by the harness protocol.
+
+It runs in the run's sandbox, in the workspace root: in the run's container on `docker`, where it signs in with
+`CLAUDE_CODE_OAUTH_TOKEN` (given to this command alone by the runner) and keeps its sessions in `CLAUDE_CONFIG_DIR` on
+the run's volume; on the runner's own machine with your own login and config dir. Every stream-json line is printed on
+stdout as it comes (the raw transcript), translated into fact's events, and read into the result.
+"""
+
+import json
+import os
+import shutil
+import sys
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
+
+from fact.core.harness_protocol import (
+    EVENTS_ENV,
+    REQUEST_ENV,
+    RESULT_ENV,
+    HarnessRequest,
+    HarnessResult,
+    MessageEvent,
+)
+from fact.harness.claude_code import sessions
+from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
+from fact.harness.claude_code.events import EventTranslator
+from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
+from fact.harness.protocol_io import Events
+
+# Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
+_ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+# Set by a Claude Code session the worker was started from (`CLAUDE_CODE_ENTRYPOINT=cli`): passed on, it would label
+# every session, so a session reports Claude Code's own entrypoint; the protocol's variables are the harness's alone.
+NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT", REQUEST_ENV, EVENTS_ENV, RESULT_ENV})
+# Self-timers and outside triggers wake a session after it gave its answer, and a part ending in plain text then
+# replaces the answer. Background commands and subagents stay: their notifications come before the answer.
+DISALLOWED_TOOLS = ("ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "PushNotification")
+OAUTH_TOKEN_ENV = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name, not a token
+CONFIG_DIR_ENV = "CLAUDE_CONFIG_DIR"
+BYPASS = "bypassPermissions"  # permission checks off: only where the container is the boundary
+# the mode when the step sets none: checks on (a classifier decides) on this machine, off in a container
+LOCAL_PERMISSION_MODE = "auto"
+CONTAINER_PERMISSION_MODE = BYPASS
+# a step that lists its tools: they are all it has (`--tools`), and anything its allow rules do not cover is denied
+RESTRICTED_PERMISSION_MODE = "dontAsk"
+
+
+class HarnessError(RuntimeError):
+    """The session cannot start (no `claude`, a refused mode): the result says `error`."""
+
+
+class CredentialError(HarnessError):
+    """The credential the session signs in with is missing: the result says `credential_error`."""
+
+
+def available_tools(allowed: Iterable[str]) -> list[str]:
+    """Return the tools the allow rules name, each once, in order: `Bash(git:*)` makes `Bash` available."""
+    return list(dict.fromkeys(rule.split("(", 1)[0].strip() for rule in allowed))
+
+
+def _in_container(request: HarnessRequest) -> bool:
+    return request.isolation == "container"
+
+
+def permission_mode(request: HarnessRequest) -> str:
+    """
+    Return the step's mode, else the sandbox's default; `HarnessError` for `bypassPermissions` outside a container.
+
+    A request listing its `tools` always runs `dontAsk`: any other mode would let a tool its rules do not allow (a
+    general shell, where only `Bash(git:*)` is listed) run anyway.
+    """
+    if request.tools:
+        return RESTRICTED_PERMISSION_MODE
+    default = CONTAINER_PERMISSION_MODE if _in_container(request) else LOCAL_PERMISSION_MODE
+    mode = request.permission_mode or default
+    if mode == BYPASS and not _in_container(request):
+        msg = f"permission mode {BYPASS} turns permission checks off: only a container allows it"
+        raise HarnessError(msg)
+    return mode
+
+
+def _binary() -> list[str]:
+    binary = shutil.which("claude")  # finds claude.cmd or claude.exe on Windows through PATHEXT
+    if binary is None:
+        msg = "claude not found on PATH; install Claude Code"
+        raise HarnessError(msg)
+    return [binary]
+
+
+def build_argv(request: HarnessRequest, command: Sequence[str] | None = None) -> list[str]:
+    """Return the `claude` command line; `command` replaces the `claude` binary (tests use a fake). Never the prompt."""
+    # Headless: nothing may wait on an approval; whatever would prompt is denied and listed in the result.
+    argv = [
+        *(command or _binary()),
+        "-p",
+        "--output-format",
+        "stream-json",
+        "--verbose",
+        "--permission-prompts",
+        "none",
+    ]
+    argv += ["--permission-mode", permission_mode(request), *request.arguments]
+    if request.answer_schema is not None:
+        argv += ["--json-schema", json.dumps(request.answer_schema, separators=(",", ":"))]
+    if request.model:
+        argv += ["--model", request.model]
+    if request.max_turns is not None:
+        argv += ["--max-turns", str(request.max_turns)]
+    if request.resume_session_id:
+        argv += ["--resume", request.resume_session_id]
+    if request.tools:  # only these tools exist; their rules (`Bash(git:*)`) say what each may do
+        argv += ["--tools", *available_tools(request.tools)]
+    argv += ["--disallowedTools", *DISALLOWED_TOOLS]  # takes several values: another flag follows
+    if request.tools:
+        argv += ["--allowedTools", *request.tools]  # last: the flag takes several values
+    try:
+        check_batch_args(argv)
+    except UnsafeBatchArgumentError as exc:
+        msg = f"{exc}; install the native claude binary"
+        raise HarnessError(msg) from exc
+    return argv
+
+
+def build_env(request: HarnessRequest, cwd: Path, inherited: Mapping[str, str] | None = None) -> dict[str, str]:
+    """
+    Return the `claude` command's environment: the harness's own, auto-memory off.
+
+    In a container also the config dir on the run's volume, and the OAuth token must be there (`CredentialError`);
+    on this machine neither: Claude Code uses your own login.
+    """
+    source = os.environ if inherited is None else inherited
+    env = {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED} | _ISOLATION_ENV
+    if _in_container(request):
+        if not env.get(OAUTH_TOKEN_ENV):
+            msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
+            raise CredentialError(msg)
+        env[CONFIG_DIR_ENV] = str(sessions.config_dir(cwd, in_container=True))
+    return env
+
+
+def _write_raw(line: str) -> None:
+    sys.stdout.buffer.write(line.encode("utf-8") + b"\n")
+    sys.stdout.buffer.flush()  # the runner keeps it live as the raw transcript
+
+
+async def run_claude_code(
+    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, cwd: Path | None = None
+) -> HarnessResult:
+    """Run one session to its end and return its result; canceling it kills `claude`."""
+    cwd = cwd or Path.cwd()
+    try:
+        argv = build_argv(request, command)
+        env = build_env(request, cwd)
+    except CredentialError as exc:
+        return HarnessResult(end="credential_error", final_message=str(exc))
+    except HarnessError as exc:
+        return HarnessResult(end="error", final_message=str(exc))
+    config = sessions.config_dir(cwd, in_container=_in_container(request))
+    if request.resume_session_id:
+        sessions.put_in_place(config, cwd, request.resume_session_id)
+    events.write(MessageEvent(role="user", text=request.prompt))
+    collector = Collector()
+    translator = EventTranslator(collector)
+    try:
+        child = await Child.start(argv, cwd, env, request.prompt.encode("utf-8"))
+    except OSError as exc:
+        return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
+    try:
+        async for line in child.stdout():
+            _write_raw(line)
+            if (message := parse_line(line)) is not None:
+                collector.add(message)
+                for event in translator.events(message):
+                    events.write(event)
+        code = await child.wait()
+    except BaseException:
+        child.kill()
+        raise
+    result = collector.build(code, child.stderr_tail)
+    return protocol_result(result, sessions.files_of(config, cwd, result.session_id))

@@ -330,6 +330,15 @@ class Settings(BaseSettings):
         """Return the runner pool named `name`; None when the factory settings define none by that name."""
         return next((p for p in self.pools if p.name == name), None)
 
+    def harness_secrets(self) -> dict[str, str]:
+        """
+        Return the environment a container pool gives the harness commands it runs: the Claude Code token when set.
+
+        On the runner's own machine a harness uses its own login, so a `local` pool gives none.
+        """
+        token = self.claude_code_oauth_token
+        return {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
+
     def is_dev_environment(self) -> bool:
         return self.env in (AppEnv.LOCAL, AppEnv.TEST, AppEnv.DEV)
 

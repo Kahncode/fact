@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.12.5"
+version = "0.12.6"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -9,7 +9,7 @@ dependencies = []
 package = false
 
 [tool.uv.workspace]
-members = ["core", "api", "worker", "sdk", "cli"]
+members = ["core", "api", "worker", "sdk", "cli", "harness"]
 
 [dependency-groups]
 dev = [
@@ -24,6 +24,7 @@ dev = [
     "fact-worker",
     "fact-sdk",
     "fact-cli",
+    "fact-harness",
     "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "import-linter>=2.17",
@@ -41,6 +42,7 @@ fact-api = { workspace = true }
 fact-worker = { workspace = true }
 fact-sdk = { workspace = true }
 fact-cli = { workspace = true }
+fact-harness = { workspace = true }
 
 [tool.black]
 line-length = 120
@@ -80,7 +82,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 [tool.importlinter]
 # Package boundaries from AGENTS.md (Key patterns), checked by `uv run lint-imports` in pre-commit and CI.
 # Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their imports.
-root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.api", "fact.cli"]
+root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.api", "fact.cli", "fact.harness"]
 
 [[tool.importlinter.contracts]]
 name = "Dependencies point inward: api, cli, worker over sdk over core"
@@ -95,8 +97,23 @@ type = "forbidden"
 source_modules = ["fact.api", "fact.cli"]
 forbidden_modules = ["fact.sdk"]
 
+[[tool.importlinter.contracts]]
+# A harness runs in the sandbox, by the harness protocol (`fact.core.harness_protocol`): it imports nothing of fact
+# but `fact.core`
+name = "The harnesses fact ships depend only on fact.core"
+type = "forbidden"
+source_modules = ["fact.harness"]
+forbidden_modules = ["fact.sdk", "fact.worker", "fact.api", "fact.cli"]
+
+[[tool.importlinter.contracts]]
+# No harness code runs in a factory process: the runner starts `fact-harness` in the sandbox
+name = "Nothing of the factory imports the harnesses"
+type = "forbidden"
+source_modules = ["fact.sdk", "fact.worker", "fact.api", "fact.cli"]
+forbidden_modules = ["fact.harness"]
+
 [tool.pytest.ini_options]
-testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "scripts/tests", "testing"]
+testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "harness/tests", "scripts/tests", "testing"]
 # importlib: same test file names across packages. -n: one worker per CPU, at most 4 (agents in containers see the
 # host's CPU count and several runs share a machine); `-n0` runs in-process, for a debugger or `-s`.
 addopts = "--import-mode=importlib -n auto --maxprocesses=4"

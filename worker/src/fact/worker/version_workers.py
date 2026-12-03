@@ -47,7 +47,6 @@ from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity, activity_workers
 from fact.worker.deployments import deployment_config
-from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.reporting import StepReporter
@@ -118,10 +117,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     default_sandbox = project.default_sandbox if project else None
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    token = settings.claude_code_oauth_token
-    harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
-    agent = AgentActivities({harness.name: harness}, reporter, runner, on_usage)
-    sessions = SessionActivities({harness.name: harness}, reporter)
+    secrets = settings.harness_secrets() if runner.capabilities().isolation != "none" else {}
+    agent = AgentActivities(reporter, runner, on_usage, secrets=secrets)
+    sessions = SessionActivities(runner, reporter)
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path

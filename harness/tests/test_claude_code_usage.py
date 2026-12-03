@@ -9,8 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from fact.core.types import Usage
-from fact.worker.harnesses.claude_code import parse_line, result_from_messages
-from fact.worker.harnesses.claude_code_usage import StreamUsage
+from fact.harness.claude_code.collector import parse_line, result_from_messages
+from fact.harness.claude_code.usage import StreamUsage
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"

@@ -59,6 +59,7 @@ COPY api/pyproject.toml api/
 COPY worker/pyproject.toml worker/
 COPY sdk/pyproject.toml sdk/
 COPY cli/pyproject.toml cli/
+COPY harness/pyproject.toml harness/
 RUN uv sync --locked --no-dev --package fact-api --no-install-workspace
 COPY . .
 RUN uv sync --locked --no-dev --package fact-api

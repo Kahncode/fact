@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
+from fact.core.harness_protocol import MessageEvent
 from fact.worker.turn_timing import TurnTiming
 
 MESSAGE_AT = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
@@ -19,12 +20,12 @@ def test_a_turn_logs_its_first_answer_and_its_overhead_over_the_model() -> None:
     clock = Clock()
     timing = TurnTiming(MESSAGE_AT, clock=lambda: clock.now)
 
-    clock.advance(4)  # a cold resume: slot, fresh workspace, restored session
-    timing.on_message({"type": "assistant"})
+    timing.on_event(MessageEvent(role="user", text="Split it in two"))
+    timing.on_event(MessageEvent(role="assistant", text="On it", at=MESSAGE_AT + timedelta(seconds=4)))  # cold resume
     clock.advance(6)
-    timing.on_message({"type": "assistant"})  # only the first answer counts
-    timing.on_message({"type": "result", "duration_api_ms": 3000})
-    timing.on_message({"type": "result", "duration_api_ms": 2000})  # summed over the session's results
+    timing.on_event(MessageEvent(role="assistant", text="Done"))  # only the first answer counts
+    clock.advance(4)
+    timing.model_ms = 5000  # what the harness's result reported
 
     assert timing.lines() == [
         "first answer 4.0 s after the person's message",

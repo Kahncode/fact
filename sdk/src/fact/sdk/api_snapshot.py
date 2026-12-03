@@ -4,7 +4,8 @@ The SDK API snapshot (`sdk/api-snapshot.json`): what fact promises projects, and
 The snapshot holds fact's version and what a project's `.fact/` depends on: every public `fact.sdk` name (`__all__`)
 with its signature and, for a class, its public members' signatures (for an enum, its values); the JSON schemas of
 `.fact/project.yaml` and of a schedule file, `.fact/schedules/<name>.yaml` (their prose descriptions left out); and the
-step protocol of project `Script` steps (`fact.core.step_protocol`).
+step protocol of project `Script` steps (`fact.core.step_protocol`) and the harness protocol of agent sessions
+(`fact.core.harness_protocol`).
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
@@ -22,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fact.core import schema_diff, step_protocol
+from fact.core import harness_protocol, schema_diff, step_protocol
 from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
@@ -122,6 +123,7 @@ def live_snapshot(version: str = VERSION) -> dict[str, Json]:
         "project_yaml": _without_prose(ProjectConfig.model_json_schema()),
         "schedule_yaml": _without_prose(ScheduleConfig.model_json_schema()),
         "step_protocol": _without_prose(step_protocol.contract()),
+        "harness_protocol": _without_prose(harness_protocol.contract()),
     }
 
 

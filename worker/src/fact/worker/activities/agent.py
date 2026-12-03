@@ -1,162 +1,69 @@
-"""`agent_step`: run a coding agent on a rendered project prompt in the run's workspace, as a reported step."""
+"""
+`agent_step`: run one agent session by the harness protocol in the run's sandbox, as a reported step.
+
+The runner knows the protocol (`fact.core.harness_protocol`), never a harness: it writes the request, starts the
+harness command through `Runner.exec` (`fact-harness <name>` of the run's factory version, `fact.core.fact_harness`),
+heartbeats with the progress its events give, kills it on cancel, stores both transcripts, records the session files
+its result names (for `save_session`), validates its structured answer and maps how the session ended to the step's
+outcome (`fact.worker.activities.agent_outcome`).
+"""
 
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from datetime import UTC
-from pathlib import Path, PurePosixPath
-from string import Template
-from typing import Any
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.factory_project import factory_root
-from fact.core.types import Route, StepResult, WorkspaceHandle
-from fact.worker.harnesses import Harness, HarnessError, HarnessRequest, HarnessResult
-from fact.worker.harnesses.claude_code_usage import StreamUsage
-from fact.worker.heartbeats import report
-from fact.worker.prompts import (
-    SDK_API,
-    PromptError,
-    extend_schema,
-    merge_schema,
-    prompt_file,
-    render,
-    render_resume,
-    schema_file,
-    sdk_api_text,
-    variables,
-)
-from fact.worker.reporting import TRANSCRIPT_NAME, StepContext, StepReporter
+from fact.core.fact_check import FACT_REF
+from fact.core.fact_harness import FACT_HARNESSES, harness_command
+from fact.core.factory_sha import UNKNOWN, factory_sha
+from fact.core.harness_protocol import HarnessRequest, HarnessResult
+from fact.core.types import Route, StepResult
+from fact.worker import harness_files
+from fact.worker.activities.agent_outcome import denied, judge
+from fact.worker.activities.agent_prompt import Prompts, home
+from fact.worker.factory_clone import is_factory_clone
+from fact.worker.harness_session import HarnessRun, Progress
+from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.routing import choose
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.step_inputs import record_agent
 from fact.worker.turn_timing import TurnTiming
 from fact.worker.workspace_git import branch_heads, moved_warning
-from fact.worker.workspace_read import read_text
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact
 __all__ = ["AgentActivities", "AgentStepInput"]
 
-# where a factory run's prompts come from (`AgentStepInput.factory_prompts`): the worker's own checkout, its version
-FACTORY_HOME = factory_root()
-MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # harness stop reasons meaning the turn limit was hit
-
-
-class _Progress:
-    """
-    Counts assistant turns from the harness's message stream and keeps the session id, for the worker's heartbeats.
-
-    Both go to the heartbeats as `(progress, session_id)`: the session id lets the workflow resume the session if
-    this worker dies (see AGENT_INTERRUPTED). It also keeps the usage the messages reported, recorded if the session
-    is cut short before its final report.
-
-    Claude Code can send one `assistant` message per content block, all with the same `message.id`, so a turn is a
-    distinct id; a message without one counts on its own.
-    """
-
-    def __init__(self, stage_id: str, timing: TurnTiming | None = None) -> None:
-        self.stage_id = stage_id
-        self.timing = timing or TurnTiming(None)
-        self.turns = 0
-        self.session_id: str | None = None
-        self.stream = StreamUsage()
-        self._last_id: object = None
-
-    def on_message(self, message: dict[str, Any]) -> None:
-        if isinstance(sid := message.get("session_id"), str):
-            self.session_id = sid
-        self.stream.add(message)
-        self.timing.on_message(message)
-        if message.get("type") == "assistant":
-            self._count(message)
-        self.report()
-
-    def report(self) -> None:
-        report(f"{self.stage_id}: {self.turns} turns", self.session_id)
-
-    def _count(self, message: dict[str, Any]) -> None:
-        inner = message.get("message")
-        message_id = inner.get("id") if isinstance(inner, dict) else None
-        if message_id is None or message_id != self._last_id:
-            self.turns += 1
-        self._last_id = message_id
-
-
-def _denied(result: HarnessResult) -> str:
-    """One line naming the tool calls the harness refused, or "" when there were none."""
-    if not result.permission_denials:
-        return ""
-    names = sorted({d.tool_name for d in result.permission_denials})
-    return f"{len(result.permission_denials)} tool calls denied ({', '.join(names)})"
-
-
-def judge(result: HarnessResult) -> tuple[StepOutcome, str, dict[str, Any]]:
-    """
-    Outcome, summary and outputs of an agent session, from its structured final answer rather than its exit code.
-
-    `passed` needs `status: done`; `blocked` is `needs_human`; no structured answer, a harness error or oversized
-    outputs is `failed_error`; the turn limit is `stopped_by_monitor`. Denied tool calls are noted in the summary.
-    """
-    answer = result.structured_output
-    denied = _denied(result)
-    if result.stop_reason in MAX_TURNS_REASONS:
-        outcome, summary = StepOutcome.STOPPED_BY_MONITOR, result.final_message
-    elif result.is_error:
-        outcome, summary = StepOutcome.FAILED_ERROR, result.final_message
-    elif answer is None:
-        outcome, summary = (
-            StepOutcome.FAILED_ERROR,
-            f"the agent ended without a structured answer: {result.final_message}",
-        )
-    elif answer.get("status") == "done":
-        outcome, summary = StepOutcome.PASSED, str(answer.get("summary") or result.final_message)
-    else:
-        outcome = StepOutcome.NEEDS_HUMAN
-        summary = str(answer.get("blocker") or answer.get("summary") or result.final_message)
-    outputs = dict(answer or {})
-    if (size := len(json.dumps(outputs).encode("utf-8"))) > OUTPUTS_MAX_BYTES:
-        outputs = {}
-        if outcome == StepOutcome.PASSED:
-            outcome = StepOutcome.FAILED_ERROR
-            summary = f"structured answer is {size} bytes, over the {OUTPUTS_MAX_BYTES} byte limit"
-    if denied:
-        outputs["permission_denials"] = [d.model_dump() for d in result.permission_denials]
-        if outcome != StepOutcome.PASSED:
-            summary = f"{summary}\n\n{denied}"
-    return outcome, summary, outputs
-
-
-def limit_refused(result: HarnessResult) -> str:
-    """Summary of a session the account's usage limit refused: a failed step naming the limit and its reset."""
-    refused = result.usage_windows.blocked(1.0)
-    resets = max((w.resets_at for w in refused), default=None)
-    when = f" until {resets.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if resets else ""
-    names = f" ({', '.join(w.name for w in refused)})" if refused else ""
-    return f"the Claude usage limit{names} refused the session{when}: {result.final_message}"
-
-
-def _non_retryable(exc: Exception) -> ApplicationError:
-    return ApplicationError(str(exc), type=type(exc).__name__, non_retryable=True)
+type HarnessCommand = Callable[[AgentStepInput, str], Awaitable[list[str]]]
 
 
 class AgentActivities:
-    """`runner` holds the run's workspace: the prompts are read from its clone, where the harness runs too."""
+    """
+    `runner` holds the run's workspace: the prompts are read from its clone, where the harness runs too.
 
-    def __init__(
+    `secrets` is the environment the runner's pool supplies to harness commands (the OAuth token on `docker`), given
+    to that command alone. `on_usage` is the runner's usage watch. `command` replaces the harness command (tests).
+    """
+
+    def __init__(  # noqa: PLR0913 - keyword-only options
         self,
-        harnesses: Mapping[str, Harness],
         reporter: StepReporter,
         runner: Runner,
         on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+        *,
+        secrets: Mapping[str, str] | None = None,
+        command: HarnessCommand | None = None,
+        follow_interval: float | None = None,
     ) -> None:
-        self._harnesses = dict(harnesses)
         self._reporter = reporter
         self._runner = runner
         self._on_usage = on_usage
+        self._secrets = dict(secrets or {})
+        self._command = command or self._fact_harness
+        self._follow_interval = follow_interval
+        self._prompts = Prompts(runner, reporter)
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -170,7 +77,7 @@ class AgentActivities:
             model=route.model,
             name=spec.prompt_name,
         )
-        progress = _Progress(spec.stage_id, TurnTiming(spec.message_at))
+        progress = Progress(spec.stage_id, TurnTiming(spec.message_at))
         progress.report()
         try:
             async with reporter as step:
@@ -192,138 +99,103 @@ class AgentActivities:
         outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
         return step.result.model_copy(update={"session_id": progress.session_id, "outputs": outputs})
 
-    async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: _Progress) -> None:
-        harness = self._harness(route.harness)
-        prompt, schema, values = await self._prompt(spec, await self._handoff(spec, step))
+    async def _fact_harness(self, spec: AgentStepInput, name: str) -> list[str]:
+        """`fact-harness <name>`: the home clone's own in fact's repository, else of the factory SHA the worker runs."""
+        if not spec.factory_prompts:
+            repo, clone = home(spec)
+            if await is_factory_clone(self._runner, spec.handle, repo, clone):
+                return harness_command(name, factory_clone=clone)
+        sha = factory_sha()
+        return harness_command(name, ref=FACT_REF if sha == UNKNOWN else sha)
+
+    async def _start(self, spec: AgentStepInput, route: Route, step: StepContext) -> tuple[HarnessRequest, str]:
+        """Render the prompt, record the step's inputs and write the request; return it and the attempt's folder."""
+        if route.harness not in FACT_HARNESSES:
+            msg = (
+                f"harness {route.harness!r} is not available on this worker; known: {', '.join(sorted(FACT_HARNESSES))}"
+            )
+            raise ApplicationError(msg, non_retryable=True)
+        prompt, schema, values = await self._prompts.prompt(spec, await self._prompts.handoff(spec, step))
         await record_agent(step, spec, route, values, prompt)  # the step's Inputs
-        root = spec.handle.root
-        transcript = step.log_path.with_name(TRANSCRIPT_NAME)
+        isolation = "none" if self._runner.capabilities().isolation == "none" else "container"
         request = HarnessRequest(
             prompt=prompt,
-            handle=spec.handle,
+            answer_schema=schema,
             model=route.model,
+            tools=spec.allowed_tools,
             max_turns=spec.max_turns,
-            permission_mode=spec.permission_mode,
-            allowed_tools=spec.allowed_tools,
-            output_schema=schema,
             resume_session_id=spec.resume_session_id,
+            permission_mode=spec.permission_mode,
+            isolation=isolation,
         )
-        step.log(f"{spec.stage_id}: {route.harness} / {route.model}, prompt {spec.prompt_name!r}, cwd {root}")
+        folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
+        try:
+            await harness_files.prepare(self._runner, spec.handle, folder, request.model_dump_json())
+        except RunnerError as exc:
+            raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
+        return request, folder
+
+    async def _run(self, spec: AgentStepInput, route: Route, step: StepContext, progress: Progress) -> None:
+        request, folder = await self._start(spec, route, step)
+        argv = await self._command(spec, route.harness)
+        env = harness_files.protocol_env(self._runner, folder) | self._secrets
+        step.log(
+            f"{spec.stage_id}: {route.harness} / {route.model}, prompt {spec.prompt_name!r}, cwd {spec.handle.root}"
+        )
+        step.log(f"$ {' '.join(argv)}")
         if spec.resume_session_id:
             why = "with a person's message" if spec.message else f": {spec.context}"
             step.log(f"resuming session {spec.resume_session_id} {why}")
+        interval = {} if self._follow_interval is None else {"interval": self._follow_interval}
+        run = HarnessRun(self._runner, spec.handle, folder, step, progress, **interval)
         try:
-            result = await harness.run(request, transcript, progress.on_message)
-            step.reported_usage = result.usage  # kept if the step is canceled before `_finish`
-        except HarnessError as exc:
+            code = await run.run(argv, env)
+            result = await harness_files.read_result(self._runner, spec.handle, folder)
+            step.reported_usage = progress.reported_usage() if isinstance(result, str) else result.usage
+        except OSError as exc:  # the command does not exist or cannot start: the step failed
             step.log(f"harness error: {exc}")
-            step.finish(StepOutcome.FAILED_ERROR, str(exc), usage=progress.stream.usage())
+            step.finish(StepOutcome.FAILED_ERROR, f"cannot start the harness: {exc}", usage=progress.reported_usage())
             return
         except BaseException:
-            step.reported_usage = progress.stream.usage()  # canceled or crashed: keep what the messages reported
+            step.reported_usage = progress.reported_usage()  # canceled or crashed: keep what the events reported
             raise
         finally:
-            if transcript.exists():
-                await step.attach_transcript(transcript)
+            await run.attach()  # a stop during these uploads keeps the usage reported
+        if isinstance(result, str):
+            summary = f"{result} (exit code {code}): {run.stderr_tail.strip()}".rstrip(": ")
+            step.log(summary)
+            step.finish(StepOutcome.FAILED_ERROR, summary, usage=step.reported_usage)
+            return
+        await self._after(spec, step, progress, result)
+        self._finish(step, result, request)
+
+    async def _after(self, spec: AgentStepInput, step: StepContext, progress: Progress, result: HarnessResult) -> None:
+        """Handle any result as the runner does: log it, feed the usage watch, keep its session files' paths."""
+        progress.timing.model_ms = result.model_time_ms
         for line in progress.timing.lines():
             step.log(line)
         if result.usage_windows.windows:
             step.log(f"usage windows: {result.usage_windows.summary()}")
         if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve
             await self._on_usage(result.usage_windows)
-        self._finish(step, result)
+        progress.session_id = result.session_id or progress.session_id
+        if result.end == "interrupted":
+            msg = f"the {spec.stage_id} session was interrupted: {result.final_message}"
+            raise ApplicationError(msg, progress.session_id, type=AGENT_INTERRUPTED, non_retryable=True)
+        if result.session_id and result.session_files:
+            try:
+                await harness_files.record_session_files(
+                    self._runner, spec.handle, result.session_id, result.session_files
+                )
+            except RunnerError as exc:
+                step.log(f"cannot record session {result.session_id}'s files: {exc}")
 
     @staticmethod
-    def _finish(step: StepContext, result: HarnessResult) -> None:
-        for i, part in enumerate(result.parts, 1):
-            cost = "unknown" if part.cost_usd is None else f"${part.cost_usd:.4f}"
-            step.log(f"result {i}/{len(result.parts)}: {part.stop_reason}, {part.num_turns} turns, session cost {cost}")
-        peak = result.usage.peak_context_tokens
-        step.log(
-            f"stop reason {result.stop_reason}, {result.num_turns} turns, peak context {peak} tokens,"
-            f" exit code {result.exit_code}"
-        )
-        for denial in result.permission_denials:
+    def _finish(step: StepContext, result: HarnessResult, request: HarnessRequest) -> None:
+        step.log(f"session ended {result.end}: {result.detail}")
+        for denial in result.denied_tools:
             step.log(f"permission denied: {denial.tool_name} {json.dumps(denial.tool_input)[:500]}")
-        if result.limit_refused:  # a failed step like any other: the pool pause, not the run, reacts to usage
-            summary = limit_refused(result)
-            step.log(summary)
-            step.finish(StepOutcome.FAILED_ERROR, summary, usage=result.usage)
-            return
-        outcome, summary, outputs = judge(result)
+        if line := denied(result):
+            step.log(line)
+        outcome, summary, outputs = judge(result, request.answer_schema)
         step.finish(outcome, summary, outputs, result.usage)
-
-    def _harness(self, name: str) -> Harness:
-        harness = self._harnesses.get(name)
-        if harness is None:
-            msg = f"harness {name!r} is not available on this worker; known: {', '.join(sorted(self._harnesses))}"
-            raise ApplicationError(msg, non_retryable=True)
-        return harness
-
-    async def _handoff(self, spec: AgentStepInput, step: StepContext) -> str:
-        """Return the handoff note of a stopped run of this task for `$handoff`; "" if there is none or it is unreadable."""
-        if not spec.handoff_ref:
-            return ""
-        note = await self._reporter.download_text(spec.handoff_ref)
-        step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in $handoff'}")
-        return note or ""
-
-    async def _prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any], dict[str, str]]:
-        """
-        Return the rendered prompt, the output schema and the values it was made from.
-
-        Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
-        `$sdk_api` is filled only in a prompt that names it, and recorded as a note: the snapshot is the SDK's.
-        """
-        try:
-            schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
-            schema = merge_schema(await self._read_prompt(spec, schema_path), schema_path)
-            if spec.output_schema is not None:
-                schema = extend_schema(schema, spec.output_schema, f"the {spec.stage_id} step's output schema")
-            if spec.resume_session_id:
-                prompt = spec.context if spec.message else render_resume(spec.context)
-                return prompt, schema, {"context": spec.context}
-            template = await self._template(spec)
-            values = variables(spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
-            if SDK_API in Template(template).get_identifiers():
-                snapshot = sdk_api_text()
-                prompt = render(template, {**values, SDK_API: snapshot})
-                values[SDK_API] = f"(fact's SDK API snapshot, {len(snapshot)} characters, in the prompt)"
-            else:
-                prompt = render(template, values)
-        except PromptError as exc:
-            raise _non_retryable(exc) from exc
-        return prompt, schema, values
-
-    async def _template(self, spec: AgentStepInput) -> str:
-        template = await self._read_prompt(spec, prompt_file(spec.prompt_name))
-        if template is None:
-            where = FACTORY_HOME if spec.factory_prompts else spec.home_repo or next(iter(spec.handle.repos), None)
-            msg = f"prompt {spec.prompt_name!r} not found at {prompt_file(spec.prompt_name)} in {where}"
-            raise PromptError(msg)
-        return template
-
-    async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
-        """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""
-        if spec.factory_prompts:
-            path = Path(FACTORY_HOME, *PurePosixPath(relative).parts)
-            try:
-                return await asyncio.to_thread(path.read_text, encoding="utf-8")
-            except FileNotFoundError:
-                return None
-            except (OSError, UnicodeDecodeError) as exc:
-                msg = f"cannot read {path}: {exc}"
-                raise PromptError(msg) from exc
-        repos = spec.handle.repos
-        name = spec.home_repo or next(iter(repos), None)
-        if name is None or name not in repos:
-            msg = f"home repository {name!r} is not in the workspace"
-            raise ApplicationError(msg, non_retryable=True)
-        return await self._read(spec.handle, repos[name], relative)
-
-    async def _read(self, handle: WorkspaceHandle, repo: str, relative: str) -> str | None:
-        try:
-            return await read_text(self._runner, handle, repo, relative)
-        except (RunnerError, UnicodeDecodeError) as exc:
-            msg = f"cannot read {relative} in {repo}: {exc}"
-            raise PromptError(msg) from exc
