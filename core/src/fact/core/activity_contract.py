@@ -241,7 +241,7 @@ CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not
 # whether the run has a change at all: without one, the steps that check, review or ship it do nothing
 WORKSPACE_CHANGED = "workspace_changed"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
-LAND_PLAN = "land_plan"  # a planning session's commit: its work branches rebased onto and pushed to the default branch
+LAND_PLAN = "land_plan"  # a planning session's commit: its work branches landed as one commit on the default branch
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls

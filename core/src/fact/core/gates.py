@@ -95,7 +95,7 @@ class SessionStatus(_Model):
     session_id: str | None = None  # the harness session every turn resumes
     can_apply: bool = False  # the step has an apply callable and an output to apply
     applied: dict[str, Any] | None = None  # what the last Apply wrote, as JSON data (a model's result); None before
-    conflict: str | None = None  # the last planning checkpoint's rebase conflict, left for the agent's next turn
+    conflict: str | None = None  # the last planning checkpoint's merge conflict, left for the agent's next turn
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
     can_commit: bool = False  # a planning session with an output its last answer called complete: Commit plan is on
     commit_error: str | None = None  # why the last commit failed, until the next action; committing again retries

@@ -23,8 +23,8 @@ output is the run's `proposal` output after every turn and every edit, and the p
 the step takes only when the agent's last answer said `plan_complete` (any message clears it). The callable runs on the
 current output (`FactWorkflow.commit_plan`: land the spec, write the tasks); done, the step returns the output. One
 that raises `fact.sdk.planning.CommitError` (or whose activity fails) is said in the conversation and in the status
-(`commit_error`), and the session stays open: committing again retries; a rebase conflict sends the agent a turn to
-resolve it. Such a step takes neither Apply nor Finish. Any other step takes:
+(`commit_error`), and the session stays open: committing again retries; a conflict of the merge of the default branch into the work
+branch sends the agent a turn to resolve it. Such a step takes neither Apply nor Finish. Any other step takes:
 
 - **Apply**, any number of times: the call's `apply` callable runs on the current output; its result (and what it did
   not write, `ApplyResult.dropped_labels`) joins the conversation, and the agent hears of it with the next message.
@@ -36,7 +36,7 @@ workspace during a turn and for `interactive.idle_release` (`RunInput.idle_relea
 reply, then takes the long wait (`fact.sdk.long_waits`); the next message (or commit) asks for a slot again, prepares a
 fresh workspace (the planning work branch included) and restores the session (`docs/spec/16-decisions.md`,
 Interactive sessions resume fast). Each turn's step logs how long the person waited for it (`Turn.message_at`).
-A planning checkpoint finding a commit's rebase still stopped is said, and every message is recorded through
+A planning checkpoint finding a commit's merge still stopped is said, and every message is recorded through
 `record_message`, best effort; the session's state is `fact.sdk.interactive_session`.
 """
 
@@ -237,7 +237,7 @@ class InteractiveSteps(Component):
         conflict = self.run.checkpoints.conflict
         if conflict is None:
             return
-        note = f"Your checkpoint pushed nothing: the rebase on the default branch conflicts. {conflict}"
+        note = f"Your checkpoint pushed nothing: the merge of the default branch into your work branch conflicts. {conflict}"
         session.notes.append(note)
         await self._message(session, AuthorType.FACT, "fact", note)
 

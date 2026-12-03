@@ -95,7 +95,7 @@ def before_first_push(runner: LocalRunner, act: Callable[[], None]) -> None:
     done: list[bool] = []
 
     def exec_once(handle: WorkspaceHandle, argv: list[str], **kwargs: object) -> AsyncIterator[ExecOutput]:
-        if argv[:2] == ["git", "push"] and "HEAD:refs/heads/main" in argv and not done:
+        if argv[:2] == ["git", "push"] and any(a.endswith(":refs/heads/main") for a in argv) and not done:
             done.append(True)
             act()
         return exec_(handle, argv, **kwargs)  # type: ignore[arg-type]

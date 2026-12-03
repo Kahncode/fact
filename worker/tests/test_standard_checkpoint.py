@@ -68,7 +68,7 @@ async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
         ("foreign", CheckpointResult(recorded=True, foreign="acme/widget: it is at `theirs`"), RunOutcome.NEEDS_HUMAN),
         ("warning", CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
         ("refused", CheckpointResult(recorded=True, refused="commits touch core/app.py"), RunOutcome.SUCCEEDED),
-        ("conflict", CheckpointResult(recorded=True, conflict="a rebase stopped on a conflict"), RunOutcome.SUCCEEDED),
+        ("conflict", CheckpointResult(recorded=True, conflict="a merge stopped on a conflict"), RunOutcome.SUCCEEDED),
     ],
 )
 async def test_a_foreign_push_ends_the_run_and_any_other_failure_does_not(

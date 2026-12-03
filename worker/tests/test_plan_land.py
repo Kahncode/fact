@@ -1,8 +1,9 @@
 """
 A planning session's commit, `land_plan`, on `LocalRunner` against a local bare remote: the work branch lands on `main`.
 
-Only under the planning paths; a concurrent push is rebased over, a conflicting one leaves the rebase to the agent,
-whose resolved branch the next checkpoint replaces with a lease; landing again is a no-op.
+Only under the planning paths, as one commit on top of `main`; a concurrent push is merged over, a conflicting one leaves
+the merge to the agent, whose resolved branch the next checkpoint pushes fast-forward; landing again is a no-op. Nothing
+is ever forced.
 """
 
 from pathlib import Path
@@ -36,7 +37,9 @@ __all__ = ["handle", "other", "remote", "reporter", "repos", "runner"]  # fixtur
 async def _land(
     push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], attempt: int = 1
 ) -> LandPlanResult:
-    spec = LandPlanInput(run_id=handle.run_id, handle=handle, repos=repos, planning_paths=PATHS, attempt=attempt)
+    spec = LandPlanInput(
+        run_id=handle.run_id, handle=handle, repos=repos, planning_paths=PATHS, attempt=attempt, task_key="fact:x/1"
+    )
     return await ActivityEnvironment().run(push.land_plan, spec)
 
 
@@ -72,6 +75,7 @@ async def test_lands_the_work_branch_on_main_deletes_it_and_lands_nothing_twice(
     again = await _land(push, handle, repos, 2)  # a commit retried after the tracker failed
 
     assert result == LandPlanResult(landed={REPO: head_of(remote, "main")})
+    assert git("log", "-1", "--format=%s", "main", cwd=remote) == "docs: plan fact:x/1"
     assert git("show", "main:docs/spec/plan.md", cwd=remote) == "first\nsecond"
     assert git("show", "main:tasks/backlog.md", cwd=remote) == "an idea"
     assert head_of(remote, BRANCH) is None  # the work branch is gone
@@ -103,7 +107,26 @@ async def test_a_change_outside_the_planning_paths_fails_naming_it_and_pushes_no
     assert step["outcome"] == "failed_error"
 
 
-async def test_a_concurrent_push_is_rebased_over(  # noqa: PLR0913, PLR0917
+async def test_a_reverted_change_outside_the_planning_paths_lands_the_net_change(
+    runner: LocalRunner,
+    reporter: StepReporter,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+) -> None:
+    clone = Path(handle.repos[REPO])
+    commit(clone, "core/src/app.py", "print()\n")
+    commit(clone, "docs/spec/plan.md", "first\nsecond\n")
+    git("rm", "-q", "core/src/app.py", cwd=clone)  # undone in a new commit, history kept
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "undo", cwd=clone)
+
+    result = await _land(PushActivities(runner, None, reporter), handle, repos)
+
+    assert (result.landed, result.refused) == ({REPO: head_of(remote, "main")}, {})
+    assert git("diff", "--name-only", "main~1", "main", cwd=remote) == "docs/spec/plan.md"
+
+
+async def test_a_concurrent_push_is_merged_over_and_one_commit_lands(  # noqa: PLR0913, PLR0917
     runner: LocalRunner,
     reporter: StepReporter,
     handle: WorkspaceHandle,
@@ -122,12 +145,15 @@ async def test_a_concurrent_push_is_rebased_over(  # noqa: PLR0913, PLR0917
 
     result = await _land(PushActivities(runner, None, reporter), handle, repos)
 
-    assert result.landed == {REPO: head_of(remote, "main")}
-    assert git("rev-parse", "HEAD~1", cwd=clone) == git("rev-parse", "HEAD", cwd=other)  # rebased over it
+    landed = head_of(remote, "main")
+    assert result.landed == {REPO: landed}
+    assert git("log", "-1", "--format=%P", "main", cwd=remote) == git("rev-parse", "HEAD", cwd=other)  # one parent
+    assert git("rev-parse", "HEAD", cwd=clone) == landed  # the local work branch moved to it
     assert git("show", "main:docs/spec/plan.md", cwd=remote) == "first\nsecond"
+    assert git("show", "main:tasks/backlog.md", cwd=remote) == "tasks/backlog.md"
 
 
-async def test_a_conflict_is_left_for_the_agent_and_its_resolved_branch_pushed_with_a_lease(  # noqa: PLR0913, PLR0917
+async def test_a_conflict_is_left_as_a_merge_whose_resolution_is_pushed_fast_forward(  # noqa: PLR0913, PLR0917
     runner: LocalRunner,
     reporter: StepReporter,
     handle: WorkspaceHandle,
@@ -147,18 +173,20 @@ async def test_a_conflict_is_left_for_the_agent_and_its_resolved_branch_pushed_w
 
     assert result.conflict == {REPO: ["docs/spec/plan.md"]}
     assert head_of(remote, "main") == theirs
-    assert "rebase in progress" in git("status", cwd=clone)  # left for the agent
+    assert git("rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=clone) == theirs  # left for the agent
     stopped = await _checkpoint(push, handle, repos, pushed)
     assert stopped.conflict is not None
     assert stopped.pushed == {}
 
     (clone / "docs/spec/plan.md").write_text("first\ntheirs\nours\n", encoding="utf-8")  # the agent resolves it
     git("add", ".", cwd=clone)
-    git("-c", "core.editor=true", "rebase", "--continue", cwd=clone)
-    resolved = await _checkpoint(push, handle, repos, pushed)  # the rebased work branch replaces the one pushed
+    git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--no-edit", cwd=clone)
+    resolved = await _checkpoint(push, handle, repos, pushed)
 
     assert resolved.foreign is None
     assert resolved.pushed == {REPO: head_of(remote, BRANCH)}
+    git("merge-base", "--is-ancestor", pushed[0], resolved.pushed[REPO], cwd=remote)  # fast-forward, nothing forced
     landed = await _land(push, handle, repos, 2)
     assert landed.landed == {REPO: head_of(remote, "main")}
+    assert git("log", "-1", "--format=%P", "main", cwd=remote) == theirs  # one commit, on the previous head only
     assert git("show", "main:docs/spec/plan.md", cwd=remote) == "first\ntheirs\nours"

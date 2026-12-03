@@ -201,7 +201,7 @@ class CheckpointResult(_Input):
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
     unstaged or untracked), which a teardown would lose.
 
-    A planning checkpoint only: `conflict` says which repository still has the rebase of a commit (`land_plan`)
+    A planning checkpoint only: `conflict` says which repository still has the merge of a commit (`land_plan`)
     stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
 
     With `allowed_paths`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
@@ -222,10 +222,11 @@ class LandPlanInput(_Input):
     """
     Land a planning session's work branches on their default branches: the first part of its commit (`land_plan`).
 
-    Every clone of `repos` commits what it holds, fetches its default branch and rebases onto it; a path the work
-    changes outside `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`) refuses the whole commit
-    before any push. Then each repository with commits pushes `HEAD:<default>`, retried on rejection, and its work
-    branch (`handle.branches`) is deleted. `attempt` is the attempt of stage `land` it records.
+    Every clone of `repos` commits what it holds, fetches its default branch and merges it into the work branch; a path
+    the net change touches outside `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`) refuses
+    the whole commit before any push. Then each repository whose work adds something lands it as one commit on top of
+    its default branch (`docs: plan <task_key>`), retried on rejection, never forced, and its work branch
+    (`handle.branches`) is deleted. `attempt` is the attempt of stage `land` it records.
     """
 
     run_id: str
@@ -233,6 +234,7 @@ class LandPlanInput(_Input):
     repos: list[RepoCheckout]
     planning_paths: list[str] = Field(default_factory=list)
     attempt: int = 1
+    task_key: str = ""  # the session's task, named in the landing commit's message
 
 
 class LandPlanResult(_Input):
@@ -240,7 +242,7 @@ class LandPlanResult(_Input):
     What `land_plan` did: `landed` (full name -> the commit the default branch is at now), empty with nothing to land.
 
     `refused`: paths outside the planning paths, by repository, said in `problem`; nothing was pushed. `conflict`: a
-    rebase stopped on a conflict, by repository and its files, left in progress for the agent; nothing was pushed.
+    merge stopped on a conflict, by repository and its files, left in progress for the agent; nothing was pushed.
     """
 
     landed: dict[str, str] = Field(default_factory=dict)

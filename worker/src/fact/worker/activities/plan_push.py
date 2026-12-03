@@ -3,19 +3,19 @@ The planning half of the push activities (`PushActivities` extends this class wi
 
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): nothing reaches
 the default branch before the session's commit. It commits what each clone holds, then pushes each work branch
-(`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only, and records on its step what the work branch
-changes against the default branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the
-planning view's Spec tab. A clone with the rebase of a commit stopped on a conflict pushes nothing (`conflict`, until
-the agent finishes it). A work branch that rebase rewrote (the agent resolved its conflict) is pushed with a lease on
-the head this run pushed there, the one push that replaces a branch: a remote branch at any other head is foreign.
+(`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a rejection is
+a foreign head, as for any task branch), and records on its step what the work branch changes against the default
+branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A clone
+with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
 
 `land_plan` is a planning session's commit (`LandPlanInput`), as a `shell` step in stage `land`: each clone commits what
-it holds, fetches its default branch and rebases onto it; a path the work changes outside the planning paths
-(`planning_paths`) refuses the commit before any push (`refused`, naming the files), and a rebase conflict pushes
-nothing and stays in progress in the clone for the agent (`conflict`). Then each repository with commits pushes
-`HEAD:<default>`, fetching and rebasing again when the remote refuses it as not a fast-forward
-(`git_push.land_on_default`), and every work branch is deleted. Landed already, it pushes nothing and only deletes
-what is left of the work branches, so committing again after a later failure is safe.
+it holds, fetches its default branch and merges it into the work branch; a merge conflict pushes nothing and stays in
+progress in the clone for the agent (`conflict`), and a path the net change touches outside the planning paths
+(`planning_paths`) refuses the commit before any push (`refused`, naming the files). Then each repository whose work
+adds something lands it as one commit on top of its default branch, fetching and merging again when the remote refuses
+it as not a fast-forward (`fact.worker.plan_land.land_on_default`), and every work branch is deleted. The work branch
+is never rewritten and nothing is forced. Landed already, it pushes nothing and only deletes what is left of the work
+branches, so committing again after a later failure is safe.
 
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
 """
@@ -32,20 +32,17 @@ from fact.core.activity_contract import (
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import RepoCheckout
-from fact.worker.git_push import (
-    PushError,
-    PushRejectedError,
-    ahead_of_default,
+from fact.worker.git_push import PushError, PushRejectedError, push_branch
+from fact.worker.plan_changes import work_changes
+from fact.worker.plan_land import (
     commit_pending,
     delete_remote_branch,
     fetch_default,
     land_on_default,
-    push_branch,
-    rebase_conflict,
-    rebase_onto_default,
+    merge_default,
+    stopped_merge,
     touched_paths,
 )
-from fact.worker.plan_changes import work_changes
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
@@ -67,7 +64,7 @@ class PlanPushActivities:
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
-        stopped = {c.repo.full_name: files for c in clones if (files := await rebase_conflict(c.git)) is not None}
+        stopped = {c.repo.full_name: files for c in clones if (files := await stopped_merge(c.git)) is not None}
         open_clones = [c for c in clones if c.repo.full_name not in stopped]
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         pending = [c for c in open_clones if await self._dirty(spec, c.repo)]
@@ -102,7 +99,7 @@ class PlanPushActivities:
         token = await self._write_token(spec.run_id, list(spec.handle.repos))
         for name, files in stopped.items():
             step.log(
-                f"## {name}: a rebase onto the default branch is still in progress ({', '.join(files)}): nothing pushed"
+                f"## {name}: a merge of the default branch is still in progress ({', '.join(files)}): nothing pushed"
             )
         pushed: dict[str, str] = {}
         changes: list[dict[str, str]] = []
@@ -115,7 +112,9 @@ class PlanPushActivities:
             if branch.head not in known and not branch.on_default:
                 step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
                 try:
-                    pushed[branch.repo.full_name] = await self._push_work_branch(branch, known, token, step)
+                    pushed[branch.repo.full_name] = await push_branch(
+                        branch.git, branch.name, default_branch=branch.repo.default_branch, token=token, log=step.log
+                    )
                 except PushRejectedError as exc:
                     foreign = f"{branch.repo.full_name}: {exc}; the branch was taken over"
                     step.log(foreign)
@@ -126,25 +125,13 @@ class PlanPushActivities:
         outputs: dict[str, object] = {"pushed": pushed, "changes": changes}
         if stopped:
             listed = "; ".join(f"{name}: {', '.join(files) or 'see git status'}" for name, files in stopped.items())
-            conflict = f"a rebase onto the default branch stopped on a conflict, resolve it and continue: {listed}"
+            conflict = f"a merge of the default branch stopped on a conflict, resolve it and commit: {listed}"
             step.log(conflict)
             summary = f"{conflict}; pushed {heads}" if heads else f"{conflict}; nothing pushed"
             step.finish(StepOutcome.FAILED_ERROR, summary, outputs={**outputs, "conflict": stopped})
             return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict)
         step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
         return CheckpointResult(pushed=pushed, recorded=True)
-
-    @staticmethod
-    async def _push_work_branch(branch: Branch, known: set[str], token: str | None, step: StepContext) -> str:
-        """Push a work branch fast-forward only; one the commit's rebase rewrote, with a lease on the head pushed."""
-        push = {"default_branch": branch.repo.default_branch, "token": token, "log": step.log}
-        try:
-            return await push_branch(branch.git, branch.name, **push)
-        except PushRejectedError as exc:
-            if exc.remote_head is None or exc.remote_head not in known:
-                raise
-            step.log(f"{branch.name} was rebased onto the default branch: replacing the head this run pushed")
-            return await push_branch(branch.git, branch.name, **push, lease=exc.remote_head)
 
     @activity.defn(name=LAND_PLAN)
     async def land_plan(self, spec: LandPlanInput) -> LandPlanResult:
@@ -174,53 +161,55 @@ class PlanPushActivities:
     async def _land_checked(
         self, spec: LandPlanInput, clones: list[Clone], token: str | None, step: StepContext
     ) -> LandPlanResult:
-        """Commit, fetch, rebase and check every clone before any push, then push each to its default branch."""
+        """Commit, fetch, merge and check every clone before any push, then land each on its default branch."""
         conflicts: dict[str, list[str]] = {}
         outside: dict[str, list[str]] = {}
         landing: list[Clone] = []
         for clone in clones:
             name, default = clone.repo.full_name, clone.repo.default_branch
             step.log(f"## {name}: onto {default}")
-            stopped = await rebase_conflict(clone.git)
+            stopped = await stopped_merge(clone.git)
             if stopped is None:
                 await commit_pending(clone.git, step.log)
                 await fetch_default(clone.git, default, token, step.log)
-                stopped = await rebase_onto_default(clone.git, default, step.log)
+                stopped = await merge_default(clone.git, default, step.log)
             if stopped is not None:
-                step.log(f"a rebase onto {default} stopped on a conflict: nothing pushed")
+                step.log(f"the merge of {default} stopped on a conflict: nothing pushed")
                 conflicts[name] = stopped
                 continue
             paths = await touched_paths(clone.git, default)
             if bad := [p for p in paths if not planning_path_allowed(p, spec.planning_paths)]:
                 outside[name] = bad
-            elif await ahead_of_default(clone.git, default):
+            elif paths:
                 landing.append(clone)
         if conflicts:
             listed = "; ".join(f"{name}: {', '.join(files) or 'see git status'}" for name, files in conflicts.items())
-            problem = f"the rebase onto the default branch stopped on a conflict, nothing was pushed: {listed}"
+            problem = f"the merge of the default branch stopped on a conflict, nothing was pushed: {listed}"
             return LandPlanResult(conflict=conflicts, refused=outside, problem=problem)
         if outside:
             listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
             allowed = ", ".join(spec.planning_paths) or "none"
             problem = f"the plan changes files outside the planning paths ({allowed}), nothing was pushed: {listed}"
             return LandPlanResult(refused=outside, problem=problem)
-        return await self._push_landing(landing, token, step)
+        message = f"docs: plan {spec.task_key}" if spec.task_key else "docs: plan"
+        return await self._push_landing(landing, message, token, step)
 
     @staticmethod
-    async def _push_landing(landing: list[Clone], token: str | None, step: StepContext) -> LandPlanResult:
-        """Push each checked clone to its default branch, retried on rejection; a new conflict stops there."""
+    async def _push_landing(landing: list[Clone], message: str, token: str | None, step: StepContext) -> LandPlanResult:
+        """Land each checked clone on its default branch as one commit, retried on rejection; a new conflict stops there."""
         landed: dict[str, str] = {}
         for clone in landing:
             name, default = clone.repo.full_name, clone.repo.default_branch
             step.log(f"## {name}: pushing to {default}")
-            done = await land_on_default(clone.git, default, token=token, log=step.log)
-            if done.head is None:  # the default branch moved on meanwhile and the new rebase conflicts
+            done = await land_on_default(clone.git, default, message=message, token=token, log=step.log)
+            if done.conflict is not None:  # the default branch moved on meanwhile and the new merge conflicts
                 listed = f"{name}: {', '.join(done.conflict) or 'see git status'}"
-                problem = f"the rebase onto the default branch stopped on a conflict: {listed}"
+                problem = f"the merge of the default branch stopped on a conflict: {listed}"
                 if landed:
                     problem += f"; landed already: {', '.join(landed)}"
                 return LandPlanResult(landed=landed, conflict={name: done.conflict}, problem=problem)
-            landed[name] = done.head
+            if done.head is not None:
+                landed[name] = done.head
         return LandPlanResult(landed=landed)
 
     def _clone(self, spec: CheckpointInput | LandPlanInput, repo: RepoCheckout) -> Clone | None:

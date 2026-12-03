@@ -4,10 +4,11 @@ A planning session's commit (`docs/spec/08-planning.md`, Proposal and commit): t
 Until it, a planning run's spec work lives on its work branch (`fact/<safe key>`, pushed at checkpoints) and its
 proposal on the run (the `proposal` output). **Commit plan** is one operation, in order:
 
-1. **Land** (`land_plan`, a workspace activity, stage `land`): each clone commits what it holds, rebases onto its
-   default branch, is checked against the planning paths (`RunInput.planning_paths`, `planning.direct_paths`) and
-   pushed to the default branch, and its work branch is deleted. A path outside them fails the commit, naming the
-   files, with nothing pushed; a rebase conflict pushes nothing and stays in the clone for the agent.
+1. **Land** (`land_plan`, a workspace activity, stage `land`): each clone commits what it holds and merges its
+   default branch into the work branch; the net change is checked against the planning paths
+   (`RunInput.planning_paths`, `planning.direct_paths`) and lands as one commit on top of the default branch, and the
+   work branch is deleted. A path outside them fails the commit, naming the files, with nothing pushed; a conflict of
+   the merge of the default branch into the work branch pushes nothing and stays in the clone for the agent.
 2. **Write the tasks** (`apply_proposal`, a control activity): parents first, idempotent by marker; the session's own
    tracker task edited or superseded as the proposal says (`fact.core.proposal.subject_refusal` refuses one that
    leaves it an idea, before anything lands).
@@ -69,6 +70,7 @@ class PlanningSteps(Component):
             repos=list(run.input.repos),
             planning_paths=list(run.input.planning_paths),
             attempt=run.next_attempt(LAND_STAGE),
+            task_key=run.input.task.key,
         )
         try:
             result = await run.activity(LAND_PLAN, spec, LandPlanResult)

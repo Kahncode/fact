@@ -18,7 +18,7 @@ remote branch holding a commit this run did not push, ends the run `needs_human`
 A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):
 it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
 never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose commit's
-rebase stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
+merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
 the step's next turn to be told; it never ends the run.
 
 A step limited to paths (`Agent(paths=...)`) wraps its sessions in `limit_to` and `unlimit`: `limit_to` reads each
@@ -68,7 +68,7 @@ class CheckpointSteps(Component):
     refused: str | None = (
         None  # the last checkpoint's paths outside its step's limit (`Agent(paths=...)`), nothing pushed
     )
-    conflict: str | None = None  # a commit's rebase conflict the last planning checkpoint found, left for the agent
+    conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`); None: any path
 
     async def limit_to(self, paths: tuple[str, ...]) -> None:
@@ -87,7 +87,7 @@ class CheckpointSteps(Component):
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
-        checkpoint that found a rebase conflict did not. Shielded: a stop arriving meanwhile waits for the
+        checkpoint that found a merge conflict did not. Shielded: a stop arriving meanwhile waits for the
         push, then goes on. A foreign push ends the run.
         """
         self.dirty = None

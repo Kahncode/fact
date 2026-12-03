@@ -174,9 +174,9 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
 async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
     turns = [
         {"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True},
-        {"reply": "Resolved the rebase.", "plan_complete": True},
+        {"reply": "Resolved the merge.", "plan_complete": True},
     ]
-    conflict = LandPlanResult(conflict={"acme/widget": ["docs/spec.md"]}, problem="the rebase stopped: docs/spec.md")
+    conflict = LandPlanResult(conflict={"acme/widget": ["docs/spec.md"]}, problem="the merge stopped: docs/spec.md")
     planner, fakes = Planner(turns, [conflict]), FakeActivities()
     real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
     env = await time_skipping_env()
