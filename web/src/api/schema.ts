@@ -677,8 +677,10 @@ export interface paths {
          *     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
          *     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
          *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-         *     source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
-         *     hydrates one.
+         *     source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
+         *     admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
+         *     project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
+         *     (`19-cloud.md`, Public projects).
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
@@ -867,7 +869,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Project Workflows */
+        /**
+         * Get Project Workflows
+         * @description List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).
+         */
         get: operations["get_project_workflows_api_v1_projects__project__workflows_get"];
         put?: never;
         post?: never;

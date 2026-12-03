@@ -10720,7 +10720,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never\nhydrates one.",
+        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory\nadmin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public\nproject) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold\n(`19-cloud.md`, Public projects).",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {
@@ -11260,6 +11260,7 @@
     },
     "/api/v1/projects/{project}/workflows": {
       "get": {
+        "description": "List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).",
         "operationId": "get_project_workflows_api_v1_projects__project__workflows_get",
         "parameters": [
           {
