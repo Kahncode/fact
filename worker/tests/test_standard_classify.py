@@ -13,7 +13,7 @@ from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, run_standard
-from standard_inputs import MET, REPO
+from standard_inputs import MET, PR, REPO
 
 TWICE = 2
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
@@ -45,6 +45,18 @@ async def test_merge_all_merges_a_change_set_routed_to_review_and_mentions_the_o
     (comment,) = fakes.of(POST_COMMENT)
     assert comment.body.startswith(f"@{REPO.split('/')[0]} ")
     assert "`core/migrations/0009.py`" in comment.body  # the reason classify gave
+
+
+async def test_merge_all_merges_a_change_to_worker_and_names_the_always_review_path() -> None:
+    fakes = FakeActivities(changed_paths=["worker/src/fact/worker/app.py", "docs/notes.md"])
+    result, _ = await run_standard(fakes, "run-merge-all-worker")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    (signals,) = fakes.of(CLASSIFY_SIGNALS)
+    assert signals.prs == [PR]  # judged by the PR's files on GitHub
+    (comment,) = fakes.of(POST_COMMENT)
+    assert "`worker/src/fact/worker/app.py`" in comment.body  # among the reasons, by `Standard`'s own rules
+    assert "docs/notes.md" not in comment.body
 
 
 async def test_merge_all_says_nothing_on_a_change_set_that_needed_no_review() -> None:

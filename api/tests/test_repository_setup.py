@@ -73,7 +73,7 @@ async def test_every_repository_gets_every_check_and_github_is_only_read(
     assert "Allow rebase merging" in home["merge"]["message"]
     assert "auto-merge" not in home["merge"]["message"]
     assert home["labels"]["status"] == "advice"  # none of fact's labels yet
-    assert home["branch_rules"]["status"] == "passed"  # no ruleset, no protection
+    assert home["branch_rules"]["status"] == "advice"  # no ruleset: the recommended one is named
     assert _checks(setups[1])["access"]["status"] == "advice"  # the App is not installed on it
     assert [r for r in github.requests if r.method != "GET"] == []
 

@@ -198,6 +198,12 @@ def fact_check(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # no
     return out(SetupStatus.ADVICE, f"No CI workflow runs fact's .github/actions/check: add it, {advice}")
 
 
+RECOMMENDED_RULESET = (
+    "add a ruleset requiring a pull request and the required CI check, with only the repository's admins exempt, so no"
+    " installation token, a run's sandbox's included, can push the default branch."
+)
+
+
 def _holds(rules: Sequence[Mapping[str, Any]]) -> list[str]:
     """Name the rules that would make a merge by fact[bot] wait for a person."""
     found: list[str] = []
@@ -230,7 +236,11 @@ def _unclear(reads: RepositoryReads) -> SetupCheck | None:
 
 
 def branch_rules(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:
-    """Read the default branch's rules, as information: advice only for one fact[bot] cannot satisfy on auto-merge."""
+    """
+    Read the default branch's rules, as information.
+
+    Advice for none at all (`RECOMMENDED_RULESET`), and for one fact[bot] cannot satisfy on auto-merge.
+    """
     out = _check(SetupCheckId.BRANCH_RULES, BRANCH_RULES_TITLE, reads.page("/settings/rules"))
     branch = reads.default_branch
     if reads.rules.error and reads.branch.error:
@@ -238,7 +248,7 @@ def branch_rules(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:
     rules: Sequence[Mapping[str, Any]] = reads.rules.value or []
     protected = (reads.branch.value or {}).get("protected") is True
     if not rules and not protected and not reads.rules.error:
-        return out(SetupStatus.PASSED, f"No ruleset or branch protection on {branch}: nothing holds fact's merges.")
+        return out(SetupStatus.ADVICE, f"No ruleset on {branch}: {RECOMMENDED_RULESET}")
     holds = _holds(rules)
     if not policy.auto_merge:
         found = f"{branch} {', '.join(holds)}" if holds else f"{branch} has rules"

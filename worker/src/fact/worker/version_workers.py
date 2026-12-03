@@ -37,6 +37,7 @@ from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.onboarding import OnboardingActivities
+from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
@@ -128,6 +129,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     conversation = ConversationActivities(github)
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
+    plan_pr = PlanPRActivities(github, reporter)
     registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
     github_runner = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
@@ -160,6 +162,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         conversation.app_slug,
         AnswerWaitActivities(github).wait_for_answer,
         MergeActivities(github).merge_change_set,
+        plan_pr.open_plan_pr,
+        plan_pr.merge_plan_pr,
         control.record_run_started,
         control.record_run_slot,
         control.record_run_finished,
@@ -169,7 +173,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
         ApplyProposalActivities(settings, http, checkouts=checkouts).apply_proposal,
         FollowUpActivities(reporter, settings, http, checkouts=checkouts).file_follow_ups,
-        ClassifyActivities(runner, settings, registry, checkouts).classify_signals,
+        ClassifyActivities(github, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,

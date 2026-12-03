@@ -1,7 +1,7 @@
 """
 Classify, a component of the run: route a change set whose CI is green to `auto_merge` or `human_review`.
 
-`classify_signals` raises the rules' signals, a read-only agent session (`.fact/prompts/classify.md`) rates risk, door
+`classify_signals` raises the rules' signals from the PRs' files on GitHub, a read-only agent session (`.fact/prompts/classify.md`) rates risk, door
 and security, `fact.sdk.classification.decide` combines them, and `label_change_set` puts `fact:auto-merge` or
 `fact:needs-review` on each PR and a `## Review` section in its description; that step's outputs hold the
 classification. Signals that cannot be read, or a session with no valid answer, route to `human_review`.
@@ -9,7 +9,7 @@ classification. Signals that cannot be read, or a session with no valid answer, 
 the step, or GitHub refused the merge), adding why to its reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
 `classify`) give `classify_signals` its globs and say whether an ambiguous spec forces a review.
 
-`ClassifySteps` uses the run's `input`, `workspace`, `assumptions`, `spec_ambiguous`, `change_set`, `agents.session`,
+`ClassifySteps` uses the run's `input`, `assumptions`, `spec_ambiguous`, `change_set`, `agents.session`,
 `next_attempt`, `human.note_outcome` and `activity`.
 """
 
@@ -48,7 +48,7 @@ class ClassifySteps(Component):
     ) -> Classification:
         """Classify the open change set from the rules' signals and one read-only session, then label its PRs."""
         rules = rules or ClassifyRules()
-        signals, problems = await self._classify_signals(rules)
+        signals, problems = await self._classify_signals(prs, rules)
         run = self.run
         context = classify_context(review, signals, run.assumptions, spec_ambiguous=run.spec_ambiguous)
         answer: ClassifyAnswer | str
@@ -71,14 +71,16 @@ class ClassifySteps(Component):
         await self.label_change_set(prs, review)
         return review
 
-    async def _classify_signals(self, rules: ClassifyRules) -> tuple[list[ClassifySignal], list[str]]:
+    async def _classify_signals(
+        self, prs: Sequence[PRRef], rules: ClassifyRules
+    ) -> tuple[list[ClassifySignal], list[str]]:
+        """Raise the rules' signals from the PRs' files as GitHub lists them, never from the workspace."""
         run = self.run.input
-        handle = await self.run.workspace()
         spec = ClassifySignalsInput(
             run_id=run.run_id,
             project=run.project,
             task_key=run.task.key,
-            handle=handle,
+            prs=list(prs),
             schema_paths=rules.schema_paths,
             api_paths=rules.api_paths,
             always_review_paths=rules.always_review_paths,
