@@ -17,6 +17,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:screens": "node e2e/screens.mjs",
     "gen:api": "openapi-typescript ../api/openapi.json -o src/api/schema.ts",
     "gen:api:check": "openapi-typescript ../api/openapi.json -o src/api/schema.ts --check"
   },
