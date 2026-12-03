@@ -308,6 +308,9 @@ class _SeededHandle:
         async with _client(self._app) as client:
             await seeded_planning.cancel(client, self._workflow_id)
 
+    async def result(self, **_: object) -> None:
+        """Wait for the workflow to end (Discard after its cancel): `cancel` has already ended the seeded run."""
+
     async def query(self, name: str, **_: object) -> WorkflowStatus:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
