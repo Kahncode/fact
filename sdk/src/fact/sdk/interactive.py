@@ -45,11 +45,11 @@ planning starts the next run with `RunInput.resumed_session`: the step restores 
 wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
 the session. Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
-session's state is `fact.sdk.interactive_session`.
+session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
 """
 
 from datetime import datetime
-from typing import TYPE_CHECKING, NoReturn
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -58,22 +58,18 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
     from fact.core.conversation import AuthorType, MessageSource
-    from fact.core.enums import NotificationType, OutputType, StepOutcome
+    from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
-    from fact.core.types import SESSION_KEY, RunOutput, SavedSession, StepResult
+    from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
+    from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
-    from fact.sdk.outcomes import RunEnded
     from fact.sdk.planning import CommitError
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
-
-IDLE = "idle"  # the stop reason of a planning run no message reached for `idle_stop`
-PAUSED = "paused"  # the stop reason of a planning run its person paused
-DRAFT_SAVED_TITLE = "Draft plan saved"
 
 
 class InteractiveSteps(Component):
@@ -91,7 +87,7 @@ class InteractiveSteps(Component):
         self._session = session
         if commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
-            if await self._restore(session):  # Resume planning: the agent picks up its own session
+            if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
                 context = turns.RESUMED_SESSION
         try:
             await self._turn(session, context)
@@ -131,7 +127,7 @@ class InteractiveSteps(Component):
 
     async def _wait(self, session: Session) -> None:
         """
-        Wait for the person's next action; idle past `idle_stop`, a planning session's run ends (`_stop`).
+        Wait for the person's next action; idle past `idle_stop`, a planning session's run ends (`stop_draft`).
 
         Any other step releases its slot and workspace instead (the long wait), then waits without a timer: the next
         turn asks for a slot again. A workspace the long wait keeps (unpushed commits, uncommitted changes, a session
@@ -144,7 +140,7 @@ class InteractiveSteps(Component):
             except TimeoutError:
                 workflow.logger.info("%s: idle for %s", session.step.id, run.input.idle_stop)
                 if session.commit is not None:
-                    await self._stop(session, IDLE)
+                    await stop_draft(self.run, session, IDLE, self._message)
                 await run.long_waits.enter(session.step.id, session.session_id)
             else:
                 return
@@ -153,44 +149,9 @@ class InteractiveSteps(Component):
     async def _pause(self, session: Session) -> None:
         """End a planning session's run now, keeping its draft; any other step takes the long wait at once."""
         if session.commit is not None:
-            await self._stop(session, PAUSED)
+            await stop_draft(self.run, session, PAUSED, self._message)
         if self.run.slots.holding:
             await self.run.long_waits.enter(session.step.id, session.session_id)
-
-    async def _stop(self, session: Session, reason: str) -> NoReturn:
-        """
-        End the planning run `stopped` with `reason`, keeping its draft for Resume planning.
-
-        It checkpoints and saves the agent's session file (its run's `session` output), says so in the conversation,
-        sends `draft_saved` when idle (a pause is the person's choice), then writes the handoff note and tears the
-        workspace down (`StopSteps.wind_down`). The `stopped` end reports nothing to the task (`fact.sdk.lifecycle`).
-        """
-        run = self.run
-        session.state = SessionState.STOPPING  # no action is taken meanwhile
-        if await run.long_waits.keep(session.step.id, session.session_id) and session.session_id is not None:
-            saved = SavedSession(run_id=run.input.run_id, stage_id=session.step.id, session_id=session.session_id)
-            await run.lifecycle.record_output(
-                RunOutput(output_type=OutputType.SESSION, key=SESSION_KEY, data=saved.model_dump(mode="json"))
-            )
-        text = turns.stopped_text(idle=reason == IDLE, after=run.input.idle_stop)
-        await self._message(session, AuthorType.FACT, "fact", text)
-        if reason == IDLE:
-            await run.human.notify(NotificationType.DRAFT_SAVED, f"{DRAFT_SAVED_TITLE}: {run.input.task.key}", text)
-        raise RunEnded(await run.stops.wind_down(reason))
-
-    async def _restore(self, session: Session) -> bool:
-        """
-        Restore the agent session the task's last planning run saved (`RunInput.resumed_session`); whether it did.
-
-        Only a session this step ran. A file that is missing leaves the step to open a new session.
-        """
-        saved = self.run.input.resumed_session
-        if saved is None or saved.stage_id != session.step.id:
-            return False
-        if not await self.run.long_waits.restore_from(saved.run_id, saved.stage_id, saved.session_id):
-            return False
-        session.session_id = saved.session_id
-        return True
 
     def validate(self, action: SessionAction) -> None:
         """Refuse an action the step cannot take now (the `send_message` validator)."""
