@@ -80,3 +80,48 @@ async def test_a_scheduled_task_carries_its_schedule_computed_from_its_cron_with
     assert schedule["next_fire_from"] == "cron"
     assert datetime.fromisoformat(schedule["next_fire"]).astimezone(UTC).hour == 3  # noqa: PLR2004
     assert schedule["file_url"] == "https://github.com/acme/app/blob/HEAD/.fact/schedules/a.yaml"
+
+
+async def _due(app: FastAPI) -> datetime | None:
+    async with app.state.sessions() as session:
+        found = await store.find(session, KEY)
+        assert found is not None
+        return found.due_since
+
+
+@pytest.mark.usefixtures("row")
+async def test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    assert await _due(app) is not None
+
+    off = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/planned")
+    fired = await client.post(f"/api/v1/tasks/{KEY}/fire")
+
+    assert off.status_code == 200, off.text  # noqa: PLR2004
+    assert (off.json()["state"], await _labels(app)) == ("planned", ["fact:planned"])
+    assert (fired.json()["ignored"], fired.json()["coalesced"]) == (True, False)
+    assert await _due(app) is None  # the pending fire went with it, and this one changed nothing
+
+    on = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/ready")
+
+    assert on.status_code == 200, on.text  # noqa: PLR2004
+    assert await _labels(app) == []
+    assert await _due(app) is None  # turned on, it waits for its next fire
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    assert await _due(app) is not None
+
+
+@pytest.mark.usefixtures("row")
+async def test_only_a_scheduled_task_is_switched(app: FastAPI, client: AsyncClient) -> None:
+    created = f"fact:{PROJECT}/made"
+    async with app.state.sessions() as session:
+        session.add(MirroredTask(key=created, project=PROJECT, title="Made", state="open", labels=[], priority="low"))
+        await session.commit()
+
+    tasks = f"/api/v1/projects/{PROJECT}/tasks"
+    assert (await client.post(f"{tasks}/gh:acme/app%231/planned")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/{created}/planned")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/{created}/ready")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/fact:{PROJECT}/gone/planned")).status_code == 404  # noqa: PLR2004

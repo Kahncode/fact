@@ -8,6 +8,7 @@ import {
 
 import { api, type Schemas } from "@/api/client";
 import { isInternalKey } from "@/lib/task-key";
+import { isScheduleOff } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -140,7 +141,23 @@ export function useStartRun(project: string) {
   });
 }
 
-/** Mark ready: add `fact:ready` to the issue (dropping `fact:planned`). */
+/** Mark planned: turn a scheduled task off (`fact:planned` on its row), so it ignores its fires. */
+export function useMarkPlanned(project: string) {
+  const refetch = useRefetchTasks();
+  return useMutation({
+    mutationFn: async (key: string) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/planned",
+        { params: { path: { project, key } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
+/** Mark ready: add `fact:ready` to the issue (dropping `fact:planned`), or turn a scheduled task back on. */
 export function useMarkReady(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
@@ -191,9 +208,15 @@ export function canRunNow(task: RunNowFields): boolean {
   return task.state === "ready" && marked(task);
 }
 
-/** Whether Mark ready has something to do: an open task not yet marked ready (a scheduled task's schedule does it). */
+/** Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off. */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
-  return !task.schedule && task.state !== "closed" && !marked(task);
+  if (task.schedule) return isScheduleOff(task);
+  return task.state !== "closed" && !marked(task);
+}
+
+/** Whether Mark planned has something to do: a scheduled task switched on (an issue is planned in its tracker). */
+export function canMarkPlanned(task: Pick<Task, "labels" | "schedule">): boolean {
+  return Boolean(task.schedule) && !isScheduleOff(task);
 }
 
 /** Why Run now cannot start the task, in a few words; undefined when it can. */
