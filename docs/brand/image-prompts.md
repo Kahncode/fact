@@ -7,7 +7,7 @@ Prompts for the pencil illustrations of fact: the app's empty states (issue #409
 1. Open a new chat and paste the **meta prompt** once.
 2. For each image send only the subject line from the lists below. Ask for four variants and pick one.
 3. If the style drifts, if text appears in the picture, or if the background is not flat, paste the meta prompt again, then re-roll.
-4. Save the original, full size, as a PNG: `web/public/brand/sketches/<name>.png` for the app, `site/src/assets/illustrations/<name>.png` for the landing page (planned). The build turns the flat cream background into transparent paper, so a flat background matters more than anything else.
+4. Save the original, full size, as a PNG or JPEG: `web/public/brand/sketches/<name>.png` (or `.jpg`) for the app, then run `uv run scripts/web_sketches.py` and commit what it writes beside it; `site/src/assets/illustrations/<name>.png` for the landing page (planned). The build turns the flat cream background into transparent paper, so a flat background matters more than anything else.
 
 ## Meta prompt
 
