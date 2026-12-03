@@ -12,7 +12,7 @@ import { StatTile } from "@/components/ui/stat-tile";
 import { Tooltip } from "@/components/ui/tooltip";
 import type { DrillFilter, DrillScope } from "@/lib/drill";
 import { formatDuration } from "@/lib/format";
-import { ATTEMPT_BUCKETS } from "@/lib/insights";
+import { ATTEMPT_BUCKETS, formatCost, formatShare, workflowShares } from "@/lib/insights";
 import { USAGE_HINTS } from "@/lib/usage";
 import { cn } from "@/lib/utils";
 import type { VersionLine } from "@/lib/workflow-versions";
@@ -20,7 +20,8 @@ import type { VersionLine } from "@/lib/workflow-versions";
 // A workflow stage's panel (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stage panel), opened in the
 // split view as the run page's step panel: the stage's time and cost per run day by day (median and band, with the
 // version lines, the cost's unknown days ringed), its runs by attempts (each row, and the runs that ran it more than
-// once, a link to those runs), its totals, its four sorts of token, then its newest failed runs (`FailedRuns`).
+// once, a link to those runs), its totals in four tiles (cost, machine time, attempts and its share of the workflow:
+// of the cost and the machine time of every stage in the response), its four sorts of token, then its newest failed runs (`FailedRuns`).
 
 type StageInsight = Schemas["StageInsight"];
 
@@ -47,7 +48,7 @@ function Pairs({
   pairs,
 }: {
   label: string;
-  pairs: { term: string; value: ReactNode; hint?: string }[];
+  pairs: { term: string; value: ReactNode; hint?: string; note?: ReactNode }[];
 }) {
   return (
     <dl aria-label={label} className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
@@ -58,6 +59,7 @@ function Pairs({
           as="dl"
           className="[&>dd]:text-lg"
           value={pair.value}
+          note={pair.note}
           label={
             // a term with a hint is underlined with dots, and its tooltip opens on hover and on focus
             <Tooltip content={pair.hint}>
@@ -132,7 +134,9 @@ function RunsByAttempts({ stage, scope }: { stage: StageInsight; scope: DrillSco
   );
 }
 
-function Totals({ stage }: { stage: StageInsight }) {
+function Totals({ stage, stages }: { stage: StageInsight; stages: readonly StageInsight[] }) {
+  const share = workflowShares(stage, stages);
+  const unknown = stage.cost_unknown_steps;
   return (
     <Section title="Totals">
       <Pairs
@@ -140,31 +144,32 @@ function Totals({ stage }: { stage: StageInsight }) {
         pairs={[
           {
             term: "Cost",
-            value: (
-              <CompactNumber
-                value={stage.cost_usd}
-                usd
-                suffix={stage.cost_unknown_steps > 0 ? "+" : ""}
-              />
-            ),
-          },
-          { term: "Machine time", value: formatDuration(stage.machine_seconds) },
-          {
-            term: "Attempts",
-            value: (
+            value: <CompactNumber value={stage.cost_usd} usd suffix={unknown > 0 ? "+" : ""} />,
+            note: (
               <>
-                <CompactNumber value={stage.attempts} /> (
-                {plural(stage.retries, "repeat", "repeats")})
+                {formatCost(stage.cost_per_run_usd, unknown)} per run
+                {unknown > 0 && <>, {plural(unknown, "step", "steps")} reported no cost</>}
               </>
             ),
           },
+          {
+            term: "Machine time",
+            value: formatDuration(stage.machine_seconds),
+            note: `${formatDuration(stage.machine_seconds_per_run)} per run`,
+          },
+          {
+            term: "Attempts",
+            value: <CompactNumber value={stage.attempts} />,
+            note: plural(stage.retries, "repeat", "repeats"),
+          },
+          {
+            term: "Share of the workflow",
+            value: formatShare(share.cost),
+            hint: "The stage's share of the cost of every stage in the window (of the picked version's runs), and of their machine time",
+            note: `${formatShare(share.time)} of the machine time`,
+          },
         ]}
       />
-      {stage.cost_unknown_steps > 0 && (
-        <p className="text-xs text-muted-foreground">
-          {plural(stage.cost_unknown_steps, "step", "steps")} reported no cost
-        </p>
-      )}
     </Section>
   );
 }
@@ -203,6 +208,7 @@ function Tokens({ stage }: { stage: StageInsight }) {
 
 export function StagePanel({
   stage,
+  stages,
   versions,
   picked,
   highlight,
@@ -212,6 +218,8 @@ export function StagePanel({
   now,
 }: {
   stage: StageInsight;
+  /** Every stage the response holds (the picked version's), for the stage's share of the workflow. */
+  stages: readonly StageInsight[];
   versions: readonly VersionLine[];
   picked: number | undefined;
   highlight: ((day: string) => boolean) | undefined;
@@ -259,7 +267,7 @@ export function StagePanel({
           format={DOLLARS}
         />
         <RunsByAttempts stage={stage} scope={scope} />
-        <Totals stage={stage} />
+        <Totals stage={stage} stages={stages} />
         <Tokens stage={stage} />
         <FailedRuns stage={stage} scope={scope} now={now} />
       </div>

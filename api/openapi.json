@@ -6021,6 +6021,10 @@
             "title": "Day",
             "type": "string"
           },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
           "seconds": {
             "anyOf": [
               {
@@ -6034,6 +6038,7 @@
         },
         "required": [
           "day",
+          "runs",
           "seconds",
           "cost_usd",
           "cost_unknown_runs"

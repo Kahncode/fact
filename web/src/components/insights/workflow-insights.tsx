@@ -79,6 +79,14 @@ function useShownStage(stages: readonly StageInsight[], picked: string | null) {
   return stages.find((stage) => stage.stage_id === (picked ?? last));
 }
 
+/** Why a stage's change has nothing to compare against: no run in the previous window or version, or no version before. */
+function missingChange(version: number | undefined, range: Range, hasPrevious: boolean): string {
+  if (version === undefined)
+    return `No run reached this stage in the previous ${RANGE_LABELS[range]}`;
+  if (version <= 1 || !hasPrevious) return `No version before v${String(version)}`;
+  return `No run of v${String(version - 1)} reached this stage`;
+}
+
 export interface VersionPick {
   version: number | undefined;
   /** Picks a version or every version; `scroll` brings the page back to its top (a pick further down the page). */
@@ -129,6 +137,7 @@ export function WorkflowInsightsView({
     version === undefined ? insights.stages.filter((stage) => !inManifest.has(stage.stage_id)) : [];
   const context: StageContext = {
     runs: insights.headline.runs,
+    missing: missingChange(version, range, Boolean(insights.headline.previous)),
     newIn: (stage) =>
       version === undefined ? newIn(stage, insights.versions, insights.from) : null,
   };
@@ -215,6 +224,7 @@ export function WorkflowInsightsView({
         shown && (
           <StagePanel
             stage={shown}
+            stages={insights.stages}
             versions={versionLines(insights.versions, shown.days)}
             picked={version}
             highlight={highlight}

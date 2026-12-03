@@ -4393,6 +4393,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** Runs */
+            runs: number;
             seconds: components["schemas"]["Spread"] | null;
         };
         /**
