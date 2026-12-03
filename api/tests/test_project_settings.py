@@ -142,6 +142,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],
@@ -163,6 +164,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],

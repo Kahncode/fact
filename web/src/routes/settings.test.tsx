@@ -81,6 +81,7 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
             api_paths: [],
             always_review_paths: [],
             review_spec_ambiguous: true,
+            review_before_merge_paths: [".railway/**"],
           },
         },
       ],

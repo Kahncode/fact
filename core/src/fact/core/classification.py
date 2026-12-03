@@ -11,7 +11,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 # a reason to want a person's review that `classify_signals` finds with no LLM
-SignalName = Literal["schema_change", "api_change", "api_breaking", "always_review", "task_closed"]
+SignalName = Literal[
+    "schema_change", "api_change", "api_breaking", "always_review", "review_before_merge", "task_closed"
+]
 Risk = Literal["high", "low"]
 Door = Literal["one_way", "two_way"]  # a one-way door is hard to undo
 ReviewRoute = Literal["auto_merge", "human_review"]
@@ -26,7 +28,8 @@ class ClassifyRules(_Model):
     A `ChangeSet`'s classify rules.
 
     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-    ambiguous spec forces a review.
+    ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
+    it, whatever the step's `on_green`.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -35,6 +38,9 @@ class ClassifyRules(_Model):
     api_paths: list[str] = Field(default_factory=list)  # the published API surface, such as an OpenAPI snapshot
     always_review_paths: list[str] = Field(default_factory=list)  # never merged without a person: `.github/**`
     review_spec_ambiguous: bool = True  # a change whose implementation found the spec ambiguous needs a person
+    # wait for a person before they merge, even under `on_green="merge_all"`: the deploy's own code, such as
+    # `.railway/**`; `always_review_paths` still merges under `merge_all`, with a comment after the merge
+    review_before_merge_paths: list[str] = Field(default_factory=list)
 
 
 class ChangedPath(_Model):

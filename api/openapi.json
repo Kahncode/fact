@@ -264,6 +264,7 @@
             "default": {
               "always_review_paths": [],
               "api_paths": [],
+              "review_before_merge_paths": [],
               "review_spec_ambiguous": true,
               "schema_paths": []
             }
@@ -303,7 +304,7 @@
       },
       "ClassifyRules": {
         "additionalProperties": false,
-        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review.",
+        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews\nit, whatever the step's `on_green`.",
         "properties": {
           "always_review_paths": {
             "items": {
@@ -317,6 +318,13 @@
               "type": "string"
             },
             "title": "Api Paths",
+            "type": "array"
+          },
+          "review_before_merge_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Before Merge Paths",
             "type": "array"
           },
           "review_spec_ambiguous": {

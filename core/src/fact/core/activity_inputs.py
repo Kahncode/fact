@@ -492,3 +492,4 @@ class ClassifySignalsInput(_Input):
     schema_paths: list[str] = Field(default_factory=list)
     api_paths: list[str] = Field(default_factory=list)
     always_review_paths: list[str] = Field(default_factory=list)
+    review_before_merge_paths: list[str] = Field(default_factory=list)

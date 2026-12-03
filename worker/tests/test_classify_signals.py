@@ -39,6 +39,7 @@ GLOBS = {
     "schema_paths": ["core/migrations/**"],
     "api_paths": ["api/openapi.json"],
     "always_review_paths": [".fact/**", ".github/**"],
+    "review_before_merge_paths": [".railway/**"],
 }
 SNAPSHOT = {"openapi": "3.1.0", "paths": {"/runs": {"get": {"summary": "List runs"}}}}
 
@@ -125,6 +126,15 @@ async def test_the_paths_are_githubs_list_of_the_prs_files(project: Path, privat
         ),
         ClassifySignal(name="always_review", paths=[ChangedPath(repo=REPO, path=".github/workflows/ci.yaml")]),
     ]
+
+
+async def test_a_review_before_merge_path_raises_its_own_signal(project: Path, private_key: str) -> None:
+    fake = FakeGitHub()
+    fake.change({".railway/railway.py": "# the project\n", ".fact/project.yaml": "name: acme\n"})
+    assert _named(await _classify(project, fake, private_key)) == {
+        "always_review": [".fact/project.yaml"],
+        "review_before_merge": [".railway/railway.py"],
+    }
 
 
 async def test_an_added_route_is_an_api_change_only(project: Path, private_key: str) -> None:
