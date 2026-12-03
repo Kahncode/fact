@@ -9,11 +9,15 @@ branch and pushes nothing. Nothing is ever forced.
 from pathlib import Path
 
 import httpx
+import pytest
 from fact.core.activity_contract import CheckpointInput, CheckpointResult, LandPlanInput, LandPlanResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
+from fact.worker.git_push import PushRefusedError
+from fact.worker.plan_land import delete_remote_branch
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
+from fact.worker.workspace_git import WorkspaceGit
 from planning_git import (
     BRANCH,
     REPO,
@@ -29,6 +33,7 @@ from planning_git import (
 )
 from temporalio.testing import ActivityEnvironment
 
+TOKEN = "ghs_land"  # noqa: S105
 __all__ = ["handle", "other", "remote", "reporter", "repos", "runner"]  # fixtures
 
 
@@ -139,3 +144,47 @@ async def test_a_conflict_is_left_as_a_merge_whose_resolution_is_pushed_fast_for
     assert landed.pushed == {REPO: head_of(remote, BRANCH)}
     assert head_of(remote, "main") == theirs
     assert git("show", f"{BRANCH}:docs/spec/plan.md", cwd=remote) == "first\ntheirs\nours"
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        [("http.https://github.com/.sslVerify", "false"), ("http.proxy", "http://127.0.0.1:9")],
+        [("core.gitProxy", "/bin/false")],
+    ],
+)
+async def test_a_setting_of_the_clone_that_could_take_the_token_over_refuses_the_land_before_its_fetch(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+    other: Path,
+    config: list[tuple[str, str]],
+) -> None:
+    clone = Path(handle.repos[REPO])
+    commit(clone, "docs/spec/plan.md", "first\nours\n")
+    commit(other, "README.md")
+    git("push", "origin", "HEAD:main", cwd=other)
+    fetched = git("rev-parse", "refs/remotes/origin/main", cwd=clone)
+    for key, value in config:
+        git("config", key, value, cwd=clone)
+
+    with pytest.raises(PushRefusedError, match=config[0][0].lower().rpartition(".")[2]):
+        await _land(PushActivities(runner, None, reporter), handle, repos)
+
+    assert git("rev-parse", "refs/remotes/origin/main", cwd=clone) == fetched  # no fetch ran
+    assert head_of(remote, BRANCH) is None
+
+
+async def test_a_setting_of_the_clone_that_could_take_the_token_over_refuses_a_branch_delete(
+    runner: LocalRunner, handle: WorkspaceHandle, remote: Path
+) -> None:
+    clone = Path(handle.repos[REPO])
+    git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=clone)
+    git("config", "http.proxy", "http://127.0.0.1:9", cwd=clone)
+
+    with pytest.raises(PushRefusedError, match="proxy"):
+        await delete_remote_branch(WorkspaceGit(runner, handle, str(clone)), BRANCH, token=TOKEN, log=print)
+
+    assert head_of(remote, BRANCH) is not None

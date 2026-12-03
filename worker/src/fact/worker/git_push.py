@@ -13,9 +13,9 @@ the runner's `fact_git` says (`fact.worker.workspace_git`), so nothing of the ag
 revokes it once its pushes end (`fact.worker.activities.plan_push`).
 
 `-c` cannot take back every setting of the clone's `.git/config` (a URL-specific `http.<url>.sslVerify`, any
-`lfs.customtransfer.<name>.path`), so before the token reaches git `push_branch` refuses a clone whose own config holds
-one that starts a program, redirects the transport or weakens TLS while git or `git lfs` holds the token
-(`unsafe_settings`).
+`lfs.customtransfer.<name>.path`), so before the token reaches git every command that gets it (`push_branch`, and the land step's
+`plan_land.fetch_default` and `plan_land.delete_remote_branch`) refuses a clone whose own config holds one that starts
+a program, redirects the transport or weakens TLS while git or `git lfs` holds the token (`refuse_unsafe_clone`).
 
 A planning session's work branch is pushed with `push_branch` too, fast-forward only; its commit lands through
 `fact.worker.plan_land`. fact never forces a push.
@@ -167,6 +167,16 @@ async def unsafe_settings(git: WorkspaceGit) -> list[str]:
     return sorted({name for scope, _, name in keys if scope in CLONE_SCOPES and unsafe_setting(name)})
 
 
+async def refuse_unsafe_clone(git: WorkspaceGit, action: str) -> None:
+    """Raise `PushRefusedError` before `action` hands git the token when the clone's config could take it over."""
+    if unsafe := await unsafe_settings(git):
+        msg = (
+            f"refusing to {action}: the clone's git config sets {', '.join(unsafe)}, which could take the push"
+            " and its token over; remove them from its .git/config"
+        )
+        raise PushRefusedError(msg)
+
+
 async def run_logged(
     git: WorkspaceGit, args: list[str], env: dict[str, str], log: Callable[[str], None], redact: Callable[[str], str]
 ) -> None:
@@ -199,12 +209,7 @@ async def push_branch(
     if checked_out != branch:
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)
-    if unsafe := await unsafe_settings(git):
-        msg = (
-            f"refusing to push {branch!r}: the clone's git config sets {', '.join(unsafe)}, which could take the push"
-            " and its token over; remove them from its .git/config"
-        )
-        raise PushRefusedError(msg)
+    await refuse_unsafe_clone(git, f"push {branch!r}")
     env, redact = push_env(token), redactor(token)
     if await has_lfs(git):
         await run_logged(git, ["lfs", "push", "origin", branch], env, log, redact)
