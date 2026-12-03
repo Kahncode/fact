@@ -10,7 +10,9 @@ It is idempotent, so Temporal retries it freely: a task an earlier attempt creat
 
 With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
 (`POST /api/v1/notifications`, best effort: a failure logs), about that task, keyed `<run id>:task_filed:<task key>`, so
-a retried Apply, which finds its tasks again, sends no second one. An edit sends none.
+a retried Apply, which finds its tasks again, sends no second one. An edit sends none, and so does an Apply a person
+made (a planning session's Commit plan, an interactive Apply). The framework's `follow_ups` step
+(`fact.worker.activities.follow_ups`) always sends the same, through `_notify_filed`: no person files a follow-up.
 """
 
 from urllib.parse import quote
@@ -33,17 +35,17 @@ BODY_LINES = 3  # a `task_filed`'s body: the first lines of the task's own
 TEXT_MAX_CHARS = 300  # `NotifyInput`'s title and key limit
 
 
-def filed_notification(spec: ApplyProposalInput, task: ProposedTask, key: str) -> NotifyInput:
-    """Return the `task_filed` notification of the task `key` the Apply created from `task`."""
+def filed_notification(run_id: str, project: str, task: ProposedTask, key: str) -> NotifyInput:
+    """Return the `task_filed` notification of the task `key` run `run_id` created from `task` in `project`."""
     lines = [line.strip() for line in task.body.splitlines()]
     lead = [line for line in lines if line and not line.startswith("#")][:BODY_LINES]
     return NotifyInput(
-        run_id=spec.run_id,
+        run_id=run_id,
         notification_type=NotificationType.TASK_FILED,
         title=task.title[:TEXT_MAX_CHARS],
         body="\n".join(lead),
-        link=f"/projects/{quote(spec.project, safe='')}/tasks/{quote(key, safe='')}",
-        dedupe_key=f"{spec.run_id}:task_filed:{key}"[:TEXT_MAX_CHARS],
+        link=f"/projects/{quote(project, safe='')}/tasks/{quote(key, safe='')}",
+        dedupe_key=f"{run_id}:task_filed:{key}"[:TEXT_MAX_CHARS],
         task_key=key,
     )
 
@@ -80,13 +82,19 @@ class ApplyProposalActivities(TaskStatusActivities):
                 log.warning("proposal_labels_dropped", dropped_labels=result.dropped_labels)
             log.info("proposal_applied", created=len(result.created), edited=len(result.edited))
             if spec.notify:
-                by_ref = {task.ref: task for task in spec.proposal.create}
-                for ref, key in result.created.items():
-                    await self._notify_filed(filed_notification(spec, by_ref[ref], key))
+                await self._notify_filed(spec.run_id, spec.project, spec.proposal.create, result.created)
             return result
 
-    async def _notify_filed(self, notification: NotifyInput) -> None:
-        """Send the `task_filed`; best effort, as `notify` is: the tasks are written whatever happens to it."""
+    async def _notify_filed(
+        self, run_id: str, project: str, tasks: list[ProposedTask], created: dict[str, str]
+    ) -> None:
+        """Send one `task_filed` per task `created` (its key by ref) from `tasks`; best effort, as `notify` is."""
+        by_ref = {task.ref: task for task in tasks}
+        for ref, key in created.items():
+            await self._send_filed(filed_notification(run_id, project, by_ref[ref], key))
+
+    async def _send_filed(self, notification: NotifyInput) -> None:
+        """Send one `task_filed`; a failure logs: the tasks are written whatever happens to it."""
         if self._http is None:
             return
         url = f"{(self._settings or get_settings()).api_url.rstrip('/')}{API_PREFIX}/notifications"
