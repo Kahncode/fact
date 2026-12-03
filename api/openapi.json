@@ -640,6 +640,11 @@
             "title": "Due Since",
             "type": "string"
           },
+          "ignored": {
+            "default": false,
+            "title": "Ignored",
+            "type": "boolean"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -10805,9 +10810,58 @@
         "summary": "Plan Task"
       }
     },
+    "/api/v1/projects/{project}/tasks/{key}/planned": {
+      "post": {
+        "description": "Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task.",
+        "operationId": "mark_planned_api_v1_projects__project__tasks__key__planned_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Planned"
+      }
+    },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nOne task source reads the task and writes the labels.",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.\n\nOne task source reads the task and writes the labels. A scheduled task drops `fact:planned` from its row, which\nmakes nothing due: its next fire does. Another internal task is 422.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {
@@ -13477,7 +13531,7 @@
     },
     "/api/v1/tasks/{key}/fire": {
       "post": {
-        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.",
+        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.\n\nA task switched off ignores the fire: nothing becomes due.",
         "operationId": "fire_scheduled_task_api_v1_tasks__key__fire_post",
         "parameters": [
           {

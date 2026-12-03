@@ -9,8 +9,9 @@ row was synced more than a minute ago, so the next look is current; a task the m
 person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
-read and released on its mirror row, its source (`fact.api.mirror.internal`), and is never marked ready: its schedule
-makes it due; both its list row and its page carry its schedule (`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
+read and released on its mirror row, its source (`fact.api.mirror.internal`); Mark ready turns a scheduled task on
+(`fact.api.schedule_switch`), and its schedule makes it due; both its list row and its page carry its schedule
+(`fact.api.task_schedules`). Keys go in the path with their `#` sent as `%23`.
 """
 
 from collections.abc import AsyncIterator
@@ -36,6 +37,7 @@ from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
 from fact.api.run_schemas import RunOut
 from fact.api.run_start import ACTIVE_STATUSES
+from fact.api.schedule_switch import switch_schedule
 from fact.api.scheduler import start_project_pool
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
@@ -304,12 +306,18 @@ async def mark_ready(
     project: str, key: str, request: Request, session: Session, background: BackgroundTasks
 ) -> TaskOut:
     """
-    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
+    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
 
-    One task source reads the task and writes the labels.
+    One task source reads the task and writes the labels. A scheduled task drops `fact:planned` from its row, which
+    makes nothing due: its next fire does. Another internal task is 422.
     """
     _check_key(key)
     running = await _running(session, project)
+    if is_internal(key):
+        row = await switch_schedule(session, project, key, on=True)
+        await audit.record(session, request, "task.ready", row.key)
+        await session.commit()
+        return TaskOut.of(await read_internal(session, project, row.key, running))
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])

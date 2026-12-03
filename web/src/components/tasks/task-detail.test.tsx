@@ -4,7 +4,8 @@ import { expect, test } from "vitest";
 import type { Schemas } from "@/api/client";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { runDetail } from "@/test/fixtures";
-import { asReader, expectReadOnly } from "@/test/read-only";
+import { VIEWER_HINT } from "@/lib/access";
+import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -36,6 +37,28 @@ const HELD: Schemas["TaskDetail"] = {
   acceptance_criteria: [],
   needs: null,
   runs: [],
+};
+
+// A scheduled task, switched on, waiting for its next fire.
+const SCHEDULED: Schemas["TaskDetail"] = {
+  ...HELD,
+  key: "fact:acme/nightly",
+  id: "nightly",
+  url: null,
+  state: "planned", // not due until its next fire
+  labels: [],
+  blocked_by: [],
+  depends_on: [],
+  queue: "not_ready",
+  hold: null,
+  task_hold: null,
+  schedule: {
+    cron: "0 3 * * *",
+    next_fire: new Date(Date.now() + 5 * 3_600_000).toISOString(), // in 5 hours, at load
+    next_fire_from: "temporal",
+    file: ".fact/schedules/nightly.yaml",
+    file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
+  },
 };
 
 test("a task held for a human is Done from its Needs you card, not with Run now", async () => {
@@ -182,27 +205,7 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
       });
     }),
   );
-  const scheduled: Schemas["TaskDetail"] = {
-    ...HELD,
-    key: "fact:acme/nightly",
-    id: "nightly",
-    url: null,
-    state: "planned", // not due until its next fire
-    labels: [],
-    blocked_by: [],
-    depends_on: [],
-    queue: "not_ready",
-    hold: null,
-    task_hold: null,
-    schedule: {
-      cron: "0 3 * * *",
-      next_fire: new Date(Date.now() + 5 * 3_600_000).toISOString(),
-      next_fire_from: "temporal",
-      file: ".fact/schedules/nightly.yaml",
-      file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
-    },
-  };
-  const { router } = renderWithRouter(<TaskDetail project="acme" task={scheduled} />);
+  const { router } = renderWithRouter(<TaskDetail project="acme" task={SCHEDULED} />);
 
   const facts = await screen.findByLabelText("Schedule");
   expect(facts).toHaveTextContent(
@@ -210,15 +213,51 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
   );
   expect(within(facts).getByRole("link", { name: ".fact/schedules/nightly.yaml" })).toHaveAttribute(
     "href",
-    scheduled.schedule?.file_url,
+    SCHEDULED.schedule?.file_url,
   );
-  expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull(); // it is on
   expect(within(screen.getByLabelText("About the task")).queryByText("Parent")).toBeNull(); // no tracker relations
 
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
 
   await expect.poll(() => started).toEqual(["fact:acme/nightly"]);
   await expect.poll(() => router.state.location.pathname).toBe("/projects/acme/runs/r-new");
+});
+
+test.each([
+  { on: true, action: "Mark planned", path: "planned" },
+  { on: false, action: "Mark ready", path: "ready" },
+])("a scheduled task switched on=$on offers $action, and Run now", async ({ on, action, path }) => {
+  const sent: string[] = [];
+  const task = { ...SCHEDULED, labels: on ? [] : ["fact:planned"] };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
+      sent.push(`ready ${params.key}`);
+      return response(200).json(task);
+    }),
+    http.post("/api/v1/projects/{project}/tasks/{key}/planned", ({ params, response }) => {
+      sent.push(`planned ${params.key}`);
+      return response(200).json(task);
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={task} />);
+
+  const other = on ? "Mark ready" : "Mark planned";
+  expect(screen.queryByRole("button", { name: other })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Run now" })).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: action }));
+
+  await expect.poll(() => sent).toEqual([`${path} fact:acme/nightly`]);
+});
+
+test("a viewer sees a scheduled task's switch off with why", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={SCHEDULED} />));
+
+  await expectReadOnly(await screen.findByRole("button", { name: "Mark planned" }), VIEWER_HINT);
 });
 
 test("an open issue's fields are edited from its sidebar; the labels they show are not listed again", async () => {

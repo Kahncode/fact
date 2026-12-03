@@ -24,6 +24,14 @@ function run(fields: Partial<Run>): Run {
   };
 }
 
+const SCHEDULE = {
+  cron: "0 3 * * *",
+  next_fire: "2026-11-30T03:00:00Z",
+  next_fire_from: "cron",
+  file: ".fact/schedules/nightly.yaml",
+  file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
+} satisfies Task["schedule"];
+
 const held = (fields: Partial<Task>) => task({ queue: "held", position: null, ...fields });
 const ended = (outcome: string, fields: Partial<Run> = {}) =>
   run({ status: "finished", outcome, ...fields });
@@ -163,6 +171,24 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     { lineType: "keys", keys: ["gh:acme/app#2", "gh:acme/app#9"] },
   ],
   ["planned", task({ state: "planned", queue: "not_ready", position: null }), "Planned", undefined],
+  [
+    "a scheduled task waiting for its next fire",
+    task({ key: "fact:acme/nightly", state: "planned", queue: "not_ready", schedule: SCHEDULE }),
+    "Ready",
+    undefined,
+  ],
+  [
+    "a scheduled task switched off",
+    task({
+      key: "fact:acme/nightly",
+      state: "planned",
+      queue: "not_ready",
+      labels: ["fact:planned"],
+      schedule: SCHEDULE,
+    }),
+    "Planned",
+    undefined,
+  ],
   [
     "done",
     task({
