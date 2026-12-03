@@ -8,11 +8,9 @@ import { Select } from "@/components/ui/select";
 import {
   COMPLEXITIES,
   hasFilters,
-  PLANNING_PHASE_LABELS,
   PRIORITIES,
   SORT_LABELS,
   TASK_SORTS,
-  PLANNING_PHASES,
   TASK_TYPES,
   showsClosed,
   withState,
@@ -181,14 +179,6 @@ export function TasksToolbar({
           />
         </Field>
         {!finished && <OpenClosed search={search} counts={counts} onChange={onChange} />}
-        <Choice
-          label="Planning phase"
-          any="All"
-          value={search.planning_phase}
-          options={PLANNING_PHASES}
-          names={PLANNING_PHASE_LABELS}
-          onChange={set("planning_phase")}
-        />
         <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
         <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
         <Choice

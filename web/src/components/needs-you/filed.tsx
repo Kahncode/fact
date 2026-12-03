@@ -35,10 +35,10 @@ export function FiledCard({
   const canMarkReady = task.data ? task.data.state !== "idea" : task.isError;
   const onPlan = () => {
     plan.mutate(taskKey, {
-      onSuccess: () =>
+      onSuccess: (started) =>
         void navigate({
           to: "/projects/$project/tasks/$key/plan",
-          params: { project, key: taskKey },
+          params: { project, key: started.key },
         }),
     });
   };

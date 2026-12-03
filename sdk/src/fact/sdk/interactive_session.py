@@ -1,4 +1,4 @@
-"""The state of the interactive step a run is in (`fact.sdk.interactive`), and why it refuses a person's action now."""
+"""The `Interactive` step type (run by `fact.sdk.interactive`), the state of the one a run is in, and its refusals."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -8,14 +8,40 @@ from pydantic import BaseModel
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.enums import StepExecutor
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal
+    from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
-    from fact.sdk.interactive import Interactive
+    from fact.sdk.run import Run
 
 type Apply[O: BaseModel] = Callable[[O], Awaitable[object]]
 type Commit[O: BaseModel] = Callable[[O], Awaitable[object]]
+
+
+class Interactive[O: BaseModel](Step):
+    """A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it."""
+
+    needs_workspace = True
+
+    def __init__(
+        self, label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True
+    ) -> None:
+        super().__init__(label, StepExecutor.AGENT)
+        self._prompt = prompt
+        self.output = output
+        self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
+
+    @property
+    def prompt(self) -> str:
+        return self._prompt or self.id
+
+    async def run_on(
+        self, run: Run, context: str = "", *, apply: Apply[O] | None = None, commit: Commit[O] | None = None
+    ) -> O | None:
+        """Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`."""
+        return await run.interactive.converse(self, context, apply, commit)
 
 
 @dataclass

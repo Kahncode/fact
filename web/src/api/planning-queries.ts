@@ -50,15 +50,18 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** New task: create a draft whose body is the first message, and start its planning run. */
+/** New task: start a planning session, its session task's body the first message, and its run. */
 export function useNewTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     mutationFn: async (message: string) => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/drafts", {
-        params: { path: { project } },
-        body: { message },
-      });
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/planning-sessions",
+        {
+          params: { path: { project } },
+          body: { message },
+        },
+      );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
@@ -66,7 +69,10 @@ export function useNewTask(project: string) {
   });
 }
 
-/** Plan (Continue on a closed draft): start the project's planning workflow on the task. */
+/**
+ * Plan: start the project's planning workflow on the task. On a closed session task it is Continue: an uncommitted
+ * session resumes on the same task, a committed one starts a new session task; the answer's `key` names it.
+ */
 export function usePlanTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({

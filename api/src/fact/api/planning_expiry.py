@@ -1,15 +1,17 @@
 """
-The task sync's expiry of planning runs (`08-planning.md`, The planner): one no person talks to is stopped.
+The task sync's expiry of planning runs (`08-planning.md`, The planner): one no person talks to ends as abandoned.
 
 A planning run (trigger `plan`: New task, Plan, Continue) still open with no message from a person for
 `interactive.expire_after` (14 days), counted from its last one in the task's conversation (`task_messages`) or, with
-none, from its creation, is stopped: its workflow is canceled, as Stop does, and its end (outcome `stopped`, through
-`PATCH /runs/{id}`) drops its draft (`fact.api.drafts`). A workflow Temporal no longer has is left to the sync's record
+none, from its creation, ends as an abandoned session does: its workflow is canceled with the reason `abandoned`
+(`ABANDONED`), and its end (outcome `stopped`, through `PATCH /runs/{id}`) keeps the conversation and the stored
+proposal and closes its session task as dropped (`fact.api.planning_sessions`). A workflow Temporal no longer has is left to the sync's record
 of closed runs (`fact.api.sync.closed_runs`).
 """
 
 from datetime import UTC, datetime, timedelta
 
+from fact.api.planning_sessions import ABANDONED
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.conversation import AuthorType
@@ -26,7 +28,8 @@ log = get_logger(__name__)
 
 
 def expiry_reason(expire_after: timedelta) -> str:
-    return f"expired: no message from a person for {expire_after}"
+    """Return the cancellation reason of an expired session: abandoned, saying why."""
+    return f"{ABANDONED}: expired, no message from a person for {expire_after}"
 
 
 def _aware(at: datetime) -> datetime:

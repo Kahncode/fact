@@ -60,7 +60,7 @@ def reporter(client: httpx.AsyncClient, tmp_path: Path) -> StepReporter:
     return StepReporter("http://test", client, log_dir=tmp_path / "logs")
 
 
-BRANCH = "fact/draft-1"
+BRANCH = "fact/plan-1"
 
 
 @pytest.fixture
@@ -73,7 +73,7 @@ async def handle(
     runner: LocalRunner, reporter: StepReporter, run_id: str, repos: list[RepoCheckout], other: Path
 ) -> WorkspaceHandle:
     del other  # it seeds `main` first
-    spec = WorkspaceSpec(run_id=run_id, task_key="fact:acme/draft-1", repos=repos)
+    spec = WorkspaceSpec(run_id=run_id, task_key="fact:acme/plan-1", repos=repos)
     return await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, spec)
 
 

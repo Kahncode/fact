@@ -72,10 +72,10 @@ function PlanButton({
         pending={plan.isPending}
         onClick={() => {
           plan.mutate(task.key, {
-            onSuccess: () =>
+            onSuccess: (started) =>
               void navigate({
                 to: "/projects/$project/tasks/$key/plan",
-                params: { project, key: task.key },
+                params: { project, key: started.key },
               }),
           });
         }}

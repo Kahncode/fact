@@ -173,7 +173,7 @@ const projectTaskRoute = createRoute({
   },
 });
 
-// A task's planning view (a draft's page opens on it).
+// A task's planning view (a session task's page opens on it).
 const projectTaskPlanRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks/$key/plan",

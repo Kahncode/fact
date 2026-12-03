@@ -66,6 +66,7 @@ class SessionActionType(StrEnum):
     FINISH = "finish"  # end the step: it returns the last output
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
+    PAUSE = "pause"  # release the workspace and slot now (the long wait); the next message resumes the session
 
 
 class SessionAction(_Model):

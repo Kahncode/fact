@@ -114,8 +114,8 @@ export function Conversation({
   session,
   messages,
   opening,
-  draft,
-  onDraftChange,
+  composing,
+  onComposingChange,
   composerRef,
   onSend,
   sending,
@@ -125,10 +125,10 @@ export function Conversation({
   run: Run | undefined;
   session: Session | undefined;
   messages: readonly Message[];
-  /** A draft's first message, its body: the conversation starts with it. */
+  /** A session task's first message, its body: the conversation starts with it. */
   opening: string | undefined;
-  draft: string;
-  onDraftChange: (text: string) => void;
+  composing: string;
+  onComposingChange: (text: string) => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
   onSend: (text: string) => void;
   sending: boolean;
@@ -145,7 +145,7 @@ export function Conversation({
   const last = messages.at(-1);
   const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   const send = () => {
-    if (draft.trim()) onSend(draft);
+    if (composing.trim()) onSend(composing);
   };
   return (
     <section aria-label="Conversation" className="flex min-h-0 flex-col gap-3">
@@ -173,7 +173,9 @@ export function Conversation({
             ids={ids}
             sending={sending}
             onPick={(id) => {
-              onDraftChange(draft.trim() ? `${draft.trimEnd()}\n${id} yes` : `${id} yes`);
+              onComposingChange(
+                composing.trim() ? `${composing.trimEnd()}\n${id} yes` : `${id} yes`,
+              );
             }}
             onTakeAll={() => {
               onSend(`Yes to every recommendation (${ids.join(", ")}).`);
@@ -195,11 +197,11 @@ export function Conversation({
               ref={composerRef}
               aria-label="Message"
               rows={3}
-              value={draft}
+              value={composing}
               disabled={readOnly}
               placeholder={waiting ? "Answer, or ask for changes" : "The planner is busy…"}
               onChange={(event) => {
-                onDraftChange(event.target.value);
+                onComposingChange(event.target.value);
               }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -216,7 +218,7 @@ export function Conversation({
             writes
             type="submit"
             size="sm"
-            disabled={!waiting || !draft.trim()}
+            disabled={!waiting || !composing.trim()}
             pending={sending}
           >
             <Icon name="instruct" />

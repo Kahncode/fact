@@ -518,38 +518,6 @@
         "title": "DayRuns",
         "type": "object"
       },
-      "DraftIn": {
-        "properties": {
-          "message": {
-            "maxLength": 16000,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "title": "DraftIn",
-        "type": "object"
-      },
-      "DraftStarted": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "run": {
-            "$ref": "#/components/schemas/RunStarted"
-          }
-        },
-        "required": [
-          "key",
-          "run"
-        ],
-        "title": "DraftStarted",
-        "type": "object"
-      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -2505,6 +2473,23 @@
           "task"
         ],
         "title": "PlannedTask",
+        "type": "object"
+      },
+      "PlanningStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunStarted"
+          }
+        },
+        "required": [
+          "key",
+          "run"
+        ],
+        "title": "PlanningStarted",
         "type": "object"
       },
       "PoolLoad": {
@@ -5589,6 +5574,21 @@
           "can_start"
         ],
         "title": "SearchTask",
+        "type": "object"
+      },
+      "SessionIn": {
+        "properties": {
+          "message": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "SessionIn",
         "type": "object"
       },
       "SessionOut": {
@@ -9623,56 +9623,6 @@
         "summary": "Activate Project"
       }
     },
-    "/api/v1/projects/{project}/drafts": {
-      "post": {
-        "description": "Create a draft (New task) whose body is the person's first message, and start its planning run at once.",
-        "operationId": "new_task_api_v1_projects__project__drafts_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "New Task"
-      }
-    },
     "/api/v1/projects/{project}/github/check": {
       "post": {
         "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
@@ -9909,6 +9859,56 @@
           }
         },
         "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{project}/planning-sessions": {
+      "post": {
+        "description": "Start a planning session (New task): its session task, the person's first message as its body, and its run.",
+        "operationId": "new_session_api_v1_projects__project__planning_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Session"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -10588,24 +10588,6 @@
             }
           },
           {
-            "description": "True: only the drafts (New task's); false: none of them",
-            "in": "query",
-            "name": "draft",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "True: only the drafts (New task's); false: none of them",
-              "title": "Draft"
-            }
-          },
-          {
             "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
             "in": "query",
             "name": "closed_since",
@@ -10797,7 +10779,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.",
+        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts\na new session task with the old conversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -10824,7 +10806,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunStarted"
+                  "$ref": "#/components/schemas/PlanningStarted"
                 }
               }
             },
@@ -12728,6 +12710,46 @@
         "summary": "Session Status"
       }
     },
+    "/api/v1/runs/{run_id}/session/abandon": {
+      "post": {
+        "description": "Abandon the session: stop the run with the reason `abandoned`, writing nothing.\n\nThe conversation and the last stored `proposal` output stay, and a session task closes as dropped once the run\nends; Plan on it later resumes the session. 409 once the run ended.",
+        "operationId": "abandon_api_v1_runs__run_id__session_abandon_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Abandon"
+      }
+    },
     "/api/v1/runs/{run_id}/session/apply": {
       "post": {
         "description": "Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.",
@@ -12946,6 +12968,46 @@
           }
         },
         "summary": "Edit Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/pause": {
+      "post": {
+        "description": "Pause the session: release its workspace and slot at once (the long wait) and leave the run open.\n\nThe next message resumes it on a fresh workspace. 409 with the workflow's reason while a turn runs.",
+        "operationId": "pause_api_v1_runs__run_id__session_pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause"
       }
     },
     "/api/v1/runs/{run_id}/slot": {

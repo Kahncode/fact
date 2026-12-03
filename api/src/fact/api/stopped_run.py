@@ -7,8 +7,8 @@ workflow closed in Temporal without recording its end (`fact.api.sync.closed_run
 
 from datetime import datetime
 
-from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import run_changed
+from fact.api.planning_sessions import session_run_ended
 from fact.api.projects import ref_of
 from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
@@ -42,7 +42,7 @@ async def record_stopped(session: AsyncSession, run: Run, ended_at: datetime) ->
     clear(run)  # its slot goes to the pool's next start
     await close_running_steps(session, run)
     await run_changed(session, run, was)
-    await draft_run_ended(session, run, was)
+    await session_run_ended(session, run, was)
     await session.commit()
 
 

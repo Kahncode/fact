@@ -17,27 +17,30 @@ acts through the `send_message` update (`fact.core.gates.SessionAction`):
   `output` model; the last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
+- **Pause**: the step releases its slot and workspace at once (the long wait, as `idle_release` does) and waits; the
+  next message resumes the session on a fresh workspace.
 
 A step called with `commit` is a planning session (`docs/spec/08-planning.md`, Proposal and commit): its current
-output is the run's `proposal` output after every turn and every edit, and the person ends it with **Commit**, which
-the step takes only when the agent's last answer said `plan_complete` (any message clears it). The callable runs on the
-current output (`FactWorkflow.commit_plan`: land the spec, write the tasks); done, the step returns the output. One
-that raises `fact.sdk.planning.CommitError` (or whose activity fails) is said in the conversation and in the status
-(`commit_error`), and the session stays open: committing again retries; a conflict of the merge of the default branch into the work
-branch sends the agent a turn to resolve it. Such a step takes neither Apply nor Finish. Any other step takes:
+output is the run's `proposal` output after every turn and every edit (a continued session starts from the stored one,
+`RunInput.proposal`, which its opening turn reads), and the person ends it with **Commit**, which the step takes only
+when the agent's last answer said `plan_complete` (any message clears it). The callable runs on the current output
+(`FactWorkflow.commit_plan`: land the spec, write the tasks); done, the step returns the output. One that raises
+`fact.sdk.planning.CommitError` (or whose activity fails) is said in the conversation and in the status
+(`commit_error`), and the session stays open: committing again retries; a conflict of the merge of the default branch
+into the work branch sends the agent a turn to resolve it. Such a step takes neither Apply nor Finish. Any other step:
 
 - **Apply**, any number of times: the call's `apply` callable runs on the current output; its result (and what it did
   not write, `ApplyResult.dropped_labels`) joins the conversation, and the agent hears of it with the next message.
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time: while a turn, an Apply or a commit runs, the update is refused. A turn that fails is said in the
-conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and
-workspace during a turn and for `interactive.idle_release` (`RunInput.idle_release`, 10 minutes) after the last
-reply, then takes the long wait (`fact.sdk.long_waits`); the next message (or commit) asks for a slot again, prepares a
-fresh workspace (the planning work branch included) and restores the session (`docs/spec/16-decisions.md`,
-Interactive sessions resume fast). Each turn's step logs how long the person waited for it (`Turn.message_at`).
-A planning checkpoint finding a commit's merge still stopped is said, and every message is recorded through
-`record_message`, best effort; the session's state is `fact.sdk.interactive_session`.
+conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
+turn and for `interactive.idle_release` (`RunInput.idle_release`, 10 minutes) after the last reply, then takes the long
+wait (`fact.sdk.long_waits`); the next message (or commit) asks for a slot again, prepares a fresh workspace (the
+planning work branch included) and restores the session (`docs/spec/16-decisions.md`, Interactive sessions resume
+fast). Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding a
+commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
+session's state is `fact.sdk.interactive_session`.
 """
 
 from datetime import datetime
@@ -50,42 +53,17 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
     from fact.core.conversation import AuthorType, MessageSource
-    from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
     from fact.core.types import StepResult
+    from fact.sdk import interactive_turns as turns
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
-    from fact.sdk.interactive_session import Apply, Commit, Session, action_refusal
-    from fact.sdk.interactive_turns import applied_problem, applied_text, proposal_output, turn_schema
+    from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.planning import CommitError
-    from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
-
-
-class Interactive[O: BaseModel](Step):
-    """A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it."""
-
-    needs_workspace = True
-
-    def __init__(
-        self, label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True
-    ) -> None:
-        super().__init__(label, StepExecutor.AGENT)
-        self._prompt = prompt
-        self.output = output
-        self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
-
-    @property
-    def prompt(self) -> str:
-        return self._prompt or self.id
-
-    async def run_on(
-        self, run: Run, context: str = "", *, apply: Apply[O] | None = None, commit: Commit[O] | None = None
-    ) -> O | None:
-        """Converse until Finish (or `commit`, a planning session's); return the last output. Apply runs `apply`."""
-        return await run.interactive.converse(self, context, apply, commit)
 
 
 class InteractiveSteps(Component):
@@ -101,6 +79,8 @@ class InteractiveSteps(Component):
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit)
         self._session = session
+        if commit is not None:  # a continued planning session starts from its stored proposal
+            session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
         try:
             await self._turn(session, context)
             while True:
@@ -119,6 +99,9 @@ class InteractiveSteps(Component):
                     continue
                 if action.action == SessionActionType.EDIT:
                     await self._edit(session, action)
+                    continue
+                if action.action == SessionActionType.PAUSE:
+                    await self._pause(session)
                     continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 session.plan_complete = False  # a new message: the agent says again whether the plan is complete
@@ -154,6 +137,11 @@ class InteractiveSteps(Component):
                 return
         await workflow.wait_condition(lambda: bool(self._actions))
 
+    async def _pause(self, session: Session) -> None:
+        """Release the slot and workspace now (the long wait), as `idle_release` would; the next message resumes."""
+        if self.run.slots.holding:
+            await self.run.long_waits.enter(session.step.id, session.session_id)
+
     def validate(self, action: SessionAction) -> None:
         """Refuse an action the step cannot take now (the `send_message` validator)."""
         if (problem := self._refusal(action)) is not None:
@@ -177,18 +165,16 @@ class InteractiveSteps(Component):
         if model is None or action.output is None:  # refused by `_refusal`
             return
         session.output = model.model_validate(action.output)
-        edited = session.output.model_dump_json(indent=2, exclude_defaults=True)
-        note = (
-            f"## The person edited your output\n\nThis is the current one now; build on it.\n\n```json\n{edited}\n```"
-        )
-        session.notes = [n for n in session.notes if not n.startswith("## The person edited your output")]
-        session.notes.append(note)
+        session.notes = [
+            *(n for n in session.notes if not n.startswith(turns.EDITED)),
+            turns.edited_note(session.output),
+        ]
         await self._store_proposal(session)
 
     async def _store_proposal(self, session: Session) -> None:
         """Record a planning session's current output as the run's `proposal` output (unchanged, nothing is sent)."""
         if session.commit is not None and session.output is not None:
-            await self.run.lifecycle.record_output(proposal_output(session.output))
+            await self.run.lifecycle.record_output(turns.proposal_output(session.output))
 
     async def _commit(self, session: Session) -> bool:
         """Run the commit on the current output; whether it finished. A failure is said and leaves the session open."""
@@ -206,9 +192,9 @@ class InteractiveSteps(Component):
             if isinstance(exc, CommitError) and exc.conflict:  # the agent resolves it now, as a checkpoint's
                 await self._turn(session, "\n\n".join(session.notes))
             return False
-        text = f"Committed the plan.\n\n{applied_text(result)}"
+        text = f"Committed the plan.\n\n{turns.applied_text(result)}"
         await self._message(session, AuthorType.FACT, "fact", text)
-        if (problem := applied_problem(result)) is not None:
+        if (problem := turns.applied_problem(result)) is not None:
             await self._message(session, AuthorType.FACT, "fact", problem)
         return True
 
@@ -217,7 +203,7 @@ class InteractiveSteps(Component):
         step, run = session.step, self.run
         session.state, session.notes = SessionState.THINKING, []
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
-        turn = Turn(output_schema=turn_schema(step.output), writes=step.writes, message_at=taken_at)
+        turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
         try:
             result = await run.agents.turn(step.id, prompt, message, session.session_id, turn)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
@@ -270,7 +256,7 @@ class InteractiveSteps(Component):
         problem = None
         try:
             result = await session.apply(session.output)
-            text, problem = applied_text(result), applied_problem(result)
+            text, problem = turns.applied_text(result), turns.applied_problem(result)
             if isinstance(result, BaseModel):
                 session.applied = result.model_dump(mode="json")
         except ActivityError as exc:
