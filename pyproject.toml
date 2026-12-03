@@ -30,6 +30,7 @@ dev = [
     "moto[server]>=5.2.6",
     "pillow>=13.0.0",
     "actionlint-py>=1.7.12.25",
+    "numpy>=2.5.5",
 ]
 # The SDK `.railway/railway.py` is written with, pinned while it is in beta (`scripts/railway_config.py`)
 deploy = ["railway-sdk==0.7.0"]
