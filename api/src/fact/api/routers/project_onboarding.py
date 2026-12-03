@@ -9,7 +9,8 @@ project and its task: the answer says why (`start_error`), and Restart (Run now 
 
 `GET /projects/{project}/onboarding` returns the onboarding task and its latest run. `POST /projects/{project}/activate`
 (`service`: the `onboard` workflow calls it) makes the project `active` with the repositories its home's
-`.fact/project.yaml` names. `POST /projects/{project}/abandon` stops the onboarding run if it goes (terminated: nothing
+`.fact/project.yaml` names, refused (409) when one of them has none of the project's admins as `admin` on GitHub
+(`fact.api.repository_admins`). `POST /projects/{project}/abandon` stops the onboarding run if it goes (terminated: nothing
 more of it happens), with `close_pr` closes the onboarding PRs, closes the task as not planned and deletes the project,
 whose name is free again. The run and the task belong to the factory project, so they stay.
 """
@@ -27,9 +28,11 @@ from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import of_task, resolve
 from fact.api.onboarding import activate, close_prs, home_default_branch, open_prs, open_task, register, task_key
+from fact.api.project_access.github import AccessUnresolvedError
 from fact.api.project_delete import ProjectBusyError, delete_rows, publish
 from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding
+from fact.api.repository_admins import UnadministeredError
 from fact.api.routers.projects import find_project, project_out
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.run_start import RunStart, start_task
@@ -40,7 +43,7 @@ from fact.api.schemas import ProjectOut
 from fact.api.stopped_run import record_stopped
 from fact.api.temporal import temporal_client
 from fact.core.factory_project import FACTORY_PROJECT, PROJECT_NAME, check_chosen_name
-from fact.core.github import split_full_name
+from fact.core.github import GitHubAppConfigError, split_full_name
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
@@ -176,12 +179,22 @@ async def get_onboarding(project: str, session: Session) -> Onboarding:
 
 @router.post("/projects/{project}/activate", dependencies=[SERVICE, service()])
 async def activate_project(project: str, request: Request, session: Session) -> ProjectOut:
-    """Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable."""
+    """
+    Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
+
+    409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
+    when GitHub cannot say now (asked again).
+    """
     row = await find_project(session, project)
     try:
         await activate(request.app.state.settings, session, row)
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    except UnadministeredError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except (AccessUnresolvedError, GitHubAppConfigError) as exc:
+        detail = f"GitHub could not say whether {project}'s admins administer its repositories now: {exc}"
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from exc
     return await project_out(session, row, request.state.viewer)
 
 

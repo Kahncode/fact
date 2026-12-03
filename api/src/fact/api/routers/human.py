@@ -16,6 +16,8 @@ from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
+from fact.api.onboarding import chosen_repositories
+from fact.api.repository_admins import require_chosen_admin
 from fact.api.scheduler import run_ended
 from fact.api.stopped_run import FORCED, hold_stopped, record_stopped
 from fact.api.temporal import temporal_client
@@ -103,8 +105,15 @@ async def touch(session: AsyncSession, run: Run) -> Touched:
 
 @router.post("/runs/{run_id}/gates/{gate_id}", dependencies=[project("write", by_gate())])
 async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Request, session: Session) -> Touched:
-    """Answer an open gate; 409 with the workflow's message when that gate is not open."""
+    """
+    Answer an open gate; 409 with the workflow's message when that gate is not open.
+
+    An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
+    it; `fact.api.repository_admins`), before the workflow sees it.
+    """
     run, handle = await run_handle(request, session, run_id)
+    if chosen := await chosen_repositories(session, run, body.data):
+        await require_chosen_admin(session, request.app.state.settings, request.state.viewer, chosen)
     answer = GateAnswer(gate_id=gate_id, decision=body.decision, note=body.note, data=body.data)
     try:
         await handle.execute_update(ANSWER_GATE, answer, rpc_timeout=WORKER_TIMEOUT)

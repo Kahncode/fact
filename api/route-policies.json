@@ -216,6 +216,12 @@
     "policy": "project(write, by_project(project))"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project}/repositories",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",

@@ -124,6 +124,7 @@ class RepositorySetupResult(_Model):
 class Activated(_Model):
     project: str
     status: str
+    refused: str = ""  # why the project could not be activated (it stays `onboarding`): the run ends `needs_human`
 
 
 class ScaffoldInput(_Model):
