@@ -140,7 +140,10 @@ class DockerRunner:
                 async def token_env() -> dict[str, str]:
                     return await self._token_env(spec.run_id, full_names)
 
-                cache, blobless = await docker_cache.refresh(spec, image, self._pool, self.remote_url, token_env)
+                locks = self._settings.workspaces_dir
+                cache, blobless = await docker_cache.refresh(
+                    spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
+                )
             run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache)
             await docker_cli.docker_ok(run)
             helper = ["config", "--global", "credential.https://github.com.helper", CREDENTIAL_HELPER]

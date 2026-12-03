@@ -13,7 +13,9 @@ sandboxes). Each refresh trusts nothing it finds there: it deletes the cache's `
 its `hooks/` (`CacheHost.reset`), makes the repository again (`git init --bare`, which writes a fresh config, or
 makes it the first time), sets `origin`'s URL and refspec from the registered repository (blobless as before when the
 cache was, or with `blobless` the first time), and fetches with hooks off (`core.hooksPath` the emptied `hooks/`),
-retried a few times since another run fetching the same cache holds its ref locks for a moment.
+retried a few times. Refreshes of one cache take turns on an OS file lock on the host (`workspace_files.cache_lock`),
+since the volume is shared and a refresh deletes the config it reads; whether the cache is blobless is also recorded
+in a file the reset keeps (`BLOBLESS_FILE`), so a refresh cut short never makes a blobless cache full.
 
 Then `clone`, in the run's sandbox, reads the cache and writes only the run's own clone: `git clone --shared` (its
 objects borrowed through `objects/info/alternates`, so nothing is copied), `origin` pointed at GitHub, the cache's
@@ -33,7 +35,7 @@ from typing import Protocol
 
 from fact.core.types import RepoCheckout
 from fact.worker.runners.base import RunnerError
-from fact.worker.runners.workspace_files import make_writable_and_retry
+from fact.worker.runners.workspace_files import cache_lock, make_writable_and_retry
 
 
 class Git(Protocol):
@@ -53,6 +55,7 @@ class CacheHost(Protocol):
 
 FETCH_ATTEMPTS = 3
 REFSPEC = "+refs/heads/*:refs/remotes/origin/*"
+BLOBLESS_FILE = "fact-blobless"  # fact's record that the cache is blobless, which `CacheHost.reset` keeps
 RESET_FILES = ("config", "objects/info/alternates", "objects/info/http-alternates")
 _PARTIAL = (("remote.origin.promisor", "true"), ("remote.origin.partialclonefilter", "blob:none"))
 
@@ -87,16 +90,45 @@ def hooks_off(cache: PurePath) -> list[str]:
     return ["-c", f"core.hooksPath={cache / 'hooks'}"]
 
 
+async def _get(host: CacheHost, file: PurePath, key: str) -> bool:
+    return await _ok(host.git, ["config", "--file", str(file), "--get", key], file.parent.parent)
+
+
+async def _record_blobless(host: CacheHost, cache: PurePath) -> None:
+    await host.git(["config", "--file", str(cache / BLOBLESS_FILE), "fact.blobless", "true"], cache.parent)
+
+
+async def _blobless(host: CacheHost, checkout: CachedCheckout) -> bool:
+    """
+    Whether the cache is blobless: the first fill's choice stays, as a blobless cache lacks blobs a full one needs.
+
+    It is recorded in `BLOBLESS_FILE`, which `CacheHost.reset` keeps, before the reset deletes the config that also
+    says it, so a refresh cut short between the two never makes a blobless cache full.
+    """
+    cache = checkout.cache
+    if await _get(host, cache / BLOBLESS_FILE, "fact.blobless"):
+        return True
+    if not await _get(host, cache / "config", "remote.origin.url"):
+        return checkout.blobless  # the first fill: recorded once the folder is made
+    blobless = await _get(host, cache / "config", "remote.origin.partialclonefilter")
+    if blobless:
+        await _record_blobless(host, cache)
+    return blobless
+
+
 async def refresh(host: CacheHost, checkout: CachedCheckout) -> bool:
-    """Reset the cache's repository to fact's known config and fetch `origin` into it; return whether it is blobless."""
+    """
+    Reset the cache's repository to fact's known config and fetch `origin` into it; return whether it is blobless.
+
+    The caller holds the cache's lock (`workspace_files.cache_lock`): refreshes of one cache take turns, so none
+    reads or fetches while another has deleted its config.
+    """
     cache = checkout.cache
     config = str(cache / "config")
-    made = await _ok(host.git, ["config", "--file", config, "--get", "remote.origin.url"], cache.parent)
-    blobless = checkout.blobless
-    if made:  # the first fill's choice stays: a blobless cache lacks blobs a full one would need
-        args = ["config", "--file", config, "--get", "remote.origin.partialclonefilter"]
-        blobless = await _ok(host.git, args, cache.parent)
+    blobless = await _blobless(host, checkout)
     await host.reset(cache)
+    if blobless:
+        await _record_blobless(host, cache)
     off = hooks_off(cache)
     await host.git([*off, "init", "--quiet", "--bare", "--template=", str(cache)], cache.parent)
     settings = [("remote.origin.url", checkout.url), ("remote.origin.fetch", REFSPEC)]
@@ -160,5 +192,6 @@ def _reset_on_disk(folder: Path) -> None:
 
 async def check_out(git: Git, checkout: CachedCheckout, identity: tuple[str, str]) -> bool:
     """Refresh the cache on the host, then clone it (the local runner's prepare); return whether the branch was pushed."""
-    blobless = await refresh(HostCache(git), checkout)
+    async with cache_lock(Path(checkout.cache)):
+        blobless = await refresh(HostCache(git), checkout)
     return await clone(git, checkout, identity, blobless=blobless)

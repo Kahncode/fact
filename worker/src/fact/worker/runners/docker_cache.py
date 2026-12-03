@@ -4,13 +4,14 @@ fact's own refresh of a `docker` pool's repository cache, in a short-lived conta
 A run's sandbox mounts the cache volume read-only (`docker_cli.run_args`), so only this step writes it: before the
 run's container starts, the cache container (`fact-run-<run_id>-cache`, the run's image and hardening, the pool's
 `run_args`, the cache volume writable at `/repos` and nothing else) runs `repo_cache.refresh` for each repository,
-then is removed. The fetch alone gets the run's read token, as `GITHUB_TOKEN` in its own `docker exec` and read by a
-credential helper passed with `-c` to that one command; the container's git config holds nothing.
+then is removed, holding the volume's lock on the host (`cache_lock`) so refreshes of one volume take turns. The
+fetch alone gets the run's read token, as `GITHUB_TOKEN` in its own `docker exec` and read by a credential helper
+passed with `-c` to that one command; the container's git config holds nothing.
 """
 
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import PurePath, PurePosixPath
+from pathlib import Path, PurePath, PurePosixPath
 
 from fact.core.pools import RunnerPoolSettings
 from fact.core.sandboxes import LABEL_REPOS, repos_volume
@@ -19,7 +20,7 @@ from fact.worker.runners import docker_cli
 from fact.worker.runners.base import ExecLine, RunnerError
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name
 from fact.worker.runners.repo_cache import refresh as refresh_cache
-from fact.worker.runners.workspace_files import folder
+from fact.worker.runners.workspace_files import cache_lock, folder
 
 TIMEOUT = 600.0
 TOKEN_ENV = "GITHUB_TOKEN"  # noqa: S105 - the variable's name, not a token
@@ -73,24 +74,32 @@ def cached_checkout(spec: WorkspaceSpec, repo: RepoCheckout, url: str) -> Cached
     return CachedCheckout(repo, cache, clone, url, blobless=spec.shallow)
 
 
-async def refresh(
-    spec: WorkspaceSpec, image: str, pool: RunnerPoolSettings, remote_url: Callable[[str], str], token_env: TokenEnv
+async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
+    spec: WorkspaceSpec,
+    image: str,
+    pool: RunnerPoolSettings,
+    remote_url: Callable[[str], str],
+    token_env: TokenEnv,
+    *,
+    lock_dir: Path,
 ) -> tuple[str, dict[str, bool]]:
     """
     Create (or find) the cache volume of exactly the run's repositories (`repos_volume`) and refresh it.
 
     Each repository's cache is refreshed in the run's cache container, removed after; return the volume and whether
-    each repository (`owner/repo`) is blobless.
+    each repository (`owner/repo`) is blobless. Refreshes of one volume take turns on its lock under `lock_dir`
+    (`cache_lock`): a refresh deletes the config it and a concurrent one read.
     """
     full_names = [repo.full_name for repo in spec.repos]
     volume = repos_volume(pool.name, full_names)
     await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
     checkouts = [cached_checkout(spec, repo, remote_url(repo.full_name)) for repo in spec.repos]
     container = docker_cli.cache_container(spec.run_id)
-    await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
-    await docker_cli.docker_ok(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
-    try:
-        host = ContainerCache(container, token_env)
-        return volume, {checkout.repo.full_name: await refresh_cache(host, checkout) for checkout in checkouts}
-    finally:
-        await docker_cli.docker_ok(["rm", "--force", container])
+    async with cache_lock(lock_dir / volume):
+        await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
+        await docker_cli.docker_ok(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
+        try:
+            host = ContainerCache(container, token_env)
+            return volume, {checkout.repo.full_name: await refresh_cache(host, checkout) for checkout in checkouts}
+        finally:
+            await docker_cli.docker_ok(["rm", "--force", container])

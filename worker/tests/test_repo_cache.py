@@ -199,3 +199,34 @@ async def test_a_clone_of_a_read_only_cache_commits_and_pushes_its_work_branch(r
         _writable(cache, writable=True)
 
     assert _git("ls-tree", "--name-only", BRANCH, cwd=remote).splitlines() == ["README.md", "spec.md"]
+
+
+def _full(checkout: CachedCheckout, path: Path) -> CachedCheckout:
+    return CachedCheckout(checkout.repo, checkout.cache, path, checkout.url, blobless=False)  # planning's
+
+
+async def test_refreshes_of_a_blobless_cache_at_once_keep_it_blobless(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    (tmp_path / "workspace").mkdir()
+    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
+    assert await refresh(HostCache(_host_git), onboarding)  # the first fill, blobless
+
+    paths = [tmp_path / "workspace" / name for name in ("a", "b", "c")]
+    identity = ("fact", "fact@example.com")
+    await asyncio.gather(*(check_out(_host_git, _full(onboarding, path), identity) for path in paths))
+
+    assert _git("config", "--file", str(cache / "config"), "remote.origin.partialclonefilter", cwd=tmp_path) == (
+        "blob:none"
+    )
+
+
+async def test_a_refresh_cut_short_after_its_reset_leaves_the_cache_blobless(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    onboarding = _checkout(remote, cache, tmp_path / "unused", BRANCH)
+    await refresh(HostCache(_host_git), onboarding)
+    (cache / "config").unlink()  # a refresh stopped between its reset and its config
+
+    assert await refresh(HostCache(_host_git), _full(onboarding, tmp_path / "unused"))
+    assert _git("config", "--file", str(cache / "config"), "remote.origin.promisor", cwd=tmp_path) == "true"
