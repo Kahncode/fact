@@ -154,7 +154,9 @@ class FakePRSteps:
             "merged" if merged else self.review_script.pop(0) if self.review_script else self.pr_state
         )
         review_id = (
-            100 + len(self.of(WAIT_FOR_REVIEW)) if review_event_type in {"approved", "changes_requested"} else None
+            100 + len(self.of(WAIT_FOR_REVIEW))
+            if review_event_type in {"approved", "changes_requested", "commented"}
+            else None
         )
         if review_event_type == "approved":
             self.ci_failures += self.ci_failures_after_approval

@@ -20,7 +20,7 @@ const observe: Observe = (instance, cb) =>
 export function VirtualList({
   count,
   estimate,
-  row,
+  renderRow,
   label,
   follow,
   onFollowChange,
@@ -29,7 +29,7 @@ export function VirtualList({
 }: {
   count: number;
   estimate: number;
-  row: (index: number) => ReactNode;
+  renderRow: (index: number) => ReactNode;
   label: string;
   follow: boolean;
   onFollowChange?: (follow: boolean) => void;
@@ -81,7 +81,7 @@ export function VirtualList({
             className="absolute top-0 left-0 w-full"
             style={{ transform: `translateY(${String(item.start)}px)` }}
           >
-            {row(item.index)}
+            {renderRow(item.index)}
           </div>
         ))}
       </div>

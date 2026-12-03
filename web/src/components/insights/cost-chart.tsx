@@ -226,7 +226,7 @@ export function CostChart({
       legend={legend(unknown)}
       height={HEIGHT}
       gutters={{ left: 56, right: 64 }}
-      plot={(props) => <CostPlot {...props} />}
+      renderPlot={(props) => <CostPlot {...props} />}
       tooltip={tip}
       drill={
         scope && {

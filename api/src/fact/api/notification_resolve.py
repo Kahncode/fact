@@ -6,8 +6,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
 - `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
   task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
-  step of the run finished (approved, changes requested, a PR merged or closed). A round asking for review again sends
-  its own (`fact.sdk.change_set_flow`, one ask per review round).
+  step of the run finished (approved, changes requested, commented, a PR merged or closed). A round asking for review
+  again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
 - `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task

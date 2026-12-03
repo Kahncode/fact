@@ -1,4 +1,5 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import { useState } from "react";
 import { expect, test } from "vitest";
 
 import { Markdown } from "@/components/markdown";
@@ -26,4 +27,31 @@ test("a task key in markdown's text is a task link, in code or a link it stays a
     "href",
     "https://example.com",
   );
+});
+
+/** Re-renders its markdown at each click, as a page's one-second clock does. */
+function Rerendering() {
+  const [renders, setRenders] = useState(0);
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setRenders(renders + 1);
+        }}
+      >
+        Render again
+      </button>
+      <Markdown text={"```\nwide code\n```"} className={`render-${String(renders)}`} />
+    </>
+  );
+}
+
+test("a re-render keeps a code block's element, so its sideways scroll stays where the reader left it", async () => {
+  renderWithRouter(<Rerendering />);
+  const before = (await screen.findByText("wide code")).closest("pre");
+
+  fireEvent.click(screen.getByRole("button", { name: "Render again" }));
+
+  expect(screen.getByText("wide code").closest("pre")).toBe(before);
 });

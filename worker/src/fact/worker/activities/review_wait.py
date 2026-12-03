@@ -2,8 +2,8 @@
 `wait_for_review`: one round of polls over a run's open PRs, saying what happened on each PR something happened on.
 
 Each attempt is one round: it reads each PR and its reviews and returns its events (`fact.worker.reviews.review_event`:
-merged, closed, approved on its head, or a review requesting changes the run has not handled, submitted since
-`reviews_since`), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
+merged, closed, approved on any commit, or a review requesting changes or commenting the run has not handled,
+submitted since `reviews_since`), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
 and Temporal retries it after `REVIEW_POLL` (60 s, `POLL_RETRY`) until the run's 30 days are spent: the wait between
 rounds is the server's retry timer, so no activity is held for the wait and the run's history does not grow per poll. Only maintainers'
 reviews count (`fact.worker.reviews.Maintainers`, looked up once per login and run in this process); each review or
@@ -127,4 +127,4 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
         raise ApplicationError(msg, non_retryable=status == UNAUTHORIZED) from exc
     posted = "\n".join(str(c.get("body") or "") for c in [*inline, *conversation])
     await reply_once(client, pr.repo, pr.number, [a for a in actions if a.login not in maintainers], posted)
-    return review_event(pr, body, reviews, handled, maintainers=maintainers, since=since)
+    return review_event(pr, body, reviews, handled, maintainers=maintainers, since=since, inline=inline)
