@@ -161,7 +161,7 @@ async def test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_ru
     runner = await _runner(app)
     await client.put(PAUSE, json=_body(UNTIL), headers=runner)
     moved = await person.put(PAUSE, json=_body(UNTIL - timedelta(minutes=30), "a person"))
-    assert (moved.json()["changed"], moved.json()["pause"]["set_by"]) == (True, "person signed in locally")
+    assert (moved.json()["changed"], moved.json()["pause"]["set_by"]) == (True, "person factory admin")
 
     assert (await client.delete(PAUSE, headers=runner)).status_code == HTTPStatus.FORBIDDEN
     assert temporal.started == []
