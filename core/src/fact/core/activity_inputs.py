@@ -180,6 +180,12 @@ class CheckpointInput(_Input):
     `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
     at the step's start) or an uncommitted or untracked file touching another path restores every clone to its head
     in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. Not with `planning`.
+
+    `read_only`: the checkpoint of a step that may change no path at all (a `converse` session): as `allowed_paths`
+    with none allowed, so any commit since `since` or any change to the clone's files is refused. With
+    `since_trees` (full name -> the tree of the clone's files at the step's start, `worktree_states`) only what
+    changed since that tree counts, and a refused clone gets those files back after its reset, so changes another
+    step left uncommitted before it are kept. Not with `planning`.
     """
 
     run_id: str
@@ -189,7 +195,14 @@ class CheckpointInput(_Input):
     attempt: int = 1
     planning: bool = False
     allowed_paths: list[str] = Field(default_factory=list)
+    read_only: bool = False
     since: dict[str, str] = Field(default_factory=dict)
+    since_trees: dict[str, str] = Field(default_factory=dict)
+
+    @property
+    def limited(self) -> bool:
+        """Whether the step's paths are limited: some paths only (`allowed_paths`), or none (`read_only`)."""
+        return self.read_only or bool(self.allowed_paths)
 
 
 class CheckpointResult(_Input):
@@ -204,7 +217,7 @@ class CheckpointResult(_Input):
     A planning checkpoint only: `conflict` says which repository still has the merge of a commit (`land_plan`)
     stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
 
-    With `allowed_paths`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
+    With `allowed_paths` or `read_only`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
     clone was restored to its head at the step's start, nothing was pushed and `refused` says so.
     """
 
@@ -264,7 +277,12 @@ class WorkspaceChangedInput(_Input):
 
 
 class BranchHeadsInput(_Input):
-    """Read the commit each clone of the workspace has checked out (`branch_heads`): a step's start, to restore it."""
+    """
+    Read the commit each clone of the workspace has checked out (`branch_heads`): a step's start, to restore it.
+
+    The same input reads the tree of each clone's files as they are (`worktree_states`): uncommitted and untracked
+    files included, ignored ones aside; a read-only step's start.
+    """
 
     handle: WorkspaceHandle
 

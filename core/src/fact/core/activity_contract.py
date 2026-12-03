@@ -144,6 +144,7 @@ __all__ = [
     "WAIT_FOR_REVIEW",
     "WORKFLOW_QUEUE_PREFIX",
     "WORKSPACE_CHANGED",
+    "WORKTREE_STATES",
     "WRITE_HANDOFF",
     "ActivitySpec",
     "AgentStepInput",
@@ -242,6 +243,8 @@ CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not
 WORKSPACE_CHANGED = "workspace_changed"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches landed as one commit on the default branch
+# the tree of each clone's files as they are, uncommitted and untracked ones included: where a read-only step started
+WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
@@ -364,6 +367,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
     BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
     LAND_PLAN: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `checkpoint`
+    WORKTREE_STATES: ActivitySpec("workspace", CONTROL_DURATION),  # hashes each clone's files, in a scratch index
     WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
     CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub

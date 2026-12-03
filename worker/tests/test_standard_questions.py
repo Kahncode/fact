@@ -16,6 +16,7 @@ from fact.core.activity_contract import (
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_RUN_SLOT,
+    RECORD_STEP_OUTCOME,
     REPORT_STATUS,
     RESTORE_SESSION,
     SAVE_SESSION,
@@ -24,7 +25,7 @@ from fact.core.activity_contract import (
     CheckpointResult,
     Comment,
 )
-from fact.core.enums import RunOutcome
+from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import RunResult
 from gate_harness import answer as answer_gate
@@ -133,8 +134,37 @@ async def test_a_question_asked_with_uncommitted_changes_keeps_the_workspace_thr
     asked = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.prompt_name == "implement")
     resumed = next(i for i, (n, spec) in enumerate(calls) if n == AGENT_STEP and spec.resume_session_id == "s-1")
     names = [n if n != AGENT_STEP else spec.prompt_name for n, spec in calls[asked : resumed + 1]]
-    assert names == ["implement", CHECKPOINT, "answer", "implement"]  # no teardown: the edits are still there
+    assert names == ["implement", CHECKPOINT, "answer", CHECKPOINT, "implement"]  # no teardown: the edits stay
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
+    _, read_only = fakes.of(CHECKPOINT)[:2]  # the answer's: only what it changed since its start counts
+    assert (read_only.read_only, read_only.since, read_only.since_trees) == (True, {REPO: "start"}, {REPO: "tree"})
+
+
+async def test_an_answer_that_changed_the_workspace_is_refused_and_the_next_mention_is_answered() -> None:
+    first, second = _mention(41, "v2, and fix the typo while you are there"), _mention(42, "v2, please")
+    outside = {REPO: ["README.md"]}
+    refused = answer("continue", reply="Done, and fixed it.", instructions="Use the v2 API.")
+    fakes = FakeActivities(
+        implement_script=[blocked(QUESTION)],
+        issue_answers=[[first], [second]],
+        comments=[first, second],
+        answers=[
+            refused.model_copy(update={"outputs": {**refused.outputs, "step_id": "step-answer"}}),
+            answer("continue", instructions="Use the v2 API."),
+        ],
+        gate_decisions=None,
+        changed_read_only=[outside],
+    )
+    result, _ = await run_standard(fakes, "run-ask-refused", issue_run_input())
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    (corrected,) = fakes.of(RECORD_STEP_OUTCOME)
+    assert (corrected.step_id, corrected.outcome) == ("step-answer", StepOutcome.FAILED_ERROR)
+    assert corrected.outputs["outside_paths"] == outside
+    assert fakes.of(POST_REPLIES) == []  # the refused answer's reply is not posted
+    assert len(_sessions(fakes, "answer")) == TWICE  # its decision did not count: the next mention answered
+    (answered,) = fakes.gates(RECORD_GATE_ANSWERED)
+    assert answered.decision == "approve"
 
 
 async def test_ask_posts_its_reply_and_waits_again_then_stop_ends_the_run() -> None:

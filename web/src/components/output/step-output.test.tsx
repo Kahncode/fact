@@ -158,7 +158,7 @@ test("the tabs run from the step's transcript to its output, the answer a card w
   expect(answer).toHaveTextContent("done");
   expect(answer).toHaveTextContent("Made the widget return 1, covered by test_widget.");
   expect(within(answer).getByRole("listitem")).toHaveTextContent("The widget keeps its name.");
-  expect(answer).toHaveTextContent("$0.42 · 80,000 tokens in · 900 out · 6 turns · 22s");
+  expect(answer).toHaveTextContent("$0.42 · 80K tokens in · 900 out · 6 turns · 22s");
 });
 
 test("files edited lists each file with its lines, and a file opens its call in the transcript", async () => {

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
+import { CompactNumber } from "@/components/compact-number";
 import { LinkifiedText } from "@/components/linkified-text";
 import {
   FieldList,
@@ -19,8 +20,6 @@ import { StatusDot } from "@/components/ui/status-dot";
 
 // The rows of a transcript: an agent's message in full, a folded work row (a Disclosure line: mono 12 px, the card
 // fill and a border once open), a subagent's one line, the answer card.
-
-const count = new Intl.NumberFormat("en-US");
 
 export function TextRow({ role, text }: { role: "agent" | "user"; text: string }) {
   return (
@@ -145,13 +144,30 @@ export function SubagentLine({
 }
 
 function Usage({ answer }: { answer: Answer }) {
-  const parts = [
+  const parts: ReactNode[] = [
     answer.costUsd === undefined ? "cost unknown" : formatUsd(answer.costUsd),
-    `${count.format(answer.tokensIn)} tokens in · ${count.format(answer.tokensOut)} out`,
-    answer.turns === undefined ? undefined : `${count.format(answer.turns)} turns`,
+    <>
+      <CompactNumber value={answer.tokensIn} /> tokens in ·{" "}
+      <CompactNumber value={answer.tokensOut} /> out
+    </>,
+    answer.turns === undefined ? undefined : (
+      <>
+        <CompactNumber value={answer.turns} /> turns
+      </>
+    ),
     answer.durationMs === undefined ? undefined : formatDuration(answer.durationMs / 1000),
   ].filter(Boolean);
-  return <p className="font-mono text-xs text-muted-foreground">{parts.join(" · ")}</p>;
+  return (
+    <p className="font-mono text-xs text-muted-foreground">
+      {parts.map((part, index) => (
+        // the parts are fixed in number and order, so their index is their identity
+        <Fragment key={index}>
+          {index > 0 && " · "}
+          {part}
+        </Fragment>
+      ))}
+    </p>
+  );
 }
 
 function AnswerFields({ answer }: { answer: Answer }) {
