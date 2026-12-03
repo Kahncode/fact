@@ -11,7 +11,8 @@ Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each 
 approval on its head merges it once CI is green there, whatever `auto_merge` says (a push on the way needs a new
 approval); a review requesting changes gets a `review_reply` session whose replies fact posts, and whose `implement`
 runs `rework`, the chain again from implement on the same PR (never classified again), while `reply` changes nothing;
-then the reviewer is asked again. The run ends once every PR is merged or closed: it ends `succeeded`, its change set
+then the reviewer is asked again. A Comment review gets the same session, whose only decision is `reply`: its replies
+are posted, nothing changes, no review is asked again and the PR waits again. The run ends once every PR is merged or closed: it ends `succeeded`, its change set
 output `merged` if all were merged, else `closed`. Checks out of fixes ask a person at the `needs_human` gate (approve
 tries again, reject ends the run `needs_human`); base sync and CI out of attempts end the run `needs_human`, with no
 gate. An agent that is blocked with a `question` asks it on the task (`fact.sdk.asking`): a person's answer resumes

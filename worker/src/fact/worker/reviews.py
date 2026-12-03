@@ -10,7 +10,10 @@ a 404 raises: the author is never counted by default.
 first; then the first `CHANGES_REQUESTED` review the run has not handled; then an `APPROVED` review, not handled yet and
 newer than every `CHANGES_REQUESTED` review (a reviewer who accepts fact's push-back approves), on any commit: an
 approval holds through fact's own pushes, and the workflow checks that the head is one it pushed. The latest such approval
-is returned with the earlier unhandled ones it supersedes, so none of them is acted on again.
+is returned with the earlier unhandled ones it supersedes, so none of them is acted on again; last, the first `COMMENTED`
+review not handled yet and newer than every `CHANGES_REQUESTED` review, with a body or inline comments (a reply-only
+round). An approval also returns the unhandled `COMMENTED` reviews submitted before it (`overtaken_comments`): it
+overtakes them, so none starts a round after the merge.
 Reviews submitted before `since` (the run's start) are ignored: on a PR an earlier run opened, that run answered them.
 """
 
@@ -28,6 +31,7 @@ PAGE_SIZE = 100
 MAX_PAGES = 20  # 2,000 reviews or comments on one PR is far more than any real review
 APPROVED = "APPROVED"
 CHANGES_REQUESTED = "CHANGES_REQUESTED"
+COMMENTED = "COMMENTED"
 BOT = "Bot"
 MAINTAINER_PERMISSIONS = frozenset({"admin", "write"})  # GitHub reports `maintain` as `write` here
 
@@ -101,11 +105,13 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
     *,
     maintainers: Collection[str],
     since: datetime | None = None,
+    inline: Iterable[dict[str, Any]] = (),
 ) -> ReviewEvent | None:
     """
     Return the first event on the PR (`body` is its `GET /pulls/{n}`), or None while nothing needs the run.
 
-    Only the reviews by a person in `maintainers` count; any other is skipped as if it were not there.
+    Only the reviews by a person in `maintainers` count; any other is skipped as if it were not there. `inline` is the
+    PR's inline comments: a `COMMENTED` review without a body counts only when some of them belong to it.
     """
     reviews = [r for r in reviews if _after(r, since) and by_person(r) and login_of(r) in maintainers]
     head = str((body.get("head") or {}).get("sha") or pr.head_sha)
@@ -123,9 +129,17 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
             return ReviewEvent(
                 pr=current, review_event_type="changes_requested", review_id=review["id"], reviewer=login_of(review)
             )
-    approvals = [r for r in reviews[last_changes + 1 :] if r.get("state") == APPROVED and r["id"] not in handled]
+    unhandled = [r for r in reviews[last_changes + 1 :] if r["id"] not in handled]
+    with_inline = {c.get("pull_request_review_id") for c in inline}
+    commented = [
+        r
+        for r in unhandled
+        if r.get("state") == COMMENTED and (str(r.get("body") or "").strip() or r["id"] in with_inline)
+    ]
+    approvals = [r for r in unhandled if r.get("state") == APPROVED]
     if approvals:
         *older, latest = approvals
+        before = {r["id"] for r in unhandled[: unhandled.index(latest)]}
         return ReviewEvent(
             pr=current,
             review_event_type="approved",
@@ -133,7 +147,11 @@ def review_event(  # noqa: PLR0913 - the PR as read, what the run handled, who c
             reviewer=login_of(latest),
             commit_id=str(latest.get("commit_id") or ""),
             older_approvals=[r["id"] for r in older],
+            overtaken_comments=[r["id"] for r in commented if r["id"] in before],
         )
+    if commented:
+        first = commented[0]
+        return ReviewEvent(pr=current, review_event_type="commented", review_id=first["id"], reviewer=login_of(first))
     return None
 
 

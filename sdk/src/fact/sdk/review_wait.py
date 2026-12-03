@@ -1,17 +1,21 @@
 """
 Waiting for review, a component of the run, GitHub's review flow (`07-reference-workflow.md`).
 
-`until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval and each
-review requesting changes to the workflow; a PR fact merges is seen merged by the next wait. `wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
-`closed`, `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes) or `changes_requested` (a
-`CHANGES_REQUESTED` review, which a later approval replaces).
-Every review it returns is added to `handled_reviews`, workflow state that survives worker restarts, so the same
+`until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval, each
+review requesting changes and each Comment review to the workflow; a PR fact merges is seen merged by the next wait.
+`wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
+`closed`, `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
+`CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
+comments, answered by a reply-only round; an approval overtakes those submitted before it). `merged`, `approved` and
+`commented` end the wait's step passed, anything else `needs_human`.
+Every review it returns (and every `COMMENTED` review an approval overtakes) is added to `handled_reviews`, workflow state that survives worker restarts, so the same
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
 waits between rounds (`POLL_RETRY`), so no activity is held for the wait. With webhooks on, a `github_event` signal on
 one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`), and the timer is the 10-minute fallback.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
-comment since fact last pushed or last replied; `request_review` asks the reviewer to look again;
+comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
+`reply` for a Comment review; `request_review` asks the reviewer to look again;
 `note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
 mentions the repository owner on a PR `merge_all` merged although classify asked for a review.
 
@@ -54,8 +58,9 @@ if TYPE_CHECKING:
 REVIEW_STAGE = "wait_for_review"
 REVIEW_REPLY_STAGE = "review_reply"
 REVIEW_DECISIONS = ("implement", "reply")
+COMMENT_DECISIONS = ("reply",)  # a Comment review's round only answers: it never changes the code
 MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait times out after this and fails the run
-PASSING_EVENTS = frozenset({"merged", "approved"})
+PASSING_EVENTS = frozenset({"merged", "approved", "commented"})
 
 
 class ReviewWaitSteps(Component):
@@ -71,7 +76,8 @@ class ReviewWaitSteps(Component):
         """
         Wait for review until every PR of `prs` is merged or closed; then record the change set and return None.
 
-        The change set is recorded `merged` if all were merged, else `closed`. `on_review` acts on an `approved` or `changes_requested` event: None to wait again, or the run's end, which
+        The change set is recorded `merged` if all were merged, else `closed`. `on_review` acts on an `approved`,
+        `changes_requested` or `commented` event: None to wait again, or the run's end, which
         this returns. The PRs are waited for at their latest pushed head (`prs`); with no PR there is nothing to wait
         for.
         """
@@ -128,7 +134,7 @@ class ReviewWaitSteps(Component):
             await self._end_review(gate, step_id, GateDecision.REJECT, f"waiting failed: {exc.cause or exc}")
             raise
         self.handled_reviews += [e.review_id for e in events if e.review_id is not None]
-        self.handled_reviews += [older for e in events for older in e.older_approvals]
+        self.handled_reviews += [older for e in events for older in [*e.older_approvals, *e.overtaken_comments]]
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
@@ -150,24 +156,34 @@ class ReviewWaitSteps(Component):
         self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"
     ) -> Conversation:
         """
-        Answer a review requesting changes with one read-only session; its decision is `implement` or `reply`.
+        Answer a review with one read-only session; its replies are posted.
 
-        The session reads the review and every comment since fact last pushed (or last replied); its replies are
-        posted, and `implement` comes with `instructions` for the implement session.
+        The session reads the review and every comment since fact last pushed (or last replied). For a review
+        requesting changes its decision is `implement` (with `instructions` for the implement session) or `reply`; for
+        a Comment review (`commented`) it is only `reply`: its replies change nothing.
         """
         since = max((t for t in (self.run.pushed_at, self._replied_at) if t is not None), default=None)
         self._replied_at = workflow.now()
         pr = event.pr
-        context = (
-            f"## The review\n\nReview {event.review_id} by @{event.reviewer} requested changes on {pr.url} "
-            f"(head `{pr.head_sha}`). Its comments, and every comment on the PR since fact last pushed, are below."
-        )
+        commented = event.review_event_type == "commented"
+        if commented:
+            context = (
+                f"## The review\n\nReview {event.review_id} by @{event.reviewer} is a Comment review on {pr.url} "
+                f"(head `{pr.head_sha}`): it neither approves nor requests changes. Answer it: your replies change "
+                "nothing, and your only decision is `reply`. Its comments, and every comment on the PR since fact last "
+                "pushed or replied, are below."
+            )
+        else:
+            context = (
+                f"## The review\n\nReview {event.review_id} by @{event.reviewer} requested changes on {pr.url} "
+                f"(head `{pr.head_sha}`). Its comments, and every comment on the PR since fact last pushed, are below."
+            )
         return await self.run.conversations.converse(
             stage_id,
             prompt,
             repo=pr.repo,
             number=pr.number,
-            decisions=REVIEW_DECISIONS,
+            decisions=COMMENT_DECISIONS if commented else REVIEW_DECISIONS,
             since=since,
             review_id=event.review_id,
             context=context,

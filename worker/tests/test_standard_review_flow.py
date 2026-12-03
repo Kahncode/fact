@@ -1,4 +1,4 @@
-"""`Standard` waiting for review: an approval merges once CI is green, changes requested get one `review_reply` round."""
+"""`Standard` waiting for review: an approval merges, changes requested get a round, a Comment review a reply-only one."""
 
 from datetime import UTC, datetime
 
@@ -11,6 +11,7 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     POST_COMMENT,
     POST_REPLIES,
+    RECORD_GATE_ANSWERED,
     REQUEST_REVIEW,
     SYNC_BASE,
     WAIT_FOR_CI,
@@ -165,3 +166,38 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
     assert (result.outcome, result.prs) == (RunOutcome.NEEDS_HUMAN, [PR])
     assert not fakes.of(POST_REPLIES)
     assert not fakes.of(REQUEST_REVIEW)
+
+
+async def test_a_comment_review_gets_a_reply_only_round_and_the_pr_waits_again() -> None:
+    fakes = FakeActivities(review_script=["commented", "changes_requested", "merged"], comments=[COMMENT])
+    fakes.review_reply = [_reply("reply"), _reply("implement", "Rename `widget` to `gadget`.")]
+    result, _ = await run_standard(fakes, "run-commented", workflow_cls=Reviewed)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    first_reply, second_reply = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review_reply"]
+    assert "Comment review" in first_reply.context
+    assert "Comment review" not in second_reply.context
+    _, second, third = fakes.of(WAIT_FOR_REVIEW)
+    assert (second.handled_reviews, third.handled_reviews) == ([101], [101, 102])  # never answered twice
+    names = _names(fakes)
+    between = names[names.index(WAIT_FOR_REVIEW) : names.index(WAIT_FOR_REVIEW, names.index(WAIT_FOR_REVIEW) + 1)]
+    assert POST_REPLIES in between
+    assert OPEN_CHANGE_SET not in between  # the Comment round pushes nothing
+    assert REQUEST_REVIEW not in between
+    (requested,) = fakes.of(REQUEST_REVIEW)  # only after the review requesting changes
+    assert requested.reviewers == ["octo"]
+    asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
+    assert asks == ["run-1:prs_ready", "run-1:prs_ready:2"]  # none for the Comment round
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 2  # the later review's `implement` pushed  # noqa: PLR2004
+    waits = [g for g in fakes.of(RECORD_GATE_ANSWERED) if g.stage_id == WAIT_FOR_REVIEW]
+    assert [w.outcome for w in waits] == [StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN, StepOutcome.PASSED]
+
+
+async def test_a_comment_review_s_session_deciding_implement_is_refused_and_ends_the_run() -> None:
+    fakes = FakeActivities(review_script=["commented"], comments=[COMMENT])
+    fakes.review_reply = [_reply("implement", "Rename it.")]
+    result, _ = await run_standard(fakes, "run-commented-implement", workflow_cls=Reviewed)
+
+    assert (result.outcome, result.prs) == (RunOutcome.FAILED, [PR])  # the decision is not one offered
+    assert not fakes.of(POST_REPLIES)
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
