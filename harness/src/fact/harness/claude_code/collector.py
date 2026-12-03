@@ -162,14 +162,13 @@ def session_end(result: ClaudeResult) -> SessionEnd:
     """
     How the session ended, from the fixed set: the usage limit, the turn limit, an error, then the answer.
 
-    A process a signal killed before any `result` was cut short from outside: `interrupted`, resumed next attempt.
+    `claude` killed by a signal while this harness lives on (the OOM killer, the agent killing its own CLI) is an
+    `error`, retried as before; a worker stopping kills the harness with it, so it never writes a result at all.
     """
     if result.limit_refused:
         return "rate_limited"
     if result.stop_reason in MAX_TURNS_REASONS:
         return "no_answer"
-    if result.stop_reason == "no_result" and result.exit_code < 0:
-        return "interrupted"
     if result.is_error:
         return "error"
     return "answered" if result.structured_output is not None else "no_answer"

@@ -27,6 +27,7 @@ from fact.core.harness_protocol import (
 from fact.core.settings import Settings
 from fact.core.types import Route, StageSettings, StepResult, Task, Usage, WorkspaceHandle
 from fact.worker.activities.agent import AgentActivities
+from fact.worker.heartbeats import heartbeating
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner, Runner
 from httpx import AsyncClient
@@ -129,6 +130,7 @@ class Env:
     handle: WorkspaceHandle
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
+    session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session
 
     def activities(self, harness: FakeHarness, client: AsyncClient | None = None, **reporter: float) -> AgentActivities:
         harness.folder = harness.folder or self.tmp_path
@@ -164,15 +166,16 @@ class Env:
     def log_file(self, name: str, attempt: int = 1) -> Path:
         return self.tmp_path / "logs" / self.handle.run_id / "implement" / str(attempt) / name
 
+    def start(self, activity_env: ActivityEnvironment, harness: FakeHarness) -> asyncio.Task[StepResult]:
+        """Start the step under the framework's beats, as a worker runs it; `started` returns once one names s-1."""
+        activity_env.on_heartbeat = lambda *details: self.session_known.set() if "s-1" in details else None
+        step = self.activities(harness).agent_step
+        return asyncio.create_task(activity_env.run(heartbeating, lambda: step(self.input()), 0.01))
+
     async def started(self) -> None:
-        """Wait until the step followed the fake's events: its session id is known."""
+        """Wait until the step followed the fake's events: a heartbeat carries its session id."""
         async with asyncio.timeout(30):
-            while "s-1" not in await asyncio.to_thread(_text, self.log_file("events.jsonl")):  # noqa: ASYNC110
-                await asyncio.sleep(0.02)
-
-
-def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.exists() else ""
+            await self.session_known.wait()
 
 
 @pytest.fixture

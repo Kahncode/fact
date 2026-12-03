@@ -1,6 +1,6 @@
 """agent_step running a fake harness program by the harness protocol, against the real API app."""
 
-# ruff: noqa: F811, ASYNC240, ASYNC110 - fixtures imported from agent_env by name; test files and polls
+# ruff: noqa: F811, ASYNC240 - fixtures imported from agent_env by name; test files
 import asyncio
 from http import HTTPStatus
 from pathlib import Path
@@ -151,6 +151,7 @@ async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
 async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> None:
     keys = {f"runs/{env.handle.run_id}/implement/1/{name}" for name in ("transcript.jsonl", "events.jsonl")}
     sent: set[str] = set()
+    both_sent = asyncio.Event()  # set once a live upload sent each whole transcript
     real = env.client._transport  # noqa: SLF001
 
     class Watch(httpx.AsyncBaseTransport):
@@ -159,6 +160,8 @@ async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> No
             whole = request.headers.get("content-length", "0") != "0"
             if request.method == "PUT" and whole and response.is_success:
                 sent.update(key for key in keys if request.url.path.endswith(key))
+                if sent == keys:
+                    both_sent.set()
             return response
 
     async with AsyncClient(transport=Watch(), base_url="http://test", headers=env.client.headers) as watched:
@@ -166,8 +169,7 @@ async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> No
         activity_env = ActivityEnvironment()
         task = asyncio.create_task(activity_env.run(activities.agent_step, env.input()))
         async with asyncio.timeout(10):
-            while sent != keys:
-                await asyncio.sleep(0.02)
+            await both_sent.wait()
         got = await env.client.get(f"/api/v1/artifacts/runs/{env.handle.run_id}/implement/1/transcript.jsonl")
         assert (got.status_code, got.text.splitlines()) == (HTTPStatus.OK, RAW)
         assert (await env.step())["status"] == "running"
@@ -178,7 +180,7 @@ async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> No
 
 async def test_cancel_kills_the_harness_and_keeps_the_transcripts_and_the_reported_usage(env: Env) -> None:
     activity_env = ActivityEnvironment()
-    task = asyncio.create_task(activity_env.run(env.activities(FakeHarness(delay=30)).agent_step, env.input()))
+    task = env.start(activity_env, FakeHarness(delay=30))
     await env.started()
     activity_env.cancel()
     async with asyncio.timeout(20):  # returns only once the fake's process tree is killed
@@ -198,7 +200,7 @@ async def test_cancel_kills_the_harness_and_keeps_the_transcripts_and_the_report
 
 async def test_worker_shutdown_fails_as_interrupted_with_the_session(env: Env) -> None:
     activity_env = ActivityEnvironment()
-    task = asyncio.create_task(activity_env.run(env.activities(FakeHarness(delay=30)).agent_step, env.input()))
+    task = env.start(activity_env, FakeHarness(delay=30))
     await env.started()
     activity_env.cancel(ActivityCancellationDetails(worker_shutdown=True))
     with pytest.raises(ApplicationError) as info:

@@ -7,12 +7,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.harness_protocol import EVENTS_ENV, REQUEST_ENV, RESULT_ENV, HarnessRequest, HarnessResult, parse_event
+from fact.core.harness_protocol import (
+    EVENTS_ENV,
+    REQUEST_ENV,
+    RESULT_ENV,
+    HarnessRequest,
+    HarnessResult,
+    SessionEvent,
+    parse_event,
+)
 from fact.harness import cli, process
 from fact.harness.claude_code import adapter
 from fact.harness.claude_code.adapter import run_claude_code
 from fact.harness.claude_code.sessions import project_folder
 from fact.harness.protocol_io import Events
+from pydantic import BaseModel
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"
@@ -20,8 +29,17 @@ FAKE = [sys.executable, str(FIXTURES / "fake_claude.py")]
 SESSION = "80ea6d1c-fe93-46a2-866a-e0872757af8d"  # the session id of claude_stream_ok.jsonl
 
 
-def _text(path: Path) -> str:
-    return path.read_text(encoding="utf-8") if path.exists() else ""
+class _Watched(Events):
+    """The events file, setting `session_known` once the session event is written."""
+
+    def __init__(self, path: Path, session_known: asyncio.Event) -> None:
+        super().__init__(path.open("a", encoding="utf-8", newline="\n"))
+        self._session_known = session_known
+
+    def write(self, event: BaseModel) -> None:
+        super().write(event)
+        if isinstance(event, SessionEvent):
+            self._session_known.set()
 
 
 class Run:
@@ -33,11 +51,12 @@ class Run:
         self.events_path = tmp_path / "events.jsonl"
         self.record = tmp_path / "record.json"
         self.monkeypatch = monkeypatch
+        self.session_known = asyncio.Event()  # set once the session's id is written to the events
         monkeypatch.setenv("FAKE_STREAM", str(OK_STREAM))
         monkeypatch.setenv("FAKE_RECORD", str(self.record))
 
     async def __call__(self, request: HarnessRequest) -> HarnessResult:
-        events = Events(self.events_path.open("a", encoding="utf-8", newline="\n"))
+        events = _Watched(self.events_path, self.session_known)
         try:
             return await run_claude_code(request, events, FAKE, self.cwd)
         finally:
@@ -108,8 +127,7 @@ async def test_cancel_kills_claude(run: Run, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.setenv("FAKE_HANG", "1")
     task = asyncio.create_task(run(HarnessRequest(prompt="go")))
     async with asyncio.timeout(30):
-        while "session" not in await asyncio.to_thread(_text, run.events_path):  # noqa: ASYNC110 - a file, no event
-            await asyncio.sleep(0.05)
+        await run.session_known.wait()
     task.cancel()
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, 30)  # returns only once the fake process has been killed

@@ -77,9 +77,9 @@ def test_missing_result_reports_stderr_and_session() -> None:
     assert protocol_result(result, []).end == "error"
 
 
-def test_a_process_killed_by_a_signal_before_its_result_was_interrupted() -> None:
-    result = result_from_messages(messages(OK_STREAM)[:1], exit_code=-15)
-    assert protocol_result(result, []).end == "interrupted"
+def test_claude_killed_by_a_signal_while_the_harness_lives_is_an_error() -> None:
+    result = result_from_messages(messages(OK_STREAM)[:1], exit_code=-9)  # the OOM killer, not a worker stopping
+    assert protocol_result(result, []).end == "error"
 
 
 @pytest.mark.parametrize("line", ["", "not json", "[1, 2]", "Warning: something"])
