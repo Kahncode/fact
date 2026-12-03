@@ -25,13 +25,24 @@ TOKEN = "ghs_ci_secret_42"  # noqa: S105 - fake
 CHECK_RUNS = f"/repos/{REPO}/commits/{SHA}/check-runs"
 STATUS = f"/repos/{REPO}/commits/{SHA}/status"
 PULL = f"/repos/{REPO}/pulls/7"
+REPOSITORY = f"/repos/{REPO}"
+RULES = f"/repos/{REPO}/rules/branches/trunk"
+BRANCH = f"/repos/{REPO}/branches/trunk"
+SONAR_APP = 57789
 JOB_LOGS = f"/repos/{REPO}/actions/jobs/{{}}/logs"
 BLOB = "https://blob.test/logs/{}"
 TRANSIENT = 2  # polls that answer 502 before GitHub recovers
 UNCHANGED_POLLS = 2  # a pending poll repeated, and the green one read twice in a row
 
 
-def _run(name: str, status: str, conclusion: str | None = None, job_id: int = 1, app: str = "github-actions") -> dict:
+def _run(  # noqa: PLR0913, PLR0917
+    name: str,
+    status: str,
+    conclusion: str | None = None,
+    job_id: int = 1,
+    app: str = "github-actions",
+    app_id: int = 15368,
+) -> dict:
     url = f"https://github.com/{REPO}/actions/runs/9/job/{job_id}"
     out = {"title": f"{name} failed", "summary": "see the log", "text": None}
     return {
@@ -40,7 +51,7 @@ def _run(name: str, status: str, conclusion: str | None = None, job_id: int = 1,
         "status": status,
         "conclusion": conclusion,
         "html_url": url,
-        "app": {"slug": app},
+        "app": {"slug": app, "id": app_id},
         "output": out,
     }
 
@@ -51,16 +62,20 @@ class FakeGitHub:
 
     polls: list[list[dict]]
     statuses: list[dict] = field(default_factory=list)
+    rules: list[dict] = field(default_factory=list)  # the default branch's active rules (its rulesets)
+    protection: dict = field(default_factory=dict)  # its classic branch protection
     logs: dict[int, str] = field(default_factory=dict)  # job id -> log; a missing job answers 410 (expired)
     fail_with: int | None = None
     transient: int = 0  # first check-run polls that answer 502
     mergeable_state: str = "clean"  # what the PR says once no check ran: `dirty` when it conflicts with its base
     pull_failures: int = 0  # first PR reads that answer 502
+    rules_failures: int = 0  # first reads of the default branch's rules that answer 502
+    rules_status: int = 200  # what reading the rules answers after those: 403 when the App may not read them
     pull_head: str = SHA  # the head the PR answers about: another SHA is a stale answer from before the push
     pull_reads: int = 0
     seen: list[str] = field(default_factory=list)
 
-    async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911
+    async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911
         path = request.url.path
         if path == f"/repos/{REPO}/installation":
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
@@ -77,6 +92,12 @@ class FakeGitHub:
             return httpx.Response(200, json={"total_count": len(runs), "check_runs": runs})
         if path in {PULL, STATUS}:
             return self._fixed(path)
+        if path == REPOSITORY:
+            return httpx.Response(200, json={"full_name": REPO, "default_branch": "trunk"})
+        if path == RULES:
+            return self._rules()
+        if path == BRANCH:
+            return httpx.Response(200, json={"name": "trunk", "protection": self.protection})
         for job_id, text in self.logs.items():
             if path == JOB_LOGS.format(job_id):
                 return httpx.Response(302, headers={"Location": BLOB.format(job_id)})
@@ -84,6 +105,15 @@ class FakeGitHub:
                 assert "authorization" not in request.headers  # the signed URL needs no token, and must not get it
                 return httpx.Response(200, text=text)
         return httpx.Response(410, json={"message": "Gone"})
+
+    def _rules(self) -> httpx.Response:
+        """Answer the default branch's rules: 502 for the first `rules_failures` reads, then `rules_status`."""
+        if self.rules_failures > 0:
+            self.rules_failures -= 1
+            return httpx.Response(502, json={"message": "Bad Gateway"})
+        if self.rules_status != httpx.codes.OK:
+            return httpx.Response(self.rules_status, json={"message": "Resource not accessible by integration"})
+        return httpx.Response(200, json=self.rules)
 
     def _fixed(self, path: str) -> httpx.Response:
         """Answer the PR (read when no check ran) or the commit statuses, which never change during a test."""
@@ -159,10 +189,13 @@ async def test_failure_downloads_the_job_log(
     runs = [
         _run("lint", "completed", "success"),
         _run("test (windows)", "completed", "failure", job_id=42),
-        _run("sonar", "completed", "action_required", job_id=5, app="sonarcloud"),
+        _run("sonar", "completed", "action_required", job_id=5, app="sonarcloud", app_id=SONAR_APP),
     ]
     statuses = [{"context": "ci/deploy", "state": "error", "description": "deploy broke", "target_url": None}]
-    fake = FakeGitHub(polls=[runs], statuses=statuses, logs={42: log})
+    required = [{"context": "sonar", "integration_id": SONAR_APP}]
+    rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": required}}]
+    protection = {"enabled": True, "required_status_checks": {"checks": [{"context": "ci/deploy", "app_id": None}]}}
+    fake = FakeGitHub(polls=[runs], statuses=statuses, rules=rules, protection=protection, logs={42: log})
     result = await _wait(_activities(fake, private_key, reporter), run_id)
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
@@ -177,6 +210,77 @@ async def test_failure_downloads_the_job_log(
     assert stored.text.startswith("line 0\n")  # the whole log, in the artifact store
     assert (sonar["log_tail"], "log_ref" in sonar) == ("sonar failed\n\nsee the log", False)  # not an Actions job
     assert (deploy["name"], deploy["conclusion"], deploy["log_tail"]) == ("ci/deploy", "error", "deploy broke")
+
+
+async def test_a_required_status_from_another_app_counts(private_key: str, reporter: StepReporter, run_id: str) -> None:
+    runs = [
+        _run("test", "completed", "success"),
+        _run("lint-bot", "completed", "failure", job_id=2, app="lint-bot", app_id=99),  # not required: not red
+    ]
+    statuses = [
+        {"context": "ci/other", "state": "failure", "target_url": None},  # not required: not red
+        {"context": "ci/deploy", "state": "error", "description": "deploy broke", "target_url": None},  # required
+    ]
+    rules = [
+        {"type": "pull_request", "parameters": {}},
+        {"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci/deploy"}]}},
+    ]
+    fake = FakeGitHub(polls=[runs], statuses=statuses, rules=rules)
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS
+    assert result.outputs["checks"] == 2  # noqa: PLR2004 - Actions' test and the required status
+    assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
+
+
+async def test_a_transient_error_reading_the_rules_only_skips_a_poll(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    statuses = [{"context": "ci/deploy", "state": "failure", "description": "deploy broke", "target_url": None}]
+    rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci/deploy"}]}}]
+    fake = FakeGitHub(
+        polls=[[_run("test", "completed", "success")]], statuses=statuses, rules=rules, rules_failures=TRANSIENT
+    )
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS  # not green from Actions alone while the rules were unreadable
+    assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
+    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == TRANSIENT + 2  # the skipped polls, then complete twice
+
+
+async def test_rules_the_app_may_not_read_leave_github_actions_to_decide(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    statuses = [{"context": "ci/deploy", "state": "failure", "description": "deploy broke", "target_url": None}]
+    fake = FakeGitHub(polls=[[_run("test", "completed", "success")]], statuses=statuses, rules_status=403)
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.PASSED
+
+
+async def test_another_apps_passing_check_does_not_make_ci_green(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    runs = [
+        _run("test", "completed", "failure", job_id=3),
+        _run("lint-bot", "completed", "success", job_id=2, app="lint-bot", app_id=99),
+    ]
+    # a rule naming the check but requiring it from another App does not trust this one
+    protection = {"enabled": True, "required_status_checks": {"checks": [{"context": "lint-bot", "app_id": 7}]}}
+    fake = FakeGitHub(polls=[runs], protection=protection)
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS
+    assert result.outputs["checks"] == 1
+    assert [f["name"] for f in result.outputs["failures"]] == ["test"]
+
+
+async def test_another_apps_checks_alone_are_no_ci(private_key: str, reporter: StepReporter, run_id: str) -> None:
+    fake = FakeGitHub(polls=[[_run("lint-bot", "completed", "success", app="lint-bot", app_id=99)]])
+    result = await _wait(_activities(fake, private_key, reporter), run_id, no_checks_grace_s=0)
+
+    assert result.outcome == StepOutcome.PASSED
+    assert result.outputs == {"checks": 0}
 
 
 async def test_expired_job_log_falls_back_to_the_check_output(

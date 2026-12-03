@@ -1,5 +1,5 @@
 import pytest
-from fact.core.types import CUT_MARKER
+from fact.core.types import CUT_MARKER, UNTRUSTED_CLOSE
 from fact.sdk import Agent, Checks, Stage, StageGroup, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
@@ -105,6 +105,7 @@ def test_failure_context_is_capped_and_says_so() -> None:
     text = failure_context([huge])
     assert len(text.encode()) <= CONTEXT_MAX_BYTES
     assert CUT_MARKER in text  # the fix session, and the step's warning, see the cut
+    assert text.endswith(UNTRUSTED_CLOSE)  # the output is cut, never its block
 
 
 def test_ci_failure_context_shows_each_failed_job() -> None:
