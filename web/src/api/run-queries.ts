@@ -7,8 +7,8 @@ import { api } from "@/api/client";
 
 const LIVE_STATUS_MS = 10_000; // queued instructions leave once a session takes them, which sends no hint
 
-/** A step's output files: its log, and an agent step's transcript. */
-export type OutputName = "log" | "transcript";
+/** A step's output files: its log and, for an agent step, its transcript (fact's events) and raw transcript. */
+export type OutputName = "log" | "transcript" | "raw_transcript";
 
 /** A step attempt, as its output is read: the run, the stage and the attempt. */
 export interface StepAttempt {
