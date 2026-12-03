@@ -1,17 +1,70 @@
 import type { Schemas } from "@/api/client";
-import { OUTCOME_LABELS } from "@/lib/run-status";
 import { shortKey, taskRepo } from "@/lib/task-key";
 import type { Status } from "@/lib/status";
 
-// A task's status on the Tasks page, in a few words the UI writes from the API's structured fields (never a hold
-// sentence from the API): while a run goes, the run's own words (Starting, its stage, Waiting for you, for review or
-// CI); else its place in the queue (Ready, #n in queue), what holds it, Planned, or Done and
-// Closed. An optional detail line holds only links or a number: a PR, the tasks it waits on, its place in the queue.
-// Things that hold the whole project (paused, an incompatible fact, a factory problem) read in one word: the page's banner says why.
+// A task's one state (docs/spec/11-ui-and-notifications.md, Task state), the same on the Tasks list, its page and the
+// Queue: Idea, Planning (a planning run open on it), Planned, Ready, Running, Needs you, In review, Done or Closed,
+// written by the UI from the API's structured fields (never a hold sentence from the API). What holds a ready task
+// (the tasks it waits on, a parent not ready, a paused project, a full pool, ...) is its detail line, never a state;
+// Needs you is a task held for a person (`fact:needs-human`, the failure cap). The detail line holds a few words,
+// links or a number: a PR, the tasks it waits on, its place in the queue.
 
 type Task = Schemas["TaskOut"];
 type TaskRun = NonNullable<Task["last_run"]>;
 type PR = Schemas["RunPR"];
+
+/** The task states, in the order a task goes through them. */
+export const TASK_STATUSES = [
+  "idea",
+  "planning",
+  "planned",
+  "ready",
+  "running",
+  "needs_you",
+  "in_review",
+  "done",
+  "closed",
+] as const;
+export type TaskStatusName = (typeof TASK_STATUSES)[number];
+
+/** A closed task's states: the others are an open task's. */
+export const CLOSED_STATUSES: readonly TaskStatusName[] = ["done", "closed"];
+
+export const STATUS_LABELS: Record<TaskStatusName, string> = {
+  idea: "Idea",
+  planning: "Planning",
+  planned: "Planned",
+  ready: "Ready",
+  running: "Running",
+  needs_you: "Needs you",
+  in_review: "In review",
+  done: "Done",
+  closed: "Closed",
+};
+
+/** The status each state's dot shows. */
+export const STATUS_TONES: Record<TaskStatusName, Status> = {
+  idea: "queued",
+  planning: "running",
+  planned: "queued",
+  ready: "passed",
+  running: "running",
+  needs_you: "waiting",
+  in_review: "waiting",
+  done: "passed",
+  closed: "queued",
+};
+
+/** The state an API task state alone reads as, where nothing else of the task is known (a search result). */
+export const API_STATE_STATUS: Record<Schemas["TaskState"], TaskStatusName> = {
+  idea: "idea",
+  planned: "planned",
+  ready: "ready",
+  blocked: "ready",
+  running: "running",
+  needs_human: "needs_you",
+  closed: "closed",
+};
 
 export type StatusDetail =
   | { lineType: "text"; text: string }
@@ -25,6 +78,7 @@ export type StatusDetail =
   | { lineType: "blocks"; keys: readonly string[] };
 
 export interface TaskStatus {
+  state: TaskStatusName;
   label: string;
   /** The status its dot shows. */
   tone: Status;
@@ -33,13 +87,11 @@ export interface TaskStatus {
   runId?: string | undefined;
 }
 
-const TONES = {
-  queued: "queued",
-  running: "running",
-  waiting: "waiting",
-  passed: "passed",
-  failed: "failed",
-} as const satisfies Record<Status, Status>;
+function status(state: TaskStatusName, detail?: StatusDetail, runId?: string): TaskStatus {
+  return { state, label: STATUS_LABELS[state], tone: STATUS_TONES[state], detail, runId };
+}
+
+const text = (words: string): StatusDetail => ({ lineType: "text", text: words });
 
 function openPR(run: TaskRun | null | undefined): StatusDetail | undefined {
   const pr = run?.prs?.find((each) => each.state !== "merged" && each.state !== "closed");
@@ -56,30 +108,47 @@ function plural(count: number, one: string): string {
   return `${String(count)} ${one}${count === 1 ? "" : "s"}`;
 }
 
-/** A run going on, in its own words: what it waits for, else where it is. */
-export function runStatus(run: TaskRun): TaskStatus {
-  const runId = run.id;
+/** A run going on, in its own words: what it waits for, else where it is (the Scheduled view's Last run). */
+export function runWords(run: TaskRun): string {
   switch (run.waiting_for) {
     case "gate":
-      return { label: "Waiting for you", tone: TONES.waiting, runId };
+      return "Waiting for you";
     case "review":
-      return { label: "Waiting for review", tone: TONES.waiting, detail: openPR(run), runId };
+      return "Waiting for review";
     case "ci":
-      return { label: "Waiting for CI", tone: TONES.running, detail: openPR(run), runId };
+      return "Waiting for CI";
     default:
       break;
   }
-  if (run.status === "queued") return { label: "Starting", tone: TONES.queued, runId };
-  if (run.status === "waiting") return { label: "Waiting", tone: TONES.waiting, runId };
-  return { label: run.stage?.label ?? "Running", tone: TONES.running, runId };
+  if (run.status === "queued") return "Starting";
+  if (run.status === "waiting") return "Waiting";
+  return run.stage?.label ?? "Running";
+}
+
+/** The state of a task while a run of it goes: Planning, Needs you at a gate, In review, else Running. */
+function goingStatus(run: TaskRun): TaskStatus {
+  const runId = run.id;
+  if (run.trigger === "plan") return status("planning", undefined, runId);
+  switch (run.waiting_for) {
+    case "gate":
+      return status("needs_you", text("waiting for you"), runId);
+    case "review":
+      return status("in_review", openPR(run), runId);
+    case "ci":
+      return status("running", openPR(run) ?? text("waiting for CI"), runId);
+    default:
+      break;
+  }
+  const words = runWords(run);
+  return status("running", words === "Running" ? undefined : text(words.toLowerCase()), runId);
 }
 
 /** Why a task held for a person is: its last run's end, its failures in a row, or a task for a person. */
 function needsYouDetail(task: Task): StatusDetail {
   const run = task.last_run;
-  if (!run) return { lineType: "text", text: "a task for you" };
+  if (!run) return text("a task for you");
   if (run.outcome === "failed" && task.failed_runs > 1) {
-    return { lineType: "text", text: `failed ${String(task.failed_runs)} times in a row` };
+    return text(`failed ${String(task.failed_runs)} times in a row`);
   }
   const prClosed = run.prs?.some((pr) => pr.state === "closed");
   const ended: Record<string, string> = {
@@ -89,67 +158,84 @@ function needsYouDetail(task: Task): StatusDetail {
     nothing_to_do: "nothing to do",
     succeeded: prClosed ? "PR closed" : "PR not merged",
   };
-  return { lineType: "text", text: ended[run.outcome ?? ""] ?? "run ended" };
+  return text(ended[run.outcome ?? ""] ?? "run ended");
 }
 
-/** What holds a task held, in a few words. */
+/** The words of a hold that is not a person's: a ready task's detail line. */
+const HOLD_WORDS: Partial<Record<NonNullable<Task["hold"]>, string>> = {
+  paused: "project paused",
+  incompatible: "incompatible fact version",
+  factory: "held by a factory problem",
+  cap: "pool full",
+  runners: "no runner free",
+  pool_paused: "pool paused",
+};
+
+/** The tasks it waits on: its open sub-issues as a count when that is all, else the keys. */
+function waitingDetail(task: Task, keys: readonly string[]): StatusDetail {
+  if (isParentAtWork(task, keys)) return text(plural(task.sub_issues.length, "open sub-issue"));
+  return { lineType: "keys", keys };
+}
+
+/** A held task: Needs you when a person holds it, else Ready with what holds it as its detail. */
 function heldStatus(task: Task): TaskStatus {
-  const waiting = { tone: TONES.queued };
-  switch (task.task_hold ?? task.hold) {
+  const hold = task.task_hold ?? task.hold;
+  switch (hold) {
     case "needs_human":
-      return { label: "Needs you", tone: TONES.waiting, detail: needsYouDetail(task) };
+      return status("needs_you", needsYouDetail(task));
     case "failure_cap":
-      return {
-        label: "Needs you",
-        tone: TONES.waiting,
-        detail: { lineType: "text", text: `failed ${String(task.failed_runs)} times in a row` },
-      };
-    case "dependency": {
-      const keys = task.waiting_on?.length ? task.waiting_on : task.blocked_by;
-      if (isParentAtWork(task, keys)) {
-        const text = plural(task.sub_issues.length, "open sub-issue");
-        return { label: "Parent", ...waiting, detail: { lineType: "text", text } };
-      }
-      return { label: "Waiting on", ...waiting, detail: { lineType: "keys", keys } };
-    }
+      return status("needs_you", text(`failed ${String(task.failed_runs)} times in a row`));
+    case "dependency":
+      return status(
+        "ready",
+        waitingDetail(task, task.waiting_on?.length ? task.waiting_on : task.blocked_by),
+      );
     case "parent": {
       const keys = task.gated_by ? [task.gated_by] : task.blocked_by.slice(0, 1);
-      return { label: "Waiting on parent", ...waiting, detail: { lineType: "keys", keys } };
+      return status("ready", { lineType: "keys", keys });
     }
-    case "paused":
-      return { label: "Paused", ...waiting };
-    case "incompatible":
-      return { label: "Incompatible", tone: TONES.failed };
-    case "factory":
-      return { label: "Factory problem", tone: TONES.failed };
-    case "cap":
-    case "runners":
-    case "pool_paused":
-      return { label: "Ready", tone: TONES.passed };
     default:
       break;
   }
+  const words = hold ? HOLD_WORDS[hold] : undefined;
+  if (words) return status("ready", text(words));
   if (task.sub_issues.length > 0) {
-    const detail = {
-      lineType: "text" as const,
-      text: plural(task.sub_issues.length, "open sub-issue"),
-    };
-    return { label: "Parent", ...waiting, detail };
+    return status("ready", text(plural(task.sub_issues.length, "open sub-issue")));
   }
-  const outcome = task.last_run?.outcome;
-  const label = outcome ? (OUTCOME_LABELS[outcome] ?? outcome) : "Ended";
-  return { label, ...waiting, detail: { lineType: "text", text: "not started yet" } };
+  return status("ready", text("not started yet"));
 }
 
 function closedStatus(task: Task): TaskStatus {
   const merged = task.last_run?.prs?.find((pr) => pr.state === "merged");
   const done = task.close_reason === "completed" || (!task.close_reason && merged);
-  if (!done) return { label: "Closed", tone: TONES.queued };
-  return { label: "Done", tone: TONES.passed, detail: merged && { lineType: "pr", pr: merged } };
+  if (!done) return status("closed");
+  return status("done", merged && { lineType: "pr", pr: merged });
+}
+
+/** An open task the queue does not place: read from its API state alone. */
+function stateStatus(task: Task, blocks: readonly string[]): TaskStatus {
+  switch (task.state) {
+    case "idea":
+      return status("idea");
+    case "needs_human":
+      return status("needs_you", needsYouDetail(task));
+    case "blocked":
+      return status("ready", waitingDetail(task, task.blocked_by));
+    case "running":
+      return status("running");
+    case "ready":
+      return status("ready");
+    default:
+      return status(
+        "planned",
+        blocks.length > 0 ? { lineType: "blocks", keys: blocks } : undefined,
+      );
+  }
 }
 
 /**
- * The task's status. `after` places a held task in Next up optimistically, once the tasks it names finish.
+ * The task's state. `after` places a held task in Next up optimistically, once the tasks it names finish; `blocks`
+ * are the open tasks waiting on a planned one.
  */
 export function taskStatus(
   task: Task,
@@ -158,22 +244,18 @@ export function taskStatus(
 ): TaskStatus {
   if (task.state === "closed") return closedStatus(task);
   const run = task.last_run;
-  if (run && run.status !== "finished") return runStatus(run);
-  if (task.queue === "running") return { label: "Starting", tone: TONES.queued };
-  if (after)
-    return { label: "Ready", tone: TONES.passed, detail: { lineType: "after", keys: after } };
+  if (run && run.status !== "finished") return goingStatus(run);
+  if (task.queue === "running") return status("running", text("starting"));
+  if (task.state === "idea") return status("idea");
+  if (after) return status("ready", { lineType: "after", keys: after });
   if (task.queue === "next") {
-    const detail = task.position
-      ? { lineType: "position" as const, position: task.position }
-      : undefined;
-    return { label: "Ready", tone: TONES.passed, detail };
+    return status(
+      "ready",
+      task.position ? { lineType: "position", position: task.position } : undefined,
+    );
   }
   if (task.queue === "held") return heldStatus(task);
-  if (task.queue === "not_ready" || task.state === "planned") {
-    const detail = blocks.length > 0 ? { lineType: "blocks" as const, keys: blocks } : undefined;
-    return { label: "Planned", tone: TONES.queued, detail };
-  }
-  return { label: "Ready", tone: TONES.passed };
+  return stateStatus(task, blocks);
 }
 
 /** The held groups of the Queue view, in the order a person can act on them first. */

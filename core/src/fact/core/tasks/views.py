@@ -3,8 +3,9 @@ A task as the Tasks page shows it (`11-ui-and-notifications.md`, Tasks): the tas
 
 `open_state` is the one rule that decides a task's state, whatever its source: closed, then held for a person (the
 `fact:needs-human` label), then running (a run of fact's is queued, running or waiting: the caller passes those keys
-in, as the `fact:running` label is retired), then planned (not marked ready), then blocked (an ancestor not marked
-ready, or a dependency not done), else ready.
+in, as the `fact:running` label is retired), then idea (labeled `fact:idea`: it needs a planning session, and fact
+never runs it), then planned (not marked ready), then blocked (an ancestor not marked ready, or a dependency not done),
+else ready. `blocked` stays in the published API; the UI shows it as a ready task with what holds it.
 """
 
 from collections.abc import Collection
@@ -17,6 +18,7 @@ from fact.core.types import Task
 class TaskState(StrEnum):
     needs_human = "needs_human"
     running = "running"
+    idea = "idea"
     ready = "ready"
     blocked = "blocked"
     planned = "planned"
@@ -46,16 +48,24 @@ def is_running(key: str, running: Collection[str]) -> bool:
     return key.lower() in {k.lower() for k in running}
 
 
-def open_state(
-    *, closed: bool, needs_human: bool, running: bool, ready: bool, blocked_by: Collection[str]
+def open_state(  # noqa: PLR0913 - one flag per fact the state is decided from
+    *,
+    closed: bool,
+    needs_human: bool,
+    running: bool,
+    ready: bool,
+    blocked_by: Collection[str],
+    idea: bool = False,
 ) -> TaskState:
-    """Decide a task's state, in this order: closed, needs_human, running, planned, blocked, ready."""
+    """Decide a task's state, in this order: closed, needs_human, running, idea, planned, blocked, ready."""
     if closed:
         return TaskState.closed
     if needs_human:
         return TaskState.needs_human
     if running:
         return TaskState.running
+    if idea:
+        return TaskState.idea
     if not ready:
         return TaskState.planned
     return TaskState.blocked if blocked_by else TaskState.ready

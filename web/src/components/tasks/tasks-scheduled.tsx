@@ -11,7 +11,7 @@ import { Cron, NextFire, type Schedule } from "@/components/tasks/task-schedule"
 import { apiDate } from "@/lib/format";
 import { OUTCOME_LABELS } from "@/lib/run-status";
 import type { Column } from "@/lib/table";
-import { runStatus } from "@/lib/task-status";
+import { runWords } from "@/lib/task-status";
 
 // The Tasks tab's Scheduled view (docs/spec/11-ui-and-notifications.md, Tasks; 12-integrations.md, Scheduled tasks):
 // the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
@@ -37,7 +37,7 @@ function LastRun({ project, task }: { project: string; task: Task }) {
       ? run.outcome
         ? (OUTCOME_LABELS[run.outcome] ?? run.outcome)
         : "Ended"
-      : runStatus(run).label;
+      : runWords(run);
   return (
     <span className="flex flex-col gap-0.5 text-sm">
       <Link

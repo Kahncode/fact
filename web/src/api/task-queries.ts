@@ -173,6 +173,7 @@ export function useReleaseTask(project: string) {
 }
 
 const READY_LABEL = "fact:ready";
+const IDEA_LABEL = "fact:idea";
 
 type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
 
@@ -191,9 +192,17 @@ export function canRunNow(task: RunNowFields): boolean {
   return task.state === "ready" && marked(task);
 }
 
-/** Whether Mark ready has something to do: an open task not yet marked ready (a scheduled task's schedule does it). */
+/** Whether the task is an idea (`fact:idea`): it needs a planning session, and is never marked ready nor run. */
+export function isIdea(task: Pick<Task, "labels">): boolean {
+  return task.labels.some((label) => label.toLowerCase() === IDEA_LABEL);
+}
+
+/**
+ * Whether Mark ready has something to do: an open task not yet marked ready (a scheduled task's schedule does it),
+ * never an idea, which needs planning first (the API refuses it, 409).
+ */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
-  return !task.schedule && task.state !== "closed" && !marked(task);
+  return !task.schedule && task.state !== "closed" && !marked(task) && !isIdea(task);
 }
 
 /** Why Run now cannot start the task, in a few words; undefined when it can. */

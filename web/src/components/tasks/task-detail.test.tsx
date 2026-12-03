@@ -124,6 +124,49 @@ test("Mark ready on a task not marked ready calls the API for it", async () => {
   await expect.poll(() => ready).toEqual(["gh:acme/app#1"]);
 });
 
+test("an idea plans, and is never marked ready nor run", async () => {
+  const idea: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "idea",
+    labels: ["fact:idea"],
+    blocked_by: [],
+    queue: "not_ready",
+    hold: null,
+    task_hold: null,
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={idea} />);
+
+  expect(await screen.findByRole("button", { name: "Plan" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Mark ready" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+  expect(screen.getAllByText("Idea").length).toBeGreaterThan(0);
+});
+
+test("a task with a planning run open shows Planning and opens its planning view", async () => {
+  const run = { id: "p1", status: "waiting", outcome: null, created_at: "2026-12-01T09:00:00Z" };
+  const planning: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "running",
+    labels: ["fact:idea"],
+    blocked_by: [],
+    queue: "running",
+    hold: null,
+    task_hold: null,
+    last_run: { ...run, trigger: "plan" },
+    runs: [{ ...runDetail({ id: "p1", status: "waiting" }), trigger: "plan" }],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={planning} />);
+
+  expect(await screen.findByRole("link", { name: "Open the planning view" })).toBeInTheDocument();
+  expect(screen.getAllByText("Planning").length).toBeGreaterThan(0);
+});
+
 test("the sidebar adds up every run of the task, its unknown costs counted apart", async () => {
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),

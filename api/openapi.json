@@ -7379,6 +7379,16 @@
             "title": "Status",
             "type": "string"
           },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting_for": {
             "anyOf": [
               {
@@ -7449,6 +7459,7 @@
         "enum": [
           "needs_human",
           "running",
+          "idea",
           "ready",
           "blocked",
           "planned",
@@ -10807,7 +10818,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nOne task source reads the task and writes the labels.",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nOne task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning\nsession first, and fact never runs it.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {

@@ -7,6 +7,7 @@ from fact.api.run_schemas import CurrentStage, RunOut, RunPR, TaskNeeds
 from fact.api.task_queue import MirroredView, TaskQueue
 from fact.api.task_run_waits import RunWait
 from fact.api.task_totals import TaskTotals
+from fact.core.enums import RunTrigger
 from fact.core.scheduler import Hold
 from fact.core.tasks import TaskState, TaskView
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,6 +22,7 @@ class TaskRun(BaseModel):
     status: str
     outcome: str | None
     created_at: datetime
+    trigger: RunTrigger | None = None  # `plan` for a planning run: the UI shows its task `Planning` while it goes
     prs: list[RunPR] = Field(default_factory=list)
     # while it goes (the list only): the stage it is at, and what it waits for (`fact.api.task_run_waits`)
     stage: CurrentStage | None = None

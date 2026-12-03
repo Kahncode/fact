@@ -110,8 +110,8 @@ test("a closed task found is listed after the open one, marked closed", async ()
     .map((option) => option.textContent)
     .filter((text) => /^(Tasks)?gh:/.test(text));
   expect(tasks).toEqual([
-    expect.stringMatching(/#12.*acme · ready$/),
-    expect.stringMatching(/#3.*acme · closed$/),
+    expect.stringMatching(/#12.*acme · Ready$/),
+    expect.stringMatching(/#3.*acme · Closed$/),
   ]);
 });
 

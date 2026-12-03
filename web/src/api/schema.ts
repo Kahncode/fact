@@ -744,7 +744,8 @@ export interface paths {
          * Mark Ready
          * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
          *
-         *     One task source reads the task and writes the labels.
+         *     One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
+         *     session first, and fact never runs it.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
         delete?: never;
@@ -4622,6 +4623,7 @@ export interface components {
             stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;
+            trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
         };
         /**
@@ -4650,7 +4652,7 @@ export interface components {
          * TaskState
          * @enum {string}
          */
-        TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        TaskState: "needs_human" | "running" | "idea" | "ready" | "blocked" | "planned" | "closed";
         /** TaskSynced */
         TaskSynced: {
             /** Key */

@@ -34,14 +34,14 @@ from fact.api.projects import registered, registered_ref
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
-from fact.api.run_schemas import RunOut
+from fact.api.run_schemas import OutputOut, RunOut
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.api.scheduler import start_project_pool
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
 from fact.api.task_queue import project_queue
 from fact.api.task_ref import TaskReadError, project_tasks
-from fact.api.task_run_waits import run_waits
+from fact.api.task_run_waits import RunWhere, run_waits
 from fact.api.task_schedules import project_schedules
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
@@ -53,7 +53,7 @@ from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
-from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL, acceptance_criteria
+from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, acceptance_criteria
 from fact.core.tasks.views import is_running, open_state
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
@@ -125,12 +125,14 @@ async def _last_runs(session: AsyncSession, project: str) -> dict[str, TaskRun]:
     found = (await session.scalars(query)).all()
     outputs = await outputs_by_run(session, [r.id for r in found])
     waits = await run_waits(session, found)
-    return {
-        r.task_key.lower(): TaskRun.model_validate(r).model_copy(
-            update={"prs": prs_of(outputs.get(r.id, []), None)} | dict(waits.get(r.id, {}))
-        )
-        for r in found
-    }
+    return {r.task_key.lower(): _task_run(r, outputs, waits) for r in found}
+
+
+def _task_run(run: Run, outputs: dict[str, list[OutputOut]], waits: dict[str, RunWhere]) -> TaskRun:
+    """Show the run as a task's row does: its change set's PRs, the stage it is at and what it waits for."""
+    return TaskRun.model_validate(run).model_copy(
+        update={"prs": prs_of(outputs.get(run.id, []), None)} | dict(waits.get(run.id, {}))
+    )
 
 
 def _check_key(key: str) -> None:
@@ -179,6 +181,7 @@ def _released(view: TaskView, running: set[str]) -> TaskView:
         running=is_running(view.task.key, running),
         ready=any(n.lower() == READY_LABEL for n in labels),
         blocked_by=view.blocked_by,
+        idea=any(n.lower() == IDEA_LABEL.lower() for n in labels),
     )
     return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
@@ -291,7 +294,7 @@ async def get_task(
     totals = await task_totals(session, project, task_key)
     schedules = await project_schedules(request.app.state.temporal, session, project, task_key)
     fields = out.model_dump() | {
-        "last_run": TaskRun.model_validate(found[0]) if found else None,
+        "last_run": _task_run(found[0], outputs, await run_waits(session, found[:1])) if found else None,
         "totals": totals.get(task_key.lower(), TaskTotals()),
         "schedule": schedules.get(task_key.lower()),
     }
@@ -306,12 +309,16 @@ async def mark_ready(
     """
     Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
 
-    One task source reads the task and writes the labels.
+    One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
+    session first, and fact never runs it.
     """
     _check_key(key)
     running = await _running(session, project)
     async with _source(request.app.state.settings, session, project) as source:
         view = await _open_issue(source, project, key, running)
+        if any(n.lower() == IDEA_LABEL.lower() for n in view.labels):
+            detail = f"{view.task.key} is an idea: plan it first, an idea is never marked ready"
+            raise HTTPException(status.HTTP_409_CONFLICT, detail)
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     await _write_through(request, session, background, view.task.key)
     await audit.record(session, request, "task.ready", view.task.key)

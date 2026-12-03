@@ -194,7 +194,7 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
     <dl aria-label="About the task" className="flex min-w-0 flex-col">
       <Section term="State and queue place">
         <div className="flex flex-col gap-1">
-          <TaskStateBadge state={task.state} />
+          <TaskStateBadge task={task} />
           <QueuePlace project={project} task={task} list={list} />
         </div>
       </Section>

@@ -119,8 +119,8 @@ function GoingRun({
 export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
   const { going } = runNow;
-  // A planned task cannot run yet: planning it further is the action, so it is the only call to action.
-  const planned = !going && task.state === "planned" && !task.schedule;
+  // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action.
+  const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">

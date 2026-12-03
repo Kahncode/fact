@@ -32,6 +32,7 @@ from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.tasks import is_issue
+from fact.core.tasks.github_fields import IDEA_LABEL
 from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
@@ -143,6 +144,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         running=row.key.lower() in running,
         ready=is_ready(row),
         blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
+        idea=has_label(row, IDEA_LABEL),
     )
     return SearchTask(
         key=row.key,
