@@ -3,8 +3,9 @@ import { expect, test, type APIRequestContext } from "@playwright/test";
 import { asService } from "./auth";
 
 // A live step's output against the seeded API (`scripts/seeded_live.py`): `task:seed-live` is running its agent
-// step. The scenario appends to its transcript and log as the worker does, and the open panel shows the new output
-// without a reload, with the workers' credential (appending is a runner route, never the session cookie's).
+// step. The scenario appends to its transcript (fact's events) and log as the worker does, and the open panel shows
+// the new output without a reload, with the workers' credential (appending is a runner route, never the session
+// cookie's).
 
 async function append(request: APIRequestContext, key: string, text: string) {
   const url = `/api/v1/artifacts/${key}`;
@@ -33,16 +34,8 @@ test("a running step's transcript and log show appended output without a reload"
 
   const runId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
   const folder = `runs/${runId}/implement/1`;
-  const message = {
-    type: "assistant",
-    parent_tool_use_id: null,
-    message: {
-      id: "msg_2",
-      role: "assistant",
-      content: [{ type: "text", text: "The widget is fixed." }],
-    },
-  };
-  await append(request, `${folder}/transcript.jsonl`, JSON.stringify(message) + "\n");
+  const message = { event: "message", role: "assistant", text: "The widget is fixed." };
+  await append(request, `${folder}/events.jsonl`, JSON.stringify(message) + "\n");
   await expect(output).toContainText("The widget is fixed.");
 
   await output.getByRole("tab", { name: "log" }).click();
