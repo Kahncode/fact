@@ -69,7 +69,15 @@ async def test_every_repository_gets_every_check_and_github_is_only_read(
     setups = response.json()["repositories"]
     assert [s["full_name"] for s in setups] == [HOME, OTHER]
     for setup in setups:
-        assert set(_checks(setup)) == {"access", "merge", "delete_branch", "labels", "fact_check", "branch_rules"}
+        assert set(_checks(setup)) == {
+            "access",
+            "merge",
+            "delete_branch",
+            "labels",
+            "fact_check",
+            "branch_rules",
+            "secret_scanning",
+        }
         assert all(c["status"] in {"passed", "advice", "unknown"} and c["link"] for c in setup["checks"])
     home = _checks(setups[0])
     assert home["merge"]["status"] == "advice"  # `rebase` is off; auto-merge off too, but no workflow auto-merges

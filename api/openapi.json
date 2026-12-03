@@ -5967,7 +5967,8 @@
           "delete_branch",
           "labels",
           "fact_check",
-          "branch_rules"
+          "branch_rules",
+          "secret_scanning"
         ],
         "title": "SetupCheckId",
         "type": "string"
