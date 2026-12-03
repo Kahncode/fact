@@ -48,7 +48,8 @@ Runs already going finish on their own generation; this local rule stays as buil
 - Budgets per step and per run, a cap on loop iterations, and timeouts on every activity.
 - Agents get only the secrets a step needs; model keys and the GitHub token stay with the worker.
 - Agent permission checks are turned off (`bypassPermissions`) only in the `docker` pool; the `local` pool refuses it.
-- The token cannot bypass branch protection; there are no pushes to default branches.
+- The token cannot bypass branch protection; the only push to a default branch is a planning session's Commit plan (one commit, never forced, only under `planning.direct_paths`, `08-planning.md`).
+- fact never force-pushes and never rewrites a pushed branch. Every push is a fast-forward. A task branch is updated by merging the default branch into it (`06-workflow-authoring.md`). A planning session adds commits to its work branch, and Commit plan merges the default branch into it and lands the net change as one commit on top of the default branch (`08-planning.md`). A rejected push is someone else's push, or is fetched, merged and tried again, never forced.
 - fact acts only on people who can already write to the repository: a review or comment from anyone else (on a public repository, any GitHub account) is ignored, so it can neither merge a PR nor steer an agent (`07-reference-workflow.md`, Only maintainers count).
 
 ## Trust and known gaps
