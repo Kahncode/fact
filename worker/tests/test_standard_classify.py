@@ -1,16 +1,18 @@
 """`Standard` classifies the change set once CI is green, labels its PRs, and again when a base sync moves a head."""
 
+import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     CLASSIFY_SIGNALS,
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
+    NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
     WAIT_FOR_REVIEW,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, run_standard
 from standard_inputs import MET, PR, REPO
@@ -57,6 +59,22 @@ async def test_merge_all_merges_a_change_to_worker_and_names_the_always_review_p
     (comment,) = fakes.of(POST_COMMENT)
     assert "`worker/src/fact/worker/app.py`" in comment.body  # among the reasons, by `Standard`'s own rules
     assert "docs/notes.md" not in comment.body
+
+
+@pytest.mark.parametrize("path", [".railway/railway.py", ".github/workflows/ci.yaml", "scripts/railway_deploy.py"])
+async def test_merge_all_waits_for_a_person_on_a_deploy_path(path: str) -> None:
+    fakes = FakeActivities(changed_paths=[path, "worker/src/fact/worker/app.py"], pr_state="merged")
+    result, _ = await run_standard(fakes, "run-merge-all-deploy")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")  # by the person
+    assert not fakes.of(MERGE_CHANGE_SET)  # fact never merged it
+    assert fakes.of(WAIT_FOR_REVIEW)
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == "human_review"  # `fact:needs-review`
+    assert f"`{path}`" in "; ".join(labeled.change_set.classification.reasons)
+    (ready,) = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.PRS_READY]
+    assert f"`{path}`" in str(ready.model_dump())
+    assert not fakes.of(POST_COMMENT)  # no after-merge comment: the review came first
 
 
 async def test_merge_all_says_nothing_on_a_change_set_that_needed_no_review() -> None:

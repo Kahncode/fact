@@ -2187,6 +2187,7 @@ export interface components {
              * @default {
              *       "always_review_paths": [],
              *       "api_paths": [],
+             *       "review_before_merge_paths": [],
              *       "review_spec_ambiguous": true,
              *       "schema_paths": []
              *     }
@@ -2210,13 +2211,16 @@ export interface components {
          * @description A `ChangeSet`'s classify rules.
          *
          *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-         *     ambiguous spec forces a review.
+         *     ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
+         *     it, whatever the step's `on_green`.
          */
         ClassifyRules: {
             /** Always Review Paths */
             always_review_paths?: string[];
             /** Api Paths */
             api_paths?: string[];
+            /** Review Before Merge Paths */
+            review_before_merge_paths?: string[];
             /**
              * Review Spec Ambiguous
              * @default true

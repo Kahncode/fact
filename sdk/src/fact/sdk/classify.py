@@ -84,6 +84,7 @@ class ClassifySteps(Component):
             schema_paths=rules.schema_paths,
             api_paths=rules.api_paths,
             always_review_paths=rules.always_review_paths,
+            review_before_merge_paths=rules.review_before_merge_paths,
         )
         try:
             return await self.run.activity(CLASSIFY_SIGNALS, spec, list[ClassifySignal]), []

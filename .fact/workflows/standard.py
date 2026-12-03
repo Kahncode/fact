@@ -67,19 +67,25 @@ class Standard(Workflow):
         # The paths that hand out secrets or run on the host always ask for a review
         # (`docs/spec/14-dogfooding-and-safety.md`, Until 1.0, fact's own work merges itself): under `merge_all` such a
         # change set still merges, and these paths are among the reasons of its after-merge comment; at 1.0 `merge_all`
-        # becomes `merge` and they wait for a person first. Schema and API changes go through the classify session like
-        # any other code before 1.0 (no backwards compatibility).
+        # becomes `merge` and they wait for a person first. The paths CI's deploy runs with the production secrets wait
+        # for a person even now (`review_before_merge_paths`, decided 3 Dec 2026, #516). Schema and API changes go
+        # through the classify session like any other code before 1.0 (no backwards compatibility).
         classify=ClassifyRules(
             always_review_paths=[
-                ".github/**",
-                ".railway/**",
-                "docker/**",
-                "deploy/**",
                 ".fact/workflows/**",
                 "factory/.fact/workflows/**",
                 "worker/**",
                 "sdk/**",
                 "core/**",
+            ],
+            review_before_merge_paths=[
+                ".github/**",
+                ".railway/**",
+                "docker/**",
+                "deploy/**",
+                "scripts/railway_config.py",
+                "scripts/railway_deploy.py",
+                "scripts/deploy_changes.py",
             ],
             review_spec_ambiguous=False,
         ),
