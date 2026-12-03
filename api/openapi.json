@@ -3850,6 +3850,35 @@
         "title": "RepositoryAccess",
         "type": "object"
       },
+      "RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
+        "type": "object"
+      },
       "RepositoryOut": {
         "properties": {
           "default_branch": {
@@ -5992,6 +6021,10 @@
             "title": "Day",
             "type": "string"
           },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
           "seconds": {
             "anyOf": [
               {
@@ -6005,6 +6038,7 @@
         },
         "required": [
           "day",
+          "runs",
           "seconds",
           "cost_usd",
           "cost_unknown_runs"
@@ -8062,6 +8096,23 @@
         "title": "VersionOut",
         "type": "object"
       },
+      "VersionRepositories": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryConfig"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
+        "type": "object"
+      },
       "VersionStage": {
         "properties": {
           "id": {
@@ -9685,7 +9736,7 @@
     },
     "/api/v1/projects/{project}/activate": {
       "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.",
+        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\n409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503\nwhen GitHub cannot say now (asked again).",
         "operationId": "activate_project_api_v1_projects__project__activate_post",
         "parameters": [
           {
@@ -10172,6 +10223,56 @@
           }
         },
         "summary": "New Session"
+      }
+    },
+    "/api/v1/projects/{project}/repositories": {
+      "put": {
+        "description": "Record a version's repositories once the project's admins administer those it adds; 409 refuses it.",
+        "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRepositories"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRepositories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Version Repositories"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -12583,7 +12684,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {

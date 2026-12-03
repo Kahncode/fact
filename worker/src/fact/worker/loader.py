@@ -35,6 +35,7 @@ from fact.core.pools import CONTAINER_POOLS, DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     ProjectConfig,
+    RepositoryConfig,
     for_project,
 )
 from fact.core.refusals import RefusalClass
@@ -72,6 +73,7 @@ class ProjectWorkflows:
     sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (`docker` pool)
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
     default_sandbox: str | None = None  # for a workflow naming no sandbox (`docker` pool)
+    repositories: tuple[RepositoryConfig, ...] = ()  # those its `.fact/project.yaml` lists
 
     @property
     def task_queue(self) -> str:
@@ -300,8 +302,9 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         checkout=str(checkout),
     )
     version = version_id(factory, config_version)
+    repositories = tuple(config.repositories) if config is not None else ()
     return ProjectWorkflows(
-        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox
+        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox, repositories
     )
 
 

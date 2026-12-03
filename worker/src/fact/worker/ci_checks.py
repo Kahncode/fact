@@ -1,4 +1,11 @@
-"""Read CI for a commit through the GitHub REST API: check runs, commit statuses, and GitHub Actions job logs."""
+"""
+Read CI for a commit through the GitHub REST API: check runs, commit statuses, and GitHub Actions job logs.
+
+Only checks fact trusts decide whether CI is green (`docs/spec/14-dogfooding-and-safety.md`, Security strategy): the
+check runs of GitHub Actions, and the checks and statuses the default branch's rules require (its rulesets and its
+classic branch protection, read with the App's metadata and contents permissions). Any other app's check or status is
+ignored, neither green nor red; with no rule requiring a check, GitHub Actions alone decides.
+"""
 
 import re
 from dataclasses import dataclass
@@ -24,6 +31,8 @@ class CICheck:
     url: str
     job_id: int | None = None  # GitHub Actions job, whose logs can be downloaded
     output: str = ""  # the check run's own output text, or a status's description
+    app: str | None = None  # the slug of the GitHub App that made a check run; None for a commit status
+    app_id: int | None = None  # that App's id, which a rule may require a check to come from
 
     @property
     def done(self) -> bool:
@@ -45,6 +54,8 @@ def _check_run(run: dict[str, Any]) -> CICheck:
         url=str(run.get("html_url") or run.get("details_url") or ""),
         job_id=run.get("id") if app == ACTIONS_APP else None,
         output=text,
+        app=app,
+        app_id=(run.get("app") or {}).get("id"),
     )
 
 
@@ -83,6 +94,63 @@ async def _statuses(client: httpx.AsyncClient, full_name: str, sha: str) -> list
 async def list_checks(client: httpx.AsyncClient, full_name: str, sha: str) -> list[CICheck]:
     """Every check run and commit status on `sha`."""
     return [*await _check_runs(client, full_name, sha), *await _statuses(client, full_name, sha)]
+
+
+@dataclass(frozen=True)
+class RequiredCheck:
+    """A check or status the default branch's rules require: its name, and the App it must come from (None: any)."""
+
+    context: str
+    app_id: int | None = None
+
+    def matches(self, check: CICheck) -> bool:
+        """
+        Whether `check` is this required one. A commit status carries no App, so it matches only a rule naming none.
+        """
+        return check.name == self.context and (self.app_id is None or check.app_id == self.app_id)
+
+
+def _ruleset_checks(rules: object) -> list[RequiredCheck]:
+    """Return the required checks of the active rules on a branch (`rules/branches/{branch}`)."""
+    required = [
+        rule.get("parameters") or {}
+        for rule in (rules if isinstance(rules, list) else [])
+        if isinstance(rule, dict) and rule.get("type") == "required_status_checks"
+    ]
+    return [
+        RequiredCheck(str(c.get("context", "")), c.get("integration_id"))
+        for params in required
+        for c in params.get("required_status_checks") or []
+    ]
+
+
+def _protection_checks(branch: object) -> list[RequiredCheck]:
+    """Return the required checks of the branch's classic protection (`branches/{branch}`); an `app_id` of -1 is any App."""
+    protection = (branch.get("protection") if isinstance(branch, dict) else None) or {}
+    required = protection.get("required_status_checks") or {}
+    if not protection.get("enabled") or required.get("enforcement_level") == "off":
+        return []
+    if checks := required.get("checks"):
+        return [
+            RequiredCheck(str(c.get("context", "")), c.get("app_id") if c.get("app_id", -1) != -1 else None)
+            for c in checks
+        ]
+    return [RequiredCheck(str(c)) for c in required.get("contexts") or []]
+
+
+async def required_checks(client: httpx.AsyncClient, full_name: str) -> list[RequiredCheck]:
+    """Every check or status the default branch's rulesets and classic protection require."""
+    repo = (await client.get(f"/repos/{full_name}")).json()
+    branch = str(repo.get("default_branch") or "main")
+    params = {"per_page": str(PAGE_SIZE)}
+    rules = (await client.get(f"/repos/{full_name}/rules/branches/{branch}", params=params)).json()
+    protection = (await client.get(f"/repos/{full_name}/branches/{branch}")).json()
+    return [*_ruleset_checks(rules), *_protection_checks(protection)]
+
+
+def trusted(check: CICheck, required: list[RequiredCheck]) -> bool:
+    """Whether `check` counts toward CI: a GitHub Actions check run, or a check or status the rules require."""
+    return check.app == ACTIONS_APP or any(r.matches(check) for r in required)
 
 
 async def job_log(client: httpx.AsyncClient, full_name: str, job_id: int) -> str:

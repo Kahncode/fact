@@ -221,8 +221,8 @@ async def test_a_stages_cost_per_day_adds_its_attempts_and_counts_unknown_runs_a
 
     implement = (await _get(client))["stages"][0]
 
-    days = [(_spread(d["cost_usd"]), d["cost_unknown_runs"]) for d in implement["days"]]
-    assert days == [((1.875, 2.25, 2.625), 1), (None, 0), (None, 0)]
+    days = [(d["runs"], _spread(d["cost_usd"]), d["cost_unknown_runs"]) for d in implement["days"]]
+    assert days == [(3, (1.875, 2.25, 2.625), 1), (0, None, 0), (0, None, 0)]
     assert implement["previous_cost_per_run_usd"] == "4.000000"
 
 

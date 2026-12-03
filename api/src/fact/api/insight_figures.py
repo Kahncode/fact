@@ -138,6 +138,7 @@ def _stage_runs(steps: Sequence[Step]) -> dict[tuple[str, str], _InRun]:
 def _stage_day(day: date, pairs: Sequence[_InRun]) -> StageDay:
     return StageDay(
         day=day,
+        runs=len(pairs),
         seconds=spread([p.seconds for p in pairs]),
         cost_usd=spread([float(p.cost) for p in pairs if p.cost is not None]),
         cost_unknown_runs=sum(1 for p in pairs if p.cost is None),

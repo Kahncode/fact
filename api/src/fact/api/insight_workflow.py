@@ -81,7 +81,7 @@ def _stages(
 ) -> list[StageInsight]:
     before = {s.stage_id: s for s in stage_insights(previous.runs, previous.steps, previous.facts)} if previous else {}
     first = history.first_versions()
-    empty = [StageDay(day=day, seconds=None, cost_usd=None, cost_unknown_runs=0) for day in window]
+    empty = [StageDay(day=day, runs=0, seconds=None, cost_usd=None, cost_unknown_runs=0) for day in window]
 
     def compared(stage: StageInsight) -> StageInsight:
         earlier = before.get(stage.stage_id)

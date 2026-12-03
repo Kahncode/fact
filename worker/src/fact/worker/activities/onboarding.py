@@ -7,7 +7,9 @@ The control activities of the factory's `onboard` workflow (`docs/spec/12-integr
   onboarding branch has a base to open its PR on; a home that has a commit meanwhile is left as it is.
 - `activate_project`: `POST /api/v1/projects/{project}/activate`, then close the onboarding task as completed
   (`POST /api/v1/tasks/{key}/close`), reported as the `activate` step. A home whose `.fact/project.yaml` the API
-  cannot read or load (422) fails the step for good; both calls are idempotent, so a retry is harmless.
+  cannot read or load (422) fails the step for good; one listing a repository none of the project's admins
+  administers (409) ends the step `needs_human`, the project left `onboarding` (`Activated.refused`); GitHub not
+  answering (503) is retried. Both calls are idempotent, so a retry is harmless.
 - `repository_setup`: the setup checklist of the home and the repositories chosen for it
   (`fact.core.repository_setup`), reported as the `setup` step with the checklist in its outputs; it reads GitHub and
   always passes, as the checklist is advice only.
@@ -44,6 +46,7 @@ log = get_logger(__name__)
 
 API_PREFIX = "/api/v1"
 UNPROCESSABLE = 422
+CONFLICT = 409
 SEED_MESSAGE = "Initial commit"
 
 
@@ -111,6 +114,12 @@ class OnboardingActivities:
                     detail = response.json().get("detail", response.text)
                     msg = f"{spec.project} cannot be activated: {detail}"
                     raise ApplicationError(msg, non_retryable=True)
+                if response.status_code == CONFLICT:  # a repository its admins do not administer: a person fixes it
+                    refused = f"{spec.project} cannot be activated: {response.json().get('detail', response.text)}"
+                    step.log(refused)
+                    step.finish(StepOutcome.NEEDS_HUMAN, refused)
+                    log.info("project_activation_refused", project=spec.project, reason=refused)
+                    return Activated(project=spec.project, status="onboarding", refused=refused)
                 response.raise_for_status()
                 status = str(response.json().get("status", "active"))
                 close = f"{self._base}/tasks/{quote(spec.task_key, safe=':/')}/close"

@@ -110,6 +110,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
+    ("/api/v1/projects/{project}/repositories", "PUT"): [
+        "test_repository_admins.test_a_version_is_recorded_only_once_an_admin_administers_what_it_adds",
+    ],
     ("/api/v1/projects/{project}/abandon", "POST"): [
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
     ],

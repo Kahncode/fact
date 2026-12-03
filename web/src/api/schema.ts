@@ -433,6 +433,9 @@ export interface paths {
         /**
          * Activate Project
          * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
+         *
+         *     409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
+         *     when GitHub cannot say now (asked again).
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
         delete?: never;
@@ -601,6 +604,26 @@ export interface paths {
          * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
          */
         post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Version Repositories
+         * @description Record a version's repositories once the project's admins administer those it adds; 409 refuses it.
+         */
+        put: operations["record_version_repositories_api_v1_projects__project__repositories_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1278,6 +1301,9 @@ export interface paths {
         /**
          * Answer Gate
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         *
+         *     An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
+         *     it; `fact.api.repository_admins`), before the workflow sees it.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -3643,6 +3669,23 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** RepositoryConfig */
+        RepositoryConfig: {
+            /**
+             * Default Branch
+             * @default main
+             */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Merge Order
+             * @default 0
+             */
+            merge_order: number;
+            /** Role */
+            role: string;
+        };
         /** RepositoryOut */
         RepositoryOut: {
             /** Default Branch */
@@ -4394,6 +4437,8 @@ export interface components {
              * Format: date
              */
             day: string;
+            /** Runs */
+            runs: number;
             seconds: components["schemas"]["Spread"] | null;
         };
         /**
@@ -5051,6 +5096,11 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+        };
+        /** VersionRepositories */
+        VersionRepositories: {
+            /** Repositories */
+            repositories: components["schemas"]["RepositoryConfig"][];
         };
         /** VersionStage */
         VersionStage: {
@@ -6348,6 +6398,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_version_repositories_api_v1_projects__project__repositories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRepositories"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRepositories"];
                 };
             };
             /** @description Validation Error */
