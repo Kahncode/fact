@@ -141,6 +141,6 @@ Each check is `passed`, `advice` (what to change, with the link to the GitHub se
 - Head branches are deleted on merge (hygiene).
 - On the task repository, fact's labels exist. This is the one fix fact makes itself, since the App already writes issues: **Sync labels** is an action on that check's row.
 - On the home repository, CI runs fact's `.fact/` check (`.github/actions/check`): read from the workflow files.
-- The default branch's rules (ruleset or branch protection), as information only: a required approval or a rule `fact[bot]` cannot satisfy is `advice` when `auto_merge` is on, since the merge would wait for a person; having no required checks or no ruleset at all is `passed`, never advice.
+- The default branch's rules (ruleset or branch protection), as information only: a required approval or a rule `fact[bot]` cannot satisfy is `advice` when `auto_merge` is on, since the merge would wait for a person; having no ruleset on the default branch is `advice`: the recommended one requires a PR and the required CI check, with only the repository's admins exempt, so no installation token, the sandbox's included, can push the default branch (`14-dogfooding-and-safety.md`, Security strategy).
 
 What the App cannot read with its permissions is `unknown`, never an error. Site copy says it plainly: fact is never an admin on your repository, and the few settings that help are yours to change.

@@ -2,7 +2,7 @@
 
 The map of what is not done yet. Work that is specced and tracked is a GitHub issue: this file links it and never repeats it. An item with no issue is here only until someone files it (`fact:idea` if unplanned).
 
-**Organized by horizon, then by theme.** Last checked against `main`: 2026-12-02.
+**Organized by horizon, then by theme.** Last checked against `main`: 2026-12-03. Issues that are `fact:ready`, running or done are not listed: the tracker has them.
 
 **The three big tickets:** security (open to outsiders), finishing the website, and a cloud runner pool on Daytona. Security and the site gate going public; the pool gates the hosted factory not needing a PC.
 
@@ -19,35 +19,25 @@ The map of what is not done yet. Work that is specced and tracked is a GitHub is
 
 ### Security: open to outsiders
 
-Goal: a public project can take issues and PRs from strangers, and the public site and API survive bots. Safe today only because the owner alone sets `fact:ready`. Candidate epic (ask before creating: `fact:planned` or `fact:ready`).
+Goal: a public project can take issues and PRs from strangers, and the public site and API survive bots. The strategy is decided (`14-dogfooding-and-safety.md`, Security strategy: trusted text only, a sandbox that reaches little, the default branch only through PRs fact checks on GitHub, untrusted content screened); its first tasks are filed `fact:ready`. What is left:
 
 | Item | Issue | Priority |
 |---|---|---|
 | railway-plan runs PR-branch code with the production Railway token | #516 | urgent |
-| Pin the issue text a maintainer approved; stop runs when an outsider changed it | #517 | high |
 | Shared `/repos` cache volume carries a sandbox's changes into later runs | #519 | high |
 | Confine step log and transcript refs to the step's own run | #520 | high |
-| Keep gates, instructions, session state out of anonymous run and task reads | #521 | medium |
-| Planning sandbox can reach the default branch and the worker: record or close | #522 | medium |
-| Trust fact comment markers only when written by the App | #523 | medium |
+| Keep gates, instructions, session state, needs and the pool's hidden projects out of anonymous reads | #521 (with #456) | medium |
 | Stop exposing signed-in people's email to anonymous viewers | #524 | medium |
 | repository-setup admin only; cap anonymous reads that reach GitHub | #525 | medium |
 | Check a project's listed repositories are ones its maintainers may write | #526 | low |
 | Rendered markdown: no remote images, add a CSP | #527 | low |
-| Classify input: cheap triage, prompt-injection hardening (spike) | #273 | |
-| A public project's page names its pool's hidden projects | #456 | |
-| Protect `main` with a ruleset requiring `ci-ok` | #470 | needs you |
-| Auto-merge of sensitive paths: classify globs relaxed until 1.0 (`.fact/workflows/standard.py`); restore for `worker/`, `sdk/`, `core/`, `.fact/workflows/`, `.claude/hooks/`, `.github/` and the classify rule | confirmed, no issue | at 1.0 |
+| Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
+| Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |
+| Open source projects: a maintainer approves an outsider's issue text (the text pinned when marked ready, held again on an outsider's edit) instead of runs taking maintainers' issues only | no issue | |
+| At 1.0: `merge_all` becomes `merge` in `.fact/workflows/standard.py`, so the sensitive paths in its classify rules wait for a person | no issue | at 1.0 |
 | Never add an issue template that applies `fact:ready`; approve outsiders' workflow runs; no `pull_request_target` | standing rule | |
 
-#### Trusted inputs only (design, to spec as an epic)
-
-Principle: shrink the prompt-injection surface to people with write rights. Nothing an outsider wrote reaches an agent.
-
-- Everything an agent reads from people (issue body and edits, comments, review comments, gate and question answers) comes only from users with `write`, `maintain` or `admin`. Anyone else's text is not filtered inside the prompt, it is never passed at all. Review waits already ignore outsiders' reviews and comments (`fact.worker.reviews.Maintainers`, `fact.worker.outsiders`); extend the same rule to every input path, the issue body and `Depends on` lines first (#517)
-- The agent cannot read GitHub: no issues, no PRs, no comments. Spec 09 says the docker pool gives a session a read token: remove it (or scope it to git clone of the run's repositories only), and hand the agent what it needs through the prompt, which fact assembles from trusted sources. Check what `gh` and the token allow today before specifying
-- Revisit #496 (maintainers' comments in the agent's context) under this rule: only trusted authors, assembled by fact, never fetched by the agent
-- #273 (classify input hardening) becomes the second layer, not the first
+Revisit #496 (maintainers' comments in the agent's context) under the trust rule: trusted authors only, assembled by fact, never fetched by the agent.
 
 #### Secret redaction (first in the next security batch)
 
@@ -57,23 +47,19 @@ A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs a
 
 - Rate-limit anonymous traffic and detect bots and crawlers at the edge: Cloudflare rate limiting rules, bot management (Bot Fight Mode or Super Bot Fight Mode, per plan), WAF managed rules, Turnstile on the signup form, caching for anonymous reads of public projects. Best practices to research, then spec. Pair it with an app-level limit on anonymous reads that reach GitHub (#525)
 - Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. Make it a checklist item of the go-live issue #423
-- Order: #516 first (production token), then secret redaction and trusted inputs, then the anonymous read fixes (#520, #521, #524, #525), then edge protection, then the release scan
 
-### Follow-ups and agent context (just shipped, loose ends)
+### Follow-ups and agent context
 
 | Item | Issue |
 |---|---|
-| A run with no changes skips every change step and still files follow-ups | #539 (running) |
-| Applying a proposal drops labels fact does not define | #531 (running) |
-| Follow-ups cap: constant or setting | #532 needs you, #537 duplicate: close one |
 | Standard's follow-ups send `task_filed` | #534 |
 | Filed filter in the inbox | #535 |
 | `$task_labels` in the other agent prompts | #528 |
-| Set the workspace up before merging the base | #546 |
+| Follow-ups cap per run: constant or setting (one idea kept, its duplicates closed) | #567 |
 
-### Insights and Runs UI (in flight)
+### Insights and Runs UI
 
-#540 Runs filters for Insights links (running) · #541 Insights sidebar · #542 compact numbers · #543 rename merge buckets · #544 links from tiles and charts · #545 Inbox filters in sidebar · #536 Insights sidebar on narrow screens (decide).
+Insights sidebar on narrow screens (decide) #536.
 
 ### Reliability and bugs
 
@@ -82,7 +68,6 @@ A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs a
 | Duplicate comments after a retry or resume: tag each with a hidden `<!-- fact:run:<id>:<event> -->` marker (no marker exists in code) | confirmed, no issue |
 | `report_status` loses the event on a 403 secondary rate limit: `permanent()` treats every 4xx but 429 as final (`worker/activities/task_status.py:39`) | confirmed, no issue |
 | Foreign push during a review wait ends the run only when fact acts on a review (`ChangeSetFlow.own_head`): report it as the wait's own event | confirmed, no issue |
-| Tests must not download Temporal's test server at run time | #490 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
 | `worker/tests/test_agent_step.py` is 541 lines (limit 300): split | confirmed, no issue |
 | `write_context` is defined (`core/tasks/base.py:177`) and called by nothing: decide or delete | confirmed, no issue |
@@ -97,7 +82,7 @@ Runners and slots page with pause and resume #444 · notification when a project
 
 Finish and ship sofact.dev: copy and illustrations are waiting on you, go-live waits on the security release gate above.
 
-Landing page v1 #413 (epic) · rewrites itself per minor release #422 · go live: Cloudflare Pages, Resend, Discord, privacy #423 · plan final copy #426 needs you · illustrations in Gemini #425 needs you · app illustrations #409 · "fact is never an admin" copy #473 · generated logos #72.
+Rewrites itself per minor release #422 · go live: Cloudflare Pages, Resend, Discord, privacy #423 · plan final copy #426 needs you · illustrations in Gemini #425 needs you · "fact is never an admin" copy #473 · generated logos #72.
 
 ---
 
