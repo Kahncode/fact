@@ -53,3 +53,11 @@ repos:
         entry: uv run python scripts/docs_inert.py
         language: system
         pass_filenames: false
+      # The pencil masks follow their sources (docs/spec/20-site.md, Illustrations): when a source under brand/pencil/
+      # or the script changes, it writes the masks that changed and fails, so the commit is made again with them.
+      - id: pencil-masks
+        name: pencil-masks
+        entry: uv run python scripts/pencil_masks.py --hook
+        language: system
+        files: ^(brand/pencil/|scripts/pencil_masks\.py$)
+        pass_filenames: false

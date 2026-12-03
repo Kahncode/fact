@@ -8,9 +8,8 @@
     "node": ">=22.23.4"
   },
   "scripts": {
-    "paper": "uv run ../scripts/site_paper.py",
-    "dev": "pnpm paper && astro dev",
-    "build": "pnpm paper && astro check && astro build",
+    "dev": "astro dev",
+    "build": "astro check && astro build",
     "preview": "astro preview",
     "preview:functions": "pnpm build && node dev/preview-functions.ts",
     "typecheck": "astro check",

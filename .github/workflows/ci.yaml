@@ -99,6 +99,8 @@ jobs:
       - run: uv run lint-imports
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
+      # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
+      - run: uv run python scripts/pencil_masks.py --check
       # fact's own workflows against this checkout's SDK; projects use .github/actions/check (fact `main` via uvx)
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
@@ -194,8 +196,8 @@ jobs:
           retention-days: 7
 
   site-changes:
-    # Whether the push or PR touches the site (docs/spec/20-site.md): its folder, the tokens it builds its CSS from,
-    # or the script that does. Run by hand, the site is always checked.
+    # Whether the push or PR touches the site (docs/spec/20-site.md): its folder (its images' masks included), the tokens
+    # it builds its CSS from, or the scripts that write its files. Run by hand, the site is always checked.
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -214,12 +216,10 @@ jobs:
               - "web/design/tokens.json"
               - "scripts/site_tokens.py"
               - "scripts/design_system.py"
-              - "scripts/site_paper.py"
               - "scripts/site_facts.py"
-              - "web/public/brand/logomark.png"
 
   site:
-    # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build (which runs scripts/site_paper.py). Deploying to Cloudflare Pages is
+    # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build. Deploying to Cloudflare Pages is
     # Pages' own, once a person connects the project.
     needs: site-changes
     if: needs.site-changes.outputs.site == 'true'
@@ -230,10 +230,8 @@ jobs:
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
     steps:
-      # with LFS: the build turns the logomark (web/public/brand/logomark.png) into the site's (scripts/site_paper.py)
+      # without LFS, as Cloudflare Pages builds: everything the site serves is a plain file under site/
       - uses: actions/checkout@v4
-        with:
-          lfs: true
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"

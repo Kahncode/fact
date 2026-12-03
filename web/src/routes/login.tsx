@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 
 import { GitHubMark, Icon } from "@/components/icons";
+import { PencilImage } from "@/components/pencil-image";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Heading } from "@/components/ui/heading";
@@ -70,7 +71,7 @@ export function LoginPage({
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center gap-6 px-4 py-8">
       <div className="flex items-center gap-3">
-        <img src="/brand/logomark.png" alt="" className="size-10 rounded-full" />
+        <PencilImage name="logomark" className="size-10" />
         <Heading level="page">Sign in</Heading>
       </div>
       {supabase ? (

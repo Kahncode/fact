@@ -1,9 +1,9 @@
 ---
-// A generated pencil illustration (site/DESIGN.md, Illustration): blended onto the paper with multiply, its cream
-// background made white by scripts/site_paper.py at build time. Until the file is committed
-// (src/assets/illustrations/<name>.png, turned into <name>.webp by the build) the slot is a dashed box naming it.
-import type { ImageMetadata } from "astro";
-import { Image } from "astro:assets";
+// A generated pencil illustration (site/DESIGN.md, Illustration): its two masks (src/assets/pencil/<name>-line.webp
+// and -accent.webp, from brand/pencil/illustrations/<name>.png by scripts/pencil_masks.py) filled with the site's ink
+// and sage, a square centred in its box. Until its masks are committed the slot is a dashed box naming it.
+import { pencilMasks } from "../lib/pencil";
+import PencilImage from "./PencilImage.astro";
 
 interface Props {
   name: string;
@@ -15,22 +15,19 @@ interface Props {
 }
 
 const { name, alt, description, width, height, class: className } = Astro.props;
-const files = import.meta.glob<ImageMetadata>("../assets/illustrations/*.webp", {
-  eager: true,
-  import: "default",
-});
-const file = files[`../assets/illustrations/${name}.webp`];
+const masks = pencilMasks(name);
 const box = `width:${String(width)}px;height:${String(height)}px`;
 ---
 
-{file ? (
-  <Image
-    src={file}
-    alt={alt}
-    width={width * 2}
-    class:list={["illustration max-w-full object-contain mix-blend-multiply", className]}
+{masks ? (
+  <div
+    role="img"
+    aria-label={alt}
+    class:list={["illustration flex max-w-full justify-center", className]}
     style={box}
-  />
+  >
+    <PencilImage masks={masks} class="h-full max-w-full" />
+  </div>
 ) : (
   <div
     role="img"
