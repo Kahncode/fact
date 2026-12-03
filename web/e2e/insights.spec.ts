@@ -56,6 +56,12 @@ test("a workflow's dashboard shows its numbers, run times, stages and versions, 
     "aria-pressed",
     "true",
   );
+  // under it, what a run costs: the version lines, and a ring on the day a run's cost is unknown
+  const cost = page.getByRole("region", { name: "What a run costs" });
+  await expect(cost.getByRole("button", { name: "Pick v2" })).toBeAttached();
+  await expect(cost.getByRole("list", { name: "What a run costs legend" })).toContainText(
+    "No cost reported",
+  );
 
   await expect(
     page.getByRole("button", { name: /^Implement, .* per run, .* attempts per run/ }),
@@ -73,6 +79,7 @@ test("a workflow's dashboard shows its numbers, run times, stages and versions, 
   await stages.getByRole("row", { name: /^Implement/ }).click();
   const panel = page.getByRole("complementary", { name: "Stage Implement" });
   await expect(panel.getByRole("heading", { name: "Time per run, day by day" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Cost per run, day by day" })).toBeVisible();
   await expect(panel).toContainText("ran it more than once");
   await expect(page.getByRole("separator", { name: "Resize the stage panel" })).toBeVisible();
   await page.keyboard.press("Escape");

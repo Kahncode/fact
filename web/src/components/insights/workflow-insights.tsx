@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import type { Schemas } from "@/api/client";
 import { DayCharts } from "@/components/insights/day-charts";
 import { HeadlineNumbers } from "@/components/insights/headline";
+import { RunCostChart } from "@/components/insights/run-cost-chart";
 import { RunTimeChart } from "@/components/insights/run-time-chart";
 import { WithSidebar } from "@/components/page";
 import { StagePanel } from "@/components/insights/stage-panel";
@@ -22,8 +23,8 @@ type Stage = Schemas["ManifestStage"];
 type StageInsight = Schemas["StageInsight"];
 
 // A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard), top to bottom: the version bar,
-// the headline numbers, how long a run takes, PRs merged and runs per day, the stage graph linked to its table, the
-// versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
+// the headline numbers, how long a run takes, what a run costs, PRs merged and runs per day, the stage graph linked to
+// its table, the versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
 // its close button or Escape closes it. Picking a version (the bar, a chart's version line, a Versions row) filters the
 // numbers, the graph, the table and the panel to it, while the charts keep the whole window with its days highlighted.
 
@@ -160,6 +161,14 @@ export function WorkflowInsightsView({
           />
           <HeadlineNumbers headline={insights.headline} against={against} scope={scope} />
           <RunTimeChart
+            days={insights.time_days}
+            versions={lines}
+            picked={version}
+            highlight={highlight}
+            onPickVersion={fromLine}
+            scope={scope}
+          />
+          <RunCostChart
             days={insights.time_days}
             versions={lines}
             picked={version}

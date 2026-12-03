@@ -5971,8 +5971,22 @@
         "type": "object"
       },
       "StageDay": {
-        "description": "A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.",
+        "description": "A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -5991,7 +6005,9 @@
         },
         "required": [
           "day",
-          "seconds"
+          "seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "StageDay",
         "type": "object"
@@ -6052,6 +6068,17 @@
           "machine_seconds_per_run": {
             "title": "Machine Seconds Per Run",
             "type": "number"
+          },
+          "previous_cost_per_run_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Cost Per Run Usd"
           },
           "previous_machine_seconds_per_run": {
             "anyOf": [
@@ -7623,8 +7650,22 @@
         "type": "object"
       },
       "TimeDay": {
-        "description": "The runs that ended on one UTC day: their total time, machine time and time waiting for a person.",
+        "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -7670,7 +7711,9 @@
           "runs",
           "total_seconds",
           "machine_seconds",
-          "waiting_seconds"
+          "waiting_seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "TimeDay",
         "type": "object"

@@ -53,6 +53,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
     screen.getByRole("region", { name: "Workflow version" }),
     runs,
     screen.getByRole("heading", { name: "How long a run takes" }),
+    screen.getByRole("heading", { name: "What a run costs" }),
     screen.getByRole("heading", { name: "PRs merged per day" }),
     screen.getByRole("heading", { name: "Runs per day" }),
     screen.getByRole("region", { name: "Workflow graph" }),
@@ -131,6 +132,19 @@ test("the run time chart switches between its three views and marks where v2 fir
   );
   expect(changes).toEqual([{ workflow: "standard", version: 2 }]);
   expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+
+  // What a run costs: drawn the same way, its version line picks too, and Nov 29's unknown cost is ringed
+  const cost = within(screen.getByRole("region", { name: "What a run costs" }));
+  fireEvent.click(cost.getByRole("button", { name: "Pick v2" }));
+  expect(changes).toEqual([
+    { workflow: "standard", version: 2 },
+    { workflow: "standard", version: 2 },
+  ]);
+  expect(
+    within(cost.getByRole("list", { name: "What a run costs legend" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Median", "Half of the runs (25th to 75th percentile)", "No cost reported"]);
   scroll.mockRestore();
 });
 
@@ -145,6 +159,9 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
   const panel = screen.getByRole("complementary", { name: "Stage Implement" });
   expect(
     within(panel).getByRole("heading", { name: "Time per run, day by day" }),
+  ).toBeInTheDocument();
+  expect(
+    within(panel).getByRole("img", { name: /^Cost per run, day by day:/ }),
   ).toBeInTheDocument();
   expect(within(panel).getByText("1 run ran it more than once")).toBeInTheDocument();
   const totals = within(within(panel).getByLabelText("Totals", { selector: "dl" }));

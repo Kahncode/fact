@@ -10,14 +10,15 @@ import {
   type TrendDrill,
 } from "@/components/insights/trend-frame";
 import { VersionMark } from "@/components/insights/version-mark";
-import { formatDuration } from "@/lib/format";
-import { niceScale } from "@/lib/trend-chart";
+import { DURATION, type SpreadFormat } from "@/components/insights/spread-format";
 import type { VersionLine } from "@/lib/workflow-versions";
 
 // A time per day (docs/spec/11-ui-and-notifications.md, Workflow dashboard): the daily median as the line to read, over
 // a soft band where half of the day's runs fall (25th to 75th percentile); a day without a run leaves a gap (a lone day
 // is a dot over a short band). A dashed line labeled `v<n>` marks the day each version first ran, a click on it picks
-// that version. With a version picked, its days keep full color and are marked under the axis, the others fade.
+// that version. With a version picked, its days keep full color and are marked under the axis, the others fade. What
+// it measures is its `format` (durations by default, dollars for a cost); a day with runs of unknown cost (`unknown`,
+// never counted as 0) gets a ring in a lane of its own under the axis, as on Cost per day.
 
 type Spread = Schemas["Spread"];
 
@@ -25,34 +26,18 @@ export interface SpreadDay {
   day: string;
   spread: Spread | null;
   runs?: number; // the runs the day counts, when known
+  unknown?: number; // the runs of unknown cost the spread leaves out
 }
 
 const TOP = 20; // room for the version labels
 const PLOT = 150;
 const BASE = TOP + PLOT;
 const LANE = BASE + 8; // the picked version's days
-const HEIGHT = LANE + 26;
+const RINGS = LANE + 14; // the unknown-cost rings, under the picked version's days
+const LABELS = 26; // the date labels
 
-const UNITS = [
-  { seconds: 86_400, suffix: "d" },
-  { seconds: 3600, suffix: "h" },
-  { seconds: 60, suffix: "m" },
-  { seconds: 1, suffix: "s" },
-];
-
-/** A y scale in the largest unit the top reaches, so its gridlines read "2h", "4h" rather than "7200s". */
-function durationScale(largest: number) {
-  const unit = UNITS.find((candidate) => largest >= candidate.seconds) ?? {
-    seconds: 60,
-    suffix: "m",
-  };
-  const { top, ticks } = niceScale(largest / unit.seconds);
-  return {
-    top: top * unit.seconds,
-    ticks: ticks.map((tick) => tick * unit.seconds),
-    format: (value: number) =>
-      `${String(Math.round((value / unit.seconds) * 10) / 10)}${unit.suffix}`,
-  };
+function runs(count: number): string {
+  return `${String(count)} ${count === 1 ? "run" : "runs"}`;
 }
 
 /** The runs of consecutive days with a spread, as their day indexes. */
@@ -151,6 +136,23 @@ function Highlighted({ highlight, ...props }: Scaled & { highlight: (day: string
   );
 }
 
+/** A ring in the lane under the axis on each day with runs of unknown cost. */
+function UnknownRings({ days, at }: Scaled) {
+  return days.map(
+    (day, index) =>
+      (day.unknown ?? 0) > 0 && (
+        <circle
+          key={day.day}
+          cx={at.cx(index)}
+          cy={RINGS}
+          r={3.5}
+          strokeWidth={2}
+          className="fill-card stroke-status-waiting"
+        />
+      ),
+  );
+}
+
 function Cursor({ days, hovered, at, y }: Scaled) {
   const spread = hovered === null ? null : days[hovered]?.spread;
   if (hovered === null || !spread) return null;
@@ -174,12 +176,28 @@ function Cursor({ days, hovered, at, y }: Scaled) {
   );
 }
 
-const LEGEND: LegendEntry[] = [
-  { label: "Median", mark: "line", color: "border-sage-ink", drill: true },
-  { label: "Half of the runs (25th to 75th percentile)", mark: "area", color: "bg-sage" },
-];
+function legend(unknown: boolean): LegendEntry[] {
+  return [
+    { label: "Median", mark: "line", color: "border-sage-ink", drill: true },
+    { label: "Half of the runs (25th to 75th percentile)", mark: "area", color: "bg-sage" },
+    ...(unknown
+      ? [{ label: "No cost reported", mark: "ring" as const, color: "border-status-waiting" }]
+      : []),
+  ];
+}
 
-function tip(day: SpreadDay): TipContent {
+function tip(day: SpreadDay, format: SpreadFormat): TipContent {
+  const unknown = day.unknown
+    ? [
+        {
+          key: "unknown",
+          swatch: "bg-status-waiting",
+          label: "No cost reported",
+          value: runs(day.unknown),
+        },
+      ]
+    : [];
+  if (!day.spread && unknown.length > 0) return { rows: unknown };
   if (!day.spread)
     return { rows: [], footer: <p className="text-muted-foreground">No run ended this day</p> };
   return {
@@ -188,15 +206,16 @@ function tip(day: SpreadDay): TipContent {
         key: "median",
         swatch: "bg-sage-ink",
         label: "Median",
-        value: formatDuration(day.spread.median),
+        value: format.value(day.spread.median),
       },
       {
         key: "half",
         swatch: "bg-sage/40",
         label: "Half of the runs",
-        value: `${formatDuration(day.spread.p25)} – ${formatDuration(day.spread.p75)}`,
+        value: `${format.value(day.spread.p25)} – ${format.value(day.spread.p75)}`,
       },
       ...(day.runs === undefined ? [] : [{ key: "runs", label: "Runs", value: day.runs }]),
+      ...unknown,
     ],
   };
 }
@@ -212,6 +231,7 @@ export function SpreadChart({
   controls,
   level,
   drill,
+  format = DURATION,
 }: {
   title: string;
   id: string;
@@ -225,10 +245,13 @@ export function SpreadChart({
   level?: 2 | 3;
   /** A day's column and the Median legend entry link to their runs; none: no links. */
   drill?: TrendDrill | undefined;
+  /** What it measures: its y scale and how a value reads; durations by default. */
+  format?: SpreadFormat;
 }) {
-  const scale = durationScale(Math.max(0, ...days.map((day) => day.spread?.p75 ?? 0)));
+  const scale = format.scale(Math.max(0, ...days.map((day) => day.spread?.p75 ?? 0)));
   const y = (value: number) => BASE - (value / scale.top) * PLOT;
   const empty = days.filter((day) => !day.spread).length;
+  const unknown = days.some((day) => (day.unknown ?? 0) > 0);
   return (
     <TrendChart
       title={title}
@@ -236,8 +259,8 @@ export function SpreadChart({
       summary={`${title}: the median per day over ${String(days.length)} days, ${String(empty)} without a run`}
       days={days}
       figures={[]}
-      legend={LEGEND}
-      height={HEIGHT}
+      legend={legend(unknown)}
+      height={(unknown ? RINGS + 4 : LANE) + LABELS}
       gutters={{ left: 44, right: 16 }}
       controls={controls}
       level={level ?? 2}
@@ -249,6 +272,7 @@ export function SpreadChart({
           ) : (
             <Marks {...props} y={y} />
           )}
+          <UnknownRings {...props} y={y} />
           <Cursor {...props} y={y} />
         </>
       )}
@@ -265,7 +289,7 @@ export function SpreadChart({
           />
         ))
       }
-      tooltip={tip}
+      tooltip={(day) => tip(day, format)}
       drill={drill}
     />
   );
