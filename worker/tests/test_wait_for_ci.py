@@ -69,6 +69,8 @@ class FakeGitHub:
     transient: int = 0  # first check-run polls that answer 502
     mergeable_state: str = "clean"  # what the PR says once no check ran: `dirty` when it conflicts with its base
     pull_failures: int = 0  # first PR reads that answer 502
+    rules_failures: int = 0  # first reads of the default branch's rules that answer 502
+    rules_status: int = 200  # what reading the rules answers after those: 403 when the App may not read them
     pull_head: str = SHA  # the head the PR answers about: another SHA is a stale answer from before the push
     pull_reads: int = 0
     seen: list[str] = field(default_factory=list)
@@ -93,7 +95,7 @@ class FakeGitHub:
         if path == REPOSITORY:
             return httpx.Response(200, json={"full_name": REPO, "default_branch": "trunk"})
         if path == RULES:
-            return httpx.Response(200, json=self.rules)
+            return self._rules()
         if path == BRANCH:
             return httpx.Response(200, json={"name": "trunk", "protection": self.protection})
         for job_id, text in self.logs.items():
@@ -103,6 +105,15 @@ class FakeGitHub:
                 assert "authorization" not in request.headers  # the signed URL needs no token, and must not get it
                 return httpx.Response(200, text=text)
         return httpx.Response(410, json={"message": "Gone"})
+
+    def _rules(self) -> httpx.Response:
+        """Answer the default branch's rules: 502 for the first `rules_failures` reads, then `rules_status`."""
+        if self.rules_failures > 0:
+            self.rules_failures -= 1
+            return httpx.Response(502, json={"message": "Bad Gateway"})
+        if self.rules_status != httpx.codes.OK:
+            return httpx.Response(self.rules_status, json={"message": "Resource not accessible by integration"})
+        return httpx.Response(200, json=self.rules)
 
     def _fixed(self, path: str) -> httpx.Response:
         """Answer the PR (read when no check ran) or the commit statuses, which never change during a test."""
@@ -220,6 +231,31 @@ async def test_a_required_status_from_another_app_counts(private_key: str, repor
     assert result.outcome == StepOutcome.FAILED_CHECKS
     assert result.outputs["checks"] == 2  # noqa: PLR2004 - Actions' test and the required status
     assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
+
+
+async def test_a_transient_error_reading_the_rules_only_skips_a_poll(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    statuses = [{"context": "ci/deploy", "state": "failure", "description": "deploy broke", "target_url": None}]
+    rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "ci/deploy"}]}}]
+    fake = FakeGitHub(
+        polls=[[_run("test", "completed", "success")]], statuses=statuses, rules=rules, rules_failures=TRANSIENT
+    )
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS  # not green from Actions alone while the rules were unreadable
+    assert [f["name"] for f in result.outputs["failures"]] == ["ci/deploy"]
+    assert fake.seen.count(f"gh.test{CHECK_RUNS}") == TRANSIENT + 2  # the skipped polls, then complete twice
+
+
+async def test_rules_the_app_may_not_read_leave_github_actions_to_decide(
+    private_key: str, reporter: StepReporter, run_id: str
+) -> None:
+    statuses = [{"context": "ci/deploy", "state": "failure", "description": "deploy broke", "target_url": None}]
+    fake = FakeGitHub(polls=[[_run("test", "completed", "success")]], statuses=statuses, rules_status=403)
+    result = await _wait(_activities(fake, private_key, reporter), run_id)
+
+    assert result.outcome == StepOutcome.PASSED
 
 
 async def test_another_apps_passing_check_does_not_make_ci_green(
