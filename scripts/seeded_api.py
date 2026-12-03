@@ -1,10 +1,13 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The one project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
+The main project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
 local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
 The private project `vault` has a viewer, a member and an admin, whose session cookies `--roles-file` writes out
-(`seeded_roles.py`, `web/e2e/roles.spec.ts`).
+(`seeded_roles.py`, `web/e2e/roles.spec.ts`). The project `empty` is active, of organization `default`, its home
+`example/empty` on the fake GitHub, with no task, run or notification, so each of its tabs shows its empty state; the
+local sign-in's user is its `admin` (`seeded_empty.py`). `--bare` seeds no project at all: only the factory project `_factory`, which the
+API registers itself, for the factory with no projects (`scripts/seeded_factory.py` passes it through; Playwright never does).
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
@@ -34,15 +37,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_empty
 import seeded_github
 import seeded_planning
 import seeded_roles
 import uvicorn
 from fact.api import organizations
 from fact.api.app import create_app
-from fact.api.project_access.rows import record
-from fact.api.project_access.users import local_user
-from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
@@ -134,16 +135,15 @@ def write_home(home: Path) -> None:
     (home / ".fact" / "workflows" / "standard.py").write_text(WORKFLOW_PY, encoding="utf-8")
 
 
-def write_config(data_dir: Path, port: int) -> Path:
-    home = data_dir / "home"
-    write_home(home)
+def write_config(data_dir: Path, port: int, *, bare: bool = False) -> Path:
+    """Write the factory's settings: `demo` its one configured project, none when `bare`."""
     config = data_dir / "fact.yaml"
-    config.write_text(
-        f"data_dir: {(data_dir / 'data').as_posix()}\n"
-        f"api:\n  host: 127.0.0.1\n  port: {port}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n",
-        encoding="utf-8",
-    )
+    text = f"data_dir: {(data_dir / 'data').as_posix()}\napi:\n  host: 127.0.0.1\n  port: {port}\n"
+    if not bare:
+        home = data_dir / "home"
+        write_home(home)
+        text += f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n"
+    config.write_text(text, encoding="utf-8")
     return config
 
 
@@ -234,7 +234,8 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
         await _move_to_default(app.state.sessions)
-        await _grant_local_user(app.state.sessions)
+        await seeded_empty.grant_local_user(app.state.sessions, PROJECT)
+        await seeded_empty.seed_empty(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
         return await seeded_roles.seed_roles(app)
 
@@ -252,25 +253,6 @@ async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
             msg = f"project {PROJECT} is not registered"
             raise RuntimeError(msg)
         project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
-        await session.commit()
-
-
-async def _grant_local_user(sessions: async_sessionmaker[AsyncSession]) -> None:
-    """
-    Make the local sign-in's user `admin` of `demo`, as its GitHub role would.
-
-    The local user is a factory admin, which lists only the projects it has a role on and the internal ones
-    (`listed`): without a role, Home, the Inbox, the projects list and search would not show `demo`, now of `default`.
-    """
-    async with sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        if project is None:
-            msg = f"project {PROJECT} is not registered"
-            raise RuntimeError(msg)
-        now = datetime.now(UTC)
-        user = await local_user(session, now)
-        await session.flush()
-        await record(session, user.id, project.id, AccessRole.ADMIN, now)
         await session.commit()
 
 
@@ -389,10 +371,13 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--token-file", type=Path, help="write the local provider's token here, to sign in with")
     parser.add_argument("--roles-file", type=Path, help="write the session cookies of `vault`'s viewer, member, admin")
+    parser.add_argument("--bare", action="store_true", help="seed no project: only `_factory`, which the API registers")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
+    if hasattr(signal, "SIGBREAK"):  # Windows: CTRL_BREAK, how `seeded_factory.py` stops it
+        signal.signal(signal.SIGBREAK, _exit_on_sigterm)
     with tempfile.TemporaryDirectory(prefix="fact-seeded-api-", ignore_cleanup_errors=True) as tmp:
-        os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port))
+        os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port, bare=args.bare))
         reset_settings()
         settings = Settings()
         token = ensure_local_token(settings)
@@ -400,7 +385,7 @@ def main() -> None:
             args.token_file.parent.mkdir(parents=True, exist_ok=True)
             args.token_file.write_text(token, encoding="utf-8")
         seeded_github.install(PROJECT_YAML)
-        cookies = asyncio.run(seed(settings))
+        cookies = {} if args.bare else asyncio.run(seed(settings))
         if args.roles_file is not None:
             seeded_roles.write_roles(args.roles_file, cookies)
         # The server answers /health only once seeding is done, which is what Playwright waits for.

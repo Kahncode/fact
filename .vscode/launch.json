@@ -56,6 +56,13 @@
       "env": { "PYTHONUNBUFFERED": "1" }
     },
     {
+      "name": "seeded factory (UI review)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "uv run python scripts/seeded_factory.py",
+      "cwd": "${workspaceFolder}"
+    },
+    {
       "name": "site (landing page dev server)",
       "type": "node-terminal",
       "request": "launch",

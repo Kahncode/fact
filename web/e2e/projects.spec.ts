@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed; its
-// fake GitHub App also reaches `example/shop` and `example/no-config`. The API registers the factory project,
-// `_factory`, itself. Creating a project is in `new-project.spec.ts`, as it starts a run.
+// Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
+// is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.
+// The API registers the factory project, `_factory`, itself; `vault` is listed only to its own people (`roles.spec.ts`).
+// Creating a project is in `new-project.spec.ts`, as it starts a run.
 
 test("the projects list shows each project's state and numbers of the last 7 days", async ({
   page,
@@ -15,4 +16,27 @@ test("the projects list shows each project's state and numbers of the last 7 day
   await expect(demo.getByRole("cell").nth(5)).toHaveText("2");
   await expect(page.getByRole("button", { name: /^Paused/ })).toContainText("1");
   await expect(page.getByRole("row", { name: /_factory/ })).toContainText("Active");
+  await expect(page.getByRole("row", { name: /widgets/ })).toContainText("Onboarding");
+  await expect(page.getByRole("row", { name: /empty/ })).toContainText("Active");
+  await expect(page.getByRole("row", { name: /vault/ })).toHaveCount(0);
+});
+
+test("a project with nothing in it shows each tab's empty state", async ({ page }) => {
+  await page.goto("/projects/empty/tasks");
+  await expect(page.getByText("No open tasks")).toBeVisible();
+
+  await page.goto("/projects/empty/runs");
+  await expect(page.getByText("No runs yet")).toBeVisible();
+
+  // active and running nothing, it is idle: its Inbox has only the row that opens its queue
+  await page.goto("/projects/empty/inbox");
+  const idle = page.getByRole("list", { name: "Idle projects" });
+  await expect(idle.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Items" })).toHaveCount(0);
+
+  // Insights has no empty state of its own: its overview loads, every figure at nothing
+  await page.goto("/projects/empty/insights");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Insights/);
+  await expect(page.getByText("Loading the insights…")).toHaveCount(0);
+  await expect(page.getByText("Could not load the insights.")).toHaveCount(0);
 });
