@@ -3,7 +3,8 @@
 
 The workflow polls every `CI_POLL` (30 s) until a poll ends the wait, passing each poll the wait's start, how long it
 has waited and whether every check was complete at the previous poll; no activity is held for the wait. A poll reads the
-commit's check runs and commit statuses and ends the wait once all are complete on two polls in a row, or once
+commit's check runs and commit statuses, keeps only those fact trusts (GitHub Actions' and those the default branch's
+rules require, `fact.worker.ci_checks`), and ends the wait once all are complete on two polls in a row, or once
 `timeout_s` passed; a transient GitHub error only skips a poll. The first poll shows the wait as a running `github`
 step; the poll that ends it reports the step, from the wait's start. On a timeout, checks that already failed are
 reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; its
@@ -22,7 +23,7 @@ from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubApp, GitHubError
 from fact.core.types import SUMMARY_MAX_BYTES, PRRef, cut_text, limit_text
-from fact.worker.ci_checks import CICheck, job_log, list_checks
+from fact.worker.ci_checks import CICheck, job_log, list_checks, required_checks, trusted
 from fact.worker.poll_cache import PollCache
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext, StepReporter
@@ -51,6 +52,23 @@ def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
     for f in failures:
         text += f"\n\n{f['name']}:\n{f['log_tail']}"
     return limit_text(text, SUMMARY_MAX_BYTES)
+
+
+async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], notes: list[str]) -> list[CICheck]:
+    """
+    Keep the checks fact trusts: GitHub Actions' and those the default branch's rules require (`ci_checks.trusted`).
+
+    Rules that cannot be read leave GitHub Actions alone to decide, saying so in the step's log.
+    """
+    try:
+        required = await required_checks(client, repo)
+    except (GitHubError, httpx.HTTPError) as exc:
+        notes.append(f"reading the default branch's rules failed, counting only GitHub Actions: {exc}")
+        required = []
+    kept = [c for c in checks if trusted(c, required)]
+    if ignored := sorted({c.name for c in checks} - {c.name for c in kept}):
+        notes.append(f"ignored, neither from GitHub Actions nor required by the rules: {', '.join(ignored)}")
+    return kept
 
 
 class CIActivities:
@@ -153,7 +171,8 @@ class CIActivities:
         try:
             token = await github.installation_token(pr.repo)  # cached until near expiry
             async with github.api_client(token.token, etags) as client:
-                return await list_checks(client, pr.repo, pr.head_sha)
+                checks = await list_checks(client, pr.repo, pr.head_sha)
+                return await _trusted(client, pr.repo, checks, notes) if checks else checks
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise

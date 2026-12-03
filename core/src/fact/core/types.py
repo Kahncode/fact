@@ -5,6 +5,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
+import re
 from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
@@ -64,6 +65,36 @@ def cut_text(s: str, max_bytes: int, *, tail: bool = False, whole: str = "", tot
     kept = (encoded[len(encoded) - budget :] if tail else encoded[:budget]).decode("utf-8", errors="ignore")
     note = notice(len(kept.encode("utf-8")))
     return f"{note}\n\n{kept}" if tail else f"{kept}\n\n{note}"
+
+
+# Untrusted text fact puts in a prompt (CI logs, check output) goes in one block, which the prompt calls data, never
+# instructions (`docs/spec/14-dogfooding-and-safety.md`, Security strategy, layer 4).
+UNTRUSTED_TAG = "untrusted-data"
+UNTRUSTED_OPEN = f"<{UNTRUSTED_TAG}>"
+UNTRUSTED_CLOSE = f"</{UNTRUSTED_TAG}>"
+_DELIMITER = re.compile(rf"<(?=\s*/?\s*{UNTRUSTED_TAG})", re.IGNORECASE)  # anything that could open or close a block
+_SOURCE_MAX_BYTES = 512
+
+
+def _inert(text: str) -> str:
+    """Escape every `<` that starts a block delimiter, in any case or spacing, so the text cannot end its block."""
+    return _DELIMITER.sub("&lt;", text)
+
+
+def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str:
+    """
+    Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
+
+    The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
+    escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
+    the block itself afterwards, which would drop its closing delimiter.
+    """
+    origin = limit_text(" ".join(source.split()), _SOURCE_MAX_BYTES)
+    head, foot = f"{UNTRUSTED_OPEN}\nsource: {_inert(origin)}\n\n", f"\n{UNTRUSTED_CLOSE}"
+    body = _inert(text)
+    if max_bytes is not None:
+        body = cut_text(body, max(0, max_bytes - len(f"{head}{foot}".encode())), tail=tail)
+    return f"{head}{body}{foot}"
 
 
 class _Model(BaseModel):
