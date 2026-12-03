@@ -58,9 +58,9 @@ Check system context for available agents. Categories include:
 - **Orchestrators**: `tech-lead-orchestrator` for planning
 - **Core**: `code-archaeologist`, `performance-optimizer`, `documenter`
 - **Universal**: `api-dev`, `backend-dev`
+- **Data**: `supabase-dev`
 - **Python**: `fastapi-dev`, `python-dev`, `security-dev`, `devops-cicd-dev`
 - **Web**: `frontend-dev`, `tailwind-css-dev`, `react-component-dev`, `react-nextjs-dev`
-- **Mobile**: `react-native-expo-dev`
 - **Quality**: `test-writer`
 
 Selection rules:
@@ -83,12 +83,14 @@ Task 2: Design data models → AGENT: backend-dev
 Task 3: Implement FastAPI endpoints → AGENT: fastapi-dev
 Task 4: Design React components → AGENT: react-component-dev
 Task 5: Build UI components → AGENT: react-nextjs-dev
+Task 6: Write tests for the change → AGENT: test-writer
 
 ### Execution Order
 
 - **Parallel**: Task 1 starts immediately
 - **Sequential**: Task 1 → Task 2 → Task 3
 - **Parallel**: Tasks 4, 5 after Task 3 (max 2)
+- **Sequential**: Task 6 after Tasks 4, 5
 
 ### Available Agents for This Project
 
@@ -97,6 +99,7 @@ Task 5: Build UI components → AGENT: react-nextjs-dev
 - fastapi-dev: FastAPI endpoints
 - react-component-dev: React components
 - react-nextjs-dev: Next.js SSR/routing
+- test-writer: Tests by the project's testing rules
 
 ### Instructions to Main Agent
 
@@ -104,11 +107,11 @@ Task 5: Build UI components → AGENT: react-nextjs-dev
 - After task 1, delegate task 2 to backend-dev
 - Continue sequentially through backend tasks
 - Run tasks 4 and 5 in parallel (React work)
-- Complete with task 6 review
+- After tasks 4 and 5, delegate task 6 to test-writer
 
 ## Common Patterns
 
-**Full-Stack**: analyze → backend → API → frontend → integrate → review
+**Full-Stack**: analyze → backend → API → frontend → integrate → test
 **API-Only**: design → implement → authenticate → document
 **Performance**: analyze → optimize queries → add caching → measure
 **Legacy**: explore → document → plan → refactor
