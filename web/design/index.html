@@ -352,8 +352,11 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); background: var(--card); color: var(--status-failed); }
 .fx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; text-align: center; }
 .fx-empty .t { font: 400 18px/28px var(--font-heading); } .fx-empty .d { max-width: 52ch; color: var(--muted-foreground); }
-.fx-sketch { width: 120px; height: 80px; color: var(--ink-muted); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.fx-sketch .acc { color: var(--sage); stroke: var(--sage); }
+.fx-sketch { width: 120px; height: 80px; object-fit: contain; user-select: none; }
+.fx-sketch.lg { width: 240px; height: 160px; }
+.fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fx-sketches figcaption { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
 .fx-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
 .fx-nomatch button { border: 0; background: none; padding: 0; font: 500 14px var(--font-sans); color: var(--sage-ink); cursor: pointer; }
 .fx-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 128px; padding: 24px 0; font-size: 14px; color: var(--muted-foreground); }
@@ -728,7 +731,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style (<code>web/public/brand/sketches/</code>), transparent around the drawing so they sit on the paper with no square; on the dark paper they are not drawn for yet.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -742,8 +745,17 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-surface"><div class="fx-loading" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the tasks…</span></div></div>
       <div class="fx-surface"><div class="fx-loading page" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the run…</span></div></div>
       <div class="fx-surface"><div class="fx-empty">
-        <svg class="fx-sketch" viewBox="0 0 120 80" aria-hidden="true"><path d="M38 38 C 52 39, 68 39, 82 38 L 78 66 C 77 70, 74 72, 70 72 L 50 72 C 46 72, 43 70, 42 66 Z"/><path d="M81 44 C 93 42, 94 57, 79 58"/><path d="M26 74 C 42 78, 78 78, 94 74"/><path class="acc" d="M52 32 C 47 26, 57 22, 52 14"/><path class="acc" d="M60 30 C 55 24, 65 20, 60 8"/><path class="acc" d="M68 32 C 63 26, 73 22, 68 15"/></svg>
+        <img class="fx-sketch lg" src="../public/brand/sketches/coffee-480.webp" alt="" aria-hidden="true">
         <p class="t">Nothing needs you</p><p class="d">When a run asks a question or waits for a review, it lands here.</p>
+      </div></div>
+      <div class="fx-surface"><div class="fx-sketches">
+        <figure><img class="fx-sketch" src="../public/brand/sketches/coffee-240.webp" alt="" aria-hidden="true"><figcaption>coffee: nothing needs you</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/seedling-240.webp" alt="" aria-hidden="true"><figcaption>seedling: no project yet</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/ticked-240.webp" alt="" aria-hidden="true"><figcaption>ticked: no open task</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/clock-240.webp" alt="" aria-hidden="true"><figcaption>clock: no scheduled task</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/folder-240.webp" alt="" aria-hidden="true"><figcaption>folder: no file</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/signpost-240.webp" alt="" aria-hidden="true"><figcaption>signpost: nothing here</figcaption></figure>
+        <figure><img class="fx-sketch" src="../public/brand/sketches/boat-240.webp" alt="" aria-hidden="true"><figcaption>boat: no run yet</figcaption></figure>
       </div></div>
     </div>
   </div></div>
