@@ -16,7 +16,10 @@ untracked file in any clone; without one, the steps that check, review or ship a
 
 `checkpoint` with `allowed_paths` is the checkpoint of a step limited to those paths (`Agent(paths=...)`): before
 anything else, a path the step touched outside them restores every clone to its start and pushes nothing
-(`fact.worker.path_limit`); with every path allowed it goes on as above.
+(`fact.worker.path_limit`); with every path allowed it goes on as above. With `read_only` (a `converse` session) no
+path is allowed: any commit since the step's start or any uncommitted or untracked file is refused the same way.
+`worktree_states` reads where such a step starts beside `branch_heads`: the tree of each clone's files as they are, so
+its checkpoint counts and undoes only what it changed, never what another step left uncommitted before it.
 
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): it lands the
 clones' work on each repository's default branch instead of a task branch. With nothing uncommitted, no rebase stopped
@@ -40,6 +43,7 @@ from fact.core.activity_contract import (
     CHECKPOINT,
     PUSH_BRANCH,
     WORKSPACE_CHANGED,
+    WORKTREE_STATES,
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
@@ -61,7 +65,7 @@ from fact.worker.git_push import (
     rebase_conflict,
     touched_paths,
 )
-from fact.worker.path_limit import refuse_outside
+from fact.worker.path_limit import refuse_outside, worktree_states
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
@@ -111,7 +115,7 @@ class PushActivities:
         """Push every task branch with commits the run has not pushed (module docstring); record a step if any."""
         if spec.planning:
             return await self._planning(spec)
-        if spec.allowed_paths and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+        if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
@@ -128,6 +132,11 @@ class PushActivities:
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
         """Return the commit each clone has checked out (full name -> SHA): a step's start, for its checkpoint."""
         return await branch_heads(self._runner, spec.handle)
+
+    @activity.defn(name=WORKTREE_STATES)
+    async def worktree_states(self, spec: BranchHeadsInput) -> dict[str, str]:
+        """Return the tree of each clone's files, uncommitted and untracked included: a read-only step's start."""
+        return await worktree_states(self._runner, spec.handle)
 
     @activity.defn(name=WORKSPACE_CHANGED)
     async def workspace_changed(self, spec: WorkspaceChangedInput) -> bool:

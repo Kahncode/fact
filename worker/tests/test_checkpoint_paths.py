@@ -1,8 +1,9 @@
 """
-`checkpoint` with `allowed_paths` (`Agent(paths=...)`) on `LocalRunner` against local bare remotes.
+`checkpoint` with `allowed_paths` (`Agent(paths=...)`) or `read_only` (`converse`), on `LocalRunner` and bare remotes.
 
 A step that touched only allowed paths is pushed as usual; one that touched any other path, committed or not, is
-restored to its start and nothing is pushed.
+restored to its start and nothing is pushed. A read-only step may touch none, and gets back the files another step
+left uncommitted before it.
 """
 
 # ruff: noqa: F811 - the tests take the fixtures imported from test_checkpoint by name
@@ -43,6 +44,24 @@ async def _limited(
 
 async def _since(push: PushActivities, handle: WorkspaceHandle) -> dict[str, str]:
     return await ActivityEnvironment().run(push.branch_heads, BranchHeadsInput(handle=handle))
+
+
+type Start = tuple[dict[str, str], dict[str, str]]  # a read-only step's start: each clone's head, its files' tree
+
+
+async def _start(push: PushActivities, handle: WorkspaceHandle) -> Start:
+    trees = await ActivityEnvironment().run(push.worktree_states, BranchHeadsInput(handle=handle))
+    return await _since(push, handle), trees
+
+
+async def _read_only(
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], start: Start
+) -> CheckpointResult:
+    since, trees = start
+    spec = CheckpointInput(
+        run_id=handle.run_id, handle=handle, repos=repos, read_only=True, since=since, since_trees=trees
+    )
+    return await ActivityEnvironment().run(push.checkpoint, spec)
 
 
 async def test_a_step_touching_only_allowed_paths_is_pushed(
@@ -128,3 +147,84 @@ async def test_uncommitted_and_untracked_files_outside_are_refused_and_removed(
     assert result.dirty == []
     assert not (two / "src").exists()
     assert (one / "README.md").read_text(encoding="utf-8") == "README.md\n"
+
+
+async def test_a_read_only_step_that_committed_is_undone_and_nothing_pushed(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remotes: dict[str, Path],
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    start = await _start(push, handle)
+    one = Path(handle.repos[REPOS[0]])
+    _commit(one, "NOTES.md")  # any path, docs included
+
+    result = await _read_only(push, handle, repos, start)
+
+    assert (result.outside, result.pushed) == ({REPOS[0]: ["NOTES.md"]}, {})
+    assert {name: _git("rev-parse", "HEAD", cwd=Path(handle.repos[name])) for name in REPOS} == start[0]
+    assert _git("ls-remote", "--heads", str(remotes[REPOS[0]]), BRANCH, cwd=one) == ""
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outcome"] == "failed_error"
+
+
+async def test_a_read_only_step_s_uncommitted_and_untracked_files_are_removed(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout]
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    start = await _start(push, handle)
+    one, two = (Path(handle.repos[name]) for name in REPOS)
+    (one / "README.md").write_text("edited\n", encoding="utf-8")
+    (two / "scratch.txt").write_text("x\n", encoding="utf-8")
+
+    result = await _read_only(push, handle, repos, start)
+
+    assert result.outside == {REPOS[0]: ["README.md"], REPOS[1]: ["scratch.txt"]}
+    assert (one / "README.md").read_text(encoding="utf-8") == "README.md\n"
+    assert not (two / "scratch.txt").exists()
+    assert all(_git("status", "--porcelain", cwd=Path(handle.repos[name])) == "" for name in REPOS)
+
+
+async def test_a_read_only_step_that_changed_nothing_records_and_pushes_nothing(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remotes: dict[str, Path],
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    start = await _start(push, handle)
+
+    result = await _read_only(push, handle, repos, start)
+
+    assert (result.outside, result.pushed, result.recorded) == ({}, {}, False)
+    assert await _checkpoint_steps(client, handle.run_id) == []
+    one = Path(handle.repos[REPOS[0]])
+    assert _git("ls-remote", "--heads", str(remotes[REPOS[0]]), BRANCH, cwd=one) == ""
+
+
+async def test_a_read_only_step_keeps_what_another_step_left_uncommitted(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout]
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    one = Path(handle.repos[REPOS[0]])
+    (one / "README.md").write_text("implement's edit\n", encoding="utf-8")  # a session that asked before committing
+    (one / "draft.py").write_text("x = 1\n", encoding="utf-8")
+    start = await _start(push, handle)
+
+    untouched = await _read_only(push, handle, repos, start)  # the answer changed nothing: nothing counts
+    (one / "draft.py").write_text("x = 2\n", encoding="utf-8")  # the next one edits a file it found
+    (one / "answer.txt").write_text("mine\n", encoding="utf-8")
+    refused = await _read_only(push, handle, repos, start)
+
+    assert (untouched.outside, untouched.recorded) == ({}, False)
+    assert refused.outside == {REPOS[0]: ["answer.txt", "draft.py"]}
+    assert (one / "README.md").read_text(encoding="utf-8") == "implement's edit\n"
+    assert (one / "draft.py").read_text(encoding="utf-8") == "x = 1\n"
+    assert not (one / "answer.txt").exists()
+    assert _git("diff", "--name-only", cwd=one) == "README.md"  # as it was: unstaged
+    assert _git("ls-files", "--others", "--exclude-standard", cwd=one) == "draft.py"

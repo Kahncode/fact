@@ -20,6 +20,7 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    WORKTREE_STATES,
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
@@ -78,6 +79,8 @@ class FakePRSteps:
     merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
+    # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
+    changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
     calls: list[tuple[str, object]] = field(default_factory=list)
     merge_results: list[tuple[str, MergeResult]] = field(default_factory=list)
     queues: list[tuple[str, str]] = field(default_factory=list)  # (activity, the task queue it ran on)
@@ -197,9 +200,17 @@ class FakePRSteps:
         self._call(BRANCH_HEADS, spec)
         return dict.fromkeys(spec.handle.repos, "start")
 
+    @activity.defn(name=WORKTREE_STATES)
+    async def worktree_states(self, spec: BranchHeadsInput) -> dict[str, str]:
+        self._call(WORKTREE_STATES, spec)
+        return dict.fromkeys(spec.handle.repos, "tree")
+
     @activity.defn(name=CHECKPOINT)
     async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:
         self._call(CHECKPOINT, spec)
+        if spec.read_only and self.changed_read_only:
+            outside = self.changed_read_only.pop(0)
+            return CheckpointResult(recorded=True, refused="nothing was pushed", outside=outside)
         return self.checkpoints.pop(0) if self.checkpoints else CheckpointResult()
 
     @activity.defn(name=SYNC_BASE)

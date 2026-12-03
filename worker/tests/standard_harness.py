@@ -266,6 +266,7 @@ async def workers(
         fakes.push_branch,
         fakes.checkpoint,
         fakes.branch_heads,
+        fakes.worktree_states,
         fakes.describe_change_set,
         fakes.open_change_set,
         fakes.post_cost_comment,
