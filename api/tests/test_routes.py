@@ -141,14 +141,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_list.test_paging_walks_every_run_once_in_order",
         "test_run_list.test_a_row_shows_its_task_title_current_stage_and_labelled_prs",
     ],
-    ("/api/v1/runs/{run_id}/outputs/{name}", "PUT"): [
+    ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
         "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
     ],
     ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
         "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
     ],
-    ("/api/v1/runs/{run_id}/outputs/{name}", "GET"): [
+    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [

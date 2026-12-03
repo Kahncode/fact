@@ -90,7 +90,7 @@ async def seeded(app: FastAPI) -> FastAPI:
                     ended_at=now,
                 )
             )
-            session.add(RunOutputRow(run_id=run_id, key="log", output_type="proposal"))  # `_url` names an output `log`
+            session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
             for file in ["output.log", "transcript.jsonl"]:
                 app.state.artifacts.put_bytes(step_key(run_id, "implement", 1, file), LOG.encode())
