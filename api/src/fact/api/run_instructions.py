@@ -30,14 +30,29 @@ class Pending:
 
 
 async def add(session: AsyncSession, project: str, task_key: str, author: str, text: str) -> None:
-    """Add `text` pending for the task's next run, in the caller's transaction; blank text adds nothing."""
-    if not text.strip():
+    """
+    Add `text` pending for the task's next run, in the caller's transaction; blank text adds nothing.
+
+    Text the same author already has pending for the task adds nothing either: a Run now that failed keeps its text
+    pending and its form still holds it, so starting again must not give the run the text twice.
+    """
+    body = text.strip()
+    if not body:
         return
     project_id = await session.scalar(select(Project.id).where(Project.name == project))
     if project_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {project} is not in the database")
+    same = select(PendingInstruction.id).where(
+        PendingInstruction.project_id == project_id,
+        func.lower(PendingInstruction.task_key) == task_key.lower(),
+        PendingInstruction.run_id.is_(None),
+        PendingInstruction.author == author,
+        PendingInstruction.body == body,
+    )
+    if await session.scalar(same.limit(1)) is not None:
+        return
     at = datetime.now(UTC)
-    session.add(PendingInstruction(project_id=project_id, task_key=task_key, author=author, body=text.strip(), at=at))
+    session.add(PendingInstruction(project_id=project_id, task_key=task_key, author=author, body=body, at=at))
 
 
 async def pending(session: AsyncSession, project_id: int, task_key: str) -> list[Pending]:

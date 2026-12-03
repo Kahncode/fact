@@ -82,3 +82,16 @@ async def test_instructions_over_the_limit_are_refused_not_cut(app: FastAPI, cli
 
     assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     assert await _pending(app) == []
+
+
+async def test_starting_again_after_a_failed_start_gives_the_same_text_once(app: FastAPI, client: AsyncClient) -> None:
+    fake = FailingClient(RPCError("nope", RPCStatusCode.UNAVAILABLE, b""))
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+
+    failed = await start(client, task_key=TASK, instructions="Use the new key.")
+    assert failed.status_code == HTTPStatus.BAD_GATEWAY, failed.text
+    started = await start(client, task_key=TASK, instructions=" Use the new key. ")  # the form still holds it
+
+    assert started.status_code == HTTPStatus.CREATED, started.text
+    assert [[i.text for i in each.instructions] for each in fake.inputs] == [["Use the new key."]] * 2  # once each
+    assert await _pending(app) == [("Use the new key.", started.json()["run_id"])]
