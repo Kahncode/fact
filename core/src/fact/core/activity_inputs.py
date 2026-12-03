@@ -233,35 +233,82 @@ class CheckpointResult(_Input):
 
 class LandPlanInput(_Input):
     """
-    Land a planning session's work branches on their default branches: the first part of its commit (`land_plan`).
+    Push a planning session's work branches for its commit's PRs: the first part of its commit (`land_plan`).
 
-    Every clone of `repos` commits what it holds, fetches its default branch and merges it into the work branch; a path
-    the net change touches outside `planning_paths` (globs, `fact.core.project_config.planning_path_allowed`) refuses
-    the whole commit before any push. Then each repository whose work adds something lands it as one commit on top of
-    its default branch (`docs: plan <task_key>`), retried on rejection, never forced, and its work branch
-    (`handle.branches`) is deleted. `attempt` is the attempt of stage `land` it records.
+    Every clone of `repos` commits what it holds, fetches its default branch and merges it into the work branch
+    (`handle.branches`); a conflict pushes nothing of any repository. Then each work branch that adds something to its
+    default branch is pushed, fast-forward only, never forced; one that adds nothing is deleted on the remote. What
+    the work changes is checked later, from GitHub's list of its PR's files (`open_plan_pr`), never here.
+    `attempt` is the attempt of stage `land` it records.
     """
 
     run_id: str
     handle: WorkspaceHandle
     repos: list[RepoCheckout]
-    planning_paths: list[str] = Field(default_factory=list)
     attempt: int = 1
-    task_key: str = ""  # the session's task, named in the landing commit's message
 
 
 class LandPlanResult(_Input):
     """
-    What `land_plan` did: `landed` (full name -> the commit the default branch is at now), empty with nothing to land.
+    What `land_plan` did: `pushed` (full name -> the work branch's head fact pushed), the repositories to open PRs in.
 
-    `refused`: paths outside the planning paths, by repository, said in `problem`; nothing was pushed. `conflict`: a
-    merge stopped on a conflict, by repository and its files, left in progress for the agent; nothing was pushed.
+    `branches`: full name -> the work branch pushed. `conflict`: a merge stopped on a conflict, by repository and its
+    files, left in progress for the agent; nothing was pushed. `problem` says what stopped it, for the conversation;
+    None when the branches were pushed.
     """
 
-    landed: dict[str, str] = Field(default_factory=dict)
-    refused: dict[str, list[str]] = Field(default_factory=dict)
+    pushed: dict[str, str] = Field(default_factory=dict)
+    branches: dict[str, str] = Field(default_factory=dict)
     conflict: dict[str, list[str]] = Field(default_factory=dict)
-    problem: str | None = None  # what stopped the commit, for the conversation; None when it landed
+    problem: str | None = None
+
+
+class OpenPlanPRInput(_Input):
+    """
+    Open (or reuse) the PR of a planning session's work branch and check its files (`open_plan_pr`, control zone).
+
+    The PR's files are read from GitHub's list, never from the workspace: a path no glob of `planning_paths` matches
+    (`fact.core.project_config.planning_path_allowed`) refuses it. The PR's head on GitHub must be `head_sha`, the
+    commit `land_plan` pushed. `attempt` is the attempt of stage `plan_pr` it records.
+    """
+
+    run_id: str
+    repo: str  # full name
+    branch: str  # the work branch, the PR's head
+    head_sha: str  # what `land_plan` pushed
+    title: str
+    body: str
+    planning_paths: list[str] = Field(default_factory=list)
+    attempt: int = 1
+
+
+class OpenPlanPRResult(_Input):
+    """The PR, at the head its files were checked at (`pr.head_sha`); `outside`: the files refused; `problem`: why."""
+
+    pr: PRRef | None = None
+    outside: list[str] = Field(default_factory=list)
+    problem: str | None = None
+
+
+class MergePlanPRInput(_Input):
+    """
+    Squash-merge a planning PR as one commit `title`, only at `pr.head_sha`, then delete its branch (`merge_plan_pr`).
+
+    `attempt` is the attempt of stage `merge_plan` it records.
+    """
+
+    run_id: str
+    pr: PRRef
+    branch: str
+    title: str
+    attempt: int = 1
+
+
+class MergePlanPRResult(_Input):
+    """The commit the default branch got (`merged`), or why GitHub refused the merge (`problem`)."""
+
+    merged: str | None = None
+    problem: str | None = None
 
 
 class WorkspaceChangedInput(_Input):
@@ -435,12 +482,12 @@ class ReportStatusInput(_Input):
 
 
 class ClassifySignalsInput(_Input):
-    """The change set to classify: each repository's branch against the merge base with its default branch."""
+    """The change set to classify: the files of each of its PRs, as GitHub lists them."""
 
     run_id: str
     project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the task source
     task_key: str
-    handle: WorkspaceHandle
+    prs: list[PRRef]
     # the `ChangeSet` step's `classify` globs (`fact.core.classification.ClassifyRules`)
     schema_paths: list[str] = Field(default_factory=list)
     api_paths: list[str] = Field(default_factory=list)

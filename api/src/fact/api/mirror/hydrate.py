@@ -11,6 +11,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.graphql import read_one
 from fact.api.mirror.repos import SyncedRepos
 from fact.api.mirror.store import find, remove, upsert
+from fact.api.mirror.trust import judge
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
@@ -24,9 +25,9 @@ async def hydrate(
     session: AsyncSession, app: GitHubApp, synced: SyncedRepos, key: str, now: datetime | None = None
 ) -> MirroredTask | None:
     """
-    Re-read issue `key` (a `gh:` key) and upsert it; return its row, None when it is not in the mirror afterwards.
+    Re-read issue `key` (a `gh:` key) and upsert it, its trust judged; return its row, None when it is not kept.
 
-    The caller commits. A task gone from GitHub is removed (`store.remove`: kept, closed, when a run references it); an issue no full row needs (no `fact:*` label, not in a
+    Its trust is judged from the same read (`fact.api.mirror.trust`). The caller commits. A task gone from GitHub is removed (`store.remove`: kept, closed, when a run references it); an issue no full row needs (no `fact:*` label, not in a
     task repository, referenced by no task) is not kept.
     """
     repo = parse_key(key).repo
@@ -34,6 +35,8 @@ async def hydrate(
     token = await app.installation_token(repo)
     async with app.api_client(token.token) as client:
         issue = await read_one(client, key)
+        if issue is not None:
+            issue = await judge(client, app, issue)
     now = now or datetime.now(UTC)
     if issue is None:
         row = await find(session, key)

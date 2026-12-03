@@ -24,10 +24,6 @@ Goal: a public project can take issues and PRs from strangers, and the public si
 | Item | Issue | Priority |
 |---|---|---|
 | railway-plan runs PR-branch code with the production Railway token | #516 | urgent |
-| Confine step log and transcript refs to the step's own run | #520 | high |
-| Keep gates, instructions, session state, needs and the pool's hidden projects out of anonymous reads | #521 (with #456) | medium |
-| Stop exposing signed-in people's email to anonymous viewers | #524 | medium |
-| repository-setup admin only; cap anonymous reads that reach GitHub | #525 | medium |
 | Rendered markdown: no remote images, add a CSP | #527 | low |
 | Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
 | Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |

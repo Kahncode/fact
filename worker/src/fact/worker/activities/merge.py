@@ -30,7 +30,7 @@ REFUSED_STATUSES = frozenset({405, 409, 422})  # not mergeable or blocked, head 
 PERMANENT_STATUSES = frozenset({401, 404})  # bad credentials, PR or App not found
 
 
-async def _not_green(client: httpx.AsyncClient, pr: PRRef, current: dict[str, Any]) -> str | None:
+async def not_green(client: httpx.AsyncClient, pr: PRRef, current: dict[str, Any]) -> str | None:
     """Why the PR must not merge at `pr.head_sha`: its head moved on since CI, or CI there is not all green; else None."""
     head = (current.get("head") or {}).get("sha")
     if head != pr.head_sha:
@@ -71,7 +71,7 @@ class MergeActivities:
                 if current.get("merged"):
                     log.info("pr_already_merged", pr=pr.url)  # a retried attempt, or an earlier round of the run
                     return "merged"
-                if (unsafe := await _not_green(client, pr, current)) is not None:
+                if (unsafe := await not_green(client, pr, current)) is not None:
                     log.warning("merge_skipped", pr=pr.url, sha=pr.head_sha, reason=unsafe)
                     return "refused"
                 try:

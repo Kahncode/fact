@@ -1,7 +1,6 @@
 """Git fixtures of a planning run's workspace tests: a local bare remote, another session's clone, the run's clone."""
 
 import subprocess
-from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
 import httpx
@@ -11,11 +10,9 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
-from fact.worker.runners.base import ExecOutput
 from temporalio.testing import ActivityEnvironment
 
 REPO = "acme/one"
-PATHS = ["docs/**", "tasks/backlog.md", "*.md"]
 
 
 def git(*args: str, cwd: Path) -> str:
@@ -87,17 +84,3 @@ def head_of(remote: Path, branch: str) -> str | None:
         check=False,
     )
     return result.stdout.strip() or None
-
-
-def before_first_push(runner: LocalRunner, act: Callable[[], None]) -> None:
-    """Run `act` just before the clone's first push to `main`: a push made between the fetch and the push."""
-    exec_ = runner.exec
-    done: list[bool] = []
-
-    def exec_once(handle: WorkspaceHandle, argv: list[str], **kwargs: object) -> AsyncIterator[ExecOutput]:
-        if argv[:2] == ["git", "push"] and any(a.endswith(":refs/heads/main") for a in argv) and not done:
-            done.append(True)
-            act()
-        return exec_(handle, argv, **kwargs)  # type: ignore[arg-type]
-
-    runner.exec = exec_once  # type: ignore[method-assign]

@@ -112,3 +112,45 @@ async def merge_state(  # noqa: PLR0913 - the PR, the commit it must be about, a
         if i + 1 < tries:
             await asyncio.sleep(delay_s)
     return None
+
+
+FILES_PAGE_SIZE = 100
+FILES_MAX = 3000  # GitHub lists at most this many files of a PR
+
+
+@dataclass(frozen=True)
+class PRFile:
+    """One file of a PR as GitHub lists it: `status` `added`, `removed`, `modified`, `renamed`, ...; `previous`: a rename's old path."""
+
+    path: str
+    status: str
+    previous: str | None = None
+
+    @property
+    def paths(self) -> list[str]:
+        """The paths it touches: a rename's two."""
+        return [self.path] if self.previous is None else [self.previous, self.path]
+
+
+class PRFilesError(Exception):
+    """GitHub's list of a PR's files is not the whole change (over `FILES_MAX` files): nothing can be judged from it."""
+
+
+async def pr_files(client: httpx.AsyncClient, full_name: str, number: int) -> list[PRFile]:
+    """
+    Return every file the PR changes, as GitHub lists them (against the merge base with its base branch), every page.
+
+    A PR with more files than GitHub lists (`FILES_MAX`) raises `PRFilesError`: a check must never pass on part of it.
+    """
+    files: list[PRFile] = []
+    for page in range(1, FILES_MAX // FILES_PAGE_SIZE + 1):
+        params = {"per_page": str(FILES_PAGE_SIZE), "page": str(page)}
+        batch = (await client.get(f"/repos/{full_name}/pulls/{number}/files", params=params)).json()
+        files += [
+            PRFile(path=f["filename"], status=str(f.get("status", "")), previous=f.get("previous_filename"))
+            for f in batch
+        ]
+        if len(batch) < FILES_PAGE_SIZE:
+            return files
+    msg = f"PR #{number} of {full_name} changes more than the {FILES_MAX} files GitHub lists"
+    raise PRFilesError(msg)

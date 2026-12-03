@@ -1,7 +1,5 @@
 """
 `push_branch` through a real `LocalRunner` to a local bare remote: LFS first, no pre-push hook, the token in env only.
-
-And a planning commit's landing helpers (`fact.worker.plan_land`): merge the default branch, land one commit, no force.
 """
 
 import shutil
@@ -21,7 +19,6 @@ from fact.worker.git_push import (
     push_config,
     redactor,
 )
-from fact.worker.plan_land import Landed, fetch_default, land_on_default, merge_default, touched_paths
 from fact.worker.runners import ExecOutput, LocalRunner
 from fact.worker.workspace_git import WorkspaceGit
 
@@ -193,34 +190,6 @@ async def test_a_push_that_is_not_a_fast_forward_names_the_remote_head(
 
     assert rejected.value.remote_head == theirs
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == theirs
-
-
-async def test_the_landing_merges_main_in_and_lands_the_net_change_as_one_commit_once(
-    runner: RecordingRunner, worktree: Path, remote: Path, tmp_path: Path
-) -> None:
-    _git("push", "origin", "HEAD:main", cwd=worktree)
-    other = tmp_path / "other"
-    _git("clone", "-b", "main", remote.as_uri(), str(other), cwd=tmp_path)
-    (other / "b.txt").write_text("b\n", encoding="utf-8")
-    _git("add", ".", cwd=other)
-    _git("-c", "user.name=o", "-c", "user.email=o@example.com", "commit", "-m", "theirs", cwd=other)
-    _git("push", "origin", "main", cwd=other)
-    theirs = _git("rev-parse", "HEAD", cwd=other)
-    (worktree / "c.txt").write_text("c\n", encoding="utf-8")
-    _git("add", ".", cwd=worktree)
-    _git("commit", "-m", "ours", cwd=worktree)
-    git = _clone(runner, worktree)
-
-    await fetch_default(git, "main", None, print)
-    assert await merge_default(git, "main", print) is None
-    assert await touched_paths(git, "main") == ["c.txt"]
-    landed = await land_on_default(git, "main", message="docs: plan x", token=None, log=print)
-    again = await land_on_default(git, "main", message="docs: plan x", token=None, log=print)
-
-    assert landed.head == _git("rev-parse", "refs/heads/main", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
-    assert _git("log", "-1", "--format=%P %s", "main", cwd=remote) == f"{theirs} docs: plan x"
-    assert again == Landed()
-    assert not any("--force" in arg for argv, _ in runner.calls for arg in argv)
 
 
 def test_redactor_hides_token_and_header() -> None:

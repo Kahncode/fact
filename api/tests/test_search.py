@@ -23,6 +23,9 @@ async def _search(client: AsyncClient, q: str) -> dict[str, Any]:
 
 
 async def _mirror(app: FastAPI, *tasks: MirroredTask) -> None:
+    """Write the rows, each issue's text trusted (maintainers wrote it) unless the row says otherwise."""
+    for task in tasks:
+        task.trust = task.trust or "trusted"
     async with app.state.sessions() as session:
         session.add_all(tasks)
         await session.commit()

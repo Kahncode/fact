@@ -16,6 +16,7 @@ from fact.core.github import GitHubError
 from fact.core.project_config import ProjectConfig, for_project, load_project_config
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import TaskSource, dependency_key, source_for
+from fact.core.tasks.issue_trust import Distrust
 from fact.core.types import Task
 from fact.core.workflow_config import WorkflowConfig, load_workflow_configs
 
@@ -32,6 +33,7 @@ class TaskCheck:
     missing_deps: list[str]
     gated_by: str | None = None  # the nearest ancestor not marked ready
     closed: bool = False  # closed in its source (`TaskSource.is_closed`): no run starts
+    untrusted: Distrust | None = None  # why its text may not reach an agent (`TaskSource.untrusted`): no run starts
 
 
 @dataclass(frozen=True)
@@ -77,11 +79,13 @@ async def project_tasks(settings: Settings, ref: ProjectRef) -> AsyncIterator[Pr
         raise TaskReadError(msg) from exc
 
 
-async def check_task(source: TaskSource, key: str) -> TaskCheck | None:
+async def check_task(source: TaskSource, key: str, *, trust: bool = True) -> TaskCheck | None:
     """
-    Read task `key` with its unfinished dependencies, ancestor not ready and closed state; None for no such task.
+    Read task `key` with its unfinished dependencies, ancestor not ready, closed state and trust; None for no such task.
 
-    Read afresh on every start, never from the task mirror, which may be older than the issue's close.
+    Read afresh on every start, never from the task mirror, which may be older than the issue's close or last edit.
+    `trust=False` skips whether its text is trusted (a planning session's start, which a member reviews). A failed
+    permission lookup raises (`TaskReadError` through `project_tasks`): nothing is decided, nothing starts.
     """
     task = await source.get(key)
     if task is None:
@@ -92,4 +96,6 @@ async def check_task(source: TaskSource, key: str) -> TaskCheck | None:
         if not await source.deps_done(task.model_copy(update={"depends_on": [d]}))
     ]
     gated_by = await source.not_ready_ancestor(task.key)
-    return TaskCheck(task=task, missing_deps=missing, gated_by=gated_by, closed=await source.is_closed(task.key))
+    closed = await source.is_closed(task.key)
+    untrusted = await source.untrusted(task.key) if trust and not closed else None
+    return TaskCheck(task=task, missing_deps=missing, gated_by=gated_by, closed=closed, untrusted=untrusted)

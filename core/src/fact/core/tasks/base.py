@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from fact.core.github.app import GitHubApp
     from fact.core.project_config import ProjectConfig
     from fact.core.settings import Settings
+    from fact.core.tasks.issue_trust import Distrust
 
 GITHUB_PREFIX = "gh:"
 INTERNAL_PREFIX = "fact:"
@@ -165,6 +166,14 @@ class TaskSource(Protocol):
 
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """Return task `key` as `list_open` shows it, open or closed; None when the source has no such task."""
+        ...
+
+    async def untrusted(self, key: str) -> Distrust | None:
+        """
+        Why task `key`'s text may not reach an agent (`fact.core.tasks.issue_trust`); None when it may.
+
+        A source whose text comes from the repository or from fact (an internal task) always answers None.
+        """
         ...
 
     async def is_closed(self, key: str) -> bool:

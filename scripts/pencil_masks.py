@@ -36,8 +36,13 @@ from PIL import Image, ImageFilter
 BORDER = 8
 # Luminance below which chromaticity is not trusted (a near-black stroke has no measurable hue).
 DARK_FLOOR = 0.08
-# The accent is the most chromatic thing in the image: its chromaticity is this percentile.
-ACCENT_PERCENTILE = 99
+# The accent is the most chromatic thing in the image: the pixels this far above the background's chromaticity (paper
+# grain stays under 0.02, the accent's strokes are 0.08 and more above it), at least ACCENT_MIN_SHARE of the image, else
+# it has none; its chromaticity is their ACCENT_PERCENTILE. Measured among those pixels alone, so a small accent (a
+# coffee's steam, a few ticks) is found as surely as a large one.
+ACCENT_THRESHOLD = 0.05
+ACCENT_MIN_SHARE = 0.001
+ACCENT_PERCENTILE = 90
 # Pixels counted for the accent's luminance: at least this far from the background's chromaticity to the accent's.
 ACCENT_CORE = 0.8
 # The accent's coverage is smoothed over this window (odd, in pixels), so a dark stroke punches no hole in it,
@@ -51,10 +56,10 @@ LINE_CURVE = 0.85
 # The longest side written by default: twice the largest size a page shows an image at.
 DEFAULT_SIZE = 1200
 # Each source's longest side, at most twice the largest it is shown at: the logomark at 190 px in the site's hero (96 px
-# in the app's header), an illustration in a box at most 300 px wide, a sketch at most 160 px high (its 240 x 160 box).
+# in the app's header), an illustration in a box at most 300 px wide, a sketch at most 384 px high (its large 576 x 384 box).
 LOGOMARK_SIZE = 384
 ILLUSTRATION_SIZE = 600
-SKETCH_SIZE = 320
+SKETCH_SIZE = 768
 # A stored mask matches what its source gives when no alpha differs by more than this (of 255): another platform's
 # floating point or WebP decoder never moves it further, a changed source or script always does.
 MATCH_TOLERANCE = 2
@@ -99,11 +104,12 @@ def split(image: Image.Image) -> Masks:
 
     background_luminance = border_median(luminance)
     background_chroma = border_median(chroma)
-    accent_chroma = float(np.percentile(chroma, ACCENT_PERCENTILE))
-    if accent_chroma - background_chroma < DARK_FLOOR:
+    candidates = chroma[chroma > background_chroma + ACCENT_THRESHOLD]
+    if candidates.size < ACCENT_MIN_SHARE * chroma.size:
         accent = np.zeros_like(luminance)  # no accent in this image
         accent_luminance = background_luminance
     else:
+        accent_chroma = float(np.percentile(candidates, ACCENT_PERCENTILE))
         core = chroma > background_chroma + ACCENT_CORE * (accent_chroma - background_chroma)
         accent_luminance = float(np.median(luminance[core]))
         accent = accent_coverage(chroma, background_chroma, accent_chroma)

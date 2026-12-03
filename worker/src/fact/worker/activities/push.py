@@ -21,7 +21,7 @@ path is allowed: any commit since the step's start or any uncommitted or untrack
 `worktree_states` reads where such a step starts beside `branch_heads`: the tree of each clone's files as they are, so
 its checkpoint counts and undoes only what it changed, never what another step left uncommitted before it.
 
-`checkpoint` with `planning` and `land_plan`, a planning session's commit, are `PlanPushActivities`'
+`checkpoint` with `planning` and `land_plan`, the push of a planning session's commit, are `PlanPushActivities`'
 (`fact.worker.activities.plan_push`), which this class extends with the shared helpers.
 
 The commands run through `Runner.exec` (`git_push.push_branch`), so with the `docker` pool the push happens inside the

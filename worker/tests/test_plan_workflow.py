@@ -2,7 +2,8 @@
 fact's stock `plan` workflow (`.fact/workflows/plan.py`): a light workspace, work-branch checkpoints, one Commit plan.
 
 The proposal is stored after every turn and edit; nothing lands or reaches the tracker before the commit, which lands
-the spec first, then writes the tasks, and is retried by committing again after a failure.
+the spec first, through a PR from the work branch checked from GitHub's list of its files, waited on and squash-merged,
+then writes the tasks, and is retried by committing again after a failure.
 """
 
 import importlib
@@ -13,24 +14,34 @@ from fact.core.activity_contract import (
     APPLY_PROPOSAL,
     CHECKPOINT,
     LAND_PLAN,
+    MERGE_PLAN_PR,
+    OPEN_PLAN_PR,
     PREPARE_WORKSPACE,
+    PUSH_BRANCH,
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     SHELL_STEP,
+    WAIT_FOR_CI,
     AgentStepInput,
+    CIPoll,
     LandPlanInput,
     LandPlanResult,
+    MergePlanPRInput,
+    MergePlanPRResult,
+    OpenPlanPRInput,
+    OpenPlanPRResult,
     RecordMessageInput,
+    WaitForCIInput,
 )
 from fact.core.conversation import AuthorType
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult
-from fact.core.types import RunInput, RunResult, StepResult
+from fact.core.types import PRRef, RunInput, RunResult, StepResult
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE, load_standard
 from standard_harness import FakeActivities, workers
-from standard_inputs import issue_run_input, run_input
+from standard_inputs import BRANCH, REPO, issue_run_input, run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
@@ -41,18 +52,28 @@ Plan = importlib.import_module("plan").Plan
 
 PROPOSAL = {"create": [{"ref": "api", "title": "feat(api): the widget route", "ready": True}]}
 EDITED = {"create": [{"ref": "api", "title": "feat(api): the widget route, edited", "ready": True}]}
-OUTSIDE = "the plan changes files outside the planning paths (docs/**), nothing was pushed: acme/widget: core/app.py"
+OUTSIDE = "the plan changes files outside the planning paths (docs/**), nothing was merged: acme/widget: core/app.py"
+PUSHED = LandPlanResult(pushed={REPO: "work1"}, branches={REPO: BRANCH})
+PR = PRRef(repo=REPO, number=8, url=f"https://github.com/{REPO}/pull/8", head_sha="work1")
 
 
 class Planner:
-    """The fake harness's turns, the conversation, the landing and the task source, in the order they ran."""
+    """The fake harness's turns, the conversation, the landing, its PR and the task source, in the order they ran."""
 
-    def __init__(self, turns: list[dict], lands: list[LandPlanResult], apply_failures: int = 0) -> None:
-        self.answers, self.lands, self.apply_failures = turns, lands, apply_failures
+    def __init__(
+        self,
+        turns: list[dict],
+        lands: list[LandPlanResult],
+        apply_failures: int = 0,
+        opens: list[OpenPlanPRResult] | None = None,
+    ) -> None:
+        self.answers, self.lands, self.apply_failures, self.opens = turns, lands, apply_failures, opens or []
         self.turns: list[AgentStepInput] = []
         self.messages: list[RecordMessageInput] = []
         self.order: list[str] = []
         self.landed: list[LandPlanInput] = []
+        self.opened: list[OpenPlanPRInput] = []
+        self.merged: list[MergePlanPRInput] = []
         self.applied: list[ApplyProposalInput] = []
 
     @activity.defn(name=AGENT_STEP)
@@ -69,7 +90,35 @@ class Planner:
     async def land_plan(self, spec: LandPlanInput) -> LandPlanResult:
         self.order.append("land")
         self.landed.append(spec)
-        return self.lands.pop(0) if self.lands else LandPlanResult()
+        return self.lands.pop(0) if self.lands else PUSHED
+
+    @activity.defn(name=OPEN_PLAN_PR)
+    async def open_plan_pr(self, spec: OpenPlanPRInput) -> OpenPlanPRResult:
+        self.order.append("open_pr")
+        self.opened.append(spec)
+        return self.opens.pop(0) if self.opens else OpenPlanPRResult(pr=PR)
+
+    @activity.defn(name=WAIT_FOR_CI)
+    async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:
+        self.order.append(spec.stage_id)
+        return CIPoll(result=StepResult(outcome=StepOutcome.PASSED, summary="no CI checks"), done=True)
+
+    @activity.defn(name=MERGE_PLAN_PR)
+    async def merge_plan_pr(self, spec: MergePlanPRInput) -> MergePlanPRResult:
+        self.order.append("merge")
+        self.merged.append(spec)
+        return MergePlanPRResult(merged="squashed1")
+
+    def real(self) -> list:
+        return [
+            self.agent_step,
+            self.record_message,
+            self.land_plan,
+            self.open_plan_pr,
+            self.wait_for_ci,
+            self.merge_plan_pr,
+            self.apply_proposal,
+        ]
 
     @activity.defn(name=APPLY_PROPOSAL)
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
@@ -114,10 +163,15 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
         {"reply": "Complete.", "plan_complete": True},
     ]
     planner, fakes = (
-        Planner(turns, [LandPlanResult(refused={"acme/widget": ["core/app.py"]}, problem=OUTSIDE)], 1),
+        Planner(
+            turns,
+            [PUSHED, PUSHED, LandPlanResult()],  # the third commit: the spec merged already, nothing to push
+            1,
+            [OpenPlanPRResult(pr=PR, outside=["core/app.py"], problem=OUTSIDE)],
+        ),
         FakeActivities(),
     )
-    real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
+    real = planner.real()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=real):
         handle = await _start(env, run_input(), "run-plan")
@@ -155,7 +209,8 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
     assert result.outcome == RunOutcome.SUCCEEDED
     tasks = [o.data for o in result.outputs if o.output_type == OutputType.TASKS]
     assert tasks == [{"created": {"api": "gh:acme/widget#9"}, "edited": []}]
-    assert planner.order == ["land", "land", "apply", "land", "apply"]  # each commit lands before it writes
+    # outside the paths: nothing merged; then merged, the tracker fails; retried: nothing to land, writes the tasks
+    assert planner.order == ["land", "open_pr", "land", "open_pr", "plan_ci", "merge", "apply", "land", "apply"]
     assert [spec.attempt for spec in planner.landed] == [1, 2, 3]
     assert planner.applied[-1].proposal.create[0].title == EDITED["create"][0]["title"]  # the edit is what commits
     assert planner.applied[-1].task_key == run_input().task.key
@@ -171,6 +226,29 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
     assert all(c.planning for c in fakes.of(CHECKPOINT))  # one per turn, to the work branch
 
 
+async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the_default_branch() -> None:
+    turns = [{"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True}]
+    planner, fakes = Planner(turns, []), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-pr")
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.COMMIT)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply"]  # checked and merged before the tasks
+    (opened,) = planner.opened
+    assert (opened.repo, opened.branch, opened.head_sha) == (REPO, BRANCH, "work1")  # the work branch fact pushed
+    assert opened.planning_paths == run_input().planning_paths
+    (merged,) = planner.merged
+    assert (merged.pr, merged.branch, merged.title) == (PR, BRANCH, f"docs: plan {run_input().task.key}")
+    assert not fakes.of(PUSH_BRANCH)  # no push but the work branch's, by `land_plan`
+
+
 async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
     turns = [
         {"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True},
@@ -178,7 +256,7 @@ async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
     ]
     conflict = LandPlanResult(conflict={"acme/widget": ["docs/spec.md"]}, problem="the merge stopped: docs/spec.md")
     planner, fakes = Planner(turns, [conflict]), FakeActivities()
-    real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
+    real = planner.real()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=real):
         handle = await _start(env, run_input(), "run-plan-conflict")
@@ -193,13 +271,13 @@ async def test_a_commit_conflict_sends_the_agent_a_turn_to_resolve_it() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert "docs/spec.md" in planner.turns[1].context
-    assert planner.order == ["land", "land", "apply"]
+    assert planner.order == ["land", "land", "open_pr", "plan_ci", "merge", "apply"]
 
 
 async def test_a_commit_that_would_leave_its_tracker_task_an_idea_is_refused() -> None:
     turns = [{"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True}]
     planner, fakes = Planner(turns, []), FakeActivities()
-    real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
+    real = planner.real()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=real):
         handle = await _start(env, issue_run_input(), "run-plan-idea")
@@ -220,7 +298,7 @@ async def test_a_continued_session_starts_from_its_stored_proposal() -> None:
         Planner([{"reply": "Where were we? Your proposal stands.", "plan_complete": True}], []),
         FakeActivities(),
     )
-    real = [planner.agent_step, planner.record_message, planner.land_plan, planner.apply_proposal]
+    real = planner.real()
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=real):
         handle = await _start(env, run_input().model_copy(update={"proposal": PROPOSAL}), "run-plan-continued")
