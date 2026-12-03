@@ -19,7 +19,9 @@ jobs:
     # a fork's PR gets no secrets
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: production  # holds the RAILWAY_TOKEN secret
+    # Its own environment, never `production` (which only `main` may use): it runs this PR's .railway/railway.py with
+    # the token, so it waits for a required reviewer's approval, given once the PR's change was read.
+    environment: railway-plan  # holds its own copy of the RAILWAY_TOKEN secret
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

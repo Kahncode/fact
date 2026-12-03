@@ -192,10 +192,14 @@ deploy is never lost. A commit older than the one the API runs is skipped, so pu
 worker is not redeployed: it follows the API's version (M5.4).
 `temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
 hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` secret, a Railway
-project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it.
+project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it, and
+its deployment branch rule admits `main` only, so no PR's code ever runs with it. The `Railway plan` workflow runs a
+PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the
+owner as required reviewer: its job waits for **Review deployments > Approve** on the PR's checks once you have read
+the change (decided 3 Dec 2026, #516).
 
-**Changing the project**: edit `.railway/railway.py` in a PR. The `Railway plan` workflow comments the plan on the PR
-(`railwayapp/config`), and once the PR is merged and CI is green, CI's `railway-apply` job applies that plan as
+**Changing the project**: edit `.railway/railway.py` in a PR. The `Railway plan` workflow, once you approve its job,
+comments the plan on the PR (`railwayapp/config`), and once the PR is merged and CI is green, CI's `railway-apply` job applies that plan as
 reviewed; a push that also moves the version applies the file with its deploy instead, once. A plan pins the
 environment as it was: when a deploy or another apply lands first, the apply fails and the PR needs a fresh plan (push
 to it again). A change pushed to `main` without a PR has no plan and is not applied. Afterwards
