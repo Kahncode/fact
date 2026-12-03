@@ -3,7 +3,8 @@ The planning half of the GitHub Issues task source: creating issues, finding the
 
 `GitHubIssueCreates` is a mixin of `GitHubIssuesSource`, which provides `_client`, `_pages` and `_issue`; it implements
 `fact.core.tasks.proposals.TaskWriter`, through which `apply_proposal` writes a planning run's proposal. Each link is
-read before it is written, so writing one again changes nothing.
+read before it is written, so writing one again changes nothing. A marker (`fact:proposed`, `fact:superseded`) counts
+only in an issue or a comment the App's bot user wrote: anyone can type one into their own.
 """
 
 from collections.abc import Callable, Coroutine
@@ -12,7 +13,8 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from fact.core.github.app import split_full_name
+from fact.core.github.app import GitHubApp, split_full_name
+from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.tasks.base import parse_key
@@ -36,6 +38,7 @@ def _path(key: str) -> tuple[str, str]:
 
 class GitHubIssueCreates:
     repo: str
+    app: GitHubApp
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
     _pages: Callable[[httpx.AsyncClient, str], Coroutine[Any, Any, list[dict[str, Any]]]]
     _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]
@@ -44,15 +47,17 @@ class GitHubIssueCreates:
         """
         Key of the issue of this repository whose body holds each marker, open or closed; a marker none holds is left out.
 
-        Reads every issue labeled `fact:planned`, `fact:ready` or `fact:idea` once (the listing, never the search, which lags behind).
+        Only issues the App's bot user created count. Reads every issue labeled `fact:planned`, `fact:ready` or
+        `fact:idea` once (the listing, never the search, which lags behind).
         """
         owner, name = split_full_name(self.repo)
+        slug = (await self.app.app_info()).slug
         found: dict[str, str] = {}
         async with self._client(self.repo) as client:
             for label in FINDABLE_LABELS:
                 url = f"/repos/{owner}/{name}/issues?state=all&labels={quote(label, safe='')}&per_page={PER_PAGE}"
                 for issue in await self._pages(client, url):
-                    if "pull_request" in issue:
+                    if "pull_request" in issue or not by_app(issue, slug):
                         continue
                     body = str(issue.get("body") or "")
                     for marker in markers:
@@ -129,16 +134,18 @@ class GitHubIssueCreates:
         """
         Close issue `key` as not planned, after a comment (`comment`, holding `marker`) linking what replaces it.
 
-        Idempotent: a comment holding `marker` is not posted twice, and a closed issue is left as it is.
+        Idempotent: a comment of the App's bot user holding `marker` is not posted twice, and a closed issue is left as
+        it is.
         """
         repo, path = _path(key)
+        slug = (await self.app.app_info()).slug
         async with self._client(repo) as client:
             issue = (await client.get(path)).json()
             if issue.get("state") == "closed":
                 log.info("task_already_closed", task_key=key)
                 return
             comments = await self._pages(client, f"{path}/comments?per_page={PER_PAGE}")
-            if not any(marker in str(c.get("body") or "") for c in comments):
+            if marker not in app_bodies(comments, slug):
                 await client.post(f"{path}/comments", json={"body": comment})
             await client.patch(path, json={"state": "closed", "state_reason": "not_planned"})
         log.info("task_superseded", task_key=key)

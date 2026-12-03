@@ -14,6 +14,7 @@ from typing import Any
 
 import httpx
 import jwt
+from fact.core.github.authorship import bot_login
 from fact.core.github.client import GitHubError, github_client
 from fact.core.github.etags import ETagCache
 from fact.core.logging import get_logger
@@ -290,7 +291,7 @@ class GitHubApp:
         """
         if self._bot is None:
             info = await self.app_info()
-            name = f"{info.slug}[bot]"
+            name = bot_login(info.slug)
             async with self.api_client(None) as client:
                 user = (await client.get(f"/users/{name}")).json()
             self._bot = BotIdentity(slug=info.slug, name=name, email=f"{user['id']}+{name}@users.noreply.github.com")

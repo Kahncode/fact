@@ -10,6 +10,7 @@ from fact.core.github.app import (
     shared_app,
     split_full_name,
 )
+from fact.core.github.authorship import app_bodies, bot_login, by_app
 from fact.core.github.client import (
     GitHubAuthError,
     GitHubError,
@@ -46,6 +47,9 @@ __all__ = [
     "Label",
     "LabelAction",
     "LabelChange",
+    "app_bodies",
+    "bot_login",
+    "by_app",
     "github_client",
     "shared_app",
     "split_full_name",

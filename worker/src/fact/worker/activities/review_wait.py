@@ -92,7 +92,8 @@ class ReviewWaitActivities:
                 inline = await paged(client, f"/repos/{pr.repo}/pulls/{pr.number}/comments")
                 conversation = await paged(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")
                 read = (reviews, inline, conversation)
-                return await _decide(client, pr, body, read, lookup, handled=handled, since=since)
+                slug = (await github.app_info()).slug
+                return await _decide(client, pr, body, read, lookup, handled=handled, since=since, slug=slug)
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise ApplicationError(str(exc), non_retryable=True) from exc
@@ -115,6 +116,7 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
     *,
     handled: frozenset[int],
     since: datetime | None,
+    slug: str,
 ) -> ReviewEvent | None:
     """Reply once to each outsider's action on the open PR, then return its event from its maintainers' reviews."""
     reviews, inline, conversation = read
@@ -125,6 +127,6 @@ async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already h
         status = getattr(exc, "status_code", None)
         msg = f"permission lookup failed, no author counted: {type(exc).__name__}: {exc}"
         raise ApplicationError(msg, non_retryable=status == UNAUTHORIZED) from exc
-    posted = "\n".join(str(c.get("body") or "") for c in [*inline, *conversation])
-    await reply_once(client, pr.repo, pr.number, [a for a in actions if a.login not in maintainers], posted)
+    outsiders = [a for a in actions if a.login not in maintainers]
+    await reply_once(client, pr.repo, pr.number, outsiders, comments=[*inline, *conversation], slug=slug)
     return review_event(pr, body, reviews, handled, maintainers=maintainers, since=since, inline=inline)

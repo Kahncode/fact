@@ -4,10 +4,10 @@ Prompts for the pencil illustrations of fact: the app's empty states (issue #409
 
 ## How to use (Gemini app)
 
-1. Send the **meta prompt** and one `SUBJECT:` line from the lists below **together, in every message**: in a long chat Gemini drifts from the rules and copies the earlier images' composition.
-2. Attach a **reference image** with each message once you have one you like (the logomark, or the first illustration you kept): it holds the style better than any wording.
-3. Ask for four variants and pick one. Re-roll when text appears, the background is not flat, or the accent is not one clear green.
-4. Save the original, full size, as a PNG (a JPG works too) under `brand/pencil/`: `sketches/<name>.png` for the app, `illustrations/<name>.png` for the landing page, `logomark.png` for the logo. The source is never shipped: `scripts/pencil_masks.py` turns it into two masks the page colours with the design tokens (`docs/spec/20-site.md`, Illustrations), so exact colours do not matter, only three clean ones: a flat light background, graphite, one green accent. Commit the PNG with its masks (the pre-commit hook makes them).
+1. Open a new chat and paste the **meta prompt** once.
+2. For each image send only the subject line from the lists below. Ask for four variants and pick one.
+3. If the style drifts, if text appears in the picture, or if the background is not flat, paste the meta prompt again, then re-roll.
+4. Save the original, full size, as a PNG or a JPG (the Gemini app saves JPEG, which is fine): `web/public/brand/sketches/<name>.jpg` for the app, `site/src/assets/illustrations/<name>.jpg` for the landing page. The build measures each image's own background on its border (Gemini's cream varies a little from `#F0ECE1`) and turns it into transparent paper, so a flat background matters more than anything else.
 
 ## Meta prompt
 

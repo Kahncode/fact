@@ -5,7 +5,8 @@ Only maintainers steer fact (`fact.worker.reviews.Maintainers`). Each review or 
 left on a PR a run waits on, or each comment mentioning the App on an issue whose question a run waits on, gets one
 fixed reply from `fact[bot]`, written by no agent: a review or a conversation comment gets a PR or issue comment
 linking it, an inline review comment a reply in its thread. Each reply carries `<!-- fact:ignored <id> -->`, and one
-whose marker is already on the PR or issue is not posted again, so polls, retries and restarts post it once. A failed reply is logged and skipped: it never stops the wait.
+whose marker is already in a comment of the App's bot user on the PR or issue is not posted again (a marker in anyone
+else's comment does not count), so polls, retries and restarts post it once. A failed reply is logged and skipped: it never stops the wait.
 """
 
 from dataclasses import dataclass
@@ -13,7 +14,7 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.github import GitHubError
+from fact.core.github import GitHubError, app_bodies
 from fact.core.logging import get_logger
 from fact.core.review_inputs import CommentType
 from fact.worker.reviews import by_person, login_of
@@ -68,8 +69,21 @@ def candidates(
     return found
 
 
-async def reply_once(client: httpx.AsyncClient, repo: str, number: int, ignored: list[Action], posted: str) -> int:
-    """Reply to each of `ignored` whose marker is not in `posted` (the PR's or issue's comment bodies); return how many."""
+async def reply_once(  # noqa: PLR0913 - where, whom, and what is there already
+    client: httpx.AsyncClient,
+    repo: str,
+    number: int,
+    ignored: list[Action],
+    *,
+    comments: list[dict[str, Any]],
+    slug: str,
+) -> int:
+    """
+    Reply to each of `ignored` whose marker is in none of the App's own `comments` (the PR's or issue's); return how many.
+
+    `slug` is the App's: only its bot user's comments are searched for markers.
+    """
+    posted = app_bodies(comments, slug)
     where = f"{repo}#{number}"
     count = 0
     for item in ignored:
