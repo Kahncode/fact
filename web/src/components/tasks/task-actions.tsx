@@ -2,7 +2,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
-import { canMarkPlanned, canMarkReady, useMarkPlanned, useMarkReady } from "@/api/task-queries";
+import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
@@ -35,20 +35,16 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
 }
 
 /**
- * Run now, Mark ready and Mark planned (a scheduled task's switch: off, then on again with Mark ready). None (nor Plan)
- * is in the header's command box: it offers nothing that starts work (`page-actions.ts`).
+ * Run now and Mark ready (a scheduled task switched off too; Mark planned is the sidebar's Ready switch, as an issue's
+ * is). None (nor Plan) is in the header's command box: it offers nothing that starts work (`page-actions.ts`).
  */
 function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
   const ready = useMarkReady(project);
-  const planned = useMarkPlanned(project);
   const markReady = () => {
     ready.mutate(task.key);
   };
-  const markPlanned = () => {
-    planned.mutate(task.key);
-  };
-  const error = runNow.start.error ?? ready.error ?? planned.error;
-  return { runNow, ready, markReady, planned, markPlanned, error };
+  const error = runNow.start.error ?? ready.error;
+  return { runNow, ready, markReady, error };
 }
 
 /** Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. */
@@ -126,7 +122,7 @@ function GoingRun({
 
 /**
  * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
- * Mark planned (a scheduled task switched on), Open in task tracker. Run now stays on a scheduled task switched off.
+ * Open in task tracker. Run now stays on a scheduled task switched off.
  * `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself (`RunNowForm`).
  */
 export function TaskPageActions({
@@ -138,14 +134,7 @@ export function TaskPageActions({
   task: TaskDetail;
   runNow: RunNow;
 }) {
-  const {
-    runNow,
-    ready,
-    markReady,
-    planned: off,
-    markPlanned,
-    error,
-  } = useTaskPageActions(project, task, pageRunNow);
+  const { runNow, ready, markReady, error } = useTaskPageActions(project, task, pageRunNow);
   const { going } = runNow;
   // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action.
   const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
@@ -164,12 +153,6 @@ export function TaskPageActions({
           <Button writes variant="secondary" pending={ready.isPending} onClick={markReady}>
             <Icon name="ready" />
             Mark ready
-          </Button>
-        )}
-        {canMarkPlanned(task) && (
-          <Button writes variant="secondary" pending={off.isPending} onClick={markPlanned}>
-            <Icon name="planned" />
-            Mark planned
           </Button>
         )}
         {task.url && (

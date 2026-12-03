@@ -282,31 +282,36 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
 });
 
 test.each([
-  { on: true, action: "Mark planned", path: "planned" },
-  { on: false, action: "Mark ready", path: "ready" },
-])("a scheduled task switched on=$on offers $action, and Run now", async ({ on, action, path }) => {
-  const sent: string[] = [];
-  const task = { ...SCHEDULED, labels: on ? [] : ["fact:planned"] };
-  server.use(
-    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
-    http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
-      sent.push(`ready ${params.key}`);
-      return response(200).json(task);
-    }),
-    http.post("/api/v1/projects/{project}/tasks/{key}/planned", ({ params, response }) => {
-      sent.push(`planned ${params.key}`);
-      return response(200).json(task);
-    }),
-  );
-  renderWithRouter(<TaskDetail project="acme" task={task} />);
+  { on: true, path: "planned" },
+  { on: false, path: "ready" },
+])(
+  "a scheduled task switched on=$on is switched by its Ready switch, and Run now",
+  async ({ on, path }) => {
+    const sent: string[] = [];
+    const task = { ...SCHEDULED, labels: on ? [] : ["fact:planned"] };
+    server.use(
+      http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+      http.post("/api/v1/projects/{project}/tasks/{key}/ready", ({ params, response }) => {
+        sent.push(`ready ${params.key}`);
+        return response(200).json(task);
+      }),
+      http.post("/api/v1/projects/{project}/tasks/{key}/planned", ({ params, response }) => {
+        sent.push(`planned ${params.key}`);
+        return response(200).json(task);
+      }),
+    );
+    renderWithRouter(<TaskDetail project="acme" task={task} />);
 
-  const other = on ? "Mark ready" : "Mark planned";
-  expect(screen.queryByRole("button", { name: other })).toBeNull();
-  expect(await screen.findByRole("button", { name: "Run now" })).toBeEnabled();
-  fireEvent.click(screen.getByRole("button", { name: action }));
+    expect(screen.queryByRole("button", { name: "Mark planned" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Run now" })).toBeEnabled();
+    const ready = screen.getByRole("switch", { name: "Ready" });
+    if (on) expect(ready).toBeChecked();
+    else expect(ready).not.toBeChecked();
+    fireEvent.click(ready);
 
-  await expect.poll(() => sent).toEqual([`${path} fact:acme/nightly`]);
-});
+    await expect.poll(() => sent).toEqual([`${path} fact:acme/nightly`]);
+  },
+);
 
 test("a viewer sees a scheduled task's switch off with why", async () => {
   server.use(
@@ -314,7 +319,7 @@ test("a viewer sees a scheduled task's switch off with why", async () => {
   );
   renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={SCHEDULED} />));
 
-  await expectReadOnly(await screen.findByRole("button", { name: "Mark planned" }), VIEWER_HINT);
+  await expectReadOnly(await screen.findByRole("switch", { name: "Ready" }), VIEWER_HINT);
 });
 
 test("an open issue's fields are edited from its sidebar; the labels they show are not listed again", async () => {
