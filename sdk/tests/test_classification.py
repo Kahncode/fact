@@ -19,7 +19,9 @@ def test_all_clear_is_auto_merge() -> None:
     assert (result.risk, result.door) == ("low", "two_way")
 
 
-@pytest.mark.parametrize("name", ["schema_change", "api_change", "api_breaking", "always_review", "task_closed"])
+@pytest.mark.parametrize(
+    "name", ["schema_change", "api_change", "api_breaking", "always_review", "review_before_merge", "task_closed"]
+)
 def test_each_rule_signal_forces_review(name: str) -> None:
     result = decide([_signal(name)], CLEAR, spec_ambiguous=False)
     assert result.route == "human_review"

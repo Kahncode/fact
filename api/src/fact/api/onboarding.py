@@ -7,8 +7,9 @@ project's internal task `fact:_factory/onboard-<name>` (`open_task`: work type `
 and starts it as Run now does. A task left closed by an earlier onboarding of the same name (abandoned) is opened
 again, so the name can be onboarded again; its runs keep counting from the earlier ones.
 
-`activate` makes the project `active` with the repositories its home's `.fact/project.yaml` names; the `onboard`
-workflow calls it once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
+`activate` makes the project `active` with the repositories its home's `.fact/project.yaml` names, once one of the
+project's admins is `admin` on each of them on GitHub (`fact.api.repository_admins`); the `onboard` workflow calls it
+once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
 `close_prs`), closes the task as not planned and deletes the project.
 """
 
@@ -22,12 +23,14 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeAccessError, project_settings
 from fact.api.projects import ref_of, set_repositories
+from fact.api.repository_admins import check_listed
 from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Repository, Run, RunOutputRow
+from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import Settings
 from fact.core.tasks import internal_key
 from fact.core.types import CHANGE_SET_KEY
@@ -153,10 +156,12 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     """
     Make the project `active` with the repositories its home's `.fact/project.yaml` names, and commit.
 
-    `HomeError` when the file cannot be read or is invalid: the project stays as it is. Again on an active project, it
-    records its repositories again.
+    `HomeError` when the file cannot be read or is invalid, `UnadministeredError` when it lists a repository none of
+    the project's admins administers, `AccessUnresolvedError` or `GitHubAppConfigError` when GitHub cannot say: the
+    project stays as it is. Again on an active project, it records its repositories again.
     """
     config = await project_settings(settings, ref_of(project))
+    await check_listed(session, github_app.shared_app(settings), project, config.repositories)
     names = {r.full_name for r in config.repositories}
     await session.execute(
         delete(Repository).where(Repository.project_id == project.id, Repository.full_name.not_in(names))
@@ -165,3 +170,22 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     project.status = ProjectStatus.ACTIVE
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
+
+
+async def chosen_repositories(session: AsyncSession, run: Run, data: dict) -> list[str]:
+    """
+    Return the other repositories a gate answer of an onboarding run chooses (`OnboardingChoices.repositories`).
+
+    Empty for any other run, and for choices that do not parse, which the workflow refuses and asks again; the subject's
+    home is left out, its `admin` checked at registering.
+    """
+    task = await find(session, run.task_key)
+    if task is None or task.work_type != ONBOARD or task.subject is None or not data:
+        return []
+    try:
+        choices = OnboardingChoices.model_validate(data)
+    except ValueError:
+        return []
+    home = await session.scalar(select(Project.home_repo).where(func.lower(Project.name) == task.subject.lower()))
+    names = (r.full_name for r in choices.repositories)
+    return list(dict.fromkeys(n for n in names if home is None or n.lower() != home.lower()))

@@ -110,6 +110,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
+    ("/api/v1/projects/{project}/repositories", "PUT"): [
+        "test_repository_admins.test_a_version_is_recorded_only_once_an_admin_administers_what_it_adds",
+    ],
     ("/api/v1/projects/{project}/abandon", "POST"): [
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
     ],
@@ -318,6 +321,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/notifications/{notification_id}", "GET"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
+    ],
+    ("/api/v1/projects/{project}/notifications", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
+        "test_access_listing.test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing",
+    ],
+    ("/api/v1/projects/{project}/notifications/{notification_id}", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found"
     ],
     ("/api/v1/refusals/resolve", "POST"): [
         "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",

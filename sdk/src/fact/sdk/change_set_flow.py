@@ -13,7 +13,8 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   `needs_human` before fact acts on an approval or a review.
 - **Merge all, review after**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an
   auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
-  the reasons, so they review it after the fact.
+  the reasons, so they review it after the fact. A change set touching one of the rules' `review_before_merge_paths`
+  (its `review_before_merge` signal) is the exception: it waits for review as under `merge`.
 - **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` by a step whose `auto_merge` is on
   is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
@@ -60,6 +61,11 @@ MERGE_REFUSED = "GitHub refused the merge (such as branch protection requiring a
 
 def heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:
     return {(pr.repo, pr.number): pr.head_sha for pr in prs}
+
+
+def reviewed_before_merge(classification: Classification) -> bool:
+    """Whether the change set touches a `review_before_merge_paths` glob: it waits for a person even under `merge_all`."""
+    return any(signal.name == "review_before_merge" for signal in classification.signals)
 
 
 class ChangeSetFlow:
@@ -160,12 +166,15 @@ class ChangeSetFlow:
         """
         CI is green: merge a change set routed `auto_merge`, else relabel it, tell a person and wait for the PRs.
 
+        Under `merge_all` a change set routed `human_review` merges too, unless it touches a review-before-merge path.
+
         A merge GitHub refuses as out of date takes the base and CI again, at most `max_base_syncs` times, and
         classifies again if that moved a PR's head; any other refusal goes to a person.
         """
         run, syncs, prs = self.run, 0, list(self.run.prs)
         after: list[str] | None = None  # `merge_all`: why classify asked for a review, told once the PRs merged
-        if classification.route == "human_review" and self.step.on_green == "merge_all":
+        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification)
+        if classification.route == "human_review" and merge_all:
             after, classification = classification.reasons, classification.model_copy(update={"route": "auto_merge"})
         if classification.route == "auto_merge" and not self.step.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)

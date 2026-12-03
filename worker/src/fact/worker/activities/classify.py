@@ -1,8 +1,8 @@
 """
 `classify_signals`: the deterministic half of classify. Raises review signals from the change set, with no LLM.
 
-- `schema_change`, `api_change`, `always_review`: a changed path matches a glob of the input's, the `ChangeSet` step's
-  `classify` rules.
+- `schema_change`, `api_change`, `always_review`, `review_before_merge`: a changed path matches a glob of the input's,
+  the `ChangeSet` step's `classify` rules.
 - `api_breaking`: a JSON file under `api_paths` (such as the OpenAPI snapshot) lost or changed anything; additions alone
   are only `api_change`.
 - `task_closed`: the task's source says the task was closed while the run went on.
@@ -46,6 +46,7 @@ PATH_SIGNALS: tuple[tuple[SignalName, str], ...] = (
     ("schema_change", "schema_paths"),
     ("api_change", "api_paths"),
     ("always_review", "always_review_paths"),
+    ("review_before_merge", "review_before_merge_paths"),
 )
 
 

@@ -5,7 +5,8 @@ The sessions that implement, fix or rework answer `follow_ups` (their `.fact/pro
 `FollowUp`, `planned` (`fact:planned`, Backlog) or an `idea` (`fact:idea`), never ready, since only a person (or the
 planning workflow) approves a plan. The run keeps them (`fact.sdk.pull_requests.remember`) and the framework's
 `follow_ups` step (`fact.sdk.follow_ups`) writes them as one `Proposal` through the `file_follow_ups` control
-activity, idempotent by the proposal's marker, so a retry creates nothing twice. Nothing an agent files is started.
+activity, idempotent by the proposal's marker, so a retry creates nothing twice, and sends one `task_filed` notification
+per task created, for a person to triage in the Inbox. Nothing an agent files is started.
 """
 
 from typing import Annotated, Literal

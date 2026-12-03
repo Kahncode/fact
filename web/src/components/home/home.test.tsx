@@ -112,6 +112,8 @@ const RUNS = [
   runRow({ id: "q", task_key: "gh:acme/app#1", task_title: "Asks", status: "waiting" }),
 ];
 
+const ITEMS = [notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" })];
+
 /** Seed the API; return the query of every Finished request and the project of every inbox list, in order. */
 function seed(): { finished: string[]; inbox: (string | null)[] } {
   const finished: string[] = [];
@@ -130,12 +132,14 @@ function seed(): { finished: string[]; inbox: (string | null)[] } {
       ]),
     ),
     http.get("/api/v1/notifications", ({ query, response }) => {
-      if (query.get("resolved") === "false" && query.get("limit") === null)
-        inbox.push(query.get("project"));
-      const items = [
-        notification({ id: 4, task_key: "gh:acme/app#1", run_id: "q", title: "question" }),
-      ];
-      return response(200).json({ items, count: items.length });
+      if (query.get("resolved") === "false" && query.get("limit") === null) inbox.push(null);
+      return response(200).json({ items: ITEMS, count: ITEMS.length });
+    }),
+    // one project's Inbox, under the project: what its home reads, whoever reads the project
+    http.get("/api/v1/projects/{project}/notifications", ({ params, query, response }) => {
+      if (query.get("resolved") === "false" && query.get("limit") === "200")
+        inbox.push(params.project);
+      return response(200).json({ items: ITEMS, count: ITEMS.length });
     }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) =>
       response(200).json({ ...WEEK, project: "acme" }),
@@ -236,13 +240,13 @@ test("a project's Queue: what runs and what it does, what is up next in order, a
   );
 });
 
-test("a public view of a project's home has its Queue but no Inbox, and reads no notifications", async () => {
+test("a public view of a project's home has its Queue and its Inbox, read under the project", async () => {
   const { inbox } = seed();
 
   renderWithRouter(asReader(<ProjectHomeView project="acme" />));
 
   expect(await screen.findByRole("list", { name: "Next up" })).toBeInTheDocument();
   expect(await screen.findByRole("list", { name: "Running" })).toBeInTheDocument();
-  expect(screen.queryByRole("heading", { name: /^Inbox/ })).not.toBeInTheDocument();
-  expect(inbox).toEqual([]);
+  expect(await screen.findByRole("heading", { name: /^Inbox/ })).toBeInTheDocument();
+  expect(new Set(inbox)).toEqual(new Set(["acme"]));
 });

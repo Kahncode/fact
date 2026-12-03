@@ -3,11 +3,13 @@ What a person's pages list, and what each role may do, on the route matrix's wor
 
 A person lists only their own projects (`listed`): projects, search, the Inbox, Home and the stream show nothing of a
 project they have no role on, a factory admin's included (who lists the factory's own, internal, projects too), though
-a factory admin opens any project by link. Project outputs carry the viewer's `access` from `can`, per role.
+a factory admin opens any project by link. Project outputs carry the viewer's `access` from `can`, per role. A
+`viewer` reads a project's Inbox, but marks and answers nothing in it.
 """
 
 import json
 from collections.abc import AsyncIterator
+from http import HTTPStatus
 from pathlib import Path
 
 import pytest
@@ -15,7 +17,7 @@ from fact.api.events import ChangeEvent, ChangeType
 from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from route_matrix_client import HOST, Outcome, Who, headers_of, send
-from route_matrix_seed import INTERNAL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
+from route_matrix_seed import GATE, INTERNAL, PRIVATE, PROJECTS, PUBLIC, Seeded, UnreachableGitHub, seeded_app
 from sse_stream import open_stream
 
 LISTS = [
@@ -113,3 +115,15 @@ async def test_home_s_stream_carries_only_the_person_s_own_projects(
         while (hint := json.loads((await stream.next()).data))["id"] != "mark":
             heard.add(hint["project"])
     assert heard == hears
+
+
+async def test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing(seeded: Seeded) -> None:
+    inbox = await send(seeded, Who.VIEWER, "GET", f"/api/v1/projects/{PRIVATE}/notifications")
+    (item,) = json.loads(inbox.body)["items"]
+    read = f"/api/v1/notifications/{item['id']}/read"
+    assert (await send(seeded, Who.VIEWER, "POST", read)).status == HTTPStatus.FORBIDDEN
+    answer = json.dumps({"decision": "approve", "note": ""}).encode()
+    gate = await send(seeded, Who.VIEWER, "POST", f"/api/v1/runs/r-{PRIVATE}/gates/{GATE}", answer)
+    assert gate.status == HTTPStatus.FORBIDDEN
+    marked = await send(seeded, Who.MEMBER, "POST", read)
+    assert (marked.status, json.loads(marked.body)["read_at"] is not None) == (HTTPStatus.OK, True)

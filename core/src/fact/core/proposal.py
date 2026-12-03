@@ -170,7 +170,7 @@ class ApplyProposalInput(BaseModel):
     Apply `proposal` to the project's task source; `run_id` (the planning run) marks what it creates.
 
     `notify` sends a `task_filed` notification per task created, for a run nobody watches (`report`); a person's Apply
-    sends none. `task_key` is the planning session's own task: a proposal that supersedes it closes it as not planned,
+    (a planning Commit plan, an interactive Apply) sends none. The `follow_ups` step always sends them, on its own. `task_key` is the planning session's own task: a proposal that supersedes it closes it as not planned,
     with a comment linking the tasks created, once they are.
     """
 

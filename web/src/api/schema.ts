@@ -230,6 +230,8 @@ export interface paths {
         /**
          * Mark Read
          * @description Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.
+         *
+         *     Read is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.
          */
         post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
         delete?: never;
@@ -431,6 +433,9 @@ export interface paths {
         /**
          * Activate Project
          * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
+         *
+         *     409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
+         *     when GitHub cannot say now (asked again).
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
         delete?: never;
@@ -503,6 +508,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Notifications
+         * @description One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
+         *
+         *     A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
+         */
+        get: operations["list_project_notifications_api_v1_projects__project__notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Notification
+         * @description One item of the project's Inbox, whatever its filter; another project's is not found.
+         */
+        get: operations["get_project_notification_api_v1_projects__project__notifications__notification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/onboarding": {
         parameters: {
             query?: never;
@@ -557,6 +604,26 @@ export interface paths {
          * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
          */
         post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Version Repositories
+         * @description Record a version's repositories once the project's admins administer those it adds; 409 refuses it.
+         */
+        put: operations["record_version_repositories_api_v1_projects__project__repositories_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -677,8 +744,10 @@ export interface paths {
          *     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
          *     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
          *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-         *     source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
-         *     hydrates one.
+         *     source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
+         *     admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
+         *     project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
+         *     (`19-cloud.md`, Public projects).
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
@@ -867,7 +936,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Project Workflows */
+        /**
+         * Get Project Workflows
+         * @description List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).
+         */
         get: operations["get_project_workflows_api_v1_projects__project__workflows_get"];
         put?: never;
         post?: never;
@@ -1229,6 +1301,9 @@ export interface paths {
         /**
          * Answer Gate
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         *
+         *     An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
+         *     it; `fact.api.repository_admins`), before the workflow sees it.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -2187,6 +2262,7 @@ export interface components {
              * @default {
              *       "always_review_paths": [],
              *       "api_paths": [],
+             *       "review_before_merge_paths": [],
              *       "review_spec_ambiguous": true,
              *       "schema_paths": []
              *     }
@@ -2210,13 +2286,16 @@ export interface components {
          * @description A `ChangeSet`'s classify rules.
          *
          *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-         *     ambiguous spec forces a review.
+         *     ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
+         *     it, whatever the step's `on_green`.
          */
         ClassifyRules: {
             /** Always Review Paths */
             always_review_paths?: string[];
             /** Api Paths */
             api_paths?: string[];
+            /** Review Before Merge Paths */
+            review_before_merge_paths?: string[];
             /**
              * Review Spec Ambiguous
              * @default true
@@ -3590,6 +3669,23 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** RepositoryConfig */
+        RepositoryConfig: {
+            /**
+             * Default Branch
+             * @default main
+             */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Merge Order
+             * @default 0
+             */
+            merge_order: number;
+            /** Role */
+            role: string;
+        };
         /** RepositoryOut */
         RepositoryOut: {
             /** Default Branch */
@@ -4330,14 +4426,19 @@ export interface components {
         };
         /**
          * StageDay
-         * @description A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.
+         * @description A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.
          */
         StageDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
              */
             day: string;
+            /** Runs */
+            runs: number;
             seconds: components["schemas"]["Spread"] | null;
         };
         /**
@@ -4369,6 +4470,8 @@ export interface components {
             machine_seconds: number;
             /** Machine Seconds Per Run */
             machine_seconds_per_run: number;
+            /** Previous Cost Per Run Usd */
+            previous_cost_per_run_usd?: string | null;
             /** Previous Machine Seconds Per Run */
             previous_machine_seconds_per_run?: number | null;
             /** Retries */
@@ -4844,9 +4947,12 @@ export interface components {
         };
         /**
          * TimeDay
-         * @description The runs that ended on one UTC day: their total time, machine time and time waiting for a person.
+         * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
@@ -4990,6 +5096,11 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+        };
+        /** VersionRepositories */
+        VersionRepositories: {
+            /** Repositories */
+            repositories: components["schemas"]["RepositoryConfig"][];
         };
         /** VersionStage */
         VersionStage: {
@@ -6133,6 +6244,76 @@ export interface operations {
             };
         };
     };
+    list_project_notifications_api_v1_projects__project__notifications_get: {
+        parameters: {
+            query?: {
+                resolved?: components["schemas"]["ResolvedFilter"];
+                unread?: boolean;
+                notification_type?: components["schemas"]["NotificationType"] | null;
+                severity?: components["schemas"]["NotificationSeverity"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_notification_api_v1_projects__project__notifications__notification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_onboarding_api_v1_projects__project__onboarding_get: {
         parameters: {
             query?: never;
@@ -6217,6 +6398,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_version_repositories_api_v1_projects__project__repositories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRepositories"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRepositories"];
                 };
             };
             /** @description Validation Error */

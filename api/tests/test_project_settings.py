@@ -74,6 +74,7 @@ class FakeGitHub:
     created: list[str] = field(default_factory=list)
     public: set[str] = field(default_factory=set)  # the installed repositories that are public on GitHub
     permissions: dict[str, str] = field(default_factory=dict)  # what the installation grants its tokens
+    paths: list[str] = field(default_factory=list)  # each request's path, in order
 
     async def app_info(self) -> AppInfo:
         return AppInfo(id=12, slug="fact-factory", name="fact")
@@ -92,6 +93,7 @@ class FakeGitHub:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
+        self.paths.append(request.url.path)
         path = request.url.path.removeprefix(f"/repos/{HOME}/")
         if path == "contents/.fact/workflows":
             names = [f.rsplit("/", 1)[1] for f in self.files if f.startswith(".fact/workflows/")]
@@ -140,6 +142,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],
@@ -161,6 +164,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],
@@ -168,6 +172,20 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
             },
         ],
     }
+
+
+async def test_workflows_read_from_github_are_reused_within_the_cache_window(
+    client: AsyncClient, github: FakeGitHub
+) -> None:
+    first = await client.get("/api/v1/projects/remote/workflows")
+    read = len(github.paths)
+    github.files[".fact/workflows/standard.yaml"] = "not: [valid"  # changed on GitHub since: not read again yet
+
+    second = await client.get("/api/v1/projects/remote/workflows")
+
+    assert read > 0
+    assert len(github.paths) == read
+    assert second.json() == first.json()
 
 
 async def test_an_invalid_workflow_file_is_said_not_raised(client: AsyncClient, github: FakeGitHub) -> None:

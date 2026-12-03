@@ -10,9 +10,13 @@ from http import HTTPStatus
 import pytest
 from fact.api.auth import pool_tokens
 from fact.api.internal_tasks import create_internal_task
+from fact.api.routers import runner_github
+from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
 from fact.core.github import app as github_app
+from fact.core.models import Project, Repository
+from fact.core.project_config import ProjectConfig, RepositoryConfig
 from fastapi import FastAPI
 from httpx import AsyncClient
 
@@ -121,3 +125,33 @@ async def test_an_internal_task_with_a_subject_gets_the_subjects_repositories(
 
     assert granted.status_code == HTTPStatus.OK, granted.text
     assert fake.minted == [([REPO], {"contents": "read"})]
+
+
+async def test_a_repository_the_api_did_not_admit_gets_no_token(
+    app: FastAPI, client: AsyncClient, fake: FakeApp, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A home's default branch listing a repository a refused version added grants nothing: only recorded ones."""
+    home, admitted, refused = "o/widgets", "o/widgets-api", "other/repo"
+    async with app.state.sessions() as session:
+        project = Project(name="widgets", home_repo=home, status=ProjectStatus.ACTIVE)
+        session.add(project)
+        await session.flush()
+        session.add(Repository(project_id=project.id, full_name=admitted))
+        await session.commit()
+    names = (home, admitted, refused)
+    listed = ProjectConfig.model_construct(repositories=[RepositoryConfig(full_name=n, role="code") for n in names])
+
+    async def config(_settings: object, _ref: object) -> ProjectConfig:
+        return listed
+
+    monkeypatch.setattr(runner_github, "project_config", config)
+    body = {"workflow_id": "wf-3", "project": "widgets", "task_key": "M1-04", "workflow_type": "task"}
+    run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
+
+    granted = await client.post(_url(run_id), json={"access": "write", "repositories": [home, admitted]})
+    outside = await client.post(_url(run_id), json={"access": "write", "repositories": [refused]})
+
+    assert granted.status_code == HTTPStatus.OK, granted.text
+    assert outside.status_code == HTTPStatus.FORBIDDEN
+    assert refused in outside.json()["detail"]
+    assert fake.minted == [([home, admitted], {"contents": "write", "workflows": "write"})]

@@ -51,12 +51,13 @@ def _scoped(settings: Settings) -> list[Route]:
     return [r for r in _user_routes(create_app(settings)) if _params(r.path) & SCOPED]
 
 
-def test_each_user_route_naming_a_project_resource_reads_on_a_get_and_writes_otherwise(settings: Settings) -> None:
+def test_each_user_route_naming_a_project_resource_never_writes_on_a_get(settings: Settings) -> None:
+    """A GET reads, or reads what only an admin may see (repository setup); any other method writes."""
     routes = _scoped(settings)
     assert routes, "no project-scoped route found"
     for route in routes:
         policies = [p for p in route_policies(route.dependant) if p.policy_type is PolicyType.PROJECT]
-        expected = {Action.READ} if route.method == "GET" else {Action.WRITE, Action.ADMIN}
+        expected = {Action.READ, Action.ADMIN} if route.method == "GET" else {Action.WRITE, Action.ADMIN}
         assert len(policies) == 1, f"{route.method} {route.path}"
         assert policies[0].action in expected, f"{route.method} {route.path}"
 
@@ -76,6 +77,7 @@ def _mismatched(route: Route) -> str:
         "name": "log",
         "stage_id": "implement",
         "attempt": "1",
+        "notification_id": "1",
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)
 

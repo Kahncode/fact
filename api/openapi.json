@@ -264,6 +264,7 @@
             "default": {
               "always_review_paths": [],
               "api_paths": [],
+              "review_before_merge_paths": [],
               "review_spec_ambiguous": true,
               "schema_paths": []
             }
@@ -303,7 +304,7 @@
       },
       "ClassifyRules": {
         "additionalProperties": false,
-        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review.",
+        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews\nit, whatever the step's `on_green`.",
         "properties": {
           "always_review_paths": {
             "items": {
@@ -317,6 +318,13 @@
               "type": "string"
             },
             "title": "Api Paths",
+            "type": "array"
+          },
+          "review_before_merge_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Before Merge Paths",
             "type": "array"
           },
           "review_spec_ambiguous": {
@@ -3842,6 +3850,35 @@
         "title": "RepositoryAccess",
         "type": "object"
       },
+      "RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
+        "type": "object"
+      },
       "RepositoryOut": {
         "properties": {
           "default_branch": {
@@ -5963,12 +6000,30 @@
         "type": "object"
       },
       "StageDay": {
-        "description": "A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.",
+        "description": "A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
           },
           "seconds": {
             "anyOf": [
@@ -5983,7 +6038,10 @@
         },
         "required": [
           "day",
-          "seconds"
+          "runs",
+          "seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "StageDay",
         "type": "object"
@@ -6044,6 +6102,17 @@
           "machine_seconds_per_run": {
             "title": "Machine Seconds Per Run",
             "type": "number"
+          },
+          "previous_cost_per_run_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Cost Per Run Usd"
           },
           "previous_machine_seconds_per_run": {
             "anyOf": [
@@ -7615,8 +7684,22 @@
         "type": "object"
       },
       "TimeDay": {
-        "description": "The runs that ended on one UTC day: their total time, machine time and time waiting for a person.",
+        "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -7662,7 +7745,9 @@
           "runs",
           "total_seconds",
           "machine_seconds",
-          "waiting_seconds"
+          "waiting_seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "TimeDay",
         "type": "object"
@@ -8009,6 +8094,23 @@
           "open"
         ],
         "title": "VersionOut",
+        "type": "object"
+      },
+      "VersionRepositories": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryConfig"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
         "type": "object"
       },
       "VersionStage": {
@@ -9120,7 +9222,7 @@
     },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
-        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.",
+        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.\n\nRead is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.",
         "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
         "parameters": [
           {
@@ -9634,7 +9736,7 @@
     },
     "/api/v1/projects/{project}/activate": {
       "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.",
+        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\n409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503\nwhen GitHub cannot say now (asked again).",
         "operationId": "activate_project_api_v1_projects__project__activate_post",
         "parameters": [
           {
@@ -9830,6 +9932,169 @@
         "summary": "Sync Project Labels"
       }
     },
+    "/api/v1/projects/{project}/notifications": {
+      "get": {
+        "description": "One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.\n\nA `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.",
+        "operationId": "list_project_notifications_api_v1_projects__project__notifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notification_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Notification Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 0,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Notifications"
+      }
+    },
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+      "get": {
+        "description": "One item of the project's Inbox, whatever its filter; another project's is not found.",
+        "operationId": "get_project_notification_api_v1_projects__project__notifications__notification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Notification"
+      }
+    },
     "/api/v1/projects/{project}/onboarding": {
       "get": {
         "description": "Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.",
@@ -9958,6 +10223,56 @@
           }
         },
         "summary": "New Session"
+      }
+    },
+    "/api/v1/projects/{project}/repositories": {
+      "put": {
+        "description": "Record a version's repositories once the project's admins administer those it adds; 409 refuses it.",
+        "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRepositories"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRepositories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Version Repositories"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -10720,7 +11035,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never\nhydrates one.",
+        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory\nadmin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public\nproject) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold\n(`19-cloud.md`, Public projects).",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {
@@ -11260,6 +11575,7 @@
     },
     "/api/v1/projects/{project}/workflows": {
       "get": {
+        "description": "List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).",
         "operationId": "get_project_workflows_api_v1_projects__project__workflows_get",
         "parameters": [
           {
@@ -12368,7 +12684,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {

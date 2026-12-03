@@ -91,6 +91,9 @@ function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
             <Field term="Always review">
               <CodeList items={classify.always_review_paths ?? []} />
             </Field>
+            <Field term="Review before merge">
+              <CodeList items={classify.review_before_merge_paths ?? []} />
+            </Field>
             <Field term="Review an ambiguous spec">
               {classify.review_spec_ambiguous ? "Yes" : "No"}
             </Field>

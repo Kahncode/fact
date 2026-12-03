@@ -199,6 +199,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/notifications",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/notifications/{notification_id}",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/onboarding",
     "class": "user",
     "policy": "project(read, by_project(project))"
@@ -216,10 +228,16 @@
     "policy": "project(write, by_project(project))"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project}/repositories",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",

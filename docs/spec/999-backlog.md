@@ -44,7 +44,6 @@ A basic scrubber exists (`core/src/fact/core/scrub.py`): on read, for the logs a
 
 | Item | Issue |
 |---|---|
-| Standard's follow-ups send `task_filed` | #534 |
 | Filed filter in the inbox | #535 |
 | `$task_labels` in the other agent prompts | #528 |
 

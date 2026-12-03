@@ -61,7 +61,7 @@ async def _task_repository(settings: Settings, row: Project) -> str | None:
     return config.task_source.repo if config.task_source else None
 
 
-@router.get("/projects/{project}/repository-setup", dependencies=[project("read", by_project(), anonymous=True)])
+@router.get("/projects/{project}/repository-setup", dependencies=[project("admin", by_project())])
 async def get_repository_setup(project: str, request: Request, session: Session) -> ProjectRepositorySetup:
     """Each repository's setup checklist, advice only; reads GitHub, writes nothing."""
     row = await session.scalar(select(Project).where(Project.name == project))

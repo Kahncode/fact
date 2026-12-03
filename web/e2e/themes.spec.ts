@@ -242,8 +242,28 @@ for (const theme of THEMES) {
     await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
     await page.goto("/projects/demo/insights?workflow=standard");
     await expect(page.locator("main svg").first()).toBeVisible();
+    await expect(page.getByRole("img", { name: /^What a run costs:/ })).toBeVisible();
     await test.info().attach(`insights-${theme}.png`, {
       body: await page.screenshot({ fullPage: true }),
+      contentType: "image/png",
+    });
+    // the stage table: a day of a sparkline says its day, median and runs on focus
+    const row = page
+      .getByRole("table", { name: "Stages" })
+      .getByRole("row", { name: /^Implement/ });
+    await row.getByRole("img", { name: /^Time per run, day by day/ }).focus();
+    await expect(page.getByRole("tooltip")).toContainText("Median");
+    await test.info().attach(`insights-stages-${theme}.png`, {
+      body: await page.getByRole("table", { name: "Stages" }).screenshot(),
+      contentType: "image/png",
+    });
+    // the stage panel's time and cost charts and its totals
+    await row.click();
+    const panel = page.getByRole("complementary", { name: "Stage Implement" });
+    await expect(panel.getByRole("img", { name: /^Cost per run, day by day:/ })).toBeVisible();
+    await expect(panel.getByText("Share of the workflow")).toBeVisible();
+    await test.info().attach(`insights-stage-${theme}.png`, {
+      body: await page.screenshot(),
       contentType: "image/png",
     });
     expect(errors).toEqual([]);

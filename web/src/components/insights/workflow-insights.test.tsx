@@ -1,16 +1,17 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
+import type { Schemas } from "@/api/client";
 import { InsightsPage } from "@/routes/insights";
 import type { InsightsSearch } from "@/lib/insights";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
-import { WORKFLOW, WORKFLOWS } from "@/test/workflow-insights";
+import { WORKFLOW, WORKFLOWS, stage as seededStage } from "@/test/workflow-insights";
 
 // A workflow's dashboard against seeded numbers (`test/workflow-insights.ts`).
 
 /** Serves the dashboard and records the version each request asked for; the Runs list has no run. */
-function serve(): (string | null)[] {
+function serve(insights: Schemas["WorkflowInsights"] = WORKFLOW): (string | null)[] {
   const asked: (string | null)[] = [];
   server.use(
     http.get("/api/v1/projects/{project}/runs", ({ response }) =>
@@ -23,7 +24,7 @@ function serve(): (string | null)[] {
       "/api/v1/projects/{project}/workflows/{workflow_type}/insights",
       ({ request, response }) => {
         asked.push(new URL(request.url).searchParams.get("version"));
-        return response(200).json(WORKFLOW);
+        return response(200).json(insights);
       },
     ),
   );
@@ -53,6 +54,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
     screen.getByRole("region", { name: "Workflow version" }),
     runs,
     screen.getByRole("heading", { name: "How long a run takes" }),
+    screen.getByRole("heading", { name: "What a run costs" }),
     screen.getByRole("heading", { name: "PRs merged per day" }),
     screen.getByRole("heading", { name: "Runs per day" }),
     screen.getByRole("region", { name: "Workflow graph" }),
@@ -71,7 +73,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
   expect(document.body).not.toHaveTextContent(/wall time|human wait/i);
 });
 
-test("the stage graph and its seven columns show time and attempts per run, new and older stages apart", async () => {
+test("the stage graph and its six columns show time, cost and attempts per run, new and older stages apart", async () => {
   serve();
   open();
 
@@ -80,15 +82,15 @@ test("the stage graph and its seven columns show time and attempts per run, new 
   ).toBeInTheDocument();
   const stages = screen.getByRole("table", { name: "Stages" });
   const rows = within(stages).getAllByRole("row");
-  expect(rows[0]?.textContent).toBe(
-    "StageRunsAttempts per runAverage time per runTime day by dayAverage cost per runFailed here",
-  );
+  expect(rows[0]?.textContent).toBe("StageRunsAttempts per runTime per runCost per runFailed here");
   expect(rows[1]).toHaveTextContent(
-    /^Implement\s*4 \(80%\)\s*1\.5\s*7m 30s\s*-25%\s*\$0\.88\s*1 \(25%\)$/,
+    /^Implement\s*4 \(80%\)\s*1\.5\s*7m 30s\s*-25%\s*\$0\.88\s*\+25%\s*1 \(25%\)$/,
   );
   expect(rows[2]).toHaveTextContent(
-    /^Checksnew in v2\s*3 \(60%\)\s*1\.7\s*1m 40s\s*—\s*\$0\.00\s*2 \(67%\)$/,
+    /^Checksnew in v2\s*3 \(60%\)\s*1\.7\s*1m 40s\s*—\s*\$0\.00\s*—\s*2 \(67%\)$/,
   );
+  // the attempts bar is the only bar left: one per row
+  expect(within(stages).getAllByRole("group", { name: "Runs by attempts" })).toHaveLength(2);
   expect(within(stages).queryByText("Review")).toBeNull();
   // the stage only v1 had is listed apart, without a node
   expect(
@@ -131,6 +133,19 @@ test("the run time chart switches between its three views and marks where v2 fir
   );
   expect(changes).toEqual([{ workflow: "standard", version: 2 }]);
   expect(scroll).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
+
+  // What a run costs: drawn the same way, its version line picks too, and Nov 29's unknown cost is ringed
+  const cost = within(screen.getByRole("region", { name: "What a run costs" }));
+  fireEvent.click(cost.getByRole("button", { name: "Pick v2" }));
+  expect(changes).toEqual([
+    { workflow: "standard", version: 2 },
+    { workflow: "standard", version: 2 },
+  ]);
+  expect(
+    within(cost.getByRole("list", { name: "What a run costs legend" }))
+      .getAllByRole("listitem")
+      .map((item) => item.textContent),
+  ).toEqual(["Median", "Half of the runs (25th to 75th percentile)", "No cost reported"]);
   scroll.mockRestore();
 });
 
@@ -146,12 +161,21 @@ test("picking a stage opens its panel, and Escape, its close button or a second 
   expect(
     within(panel).getByRole("heading", { name: "Time per run, day by day" }),
   ).toBeInTheDocument();
+  expect(
+    within(panel).getByRole("img", { name: /^Cost per run, day by day:/ }),
+  ).toBeInTheDocument();
   expect(within(panel).getByText("1 run ran it more than once")).toBeInTheDocument();
   const totals = within(within(panel).getByLabelText("Totals", { selector: "dl" }));
+  // the share is of every stage the response holds: $3.50 of $7.00, 30m of 65m
   expect(totals.getAllByRole("definition").map((value) => value.textContent)).toEqual([
     "$3.50",
+    "$0.88 per run",
     "30m 00s",
-    "6 (2 repeats)",
+    "7m 30s per run",
+    "6",
+    "2 repeats",
+    "50%",
+    "46% of the machine time",
   ]);
   const tokens = within(within(panel).getByLabelText("Tokens", { selector: "dl" }));
   expect(tokens.getAllByRole("definition").map((value) => value.textContent)).toEqual([
@@ -234,4 +258,70 @@ test("the graph and the stage table point at and pick the same stage, and a node
   expect(node).toHaveAttribute("aria-pressed", "true");
   fireEvent.keyDown(document, { key: "Escape" });
   expect(row).toHaveAttribute("aria-selected", "false");
+});
+
+test("a segment of the attempts bar and a day of each sparkline say what they show on focus", async () => {
+  serve();
+  open();
+  const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Implement/,
+  });
+
+  const segment = within(row).getByRole("img", { name: "Three times: 1 run (25%)" });
+  fireEvent.focus(segment);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Three times: 1 run (25%)");
+  fireEvent.blur(segment);
+
+  // focused, a sparkline shows its last day with a median; the arrow keys move between days
+  const time = within(row).getByRole("img", { name: /^Time per run, day by day/ });
+  fireEvent.focus(time);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Nov 29Median 6m 40s2 runs");
+  fireEvent.keyDown(time, { key: "ArrowLeft" });
+  expect(screen.getByRole("tooltip")).toHaveTextContent("Nov 28No run reached the stage");
+  fireEvent.blur(time);
+
+  const cost = within(row).getByRole("img", { name: /^Cost per run, day by day/ });
+  fireEvent.focus(cost);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent(
+    "Nov 29Median $0.502 runs, 1 of unknown cost",
+  );
+});
+
+test.each([
+  [undefined, "Checks", "No run reached this stage in the previous 30 days"],
+  [2, "Checks", "No run of v1 reached this stage"],
+  [1, "Checks", "No version before v1"],
+])(
+  "with version %s, a change with nothing to compare against says why",
+  async (version, stage, why) => {
+    serve();
+    open({ workflow: "standard", ...(version === undefined ? {} : { version }) });
+    const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+      name: new RegExp(`^${stage}`),
+    });
+    const dash = within(row).getAllByLabelText(`No change: ${why}`)[0];
+    if (!dash) throw new Error("no missing change");
+    fireEvent.focus(dash);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(why);
+  },
+);
+
+test("a change from a previous value of 0 says it was 0, not that no run reached the stage", async () => {
+  // the stage's steps all failed before (no machine time counted) and none reported a cost
+  serve({
+    ...WORKFLOW,
+    stages: [seededStage({ previous_machine_seconds_per_run: 0, previous_cost_per_run_usd: "0" })],
+  });
+  open();
+  const row = within(await screen.findByRole("table", { name: "Stages" })).getByRole("row", {
+    name: /^Implement/,
+  });
+  expect(within(row).queryByLabelText(/No run reached this stage/)).toBeNull();
+  const time = within(row).getByLabelText("No change: 0s per run before: no change to take from 0");
+  fireEvent.focus(time);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("0s per run before");
+  fireEvent.blur(time);
+  expect(
+    within(row).getByLabelText("No change: $0.00 per run before: no change to take from 0"),
+  ).toBeInTheDocument();
 });

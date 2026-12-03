@@ -4,8 +4,9 @@ The Tasks page over HTTP: a project's tasks, one task's detail, Mark ready and R
 The list reads the task mirror (`fact.api.task_queue`), never the tracker: its open tasks, or with `scope` its closed
 ones too, each with its place in the queue (the scheduler's preview). A task's page reads the mirror too, its body
 included, so opening it never waits on the tracker, and hydrates the issue after the response (best effort) when its
-row was synced more than a minute ago, so the next look is current; a task the mirror lacks, or holds without its body yet, is read from the project's task source
-(`TaskSource.view`) and hydrated before the answer. It adds the task's place in the queue and what it needs from a
+row was synced more than a minute ago, so the next look is current; a task the mirror lacks, or holds without its body
+yet, is read from the project's task source (`TaskSource.view`) and hydrated before the answer. Both only for one who may
+write the project: anyone else reads the mirror alone, and a task it lacks is 404, so no read makes them call GitHub. It adds the task's place in the queue and what it needs from a
 person (`fact.api.task_needs`). A task is `running` while fact has a run of it queued, running or waiting. Mark ready adds `fact:ready` (dropping
 `fact:planned`) and Release removes `fact:needs-human` (the hold) through the task source, then each hydrates the issue
 into the mirror (best effort), as every write-back does. An internal task (`fact:<project>/<name>`, a scheduled task) is
@@ -23,7 +24,7 @@ from typing import Annotated
 import httpx
 from fact.api import audit, run_instructions
 from fact.api.auth import USER
-from fact.api.auth.access import Principal
+from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.authors import author_of
@@ -265,21 +266,23 @@ async def get_task(
     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-    source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
-    hydrates one.
+    source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
+    admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
+    project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
+    (`19-cloud.md`, Public projects).
     """
     _check_key(key)
     state = request.app.state
     row = await _mirrored(session, project, key)
-    anonymous = request.state.viewer.principal is Principal.ANONYMOUS
-    if row is None and anonymous and not is_internal(key):  # no tracker read on an anonymous visitor's behalf
+    refreshes = can(request.state.viewer, request.state.project, Action.WRITE)
+    if row is None and not refreshes and not is_internal(key):  # no tracker read on a reader's behalf
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown task: {key}")
     if row is not None:
         task_key, body = row.key, row.body or ""
         criteria = acceptance_criteria(body)
         queue = await project_queue(state, session, project, await _running(session, project), _ALL_STATES)
         out = TaskOut.mirrored(next(v for v in queue if v.key.lower() == task_key.lower()))
-        if is_issue(task_key) and _stale(row) and not anonymous:
+        if is_issue(task_key) and _stale(row) and refreshes:
             background.add_task(_hydrate_later, state, task_key)
     else:
         view = await _view(request, session, project, key)

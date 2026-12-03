@@ -38,6 +38,7 @@ class Rule(StrEnum):
     GITHUB_JOB = "github_job"  # a GitHub runners job's OIDC token only: none sent, a credential of any other refused
     SIGNED_IN = "signed_in"  # a person or the factory: their own session
     LISTED = "listed"  # a person or the factory: a list the route narrows to the caller's own projects
+    LISTED_WRITE = "listed_write"  # as LISTED, but a write to what it lists: a viewer of the item's project gets 403
     HOME_ADMIN = "home_admin"  # a person or the factory: registering, whose GitHub check is the route's
     ADMIN = "admin"  # a factory admin, and the factory
     STREAM = "stream"  # a person or the factory, a person's topic one of theirs or public; anonymous on a public one
@@ -63,6 +64,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.GITHUB_JOB: dict.fromkeys(Who, FORBIDDEN),
     Rule.SIGNED_IN: _SIGNED_IN,
     Rule.LISTED: _SIGNED_IN,
+    Rule.LISTED_WRITE: {**_SIGNED_IN, Who.VIEWER: FORBIDDEN},  # the item is the public project's
     Rule.HOME_ADMIN: _SIGNED_IN,
     Rule.ADMIN: _OPERATOR,
 }
@@ -112,7 +114,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/notifications"): Rule.LISTED,
     ("POST", "/api/v1/notifications"): Rule.SERVICE,
     ("GET", "/api/v1/notifications/{notification_id}"): Rule.LISTED,
-    ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.LISTED,
+    ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.LISTED_WRITE,
     ("GET", "/api/v1/pools"): Rule.ADMIN,
     ("DELETE", "/api/v1/pools/{pool}/pause"): Rule.ADMIN,
     ("PUT", "/api/v1/pools/{pool}/pause"): Rule.POOL_WRITER,
@@ -127,13 +129,16 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/projects/{project}"): Rule.ANON_READ,
     ("POST", "/api/v1/projects/{project}/abandon"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/activate"): Rule.SERVICE,
+    ("PUT", "/api/v1/projects/{project}/repositories"): Rule.SERVICE,
     ("POST", "/api/v1/projects/{project}/planning-sessions"): Rule.WRITE,
     ("POST", "/api/v1/projects/{project}/github/check"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/insights"): Rule.ANON_READ,
     ("POST", "/api/v1/projects/{project}/labels/sync"): Rule.PROJECT_ADMIN,
+    ("GET", "/api/v1/projects/{project}/notifications"): Rule.ANON_READ,
+    ("GET", "/api/v1/projects/{project}/notifications/{notification_id}"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/onboarding"): Rule.READ,
     ("POST", "/api/v1/projects/{project}/pause"): Rule.PROJECT_ADMIN,
-    ("GET", "/api/v1/projects/{project}/repository-setup"): Rule.ANON_READ,
+    ("GET", "/api/v1/projects/{project}/repository-setup"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/resume"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/runs"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks"): Rule.ANON_READ,

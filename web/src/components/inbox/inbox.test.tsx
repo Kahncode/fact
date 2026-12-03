@@ -1,10 +1,12 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
 import { notification, runDetail, step, task } from "@/test/fixtures";
+import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -24,8 +26,12 @@ function OpenInbox({ item, controls }: { item?: number; controls?: "sidebar" }) 
   return <Inbox project="demo" selected={selected} onSelect={setSelected} controls={controls} />;
 }
 
+// The items marked read, in order (`serve` empties it).
+const reads: number[] = [];
+
 // An API holding `items`: lists and counts them by the filters the inbox sends, and records what is posted.
 function serve(items: Item[]) {
+  reads.length = 0;
   const posted: { path: string; body?: unknown }[] = [];
   const shown = (query: URLSearchParams) =>
     items.filter(
@@ -41,19 +47,24 @@ function serve(items: Item[]) {
     items[at] = changed;
     return changed;
   };
+  const page = (request: Request) => {
+    const query = new URL(request.url).searchParams;
+    const found = shown(query);
+    return { items: query.get("limit") === "0" ? [] : found, count: found.length };
+  };
+  const one = (id: number) => items.find((item) => item.id === id) ?? notification({ id });
   server.use(
-    http.get("/api/v1/notifications", ({ request, response }) => {
-      const query = new URL(request.url).searchParams;
-      const found = shown(query);
-      return response(200).json({
-        items: query.get("limit") === "0" ? [] : found,
-        count: found.length,
-      });
-    }),
-    http.get("/api/v1/notifications/{notification_id}", ({ params, response }) => {
-      const id = Number(params.notification_id);
-      return response(200).json(items.find((item) => item.id === id) ?? notification({ id }));
-    }),
+    // every project's (Home), and one project's under it (a project's tab)
+    http.get("/api/v1/notifications", ({ request, response }) => response(200).json(page(request))),
+    http.get("/api/v1/projects/{project}/notifications", ({ request, response }) =>
+      response(200).json(page(request)),
+    ),
+    http.get("/api/v1/notifications/{notification_id}", ({ params, response }) =>
+      response(200).json(one(Number(params.notification_id))),
+    ),
+    http.get("/api/v1/projects/{project}/notifications/{notification_id}", ({ params, response }) =>
+      response(200).json(one(Number(params.notification_id))),
+    ),
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
         {
@@ -84,9 +95,12 @@ function serve(items: Item[]) {
         needs: null,
       }),
     ),
-    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) =>
-      response(200).json(set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" })),
-    ),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
+      reads.push(Number(params.notification_id));
+      return response(200).json(
+        set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" }),
+      );
+    }),
     http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
       posted.push({ path: `gate ${params.run_id} ${params.gate_id}`, body: await request.json() });
       set(1, { resolved_at: "2026-11-29T10:00:00Z" }); // the run recorded the answer
@@ -354,7 +368,7 @@ test("a list cut at one page says how many it leaves out", async () => {
   const first = notification({ id: 1, created_at: new Date().toISOString() });
   serve([first]);
   server.use(
-    http.get("/api/v1/notifications", ({ response }) =>
+    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
       response(200).json({ items: [first], count: 120 }),
     ),
   );
@@ -375,10 +389,36 @@ test("an empty inbox shows only its sketch: no filters, no list, no pane", async
 test("a project running nothing is a row that opens its queue, and goes once a run is going", async () => {
   serve([]);
   server.use(http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])));
-  server.use(http.get("/api/v1/runs", ({ response }) => response(200).json([])));
   renderWithRouter(<OpenInbox />);
 
   const link = await screen.findByRole("link", { name: /Nothing is running/ });
   expect(link).toHaveAttribute("href", "/projects/demo/tasks");
   expect(screen.queryByText("Nothing in your inbox")).not.toBeInTheDocument();
+});
+
+test("a public view's visitor reads a project's Inbox: every answer off, nothing marked read, no list of every project", async () => {
+  const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  const across: string[] = [];
+  server.use(
+    http.untyped.get("/api/v1/projects", () => {
+      across.push("projects");
+      return new HttpResponse(null, { status: 401 });
+    }),
+    http.untyped.get("/api/v1/notifications", () => {
+      across.push("notifications");
+      return new HttpResponse(null, { status: 401 });
+    }),
+    http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asReader(<OpenInbox />));
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  await expectReadOnly(within(pane).getByRole("button", { name: /Approve/ }));
+  await expectReadOnly(within(pane).getByRole("button", { name: /Reject/ }));
+  await expectReadOnly(within(pane).getByLabelText("Your answer"));
+  fireEvent.keyDown(document, { key: "a" });
+  expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();
+  expect(posted).toEqual([]);
+  expect(reads).toEqual([]);
+  expect(across).toEqual([]);
 });

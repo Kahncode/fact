@@ -28,6 +28,7 @@ from fact.api.routers import (
     presigned,
     project_activity,
     project_onboarding,
+    project_repositories,
     project_settings,
     project_task_labels,
     project_task_sync,
@@ -117,6 +118,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, repository_setup.router)
     mount(app, onboarding.router)
     mount(app, project_onboarding.router)
+    mount(app, project_repositories.router)
     mount(app, run_start.router)
     mount(app, runs.router)
     mount(app, run_slots.router)

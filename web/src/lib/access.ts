@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext } from "react";
+import { createContext, createElement, useContext, type ReactNode } from "react";
 
 import { projectQuery, sessionQuery } from "@/api/queries";
 
@@ -20,10 +20,11 @@ export interface Viewing {
 
 /** What a viewer may see and do on the open project, from `allowed`. */
 export interface Allowed {
-  /** Every call to action is enabled; else each is shown disabled with `hint` (`Button`'s `writes`, `Writes`). */
+  /**
+   * Every call to action is enabled; else each is shown disabled with `hint` (`Button`'s `writes`, `Writes`). The Inbox
+   * is every reader's, read only without it: its answers are calls to action, and nothing is marked read.
+   */
   write: boolean;
-  /** The Inbox tab and a project's Needs you: a viewer decides nothing. */
-  inbox: boolean;
   /** The onboarding view, whose actions run the onboarding. */
   onboarding: boolean;
   /** The Settings tab, its Danger zone and the admin actions (Resume, Abandon, the GitHub check, the label sync). */
@@ -55,13 +56,30 @@ export function allowed({ access, signedIn }: Viewing): Allowed {
   const reader = !write && signedIn !== undefined;
   return {
     write,
-    inbox: write,
     onboarding: write,
     admin: access === "admin",
     signedIn: signedIn === true,
     banner: reader ? (signedIn ? "reader" : "public") : undefined,
     hint: signedIn ? VIEWER_HINT : READ_ONLY_HINT,
   };
+}
+
+/**
+ * `children` as a signed-in person with `access` on the project they are about sees them: an item of another project in
+ * the inbox across projects, whose answers its project's role decides. Unknown yet, it reads.
+ */
+export function ProjectAccess({
+  access,
+  children,
+}: {
+  access: Access | undefined;
+  children: ReactNode;
+}) {
+  return createElement(
+    AccessContext,
+    { value: { access: access ?? "read", signedIn: true } },
+    children,
+  );
 }
 
 /** What the viewer may see and do on the open project. */

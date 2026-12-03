@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, sse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { routeTree } from "@/router";
-import { VIEWER_HINT } from "@/lib/access";
+import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
+import { notification, runDetail } from "@/test/fixtures";
 import { expectReadOnly } from "@/test/read-only";
 import { http, server } from "@/test/server";
 
@@ -88,7 +89,7 @@ test.each(["/", "/projects/secret/runs", "/projects"])(
   },
 );
 
-test("signed out, a public project's page shows read only: the banner, no Inbox, Settings or switcher", async () => {
+test("signed out, a public project's page shows read only: the banner, its Inbox, no Settings or switcher", async () => {
   serve("anonymous");
   const router = renderAt("/projects/demo/runs");
 
@@ -98,6 +99,7 @@ test("signed out, a public project's page shows read only: the banner, no Inbox,
   const tabs = within(screen.getByRole("navigation", { name: "Project" }));
   expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
     "Home",
+    "Inbox",
     "Tasks",
     "Runs",
     "Insights",
@@ -122,7 +124,7 @@ async function tabsShown(expected: string[]) {
     .toEqual(expected);
 }
 
-test("a signed-in viewer reads: the viewer's banner, no Inbox or Settings, every call to action off", async () => {
+test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, every call to action off", async () => {
   serve("viewer");
   renderAt("/projects/demo/tasks");
 
@@ -132,26 +134,47 @@ test("a signed-in viewer reads: the viewer's banner, no Inbox or Settings, every
   );
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
-  await tabsShown(["Home", "Tasks", "Runs", "Insights"]);
+  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
 });
 
-test.each(["inbox", "settings"])(
-  "a signed-in viewer's %s opens the project's Home",
-  async (page) => {
-    serve("viewer");
-    const router = renderAt(`/projects/demo/${page}`);
-    await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
-  },
-);
+test("a signed-in viewer's settings opens the project's Home", async () => {
+  serve("viewer");
+  const router = renderAt("/projects/demo/settings");
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo");
+});
+
+test.each([
+  ["anonymous", READ_ONLY_HINT],
+  ["viewer", VIEWER_HINT],
+] as const)("a public project's Inbox opens to the %s, its answers off", async (role, hint) => {
+  serve(role);
+  server.use(
+    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
+      response(200).json({ items: [notification({ id: 1, project_id: 1 })], count: 1 }),
+    ),
+    http.get("/api/v1/runs/{run_id}", ({ params, response }) =>
+      response(200).json(runDetail({ id: params.run_id })),
+    ),
+  );
+  const router = renderAt("/projects/demo/inbox");
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  expect(router.state.location.pathname).toBe("/projects/demo/inbox");
+  await expectReadOnly(within(pane).getByRole("button", { name: /Approve/ }), hint);
+  await expectReadOnly(within(pane).getByRole("button", { name: /Reject/ }), hint);
+});
 
 test("a member acts: the Inbox, no Settings, New task on, no banner", async () => {
   serve("member");
   const router = renderAt("/projects/demo/tasks");
 
   await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
-  expect(await screen.findByRole("button", { name: "New task" })).toBeEnabled();
+  // every reader has the Inbox tab: New task turns on once the member's access is known
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
+  });
   expect(screen.queryByText("Read only.")).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
 

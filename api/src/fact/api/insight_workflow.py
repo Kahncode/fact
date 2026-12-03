@@ -79,23 +79,22 @@ async def _ended(scope: _Scope) -> Slice:
 def _stages(
     current: Slice, previous: Slice | None, history: History, days: dict[str, list[StageDay]], window: list[date]
 ) -> list[StageInsight]:
-    before = (
-        {s.stage_id: s.machine_seconds_per_run for s in stage_insights(previous.runs, previous.steps, previous.facts)}
-        if previous
-        else {}
-    )
+    before = {s.stage_id: s for s in stage_insights(previous.runs, previous.steps, previous.facts)} if previous else {}
     first = history.first_versions()
-    empty = [StageDay(day=day, seconds=None) for day in window]
-    return [
-        stage.model_copy(
+    empty = [StageDay(day=day, runs=0, seconds=None, cost_usd=None, cost_unknown_runs=0) for day in window]
+
+    def compared(stage: StageInsight) -> StageInsight:
+        earlier = before.get(stage.stage_id)
+        return stage.model_copy(
             update={
                 "first_version": first.get(stage.stage_id),
                 "days": days.get(stage.stage_id, empty),
-                "previous_machine_seconds_per_run": before.get(stage.stage_id),
+                "previous_machine_seconds_per_run": earlier.machine_seconds_per_run if earlier else None,
+                "previous_cost_per_run_usd": earlier.cost_per_run_usd if earlier else None,
             }
         )
-        for stage in stage_insights(current.runs, current.steps, current.facts)
-    ]
+
+    return [compared(stage) for stage in stage_insights(current.runs, current.steps, current.facts)]
 
 
 def _manifest(history: History, version: int | None) -> list[ManifestStage] | None:

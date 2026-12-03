@@ -555,7 +555,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, schema_paths: list[str] = <factory>, api_paths: list[str] = <factory>, always_review_paths: list[str] = <factory>, review_spec_ambiguous: <class 'bool'> = True) -> None"
+      "signature": "(*, schema_paths: list[str] = <factory>, api_paths: list[str] = <factory>, always_review_paths: list[str] = <factory>, review_spec_ambiguous: <class 'bool'> = True, review_before_merge_paths: list[str] = <factory>) -> None"
     },
     "Detect": {
       "entry_type": "class",
@@ -1093,5 +1093,5 @@
       "passed": 0
     }
   },
-  "version": "0.12.2"
+  "version": "0.12.3"
 }

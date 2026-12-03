@@ -2,14 +2,14 @@
 GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong): the App's key stays with the API.
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
-runner names, each one of the run's project (`repositories` in its `.fact/project.yaml`; an internal task with a
-subject: the subject project's, which its workspace holds), with `read` or `write`
-permissions (`fact.core.github.run_access`). A `write` token is minted for that one push and never reused, since
-the runner revokes it as soon as the push ends (`fact.worker.git_push`); a `read` token is shared while fresh. It is
-granted only for an active run (409 once it has ended) of the caller's pool (403 for a pool token of another pool,
-`fact.api.auth.scope`), or the caller's own run with a run token (a GitHub runners job's, `fact.api.auth.run_tokens`;
-403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot user, which the runner's clones
-commit as: no run's data, so a run token gets it too.
+runner names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
+`fact.api.repository_admins.admitted`; an internal task with a subject: the subject project's, which its workspace
+holds), with `read` or `write` permissions (`fact.core.github.run_access`). A `write` token is minted for that one push
+and never reused, since the runner revokes it as soon as the push ends (`fact.worker.git_push`); a `read` token is
+shared while fresh. It is granted only for an active run (409 once it has ended) of the caller's pool (403 for a pool
+token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token (a GitHub runners job's,
+`fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
+user, which the runner's clones commit as: no run's data, so a run token gets it too.
 503 while the API has no GitHub App.
 """
 
@@ -25,6 +25,7 @@ from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
+from fact.api.repository_admins import admitted
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
@@ -83,7 +84,8 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
         config = await project_config(request.app.state.settings, ref_of(project))
     except HomeError as exc:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
-    return {repo.full_name.lower() for repo in config.repositories}
+    # only what the API admitted: a version the control worker refused grants nothing, whatever its home lists
+    return {repo.full_name.lower() for repo in await admitted(session, ref_of(project), config.repositories)}
 
 
 async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:

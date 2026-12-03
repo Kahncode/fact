@@ -91,6 +91,12 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
     ...SCOPE,
     sort: "duration",
   });
+  const cost = region("What a run costs");
+  expect(drillOf(cost.getByRole("link", { name: "Nov 29, most expensive runs first" }))).toEqual({
+    ...SCOPE,
+    day: "2026-11-29",
+    sort: "cost",
+  });
 
   // the graph's nodes open the panel, a version's row picks the version: neither links to Runs
   const toRuns = (links: HTMLElement[]) =>

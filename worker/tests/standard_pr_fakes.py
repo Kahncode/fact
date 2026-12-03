@@ -48,7 +48,7 @@ from fact.core.activity_contract import (
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
-from fact.worker.activities.classify import matches
+from fact.worker.activities.classify import PATH_SIGNALS, matches
 from standard_inputs import PR, REPO
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
@@ -79,7 +79,7 @@ class FakePRSteps:
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
     merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
-    # the PR's files on GitHub: `classify_signals` also raises `always_review` for those the input's globs match
+    # the PR's files on GitHub: `classify_signals` also raises the path signals the input's globs match
     changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
     # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
@@ -231,8 +231,11 @@ class FakePRSteps:
     @activity.defn(name=CLASSIFY_SIGNALS)
     async def classify_signals(self, spec: ClassifySignalsInput) -> list[ClassifySignal]:
         self._call(CLASSIFY_SIGNALS, spec)
-        flagged = [ChangedPath(repo=REPO, path=p) for p in self.changed_paths if matches(p, spec.always_review_paths)]
-        return [*self.signals, *([ClassifySignal(name="always_review", paths=flagged)] if flagged else [])]
+        found = []
+        for name, globs in PATH_SIGNALS:
+            flagged = [ChangedPath(repo=REPO, path=p) for p in self.changed_paths if matches(p, getattr(spec, globs))]
+            found += [ClassifySignal(name=name, paths=flagged)] if flagged else []
+        return [*self.signals, *found]
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

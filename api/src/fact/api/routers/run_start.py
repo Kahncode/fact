@@ -32,6 +32,7 @@ from fact.api.run_start import (
     FoundTask,
     StartError,
     active_run_id,
+    admitted_workspace,
     find_internal,
     find_task,
     latest_handoff,
@@ -114,6 +115,7 @@ async def _find(settings: Settings, session: AsyncSession, body: RunStart, *, pl
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except TaskReadError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    found = await admitted_workspace(session, found)
     # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
     # would never start
     mismatch = incompatible(found.config)
