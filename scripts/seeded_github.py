@@ -3,7 +3,8 @@ GitHub as the seeded API's GitHub App sees it (`scripts/seeded_api.py`): a few r
 
 The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`, so onboarding runs the API's own
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
-`.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home.
+`.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home and
+`example/empty` the home of `empty`, which has nothing in it.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
 ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). Its only GraphQL is
@@ -39,6 +40,19 @@ repositories:
 task_source:
   type: github
   repo: {OWNER}/shop
+workflows:
+  default: standard
+"""
+
+# `empty`, a project with nothing in it, for its tabs' empty states (`seeded_api.py`)
+EMPTY_YAML = f"""name: empty
+fact: ">=0.0.0"
+repositories:
+  - full_name: {OWNER}/empty
+    role: app
+task_source:
+  type: github
+  repo: {OWNER}/empty
 workflows:
   default: standard
 """
@@ -159,7 +173,8 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
         f"{OWNER}/shop": SHOP_YAML,
         f"{OWNER}/no-config": None,
         f"{OWNER}/broken": "name: [broken\n",
-        f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/widgets": None,
+        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
         seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
     }
 
