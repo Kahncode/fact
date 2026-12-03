@@ -1319,7 +1319,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Output
+         * @description Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.
+         */
+        get: operations["get_output_api_v1_runs__run_id__outputs__key__get"];
         /**
          * Record Output
          * @description Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
@@ -1368,6 +1372,29 @@ export interface paths {
          * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
          */
         post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit
+         * @description Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).
+         *
+         *     Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
+         *     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
+         */
+        post: operations["commit_api_v1_runs__run_id__session_commit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1426,7 +1453,7 @@ export interface paths {
          * Edit Output
          * @description Replace the step's current output with the person's edit (a card edited in the planning view).
          *
-         *     Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+         *     Apply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
          *     reason when the step cannot take it now (it is thinking) or the output does not match its model.
          */
         put: operations["edit_output_api_v1_runs__run_id__session_output_put"];
@@ -2927,7 +2954,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "project";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -4100,7 +4127,7 @@ export interface components {
          * SessionState
          * @enum {string}
          */
-        SessionState: "thinking" | "applying" | "waiting";
+        SessionState: "thinking" | "applying" | "committing" | "waiting";
         /**
          * SessionStatus
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
@@ -4115,12 +4142,24 @@ export interface components {
              * @default false
              */
             can_apply: boolean;
+            /**
+             * Can Commit
+             * @default false
+             */
+            can_commit: boolean;
+            /** Commit Error */
+            commit_error?: string | null;
             /** Conflict */
             conflict?: string | null;
             /** Output */
             output?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Plan Complete
+             * @default false
+             */
+            plan_complete: boolean;
             /**
              * Reply
              * @default
@@ -7371,6 +7410,38 @@ export interface operations {
             };
         };
     };
+    get_output_api_v1_runs__run_id__outputs__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_output_api_v1_runs__run_id__outputs__key__put: {
         parameters: {
             query?: never;
@@ -7439,6 +7510,37 @@ export interface operations {
         };
     };
     apply_api_v1_runs__run_id__session_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_api_v1_runs__run_id__session_commit_post: {
         parameters: {
             query?: never;
             header?: never;

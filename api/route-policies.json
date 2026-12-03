@@ -444,6 +444,12 @@
     "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
     "class": "service",
@@ -458,6 +464,12 @@
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/apply",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/commit",
     "class": "user",
     "policy": "project(write, by_run(run_id))"
   },

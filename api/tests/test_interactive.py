@@ -47,6 +47,11 @@ class OneSession:
         if action.action == SessionActionType.APPLY and not self._actions:
             msg = "there is no output to apply yet"
             raise ValueError(msg)
+        if action.action == SessionActionType.COMMIT and not any(
+            a.action == SessionActionType.EDIT for a in self._actions
+        ):
+            msg = "the planner has not said the plan is complete"
+            raise ValueError(msg)
 
     @workflow.query(name=STATUS)
     def status(self) -> WorkflowStatus:
@@ -90,7 +95,7 @@ async def _run(client: AsyncClient, workflow_id: str, task_key: str = "task:M9-0
     return response.json()["id"]
 
 
-async def test_send_apply_finish_and_the_sessions_state(
+async def test_send_edit_commit_apply_finish_and_the_sessions_state(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
 ) -> None:
     app.state.temporal = _Connection(env.client)
@@ -102,6 +107,9 @@ async def test_send_apply_finish_and_the_sessions_state(
         early = await client.post(f"{base}/apply")
         assert early.status_code == HTTPStatus.CONFLICT
         assert "no output to apply" in early.json()["detail"]
+        refused = await client.post(f"{base}/commit")
+        assert refused.status_code == HTTPStatus.CONFLICT
+        assert "plan is complete" in refused.json()["detail"]
         blank = await client.post(f"{base}/messages", json={"text": "  "})
         assert blank.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
@@ -111,12 +119,14 @@ async def test_send_apply_finish_and_the_sessions_state(
         assert (live.json()["state"], live.json()["turns"]) == ("waiting", 2)
         edited = await client.put(f"{base}/output", json={"output": {"create": []}})
         assert edited.status_code == HTTPStatus.OK, edited.text
+        assert (await client.post(f"{base}/commit")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/apply")).status_code == HTTPStatus.OK
         assert (await client.post(f"{base}/finish")).status_code == HTTPStatus.OK
 
         assert await handle.result() == [
             "send:you:plan the widget",
             "edit:you:{'create': []}",
+            "commit:you:",
             "apply:you:",
             "finish:you:",
         ]

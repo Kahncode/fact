@@ -11,15 +11,22 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
     ],
-    ("/api/v1/runs/{run_id}/session/apply", "POST"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
-    ("/api/v1/runs/{run_id}/session/output", "PUT"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
+    ("/api/v1/runs/{run_id}/session/apply", "POST"): [
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/output", "PUT"): [
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/commit", "POST"): [
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
+    ],
     ("/api/v1/runs/{run_id}/session/finish", "POST"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session", "GET"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state",
+        "test_interactive.test_send_edit_commit_apply_finish_and_the_sessions_state",
         "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
     ],
     ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
@@ -140,6 +147,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
         "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
+    ],
+    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"

@@ -6,7 +6,8 @@ created with its labels, then made its parent's sub-issue, linked to its blocker
 `fact:planned`, Todo for `fact:ready`; an idea, `fact:idea` alone, gets none); then the edits to existing tasks. It is idempotent: each created task's body
 ends with a marker naming the planning run and its ref, so a retry after a partial failure (or another Apply of the
 same run) finds the task rather than creating it twice, brings its title, body and labels in line with the proposal,
-and writes each link and status only if still missing.
+and writes each link and status only if still missing. Last, a proposal that supersedes the session's own task closes
+it as not planned, after a comment linking the tasks created (once, by its own marker).
 
 The labels a proposal may give a task are fact's to decide, not the agent's (GitHub creates any label it is given):
 a `type:*` naming a work type fact defines (or `type:epic`), a `complexity:*` naming a complexity, and any label
@@ -17,8 +18,8 @@ result's `dropped_labels`, never silently.
 import re
 from typing import Protocol, runtime_checkable
 
-from fact.core.proposal import ApplyResult, Proposal, ProposedTask, TaskEdit
-from fact.core.tasks.base import TaskStatus
+from fact.core.proposal import ApplyResult, Proposal, ProposedTask, SubjectFate, TaskEdit, subject_refusal
+from fact.core.tasks.base import TaskStatus, is_internal
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START, with_context
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
@@ -54,10 +55,23 @@ class TaskWriter(Protocol):
 
     async def advance_status(self, key: str, status: TaskStatus) -> None: ...
 
+    async def supersede(self, key: str, comment: str, marker: str) -> None: ...
+
 
 def marker(run_id: str, ref: str) -> str:
     """Return the line ending the body of the task `ref` that planning run `run_id` created."""
     return f"<!-- fact:proposed {run_id}/{ref} -->"
+
+
+def superseded_marker(run_id: str) -> str:
+    """Return the line ending the comment with which planning run `run_id` superseded its session's task."""
+    return f"<!-- fact:superseded {run_id} -->"
+
+
+def superseded_comment(run_id: str, created: list[str]) -> str:
+    """Return the comment closing a superseded task: the tasks that replace it, then its marker."""
+    lines = "\n".join(f"- {key}" for key in created)
+    return f"Superseded by the tasks its planning session created:\n\n{lines}\n\n{superseded_marker(run_id)}\n"
 
 
 def with_criteria(body: str, criteria: list[str]) -> str:
@@ -216,8 +230,15 @@ async def _edit(writer: TaskWriter, edit: TaskEdit, keys: dict[str, str]) -> lis
     return dropped
 
 
-async def apply(writer: TaskWriter, proposal: Proposal, run_id: str) -> ApplyResult:
-    """Write `proposal` through `writer`: the tasks to create in dependency order, then the edits."""
+async def apply(writer: TaskWriter, proposal: Proposal, run_id: str, task_key: str | None = None) -> ApplyResult:
+    """
+    Write `proposal` through `writer`: the tasks to create in dependency order, then the edits, then its subject.
+
+    `task_key` is the planning session's own task: a proposal that would leave it an idea is refused (`ValueError`)
+    before anything is written, and one that supersedes it closes it last.
+    """
+    if task_key is not None and (problem := subject_refusal(proposal, task_key)) is not None:
+        raise ValueError(problem)
     keys: dict[str, str] = {}
     dropped: dict[str, list[str]] = {}
     ordered = proposal.ordered()
@@ -229,4 +250,10 @@ async def apply(writer: TaskWriter, proposal: Proposal, run_id: str) -> ApplyRes
     for edit in proposal.edit:
         if labels := await _edit(writer, edit, keys):
             dropped[edit.key] = list(dict.fromkeys([*dropped.get(edit.key, []), *labels]))
-    return ApplyResult(created=keys, edited=[edit.key for edit in proposal.edit], dropped_labels=dropped)
+    superseded = None
+    if task_key is not None and not is_internal(task_key) and proposal.subject == SubjectFate.SUPERSEDE:
+        created = list(dict.fromkeys(keys.values()))
+        await writer.supersede(task_key, superseded_comment(run_id, created), superseded_marker(run_id))
+        superseded = task_key
+    edited = [edit.key for edit in proposal.edit]
+    return ApplyResult(created=keys, edited=edited, dropped_labels=dropped, superseded=superseded)

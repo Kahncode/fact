@@ -17,7 +17,6 @@ from typing import Any, ClassVar
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import APPLY_PROPOSAL
     from fact.core.experiments import RunExperiments
     from fact.core.gates import (
         ANSWER_GATE,
@@ -31,10 +30,10 @@ with workflow.unsafe.imports_passed_through():
         SessionAction,
         WorkflowStatus,
     )
-    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal
+    from fact.core.proposal import ApplyResult, Proposal
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
-    from fact.sdk.library_stages import ASKING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
+    from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.review import Review
     from fact.sdk.run import SETUP_STAGE, Run
@@ -55,13 +54,16 @@ class FactWorkflow:
     light_workspace: ClassVar[bool] = False
     # each repository cloned shallow and blobless (`--depth 1 --filter=blob:none`): onboarding reads only the tip
     shallow_clone: ClassVar[bool] = False
-    # a planning run: checkpoints land on the default branch, only under the planning paths (`fact.sdk.checkpoints`)
+    # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
+    # default branch, under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""
         super().__init_subclass__(**kwargs)
         workspace = tuple(s for s in WORKSPACE_STAGES if not (cls.light_workspace and s.id == SETUP_STAGE))
+        if cls.planning:
+            workspace = (*workspace, *PLANNING_STAGES)
         cls.stage_manifest = derive_manifest(
             declarations(cls), runner=RUNNER_STAGES, workspace=workspace, asking=ASKING_STAGES
         )
@@ -96,22 +98,28 @@ class FactWorkflow:
 
     async def apply_proposal(self, proposal: Proposal, *, notify: bool = False) -> ApplyResult:
         """
-        Write a planning proposal through the project's task source (the `apply_proposal` control activity).
+        Write a proposal through the project's task source (the `apply_proposal` control activity).
 
-        A planning workflow's Apply: `await self.plan(apply=self.apply_proposal)`. The tasks it creates are marked
-        with this run, so applying again updates them instead of creating them twice. What every Apply wrote so far is
-        the run's `tasks` output, so a run that applied ends `succeeded`, not `nothing_to_do`; what this one wrote is
-        also the `tasks` output of the step that proposed it (the run's last agent step), listed in its side panel.
+        For a run that files tasks on its own, such as `report` (a planning session commits instead: `commit_plan`).
+        The tasks it creates are marked with this run, so applying again updates them instead of creating them twice.
+        What every Apply wrote so far is the run's `tasks` output, so a run that applied ends `succeeded`, not
+        `nothing_to_do`; what this one wrote is also the `tasks` output of the run's last agent step.
 
         `notify` tells a person of each task created (a `task_filed` notification, with Plan and Mark ready): for a
-        run nobody watches, such as `report`. A person's Apply leaves it off: they just pressed it.
+        run nobody watches, such as `report`.
         """
-        run = self.fact_run
-        spec = ApplyProposalInput(run_id=run.input.run_id, project=run.input.project, proposal=proposal, notify=notify)
-        result = await run.activity(APPLY_PROPOSAL, spec, ApplyResult)
-        await run.lifecycle.record_tasks(result.created, result.edited)
-        await run.lifecycle.record_step_tasks(list(result.created.values()), result.edited)
-        return result
+        return await self.fact_run.plan_commit.write(proposal, notify=notify)
+
+    async def commit_plan(self, proposal: Proposal) -> ApplyResult:
+        """
+        Commit a planning session's plan: `await self.plan(commit=self.commit_plan)` (`fact.sdk.planning`).
+
+        Lands the session's spec work on the default branch (under the planning paths), then writes the tasks, the
+        session's own tracker task edited or superseded as the proposal says; what it wrote is the run's `tasks`
+        output. A failure raises `fact.sdk.planning.CommitError`, which the interactive step says and survives:
+        committing again retries, landing nothing and creating nothing twice.
+        """
+        return await self.fact_run.plan_commit.commit(proposal)
 
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
         """Open a gate at `stage` and wait for a person's answer (`fact.sdk.human`)."""
@@ -129,7 +137,7 @@ class FactWorkflow:
 
     @workflow.update(name=SEND_MESSAGE)
     def send_message(self, action: SessionAction) -> None:
-        """Act in the interactive step the run is in: send a message, apply, or finish (`fact.sdk.interactive`)."""
+        """Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`)."""
         self.fact_run.interactive.act(action)
 
     @send_message.validator

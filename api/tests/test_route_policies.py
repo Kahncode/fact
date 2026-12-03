@@ -69,14 +69,15 @@ def _mismatched(route: Route) -> str:
         "project": "remote" if "key" in params else "nope",  # `remote` exists, the task is `fact`'s
         "run_id": "nope",
         "gate_id": "review-1",
-        "key": FILE if artifact else TASK.replace("#", "%23"),
+        "key:path": FILE if artifact else TASK.replace("#", "%23"),
+        "key": "nope",  # a run's output or message, which holds no slash
         "workflow_type": "standard",
         "step_id": "nope",
         "name": "log",
         "stage_id": "implement",
         "attempt": "1",
     }
-    return re.sub(r"{([^}:]+)(:path)?}", lambda m: values[m.group(1)], route.path)
+    return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)
 
 
 @pytest.fixture

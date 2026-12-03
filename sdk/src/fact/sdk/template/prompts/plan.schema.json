@@ -1,0 +1,9 @@
+{
+  "properties": {
+    "plan_complete": {
+      "type": "boolean",
+      "description": "True only when the plan is complete: no open question changes it, every decision is in the spec, and the proposal is whole (on a tracker task, with its subject). The person can then press Commit plan; false otherwise."
+    }
+  },
+  "required": ["plan_complete"]
+}

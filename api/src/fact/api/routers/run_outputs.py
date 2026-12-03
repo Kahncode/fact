@@ -76,5 +76,16 @@ async def list_outputs(run_id: str, session: Session) -> list[OutputOut]:
     return (await outputs_by_run(session, [run_id])).get(run_id, [])
 
 
+@router.get("/runs/{run_id}/outputs/{key}", dependencies=[USER, project("read", by_run(), anonymous=True)])
+async def get_output(run_id: str, key: Key, session: Session) -> OutputOut:
+    """Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none."""
+    if await session.get(Run, run_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    row = await _output(session, run_id, key)
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Run {run_id} has no output {key!r}")
+    return OutputOut.model_validate(row)
+
+
 async def _output(session: AsyncSession, run_id: str, key: str) -> RunOutputRow | None:
     return await session.scalar(select(RunOutputRow).where(RunOutputRow.run_id == run_id, RunOutputRow.key == key))

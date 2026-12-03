@@ -26,6 +26,11 @@ async def test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run(
     assert listed["data"] == {"prs": PRS}
     assert [o["state"] for o in (await client.get(f"/api/v1/runs/{run['id']}")).json()["outputs"]] == ["merged"]
     assert [o["state"] for o in (await client.get("/api/v1/runs")).json()[0]["outputs"]] == ["merged"]
+    proposal = {"output_type": "proposal", "data": {"create": [{"ref": "api", "title": "API"}]}}
+    await client.put(f"/api/v1/runs/{run['id']}/outputs/proposal", json=proposal)
+    read = await client.get(f"/api/v1/runs/{run['id']}/outputs/proposal")
+    assert (read.json()["output_type"], read.json()["data"]) == ("proposal", proposal["data"])
+    assert (await client.get(f"/api/v1/runs/{run['id']}/outputs/nope")).status_code == HTTPStatus.NOT_FOUND
 
 
 async def test_an_output_of_an_unknown_run_or_output_type_is_refused(client: AsyncClient) -> None:
