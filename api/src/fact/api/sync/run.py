@@ -37,7 +37,7 @@ from fact.api.projects import registry
 from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all
 from fact.api.slots import free_ended
-from fact.api.sync.actions import close_finished_parents, hold_unreadable
+from fact.api.sync.actions import close_finished_parents, hold_unreadable, hold_untrusted
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
@@ -121,6 +121,7 @@ async def _github(ctx: SyncContext, report: SyncReport, settings: Settings) -> N
     await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
     report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
+    report.held += await hold_untrusted(ctx.session, ctx.app, rows)
     report.pull_requests = await read_pull_requests(ctx)
     report.finished &= report.pull_requests.finished
 

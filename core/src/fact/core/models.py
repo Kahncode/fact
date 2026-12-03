@@ -234,6 +234,12 @@ class MirroredTask(Base):
     synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
     relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first
     held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
+    # whether an issue's text may reach an agent (`fact.core.tasks.issue_trust`): `trusted`, `untrusted`, or None when
+    # not decided (not read since it changed, not ready, or a permission lookup failed); only a trusted issue is ready
+    trust: Mapped[str | None] = mapped_column(String(20))
+    untrusted_by: Mapped[str | None] = mapped_column(String(100))  # who made it untrusted; None: fact cannot tell
+    untrusted_how: Mapped[str | None] = mapped_column(String(20))  # `author`, `label` or `edit`
+    trust_held_for: Mapped[str | None] = mapped_column(String(130))  # the `<how>:<login>` it was held for, once
     # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
     body: Mapped[str | None] = mapped_column(Text)  # the task body inline
     prompt: Mapped[str | None] = mapped_column(String(200))  # else its body's prompt, `.fact/prompts/<prompt>.md`

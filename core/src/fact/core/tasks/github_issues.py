@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx
 from fact.core.github.app import GitHubApp, split_full_name
-from fact.core.github.client import GitHubNotFoundError
+from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.tasks.base import GITHUB_PREFIX, dependency_key, parse_key
@@ -45,6 +45,7 @@ from fact.core.tasks.github_fields import (
 )
 from fact.core.tasks.github_views import GitHubIssueViews
 from fact.core.tasks.github_writes import GitHubIssueWrites
+from fact.core.tasks.issue_trust import HISTORY_FIELDS, Distrust, IssueHistory, decide, trusted_actors
 from fact.core.types import Task
 
 log = get_logger(__name__)
@@ -52,6 +53,10 @@ log = get_logger(__name__)
 __all__ = ["READY_LABEL", "GitHubIssuesSource", "acceptance_criteria", "complexity", "depends_on_lines", "task_type"]
 
 PER_PAGE = 100
+HISTORY_QUERY = (
+    "query($owner: String!, $name: String!, $number: Int!) {\n"
+    "  repository(owner: $owner, name: $name) { issue(number: $number) {\n    " + HISTORY_FIELDS + "\n  } }\n}"
+)
 MAX_ANCESTORS = 16  # GitHub nests sub-issues 8 levels deep; the bound only guards against a cycle
 
 
@@ -228,6 +233,26 @@ class GitHubIssuesSource(GitHubIssueWrites, GitHubIssueViews, GitHubIssueCreates
             return None
         async with self._client(self.repo) as client:
             return await self._task(client, issue)
+
+    async def untrusted(self, key: str) -> Distrust | None:
+        """
+        Return why issue `key`'s text may not reach an agent, None when it may (`fact.core.tasks.issue_trust`).
+
+        Read from GitHub each time: its author, label events and edit history. A failed read or lookup raises.
+        """
+        parsed = parse_key(key)
+        owner, name = split_full_name(self.repo)
+        bot = (await self.app.app_info()).slug
+        async with self._client(self.repo) as client:
+            variables = {"owner": owner, "name": name, "number": int(parsed.id)}
+            body = (await client.post("/graphql", json={"query": HISTORY_QUERY, "variables": variables})).json()
+            if body.get("errors"):
+                msg = f"GitHub GraphQL failed: {body['errors'][0].get('message', '')}"[:300]
+                raise GitHubError(msg)
+            node = ((body.get("data") or {}).get("repository") or {}).get("issue")
+            if node is None:
+                return Distrust("author", None)  # GitHub shows no such issue: nothing of it is trusted
+            return await decide(IssueHistory.parse(node), trusted_actors(client, self.repo, bot))
 
     async def is_closed(self, key: str) -> bool:
         """Whether issue `key` is closed, for any reason; an issue GitHub no longer shows counts as closed."""
