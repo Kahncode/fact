@@ -6,7 +6,8 @@ job fetches. So in job mode (`job_output`) the process's file descriptors 1 and 
 every structured log line go to the job's log file, which the job uploads to the artifact store
 (`github_job_role.py`): a command a subprocess runs, inheriting them, writes there too. Only `PublicLog` writes to the
 job's real stdout, and only the events of `PUBLIC_EVENTS`, each with the fields listed there and nothing else, every
-value an identifier (`_SAFE`) or `?`: the run id, step names, outcomes and exit codes.
+value an identifier (`_SAFE`) that holds no secret (`fact.core.secrets`, one scan per line) or `?`: the run id, step
+names, outcomes and exit codes.
 """
 
 import logging
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import TextIO
 
 from fact.core.logging import configure_logging
+from fact.core.secrets import SecretsError, scan
 
 # event -> the fields its public line carries
 PUBLIC_EVENTS: Mapping[str, tuple[str, ...]] = {
@@ -28,12 +30,20 @@ PUBLIC_EVENTS: Mapping[str, tuple[str, ...]] = {
     "github_job_ended": ("run_id", "reason", "exit_code"),
 }
 _SAFE = re.compile(r"^[A-Za-z0-9_.:+-]{1,64}$")
-_TOKEN_SHAPED = re.compile(r"(gh[opsur]_|github_pat_|fact_run_|sk-ant-|eyJ)", re.IGNORECASE)
 
 
-def _value(value: object) -> str:
+def _text(value: object) -> str:
     text = str(value.value if hasattr(value, "value") else value)
-    return text if _SAFE.match(text) and not _TOKEN_SHAPED.search(text) else "?"
+    return text if _SAFE.match(text) else "?"
+
+
+def _without_secrets(values: list[str]) -> list[str]:
+    """Each value, or `?` where a scan finds a secret in it (every value when the scan fails: nothing unscanned)."""
+    try:
+        found = {finding.line for finding in scan("\n".join(values), {})}
+    except SecretsError:
+        return ["?"] * len(values)
+    return ["?" if i + 1 in found else value for i, value in enumerate(values)]
 
 
 def public_line(event: Mapping[str, object]) -> str | None:
@@ -42,8 +52,9 @@ def public_line(event: Mapping[str, object]) -> str | None:
     fields = PUBLIC_EVENTS.get(name) if isinstance(name, str) else None
     if fields is None:
         return None
-    parts = [f"{key}={_value(event[key])}" for key in fields if event.get(key) is not None]
-    return " ".join([str(name), *parts])
+    keys = [key for key in fields if event.get(key) is not None]
+    values = _without_secrets([_text(event[key]) for key in keys])
+    return " ".join([str(name), *(f"{key}={value}" for key, value in zip(keys, values, strict=True))])
 
 
 class PublicLog(logging.Handler):

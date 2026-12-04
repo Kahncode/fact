@@ -1,5 +1,5 @@
 """
-Check a built `api` image (`docker/api.Dockerfile`): migrations, `/health`, the UI and its brand images.
+Check a built `api` image (`docker/api.Dockerfile`): its betterleaks, migrations, `/health`, the UI and its brand images.
 
 Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images: the logomark's mask (plain
 git, `scripts/pencil_masks.py`) as a WebP, and the favicon as a PNG, not the git LFS pointer a checkout without LFS
@@ -52,7 +52,23 @@ def wait_healthy() -> None:
     raise RuntimeError(msg)
 
 
+# The scanner the image installed at build (`fact.core.betterleaks.PREINSTALLED`), found without downloading, finds a token
+BETTERLEAKS = """
+from pathlib import Path
+from fact.core import betterleaks, secrets
+path = betterleaks.binary(betterleaks.host_platform(), Path("/nonexistent"))
+assert path.is_relative_to(betterleaks.PREINSTALLED), path
+secrets._binary = lambda: path
+token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # pragma: allowlist secret
+assert secrets.scrub("token " + token, {}).text == "token " + secrets.MARKER
+"""
+
+
 def check(image: str) -> None:
+    scan = docker("run", "--rm", image, "python", "-c", BETTERLEAKS, check=False)
+    if scan.returncode != 0:
+        msg = f"the image's betterleaks does not scan:\n{scan.stdout}{scan.stderr}"
+        raise RuntimeError(msg)
     migrate = docker("run", "--rm", image, "python", "-m", "fact.core.migrate", check=False)
     if migrate.returncode != 0:
         msg = f"migrations failed:\n{migrate.stdout}{migrate.stderr}"
@@ -89,7 +105,7 @@ def main() -> None:
         sys.exit(f"image_smoke: {exc}")
     finally:
         docker("rm", "--force", CONTAINER, check=False)
-    print(f"{image}: migrations, /health, the UI and its brand images ok")
+    print(f"{image}: betterleaks, migrations, /health, the UI and its brand images ok")
 
 
 if __name__ == "__main__":

@@ -23,7 +23,6 @@ from fact.core.fact_harness import FACT_HARNESSES, harness_command
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessRequest, HarnessResult
 from fact.core.harness_spec import FACT_HARNESS
-from fact.core.scrub import Scrubber
 from fact.core.types import StepResult
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, judge
@@ -150,7 +149,7 @@ class AgentActivities:
 
     async def _run(self, spec: AgentStepInput, step: StepContext, progress: Progress) -> None:
         try:
-            harness_env, values = fill(spec.harness, self._secrets())
+            harness_env, held = fill(spec.harness, self._secrets())
         except MissingSecretError as exc:  # removed since the version loaded: a factory error, not tried again
             summary = missing_problem(
                 f"the {spec.stage_id} session's harness {spec.harness.name!r} and its environment", exc.names
@@ -158,7 +157,7 @@ class AgentActivities:
             step.log(summary)
             step.finish(StepOutcome.FAILED_ERROR, summary, {SESSION_END_OUTPUT: "credential_error"})
             return
-        step.scrubber = Scrubber(values)
+        step.held = held
         request, folder = await self._start(spec, step)
         argv = await self._command(spec)
         env = harness_env | harness_files.protocol_env(self._runner, folder)

@@ -4,7 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
-import { buildTranscript, parseMessage, type Item } from "@/lib/transcript";
+import { buildTranscript, parseEvent, type Item } from "@/lib/transcript";
 
 // The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as what it says and
 // the tools it uses, until the turn records its reply in the conversation.
@@ -14,7 +14,7 @@ type Run = Schemas["RunDetail"];
 const SHOWN = 4; // the last few things it did
 
 function Streamed({ step }: { step: StepAttempt }) {
-  const output = useOutputStream(step, "transcript", parseMessage);
+  const output = useOutputStream(step, "transcript", parseEvent);
   const agent = useMemo(() => buildTranscript(output.items, output.count), [output]);
   const items: Item[] = agent.items.slice(-SHOWN);
   return (

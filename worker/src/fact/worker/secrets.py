@@ -6,7 +6,7 @@ from the environment its pool supplies: the runner's `.env` and its process envi
 `docker`), the project's Actions secrets on GitHub runners (the runner workflow passes them as JSON in `FACT_SECRETS`,
 `${{ toJSON(secrets) }}`, which the job reads once and removes from its environment so no subprocess inherits it).
 fact stores none. A value goes to the command whose step references it and nowhere else: never into a Temporal payload,
-and the step's log and transcripts are scrubbed of it (`fact.core.scrub`). A name the runner cannot supply refuses the
+and the step's log and transcripts are scrubbed of it (`fact.core.secrets.scrub_held`). A name the runner cannot supply refuses the
 project version on that runner, a `machine` refusal (`missing_problem`).
 """
 
@@ -54,19 +54,19 @@ def missing(harnesses: Iterable[Harness], secrets: Mapping[str, str]) -> list[st
     return sorted({n for h in harnesses for n in h.secret_names() if not secrets.get(n)})
 
 
-def fill(harness: Harness, secrets: Mapping[str, str]) -> tuple[dict[str, str], list[str]]:
-    """Return the harness's environment with each secret filled in, and the secret values it holds (to scrub)."""
+def fill(harness: Harness, secrets: Mapping[str, str]) -> tuple[dict[str, str], dict[str, str]]:
+    """Return the harness's environment with each secret filled in, and the secrets it holds by name (to scrub)."""
     if lacking := missing([harness], secrets):
         raise MissingSecretError(lacking)
     env: dict[str, str] = {}
-    values: list[str] = []
+    held: dict[str, str] = {}
     for name, value in harness.environment.items():
         if isinstance(value, Secret):
             env[name] = secrets[value.secret]
-            values.append(env[name])
+            held[value.secret] = env[name]
         else:
             env[name] = value
-    return env, values
+    return env, held
 
 
 def missing_problem(who: str, lacking: Iterable[str]) -> str:

@@ -24,7 +24,7 @@ from fact.core.artifacts import step_key
 from fact.core.enums import StepExecutor, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
-from fact.core.scrub import Scrubber
+from fact.core.secrets import Held, scrub_held
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
@@ -63,10 +63,20 @@ class StepContext:
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
-        self.scrubber: Scrubber | None = None
+        self.held: Held = {}
 
     def scrub(self, text: str) -> str:
-        return text if self.scrubber is None else self.scrubber.scrub_line(text)
+        return scrub_held(text, self.held)
+
+    def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
+        """Return JSON data with every string in it scrubbed."""
+        if isinstance(value, str):
+            return self.scrub(value)
+        if isinstance(value, dict):
+            return {k: self.scrub_data(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.scrub_data(v) for v in value]
+        return value
 
     def log(self, line: str) -> None:
         """Append a line to the step's local `output.log`, scrubbed of the secrets its command was given."""
@@ -101,7 +111,7 @@ class StepContext:
         self.result = StepResult(
             outcome=outcome,
             summary=limit_text(self.scrub(summary), SUMMARY_MAX_BYTES),
-            outputs=(outputs or {}) if self.scrubber is None else self.scrubber.scrub_data(outputs or {}),
+            outputs=self.scrub_data(outputs or {}),
             usage=usage or Usage(),
         )
 

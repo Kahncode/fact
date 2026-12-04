@@ -1,0 +1,27 @@
+# fact's betterleaks config (`fact.core.secrets`): betterleaks' default rules, plus fact's own tokens.
+# Every scan passes it with --config, so a repository's own config, ignore file or allow comments never count.
+
+title = "fact"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "fact-pool-token"
+description = "A fact pool token (fact.api.auth.pool_tokens): a runner's credential for its pool."
+regex = '''\b(fact_pool_[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["fact_pool_"]
+
+[[rules]]
+id = "fact-run-token"
+description = "A fact run token (fact.api.auth.run_tokens): a GitHub runners job's credential for its run."
+regex = '''\b(fact_run_[A-Za-z0-9_-]{43})(?:[^A-Za-z0-9_-]|$)'''
+keywords = ["fact_run_"]
+
+# Claude Code's long-lived login (`claude setup-token`), the harness credential a runner holds; the default rules
+# know Anthropic's API and admin keys only
+[[rules]]
+id = "claude-code-oauth-token"
+description = "A Claude Code OAuth token (claude setup-token)."
+regex = '''\b(sk-ant-oat01-[A-Za-z0-9_-]{20,})'''
+keywords = ["sk-ant-oat01"]

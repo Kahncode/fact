@@ -4,7 +4,7 @@ Run a harness command for one agent step: its raw output to the transcript, its 
 The command runs through `Runner.exec` in the run's sandbox (in the run's container on `docker`); canceling the run
 kills its process tree there. Its stdout is the agent's raw output, written line by line to the step's
 `transcript.jsonl`; its stderr goes to the step's log. Every line it stores is scrubbed of the secrets the command was
-given (`StepContext.scrubber`). While it runs, its events file is read every
+given (`StepContext.held`). While it runs, its events file is read every
 `FOLLOW_INTERVAL_S` and mirrored to the step's `events.jsonl` (both sent live with the log), and the events give the
 heartbeats their progress: the turns so far and the session id, which a worker that dies hands to the next attempt
 (`fact.sdk.sessions`).

@@ -7,20 +7,23 @@ import { FilterChip } from "@/components/ui/filter-chip";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { StreamState } from "@/lib/output-stream";
 
-// What the log and the transcript share: the bar above them (live badge, follow toggle, download) and the state
-// shown before any output arrived.
+// What the log and the transcript share: the bar above them (live badge, follow toggle, download; for a transcript
+// the raw transcript's download too, the harness's own output for debugging) and the state shown before any output
+// arrived.
 
 export function OutputToolbar({
   state,
   follow,
   onFollowChange,
   download,
+  raw,
   children,
 }: {
   state: StreamState;
   follow: boolean;
   onFollowChange: (follow: boolean) => void;
   download: string;
+  raw?: string | undefined;
   children?: ReactNode;
 }) {
   const live = state === "live" || state === "connecting";
@@ -50,6 +53,14 @@ export function OutputToolbar({
           Download
         </a>
       </Button>
+      {raw && (
+        <Button variant="secondary" size="sm" asChild>
+          <a href={raw} download>
+            <Icon name="download" />
+            Raw transcript
+          </a>
+        </Button>
+      )}
     </div>
   );
 }

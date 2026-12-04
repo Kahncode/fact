@@ -143,19 +143,26 @@ export function SubagentLine({
   );
 }
 
-function Usage({ answer }: { answer: Answer }) {
+/** A session's usage in one mono line: cost, tokens, turns and, for an answer, how long the step took. */
+export function UsageLine({
+  usage,
+}: {
+  usage: Pick<Answer, "costUsd" | "tokensIn" | "tokensOut" | "turns"> & {
+    durationMs?: number | undefined;
+  };
+}) {
   const parts: ReactNode[] = [
-    answer.costUsd === undefined ? "cost unknown" : formatUsd(answer.costUsd),
+    usage.costUsd === undefined ? "cost unknown" : formatUsd(usage.costUsd),
     <>
-      <CompactNumber value={answer.tokensIn} /> tokens in ·{" "}
-      <CompactNumber value={answer.tokensOut} /> out
+      <CompactNumber value={usage.tokensIn} /> tokens in · <CompactNumber value={usage.tokensOut} />{" "}
+      out
     </>,
-    answer.turns === undefined ? undefined : (
+    usage.turns === undefined ? undefined : (
       <>
-        <CompactNumber value={answer.turns} /> turns
+        <CompactNumber value={usage.turns} /> turns
       </>
     ),
-    answer.durationMs === undefined ? undefined : formatDuration(answer.durationMs / 1000),
+    usage.durationMs === undefined ? undefined : formatDuration(usage.durationMs / 1000),
   ].filter(Boolean);
   return (
     <p className="font-mono text-xs text-muted-foreground">
@@ -199,7 +206,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
         <Heading level="subsection" className="flex items-center gap-2">
           Answer
           <span className="rounded-md bg-paper-sunken px-1.5 font-mono text-xs font-normal">
-            {status ?? (answer.isError ? `error: ${answer.subtype}` : answer.subtype)}
+            {status ?? answer.outcome}
           </span>
         </Heading>
         {answer.structured && (
@@ -211,7 +218,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
       ) : (
         <AnswerFields answer={answer} />
       )}
-      <Usage answer={answer} />
+      <UsageLine usage={answer} />
     </section>
   );
 }
