@@ -56,7 +56,9 @@ export function useOpened(
     enabled: selected !== undefined && inList === undefined && keptRead === undefined,
   });
   const alone =
-    single.data?.id === selected && single.data.resolved_at === null ? single.data : undefined;
+    single.data && single.data.id === selected && single.data.resolved_at === null
+      ? single.data
+      : undefined;
   const opened = listed ?? alone;
   const loading = selected !== undefined && inList === undefined && single.isPending;
   const hidden = selected !== undefined && opened === undefined && !loading;

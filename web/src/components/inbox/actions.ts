@@ -63,7 +63,7 @@ export function useInboxActions() {
   const { mutate } = read;
   const markRead = useCallback(
     (id: number, onRead?: (item: Notification) => void) => {
-      mutate(id, { onSuccess: onRead });
+      mutate(id, onRead && { onSuccess: onRead });
     },
     [mutate],
   );
