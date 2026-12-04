@@ -2,14 +2,15 @@
 The framework's `follow_ups` step, a component of the run: file what its agents left for later (`fact.core.follow_ups`).
 
 A passed session's `follow_ups` answer is kept on the run (`remember`, called by `PullRequestSteps.remember`, as its
-`assumptions` are), deduplicated by title; an answer that is not a valid follow-up (a `ready` status, a label other
-than `type:*` or `complexity:*`) is refused, never downgraded, and listed on the step. At the run's end, however it
-ended but a stop (a failed or `needs_human` end and a Temporal failure escaping `steps()` included), the lifecycle runs
-`file` once: at most `MAX_FOLLOW_UPS` become one `Proposal` of planned tasks or ideas,
-each body naming the run and linking its PRs, written by the `file_follow_ups` control activity (idempotent by the
-proposal's marker, so a retry creates nothing twice); the rest are listed on the step as not created. What it created
-joins the run's `tasks` output, so a run that only left follow-ups ends `succeeded`. Filing never fails the run: a
-failure is the step's warning.
+`assumptions` are), deduplicated by title; an answer that is not a valid follow-up (a `status`, `labels`, an unknown
+field) is refused, never downgraded, and listed on the step. At the run's end, however it ended but a stop (a failed or
+`needs_human` end and a Temporal failure escaping `steps()` included), the lifecycle runs `file` once: every follow-up
+the run kept becomes one idea (`fact:idea`, no status, no other label), `Follow-ups from <task title>`, whose body
+names the task, the run and its PRs, then holds one section per follow-up, written by the `file_follow_ups` control
+activity (idempotent by the proposal's marker, so a retry creates nothing twice). So a run files at most one follow-up
+issue, whatever the number of items, and a person gets one `task_filed`. What it created joins the run's `tasks`
+output, so a run that only left follow-ups ends `succeeded`. Filing never fails the run: a failure is the step's
+warning.
 
 `FollowUpSteps` uses the run's `input`, `prs`, `follow_ups`, `rejected_follow_ups`, `next_attempt`, `activity`,
 `human.note_outcome` and `lifecycle.record_tasks`.
@@ -21,13 +22,16 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import FILE_FOLLOW_UPS
     from fact.core.enums import StepOutcome
-    from fact.core.follow_ups import MAX_FOLLOW_UPS, FileFollowUpsInput, FileFollowUpsResult, FollowUp
+    from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, FollowUp
     from fact.core.proposal import Proposal, ProposedTask
+    from fact.core.tasks.base import parse_key
     from fact.core.types import PRRef, RunInput, StepResult
     from fact.sdk.component import Component
     from pydantic import ValidationError
 
 FOLLOW_UPS_STAGE = "follow_ups"
+FOLLOW_UPS_REF = "follow-ups"  # the one idea's ref in its proposal
+TITLE_MAX_CHARS = 256  # `ProposedTask.title`'s limit
 
 
 class FollowUpSteps(Component):
@@ -45,7 +49,7 @@ class FollowUpSteps(Component):
         run.rejected_follow_ups += [r for r in rejected if r not in run.rejected_follow_ups]
 
     async def file(self) -> None:
-        """File the run's follow-ups as planned tasks or ideas, once; a failure is only a warning."""
+        """File the run's follow-ups as one idea, once; a failure is only a warning."""
         run = self.run
         if self.filed or not (run.follow_ups or run.rejected_follow_ups):
             return
@@ -56,8 +60,7 @@ class FollowUpSteps(Component):
             project=run.input.project,
             stage_id=FOLLOW_UPS_STAGE,
             attempt=attempt,
-            proposal=follow_up_proposal(run.follow_ups[:MAX_FOLLOW_UPS], run.input, run.prs),
-            not_created=[f.title for f in run.follow_ups[MAX_FOLLOW_UPS:]],
+            proposal=follow_up_proposal(run.follow_ups, run.input, run.prs) if run.follow_ups else None,
             rejected=list(run.rejected_follow_ups),
         )
         try:
@@ -90,28 +93,35 @@ def follow_ups_output(result: StepResult) -> tuple[list[FollowUp], list[str]]:
 
 
 def follow_up_proposal(follow_ups: list[FollowUp], run_input: RunInput, prs: list[PRRef]) -> Proposal:
-    """Return the proposal of planned tasks and ideas the follow-ups make, each body naming the run and its PRs."""
-    footer = _footer(run_input, prs)
-    return Proposal(
-        create=[
-            ProposedTask(
-                ref=f"follow-up-{i}",
-                title=f.title,
-                body=f"{f.body.rstrip()}\n\n{footer}" if f.body.strip() else footer,
-                labels=list(f.labels),
-                idea=f.status == "idea",
-            )
-            for i, f in enumerate(follow_ups, start=1)
-        ]
-    )
+    """Return the proposal of the one idea holding every follow-up, in order, its body naming the task, run and PRs."""
+    task = run_input.task
+    title = f"Follow-ups from {' '.join(task.title.split()) or task.key}"
+    sections = [f"## {' '.join(f.title.split())}\n\n{f.body.strip()}".rstrip() for f in follow_ups]
+    body = "\n\n".join([_origin(run_input, prs), *sections])
+    idea = ProposedTask(ref=FOLLOW_UPS_REF, title=title[:TITLE_MAX_CHARS], body=body, idea=True)
+    return Proposal(create=[idea])
 
 
-def _footer(run_input: RunInput, prs: list[PRRef]) -> str:
+def _origin(run_input: RunInput, prs: list[PRRef]) -> str:
+    """Return the body's first line: the task (linked when it has a URL), the run (linked) and its PRs."""
+    task = run_input.task
+    url = _task_url(task.key)
+    named = f"{' '.join(task.title.split())} (`{task.key}`)" if task.title.strip() else f"`{task.key}`"
+    task_part = f"[{named}]({url})" if url else named
     run = f"[{run_input.run_id}]({run_input.run_url})" if run_input.run_url else f"`{run_input.run_id}`"
-    line = f"Left by fact run {run} on {run_input.task.key}."
+    line = f"Left by fact run {run} on {task_part}."
     if prs:
-        line += " PR: " + ", ".join(pr.url for pr in prs) + "."
-    return f"---\n\n{line}"
+        line += f" {'PR' if len(prs) == 1 else 'PRs'}: " + ", ".join(pr.url for pr in prs) + "."
+    return line
+
+
+def _task_url(key: str) -> str | None:
+    """Return the tracker page of the task `key`, or `None` for an internal task, which has none."""
+    try:
+        parsed = parse_key(key)
+    except ValueError:
+        return None
+    return f"https://github.com/{parsed.repo}/issues/{parsed.id}" if parsed.repo else None
 
 
 def _title_key(title: str) -> str:

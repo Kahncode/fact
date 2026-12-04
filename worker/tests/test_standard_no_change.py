@@ -17,7 +17,7 @@ from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
 
-DESIGN = {"title": "docs(spec): how to do it", "body": "Options, and the one I recommend.", "status": "idea"}
+DESIGN = {"title": "docs(spec): how to do it", "body": "Options, and the one I recommend."}
 
 
 class Filer:
@@ -29,7 +29,8 @@ class Filer:
     @activity.defn(name=FILE_FOLLOW_UPS)
     async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
         self.calls.append(spec)
-        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create)})
+        tasks = spec.proposal.create if spec.proposal is not None else []
+        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)})
 
 
 def _shipped_nothing(fakes: FakeActivities) -> None:
@@ -51,7 +52,9 @@ async def test_a_run_without_a_change_files_its_follow_ups_and_succeeds() -> Non
     assert result.outcome == RunOutcome.SUCCEEDED
     assert [o.output_type for o in result.outputs] == [OutputType.TASKS]  # no change set
     [spec] = filer.calls
-    assert [t.title for t in spec.proposal.create] == [DESIGN["title"]]
+    assert spec.proposal is not None
+    [idea] = spec.proposal.create
+    assert f"## {DESIGN['title']}\n\n{DESIGN['body']}" in idea.body
     _shipped_nothing(fakes)
 
 

@@ -104,7 +104,7 @@ class Run:
         self.assumptions: list[str] = []  # every passed agent session's `assumptions`, for the PR description
         self.spec_ambiguous = False  # an agent session found the spec ambiguous
         self.follow_ups: list[FollowUp] = []  # every passed agent session's `follow_ups`, filed at the run's end
-        self.rejected_follow_ups: list[str] = []  # answers that were not valid follow-ups (a `ready` one), listed
+        self.rejected_follow_ups: list[str] = []  # answers that were not valid follow-ups (with a `status`), listed
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
         self.pushed_heads: set[str] = (
             set()
