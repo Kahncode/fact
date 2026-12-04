@@ -176,7 +176,7 @@ class Onboard(Workflow):
         """Ask for the person's choices at `configure` until they are valid; None if they reject it."""
         problem = ""
         while True:
-            summary = f"{home.reason} Choose the project's repositories, task source, runner pool, harness and model."
+            summary = f"{home.reason} Choose the project's repositories, task source, runner pool."
             details = {"summary": f"{problem}{summary}", "choices": home.choices.model_dump(mode="json")}
             answer = await self.gate(self.configure, details)
             if answer.decision != GateDecision.APPROVE:

@@ -301,12 +301,12 @@ Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
+| `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 
 The API holds no harness secret, not even Claude Code's token: a GitHub runners job's credentials are only its run's
 Temporal JWT and run token. The secrets a project's harnesses reference (`secret("NAME")` in its `.fact/workflows/`,
 `CLAUDE_CODE_OAUTH_TOKEN` for `claude_code()`) are that project's repository Actions secrets, which its runner workflow
 (`worker/src/fact/worker/templates/fact-runner.yaml`) passes to the job as `FACT_SECRETS: ${{ toJSON(secrets) }}`.
-| `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 
 The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument
 `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build: `GET /api/v1/version` names it, and the control worker
