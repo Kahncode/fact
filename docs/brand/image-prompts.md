@@ -7,7 +7,7 @@ Prompts for the pencil illustrations of fact: the app's empty states (issue #409
 1. Open a new chat and paste the **meta prompt** once.
 2. For each image send only the subject line from the lists below. Ask for four variants and pick one.
 3. If the style drifts, if text appears in the picture, or if the background is not flat, paste the meta prompt again, then re-roll.
-4. Save the original, full size, as a PNG or a JPG (the Gemini app saves JPEG, which is fine): `web/public/brand/sketches/<name>.jpg` for the app, `site/src/assets/illustrations/<name>.jpg` for the landing page. The build measures each image's own background on its border (Gemini's cream varies a little from `#F0ECE1`) and turns it into transparent paper, so a flat background matters more than anything else.
+4. Save the original, full size, as a PNG or a JPG (the Gemini app saves JPEG, which is fine): `brand/pencil/<name>.jpg`, one folder for every image, whether the app or the landing page shows it, then run `uv run scripts/pencil_masks.py` (`brand/pencil/README.md`). The script measures each image's own background on its border (Gemini's cream varies a little from `#F0ECE1`) and turns it into transparent paper, so a flat background matters more than anything else.
 
 ## Meta prompt
 
