@@ -261,8 +261,11 @@ jobs:
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
     steps:
-      # without LFS, as Cloudflare Pages builds: everything the site serves is a plain file under site/
+      # with LFS, so the build's prebuild (scripts/lfs-fetch.ts) finds the pencil masks real and downloads nothing; a
+      # Cloudflare Pages build checks out without LFS and the prebuild fills the pointers
       - uses: actions/checkout@v4
+        with:
+          lfs: true
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.15"
@@ -286,8 +289,8 @@ jobs:
     if: needs.paths.outputs.images == 'true'
     runs-on: ubuntu-latest
     steps:
-      # without LFS, as Railway checks out: the api image's `lfs` stage fetches the UI's brand images itself, and the
-      # smoke check below fails if they are still pointers
+      # without LFS, as Railway checks out: the api image's `lfs` stage fetches the UI's brand images and pencil masks
+      # itself, and the smoke check below fails if the logomark mask or the favicon is still a pointer
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:

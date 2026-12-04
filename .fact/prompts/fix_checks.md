@@ -29,7 +29,7 @@ $acceptance_criteria
 - The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite existing commits: add new ones.
 - Fix only what the failing checks need.
-- Anything outside this fix that you notice goes in `follow_ups` (a `title`, a `body`, and a `status` of `planned` or `idea`), never into the change.
+- A real problem outside this fix that you checked and that is worth a person's time goes in `follow_ups` (a `title` and a `body` that opens in plain words with the area, what a person would notice and why it matters, then the technical detail), never into the change; fact files them as one idea a person plans later. Most fixes leave none: `[]` is the expected answer.
 - A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 

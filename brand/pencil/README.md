@@ -8,7 +8,7 @@ page's subjects are in `docs/brand/image-prompts.md`).
 | File | What it is | Shown at |
 | --- | --- | --- |
 | `<name>.jpg` or `.png` (here) | the image as generated, 2048 x 2048, committed as is (git LFS) | never: the source |
-| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` and the same in `site/src/assets/pencil/` | its two masks, framed to the drawing (cut to it plus a 3% margin), longest side at most 1200 px, written by `uv run scripts/pencil_masks.py` (plain git, so the site and the API image build without LFS) | the app and the site, filled with `ink` and `sage` by `PencilImage`, fitted whole in its box and centred |
+| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` and the same in `site/src/assets/pencil/` | its two masks, framed to the drawing (cut to it plus a 3% margin), longest side at most 1200 px, written by `uv run scripts/pencil_masks.py` (git LFS; every build fills the pointers itself or checks out with LFS: the api image's `lfs` stage, the site's `prebuild`, CI's `site` job) | the app and the site, filled with `ink` and `sage` by `PencilImage`, fitted whole in its box and centred |
 
 Every image gets the same treatment and goes to both the app and the site, so either can show any of them; the name is
 unique across all of them (for a sketch, its `SketchName`). To add or replace one: generate it as below, save the

@@ -7,7 +7,7 @@
     },
     "follow_ups": {
       "type": "array",
-      "description": "Work you leave for later, which fact files as an issue at the end of the run: the proper refactor behind a fix made at the surface, the options of a design, anything out of the task's scope. Never started by itself: a person plans it later. Empty when none.",
+      "description": "Rare: a real problem outside the task that you checked and that is worth a person's time, held to a code review's bar (no nitpick, no speculation, no restatement of the task). fact files all of a run's follow-ups as one idea issue, which a person plans later; nothing starts by itself. Most runs answer [], which is the expected answer.",
       "items": {
         "type": "object",
         "properties": {
@@ -17,24 +17,7 @@
           },
           "body": {
             "type": "string",
-            "description": "Markdown: what and why, and which existing lines or code it would replace or remove."
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "planned",
-              "idea"
-            ],
-            "default": "idea",
-            "description": "planned: its plan is clear enough to plan from (fact:planned, Backlog); idea: not planned yet (fact:idea)."
-          },
-          "labels": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "pattern": "^(type|complexity):[A-Za-z0-9._-]+$"
-            },
-            "description": "Optional: its type:* and complexity:* labels only."
+            "description": "Markdown for a person who does not know that code: first, in plain words, the area of fact it is about (what that part does), what a person would notice (the symptom in the UI or on GitHub, or that it is an internal cost nothing shows) and why it matters; then the technical detail: files, functions, the proposed change, which existing lines or code it would replace or remove."
           }
         },
         "required": [
