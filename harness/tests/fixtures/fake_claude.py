@@ -41,6 +41,7 @@ def _save_sessions(lines: list[str]) -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(newline="\n")  # LF on every platform, as the real CLI writes
     if os.environ.get("FAKE_SKIP_STDIN"):
         return 1
     prompt = sys.stdin.read()

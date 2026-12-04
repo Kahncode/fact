@@ -30,10 +30,10 @@ async def test_a_token_written_over_two_writes_of_one_line_is_stored_scrubbed(
 ) -> None:
     key, local = f"runs/{run_id}/implement/1/output.log", tmp_path / "output.log"
     live = LiveOutput(client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=1)
-    local.write_text(f"cloning\nexport GITHUB_TOKEN={TOKEN[:12]}", encoding="utf-8")
+    local.write_text(f"cloning\nexport GITHUB_TOKEN={TOKEN[:12]}", encoding="utf-8", newline="\n")
     await live.flush()
     assert await _stored(client, key) == "cloning\n"  # the partial line waits for its newline
-    with local.open("a", encoding="utf-8") as f:
+    with local.open("a", encoding="utf-8", newline="\n") as f:
         f.write(f"{TOKEN[12:]}\nthe end {TOKEN}")
     await live.flush()
     assert await _stored(client, key) == "cloning\nexport GITHUB_TOKEN=[scrubbed]\n"
@@ -46,11 +46,11 @@ async def test_the_run_s_tokens_and_the_harness_credential_are_scrubbed_from_eve
 ) -> None:
     reporter = StepReporter(BASE, client, log_dir=tmp_path / "logs", held=lambda: HELD)
     diff = tmp_path / "d.patch"
-    diff.write_text(f"+token = {RUN_TOKEN}\n", encoding="utf-8")
+    diff.write_text(f"+token = {RUN_TOKEN}\n", encoding="utf-8", newline="\n")
     async with reporter.step(run_id, "implement", StepExecutor.AGENT, 1) as s:
         s.log(f"git clone https://x-access-token:{RUN_TOKEN}@github.com/acme/widget")
         transcript = s.log_path.with_name(TRANSCRIPT_NAME)
-        transcript.write_text(f'{{"text": "CLAUDE_CODE_OAUTH_TOKEN={HARNESS}"}}\n', encoding="utf-8")
+        transcript.write_text(f'{{"text": "CLAUDE_CODE_OAUTH_TOKEN={HARNESS}"}}\n', encoding="utf-8", newline="\n")
         assert await s.attach_transcript(transcript) is not None
         diff_key = await s.attach("diff.patch", diff)
         s.finish(StepOutcome.PASSED)
