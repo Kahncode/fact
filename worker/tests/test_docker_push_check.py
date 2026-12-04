@@ -1,7 +1,7 @@
 """
 The check before a push on the `docker` pool: fact's own pinned betterleaks, read-only, in an image that ships none.
 
-The real-Docker test uses a tiny image with git and a bare repository inside standing in for GitHub, and no betterleaks.
+The real-Docker test uses a tiny image with git, git-lfs and a bare repository inside standing in for GitHub, and no betterleaks.
 """
 
 import random
@@ -35,7 +35,7 @@ _RANDOM = random.Random(7020)  # noqa: S311 - made-up tokens, built here so no f
 READ_TOKEN = "ghs_" + "".join(_RANDOM.choices(string.ascii_letters + string.digits, k=36))  # the run's read token
 FIXTURE_TOKEN = "ghp_" + "".join(_RANDOM.choices(string.ascii_letters + string.digits, k=36))  # held by no one
 DOCKERFILE = f"""FROM {BASE_IMAGE}
-RUN apk add --no-cache git && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
+RUN apk add --no-cache git git-lfs && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
 COPY --chown=fact:fact remote.git /srv/remote.git
 """
 
