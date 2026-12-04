@@ -1,4 +1,12 @@
-"""Artifact store: files (logs, transcripts, diffs) kept outside the DB and addressed by key."""
+"""
+Artifact store: files (logs, transcripts, diffs) kept outside the DB and addressed by key.
+
+A store scrubs every text artifact it is given before storing it (`put_bytes`, `put_file`, `put_stream`;
+`docs/spec/19-cloud.md`, Secrets are scrubbed on write): a UTF-8 text goes through `fact.core.secrets` with the secrets
+the process holds (`held`), anything else is stored as is. A failed scan raises `SecretsError` and stores nothing. The
+one exception is what a runner wrote, which it scrubbed itself: its presigned upload to the local store
+(`put_stream(..., scrub=False)`, as S3 stores it) and the live append (`append`).
+"""
 
 import asyncio
 import os
@@ -12,12 +20,24 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import BinaryIO, Literal, Protocol, runtime_checkable
 
 from fact.core.presign import URLSigner
+from fact.core.secrets import Held, scrub
 
 PresignMethod = Literal["GET", "PUT"]
 TMP_DIR = ".tmp"
 STEP_LOGS = "step-logs"  # under a machine's `data_dir`: `step-logs/<run_id>/`, the step logs its runner kept
 _WINDOWS_LOCK_OFFSET = 2**31 - 2  # Windows locks byte ranges (32-bit offsets): one byte far past any log
 _RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def scrubbed(data: bytes, held: Held) -> bytes:
+    """Return `data` with every secret in it replaced when it is a UTF-8 text; anything else as is."""
+    if not data:
+        return data
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data  # not a text artifact
+    return scrub(text, held).text.encode("utf-8", errors="surrogatepass")
 
 
 class InvalidArtifactKeyError(ValueError):
@@ -60,7 +80,8 @@ class ArtifactStore(Protocol):
     """
     Backend-neutral interface: the local folder (`LocalArtifactStore`) or Supabase Storage (`S3ArtifactStore`).
 
-    Every call but `put_stream` blocks: call it from async code through `asyncio.to_thread`. `presign` returns a URL
+    Every write scrubs a text artifact first (`scrubbed`), but a runner's own upload (`put_stream` with `scrub`
+    False). Every call but `put_stream` blocks: call it from async code through `asyncio.to_thread`. `presign` returns a URL
     that allows one method on one key for `expires_in` seconds with no other credential: what a runner uploads and
     downloads through (`19-cloud.md`, Credentials stay where they belong). The local store's is a path on the API.
     """
@@ -69,7 +90,7 @@ class ArtifactStore(Protocol):
 
     def put_file(self, key: str, path: Path) -> None: ...
 
-    async def put_stream(self, key: str, chunks: AsyncIterable[bytes]) -> None: ...
+    async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None: ...
 
     def open(self, key: str) -> BinaryIO: ...
 
@@ -133,11 +154,12 @@ def validate_key(key: str) -> str:
 
 
 class LocalArtifactStore:
-    """Stores artifacts as files under `root`; its presigned URLs are the API's, signed by `signer`."""
+    """Stores artifacts as files under `root`, scrubbed of `held`; its presigned URLs are the API's, signed by `signer`."""
 
-    def __init__(self, root: Path, signer: URLSigner | None = None) -> None:
+    def __init__(self, root: Path, signer: URLSigner | None = None, held: Held | None = None) -> None:
         self.root = root.resolve()
         self.signer = signer or URLSigner(secrets.token_hex(32))
+        self.held: Held = held or {}
 
     def path_for(self, key: str) -> Path:
         """Filesystem path of a key; it is always inside the root."""
@@ -165,14 +187,20 @@ class LocalArtifactStore:
             tmp.unlink(missing_ok=True)
 
     def put_bytes(self, key: str, data: bytes) -> None:
+        data = scrubbed(data, self.held)
         with self._atomic(key) as (f, _):
             f.write(data)
 
     def put_file(self, key: str, path: Path) -> None:
-        with self._atomic(key) as (f, _), path.open("rb") as src:
-            shutil.copyfileobj(src, f)
+        self.put_bytes(key, path.read_bytes())
 
-    async def put_stream(self, key: str, chunks: AsyncIterable[bytes]) -> None:
+    async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None:
+        if scrub:
+            data = bytearray()
+            async for chunk in chunks:
+                data += chunk
+            await asyncio.to_thread(self.put_bytes, key, bytes(data))
+            return
         with self._atomic(key) as (f, _):
             async for chunk in chunks:
                 await asyncio.to_thread(f.write, chunk)
@@ -212,7 +240,7 @@ class LocalArtifactStore:
 
     def append(self, key: str, offset: int, data: bytes) -> int:
         """
-        Write `data` at byte `offset` of the artifact and return its new size.
+        Write `data` at byte `offset` of the artifact and return its new size; a runner's live output, scrubbed by it.
 
         Idempotent: bytes already written (a retried chunk, or one the end-of-step upload already covered) are skipped,
         so a chunk is never written twice. An offset past the end raises `AppendOffsetError`: a chunk is missing.

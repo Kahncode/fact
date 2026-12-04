@@ -329,7 +329,7 @@ export interface paths {
         get: operations["get_presigned_api_v1_presigned__key__get"];
         /**
          * Put Presigned
-         * @description Store the body as the artifact the URL names, replacing it whole.
+         * @description Store the body as the artifact the URL names, replacing it whole, as sent: the runner scrubbed it, as for S3.
          */
         put: operations["put_presigned_api_v1_presigned__key__put"];
         post?: never;
@@ -1617,9 +1617,8 @@ export interface paths {
          *
          *     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
          *
-         *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
-         *     as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets
-         *     and known token shapes (best effort), the offsets still the stored file's bytes.
+         *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an
+         *     anonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.
          */
         get: operations["attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get"];
         put?: never;

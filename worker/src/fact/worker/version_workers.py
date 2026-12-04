@@ -18,6 +18,7 @@ from fact.core.activity_contract import machine_queue, past_cap_queue, runner_qu
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities
@@ -104,6 +105,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
     run_github: RunGitHub | None = None,
     registry: Registry | None = None,
+    held: Mapping[str, str] | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
@@ -113,9 +115,16 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App the control
     activities use (the control worker's); `run_github` the runner's GitHub through the API, which the push asks its
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`).
+    What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
+    every token `run_github` gave.
     """
     default_sandbox = project.default_sandbox if project else None
-    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
+    own = held_from_settings(settings) | dict(held or {})
+
+    def runner_held() -> dict[str, str]:
+        return own | (run_github.held() if run_github is not None else {})
+
+    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs", held=runner_held)
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     secrets = settings.harness_secrets() if runner.capabilities().isolation != "none" else {}
     agent = AgentActivities(reporter, runner, on_usage, secrets=secrets)

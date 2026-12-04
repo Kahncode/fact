@@ -2,8 +2,8 @@
 Public projects: an anonymous visitor reads a public project's pages, and nothing else (`19-cloud.md`, Auth).
 
 The marked reads answer a public project, and 404 for a private, internal or unknown one; no route but a GET or HEAD
-may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts are scrubbed for an anonymous
-reader only; `/stream` follows one public project, ends once it is private, and counts its anonymous connections.
+may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts read as stored, the runner
+having scrubbed them, by an anonymous reader as by a member; `/stream` follows one public project, ends once it is private, and counts its anonymous connections.
 """
 
 import json
@@ -18,20 +18,17 @@ from fact.api.auth import USER, UnclassedRouteError, mount
 from fact.api.auth.policy import project, route_policies
 from fact.api.auth.resolvers import by_project
 from fact.api.events import ChangeEvent, ChangeType
-from fact.api.routers.stream import MAX_HELD_LINE
 from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow, Step
-from fact.core.secrets import MARKER
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update
 from sse_stream import SseStream, open_stream
 
-SECRET = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token in an agent's log  # pragma: allowlist secret
-LOG = f"cloning\nexport GITHUB_TOKEN={SECRET}\ndone, no newline at the end {SECRET}"
+LOG = "cloning\nexport GITHUB_TOKEN=[scrubbed]\ndone, no newline at the end é"  # as the runner stored it
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
 NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox item, a gate its run waits at
@@ -187,45 +184,13 @@ async def _output(app: FastAPI, path: str, headers: dict[str, str] | None) -> st
 
 
 @pytest.mark.parametrize("name", ["log", "transcript", "raw_transcript"])
-async def test_an_anonymous_output_read_is_scrubbed_and_a_signed_in_one_is_not(seeded: FastAPI, name: str) -> None:
+async def test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s(seeded: FastAPI, name: str) -> None:
     path = f"/api/v1/runs/r-pub/stages/implement/attempts/1/output/{name}/stream"
-    scrubbed = await _output(seeded, path, {})
-    assert SECRET not in scrubbed
-    assert scrubbed == LOG.replace(SECRET, MARKER)  # every line, the last one without its newline too
-    assert await _output(seeded, path, None) == LOG  # signed in: as stored
+    assert await _output(seeded, path, {}) == await _output(seeded, path, None) == LOG
+    start = LOG.index("TOKEN")  # inside a line: read from there, as stored
+    assert await _output(seeded, f"{path}?offset={start}", {}) == LOG[start:]
     async with open_stream(seeded, path.replace("r-pub", "r-priv"), {}) as stream:
         assert stream.status == HTTPStatus.NOT_FOUND
-
-
-async def test_a_scrubbed_read_resumes_at_a_line_boundary(seeded: FastAPI) -> None:
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    async with open_stream(seeded, path, {}) as stream:
-        first = json.loads((await stream.next()).data)
-    assert first["offset"] == LOG.rindex("\n") + 1  # whole lines only: the tail waits for its newline or the end
-
-
-async def test_a_scrubbed_read_from_inside_a_secret_starts_at_its_line(seeded: FastAPI) -> None:
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    line = LOG.index("export")
-    for start in [LOG.index(SECRET) + 1, LOG.rindex(SECRET) + 1]:
-        text = await _output(seeded, f"{path}?offset={start}", {})
-        assert SECRET[1:] not in text, start
-        assert LOG[LOG.rfind("\n", 0, start) + 1 :].replace(SECRET, MARKER) == text
-    text = await _output(seeded, path, {"Last-Event-ID": str(line + 3)})
-    assert text == LOG[line:].replace(SECRET, MARKER)
-
-
-async def test_an_overlong_line_is_cut_at_whitespace_and_a_read_inside_it_starts_there(seeded: FastAPI) -> None:
-    filler = "é" * (MAX_HELD_LINE // 2)  # two bytes each: a whole held line without a space
-    stored = f"x{filler} {SECRET} {filler}é"  # the second filler at an odd byte: a 64 KiB read ends inside an `é`
-    key = step_key("r-pub", "implement", 1, "output.log")
-    seeded.state.artifacts.put_bytes(key, stored.encode())
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    text = await _output(seeded, path, {})
-    assert text == stored.replace(SECRET, MARKER)  # the secret whole, no character split into U+FFFD
-    start = len(f"x{filler} ".encode()) + 1
-    text = await _output(seeded, f"{path}?offset={start}", {})
-    assert text == f"{MARKER} {filler}é"  # from the whitespace before the secret, within the held window
 
 
 async def test_artifacts_stay_signed_in(anonymous: AsyncClient) -> None:

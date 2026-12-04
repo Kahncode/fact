@@ -83,11 +83,11 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.settings = settings
         app.state.engine = engine
         app.state.broker = Broker()
-        app.state.sessions = session_factory(engine, session_class(app.state.broker))
+        app.state.held = held_from_settings(settings)  # scrubbed from what the API stores (`fact.api.scrubbing`)
+        app.state.sessions = session_factory(engine, session_class(app.state.broker, app.state.held))
         app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
-        app.state.held = held_from_settings(settings)  # scrubbed from anonymous logs and transcripts
         # Anonymous `/stream` connections open now: a plain count, as each request runs on this one event loop; a
         # restart loses it along with the connections it counted, so it changes nothing but the cap.
         app.state.anonymous_streams = 0

@@ -43,6 +43,9 @@ class AppRunGitHub:
     async def revoke(self, token: str) -> None:
         await self.app.revoke_token(token)
 
+    def held(self) -> dict[str, str]:
+        return {}
+
     async def identity(self) -> tuple[str, str]:
         bot = await self.app.bot_identity()
         return bot.name, bot.email

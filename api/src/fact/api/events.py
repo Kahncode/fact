@@ -20,9 +20,11 @@ from contextlib import contextmanager
 from typing import Any, Protocol, Self
 
 import httpx
+from fact.api import scrubbing
 from fact.api.event_topics import EVERYTHING, ChangeEvent, ChangeType, Scope, Subscription, Topic
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Project, Run, Step
+from fact.core.secrets import Held
 from sqlalchemy import event, select
 from sqlalchemy.orm import Session
 
@@ -188,9 +190,14 @@ def _project_names(session: Session, pending: Pending) -> dict[int, str]:
         return dict(session.execute(select(Project.id, Project.name).where(Project.id.in_(ids))).all())
 
 
-def session_class(broker: Publisher) -> type[Session]:
-    """Make a `Session` subclass whose commits publish to `broker` (the app's, or a `Forwarder`); others are untouched."""
+def session_class(broker: Publisher, held: Held | None = None) -> type[Session]:
+    """
+    Make a `Session` subclass whose commits publish to `broker` (the app's, or a `Forwarder`); others are untouched.
+
+    Its flushes also scrub what agents and people wrote of the secrets the process `held` (`fact.api.scrubbing`).
+    """
     cls = type("BrokerSession", (Session,), {})
+    scrubbing.listen(cls, held or {})
     names: dict[int, str] = {}
 
     def before_commit(session: Session) -> None:

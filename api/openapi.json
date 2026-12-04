@@ -9589,7 +9589,7 @@
         "summary": "Get Presigned"
       },
       "put": {
-        "description": "Store the body as the artifact the URL names, replacing it whole.",
+        "description": "Store the body as the artifact the URL names, replacing it whole, as sent: the runner scrubbed it, as for S3.",
         "operationId": "put_presigned_api_v1_presigned__key__put",
         "parameters": [
           {
@@ -13551,7 +13551,7 @@
     },
     "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream": {
       "get": {
-        "description": "Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.\n\nThe output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is\nas stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets\nand known token shapes (best effort), the offsets still the stored file's bytes.",
+        "description": "Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.\n\nThe output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an\nanonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.",
         "operationId": "attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get",
         "parameters": [
           {
