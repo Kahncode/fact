@@ -1,0 +1,145 @@
+"""
+The planning tests' world: project `acme` names `plan` as its planning workflow; its pool `local` takes one run at a time.
+
+Temporal is a fake that records each start and each cancel, and GitHub one that lists the work branch's open PRs and
+deletes it. The helpers start a New task, Plan and Discard through the API and read what they left.
+"""
+
+import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
+
+import httpx
+import pytest
+from fact.api.app import create_app
+from fact.api.mirror import store
+from fact.core.github import Installation, InstallationToken, github_client
+from fact.core.github import app as github_app
+from fact.core.models import RunOutputRow
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.types import RunInput
+from fastapi import FastAPI
+from httpx import AsyncClient, Response
+from run_start_env import Connection, write_config
+from task_repo import NEXT, PROJECT, PROJECT_YAML, TASK_REPO, write
+
+ISSUE = f"gh:{TASK_REPO}#{NEXT}"
+MESSAGE = "Let people export their runs as CSV.\n\nOne file per project, from the Runs page."
+PROPOSAL = {"create": [{"ref": "export", "title": "Export runs as CSV"}]}
+
+
+class FakeTemporal:
+    """
+    Accept every start (or raise `refuse` while it is set), recording its workflow type and input, and every cancel.
+
+    A workflow's result is there at once, unless `ending` is set: then it waits for that event.
+    """
+
+    def __init__(self) -> None:
+        self.started: list[tuple[str, RunInput]] = []
+        self.cancelled: list[tuple[str, str]] = []
+        self.refuse: Exception | None = None
+        self.ending: asyncio.Event | None = None
+
+    async def start_workflow(self, wf_type: str, arg: RunInput, *, id: str, task_queue: str) -> None:  # noqa: A002
+        del id, task_queue
+        if self.refuse is not None:
+            raise self.refuse
+        self.started.append((wf_type, arg))
+
+    def get_workflow_handle(self, workflow_id: str) -> FakeTemporal.Handle:
+        return FakeTemporal.Handle(self, workflow_id)
+
+    class Handle:
+        """A workflow handle that records its cancel and returns its result once the workflow ends."""
+
+        def __init__(self, fake: FakeTemporal, workflow_id: str) -> None:
+            self.fake, self.workflow_id = fake, workflow_id
+
+        async def cancel(self, *, reason: str) -> None:
+            self.fake.cancelled.append((self.workflow_id, reason))
+
+        async def result(self) -> None:
+            if self.fake.ending is not None:
+                await self.fake.ending.wait()
+
+
+class FakeGitHub:
+    """The App: answers `open_prs` for any PR list, records each branch deleted (404 for a branch in `missing`)."""
+
+    def __init__(self) -> None:
+        self.open_prs: list[dict] = []
+        self.deleted: list[str] = []
+        self.missing: set[str] = set()
+
+    async def installation_token(self, repo: str) -> InstallationToken:
+        del repo
+        return InstallationToken("ghs_fake", datetime.now(UTC) + timedelta(hours=1), Installation(7, "acme"))
+
+    def api_client(self, token: str) -> httpx.AsyncClient:
+        return github_client(token, api_url="https://api.github.test", transport=httpx.MockTransport(self._answer))
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, json=self.open_prs)
+        repo = request.url.path.removeprefix("/repos/").split("/git/")[0]
+        if repo in self.missing:
+            return httpx.Response(404, json={"message": "Reference does not exist"})
+        self.deleted.append(request.url.path)
+        return httpx.Response(204)
+
+
+def planner_settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
+    """Configure `acme` with its planning workflow; the caller resets the settings once done."""
+    planner = PROJECT_YAML.replace("  default: standard\n", "  default: standard\n  plan: plan\n")
+    write(checkout, {".fact/project.yaml": planner})
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+    reset_settings()
+    return Settings()
+
+
+def fake_github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
+    """Return a `FakeGitHub` installed as the shared App."""
+    fake = FakeGitHub()
+    monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: fake)
+    return fake
+
+
+@asynccontextmanager
+async def planning_app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
+    """Run the API with `temporal` as its Temporal client."""
+    application = create_app(settings)
+    async with application.router.lifespan_context(application):
+        application.state.temporal = Connection(temporal)  # type: ignore[arg-type]
+        yield application
+
+
+async def new_task(client: AsyncClient, message: str = MESSAGE) -> dict:
+    response = await client.post(f"/api/v1/projects/{PROJECT}/planning-sessions", json={"message": message})
+    assert response.status_code == HTTPStatus.CREATED, response.text
+    return response.json()
+
+
+async def plan(client: AsyncClient, key: str) -> Response:
+    return await client.post(f"/api/v1/projects/{PROJECT}/tasks/{key.replace('#', '%23')}/plan")
+
+
+async def discard(client: AsyncClient, key: str) -> Response:
+    return await client.post(f"/api/v1/projects/{PROJECT}/tasks/{key.replace('#', '%23')}/draft/discard")
+
+
+async def add_output(app: FastAPI, run_id: str, key: str, data: dict) -> None:
+    async with app.state.sessions() as session:
+        session.add(RunOutputRow(run_id=run_id, key=key, output_type=key, data=data))
+        await session.commit()
+
+
+async def task_row(app: FastAPI, key: str) -> tuple[str, str | None, str | None]:
+    """Return the task's state, close reason and body."""
+    async with app.state.sessions() as session:
+        row = await store.find(session, key)
+        assert row is not None
+        return row.state, row.close_reason, row.body

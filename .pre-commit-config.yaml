@@ -10,11 +10,13 @@ repos:
           - --unsafe
         exclude: ^deploy/temporal/config\.yaml$ # a Go template the server renders (`# enable-template`)
 
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.5.0
+  # the staged changes, with fact's config only, as CI scans the commits (`.github/betterleaks.toml`); pre-commit builds
+  # the pinned release with Go, which it downloads itself when none is installed
+  - repo: https://github.com/betterleaks/betterleaks
+    rev: v1.10.1
     hooks:
-      - id: detect-secrets
-        args: ["--baseline", ".secrets.baseline"]
+      - id: betterleaks
+        args: ["--config", ".github/betterleaks.toml", "--ignore-gitleaks-allow", "--no-banner"]
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
@@ -52,4 +54,12 @@ repos:
         name: docs-inert
         entry: uv run python scripts/docs_inert.py
         language: system
+        pass_filenames: false
+      # The pencil masks follow their sources (docs/spec/20-site.md, Illustrations): when a source under brand/pencil/
+      # or the script changes, it writes the masks that changed and fails, so the commit is made again with them.
+      - id: pencil-masks
+        name: pencil-masks
+        entry: uv run python scripts/pencil_masks.py --hook
+        language: system
+        files: ^(brand/pencil/|scripts/pencil_masks\.py$)
         pass_filenames: false

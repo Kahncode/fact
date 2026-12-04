@@ -10,9 +10,8 @@ box and skipping homes whose installation is under `task_sync.rate_floor` (`fact
 collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
 adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), frees the
-slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), prunes the
-old webhook deliveries (`fact.api.webhooks.deliveries`) and, given a Temporal connection, stops each planning run no
-person sent a message to for `interactive.expire_after` (`fact.api.planning_expiry`).
+slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
+the old webhook deliveries (`fact.api.webhooks.deliveries`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then the end of every open run whose Temporal
 workflow already closed (`fact.api.sync.closed_runs`), then `start_next` for every pool (`start_all`), so a slot that
@@ -31,13 +30,12 @@ from fact.api.held_notifications import notify_held_tasks
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
-from fact.api.planning_expiry import expire_planning_runs
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
 from fact.api.projects import registry
 from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all
 from fact.api.slots import free_ended
-from fact.api.sync.actions import close_finished_parents, hold_unreadable
+from fact.api.sync.actions import close_finished_parents, hold_unreadable, hold_untrusted
 from fact.api.sync.budget import Budgets, Deadline, SyncContext
 from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
@@ -74,7 +72,6 @@ class SyncReport:
     finished: bool = True  # False: the time box cut it
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
-    expired: list[str] = field(default_factory=list)  # workflow ids of planning runs stopped as no one talks to them
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
 
 
@@ -121,6 +118,7 @@ async def _github(ctx: SyncContext, report: SyncReport, settings: Settings) -> N
     await ctx.session.commit()  # the actions wait on GitHub: never with the write lock held
     report.closed_parents = await close_finished_parents(ctx.session, ctx.app, rows)
     report.held = await hold_unreadable(ctx.session, ctx.app, rows, ctx.synced)
+    report.held += await hold_untrusted(ctx.session, ctx.app, rows)
     report.pull_requests = await read_pull_requests(ctx)
     report.finished &= report.pull_requests.finished
 
@@ -156,9 +154,6 @@ async def sync_pass(
         await _sweep(session, report)
         report.freed = await free_ended(session)
         await session.commit()
-        if temporal is not None:
-            expire_after = settings.interactive.expire_after
-            report.expired = await expire_planning_runs(session, temporal, expire_after, datetime.now(UTC))
     return report
 
 

@@ -6,6 +6,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.api.app import create_app
 from fact.api.auth.session import COOKIE, Identity
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id, workflow_type
@@ -29,7 +30,6 @@ from temporalio import workflow
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError, RPCStatusCode
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 
@@ -56,14 +56,13 @@ class StubStandard:
         return run_input
 
 
-def test_routing_and_step_limits_come_from_the_project() -> None:
+def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.11",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
-            "defaults": {"harness": "claude-code", "model": "haiku"},
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
@@ -71,19 +70,19 @@ def test_routing_and_step_limits_come_from_the_project() -> None:
         ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     )
     run = run_input(found, "run-1")
-    assert (run.defaults, run.step_defaults) == (config.defaults, config.step_defaults)
+    assert run.step_defaults == config.step_defaults
 
 
 def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.11",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
     )
-    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(model="opus")})
+    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(prompt="fix_bug")})
     workflows = {"standard": WorkflowConfig(), "bugfix": bugfix}
 
     def found(task_type: TaskType) -> FoundTask:
@@ -207,7 +206,7 @@ async def test_temporal_down_is_503(client: AsyncClient) -> None:
 
 
 async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient) -> None:
-    env_cm = await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter)
+    env_cm = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter)
     async with (
         env_cm as env,
         Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),
@@ -245,7 +244,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.11",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

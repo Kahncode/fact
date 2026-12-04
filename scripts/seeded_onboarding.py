@@ -38,7 +38,7 @@ MANIFEST = [
 ]
 ONBOARD_TASKS = f"fact:{FACTORY_PROJECT}/onboard-"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
-QUESTION = f"Configure {PROJECT}: its repositories, task source, runner pool, harness and model."
+QUESTION = f"Configure {PROJECT}: its repositories, task source, runner pool."
 
 
 def _ok(response: httpx.Response) -> Any:  # noqa: ANN401

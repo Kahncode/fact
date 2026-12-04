@@ -8,6 +8,7 @@ import {
 
 import { api, type Schemas } from "@/api/client";
 import { isInternalKey } from "@/lib/task-key";
+import { isScheduleOff } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -123,24 +124,48 @@ export function useRefetchTasks() {
 }
 
 /** Start the project's workflow for the task, as a person (`POST /runs`). */
-async function startRun(project: string, taskKey: string) {
+async function startRun(project: string, taskKey: string, instructions = "") {
   const { data, error, response } = await api.POST("/api/v1/runs", {
-    body: { task_key: taskKey, project, override_deps: false, scheduled: false, handoff: true },
+    body: {
+      task_key: taskKey,
+      project,
+      override_deps: false,
+      scheduled: false,
+      handoff: true,
+      instructions,
+    },
   });
   if (!response.ok || !data) throw refusal(error, response);
   return data;
 }
 
-/** Run now on one project's task. */
+/** Run now on one project's task, with instructions for the run (empty: none). */
 export function useStartRun(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: (taskKey: string) => startRun(project, taskKey),
+    mutationFn: ({ taskKey, instructions }: { taskKey: string; instructions?: string }) =>
+      startRun(project, taskKey, instructions),
     onSuccess: refetch,
   });
 }
 
-/** Mark ready: add `fact:ready` to the issue (dropping `fact:planned`). */
+/** Mark planned: turn a scheduled task off (`fact:planned` on its row), so it ignores its fires. */
+export function useMarkPlanned(project: string) {
+  const refetch = useRefetchTasks();
+  return useMutation({
+    mutationFn: async (key: string) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/planned",
+        { params: { path: { project, key } } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
+/** Mark ready: add `fact:ready` to the issue (dropping `fact:planned`), or turn a scheduled task back on. */
 export function useMarkReady(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
@@ -160,10 +185,11 @@ export function useMarkReady(project: string) {
 export function useReleaseTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (key: string) => {
+    /** Release `key`, with instructions for its next run (empty: none). */
+    mutationFn: async ({ key, instructions }: { key: string; instructions: string }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/release",
-        { params: { path: { project, key } } },
+        { params: { path: { project, key } }, body: { instructions } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
@@ -173,6 +199,7 @@ export function useReleaseTask(project: string) {
 }
 
 const READY_LABEL = "fact:ready";
+const IDEA_LABEL = "fact:idea";
 
 type RunNowFields = Pick<Task, "state" | "labels" | "blocked_by" | "schedule">;
 
@@ -191,9 +218,18 @@ export function canRunNow(task: RunNowFields): boolean {
   return task.state === "ready" && marked(task);
 }
 
-/** Whether Mark ready has something to do: an open task not yet marked ready (a scheduled task's schedule does it). */
+/** Whether the task is an idea (`fact:idea`): it needs a planning session, and is never marked ready nor run. */
+export function isIdea(task: Pick<Task, "labels">): boolean {
+  return task.labels.some((label) => label.toLowerCase() === IDEA_LABEL);
+}
+
+/**
+ * Whether Mark ready has something to do: an open task not yet marked ready, or a scheduled task switched off; never
+ * an idea, which needs planning first (the API refuses it, 409).
+ */
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
-  return !task.schedule && task.state !== "closed" && !marked(task);
+  if (task.schedule) return isScheduleOff(task);
+  return task.state !== "closed" && !marked(task) && !isIdea(task);
 }
 
 /** Why Run now cannot start the task, in a few words; undefined when it can. */

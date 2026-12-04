@@ -22,6 +22,10 @@ A call runs the loop from its three slots, each replaceable by passing a callabl
   approve sends the loop round again (its note goes to the next fix session), reject ends the run `needs_human`.
   The slot gets the failures and how many fixes ran, and returns the instructions to loop again with, or None to end
   the run.
+
+A run without a change (`fact.sdk.changes`) runs none of them: the step is skipped and records nothing. A step that
+checks what the workspace holds whatever changed (onboarding's check of a home's existing `.fact/`) declares
+`needs_change=False`.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -40,13 +44,14 @@ with workflow.unsafe.imports_passed_through():
         FactDirChangedInput,
         ShellStepInput,
     )
-    from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.enums import RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import QUESTION_STAGE, question_of
+    from fact.sdk.changes import skips_without_change
     from fact.sdk.failures import failure_context
-    from fact.sdk.outcomes import RunEnded, needs_human, step_ended
+    from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.script import Script
     from fact.sdk.step_defaults import resolve, timeout_s
     from fact.sdk.steps import Agent, Step, session_failed
@@ -167,6 +172,7 @@ class Checks(Step):
         run: RunSlot | None = None,
         on_exhausted: ExhaustedSlot | None = None,
         script: Script[Any, Any] | None = None,
+        needs_change: bool = True,
     ) -> None:
         super().__init__(label, StepExecutor.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
         self.checks = tuple(checks)
@@ -174,6 +180,7 @@ class Checks(Step):
         self.max_fixes = max_fixes
         self.fix_prompt = fix_prompt
         self.script = script
+        self.needs_change = needs_change  # False: it checks what the workspace holds, a change or not
         self.run_slot: RunSlot = run_script(script) if script is not None else run or run_checks
         self.fix_slot: FixSlot = fix if fix is not None and not isinstance(fix, Agent) else fix_with_agent
         self.exhausted_slot: ExhaustedSlot = on_exhausted or ask_a_person
@@ -195,7 +202,15 @@ class Checks(Step):
         return run.stage(self.id).prompt or self.fix_prompt
 
     async def run_on(self, run: Run) -> list[CheckResult]:
-        """Loop until every check passes, and return their results; a person who ends the loop ends the run."""
+        """
+        Loop until every check passes, and return their results; a person who ends the loop ends the run.
+
+        A run without a change (`fact.sdk.changes`) has nothing to check: no check runs, and no result is returned,
+        unless the step was declared `needs_change=False`.
+        """
+        if self.needs_change and await skips_without_change(run, self.id):
+            run.check_results = []
+            return []
         instructions: str | None = ""
         while True:
             failures, fixes = await self._until_green(run, instructions or "")
@@ -203,7 +218,9 @@ class Checks(Step):
                 return list(run.check_results)
             instructions = await self.exhausted_slot(self, run, failures, fixes)
             if instructions is None:
-                raise needs_human(stuck(self, failures, fixes))
+                limit = self.max_fixes_on(run)
+                cause = RunEndCause.OUT_OF_ATTEMPTS if fixes >= limit else RunEndCause.NOT_PASSED
+                raise needs_human(stuck(self, failures, fixes), end=stage_end(run, self.id, cause, limit))
 
     async def _until_green(self, run: Run, instructions: str) -> tuple[list[Failure], int]:
         """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green) and the fixes."""

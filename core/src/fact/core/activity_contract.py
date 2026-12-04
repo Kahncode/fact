@@ -14,6 +14,7 @@ from typing import Literal
 
 from fact.core.activity_inputs import (
     AgentStepInput,
+    BranchHeadsInput,
     Check,
     CheckpointInput,
     CheckpointResult,
@@ -25,10 +26,16 @@ from fact.core.activity_inputs import (
     GateOpenedInput,
     HandoffInput,
     HandoffStep,
+    LandPlanInput,
+    LandPlanResult,
     ManifestEntry,
     MergeChangeSetInput,
+    MergePlanPRInput,
+    MergePlanPRResult,
     MergeResult,
     NotifyInput,
+    OpenPlanPRInput,
+    OpenPlanPRResult,
     PostCostCommentInput,
     PushBranchInput,
     RecordOutputInput,
@@ -42,6 +49,7 @@ from fact.core.activity_inputs import (
     StepOutcomeInput,
     SyncBaseInput,
     TaskEvent,
+    WorkspaceChangedInput,
 )
 from fact.core.change_set_inputs import (
     ChangeSetFacts,
@@ -81,6 +89,7 @@ __all__ = [
     "ANSWER_TIMEOUT",
     "APPLY_PROPOSAL",
     "APP_SLUG",
+    "BRANCH_HEADS",
     "CANCEL_GITHUB_RUNNER",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
@@ -101,12 +110,15 @@ __all__ = [
     "HEARTBEAT_TIMEOUT",
     "INFRA_RETRY",
     "LABEL_CHANGE_SET",
+    "LAND_PLAN",
     "LONG_WAIT_RETRY",
     "MERGE_CHANGE_SET",
+    "MERGE_PLAN_PR",
     "NOTHING_YET",
     "NOTIFY",
     "NO_RETRY",
     "OPEN_CHANGE_SET",
+    "OPEN_PLAN_PR",
     "POLL_RETRY",
     "POST_COMMENT",
     "POST_COST_COMMENT",
@@ -137,12 +149,15 @@ __all__ = [
     "WAIT_FOR_CI",
     "WAIT_FOR_REVIEW",
     "WORKFLOW_QUEUE_PREFIX",
+    "WORKSPACE_CHANGED",
+    "WORKTREE_STATES",
     "WRITE_HANDOFF",
     "ActivitySpec",
     "AgentStepInput",
     "AppSlugInput",
     "ApplyProposalInput",
     "ApplyResult",
+    "BranchHeadsInput",
     "CIPoll",
     "CancelGitHubRunnerInput",
     "Cancellation",
@@ -166,12 +181,18 @@ __all__ = [
     "HandoffInput",
     "HandoffStep",
     "LabelChangeSetInput",
+    "LandPlanInput",
+    "LandPlanResult",
     "ManifestEntry",
     "MergeChangeSetInput",
     "MergeMethod",
+    "MergePlanPRInput",
+    "MergePlanPRResult",
     "MergeResult",
     "NotifyInput",
     "OpenChangeSetInput",
+    "OpenPlanPRInput",
+    "OpenPlanPRResult",
     "PRDescription",
     "PostCommentInput",
     "PostCostCommentInput",
@@ -199,6 +220,7 @@ __all__ = [
     "WaitForAnswerInput",
     "WaitForCIInput",
     "WaitForReviewInput",
+    "WorkspaceChangedInput",
     "Zone",
     "github_runner_queue",
     "machine_queue",
@@ -227,6 +249,15 @@ FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`
 SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
 PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
+# whether the run has a change at all: without one, the steps that check, review or ship it do nothing
+WORKSPACE_CHANGED = "workspace_changed"
+BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
+LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
+# then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged
+OPEN_PLAN_PR = "open_plan_pr"
+MERGE_PLAN_PR = "merge_plan_pr"
+# the tree of each clone's files as they are, uncommitted and untracked ones included: where a read-only step started
+WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
@@ -274,6 +305,10 @@ CANCEL_GITHUB_RUNNER = "cancel_github_runner"
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
 # `(progress, session_id)`, the details the step hands the worker's heartbeat wrapper.
 AGENT_INTERRUPTED = "AgentInterrupted"
+# `push_branch` fails with this non-retryable ApplicationError type when the pushed commits hold a secret the runner
+# holds (`fact.worker.push_check`): nothing was pushed, and the run ends `needs_human`; the message names the commit,
+# file, line and secret, never its value.
+PUSH_SECRET_REFUSED = "PushSecretRefused"  # noqa: S105 - an error type, not a secret
 
 HEARTBEAT_INTERVAL = timedelta(seconds=30)  # the worker heartbeats every running activity this often
 HEARTBEAT_TIMEOUT = timedelta(minutes=2)  # an attempt not heard from for this long is given up and retried
@@ -347,7 +382,13 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # git in the run's clone: through the runner, so on the run's queue (`docker`: in its container)
     PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
     CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
-    CLASSIFY_SIGNALS: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
+    BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
+    LAND_PLAN: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `checkpoint`
+    WORKTREE_STATES: ActivitySpec("workspace", CONTROL_DURATION),  # hashes each clone's files, in a scratch index
+    WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
+    OPEN_PLAN_PR: _CONTROL,  # reuses the work branch's open PR
+    MERGE_PLAN_PR: _CONTROL,  # an already merged PR is merged
+    CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
     OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _CONTROL,
     POST_COST_COMMENT: _CONTROL,

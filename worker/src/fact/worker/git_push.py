@@ -5,27 +5,34 @@ The push runs `git lfs push origin <branch>` first, then `git push --no-verify o
 explicitly, so the repository's pre-push hooks (where `git lfs` would otherwise upload) never run. A project's checks
 belong in `pre-commit` hooks or check steps.
 
-The write token reaches the two commands only through their environment: as `GITHUB_TOKEN` (which the `docker` pool's
-credential helper reads, and which keeps the runner from adding its read token) and as an `http.<url>.extraHeader`
-for `https://github.com/` in `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`. It is never in argv, never
-written to a git config file, and is redacted from every output line handed to the caller.
+The write token reaches the two commands only through their environment: as `GITHUB_TOKEN` (which the credential helper
+fact passes on the `docker` pool reads, and which keeps the runner from adding its read token) and as an
+`http.<url>.extraHeader` for `https://github.com/` in `GIT_CONFIG_COUNT`/`GIT_CONFIG_KEY_n`/`GIT_CONFIG_VALUE_n`. It is never in argv, never
+written to a git config file, and is redacted from every output line handed to the caller. The commands run git as
+the runner's `fact_git` says (`fact.worker.workspace_git`), so nothing of the agent's sees the token, and the caller
+revokes it once its pushes end (`fact.worker.activities.plan_push`).
 
-`land_on_default` is a planning run's push instead (`docs/spec/08-planning.md`, The planner): it rebases the clone's
-commits onto the default branch and pushes them there, fetching and rebasing again when the remote refuses the push as
-not a fast-forward; a rebase conflict pushes nothing and stays in progress for the agent. `commit_pending`,
-`fetch_default` and `touched_paths` prepare it.
+`-c` cannot take back every setting of the clone's `.git/config` (a URL-specific `http.<url>.sslVerify`, any
+`lfs.customtransfer.<name>.path`), so before the token reaches git every command that gets it (`push_branch`, and the land step's
+`plan_land.fetch_default` and `plan_land.delete_remote_branch`) refuses a clone whose own config holds one that starts
+a program, redirects the transport or weakens TLS while git or `git lfs` holds the token (`refuse_unsafe_clone`).
+
+A planning session's work branch is pushed with `push_branch` too, fast-forward only; its commit lands through
+`fact.worker.plan_land`. fact never forces a push.
 
 `run_git` runs git on the host, for the factory's own checkouts (`loader.py`), never for a run's clone.
 """
 
 import base64
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 
-from fact.worker.landing import Landed, landing
+from fact.core.secrets import Held
+from fact.worker.push_check import PushCheckError, PushFinding, check_push
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
-from fact.worker.runners.docker import TOKEN_ENV
 from fact.worker.runners.process import build_env, spawn, stream
+from fact.worker.runners.sandbox_git import TOKEN_ENV
 from fact.worker.workspace_git import WorkspaceGit
 
 GIT_TIMEOUT = 600.0
@@ -34,6 +41,14 @@ GITHUB_URL = "https://github.com/"  # the write token's header goes to GitHub on
 # how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
 # commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
 REJECTED = "\t[rejected]"
+# sections of the clone's own config fact never pushes with: TLS, proxies and headers (`http`), URL rewrites (`url`),
+# helpers (`credential`), other files (`include`, `includeif`), signing programs (`gpg`), and git-lfs's transfer
+# agents and endpoints (`lfs`, but for what git-lfs writes there itself: `LFS_OWN`)
+UNSAFE_SECTIONS = frozenset({"http", "url", "credential", "include", "includeif", "gpg", "lfs"})
+UNSAFE_KEYS = frozenset({"core.gitproxy", "core.askpass", "push.gpgsign"})  # a program, or the signing one
+UNSAFE_REMOTE_KEYS = frozenset({"proxy", "proxyauthmethod", "pushurl", "lfsurl", "lfspushurl", "vcs"})
+LFS_OWN = frozenset({"access", "locksverify"})  # `lfs.<url>.access`, `lfs.<url>.locksverify`, written by git-lfs
+CLONE_SCOPES = frozenset({"local", "worktree"})  # the clone's `.git/config` and what it includes, `config.worktree`
 
 
 class PushError(RuntimeError):
@@ -42,6 +57,23 @@ class PushError(RuntimeError):
 
 class PushRefusedError(PushError):
     """The branch must not be pushed, such as the repository's default branch."""
+
+
+class PushSecretError(PushError):
+    """
+    The pushed commits hold a secret the runner holds (`fact.worker.push_check`): nothing was pushed.
+
+    The commits stay in the clone. The message names each commit, file and line and the secret by name, never its value.
+    """
+
+    def __init__(self, branch: str, findings: Sequence[PushFinding]) -> None:
+        listed = "; ".join(str(finding) for finding in findings)
+        super().__init__(
+            f"refusing to push {branch!r}: its commits hold a secret fact holds ({listed}); nothing was pushed, the"
+            " commits stay in the workspace: remove the secret from them by hand, and rotate it"
+        )
+        self.branch = branch
+        self.findings = tuple(findings)
 
 
 class PushRejectedError(PushError):
@@ -125,7 +157,7 @@ async def current_branch(git: WorkspaceGit) -> str:
         raise PushError(str(exc)) from exc
 
 
-async def _has_lfs(git: WorkspaceGit) -> bool:
+async def has_lfs(git: WorkspaceGit) -> bool:
     """
     Whether `git lfs` runs where the clone is.
 
@@ -134,7 +166,38 @@ async def _has_lfs(git: WorkspaceGit) -> bool:
     return await git.ok("lfs", "version")
 
 
-async def _run(
+def unsafe_setting(name: str) -> bool:
+    """Whether a key of the clone's config (as `git config --name-only` prints it) may take the push over."""
+    section, _, rest = name.partition(".")
+    section, variable = section.lower(), rest.rpartition(".")[2].lower()
+    if section == "lfs":
+        return not (rest.lower() == "repositoryformatversion" or ("." in rest and variable in LFS_OWN))
+    if section == "remote":
+        return variable in UNSAFE_REMOTE_KEYS
+    return section in UNSAFE_SECTIONS or f"{section}.{variable}" in UNSAFE_KEYS
+
+
+async def unsafe_settings(git: WorkspaceGit) -> list[str]:
+    """Return the keys of the clone's own config (with what it includes) that `unsafe_setting` refuses."""
+    try:
+        lines = await git.lines("config", "--list", "--name-only", "--show-scope", "--includes")
+    except RunnerError as exc:
+        raise PushError(str(exc)) from exc
+    keys = (line.partition("\t") for line in lines)
+    return sorted({name for scope, _, name in keys if scope in CLONE_SCOPES and unsafe_setting(name)})
+
+
+async def refuse_unsafe_clone(git: WorkspaceGit, action: str) -> None:
+    """Raise `PushRefusedError` before `action` hands git the token when the clone's config could take it over."""
+    if unsafe := await unsafe_settings(git):
+        msg = (
+            f"refusing to {action}: the clone's git config sets {', '.join(unsafe)}, which could take the push"
+            " and its token over; remove them from its .git/config"
+        )
+        raise PushRefusedError(msg)
+
+
+async def run_logged(
     git: WorkspaceGit, args: list[str], env: dict[str, str], log: Callable[[str], None], redact: Callable[[str], str]
 ) -> None:
     log(f"$ git {' '.join(args)}")
@@ -146,20 +209,24 @@ async def _run(
         raise PushError(msg)
 
 
-async def push_branch(
+async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     git: WorkspaceGit,
     branch: str,
     *,
     default_branch: str,
     token: str | None,
     log: Callable[[str], None],
+    held: Held = MappingProxyType({}),
+    found: Callable[[Sequence[PushFinding]], None] | None = None,
 ) -> str:
     """
     Push `branch` to the clone's `origin`, LFS objects first, without pre-push hooks; return the commit pushed.
 
     Refuses the default branch and a branch not checked out in the clone, and never forces: a push the remote refuses
     as not a fast-forward raises `PushRejectedError`, naming the remote's head; any other failure `PushError`. Output
-    lines go to `log`, redacted.
+    lines go to `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
+    `held` (by name to value; the write `token` is added) raises `PushSecretError`, betterleaks' findings alone go to
+    `found` and the push goes on.
     """
     if branch == default_branch:
         msg = f"refusing to push {branch!r}: it is the repository's default branch"
@@ -171,9 +238,11 @@ async def push_branch(
     if checked_out != branch:
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)
+    await refuse_unsafe_clone(git, f"push {branch!r}")
+    await check_secrets(git, branch, {**held, "GitHub token (push)": token} if token else held, log, found)
     env, redact = push_env(token), redactor(token)
-    if await _has_lfs(git):
-        await _run(git, ["lfs", "push", "origin", branch], env, log, redact)
+    if await has_lfs(git):
+        await run_logged(git, ["lfs", "push", "origin", branch], env, log, redact)
     else:
         log("git-lfs is not installed here: no LFS object to push")
     args = ["push", "--no-verify", "--porcelain", "origin", f"refs/heads/{branch}:refs/heads/{branch}"]
@@ -189,6 +258,30 @@ async def push_branch(
     return await git.value("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
 
 
+async def check_secrets(
+    git: WorkspaceGit,
+    branch: str,
+    held: Held,
+    log: Callable[[str], None],
+    found: Callable[[Sequence[PushFinding]], None] | None,
+) -> None:
+    """Check what a push of `branch` sends (`fact.worker.push_check`); log the time it took and what it found."""
+    try:
+        check = await check_push(git, branch, held)
+    except PushCheckError as exc:
+        msg = f"the pushed commits could not be checked for secrets, nothing was pushed: {exc}"
+        raise PushError(msg) from exc
+    log(f"checked the pushed commits for secrets in {check.seconds:.2f}s")
+    for finding in check.held:
+        log(f"a secret fact holds: {finding}")
+    if check.held:
+        raise PushSecretError(branch, check.held)
+    for finding in check.rules:
+        log(f"warning: betterleaks found a secret, pushed anyway: {finding}")
+    if check.rules and found is not None:
+        found(check.rules)
+
+
 async def _remote_head(git: WorkspaceGit, branch: str, env: dict[str, str], redact: Callable[[str], str]) -> str | None:
     """Return the commit `origin`'s `branch` is at, or None if it cannot be read."""
     code, lines = await git("ls-remote", "origin", f"refs/heads/{branch}", env=env, redact=redact)
@@ -196,111 +289,6 @@ async def _remote_head(git: WorkspaceGit, branch: str, env: dict[str, str], reda
     return fields[0] if fields else None
 
 
-# A planning run's checkpoint (`docs/spec/08-planning.md`, The planner): its commits land on the default branch.
-PLANNING_COMMIT_MESSAGE = "docs: planning checkpoint"
-PLANNING_PUSH_ATTEMPTS = 5  # each rejected push fetches, rebases and pushes again, up to this many pushes
-
-
-async def rebase_conflict(git: WorkspaceGit) -> list[str] | None:
-    """
-    Return the files left unmerged when a rebase is stopped in the clone; None without one.
-
-    A rebase in progress holds `rebase-merge/` (or `rebase-apply/`) in the git directory; `REBASE_HEAD` is no sign, as
-    git leaves it after the rebase ends. `hash-object` reads the folder's `head-name`, failing when there is none.
-    """
-    for folder in ("rebase-merge", "rebase-apply"):
-        path = await git.value("rev-parse", "--git-path", f"{folder}/head-name")
-        if await git.ok("hash-object", "--no-filters", path):
-            break
-    else:
-        return None
-    code, lines = await git("diff", "--name-only", "--diff-filter=U")
-    return sorted({line.strip() for line in lines if line.strip()}) if code == 0 else []
-
-
-async def commit_pending(git: WorkspaceGit, log: Callable[[str], None]) -> bool:
-    """Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks; whether it did."""
-    try:
-        if not await git.lines("status", "--porcelain"):
-            return False
-        await git.lines("add", "--all")
-        log(f"$ git commit --no-verify -m {PLANNING_COMMIT_MESSAGE!r}")
-        for line in await git.lines("commit", "--no-verify", "--quiet", "-m", PLANNING_COMMIT_MESSAGE):
-            log(line)
-    except RunnerError as exc:
-        raise PushError(str(exc)) from exc
-    return True
-
-
-async def fetch_default(git: WorkspaceGit, default_branch: str, token: str | None, log: Callable[[str], None]) -> None:
-    """Bring `origin/<default branch>` up to date."""
-    ref = f"+refs/heads/{default_branch}:refs/remotes/origin/{default_branch}"
-    await _run(git, ["fetch", "--no-tags", "origin", ref], push_env(token), log, redactor(token))
-
-
 async def ahead_of_default(git: WorkspaceGit, default_branch: str) -> bool:
     """Whether the clone's HEAD holds commits `origin/<default branch>` does not."""
     return not await git.ok("merge-base", "--is-ancestor", "HEAD", f"refs/remotes/origin/{default_branch}")
-
-
-async def touched_paths(git: WorkspaceGit, default_branch: str) -> list[str]:
-    """
-    Every path a commit of HEAD not on `origin/<default branch>` touches, renames as their two paths.
-
-    Each commit's own paths, and the whole change since the merge base too, so a merge commit hides none.
-    """
-    base = f"refs/remotes/origin/{default_branch}"
-    try:
-        per_commit = await git.lines("log", "--no-renames", "--format=", "--name-only", f"{base}..HEAD")
-        net = await git.lines("diff", "--no-renames", "--name-only", f"{base}...HEAD")
-    except RunnerError as exc:
-        raise PushError(str(exc)) from exc
-    return sorted({*per_commit, *net})
-
-
-async def land_on_default(
-    git: WorkspaceGit,
-    default_branch: str,
-    *,
-    token: str | None,
-    log: Callable[[str], None],
-    attempts: int = PLANNING_PUSH_ATTEMPTS,
-) -> Landed:
-    """
-    Rebase the clone's commits onto `origin/<default branch>` and push them to it, fetching and rebasing again on a rejection.
-
-    The caller fetched the default branch first. A rebase that stops on a conflict pushes nothing and stays in progress for the agent to resolve: `Landed.conflict`
-    names its files. Never forces; still rejected after `attempts` pushes, or any other failure, raises `PushError`.
-    """
-    env, redact = push_env(token), redactor(token)
-    target = f"refs/heads/{default_branch}"
-    for attempt in range(1, attempts + 1):
-        if attempt > 1:
-            await fetch_default(git, default_branch, token, log)
-        log(f"$ git rebase origin/{default_branch}")
-        code, lines = await git("rebase", "--no-verify", f"refs/remotes/origin/{default_branch}")
-        for line in lines:
-            log(line)
-        if code != 0:
-            conflict = await rebase_conflict(git)
-            if conflict is None:
-                msg = f"git rebase failed ({code}): {' '.join(lines)[-1000:]}"
-                raise PushError(msg)
-            return Landed(conflict=conflict)
-        commits, diff = await landing(git, f"refs/remotes/origin/{default_branch}")
-        if await _has_lfs(git):
-            await _run(git, ["lfs", "push", "origin", "HEAD"], env, log, redact)
-        args = ["push", "--no-verify", "--porcelain", "origin", f"HEAD:{target}"]
-        log(f"$ git {' '.join(args)}")
-        code, lines = await git(*args, env=env, redact=redact)
-        for line in lines:
-            log(line)
-        if code == 0:
-            head = await git.value("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
-            return Landed(head=head, commits=commits, diff=diff)
-        if not any(line.startswith("!") and REJECTED in line for line in lines):
-            msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
-            raise PushError(msg)
-        log(f"{default_branch} moved on meanwhile: fetching and rebasing again")
-    msg = f"the remote still refused {default_branch!r} as not a fast-forward after {attempts} pushes"
-    raise PushError(msg)

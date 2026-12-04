@@ -1,7 +1,7 @@
 import { useTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { TaskLink } from "@/components/links";
-import { LiveQuery } from "@/components/states";
+import { LiveQuery, Loading } from "@/components/states";
 import { Description } from "@/components/tasks/task-detail";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
@@ -41,7 +41,7 @@ export function TaskContext({ project, taskKey }: { project: string; taskKey: st
                     Runs
                   </Heading>
                   {placeholder ? (
-                    <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
+                    <Loading label="Reading its runs…" />
                   ) : (
                     <TaskRuns project={project} runs={detail.runs} now={now} />
                   )}

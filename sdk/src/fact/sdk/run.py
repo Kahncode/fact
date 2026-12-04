@@ -33,16 +33,17 @@ with workflow.unsafe.imports_passed_through():
         RunStartedInput,
         StepOutcomeInput,
     )
-    from fact.core.enums import RunOutcome, StepOutcome
+    from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
+    from fact.core.harness_spec import Harness
     from fact.core.sandboxes import LIGHT_SANDBOX
     from fact.core.types import (
         PRRef,
         RunInput,
         RunOutput,
-        RunResult,
         StageSettings,
+        StepResult,
         WorkspaceHandle,
         WorkspaceSpec,
     )
@@ -60,10 +61,12 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
-    from fact.sdk.outcomes import RunEnded
+    from fact.sdk.outcomes import needs_human
+    from fact.sdk.planning import PlanningSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.slots import SlotSteps, needs_slot
+    from fact.sdk.step_defaults import HARNESS
     from fact.sdk.stop import StopSteps
     from fact.sdk.task_status import TaskStatusSteps
     from fact.sdk.wakes import Wakes
@@ -111,6 +114,8 @@ class Run:
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
         self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it
+        self.changed = False  # the run was seen to have a change (`fact.sdk.changes`): it keeps it
+        self.last_step: StepResult | None = None  # the last agent step's result: an Apply records its tasks there
         self.slots = SlotSteps(self)
         self.lifecycle = LifecycleSteps(self)
         self.human = HumanSteps(self)
@@ -130,6 +135,7 @@ class Run:
         self.wakes = Wakes(self)
         self.github_runner = GitHubRunnerSteps(self)
         self.follow_up_steps = FollowUpSteps(self)
+        self.plan_commit = PlanningSteps(self)
 
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
@@ -148,6 +154,10 @@ class Run:
     def stage(self, stage_id: str) -> StageSettings:
         """Return what the run's workflow file sets for `stage_id` (`.fact/workflows/<name>.yaml`); empty if none."""
         return self.input.stages.get(stage_id) or StageSettings()
+
+    def harness(self, own: Harness | None = None) -> Harness:
+        """Return the harness a session runs with: the step's `own`, else its workflow's, else the SDK's default."""
+        return own or type(self.workflow).harness or HARNESS
 
     def attempts(self, stage_id: str) -> int:
         """Return how many attempts of `stage_id` started so far."""
@@ -184,28 +194,33 @@ class Run:
 
         Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
         (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
-        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `failed`.
+        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `needs_human`.
 
-        Before setup, a resumed branch the base moved past takes the base (`BaseSyncSteps.catch_up`), so setup and
-        every later step run on top of the current base.
+        Setup runs right after the workspace is prepared, before anything else touches it. Then a resumed branch the
+        base moved past takes the base (`BaseSyncSteps.catch_up`), its conflicts resolved in the set up workspace, and
+        setup runs once more only when that merge changed a file setup reads.
         """
-        if self.handle is not None and (self.set_up or self.base_sync.catching_up):
+        if self.handle is not None and self.set_up:
             return self.handle
         if not self.checked_out:
             self.handle = await self._prepare(checkout=True)
             self.checked_out = True
             await self.long_waits.restore()
-        if type(self.workflow).light_workspace:
-            self.set_up = True
-            return self.handle
-        await self.base_sync.catch_up()
         self.set_up = True
-        for repo in self.handle.repos:
-            step = await shell_step(self, self.handle, SETUP_STAGE, repo, "setup")
+        if type(self.workflow).light_workspace:
+            return self.handle
+        await self._set_up(self.handle)
+        if await self.base_sync.catch_up():
+            await self._set_up(self.handle)
+        return self.handle
+
+    async def _set_up(self, handle: WorkspaceHandle) -> None:
+        """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
+        for repo in handle.repos:
+            step = await shell_step(self, handle, SETUP_STAGE, repo, "setup")
             if step.outcome != StepOutcome.PASSED:
                 summary = f"setup ended {step.outcome}: {step.summary}"
-                raise RunEnded(RunResult(outcome=RunOutcome.FAILED, summary=summary))
-        return self.handle
+                raise needs_human(summary)
 
     async def runner(self) -> WorkspaceHandle:
         """

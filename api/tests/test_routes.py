@@ -11,15 +11,25 @@ from fact.core.settings import Settings
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
-    ("/api/v1/runs/{run_id}/session/apply", "POST"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
-    ("/api/v1/runs/{run_id}/session/output", "PUT"): ["test_interactive.test_send_apply_finish_and_the_sessions_state"],
+    ("/api/v1/runs/{run_id}/session/apply", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/output", "PUT"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/commit", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/pause", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
     ("/api/v1/runs/{run_id}/session/finish", "POST"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state"
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
     ("/api/v1/runs/{run_id}/session", "GET"): [
-        "test_interactive.test_send_apply_finish_and_the_sessions_state",
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state",
         "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
     ],
     ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
@@ -97,6 +107,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
+    ("/api/v1/projects/{project}/repositories", "PUT"): [
+        "test_repository_admins.test_a_version_is_recorded_only_once_an_admin_administers_what_it_adds",
+    ],
     ("/api/v1/projects/{project}/abandon", "POST"): [
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
     ],
@@ -110,10 +123,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/stream/events", "POST"): ["test_stream.test_a_write_from_another_process_is_forwarded_to_the_stream"],
     ("/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream", "GET"): [
-        "test_public_projects.test_an_anonymous_output_read_is_scrubbed_and_a_signed_in_one_is_not",
-        "test_public_projects.test_a_scrubbed_read_resumes_at_a_line_boundary",
-        "test_public_projects.test_a_scrubbed_read_from_inside_a_secret_starts_at_its_line",
-        "test_public_projects.test_an_overlong_line_is_cut_at_whitespace_and_a_read_inside_it_starts_there",
+        "test_public_projects.test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s",
     ],
     ("/api/v1/projects/{project}/runs", "GET"): [
         "test_run_list.test_a_project_s_runs_are_its_own_with_the_same_filters"
@@ -141,6 +151,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
         "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
     ],
+    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
     ],
@@ -162,6 +175,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/tasks/{key:path}/fire", "POST"): [
         "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
         "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
     ],
     ("/api/v1/tasks/{key:path}/close", "POST"): [
         "test_created_internal_tasks.test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_open",
@@ -178,7 +192,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
-        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it"
+        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/planned", "POST"): [
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+        "test_internal_tasks.test_only_a_scheduled_task_is_switched",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/sync", "POST"): [
         "test_task_hydrate.test_sync_from_the_ui_mirrors_the_issue_now"
@@ -187,13 +206,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
         "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
     ],
-    ("/api/v1/projects/{project}/drafts", "POST"): [
-        "test_planning.test_new_task_creates_a_draft_and_starts_its_planning_run_past_the_pools_cap",
-        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+    ("/api/v1/projects/{project}/planning-sessions", "POST"): [
+        "test_planning.test_new_task_creates_a_session_task_and_starts_its_planning_run_past_the_pools_cap",
+        "test_planning.test_a_failed_start_leaves_nothing_new",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
         "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
-        "test_planning.test_a_planning_runs_end_closes_its_draft_by_outcome_and_continue_reopens_it",
+        "test_planning.test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_its_agent_session",
+        "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
+        "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
+        "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
@@ -295,6 +319,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/notifications/{notification_id}", "GET"): [
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
+    ],
+    ("/api/v1/projects/{project}/notifications", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found",
+        "test_access_listing.test_a_viewer_reads_a_project_s_inbox_but_answers_and_marks_nothing",
+    ],
+    ("/api/v1/projects/{project}/notifications/{notification_id}", "GET"): [
+        "test_public_projects.test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found"
     ],
     ("/api/v1/refusals/resolve", "POST"): [
         "test_refusal_notifications.test_the_control_worker_resolves_a_projects_refusals_and_only_refusals",

@@ -33,7 +33,7 @@ def _commit(seed: Path, name: str, ref: str) -> None:
     [
         (False, True, []),  # a new branch starts at the base
         (True, False, []),  # a resumed branch the base has not moved past
-        (True, True, [FULL_NAME]),  # a resumed branch the base moved past: the run merges it before setup
+        (True, True, [FULL_NAME]),  # a resumed branch the base moved past: the run merges it once set up
     ],
 )
 async def test_prepare_names_a_resumed_branch_the_base_moved_past(

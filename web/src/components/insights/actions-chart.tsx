@@ -1,4 +1,5 @@
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { EndLabel, TrendChart, YGrid, type PlotProps } from "@/components/insights/trend-frame";
 import { topRounded } from "@/lib/day-chart";
 import { bottomRounded, niceScale, stepLine, type Columns } from "@/lib/trend-chart";
@@ -119,9 +120,9 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
       summary={`Human actions per day: ${String(opened)} opened, ${String(resolved)} resolved, ${String(now)} outstanding`}
       days={days}
       figures={[
-        { label: "Waiting for you now", value: String(now) },
-        { label: "Opened", value: String(opened) },
-        { label: "Resolved", value: String(resolved) },
+        { label: "Waiting for you now", value: <CompactNumber value={now} /> },
+        { label: "Opened", value: <CompactNumber value={opened} /> },
+        { label: "Resolved", value: <CompactNumber value={resolved} /> },
       ]}
       legend={[
         { label: "Waiting at day's end", mark: "area", color: "bg-foreground" },
@@ -130,7 +131,7 @@ export function ActionsChart({ days }: { days: readonly DayActions[] }) {
       ]}
       height={HEIGHT}
       gutters={{ left: 36, right: 40 }}
-      plot={(props) => (
+      renderPlot={(props) => (
         <>
           <Backlog days={props.days} at={props.at} />
           <Flow {...props} />

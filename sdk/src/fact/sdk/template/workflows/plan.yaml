@@ -1,6 +1,5 @@
 # Settings of the `plan` workflow (plan.py). `workflows.plan` in ../project.yaml names it as the project's planner;
-# it serves no task by type or complexity, so routing never picks it.
+# it serves no task by type or complexity, so selection never picks it. Its harness and model are in its code.
 stages:
   plan:
     prompt: plan
-    model: opus # planning is where a weak model costs most: every task it writes runs on it

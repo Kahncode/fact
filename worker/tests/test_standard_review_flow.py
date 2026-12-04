@@ -1,27 +1,32 @@
-"""`Standard` waiting for review: an approval merges once CI is green, changes requested get one `review_reply` round."""
+"""`Standard` waiting for review: an approval merges, changes requested get a round, a Comment review a reply-only one."""
 
 from datetime import UTC, datetime
 
 import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
+    CHECKPOINT,
     CLASSIFY_SIGNALS,
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
     POST_REPLIES,
+    RECORD_GATE_ANSWERED,
+    RECORD_STEP_OUTCOME,
     REQUEST_REVIEW,
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
     Comment,
 )
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
+from fact.core.run_end import RunEnd
 from fact.core.types import StepResult
 from fact.worker.loader import sandbox_runner
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
-from standard_inputs import PR
+from standard_inputs import PR, REPO
+from standard_results import finished_end
 from standard_variants import Reviewed
 from temporalio.client import WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -83,6 +88,7 @@ async def test_an_approved_pr_still_out_of_date_after_its_base_merges_ends_the_r
 
     assert (result.outcome, [pr.number for pr in result.prs]) == (RunOutcome.NEEDS_HUMAN, [PR.number])
     assert len(fakes.of(SYNC_BASE)) == 5  # `max_approved_syncs`  # noqa: PLR2004
+    assert finished_end(fakes) == RunEnd(stage="sync_base", attempt=5, limit=5, cause=RunEndCause.OUT_OF_ATTEMPTS)
 
 
 @pytest.mark.parametrize("review_event_type", ["approved", "changes_requested"])
@@ -91,6 +97,7 @@ async def test_a_head_fact_did_not_push_ends_the_run_needs_human_before_it_acts(
     result, _ = await run_standard(fakes, f"run-foreign-{review_event_type}", workflow_cls=Reviewed)
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert finished_end(fakes) is None  # `needs_human(summary)` without `end`: the run records none
     assert not fakes.of(MERGE_CHANGE_SET)
     assert not [s for s in agent_sessions(fakes) if s[2] == "review_reply"]
 
@@ -165,3 +172,67 @@ async def test_a_blocked_review_reply_ends_the_run_needs_human_with_its_pr() -> 
     assert (result.outcome, result.prs) == (RunOutcome.NEEDS_HUMAN, [PR])
     assert not fakes.of(POST_REPLIES)
     assert not fakes.of(REQUEST_REVIEW)
+
+
+async def test_a_review_reply_that_changed_the_workspace_is_refused_posts_nothing_and_ends_the_run() -> None:
+    outside = {REPO: ["src/widget.py"]}
+    reply = _reply("implement", "Rename `widget` to `gadget`.")
+    fakes = FakeActivities(review_script=["changes_requested"], comments=[COMMENT], changed_read_only=[outside])
+    fakes.review_reply = [reply.model_copy(update={"outputs": {**reply.outputs, "step_id": "step-reply"}})]
+    result, _ = await run_standard(fakes, "run-reply-refused", workflow_cls=Reviewed)
+
+    assert result.outcome == RunOutcome.FAILED
+    (corrected,) = fakes.of(RECORD_STEP_OUTCOME)
+    assert (corrected.step_id, corrected.outcome) == ("step-reply", StepOutcome.FAILED_ERROR)
+    assert corrected.outputs["outside_paths"] == outside
+    assert [s for _, _, s in agent_sessions(fakes)].count("implement") == 1  # no rework
+    assert not fakes.of(POST_REPLIES)
+    assert not fakes.of(REQUEST_REVIEW)
+    assert fakes.of(CHECKPOINT)[-1].read_only
+
+
+async def test_a_review_reply_that_changed_nothing_checkpoints_read_only_and_records_nothing() -> None:
+    fakes = FakeActivities(review_script=["changes_requested", "merged"], comments=[COMMENT])
+    fakes.review_reply = [_reply("reply")]
+    await run_standard(fakes, "run-reply-read-only", workflow_cls=Reviewed)
+
+    reply_at = next(i for i, (n, s) in enumerate(fakes.calls) if n == AGENT_STEP and s.prompt_name == "review_reply")
+    limited = next(s for n, s in fakes.calls[reply_at:] if n == CHECKPOINT)
+    assert (limited.read_only, limited.allowed_paths, limited.since_trees) == (True, [], {REPO: "tree"})
+    assert not fakes.of(RECORD_STEP_OUTCOME)
+    assert len(fakes.of(POST_REPLIES)) == 1
+
+
+async def test_a_comment_review_gets_a_reply_only_round_and_the_pr_waits_again() -> None:
+    fakes = FakeActivities(review_script=["commented", "changes_requested", "merged"], comments=[COMMENT])
+    fakes.review_reply = [_reply("reply"), _reply("implement", "Rename `widget` to `gadget`.")]
+    result, _ = await run_standard(fakes, "run-commented", workflow_cls=Reviewed)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    first_reply, second_reply = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review_reply"]
+    assert "Comment review" in first_reply.context
+    assert "Comment review" not in second_reply.context
+    _, second, third = fakes.of(WAIT_FOR_REVIEW)
+    assert (second.handled_reviews, third.handled_reviews) == ([101], [101, 102])  # never answered twice
+    names = _names(fakes)
+    between = names[names.index(WAIT_FOR_REVIEW) : names.index(WAIT_FOR_REVIEW, names.index(WAIT_FOR_REVIEW) + 1)]
+    assert POST_REPLIES in between
+    assert OPEN_CHANGE_SET not in between  # the Comment round pushes nothing
+    assert REQUEST_REVIEW not in between
+    (requested,) = fakes.of(REQUEST_REVIEW)  # only after the review requesting changes
+    assert requested.reviewers == ["octo"]
+    asks = [n.dedupe_key for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
+    assert asks == ["run-1:prs_ready", "run-1:prs_ready:2"]  # none for the Comment round
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 2  # the later review's `implement` pushed  # noqa: PLR2004
+    waits = [g for g in fakes.of(RECORD_GATE_ANSWERED) if g.stage_id == WAIT_FOR_REVIEW]
+    assert [w.outcome for w in waits] == [StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN, StepOutcome.PASSED]
+
+
+async def test_a_comment_review_s_session_deciding_implement_is_refused_and_ends_the_run() -> None:
+    fakes = FakeActivities(review_script=["commented"], comments=[COMMENT])
+    fakes.review_reply = [_reply("implement", "Rename it.")]
+    result, _ = await run_standard(fakes, "run-commented-implement", workflow_cls=Reviewed)
+
+    assert (result.outcome, result.prs) == (RunOutcome.FAILED, [PR])  # the decision is not one offered
+    assert not fakes.of(POST_REPLIES)
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1

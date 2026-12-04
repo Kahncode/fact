@@ -105,6 +105,5 @@ async def _answers(
         msg = f"permission lookup failed, no author counted: {type(exc).__name__}: {exc}"
         raise ApplicationError(msg, non_retryable=status == UNAUTHORIZED) from exc
     outsiders = [Action(c.id, "comment", c.author, c.url) for c in new if c.author not in maintainers]
-    posted = "\n".join(str(c.get("body") or "") for c in items)
-    await reply_once(client, spec.repo, spec.number, outsiders, posted)
+    await reply_once(client, spec.repo, spec.number, outsiders, comments=items, slug=slug)
     return [c for c in new if c.author in maintainers]

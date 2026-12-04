@@ -6,14 +6,18 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
 - `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
   task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
-  step of the run finished (approved, changes requested, a PR merged or closed). A round asking for review again sends
-  its own (`fact.sdk.change_set_flow`, one ask per review round).
+  step of the run finished (approved, changes requested, commented, a PR merged or closed). A round asking for review
+  again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
 - `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
+- `draft_saved` (a planning run stopped idle, its draft waiting): a later run of the same task was created (Resume
+  planning, which a commit needs too), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
-- `run_finished`, `step_notice` and `run_failed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
+- `task_filed` (a task a run nobody watches filed, `notifications.task_key` the new task's; `fact.api.filed_notifications`):
+  the task was triaged: its mirror row turned `fact:ready` or `fact:running`, or closed, or a run of it was created.
+- `run_finished`, `step_notice`, `run_failed` and `secret_scrubbed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals` through `POST /refusals/resolve`, those without a project
@@ -50,7 +54,7 @@ from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ENDED_CHANGE_SET = (ChangeSetState.MERGED, ChangeSetState.CLOSED)
-RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD)
+RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD, NotificationType.DRAFT_SAVED)
 REFUSAL_PREFIX = "version_refused:"
 
 
@@ -131,11 +135,26 @@ async def run_changed(session: AsyncSession, run: Run, was: str) -> None:
 
 
 async def run_created(session: AsyncSession, run: Run) -> None:
-    """Resolve the failures and holds of the task's earlier runs, and its run-less hold: a run started."""
+    """
+    Resolve what a run starting answers.
+
+    The failures and holds of the task's earlier runs, its run-less hold, and the `task_filed` about it (a task a run
+    filed was triaged once it runs, Plan included).
+    """
     earlier = select(Run.id).where(Run.project_id == run.project_id, Run.task_key == run.task_key, Run.id != run.id)
     run_less = and_(Notification.run_id.is_(None), func.lower(Notification.task_key) == run.task_key.lower())
     about = or_(Notification.run_id.in_(earlier), run_less)
     await resolve(session, about, Notification.notification_type.in_(RELEASED_BY_A_NEW_RUN))
+    await resolve(
+        session,
+        Notification.notification_type == NotificationType.TASK_FILED,
+        func.lower(Notification.task_key) == run.task_key.lower(),
+    )
+
+
+async def draft_resolved(session: AsyncSession, task_key: str) -> None:
+    """Resolve the task's `draft_saved`: its draft was discarded."""
+    await resolve(session, of_task(task_key), Notification.notification_type == NotificationType.DRAFT_SAVED)
 
 
 async def task_released(session: AsyncSession, task_key: str) -> None:

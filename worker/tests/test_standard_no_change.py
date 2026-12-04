@@ -1,0 +1,76 @@
+"""A run whose implement changed nothing (a design) checks, reviews and ships nothing, and still files its follow-ups."""
+
+from fact.core.activity_contract import (
+    FILE_FOLLOW_UPS,
+    OPEN_CHANGE_SET,
+    POST_COST_COMMENT,
+    PUSH_BRANCH,
+    WORKSPACE_CHANGED,
+    FileFollowUpsInput,
+    FileFollowUpsResult,
+)
+from fact.core.enums import OutputType, RunOutcome, StepOutcome
+from fact.core.types import RunResult, StepResult
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import STANDARD, FakeActivities, agent_sessions, checks, run_standard, workers
+from standard_inputs import run_input
+from temporal_env import time_skipping_env
+from temporalio import activity
+
+DESIGN = {"title": "docs(spec): how to do it", "body": "Options, and the one I recommend.", "status": "idea"}
+
+
+class Filer:
+    """`file_follow_ups`: records each call and creates a key per task."""
+
+    def __init__(self) -> None:
+        self.calls: list[FileFollowUpsInput] = []
+
+    @activity.defn(name=FILE_FOLLOW_UPS)
+    async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
+        self.calls.append(spec)
+        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create)})
+
+
+def _shipped_nothing(fakes: FakeActivities) -> None:
+    assert [stage for stage, _, _ in agent_sessions(fakes)] == ["implement"]  # no review, address or learn
+    assert checks(fakes) == []
+    assert fakes.of(PUSH_BRANCH) == fakes.of(OPEN_CHANGE_SET) == fakes.of(POST_COST_COMMENT) == []
+
+
+async def test_a_run_without_a_change_files_its_follow_ups_and_succeeds() -> None:
+    answer = {"status": "done", "summary": "designed", "follow_ups": [DESIGN]}
+    fakes = FakeActivities(changed=False, implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)])
+    filer = Filer()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, STANDARD, real=[filer.file_follow_ups]):
+        result = await env.client.execute_workflow(
+            STANDARD.run, run_input(), id="run-no-change-design", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [o.output_type for o in result.outputs] == [OutputType.TASKS]  # no change set
+    [spec] = filer.calls
+    assert [t.title for t in spec.proposal.create] == [DESIGN["title"]]
+    _shipped_nothing(fakes)
+
+
+async def test_a_run_without_a_change_or_follow_ups_has_nothing_to_do() -> None:
+    fakes = FakeActivities(changed=False)
+
+    result, _ = await run_standard(fakes, "run-no-change")
+
+    assert (result.outcome, result.outputs, result.prs) == (RunOutcome.NOTHING_TO_DO, [], [])
+    _shipped_nothing(fakes)
+
+
+async def test_a_run_with_a_change_runs_every_step() -> None:
+    fakes = FakeActivities(changed=True)
+
+    result, _ = await run_standard(fakes, "run-with-change")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert [stage for stage, _, _ in agent_sessions(fakes)] == ["implement", "review", "learn", "classify"]
+    assert [s.check for s in checks(fakes)] == ["lint", "test"]
+    assert len(fakes.of(PUSH_BRANCH)) == len(fakes.of(OPEN_CHANGE_SET)) == 1
+    assert len(fakes.of(WORKSPACE_CHANGED)) == 1  # asked once: a run keeps its change

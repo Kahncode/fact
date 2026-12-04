@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 
+import { CompactNumber } from "@/components/compact-number";
 import { DataTable } from "@/components/data-table";
 import { MergedLine } from "@/components/projects/merged-line";
 import {
@@ -10,7 +12,6 @@ import {
 } from "@/components/projects/summary";
 import { RelativeTime } from "@/components/relative-time";
 import { StatusChip } from "@/components/ui/chip";
-import { formatUsd } from "@/lib/format";
 import type { Column } from "@/lib/table";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
@@ -37,7 +38,7 @@ function StatePill({ state }: { state: ProjectState }) {
 
 /** A number of the activity, "…" while it loads. */
 function activityCell(
-  render: (activity: NonNullable<ProjectSummary["activity"]>) => string,
+  render: (activity: NonNullable<ProjectSummary["activity"]>) => ReactNode,
 ): Column<ProjectSummary>["cell"] {
   return ({ activity }) => <span className={NUMBER}>{activity ? render(activity) : "…"}</span>;
 }
@@ -110,7 +111,7 @@ const COLUMNS: Column<ProjectSummary>[] = [
   {
     id: "failed",
     header: "Failed runs",
-    cell: activityCell((a) => String(a.failed_runs)),
+    cell: activityCell((a) => <CompactNumber value={a.failed_runs} />),
     sort: ({ activity }) => activity?.failed_runs ?? null,
     align: "right",
   },
@@ -118,7 +119,9 @@ const COLUMNS: Column<ProjectSummary>[] = [
     id: "cost",
     header: "Cost, 7 days",
     hint: "The known cost of the runs created in the last 7 days; +? when some steps reported none.",
-    cell: activityCell((a) => formatUsd(a.cost_usd) + (a.cost_unknown_steps ? " +?" : "")),
+    cell: activityCell((a) => (
+      <CompactNumber value={a.cost_usd} usd suffix={a.cost_unknown_steps ? " +?" : ""} />
+    )),
     sort: ({ activity }) => (activity ? Number(activity.cost_usd) : null),
     align: "right",
   },

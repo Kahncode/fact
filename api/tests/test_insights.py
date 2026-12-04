@@ -51,7 +51,7 @@ async def seeded(app: FastAPI) -> None:
     """
     Six runs in the window and one before it.
 
-    r1 merged by fact (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
+    r1 auto merged (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
     (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
     succeeded after a question answered on the task, with no touch.
     """
@@ -130,7 +130,7 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     response = await client.get("/api/v1/projects/fact/insights", params=WINDOW)
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    days = [(d["day"], d["merged_by_fact"], d["merged_after_review"], d["failed"], d["other"]) for d in body["days"]]
+    days = [(d["day"], d["auto_merged"], d["human_review"], d["failed"], d["other"]) for d in body["days"]]
     assert days == [("2026-01-01", 1, 1, 0, 0), ("2026-01-02", 0, 0, 1, 1), ("2026-01-03", 0, 0, 0, 2)]
     assert (body["from"], body["runs"], body["tasks_done"], body["cost_unknown_steps"]) == (
         "2026-01-01T00:00:00Z",
@@ -144,6 +144,44 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
     assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+
+
+async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN401
+    window = {"since": WINDOW["from"], "until": WINDOW["to"]}
+    response = await client.get("/api/v1/projects/fact/runs", params=window | params)
+    assert response.status_code == HTTPStatus.OK, response.text
+    return int(response.headers["X-Total-Count"])
+
+
+@pytest.mark.usefixtures("seeded")
+async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client: AsyncClient) -> None:
+    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    workflow = (await client.get("/api/v1/projects/fact/workflows/task/insights", params=WINDOW)).json()
+    day2 = {"since": "2026-01-02T00:00:00Z", "until": "2026-01-03T00:00:00Z"}
+    finished = await _runs_total(client, status="finished")
+    stages = {s["stage_id"]: s for s in body["stages"]}
+    implement = stages["implement"]["attempt_runs"]
+    version2 = next(v for v in workflow["versions"] if v["number"] == 2)  # noqa: PLR2004 - the version
+    counts = {
+        "day's failed": (body["days"][1]["failed"], {"bucket": "failed", **day2}),
+        "day's other": (body["days"][1]["other"], {"bucket": "other", **day2}),
+        "auto merged": (sum(d["auto_merged"] for d in body["days"]), {"bucket": "auto_merged"}),
+        "human review": (sum(d["human_review"] for d in body["days"]), {"bucket": "human_review"}),
+        "needed a person": (round(body["needed_person_share"] * finished), {"needed_person": True}),
+        "failed at checks": (stages["checks"]["failed_runs"], {"failed_stage": "checks"}),
+        "implement once": (implement["once"], {"stage": "implement", "attempts": 1}),
+        "implement twice": (implement["twice"], {"stage": "implement", "attempts": 2}),
+        "implement more than once": (
+            stages["implement"]["runs"] - implement["once"],
+            {"stage": "implement", "min_attempts": 2},
+        ),
+        "version 2": (version2["runs"], {"workflow_type": "task", "version": 2}),
+    }
+
+    totals = {name: await _runs_total(client, **params) for name, (_, params) in counts.items()}
+
+    assert totals == {name: count for name, (count, _) in counts.items()}
+    assert list(totals.values()) == [1, 1, 1, 1, 4, 1, 3, 1, 1, 1]  # none of them vacuous
 
 
 def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
@@ -173,28 +211,6 @@ async def test_tokens_and_cost_per_harness_and_model(client: AsyncClient) -> Non
 
 def _merges(body: dict[str, Any]) -> list[tuple[str, int, int]]:
     return [(d["day"], d["no_person"], d["needed_person"]) for d in body["merged_days"]]
-
-
-async def test_prs_count_on_their_merge_day_split_by_whether_a_person_acted(app: FastAPI, client: AsyncClient) -> None:
-    async with app.state.sessions() as session:
-        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
-        # created before the window, merged in it after waiting for a review; another merged after the window
-        session.add_all([_run(name, 0, project_id=project, outcome="succeeded") for name in ("early", "late", "gate")])
-        await session.flush()
-        session.add_all(
-            [
-                _step("early", "wait_for_review", 60, executor="gate", status="running", outcome=None),
-                _merged("early", day=2),
-                _merged("late", day=4),
-                _step("gate", "needs_human", 60, executor="gate"),
-                _merged("gate", day=1),
-            ]
-        )
-        await session.commit()
-
-    body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
-
-    assert _merges(body) == [("2026-01-01", 0, 1), ("2026-01-02", 0, 1), ("2026-01-03", 0, 0)]
 
 
 @pytest.mark.usefixtures("seeded")

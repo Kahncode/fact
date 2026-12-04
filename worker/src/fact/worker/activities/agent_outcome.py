@@ -1,0 +1,93 @@
+"""
+An agent step's outcome from its harness's result: how the session ended, then its structured answer.
+
+| End | Outcome |
+| --- | --- |
+| `answered` | judged by the answer, validated against the step's schema: `done` passes, else `needs_human` |
+| `no_answer` | `failed_error`; `stopped_by_monitor` at the turn limit (final, not tried again) |
+| `credential_error` | `failed_error`, marked `outputs.session_end` so the session is not tried again |
+| `rate_limited` | `failed_error`, naming the limit and its reset when known |
+| `interrupted` | not judged: the activity fails `AGENT_INTERRUPTED`, so the next attempt resumes the session |
+| `error` | `failed_error` |
+"""
+
+import json
+from datetime import UTC
+from typing import Any
+
+import jsonschema
+from fact.core.enums import StepOutcome
+from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessResult
+
+OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact
+
+
+def denied(result: HarnessResult) -> str:
+    """One line naming the tool calls the harness refused, or "" when there were none."""
+    if not result.denied_tools:
+        return ""
+    names = sorted({d.tool_name for d in result.denied_tools})
+    return f"{len(result.denied_tools)} tool calls denied ({', '.join(names)})"
+
+
+def limit_summary(result: HarnessResult) -> str:
+    """Summary of a session a usage limit refused: a failed step naming the limit and its reset when known."""
+    refused = result.usage_windows.blocked(1.0)
+    when = f" until {result.limit_resets_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC" if result.limit_resets_at else ""
+    names = f" ({', '.join(w.name for w in refused)})" if refused else ""
+    return f"the usage limit{names} refused the session{when}: {result.final_message}"
+
+
+def schema_error(answer: dict[str, Any], schema: dict[str, Any] | None) -> str | None:
+    """Why the answer does not match the step's schema, or None when it does (or no schema was asked)."""
+    if schema is None:
+        return None
+    error = jsonschema.exceptions.best_match(jsonschema.Draft202012Validator(schema).iter_errors(answer))
+    if error is None:
+        return None
+    where = "/".join(str(p) for p in error.absolute_path) or "the answer"
+    return f"the structured answer does not match its schema at {where}: {error.message}"
+
+
+def _judge_end(result: HarnessResult, schema: dict[str, Any] | None) -> tuple[StepOutcome, str]:  # noqa: PLR0911
+    answer = result.answer
+    match result.end:
+        case "answered" if answer is not None:
+            if (error := schema_error(answer, schema)) is not None:
+                return StepOutcome.FAILED_ERROR, error
+            if answer.get("status") == "done":
+                return StepOutcome.PASSED, str(answer.get("summary") or result.final_message)
+            return StepOutcome.NEEDS_HUMAN, str(answer.get("blocker") or answer.get("summary") or result.final_message)
+        case "answered" | "no_answer" if not result.turn_limit_reached:
+            return StepOutcome.FAILED_ERROR, f"the agent ended without a structured answer: {result.final_message}"
+        case "no_answer":
+            return StepOutcome.STOPPED_BY_MONITOR, result.final_message
+        case "rate_limited":
+            return StepOutcome.FAILED_ERROR, limit_summary(result)
+        case "credential_error":
+            return StepOutcome.FAILED_ERROR, f"the harness's credential is missing or refused: {result.final_message}"
+        case _:
+            return StepOutcome.FAILED_ERROR, result.final_message
+
+
+def judge(result: HarnessResult, schema: dict[str, Any] | None = None) -> tuple[StepOutcome, str, dict[str, Any]]:
+    """
+    Outcome, summary and outputs of an agent session (the table above); `interrupted` is the caller's.
+
+    An answer over `OUTPUTS_MAX_BYTES` fails a step that would pass. Denied tool calls are in the outputs, and in the
+    summary of a step that did not pass.
+    """
+    outcome, summary = _judge_end(result, schema)
+    outputs = dict(result.answer or {}) if result.end == "answered" else {}
+    if (size := len(json.dumps(outputs).encode("utf-8"))) > OUTPUTS_MAX_BYTES:
+        outputs = {}
+        if outcome == StepOutcome.PASSED:
+            outcome = StepOutcome.FAILED_ERROR
+            summary = f"structured answer is {size} bytes, over the {OUTPUTS_MAX_BYTES} byte limit"
+    if result.end == "credential_error":
+        outputs[SESSION_END_OUTPUT] = result.end
+    if line := denied(result):
+        outputs["permission_denials"] = [d.model_dump() for d in result.denied_tools]
+        if outcome != StepOutcome.PASSED:
+            summary = f"{summary}\n\n{line}"
+    return outcome, summary, outputs

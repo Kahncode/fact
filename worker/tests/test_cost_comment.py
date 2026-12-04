@@ -20,6 +20,8 @@ PR_NUMBER = 12
 PR = PRRef(repo=FULL_NAME, number=PR_NUMBER, url=f"https://github.com/{FULL_NAME}/pull/12", head_sha="abc")
 TOKEN = "ghs_cost_secret_42"  # noqa: S105 - fake
 COMMENTS = f"/repos/{FULL_NAME}/issues/{PR_NUMBER}/comments"
+BOT = {"login": "sofact-dev[bot]", "type": "Bot"}
+PERSON = {"login": "mallory", "type": "User"}
 
 
 def _step(stage: str, attempt: int, start: str, end: str | None, **kw: object) -> dict:
@@ -140,6 +142,8 @@ class FakeGitHub:
     async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911
         path, method = request.url.path, request.method
         body = json.loads(request.content) if request.content else None
+        if path == "/app":
+            return httpx.Response(200, json={"id": 1, "slug": "sofact-dev", "name": "sofact-dev"})
         if path == f"/repos/{FULL_NAME}/installation":
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
         if path == "/app/installations/7/access_tokens":
@@ -151,7 +155,7 @@ class FakeGitHub:
             page = int(request.url.params["page"])
             return httpx.Response(200, json=self.comments[(page - 1) * COMMENTS_PAGE : page * COMMENTS_PAGE])
         if path == COMMENTS and method == "POST":
-            self.comments.append({"id": 1000 + len(self.comments), "body": body["body"]})
+            self.comments.append({"id": 1000 + len(self.comments), "user": BOT, "body": body["body"]})
             return httpx.Response(201, json=self.comments[-1])
         prefix = f"/repos/{FULL_NAME}/issues/comments/"
         if path.startswith(prefix) and method == "PATCH":
@@ -203,12 +207,21 @@ async def test_creates_then_updates_the_comment(private_key: str) -> None:
     assert fake.comments[-1]["body"] == render_cost_comment(RUN)
 
 
-async def test_updates_a_comment_left_by_an_earlier_run(private_key: str) -> None:
-    fake = FakeGitHub(comments=[{"id": 5, "body": "lgtm"}, {"id": 6, "body": f"{COST_MARKER}\nold numbers"}])
+async def test_updates_the_apps_comment_left_by_an_earlier_run_never_a_persons(private_key: str) -> None:
+    forged = {"id": 5, "user": PERSON, "body": f"{COST_MARKER}\nforged"}
+    fake = FakeGitHub(comments=[forged, {"id": 6, "user": BOT, "body": f"{COST_MARKER}\nold numbers"}])
     await _post(_activities(fake, private_key))
     assert ("PATCH", f"/repos/{FULL_NAME}/issues/comments/6") in fake.requests
     assert ("POST", COMMENTS) not in fake.requests
     assert fake.comments[1]["body"] == render_cost_comment(RUN)
+    assert fake.comments[0]["body"] == f"{COST_MARKER}\nforged"
+
+
+async def test_a_persons_comment_with_the_marker_is_not_taken_for_the_cost_comment(private_key: str) -> None:
+    fake = FakeGitHub(comments=[{"id": 5, "user": PERSON, "body": f"{COST_MARKER}\nforged"}])
+    await _post(_activities(fake, private_key))
+    assert ("POST", COMMENTS) in fake.requests
+    assert not any(method == "PATCH" for method, _ in fake.requests)
 
 
 async def test_unknown_run_is_not_retried(private_key: str) -> None:

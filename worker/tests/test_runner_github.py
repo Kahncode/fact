@@ -45,7 +45,9 @@ class FakeApp:
     def __init__(self) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
 
-    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> InstallationToken:
+    async def repositories_token(
+        self, full_names: list[str], permissions: dict[str, str], **_: object
+    ) -> InstallationToken:
         self.minted.append((list(full_names), dict(permissions)))
         return InstallationToken(TOKEN, datetime.now(UTC) + timedelta(hours=1), Installation(7, "Kahncode"))
 
@@ -112,7 +114,10 @@ async def test_a_runner_without_the_app_key_runs_and_no_token_reaches_temporal(
     handle, sha = await _run_workspace(settings, client, run_id, remote, run_github)
 
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == sha
-    assert app.minted == [([REPO], {"contents": "write", "workflows": "write"})]  # the push's token, from the API
+    assert app.minted == [  # from the API: the push's token, then the run's read token its commits are checked for
+        ([REPO], {"contents": "write", "workflows": "write"}),
+        ([REPO], {"contents": "read"}),
+    ]
     history = _history_text((await handle.fetch_history()).to_json_dict())
     assert BRANCH in history  # the search reads the payloads: the push's input names the branch
     assert TOKEN not in history

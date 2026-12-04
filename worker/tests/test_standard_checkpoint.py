@@ -6,6 +6,7 @@ from fact.core.activity_contract import (
     CHECKPOINT,
     MERGE_CHANGE_SET,
     OPEN_CHANGE_SET,
+    PUSH_BRANCH,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
     CheckpointResult,
@@ -66,12 +67,17 @@ async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
     ("name", "checkpoint", "outcome"),
     [
         ("foreign", CheckpointResult(recorded=True, foreign="acme/widget: it is at `theirs`"), RunOutcome.NEEDS_HUMAN),
+        (
+            "secret",
+            CheckpointResult(recorded=True, secret="acme/widget: a.py, line 2: theirs"),  # noqa: S106 - where, not what
+            RunOutcome.NEEDS_HUMAN,
+        ),
         ("warning", CheckpointResult(recorded=True, warning="warning: the push failed"), RunOutcome.SUCCEEDED),
         ("refused", CheckpointResult(recorded=True, refused="commits touch core/app.py"), RunOutcome.SUCCEEDED),
-        ("conflict", CheckpointResult(recorded=True, conflict="a rebase stopped on a conflict"), RunOutcome.SUCCEEDED),
+        ("conflict", CheckpointResult(recorded=True, conflict="a merge stopped on a conflict"), RunOutcome.SUCCEEDED),
     ],
 )
-async def test_a_foreign_push_ends_the_run_and_any_other_failure_does_not(
+async def test_a_foreign_push_or_a_secret_ends_the_run_and_any_other_failure_does_not(
     name: str, checkpoint: CheckpointResult, outcome: RunOutcome
 ) -> None:
     fakes = FakeActivities(checkpoints=[checkpoint])
@@ -81,6 +87,16 @@ async def test_a_foreign_push_ends_the_run_and_any_other_failure_does_not(
     if outcome == RunOutcome.NEEDS_HUMAN:
         assert "theirs" in result.summary
         assert fakes.of(OPEN_CHANGE_SET) == []
+
+
+async def test_a_pr_push_refused_for_a_secret_ends_the_run_needing_a_person() -> None:
+    fakes = FakeActivities(push_refused="refusing to push: commit abc, a.py, line 2: GitHub token (read)")
+    result, _ = await run_standard(fakes, "run-push-secret")
+
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert "a.py, line 2: GitHub token (read)" in result.summary
+    assert len(fakes.of(PUSH_BRANCH)) == 1  # never retried
+    assert fakes.of(OPEN_CHANGE_SET) == []
 
 
 async def test_a_checkpoint_records_no_output() -> None:

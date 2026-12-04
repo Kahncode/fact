@@ -19,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from fact.api.mirror.graphql import Wanted, read_batch
 from fact.api.mirror.issue import Issue, from_rest
 from fact.api.mirror.store import aware, find, upsert
+from fact.api.mirror.trust import judge
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.changes import PER_PAGE, cursor_of
 from fact.api.sync.github import repo_client
@@ -89,7 +90,7 @@ async def crawl_repo(ctx: SyncContext, repo: str, project: str, interval: timede
             read = await read_batch(client, [Wanted(i.key, i.node_id) for i in lacking]) if lacking else {}
             now = datetime.now(UTC)
             for issue in filter(None, read.values()):
-                await upsert(session, issue, project, now)
+                await upsert(session, await judge(client, ctx.app, issue), project, now)
                 found.added += 1
             if len(items) < PER_PAGE or "next" not in response.links:
                 cursor.crawl_page, cursor.crawl_done_at, found.finished = None, now, True

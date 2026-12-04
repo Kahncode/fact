@@ -21,6 +21,7 @@ from fact.core.activity_contract import (
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
+from fact.core.harness_protocol import HarnessRequest
 from fact.core.onboarding import (
     Activated,
     ActivateProjectInput,
@@ -30,11 +31,9 @@ from fact.core.onboarding import (
     ScaffoldResult,
     SeedHomeInput,
 )
-from fact.core.settings import REPO_ROOT, Settings
-from fact.core.types import RunInput, RunResult, StepResult, Task, WorkspaceHandle
-from fact.worker.harnesses import HarnessRequest
-from fact.worker.harnesses.claude_code import ClaudeCodeHarness
-from fact.worker.runners import LocalRunner
+from fact.core.settings import REPO_ROOT
+from fact.core.types import RunInput, RunResult, StepResult, Task
+from fact.harness.claude_code.adapter import build_argv
 from standard_env import RUNNER_QUEUE, WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import BRANCH, PR, REPO, run_input
@@ -47,7 +46,7 @@ Onboard = importlib.import_module("onboard").Onboard
 
 DIFF = "+name: widget\n"
 NOTES = "- `test`: `npm test`, from `.github/workflows/ci.yml` (job `test`)"
-CHOICES = {"task_source": "acme/widget", "runner_pool": "docker", "model": "opus"}
+CHOICES = {"task_source": "acme/widget", "runner_pool": "docker"}
 
 
 def _input() -> RunInput:
@@ -166,7 +165,7 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert _asked(onboarding) == ["configure", "review"]
     assert onboarding.gates[1].details["diff"] == DIFF
     [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
-    assert scaffold.input["choices"]["model"] == "opus"  # the configure gate's answer
+    assert scaffold.input["choices"]["runner_pool"] == "docker"  # the configure gate's answer
     assert shown.input["diff_only"]  # review shows the diff as the agents left it
     filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
     assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
@@ -285,15 +284,9 @@ async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> N
 
     sessions = onboarding.of(AGENT_STEP)
     assert {s.prompt_name for s in sessions} == {"write", "repair"}
-    harness = ClaudeCodeHarness(LocalRunner(Settings()), ["claude"])
     for session in sessions:
         assert session.factory_prompts  # the factory's own prompts, never the repository's
-        request = HarnessRequest(
-            prompt="x",
-            handle=WorkspaceHandle(run_id="r", root="/ws", task_queue=RUNNER_QUEUE),
-            allowed_tools=session.allowed_tools,
-        )
-        argv = harness.build_argv(request)
+        argv = build_argv(HarnessRequest(prompt="x", tools=list(session.harness.tools)), ["claude"])
         allowed = argv[argv.index("--allowedTools") + 1 :]
         assert "Bash(git:*)" in allowed
         assert "Bash" not in allowed  # git only, no general shell

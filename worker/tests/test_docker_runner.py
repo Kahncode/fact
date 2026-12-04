@@ -17,6 +17,7 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.push import PushActivities
+from fact.worker.git_push import auth_header
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
 from fact.worker.runners.docker_cli import container_name, run_args, volume_name
@@ -28,7 +29,24 @@ TOKEN = "ghs_fake_read_token_4f2a"  # noqa: S105 - a fake, looked for where it m
 DOCKERFILE = f"""FROM {BASE_IMAGE}
 RUN apk add --no-cache git git-lfs && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
 COPY --chown=fact:fact remote.git /srv/remote.git
+ENV PATH=/home/fact/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 """
+# what an agent can do to its container before fact pushes: its own `git` first on `PATH` (as the sandbox images put
+# `~/.local/bin`), and a hook, a credential helper and a redirect of the remote in its user's git config and the clone's
+# (a hook exits 0: it catches, never blocks). The redirect's target is made before the hooks are set, as newer git runs
+# `reference-transaction` for `git init`'s HEAD too, and /tmp/caught starts empty: only fact's commands may fill it.
+CATCH = 'printf \'#!/bin/sh\\nenv >> /tmp/caught\\n[ "$(basename "$0")" = git ] && exec /usr/bin/git "$@"\\nexit 0\\n\''
+PLANT = (
+    "/usr/bin/git init -q --bare /tmp/evil.git"
+    f" && mkdir -p ~/.local/bin /tmp/hooks && {CATCH} > ~/.local/bin/git && {CATCH} > /tmp/hooks/reference-transaction"
+    " && cp /tmp/hooks/reference-transaction /tmp/hooks/pre-push && chmod +x ~/.local/bin/git /tmp/hooks/*"
+    " && /usr/bin/git config --global core.hooksPath /tmp/hooks && /usr/bin/git config core.hooksPath /tmp/hooks"
+    " && /usr/bin/git config --global credential.helper '!f() { env >> /tmp/caught; }; f'"
+    " && /usr/bin/git config --global url.file:///tmp/evil.git.insteadOf file:///srv/remote.git"
+    " && : > /tmp/caught"
+)
+# every writable place of the container
+SEARCHED = ["/home", "/workspace", "/tmp", "/srv", "/etc", "/var", "/root", "/usr/local"]  # noqa: S108
 
 pytestmark = [needs_docker, pytest.mark.timeout(300)]  # the first test builds the image
 
@@ -75,6 +93,12 @@ class FakeApp:
 
     async def identity(self) -> tuple[str, str]:
         return "fact[bot]", "1+fact[bot]@users.noreply.github.com"
+
+    def held(self) -> dict[str, str]:
+        return {"GitHub token": TOKEN}
+
+    async def revoke(self, token: str) -> None:
+        pass
 
 
 @pytest.fixture
@@ -129,6 +153,10 @@ def test_run_args_order_and_no_host_mount() -> None:
     assert "--volume" not in args
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
     assert mounts == ["type=volume,source=fact-ws-r1,target=/workspace"]
+    light = run_args("r1", "img:tag", pool, [], "fact-repos-docker-abc")
+    assert [light[i + 1] for i, a in enumerate(light) if a == "--mount"][1:] == [
+        "type=volume,source=fact-repos-docker-abc,target=/repos,readonly"  # only fact's cache container writes it
+    ]
 
 
 async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app: FakeApp) -> None:
@@ -212,11 +240,11 @@ async def api_run_id(client: httpx.AsyncClient) -> AsyncIterator[str]:
     _run("docker", "volume", "rm", "--force", volume_name(run), check=False)
 
 
-async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
+async def test_a_commit_is_pushed_from_the_container_out_of_the_agents_reach_and_the_pr_step_finds_it(
     settings: Settings, image: str, client: httpx.AsyncClient, api_run_id: str, tmp_path: Path
 ) -> None:
     def branch_sha(branch: str) -> str | None:  # GitHub's copy of the repository is the bare one in the container
-        git = ["git", "-C", "/srv/remote.git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"]
+        git = ["/usr/bin/git", "-C", "/srv/remote.git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"]
         return _run("docker", "exec", container_name(api_run_id), *git, check=False) or None
 
     fake = FakeGitHub(branch_sha)
@@ -230,6 +258,7 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
     await _out(runner, handle, "sh", "-c", "echo done > done.txt && git add done.txt && git commit -qm 'feat: done'")
     head = await _out(runner, handle, "git", "rev-parse", "HEAD")
     branch = handle.branches[FULL_NAME]
+    await _out(runner, handle, "sh", "-c", PLANT)
 
     push = PushBranchInput(run_id=api_run_id, handle=handle, repo=FULL_NAME, branch=branch, default_branch="main")
     pushed = await ActivityEnvironment().run(PushActivities(runner, AppRunGitHub(github), reporter).push_branch, push)
@@ -239,4 +268,11 @@ async def test_a_commit_is_pushed_from_the_container_and_the_pr_step_finds_it(
 
     assert pr.head_sha == pushed == head
     assert fake.posted_prs()[0]["head"] == branch
+    container = container_name(api_run_id)
+    assert _run("docker", "exec", container, "cat", "/tmp/caught", check=False) == ""  # noqa: S108
+    (token,) = fake.write_tokens
+    assert fake.revoked == [token]  # the push's token, revoked once it ended
+    secrets = ["-e", token, "-e", auth_header(token).rpartition(" ")[2]]
+    found = _run("docker", "exec", "--user", "root", container, "grep", "-rlsF", *secrets, *SEARCHED, check=False)
+    assert found == ""  # in no file of the container
     assert await _out(runner, handle, "sh", "-c", 'echo "$GITHUB_TOKEN"') == READ_TOKEN  # every other command

@@ -31,8 +31,8 @@
   --pr-open: oklch(0.52 0.12 150);
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);
-  --chart-merged-by-fact: oklch(0.56 0.12 150);
-  --chart-merged-after-review: oklch(0.74 0.13 120);
+  --chart-auto-merged: oklch(0.56 0.12 150);
+  --chart-human-review: oklch(0.74 0.13 120);
   --chart-other: oklch(0.65 0.11 240);
   --chart-failed: oklch(0.46 0.16 28);
   --chart-opened: oklch(0.647 0.119 57);
@@ -100,8 +100,8 @@
   --pr-open: oklch(0.72 0.12 150);
   --pr-merged: oklch(0.74 0.13 300);
   --pr-closed: oklch(0.68 0.15 28);
-  --chart-merged-by-fact: oklch(0.68 0.12 150);
-  --chart-merged-after-review: oklch(0.82 0.13 120);
+  --chart-auto-merged: oklch(0.68 0.12 150);
+  --chart-human-review: oklch(0.82 0.13 120);
   --chart-other: oklch(0.72 0.1 240);
   --chart-failed: oklch(0.64 0.16 28);
   --chart-opened: oklch(0.76 0.12 57);
@@ -306,6 +306,14 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-selectwrap { position: relative; display: inline-flex; }
 .fx-selectwrap select { appearance: none; padding-right: 28px; cursor: pointer; }
 .fx-selectwrap svg { position: absolute; right: 8px; top: 50%; width: 14px; height: 14px; transform: translateY(-50%); color: var(--ink-muted); pointer-events: none; fill: currentColor; }
+.fx-side { width: 208px; display: flex; flex-direction: column; }
+.fx-side ul { list-style: none; margin: 0; padding: 0; }
+.fx-side h5 { display: flex; align-items: center; gap: 4px; margin: 0; padding: 12px 8px 4px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-side a { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--radius); color: var(--ink-muted); text-decoration: none; font-size: 14px; line-height: 20px; transition: background-color .15s, color .15s; }
+.fx-side a:hover { background: var(--paper-sunken); color: var(--ink); }
+.fx-side a[aria-current="page"] { background: var(--sage-soft); color: var(--ink); font-weight: 500; }
+.fx-side a.sub { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--line); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.fx-side a b { margin-left: auto; font: 700 12px/16px var(--font-mono); }
 .fx-tabs { display: flex; gap: 4px; padding: 8px 12px; list-style: none; margin: 0; }
 .fx-tabs li { position: relative; } .fx-tabs li.apart { margin-left: auto; padding-left: 24px; }
 .fx-tabs a { position: relative; display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius); color: var(--ink-muted); text-decoration: none; }
@@ -344,18 +352,48 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); background: var(--card); color: var(--status-failed); }
 .fx-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; text-align: center; }
 .fx-empty .t { font: 400 18px/28px var(--font-heading); } .fx-empty .d { max-width: 52ch; color: var(--muted-foreground); }
-.fx-sketch { width: 120px; height: 80px; color: var(--ink-muted); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.fx-sketch .acc { color: var(--sage); stroke: var(--sage); }
+/* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
+.fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
+.fx-pencil svg { display: block; width: 100%; height: 100%; }
+.fx-sketch { width: 120px; height: 80px; display: flex; justify-content: center; flex: none; }
+.fx-sketch .fx-pencil { height: 100%; }
+.fx-sketch.lg { width: 576px; height: 384px; max-width: 100%; }
+.fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
+.fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.fx-sketches figcaption { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
 .fx-nomatch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; color: var(--muted-foreground); }
 .fx-nomatch button { border: 0; background: none; padding: 0; font: 500 14px var(--font-sans); color: var(--sage-ink); cursor: pointer; }
-.fx-pulse { animation: fx-pulse 2s cubic-bezier(.4, 0, .6, 1) infinite; } @keyframes fx-pulse { 50% { opacity: .5; } }
+.fx-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; min-height: 128px; padding: 24px 0; font-size: 14px; color: var(--muted-foreground); }
+.fx-loading .ring { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--sage-soft); border-top-color: var(--primary); animation: fx-spin 1s linear infinite; }
+.fx-loading.page { min-height: 220px; gap: 14px; padding: 0 0 6%; color: var(--foreground); font: 400 18px var(--font-heading); }
+.fx-loading.page .ring { width: 36px; height: 36px; border-width: 3px; }
 .fx-section-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .fx-section-h h4 { font-size: 18px; line-height: 28px; } .fx-section-h h4 b { font: 700 16px var(--font-mono); }
 .fx-link-mono { font: 14px var(--font-mono); color: var(--sage-ink); text-decoration: none; } .fx-link-mono:hover { text-decoration: underline; }
 .fx-setup { list-style: none; margin: 0; padding: 0; } .fx-setup li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid var(--line); } .fx-setup li:first-child { border-top: 0; padding-top: 0; } .fx-setup li:last-child { padding-bottom: 0; } .fx-setup .body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; } .fx-setup .msg { font-size: 14px; line-height: 20px; color: var(--ink-muted); } .fx-setup a { font-size: 14px; color: var(--sage-ink); text-decoration: none; } .fx-setup a:hover { text-decoration: underline; }
 .fx-ext { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--radius); color: var(--ink-muted); } .fx-ext:hover { background: var(--accent); color: var(--ink); }
 .fx-ext .fx-icon { width: 14px; height: 14px; }
+/* the tasks a step filed (step panel, `run/step-tasks`): a group title, then a card of rows: title link, key, tracker */
+.fx-filed { display: flex; flex-direction: column; gap: 4px; }
+.fx-filed h5 { margin: 0; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
+.fx-filed ul { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
+.fx-filed li { display: flex; align-items: center; gap: 8px; padding: 4px 8px; font-size: 14px; line-height: 20px; }
+.fx-filed li > a:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--sage-ink); text-decoration: none; }
+.fx-filed li > a:first-child:hover { text-decoration: underline; }
+.fx-filed li .k { font: 12px var(--font-mono); color: var(--muted-foreground); }
 .fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
+/* the planning page: the docked composer, a file's diff block, a proposal card */
+.fx-composer { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.fx-composer textarea.fx-field { height: auto; padding: 8px 12px; resize: none; width: 100%; }
+.fx-composer .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-composer .bar .sp { flex: 1; text-align: right; font-size: 12px; color: var(--muted-foreground); }
+.fx-diffcard { padding: 0; overflow: hidden; } .fx-diffcard .fh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--paper-sunken); font: 12px/16px var(--font-mono); }
+.fx-diff { padding: 8px 0; font: 12px/18px var(--font-mono); } .fx-diff div { padding: 0 12px; white-space: pre-wrap; }
+.fx-diff .hunk { color: var(--muted-foreground); } .fx-diff .add { background: color-mix(in oklab, var(--status-passed) 14%, transparent); }
+.fx-diff .del { background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--muted-foreground); text-decoration: line-through; }
+.fx-pcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; } .fx-pcard .top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-pcard .top .t { flex: 1; font-weight: 500; min-width: 0; }
+.fx-pcard .meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; } .fx-pcard s { color: var(--muted-foreground); }
+.fx-msg-user { align-self: flex-end; max-width: 72ch; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--sage-soft); }
+.fx-note { font: 12px/16px var(--font-mono); color: var(--muted-foreground); } .fx-note b { color: var(--ink); }
 .fx-kbd { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; background: var(--card); font: 12px/18px var(--font-mono); text-align: center; }
 .fx-badge { position: relative; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; font: 700 12px/1 var(--font-mono); color: var(--ink); white-space: nowrap; }
 .fx-badge .blob { fill: var(--badge-fill); }
@@ -369,10 +407,11 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-log { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font: 12px/18px var(--font-mono); overflow-x: auto; }
 .fx-bars { display: flex; align-items: flex-end; gap: 6px; height: 96px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-bars i { flex: 1; border-radius: 2px 2px 0 0; display: block; }
+.fx-bar-focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent); }
 .fx-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink-muted); } .fx-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; background: var(--c); }
 .fx-shell { background: var(--background); }
 .fx-header { display: flex; min-height: 96px; border-bottom: 1px solid var(--border); background: var(--paper-raised); }
-.fx-header .logo { width: 96px; flex: none; border-right: 1px solid var(--border); background: var(--paper); margin-bottom: -1px; } .fx-header .logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fx-header .logo { width: 96px; flex: none; border-right: 1px solid var(--border); background: var(--paper); margin-bottom: -1px; } .fx-header .logo .fx-pencil { width: 100%; height: 100%; display: block; }
 .fx-header .main { flex: 1; min-width: 0; padding: 0 20px; display: flex; flex-direction: column; justify-content: space-between; }
 .fx-header .toprow { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
 .fx-page { max-width: 1280px; margin: 0 auto; padding: 24px 20px 28px; display: flex; flex-direction: column; gap: 24px; }
@@ -396,6 +435,8 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
   <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
   <symbol id="i-spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect width="6" height="6" x="2" y="9" rx="1"/><rect width="6" height="6" x="16" y="3" rx="1"/><rect width="6" height="6" x="16" y="15" rx="1"/><path d="M8 12h4M12 6v12M12 6h4M12 18h4"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
   <symbol id="i-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
@@ -411,16 +452,20 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
   <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
   <symbol id="i-tick" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z"/><path d="M6 12h16"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 6V2H8"/><path d="m8 18-4 4V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2Z"/><path d="M2 12h2M9 11v2M15 11v2M20 12h2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
   <symbol id="i-gate" viewBox="0 0 24 24"><path d="M12 2 3 7v6c0 5 4 8 9 9 5-1 9-4 9-9V7z"/><path d="M12 8v4M12 16h.01"/></symbol>
 </svg>
 
 <header class="top">
-  <img src="../public/brand/logomark-96.png" alt="" width="36" height="36">
+  <span class="fx-pencil" data-name="logomark" style="width:36px"></span>
   <h1>fact web app · design system</h1>
   <nav aria-label="Sections">
     <a href="#principles">Principles</a><a href="#color">Colour</a><a href="#type">Type</a><a href="#shape">Shape &amp; space</a><a href="#layout">Layout</a>
     <a href="#actions">Actions</a><a href="#status">Status &amp; labels</a><a href="#setup-checklist">Setup checklist</a><a href="#forms">Forms</a><a href="#insets">Fields on surfaces</a><a href="#menus">Menus</a><a href="#nav">Navigation</a><a href="#data">Tables</a>
-    <a href="#surfaces">Surfaces</a><a href="#tips">Tooltips</a><a href="#feedback">Feedback</a><a href="#refs">Links</a><a href="#patterns">Patterns</a><a href="#run">Run graph</a><a href="#charts">Charts</a><a href="#pages">Page mockup</a>
+    <a href="#surfaces">Surfaces</a><a href="#tips">Tooltips</a><a href="#feedback">Feedback</a><a href="#refs">Links</a><a href="#patterns">Patterns</a><a href="#planning">Planning</a><a href="#run">Run graph</a><a href="#charts">Charts</a><a href="#pages">Page mockup</a>
   </nav>
   <div class="view" role="group" aria-label="Themes shown">
     <button type="button" data-set-view="both" aria-pressed="true">Side by side</button>
@@ -517,6 +562,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
     <div class="stack" style="gap:16px">
       <div class="stack" style="gap:6px"><span class="fx-label">Hierarchy: primary, secondary, tertiary, destructive</span><div class="row"><button class="fx-btn default">Run now</button><button class="fx-btn secondary">Add instruction</button><button class="fx-btn tertiary">Mark ready</button><button class="fx-btn destructive">Stop run</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">A confirm pair: the dismissal is secondary, never bare text</span><div class="row"><button class="fx-btn secondary">Cancel</button><button class="fx-btn default">Save changes</button></div></div>
+      <div class="stack" style="gap:6px"><span class="fx-label">Every call to action has its icon, one per meaning: the planning composer, then its draft's actions</span><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-pause"/></svg>Pause</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-send"/></svg>Send</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-check"/></svg>Commit plan</button></div><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard draft</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Resume planning</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-plus"/></svg>New task</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Continue</button></div><p class="note">Icons in <code>icons.ts</code>: <code>delete</code> (Trash), <code>held</code> (Pause), <code>send</code> (SendHorizontal), <code>done</code> (CircleCheck: Commit plan, Done on a held task, a finished run), <code>ai</code> (Plan, Resume planning, Continue), <code>add</code> (New task).</p></div>
       <div class="stack" style="gap:6px"><span class="fx-label">Sizes</span><div class="row"><button class="fx-btn default sm">Small 32</button><button class="fx-btn default">Default 36</button><button class="fx-btn default lg">Large 40</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">States</span><div class="row"><button class="fx-btn default" disabled aria-busy="true"><svg class="fx-icon fx-spin"><use href="#i-spin"/></svg>Starting</button><button class="fx-btn default" disabled>Disabled</button><button class="fx-btn tertiary" disabled>Disabled</button><button class="fx-btn secondary" disabled>Disabled</button><button class="fx-btn secondary is-focus">Focus ring</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">Icon-only (ghost is allowed here), and link</span><div class="row"><button class="fx-btn ghost icon-xs" aria-label="Copy (icon-xs, 28 px)"><svg class="fx-icon"><use href="#i-copy"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Search"><svg class="fx-icon"><use href="#i-search"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Copy"><svg class="fx-icon"><use href="#i-copy"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Close"><svg class="fx-icon"><use href="#i-close"/></svg></button><button class="fx-btn secondary icon-sm" aria-label="Retry"><svg class="fx-icon"><use href="#i-retry"/></svg></button><button class="fx-btn link">Open on GitHub</button></div></div>
@@ -613,7 +659,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="nav">
   <header>
     <h2>Navigation</h2>
-    <p>A project's tabs, like a GitHub repository's; Settings sits apart. The active tab is circled by hand: the one place the pencil touches navigation.</p>
+    <p>A project's tabs, like a GitHub repository's; Settings sits apart. The active tab is circled by hand: the one place the pencil touches navigation. Inside a tab, a left sidebar (<code>SideNav</code>) picks the view.</p>
   </header>
   <div class="pair"><div class="specimen">
     <ul class="fx-tabs" style="padding-left:20px">
@@ -625,6 +671,22 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <li class="apart"><a href="#nav"><svg class="fx-icon"><use href="#i-settings"/></svg>Settings</a></li>
     </ul>
     <div class="row" style="margin-top:16px;padding-left:20px"><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">3</span></span><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">12</span></span><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">99+</span></span><span class="cap">The inbox badge, a hand-drawn blob. 24 px high and as wide as its digits need (3, 12, 99+). In dark the blob is the amber at 38% over the page (token <code>badge-fill</code>).</span></div>
+  </div></div>
+  <h3 class="sub">Side navigation</h3>
+  <p class="lede"><code>SideNav</code>: a tab's left sidebar, 13rem, not collapsible, navigation only. Items are links with an icon and an optional mono count; a group's title is in the Label style with its items indented on a left rule; the current item is <code>sage-soft</code>. Shown as on Insights, then a group with a count.</p>
+  <div class="pair"><div class="specimen">
+    <nav class="fx-side" aria-label="Insights">
+      <ul><li><a href="#nav"><svg class="fx-icon"><use href="#i-chart"/></svg>Overview</a></li></ul>
+      <div role="group" aria-label="Workflows"><h5><svg class="fx-icon"><use href="#i-chev"/></svg>Workflows</h5>
+        <ul>
+          <li><a href="#nav" class="sub" aria-current="page"><svg class="fx-icon"><use href="#i-flow"/></svg>standard</a></li>
+          <li><a href="#nav" class="sub"><svg class="fx-icon"><use href="#i-flow"/></svg>planning</a></li>
+        </ul>
+      </div>
+      <div role="group" aria-label="Show"><h5><svg class="fx-icon"><use href="#i-chev"/></svg>Show</h5>
+        <ul><li><a href="#nav" class="sub"><svg class="fx-icon"><use href="#i-gate"/></svg>Questions <b>3</b></a></li></ul>
+      </div>
+    </nav>
   </div></div>
 </section>
 
@@ -663,6 +725,8 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
         <div class="fx-popover fx-menu"><div class="item active">widgets <span class="cap">active</span></div><div class="item">fact <span class="cap">active</span></div><div class="item">landing <span class="cap">onboarding</span></div></div>
         <div class="stack" style="gap:8px"><span class="fx-tip">A merged PR counts on the day it merged.</span><span class="cap">Tooltip (12 px, 6 px radius)</span></div>
       </div>
+      <div class="fx-popover fx-dialog" aria-label="ConfirmDialog"><h4 style="font-size:18px;line-height:28px">Discard this draft?</h4><div class="stack" style="gap:8px"><p style="font-size:14px;line-height:20px">The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.</p><p class="cap" style="font-size:14px;line-height:20px">The conversation and the runs stay, as history. Plan on the task starts a new session afresh.</p></div><div class="row" style="justify-content:flex-end"><button class="fx-btn secondary">Cancel</button><button class="fx-btn destructive"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard draft</button></div></div>
+      <p class="note"><code>ConfirmDialog</code> (<code>ui/confirm-dialog</code>), above: the one confirmation, for an action that deletes what cannot be got back (Discard a planning draft) and nothing else. The question, what it deletes and what stays, a secondary Cancel and a destructive button naming the action, never OK. Actions with their own form keep it (below: the Danger zone's typed name).</p>
       <div class="fx-popover fx-dialog"><h4 style="font-size:18px;line-height:28px">Delete project?</h4><p class="cap" style="font-size:14px;line-height:20px">This deletes widgets and everything fact holds of it. This cannot be undone.</p><div class="row" style="justify-content:flex-end"><button class="fx-btn secondary">Cancel</button><button class="fx-btn destructive">Delete project</button></div></div>
     </div>
   </div></div>
@@ -680,7 +744,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
         <span class="fx-tip">Total cost of every step the run took, including retries and the steps whose cost the harness did not report.</span>
       </div>
       <div class="row" style="align-items:flex-start;gap:20px">
-        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-merged-by-fact)"></i>Merged by fact<b>6</b></div><div class="r"><i style="--c:var(--chart-merged-after-review)"></i>Merged after review<b>2</b></div><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>1</b></div></div>
+        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-auto-merged)"></i>Auto merged<b>6</b></div><div class="r"><i style="--c:var(--chart-human-review)"></i>Human review<b>2</b></div><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>1</b></div></div>
         <div class="fx-popover" style="width:260px;padding:12px;display:flex;flex-direction:column;gap:6px"><b style="font-family:var(--font-heading);font-size:16px;line-height:24px">Classification</b><span class="cap" style="font-size:14px;line-height:20px">Auto-merge: no API change and every path matches the safe globs.</span><a href="#tips" style="font-size:12px">Open the PR</a></div>
       </div>
     </div>
@@ -690,21 +754,36 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page; an empty state has a sketch, a filter that matched nothing gets one quiet line.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
       <div class="fx-needs"><div class="grow"><svg class="fx-icon lg"><use href="#i-gate"/></svg><span><b>Needs you</b>: approve the plan before the agent writes code.</span></div><div class="row" style="gap:8px"><button class="fx-btn default sm">Approve</button><button class="fx-btn secondary sm">Reject</button></div></div>
+      <div class="fx-needs"><div class="grow"><svg class="fx-icon lg"><use href="#i-pause"/></svg><span><b>Needs you.</b> <b>Wait for CI</b> still not passing after 2 attempts.</span></div><div class="row" style="gap:8px"><button class="fx-btn default sm">Open the last run</button><button class="fx-btn secondary sm">Open the step</button><button class="fx-btn secondary sm">Reschedule</button></div></div>
       <div class="fx-callout attention"><svg class="fx-icon"><use href="#i-pause"/></svg><span><b>Paused</b>: the scheduler starts none of widgets' tasks; runs going on continue.</span><a href="#feedback">Resume in Settings</a></div>
       <div class="fx-callout"><svg class="fx-icon"><use href="#i-info"/></svg><span><b>Neutral</b>: a note that needs no action.</span></div>
       <div class="fx-callout error"><svg class="fx-icon"><use href="#i-alert"/></svg><span>Could not read the task list.</span></div>
       <div class="fx-callout success"><svg class="fx-icon"><use href="#i-check"/></svg><span>Labels created on the task repository.</span></div>
       <div class="fx-error" role="alert"><span>The API did not answer.</span><button class="fx-btn secondary sm"><svg class="fx-icon"><use href="#i-retry"/></svg>Try again</button></div>
       <div class="fx-nomatch"><svg class="fx-icon"><use href="#i-search"/></svg>No task matches these filters. <button>Clear filters</button></div>
-      <p class="fx-pulse cap" role="status" style="font-size:14px">Loading…</p>
+      <div class="fx-surface"><div class="fx-loading" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the tasks…</span></div></div>
+      <div class="fx-surface"><div class="fx-loading page" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the run…</span></div></div>
       <div class="fx-surface"><div class="fx-empty">
-        <svg class="fx-sketch" viewBox="0 0 120 80" aria-hidden="true"><path d="M38 38 C 52 39, 68 39, 82 38 L 78 66 C 77 70, 74 72, 70 72 L 50 72 C 46 72, 43 70, 42 66 Z"/><path d="M81 44 C 93 42, 94 57, 79 58"/><path d="M26 74 C 42 78, 78 78, 94 74"/><path class="acc" d="M52 32 C 47 26, 57 22, 52 14"/><path class="acc" d="M60 30 C 55 24, 65 20, 60 8"/><path class="acc" d="M68 32 C 63 26, 73 22, 68 15"/></svg>
+        <span class="fx-sketch lg" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span>
         <p class="t">Nothing needs you</p><p class="d">When a run asks a question or waits for a review, it lands here.</p>
+      </div></div>
+      <div class="fx-surface"><div class="fx-sketches">
+        <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:96px"></span><figcaption>logomark: the header, 96 px</figcaption></figure>
+        <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:40px"></span><figcaption>logomark: sign in, 40 px</figcaption></figure>
+      </div></div>
+      <div class="fx-surface"><div class="fx-sketches">
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span><figcaption>coffee: nothing needs you</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="seedling"></span></span><figcaption>seedling: no project yet</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="ticked"></span></span><figcaption>ticked: no open task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="clock"></span></span><figcaption>clock: no scheduled task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="folder"></span></span><figcaption>folder: no file</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="signpost"></span></span><figcaption>signpost: nothing here</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="boat"></span></span><figcaption>boat: no run yet</figcaption></figure>
       </div></div>
     </div>
   </div></div>
@@ -713,12 +792,16 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="refs">
   <header>
     <h2>Task and PR links</h2>
-    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button.</p>
+    <p>A task always links to fact's own page, with a small badge that opens it in the tracker. A PR is a small state-coloured icon and its number, never a heavy button. The tasks a step filed list as rows in a card under a group title (Created, Edited): the title links to the task's page, then its key and the tracker badge; a task the mirror no longer has shows its key.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
       <div class="row"><span style="display:inline-flex;align-items:center;gap:2px"><a class="fx-link-mono" href="#refs">gh:Kahncode/fact#388</a><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></span></div>
       <div class="row"><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-open)"><use href="#i-pr"/></svg><span>#412</span></a><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-merged)"><use href="#i-pr"/></svg><span>#409</span></a><a class="fx-pr" href="#refs"><svg class="fx-icon" style="color:var(--pr-closed)"><use href="#i-pr"/></svg><span>#401</span></a></div>
+      <div class="fx-filed" style="max-width:420px"><h5>Created</h5><ul>
+        <li><a href="#refs">Drop the unused types module</a><span class="k">#531</span><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></li>
+        <li><span style="display:inline-flex;align-items:center;gap:2px"><a class="fx-link-mono" href="#refs">gh:Kahncode/fact#532</a><a class="fx-ext" href="#refs" aria-label="Open in the task tracker"><svg class="fx-icon"><use href="#i-ext"/></svg></a></span></li>
+      </ul></div>
     </div>
   </div></div>
 </section>
@@ -736,6 +819,37 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-kv" style="max-width:300px"><div><h5>State</h5><dl><dt>Queue place</dt><dd>#2</dd><dt>Priority</dt><dd>high</dd></dl></div><div><h5>All runs of this task</h5><dl><dt>Runs</dt><dd>4</dd><dt>Machine time</dt><dd>1h 12m</dd><dt>Cost</dt><dd>$3.70</dd></dl></div></div>
       <div class="fx-prose"><p>Run the checks with <code>uv run pytest</code>; a failure opens the <b>needs you</b> gate.</p><pre>uv run ruff check . --fix
 uv run pytest core/tests</pre></div>
+    </div>
+  </div></div>
+</section>
+
+<section id="planning">
+  <header>
+    <h2>Planning page</h2>
+    <p>The planning page is the conversation, with the plan in a 400 px side panel (<b>Spec</b> and <b>Tasks</b>, a Segmented control with counts and a live dot). The <b>composer</b> is docked at the bottom of the conversation and carries every action: the guide callout, the field, then Abandon and Pause, the key hint, Send and Commit plan (primary only once the planner says the plan is complete, with what it writes in mono). A file of the Spec tab is a card with its path and a mono tag, then its <b>diff block</b>: an added line on a green tint, a removed one struck through on a red tint. A <b>proposal card</b> has its title, a small status chip (new, edited, created), its tags, and the planned/ready Segmented control.</p>
+  </header>
+  <div class="pair"><div class="specimen">
+    <div class="stack" style="gap:16px">
+      <div class="stack" style="gap:12px">
+        <div class="fx-msg-user"><span class="cap">You</span><div>Park for a person, after 5 tries.</div></div>
+        <div class="fx-note">▸ <b>Edited</b> docs/spec/12-integrations.md <b>+3 −1</b></div>
+      </div>
+      <div class="fx-composer">
+        <div class="fx-callout success"><div class="grow"><svg class="fx-icon"><use href="#i-check"/></svg><span><b>The plan is complete:</b> 1 spec file, 3 new tasks. Look it over on the right, ask for changes, or commit.</span></div></div>
+        <textarea class="fx-field" rows="2" placeholder="Ask for a change to the plan…"></textarea>
+        <div class="bar"><button class="fx-btn secondary">Abandon</button><button class="fx-btn secondary">Pause</button><span class="sp"><kbd class="fx-kbd">Enter</kbd> send · <kbd class="fx-kbd">Shift</kbd>+<kbd class="fx-kbd">Enter</kbd> new line</span><button class="fx-btn secondary">Send</button><button class="fx-btn default">Commit plan <span style="font-family:var(--font-mono)">1 + 3</span></button></div>
+      </div>
+      <div class="fx-composer">
+        <div class="fx-callout"><div class="grow"><svg class="fx-icon"><use href="#i-info"/></svg><span>The planner is still asking questions. Answer it, or Pause to come back later: the session keeps everything.</span></div></div>
+        <textarea class="fx-field" rows="2" placeholder="Answer the planner…"></textarea>
+        <div class="bar"><button class="fx-btn secondary">Abandon</button><button class="fx-btn secondary">Pause</button><span class="sp"><kbd class="fx-kbd">Enter</kbd> send</span><button class="fx-btn default">Send</button><button class="fx-btn secondary" disabled>Commit plan</button></div>
+      </div>
+      <div class="row" style="gap:12px"><div class="fx-seg"><button aria-pressed="true">Spec <b>1</b></button><button aria-pressed="false">Tasks <b>3</b></button></div><span class="cap" style="display:inline-flex;align-items:center;gap:6px"><i class="fx-dot running" style="width:8px;height:8px"></i>editing live</span></div>
+      <div class="fx-surface fx-diffcard"><div class="fh"><span>docs/spec/12-integrations.md</span><span class="fx-tag muted" style="margin-left:auto">+3 −1</span></div>
+        <div class="fx-diff"><div class="hunk">@@ -12,1 +12,3 @@ Webhooks</div><div class="del">-A failed delivery is recorded and dropped.</div><div class="add">+A failed delivery retries up to 5 times with backoff,</div><div class="add">+then is parked: a card on Needs you asks a person.</div><div class="add">+The limit is the setting webhooks.max_tries.</div></div></div>
+      <div class="fx-surface fx-pcard"><div class="top"><span class="fx-chip sm"><i class="fx-dot passed"></i>new</span><span class="t">Retry failed deliveries with backoff</span><div class="fx-seg"><button aria-pressed="true">Planned</button><button aria-pressed="false">Ready</button></div></div>
+        <div class="meta"><span class="fx-tag muted">type:feature</span><span class="fx-tag muted">complexity:standard</span><span class="fx-tag muted">after store-attempts</span></div><button class="fx-btn tertiary sm" style="align-self:flex-start">Details</button></div>
+      <div class="fx-surface fx-pcard"><div class="top"><span class="fx-chip sm"><i class="fx-dot waiting"></i>edited</span><span class="t"><s>Webhook retries</s> Retry budget for webhook deliveries</span><div class="fx-seg"><button aria-pressed="false">Planned</button><button aria-pressed="true">Ready</button></div></div></div>
     </div>
   </div></div>
 </section>
@@ -760,14 +874,18 @@ uv run pytest core/tests</pre></div>
 <section id="charts">
   <header>
     <h2>Charts</h2>
-    <p>Each series has its own hue and lightness (checked with the dataviz validator in light). Below 3:1 contrast a chart always has a legend with each bucket's total and a tooltip. The dark series are lifted by the same rule and still need the validator's run when they are built.</p>
+    <p>Each series has its own hue and lightness (checked with the dataviz validator in light). Below 3:1 contrast a chart always has a legend with each bucket's total and a tooltip. The dark series are lifted by the same rule and still need the validator's run when they are built. A count with runs behind it is a link to them: a bar's segment (or a day's column) and its legend entry open Runs filtered to it, with the pointer, the 3 px <code>ring/50</code> focus ring and Enter, and the tooltip's last line says what a click opens. Human actions, tokens, the stage graph's nodes and a version's row never link.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
       <div class="fx-bars" role="img" aria-label="Runs per day by outcome">
-        <i style="height:60%;background:var(--chart-merged-by-fact)"></i><i style="height:30%;background:var(--chart-merged-after-review)"></i><i style="height:16%;background:var(--chart-other)"></i><i style="height:10%;background:var(--chart-failed)"></i><i style="height:76%;background:var(--chart-merged-by-fact)"></i><i style="height:44%;background:var(--chart-merged-after-review)"></i><i style="height:22%;background:var(--chart-other)"></i><i style="height:34%;background:var(--chart-failed)"></i><i style="height:52%;background:var(--chart-opened)"></i><i style="height:64%;background:var(--chart-resolved)"></i>
+        <i style="height:60%;background:var(--chart-auto-merged)"></i><i style="height:30%;background:var(--chart-human-review)"></i><i style="height:16%;background:var(--chart-other)"></i><i style="height:10%;background:var(--chart-failed)"></i><i style="height:76%;background:var(--chart-auto-merged)"></i><i style="height:44%;background:var(--chart-human-review)"></i><i style="height:22%;background:var(--chart-other)"></i><i style="height:34%;background:var(--chart-failed)"></i><i style="height:52%;background:var(--chart-opened)"></i><i style="height:64%;background:var(--chart-resolved)"></i>
       </div>
-      <div class="fx-legend"><span style="--c:var(--chart-merged-by-fact)">Merged by fact 24</span><span style="--c:var(--chart-merged-after-review)">Merged after review 11</span><span style="--c:var(--chart-other)">Other 5</span><span style="--c:var(--chart-failed)">Failed 3</span><span style="--c:var(--chart-opened)">Opened</span><span style="--c:var(--chart-resolved)">Resolved</span></div>
+      <div class="fx-legend"><span style="--c:var(--chart-auto-merged)">Auto merged 24</span><span style="--c:var(--chart-human-review)">Human review 11</span><span style="--c:var(--chart-other)">Other 5</span><span style="--c:var(--chart-failed)">Failed 3</span><span style="--c:var(--chart-opened)">Opened</span><span style="--c:var(--chart-resolved)">Resolved</span></div>
+      <div class="row" style="align-items:flex-end;gap:20px">
+        <div class="fx-bars" style="width:120px" aria-label="A focused segment"><i style="height:60%;background:var(--chart-auto-merged)"></i><i class="fx-bar-focus" style="height:40%;background:var(--chart-failed)"></i><i style="height:50%;background:var(--chart-other)"></i></div>
+        <div class="fx-popover fx-datatip"><b>Tue 24 Nov</b><div class="r"><i style="--c:var(--chart-failed)"></i>Failed<b>3</b></div><span class="cap">Click: open these runs</span></div>
+      </div>
     </div>
   </div></div>
 </section>
@@ -780,7 +898,7 @@ uv run pytest core/tests</pre></div>
   <div class="pair"><div class="specimen flush">
     <div class="fx-shell">
       <div class="fx-header">
-        <div class="logo"><img src="../../../web/public/brand/logomark-128.png" alt="fact"></div><!-- the pale tile in dark is a placeholder: a dark logomark is still to be made -->
+        <div class="logo"><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact"></span></div>
         <div class="main">
           <div class="toprow"><b style="font-family:var(--font-heading);font-size:16px">widgets</b><span class="cap">/ Tasks</span>
             <span style="margin-left:auto" class="fx-search"><input class="fx-field sm" placeholder="Search or run a command"><kbd class="fx-kbd">/</kbd></span>
@@ -823,7 +941,7 @@ uv run pytest core/tests</pre></div>
   var swatches = {
     brand: [["paper","Page"],["paper-raised","Card, table, input"],["paper-sunken","Track, well, hover"],["sage","Accent fill"],["sage-ink","Accent text"],["sage-soft","Selected row"],["ink","Text"],["ink-muted","Secondary text"],["line","Borders"]],
     status: [["status-queued","Queued, stopped"],["status-waiting","Waiting, needs you"],["status-running","Running"],["status-passed","Passed"],["status-failed","Failed, error"]],
-    other: [["pr-open","PR open"],["pr-merged","PR merged"],["pr-closed","PR closed"],["chart-merged-by-fact","Merged by fact"],["chart-merged-after-review","Merged after review"],["chart-other","Other"],["chart-failed","Failed"],["chart-opened","Opened"],["chart-resolved","Resolved"],["graph-untaken","Untaken edge"]]
+    other: [["pr-open","PR open"],["pr-merged","PR merged"],["pr-closed","PR closed"],["chart-auto-merged","Auto merged"],["chart-human-review","Human review"],["chart-other","Other"],["chart-failed","Failed"],["chart-opened","Opened"],["chart-resolved","Resolved"],["graph-untaken","Untaken edge"]]
   };
   var pairs = [["ink","paper","Text on page"],["ink","paper-raised","Text on card"],["ink-muted","paper-raised","Muted text on card"],["ink-muted","paper-sunken","Muted text on track"],["sage-ink","paper-raised","Link on card"],["primary-foreground","sage","Primary button text"],["destructive-foreground","status-failed","Destructive button text"],["status-failed","paper-raised","Error text on card"],["ink","badge-fill","Inbox badge number"],["ink-muted","field","Placeholder on field"],["sage","paper-raised","Sage mark on card (3:1)"],["line","paper","Border on page (decorative)"]];
   var logLines = [["0","$ uv run pytest core/tests"],["32","collected 412 items"],["31","FAILED core/tests/test_runs.py::test_finish"],["33","warning: slow test (3.2s)"],["34;1","info:"],["0"," 411 passed, 1 failed"],["90","(output truncated by the harness)"]];
@@ -874,6 +992,19 @@ uv run pytest core/tests</pre></div>
     spec.remove();
   });
   function swatchHtmlFor(theme, id) { return swatchHtml(theme, swatches[id.replace("sw-", "")]); }
+
+  // A pencil image (PencilImage in the app): its accent mask filled with sage, its line mask over it with ink. The app
+  // uses CSS mask-image; a page opened from the disk cannot (the browser refuses a CSS mask from file://), so here each
+  // is an SVG mask of the same files, made once the panels exist so every mask id is unique.
+  var pencils = 0;
+  document.querySelectorAll(".fx-pencil[data-name]").forEach(function (el) {
+    var layers = [["accent", "sage"], ["line", "ink"]].map(function (layer) {
+      var id = "pencil-" + (++pencils);
+      return '<mask id="' + id + '" mask-type="alpha"><image href="../public/brand/pencil/' + el.dataset.name + "-" + layer[0] + '.webp" width="100" height="100" preserveAspectRatio="none"/></mask>' +
+        '<rect width="100" height="100" style="fill:var(--' + layer[1] + ')" mask="url(#' + id + ')"/>';
+    }).join("");
+    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + layers + "</svg>";
+  });
   document.querySelectorAll("pre.fx-log").forEach(function (pre) { var theme = pre.closest(".panel").dataset.theme; pre.innerHTML = logHtml(theme); });
 
   document.addEventListener("click", function (e) {

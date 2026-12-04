@@ -3,7 +3,7 @@ What the factory's `onboard` workflow reads, decides with and writes (`12-integr
 
 - `Home`: what `detect` read of the subject's home repository on GitHub (`HomeState`), with the choices it prefills.
 - `OnboardingChoices`: a person's answer at `configure` (the gate answer's `data`): the project's other repositories,
-  its task source, runner pool, default harness and model.
+  its task source and runner pool.
 - `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
   fact's template where `.fact/` lacks it and returns the `.fact/` diff the `review` gate shows (with `diff_only`, it
   writes nothing and returns the diff alone, after the agents changed the branch).
@@ -14,7 +14,7 @@ from enum import StrEnum
 
 from fact.core.pools import DEFAULT_POOL
 from fact.core.repository_setup import MergePolicy, RepositorySetup
-from fact.core.types import DEFAULT_ROUTE, PRRef
+from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
 DIFF_MAX_BYTES = 48 * 1024  # of the `.fact/` diff in the `review` gate's details
@@ -56,8 +56,6 @@ class OnboardingChoices(_Model):
     home_role: str = Field(default="app", max_length=50)
     task_source: str | None = None  # the GitHub repository whose issues are the tasks; None: internal tasks only
     runner_pool: str = DEFAULT_POOL
-    harness: str = DEFAULT_ROUTE.harness
-    model: str = DEFAULT_ROUTE.model
 
 
 class Home(_Model):
@@ -124,6 +122,7 @@ class RepositorySetupResult(_Model):
 class Activated(_Model):
     project: str
     status: str
+    refused: str = ""  # why the project could not be activated (it stays `onboarding`): the run ends `needs_human`
 
 
 class ScaffoldInput(_Model):

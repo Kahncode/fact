@@ -7,16 +7,19 @@ component of the run: it uses the run's `input`, `workspace`, `next_attempt`, `h
 and `activity`.
 """
 
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import SYNC_BASE, SyncBaseInput
-    from fact.core.enums import StepOutcome
+    from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.types import StepResult
     from fact.sdk.component import Component
-    from fact.sdk.outcomes import needs_human
+    from fact.sdk.outcomes import RunEnded, needs_human, stage_end
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 SYNC_STAGE = "sync_base"
 RESOLVE_STAGE = "resolve_conflicts"
@@ -37,28 +40,39 @@ def conflict_context(result: StepResult) -> str:
     return "Merging the base branch left these files unmerged:\n\n" + "\n\n".join(parts)
 
 
-class BaseSyncSteps(Component):
-    catching_up = False  # `catch_up` is running: the steps it calls get the workspace as it is, before setup
+def unresolved(run: Run, summary: str) -> RunEnded:
+    """Return the run's end once conflicts stay unresolved after the `resolve_conflicts` sessions."""
+    return needs_human(summary, end=stage_end(run, RESOLVE_STAGE, RunEndCause.OUT_OF_ATTEMPTS, MAX_RESOLVE_ATTEMPTS))
 
-    async def catch_up(self) -> None:
+
+class BaseSyncSteps(Component):
+    catching_up = False  # `catch_up` is running: its merges are checked for what they changed of setup's inputs
+    setup_inputs_changed = False  # a merge during `catch_up` changed a file setup reads (its `outputs.setup_inputs`)
+
+    async def catch_up(self) -> bool:
         """
-        Merge the base into a workspace whose resumed branch is behind it, before its setup runs.
+        Merge the base into a set up workspace whose resumed branch is behind it; return whether to set it up again.
 
         A run works on top of the current base, whose setup, prompts and checks may have changed since the branch was
-        last pushed; nothing is pushed here (the next step that writes does). Conflicts still unresolved after the
-        resolve sessions end the run `needs_human`.
+        last pushed. The workspace is set up first, so a `resolve_conflicts` session works in its environment; the
+        merge needs setup to run again only when it changed a file setup reads (a manifest, a lockfile, `repo.yaml`
+        or a file its commands name), read from the merge itself (`sync_base`'s `outputs.setup_inputs`). Nothing is
+        pushed here (the next step that writes does). Conflicts still unresolved after the resolve sessions end the
+        run `needs_human`.
         """
         handle = self.run.handle
         if handle is None or not handle.behind_base:
-            return
+            return False
         self.catching_up = True
+        self.setup_inputs_changed = False
         try:
             synced = await self.sync_with_base()
         finally:
             self.catching_up = False
         if synced == "needs_human":
             msg = "the task branch conflicts with the base branch, still unresolved after the resolve sessions"
-            raise needs_human(msg)
+            raise unresolved(self.run, msg)
+        return synced != "up_to_date" and self.setup_inputs_changed
 
     async def sync_base(self, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:
         """
@@ -80,6 +94,8 @@ class BaseSyncSteps(Component):
         )
         result = await self.run.activity(SYNC_BASE, spec, StepResult)
         self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
+        if self.catching_up and result.outputs.get("setup_inputs"):
+            self.setup_inputs_changed = True
         return result
 
     async def sync_with_base(

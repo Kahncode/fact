@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
+import { CompactNumber } from "@/components/compact-number";
 import { LinkifiedText } from "@/components/linkified-text";
 import {
   FieldList,
@@ -19,8 +20,6 @@ import { StatusDot } from "@/components/ui/status-dot";
 
 // The rows of a transcript: an agent's message in full, a folded work row (a Disclosure line: mono 12 px, the card
 // fill and a border once open), a subagent's one line, the answer card.
-
-const count = new Intl.NumberFormat("en-US");
 
 export function TextRow({ role, text }: { role: "agent" | "user"; text: string }) {
   return (
@@ -144,14 +143,38 @@ export function SubagentLine({
   );
 }
 
-function Usage({ answer }: { answer: Answer }) {
-  const parts = [
-    answer.costUsd === undefined ? "cost unknown" : formatUsd(answer.costUsd),
-    `${count.format(answer.tokensIn)} tokens in · ${count.format(answer.tokensOut)} out`,
-    answer.turns === undefined ? undefined : `${count.format(answer.turns)} turns`,
-    answer.durationMs === undefined ? undefined : formatDuration(answer.durationMs / 1000),
+/** A session's usage in one mono line: cost, tokens, turns and, for an answer, how long the step took. */
+export function UsageLine({
+  usage,
+}: {
+  usage: Pick<Answer, "costUsd" | "tokensIn" | "tokensOut" | "turns"> & {
+    durationMs?: number | undefined;
+  };
+}) {
+  const parts: ReactNode[] = [
+    usage.costUsd === undefined ? "cost unknown" : formatUsd(usage.costUsd),
+    <>
+      <CompactNumber value={usage.tokensIn} /> tokens in · <CompactNumber value={usage.tokensOut} />{" "}
+      out
+    </>,
+    usage.turns === undefined ? undefined : (
+      <>
+        <CompactNumber value={usage.turns} /> turns
+      </>
+    ),
+    usage.durationMs === undefined ? undefined : formatDuration(usage.durationMs / 1000),
   ].filter(Boolean);
-  return <p className="font-mono text-xs text-muted-foreground">{parts.join(" · ")}</p>;
+  return (
+    <p className="font-mono text-xs text-muted-foreground">
+      {parts.map((part, index) => (
+        // the parts are fixed in number and order, so their index is their identity
+        <Fragment key={index}>
+          {index > 0 && " · "}
+          {part}
+        </Fragment>
+      ))}
+    </p>
+  );
 }
 
 function AnswerFields({ answer }: { answer: Answer }) {
@@ -183,7 +206,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
         <Heading level="subsection" className="flex items-center gap-2">
           Answer
           <span className="rounded-md bg-paper-sunken px-1.5 font-mono text-xs font-normal">
-            {status ?? (answer.isError ? `error: ${answer.subtype}` : answer.subtype)}
+            {status ?? answer.outcome}
           </span>
         </Heading>
         {answer.structured && (
@@ -195,7 +218,7 @@ export function AnswerCard({ answer }: { answer: Answer }) {
       ) : (
         <AnswerFields answer={answer} />
       )}
-      <Usage answer={answer} />
+      <UsageLine usage={answer} />
     </section>
   );
 }

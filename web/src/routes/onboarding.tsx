@@ -100,7 +100,7 @@ export function OnboardingPage({
   if (onboarding.isPending || (runId !== undefined && run.isPending)) {
     return (
       <Page title={title}>
-        <Loading label="Loading the onboarding…" />
+        <Loading label="Loading the onboarding…" size="page" />
       </Page>
     );
   }

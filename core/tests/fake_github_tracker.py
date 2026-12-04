@@ -2,7 +2,7 @@
 A stateful fake GitHub (`httpx.MockTransport`) for one repository's issues, as applying a proposal writes them.
 
 It creates issues (number and database id counting up), lists them by label, edits them, keeps their labels, native
-status (set through GraphQL), parent and blocked-by links. `fail` holds a predicate on the request: the first request
+status (set through GraphQL), parent and blocked-by links, and comments. `fail` holds a predicate on the request: the first request
 it matches answers 500 once, for a partial failure.
 """
 
@@ -11,10 +11,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import httpx
-from fact.core.github import github_client
+from fact.core.github import AppInfo, github_client
 from fact.core.tasks import GitHubIssuesSource
 
 REPO = "acme/app"
+SLUG = "fact"
+BOT = {"login": f"{SLUG}[bot]", "type": "Bot"}  # the App's bot user, which creates every issue and comment here
 STATUSES = ["Backlog", "Todo", "In progress", "In review", "Done", "Not planned", "Duplicate"]
 
 
@@ -23,10 +25,11 @@ class FakeTracker:
     issues: dict[int, dict] = field(default_factory=dict)
     parents: dict[int, int] = field(default_factory=dict)  # sub-issue number -> parent number
     blockers: dict[int, list[int]] = field(default_factory=dict)  # issue number -> its blockers' numbers
+    comments: dict[int, list[str]] = field(default_factory=dict)  # issue number -> its comments' bodies
     fail: Callable[[httpx.Request], bool] | None = None
     creates: int = 0
 
-    def add(self, title: str, labels: tuple[str, ...] = (), body: str = "") -> int:
+    def add(self, title: str, labels: tuple[str, ...] = (), body: str = "", user: dict | None = None) -> int:
         number = len(self.issues) + 1
         self.issues[number] = {
             "number": number,
@@ -38,6 +41,7 @@ class FakeTracker:
             "labels": [{"name": name} for name in labels],
             "repository_url": f"https://api.github.com/repos/{REPO}",
             "status": None,
+            "user": user or BOT,
         }
         return number
 
@@ -72,6 +76,11 @@ class FakeTracker:
             case [], "PATCH":
                 issue.update(payload)
                 return httpx.Response(200, json=issue)
+            case ["comments"], "GET":
+                return httpx.Response(200, json=[{"user": BOT, "body": body} for body in self.comments.get(number, [])])
+            case ["comments"], "POST":
+                self.comments.setdefault(number, []).append(payload["body"])
+                return httpx.Response(201, json={"body": payload["body"]})
             case ["labels"], "POST":
                 issue["labels"] += [{"name": n} for n in payload["labels"] if n not in self.labels(number)]
                 return httpx.Response(200, json=issue["labels"])
@@ -132,6 +141,9 @@ class _Token:
 @dataclass
 class _App:
     tracker: FakeTracker
+
+    async def app_info(self) -> AppInfo:
+        return AppInfo(id=1, slug=SLUG, name=SLUG)
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")

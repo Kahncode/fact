@@ -36,8 +36,12 @@ How it merges and classifies are the step's own arguments: `merge_method` (`squa
 any change set as an auto-merge, and one classify would have sent to review gets a PR comment mentioning the repository
 owner with the reasons, to review after the merge. A review asking for
 changes that its `review_reply` session decides to `implement` runs the workflow's `rework(context)` (the chain from
-`rework`, the stage the manifest loops back to), then pushes and loops CI again. An approval holds through fact's own pushes:
+`rework`, the stage the manifest loops back to), then pushes and loops CI again; a Comment review gets a reply-only
+round (the same session, deciding only `reply`), and the PR waits again. An approval holds through fact's own pushes:
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
+
+A run without a change (`fact.sdk.changes`: no commit ahead of the base, a clean working tree) ships nothing: the call
+pushes nothing, opens no PR, runs none of the stages above and returns None.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -60,6 +64,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
     from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
+    from fact.sdk.changes import skips_without_change
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE
     from fact.sdk.review import Review
@@ -213,13 +218,16 @@ class ChangeSet(Step):
 
     async def run_on(
         self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None
-    ) -> RunOutput:
+    ) -> RunOutput | None:
         """
         Open the change set and take it to its end; return its output.
 
         `review` (the review session's answer) gives the PR its criteria as reviewed and the classify session its
-        result; `criteria` alone replaces the criteria.
+        result; `criteria` alone replaces the criteria. A run without a change (`fact.sdk.changes`) has nothing to
+        ship: no push, no remote branch and no PR, and it returns None.
         """
+        if await skips_without_change(run, OPEN_PR_STAGE):
+            return None
         if review is not None:
             run.criteria = list(review.criteria)
         if criteria is not None:

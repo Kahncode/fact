@@ -1,16 +1,17 @@
 """
 `classify_signals`: the deterministic half of classify. Raises review signals from the change set, with no LLM.
 
-- `schema_change`, `api_change`, `always_review`: a changed path matches a glob of the input's, the `ChangeSet` step's
-  `classify` rules.
+- `schema_change`, `api_change`, `always_review`, `review_before_merge`: a changed path matches a glob of the input's,
+  the `ChangeSet` step's `classify` rules.
 - `api_breaking`: a JSON file under `api_paths` (such as the OpenAPI snapshot) lost or changed anything; additions alone
   are only `api_change`.
 - `task_closed`: the task's source says the task was closed while the run went on.
 
 The globs come with the input, from the workflow code the run runs (its version's, never the run's branch), and the
-task source and default branches from the project's registered checkout, so a change cannot loosen the rules it is
-judged by. Each repository's diff is its branch against the merge base with its default branch,
-read with git through `Runner.exec` (the `workspace` zone: in the run's container with the `docker` pool).
+task source from the project's registered checkout, so a change cannot loosen the rules it is judged by. The changed
+paths are each PR's files as GitHub lists them (a rename as its two paths), and an API file is read from GitHub at the
+PR's head and at its merge base with the base branch: this is the control zone, and nothing is read from the run's
+workspace, where the agent controls git itself (`docs/spec/14-dogfooding-and-safety.md`, Security strategy).
 """
 
 import asyncio
@@ -18,27 +19,34 @@ import json
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
+from urllib.parse import quote
 
+import httpx
 from fact.core.activity_contract import CLASSIFY_SIGNALS, ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal, SignalName
 from fact.core.factory_project import is_factory
-from fact.core.github import GitHubAppConfigError
+from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, ProjectConfig, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import source_for
+from fact.core.types import PRRef
+from fact.worker.pull_requests import PRFilesError, pr_files
 from fact.worker.registry import Registry, StaticRegistry
-from fact.worker.runners.base import Runner
-from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
+RAW = "application/vnd.github.raw+json"  # a file's content as is, any size
+PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, PR or App not found, bad request
+NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
+
 PATH_SIGNALS: tuple[tuple[SignalName, str], ...] = (
     ("schema_change", "schema_paths"),
     ("api_change", "api_paths"),
     ("always_review", "always_review_paths"),
+    ("review_before_merge", "review_before_merge_paths"),
 )
 
 
@@ -66,67 +74,66 @@ def removes_or_changes(old: Any, new: Any) -> bool:  # noqa: ANN401 - any JSON v
     return old != new
 
 
-async def _git(git: WorkspaceGit, *args: str) -> tuple[int, list[str]]:
-    return await git("-c", "core.quotePath=false", *args)
+async def _merge_base(client: httpx.AsyncClient, pr: PRRef) -> str:
+    """Return the commit the PR's files are listed against: the merge base of its head with its base branch."""
+    current = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
+    base = quote(str((current.get("base") or {}).get("ref", "")), safe="")
+    compare = (await client.get(f"/repos/{pr.repo}/compare/{base}...{pr.head_sha}")).json()
+    return str(compare["merge_base_commit"]["sha"])
 
 
-async def _changed(git: WorkspaceGit, default_branch: str) -> tuple[str, list[str]]:
-    """Return the merge base with `origin/<default_branch>` and the paths changed since it, up to HEAD."""
-    code, lines = await _git(git, "merge-base", "HEAD", f"origin/{default_branch}")
-    if code != 0 or not lines:
-        msg = f"no merge base with origin/{default_branch} in {git.worktree}: {' '.join(lines)}"
-        raise _non_retryable(msg)
-    base = lines[0].strip()
-    code, lines = await _git(git, "diff", "--name-only", "--no-renames", base, "HEAD")
-    if code != 0:
-        msg = f"git diff failed in {git.worktree} ({code}): {' '.join(lines)}"
-        raise _non_retryable(msg)
-    return base, [line.strip() for line in lines if line.strip()]
-
-
-async def _json_at(git: WorkspaceGit, rev: str, path: str) -> Any:  # noqa: ANN401 - any JSON value
-    """Read the JSON file at `rev:path`; None when it is missing or is not JSON."""
-    code, lines = await _git(git, "show", f"{rev}:{path}")
-    if code != 0:
+async def _json_at(client: httpx.AsyncClient, repo: str, rev: str, path: str) -> Any:  # noqa: ANN401 - any JSON value
+    """Read the JSON file at `rev:path` from GitHub; None when it is missing or is not JSON."""
+    try:
+        response = await client.get(
+            f"/repos/{repo}/contents/{quote(path)}", params={"ref": rev}, headers={"Accept": RAW}
+        )
+    except GitHubNotFoundError:
         return None
     try:
-        return json.loads("\n".join(lines))
+        return json.loads(response.text)
     except ValueError:
         return None
 
 
-async def _api_breaking(git: WorkspaceGit, base: str, path: str) -> bool:
-    old = await _json_at(git, base, path)
+async def _api_breaking(client: httpx.AsyncClient, pr: PRRef, base: str, path: str) -> bool:
+    old = await _json_at(client, pr.repo, base, path)
     if old is None:  # new file, or not JSON: nothing published to break
         return False
-    return removes_or_changes(old, await _json_at(git, "HEAD", path))
+    return removes_or_changes(old, await _json_at(client, pr.repo, pr.head_sha, path))
 
 
-async def _repo_signals(
-    config: ProjectConfig, spec: ClassifySignalsInput, repo: str, git: WorkspaceGit
+async def _pr_signals(
+    client: httpx.AsyncClient, spec: ClassifySignalsInput, pr: PRRef
 ) -> dict[SignalName, list[ChangedPath]]:
-    default_branch = next((r.default_branch for r in config.repositories if r.full_name == repo), "main")
-    base, paths = await _changed(git, default_branch)
+    """Return the signals of one PR's files, as GitHub lists them."""
+    try:
+        files = await pr_files(client, pr.repo, pr.number)
+    except PRFilesError as exc:
+        raise _non_retryable(str(exc)) from exc
     found: dict[SignalName, list[ChangedPath]] = {}
-    for path in paths:
-        changed = ChangedPath(repo=repo, path=path)
+    base: str | None = None
+    for path in [path for f in files for path in f.paths]:
+        changed = ChangedPath(repo=pr.repo, path=path)
         for name, field in PATH_SIGNALS:
             if matches(path, getattr(spec, field)):
                 found.setdefault(name, []).append(changed)
-        if matches(path, spec.api_paths) and await _api_breaking(git, base, path):
-            found.setdefault("api_breaking", []).append(changed)
+        if matches(path, spec.api_paths):
+            base = base or await _merge_base(client, pr)
+            if await _api_breaking(client, pr, base, path):
+                found.setdefault("api_breaking", []).append(changed)
     return found
 
 
 class ClassifyActivities:
     def __init__(
         self,
-        runner: Runner,
+        github: GitHubApp | None,
         settings: Settings | None = None,
         registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
     ) -> None:
-        self._runner = runner
+        self._github = github
         self._settings = settings
         self._registry = registry or StaticRegistry()
         self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
@@ -155,12 +162,27 @@ class ClassifyActivities:
         with bind_run(spec.run_id):
             config = await self._project(spec.project)
             found: dict[SignalName, list[ChangedPath]] = {}
-            for repo, worktree in spec.handle.repos.items():
-                git = WorkspaceGit(self._runner, spec.handle, worktree)
-                for name, paths in (await _repo_signals(config, spec, repo, git)).items():
-                    found.setdefault(name, []).extend(paths)
+            for name, paths in (await self._signals(spec)).items():
+                found.setdefault(name, []).extend(paths)
             if await self._task_closed(config, spec.task_key):
                 found["task_closed"] = []
             signals = [ClassifySignal(name=name, paths=paths) for name, paths in found.items()]
             log.info("classify_signals", signals={s.name: [p.path for p in s.paths] for s in signals})
             return signals
+
+    async def _signals(self, spec: ClassifySignalsInput) -> dict[SignalName, list[ChangedPath]]:
+        """Return the path and API signals of every PR of the change set, read from GitHub."""
+        if self._github is None:
+            raise _non_retryable(NO_APP)
+        found: dict[SignalName, list[ChangedPath]] = {}
+        try:
+            for pr in spec.prs:
+                token = await self._github.installation_token(pr.repo)
+                async with self._github.api_client(token.token) as client:
+                    for name, paths in (await _pr_signals(client, spec, pr)).items():
+                        found.setdefault(name, []).extend(paths)
+        except GitHubError as exc:
+            if exc.status_code in PERMANENT_STATUSES:
+                raise _non_retryable(str(exc)) from exc
+            raise
+        return found

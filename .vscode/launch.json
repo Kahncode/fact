@@ -54,6 +54,37 @@
       "justMyCode": true,
       "subProcess": false,
       "env": { "PYTHONUNBUFFERED": "1" }
+    },
+    {
+      "name": "seeded factory (UI review)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "uv run python scripts/seeded_factory.py",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "site (landing page dev server)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm install --frozen-lockfile && pnpm dev",
+      "cwd": "${workspaceFolder}/site",
+      "serverReadyAction": {
+        "pattern": "localhost:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
+    },
+    {
+      "name": "site (built, with signup Functions)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "pnpm install --frozen-lockfile && pnpm preview:functions",
+      "cwd": "${workspaceFolder}/site",
+      "serverReadyAction": {
+        "pattern": "localhost:([0-9]+)",
+        "uriFormat": "http://localhost:%s",
+        "action": "openExternally"
+      }
     }
   ]
 }

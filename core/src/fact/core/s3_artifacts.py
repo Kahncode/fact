@@ -4,7 +4,8 @@ The hosted artifact store: Supabase Storage through its S3 API (`13-storage-and-
 Only the API holds the storage credentials (`artifact_store.s3`); a runner uploads and downloads through the presigned
 URLs it issues (`19-cloud.md`, Credentials stay where they belong). Supabase's endpoint is
 `https://<ref>.supabase.co/storage/v1/s3`, with path-style addressing and SigV4, the S3 access keys made on its
-dashboard, and a private bucket.
+dashboard, and a private bucket. Like the local store it scrubs each text artifact a factory process writes
+(`fact.core.artifacts.scrubbed`), with the secrets the API holds.
 """
 
 import asyncio
@@ -17,8 +18,9 @@ import boto3
 from botocore.client import BaseClient
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from fact.core.artifacts import ArtifactStore, LocalArtifactStore, PresignMethod, validate_key
+from fact.core.artifacts import ArtifactStore, LocalArtifactStore, PresignMethod, scrubbed, validate_key
 from fact.core.presign import URLSigner
+from fact.core.secrets import Held, held_from_settings
 from fact.core.settings import S3Settings, Settings
 
 MISSING = frozenset({"404", "NoSuchKey", "NotFound"})
@@ -29,9 +31,10 @@ OPERATIONS = {"GET": "get_object", "PUT": "put_object"}
 
 def open_store(settings: Settings, signer: URLSigner) -> ArtifactStore:
     """Return the API's store: Supabase Storage when `artifact_store.s3` is set, else the local folder signed by `signer`."""
+    held = held_from_settings(settings)
     if (s3 := settings.artifact_store.s3) is not None:
-        return S3ArtifactStore.from_settings(s3)
-    return LocalArtifactStore(settings.artifacts_dir, signer)
+        return S3ArtifactStore.from_settings(s3, held)
+    return LocalArtifactStore(settings.artifacts_dir, signer, held)
 
 
 def _code(exc: ClientError) -> str:
@@ -39,13 +42,14 @@ def _code(exc: ClientError) -> str:
 
 
 class S3ArtifactStore:
-    """Stores each artifact as the object `<key>` of one bucket."""
+    """Stores each artifact as the object `<key>` of one bucket, a text scrubbed of `held`."""
 
-    def __init__(self, client: BaseClient, bucket: str) -> None:
+    def __init__(self, client: BaseClient, bucket: str, held: Held | None = None) -> None:
         self.client, self.bucket = client, bucket
+        self.held: Held = held or {}
 
     @classmethod
-    def from_settings(cls, s3: S3Settings) -> S3ArtifactStore:
+    def from_settings(cls, s3: S3Settings, held: Held | None = None) -> S3ArtifactStore:
         client = boto3.client(
             "s3",
             endpoint_url=s3.endpoint_url,
@@ -54,17 +58,24 @@ class S3ArtifactStore:
             aws_secret_access_key=s3.secret_access_key.get_secret_value(),
             config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
         )
-        return cls(client, s3.bucket)
+        return cls(client, s3.bucket, held)
 
     def put_bytes(self, key: str, data: bytes) -> None:
-        self.client.put_object(Bucket=self.bucket, Key=validate_key(key), Body=data)
+        validate_key(key)
+        self.client.put_object(Bucket=self.bucket, Key=key, Body=scrubbed(data, self.held))
 
     def put_file(self, key: str, path: Path) -> None:
-        self.client.upload_file(str(path), self.bucket, validate_key(key))
+        self.put_bytes(key, path.read_bytes())
 
-    async def put_stream(self, key: str, chunks: AsyncIterable[bytes]) -> None:
+    async def put_stream(self, key: str, chunks: AsyncIterable[bytes], *, scrub: bool = True) -> None:
         """Upload a stream; readers see the object only once it is whole, as with the local store."""
         validate_key(key)
+        if scrub:
+            data = bytearray()
+            async for chunk in chunks:
+                data += chunk
+            await asyncio.to_thread(self.put_bytes, key, bytes(data))
+            return
         with tempfile.SpooledTemporaryFile(max_size=SPOOL_BYTES) as f:
             async for chunk in chunks:
                 f.write(chunk)

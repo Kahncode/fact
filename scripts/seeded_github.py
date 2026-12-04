@@ -3,11 +3,14 @@ GitHub as the seeded API's GitHub App sees it (`scripts/seeded_api.py`): a few r
 
 The App is a real `GitHubApp` with a throwaway key over an `httpx.MockTransport`, so onboarding runs the API's own
 code: `example/demo` is the seeded project's home, `example/shop` can be registered, `example/no-config` has no
-`.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home.
+`.fact/project.yaml` and `example/broken` an invalid one; `example/vault` is the private project `vault`'s home and
+`example/empty` the home of `empty`, which has nothing in it.
 
 `example/demo` also has issues, its tasks (`ISSUES`): #1 ready, #2 blocked by #3 and held for a person, #3 planned; their reads are the REST
-ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). The fake has no
-GraphQL, so `mirror_tasks` writes them into the task mirror as the task sync would, for the Tasks page's list.
+ones a task's page and a start make, and adding or removing a label changes the issue (Mark ready). Its only GraphQL is
+the history a start reads for the issue's trust (`fact.core.tasks.issue_trust`): every issue written and marked ready
+by `MAINTAINER`, a maintainer of `example/demo`. So `mirror_tasks` writes them into the task mirror as the task sync
+would, trusted, for the Tasks page's list.
 """
 
 import json
@@ -41,7 +44,21 @@ workflows:
   default: standard
 """
 
+# `empty`, a project with nothing in it, for its tabs' empty states (`seeded_api.py`)
+EMPTY_YAML = f"""name: empty
+fact: ">=0.0.0"
+repositories:
+  - full_name: {OWNER}/empty
+    role: app
+task_source:
+  type: github
+  repo: {OWNER}/empty
+workflows:
+  default: standard
+"""
+
 TASKS_REPO = f"{OWNER}/demo"
+MAINTAINER = "seeded-maintainer"
 TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
 
 Rows link to the **tracker**; everything else stays there.
@@ -119,6 +136,36 @@ def _issue_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> 
     return _label_write(request, issue, parts[1:])
 
 
+def _history(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response:
+    """Answer a start's GraphQL read of an issue's history: `MAINTAINER` wrote it and applied `fact:ready`."""
+    body = json.loads(request.content)
+    if "issue(number: $number)" not in body["query"]:
+        return _not_found()
+    actor = {"__typename": "User", "login": MAINTAINER}
+    label = {"__typename": "LabeledEvent", "createdAt": "2026-11-01T00:00:00Z", "actor": actor}
+    node = {
+        "author": actor,
+        "timelineItems": {"nodes": [{**label, "label": {"name": "fact:ready"}}]},
+        "userContentEdits": {"totalCount": 0, "nodes": []},
+    }
+    found = node if body["variables"]["number"] in issues else None
+    return httpx.Response(200, json={"data": {"repository": {"issue": found}}})
+
+
+def _permission(path: str) -> httpx.Response:
+    login = path.rsplit("/", 2)[-2]
+    return httpx.Response(200, json={"permission": "write" if login == MAINTAINER else "read"})
+
+
+def _trust_answer(request: httpx.Request, issues: dict[int, dict[str, Any]]) -> httpx.Response | None:
+    """Answer what a start reads for an issue's trust: its history, and who maintains the repository."""
+    if request.url.path == "/graphql":
+        return _history(request, issues)
+    if request.url.path.startswith(f"/repos/{TASKS_REPO}/collaborators/"):
+        return _permission(request.url.path)
+    return None
+
+
 def _project_files(demo_yaml: str) -> dict[str, str | None]:
     """Each repository the App reaches, with its `.fact/project.yaml` (None: it has none)."""
     return {
@@ -126,7 +173,8 @@ def _project_files(demo_yaml: str) -> dict[str, str | None]:
         f"{OWNER}/shop": SHOP_YAML,
         f"{OWNER}/no-config": None,
         f"{OWNER}/broken": "name: [broken\n",
-        f"{OWNER}/widgets": None,  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
+        f"{OWNER}/widgets": None,
+        f"{OWNER}/empty": EMPTY_YAML,  # the home of `empty`, no task, run or notification (`seeded_api.py`)  # the home of `widgets`, onboarding (`seeded_onboarding.py`)
         seeded_roles.HOME: seeded_roles.PROJECT_YAML,  # the home of `vault`, private (`seeded_roles.py`)
     }
 
@@ -156,12 +204,22 @@ def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | Non
     return httpx.Response(status, json=body)
 
 
+def _repo_answer(path: str, repo: str, files: dict[str, str | None]) -> httpx.Response:
+    """Answer a route under one repository: its installation, its open PRs (none), its `.fact/project.yaml`."""
+    if path == f"/repos/{repo}/installation":
+        return httpx.Response(200, json=INSTALLATION)
+    if path == f"/repos/{repo}/pulls":  # a planning draft's Discard: no work branch has an open PR
+        return httpx.Response(200, json=[])
+    text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
+    return _not_found() if text is None else httpx.Response(200, text=text)
+
+
 def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
     issues = _issues()
 
     def handle(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if (answer := _app_answer(path, files)) is not None:
+        if (answer := _app_answer(path, files) or _trust_answer(request, issues)) is not None:
             return answer
         if path == f"/repos/{TASKS_REPO}/issues" or path.startswith(f"/repos/{TASKS_REPO}/issues/"):
             return _issue_answer(request, issues)
@@ -171,10 +229,7 @@ def _handler(files: dict[str, str | None]) -> httpx.MockTransport:
         repo = next((name for name in files if path.startswith(f"/repos/{name}/")), None)
         if repo is None:
             return _not_found()
-        if path == f"/repos/{repo}/installation":
-            return httpx.Response(200, json=INSTALLATION)
-        text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
-        return _not_found() if text is None else httpx.Response(200, text=text)
+        return _repo_answer(path, repo, files)
 
     return httpx.MockTransport(handle)
 
@@ -209,6 +264,7 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     updated_at=now,
                     synced_at=now,
                     relations_synced_at=now,
+                    trust="trusted",  # `MAINTAINER` wrote and marked each one
                 )
             )
         await refresh(session)

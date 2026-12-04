@@ -20,9 +20,9 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Claude Code from npm, global; its auto-updater is off (below), as `fact` cannot write there: a new CLI comes with a
-# rebuilt image
-RUN npm install --global @anthropic-ai/claude-code && npm cache clean --force
+# Claude Code and Pi from npm, global; Claude Code's auto-updater is off (below), as `fact` cannot write there: a new
+# CLI comes with a rebuilt image
+RUN npm install --global @anthropic-ai/claude-code @earendil-works/pi-coding-agent && npm cache clean --force
 
 # pnpm through corepack, which fetches the version web/package.json pins on first use, without asking
 RUN corepack enable
@@ -41,12 +41,52 @@ RUN npx --yes "playwright@${PLAYWRIGHT_VERSION}" install --with-deps --only-shel
     && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/* /root/.npm
 
+# The Temporal servers the tests start, so a run's tests never download one (a download fails on a network or clock
+# hiccup in the container): the Java test server for `start_time_skipping` and the Temporal CLI's dev server for
+# `start_local`, at /opt/temporal, where testing/temporal_server.py looks before letting temporalio download. Keep both
+# versions matched to what uv.lock's temporalio downloads by default: `curl
+# "https://temporal.download/temporal-test-server/default?arch=amd64&platform=linux&sdk-name=sdk-python&sdk-version=<temporalio>"`
+# and the same for `cli/default` (temporalio 1.37.0: test server 1.41.1, CLI 1.10.1).
+ARG TEMPORAL_TEST_SERVER_VERSION=1.41.1
+ARG TEMPORAL_CLI_VERSION=1.10.1
+RUN arch="$(dpkg --print-architecture)" \
+    && mkdir /opt/temporal \
+    && curl --fail --silent --show-error --location \
+        "https://github.com/temporalio/sdk-java/releases/download/v${TEMPORAL_TEST_SERVER_VERSION}/temporal-test-server_${TEMPORAL_TEST_SERVER_VERSION}_linux_${arch}.tar.gz" \
+        | tar --extract --gzip --directory /opt/temporal --strip-components=1 \
+            "temporal-test-server_${TEMPORAL_TEST_SERVER_VERSION}_linux_${arch}/temporal-test-server" \
+    && curl --fail --silent --show-error --location \
+        "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/temporal_cli_${TEMPORAL_CLI_VERSION}_linux_${arch}.tar.gz" \
+        | tar --extract --gzip --directory /opt/temporal temporal
+
+# The pinned betterleaks (`fact.core.secrets`), so the tests' scans never download it (conftest.py), at /opt/fact/tools,
+# where `fact.core.betterleaks.binary` looks first. This folder is the image's whole build context, so it cannot run
+# core/src/fact/core/betterleaks.py as the Railway images do: the version and SHA-256s below are copies of that file's
+# `VERSION` and `SHA256`, which core/tests/test_betterleaks.py checks match, and the archive is checked before it is
+# extracted.
+ARG BETTERLEAKS_VERSION=1.10.1
+ARG BETTERLEAKS_SHA256_LINUX_X64=c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e
+ARG BETTERLEAKS_SHA256_LINUX_ARM64=62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf
+RUN case "$(dpkg --print-architecture)" in \
+        amd64) platform=linux_x64; sha256="${BETTERLEAKS_SHA256_LINUX_X64}" ;; \
+        arm64) platform=linux_arm64; sha256="${BETTERLEAKS_SHA256_LINUX_ARM64}" ;; \
+        *) echo "betterleaks: no release for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac \
+    && target="/opt/fact/tools/betterleaks/${BETTERLEAKS_VERSION}/${platform}" \
+    && mkdir -p "${target}" \
+    && curl --fail --silent --show-error --location --output /tmp/betterleaks.tar.gz \
+        "https://github.com/betterleaks/betterleaks/releases/download/v${BETTERLEAKS_VERSION}/betterleaks_${BETTERLEAKS_VERSION}_${platform}.tar.gz" \
+    && echo "${sha256}  /tmp/betterleaks.tar.gz" | sha256sum --check --strict \
+    && tar --extract --gzip --file /tmp/betterleaks.tar.gz --directory "${target}" betterleaks \
+    && rm /tmp/betterleaks.tar.gz \
+    && "${target}/betterleaks" version
+
 # the base image's own `ubuntu` user holds uid 1000
 RUN userdel --remove ubuntu \
     && useradd --create-home --uid 1000 --shell /bin/bash fact \
     && mkdir /workspace \
     && chown fact:fact /workspace \
-    && chown -R fact:fact "${PLAYWRIGHT_BROWSERS_PATH}"
+    && chown -R fact:fact "${PLAYWRIGHT_BROWSERS_PATH}" /opt/temporal
 
 USER fact
 ENV PATH=/home/fact/.local/bin:$PATH \

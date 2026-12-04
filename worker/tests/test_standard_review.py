@@ -11,7 +11,7 @@ from standard_harness import (
     finished,
     run_standard,
 )
-from standard_inputs import HIGH, LEARNED, LOW, MET, UNMET
+from standard_inputs import HIGH, LOW, MET, UNMET
 
 
 def _reviewed(outputs: dict, outcome: StepOutcome = StepOutcome.PASSED) -> StepResult:
@@ -38,7 +38,7 @@ async def test_review_findings_are_addressed_then_checked(criteria: list, findin
     assert all(c["text"] in address.context for c in criteria if not c["met"])
     assert [(s.attempt, s.check) for s in checks(fakes)] == [(1, "lint"), (2, "test"), (3, "lint"), (4, "test")]
     (pr_spec,) = fakes.of(DESCRIBE_CHANGE_SET)
-    assert pr_spec.title == LEARNED["title"]  # neither review nor address rewrites the PR text
+    assert pr_spec.title == "feat(widget): add the widget"  # an address answering no title keeps implement's
     assert [c.text for c in pr_spec.criteria] == [c["text"] for c in criteria]
 
 

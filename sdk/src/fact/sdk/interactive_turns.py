@@ -1,8 +1,12 @@
-"""What an interactive turn's answer adds to its prompt's schema, and how an Apply is said in the conversation."""
+"""The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
+from datetime import timedelta
 from typing import Any
 
-from pydantic import BaseModel
+from fact.core.enums import OutputType
+from fact.core.proposal import ApplyResult, Proposal, subject_refusal
+from fact.core.types import PROPOSAL_KEY, RunOutput
+from pydantic import BaseModel, ValidationError
 
 REPLY_PROPERTY = {
     "type": "string",
@@ -30,3 +34,94 @@ def applied_text(result: object) -> str:
     if isinstance(result, BaseModel):
         return result.model_dump_json(indent=2)
     return str(result)
+
+
+def applied_problem(result: object) -> str | None:
+    """Say what an Apply did not write, for the conversation: a proposal's dropped labels; None when nothing."""
+    return result.dropped_text() if isinstance(result, ApplyResult) else None
+
+
+def proposal_output(output: BaseModel) -> RunOutput:
+    """Return a planning session's current proposal as the run's `proposal` output."""
+    return RunOutput(output_type=OutputType.PROPOSAL, key=PROPOSAL_KEY, data=output.model_dump(mode="json"))
+
+
+EDITED = "## The person edited your output"
+
+
+def edited_note(output: BaseModel) -> str:
+    """Tell the agent, with the next message, of the person's edit of its output: the current one now."""
+    edited = output.model_dump_json(indent=2, exclude_defaults=True)
+    return f"{EDITED}\n\nThis is the current one now; build on it.\n\n```json\n{edited}\n```"
+
+
+RESUMED = "## Your proposal from the last session"
+RESUMED_SESSION = (
+    "The person resumed this planning session: its run had stopped, and your session is restored as it was. Pick up "
+    "where you left off: say briefly where the plan stands and what you need from them next."
+)
+
+
+def stopped_text(*, idle: bool, after: timedelta) -> str:
+    """Say, in the conversation and the `draft_saved` notification, that a planning run stopped and kept its draft."""
+    why = f"No message for {_duration(after)}, so this planning run stopped." if idle else "Paused."
+    return f"{why} The draft is saved: Resume planning picks it up where it stopped, and Discard draft deletes it."
+
+
+def _duration(span: timedelta) -> str:
+    minutes = int(span.total_seconds() // 60)
+    if minutes and minutes % 60 == 0:
+        hours = minutes // 60
+        return f"{hours} hour{'' if hours == 1 else 's'}"
+    if minutes:
+        return f"{minutes} minute{'' if minutes == 1 else 's'}"
+    return f"{int(span.total_seconds())} seconds"
+
+
+def resumed_proposal(
+    stored: dict[str, Any] | None, model: type[BaseModel] | None, context: str
+) -> tuple[BaseModel | None, str]:
+    """
+    Return a continued session's stored proposal as its current output, and the opening context that shows it.
+
+    A proposal that no longer matches the step's model is left out, and the context says so.
+    """
+    if stored is None or model is None:
+        return None, context
+    try:
+        output = model.model_validate(stored)
+    except ValidationError as exc:
+        return (
+            None,
+            f"{context}\n\n{RESUMED}\n\nIt no longer matches {model.__name__}, so it is left out: {exc}".strip(),
+        )
+    shown = output.model_dump_json(indent=2, exclude_defaults=True)
+    note = (
+        f"{RESUMED}\n\nThis session continues one that ended uncommitted; this was its last proposal and is the current "
+        f"one now. Build on it.\n\n```json\n{shown}\n```"
+    )
+    return output, f"{context}\n\n{note}".strip()
+
+
+def commit_refusal(output: BaseModel | None, *, plan_complete: bool, task_key: str) -> str | None:
+    """Say why Commit plan cannot run now: no output, a plan its agent did not call complete, a subject left an idea."""
+    if output is None:
+        return "there is no proposal to commit yet"
+    if not plan_complete:
+        return "the planner has not said the plan is complete: ask it to finish the plan first"
+    if isinstance(output, Proposal):
+        return subject_refusal(output, task_key)
+    return None
+
+
+def edit_refusal(model: type[BaseModel] | None, step_id: str, output: dict[str, Any] | None) -> str | None:
+    """Say why an edit cannot replace the step's output: no output model, none given, or one that does not match."""
+    if model is None:
+        return f"{step_id} has no output to edit"
+    if output is None:
+        return "the edit holds no output"
+    try:
+        model.model_validate(output)
+    except ValidationError as exc:
+        return f"the edited output does not match {model.__name__}: {exc}"
+    return None

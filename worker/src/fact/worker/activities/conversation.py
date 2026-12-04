@@ -7,9 +7,13 @@ The GitHub side of a conversation (`fact.sdk.converse`) and of a review round, a
   `mentioning_app`, only those that mention the App (`@<slug>`, case-insensitive).
 - `post_replies`: post a session's replies. A reply to an inline review comment goes in its thread; any other is a
   comment on the PR or issue that quotes what it answers. Each carries a hidden key, and a reply whose key is already
-  there is skipped, so a retried attempt never posts twice. A reply to a comment the session never read is dropped.
-  Threads are never resolved: that is the reviewer's call.
-- `post_comment`: post one comment on a PR or an issue, once: a comment carrying its hidden key is not posted again.
+  in a comment of the App's bot user is skipped (a key in anyone else's comment does not count), so a retried attempt never posts twice. A reply to a comment the session never read is dropped.
+  Threads are never resolved: that is the reviewer's call. A secret the GitHub client scrubbed from a reply is a warning
+  on the session step's outputs and one `secret_scrubbed` notification (`fact.worker.scrubbed_posts`), sent once the
+  attempt ends, also when a later reply failed: what was posted stays posted.
+- `post_comment`: post one comment on a PR or an issue, once: a comment carrying its hidden key is not posted again
+  when the App's bot user wrote the comment that carries it. It posts for no step: a secret scrubbed from it sends one
+  `secret_scrubbed`, keyed `<run id>:secret_scrubbed:post_comment:<key>`.
 - `request_review`: ask the reviewers for a review again; GitHub refusing (such as a reviewer without access) is logged.
 - `app_slug`: the App's slug, which people mention to answer fact on an issue.
 
@@ -33,9 +37,10 @@ from fact.core.activity_contract import (
     Reply,
     RequestReviewInput,
 )
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import GitHubApp, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
 from fact.core.logging import bind_run, get_logger
 from fact.worker.reviews import collect, paged
+from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -66,8 +71,11 @@ def _quote(comment: Comment) -> str:
 class ConversationActivities:
     """Control zone: reads and writes comments with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None) -> None:
+    def __init__(
+        self, github: GitHubApp | None, api_url: str | None = None, http: httpx.AsyncClient | None = None
+    ) -> None:
         self._github = github
+        self._api_url, self._http = api_url, http  # the API, where a scrubbed reply's warning and notification go
 
     def _app(self) -> GitHubApp:
         if self._github is None:
@@ -123,7 +131,31 @@ class ConversationActivities:
     async def post_replies(self, spec: PostRepliesInput) -> int:
         """Post each reply once; return how many were posted by this attempt."""
         with bind_run(spec.run_id):
-            return await self._with_client(spec.repo, lambda client: _post_all(client, spec))
+
+            async def work(client: httpx.AsyncClient) -> int:
+                return await _post_all(client, spec, (await self._app().app_info()).slug)
+
+            with scrubbed_posts() as scrubbed:
+                try:
+                    return await self._with_client(spec.repo, work)
+                finally:
+                    await self._report_scrubbed(spec, scrubbed)
+
+    async def _report_scrubbed(self, spec: PostRepliesInput, scrubbed: list[ScrubbedField]) -> None:
+        """Warn on the session step and notify the project of what was scrubbed from the replies; best effort."""
+        if not scrubbed:
+            return
+        if self._http is None or self._api_url is None or spec.step_id is None:
+            log.warning("secret_scrubbed_not_reported", reason="no API or no session step", key=spec.key)
+            return
+        await report_scrubbed(
+            self._http,
+            self._api_url,
+            run_id=spec.run_id,
+            step_id=spec.step_id,
+            step_outputs=spec.step_outputs,
+            fields=scrubbed,
+        )
 
     @activity.defn(name=POST_COMMENT)
     async def post_comment(self, spec: PostCommentInput) -> bool:
@@ -132,13 +164,15 @@ class ConversationActivities:
         path = f"/repos/{spec.repo}/issues/{spec.number}/comments"
 
         async def work(client: httpx.AsyncClient) -> bool:
-            if any(marker in (c.get("body") or "") for c in await paged(client, path)):
+            slug = (await self._app().app_info()).slug
+            if marker in app_bodies(await paged(client, path), slug):
                 return False
             await client.post(path, json={"body": f"{spec.body}\n\n{marker}"})
             return True
 
         with bind_run(spec.run_id):
-            posted = await self._with_client(spec.repo, work)
+            async with notify_scrubbed(self._http, self._api_url, spec.run_id, f"post_comment:{spec.key}"):
+                posted = await self._with_client(spec.repo, work)
             log.info("comment_posted", repo=spec.repo, number=spec.number, key=spec.key, posted=posted)
             return posted
 
@@ -164,18 +198,17 @@ class ConversationActivities:
             await self._with_client(pr.repo, work)
 
 
-async def _posted_markers(client: httpx.AsyncClient, spec: PostRepliesInput) -> str:
-    """Every body fact may have posted already on the PR or issue, joined, to look for reply markers in."""
-    bodies = [c.get("body") or "" for c in await paged(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")]
+async def _posted_markers(client: httpx.AsyncClient, spec: PostRepliesInput, slug: str) -> str:
+    """Every body the App's bot user posted already on the PR or issue, joined, to look for reply markers in."""
+    items = await paged(client, f"/repos/{spec.repo}/issues/{spec.number}/comments")
     if any(c.comment_type == "review_comment" for c in spec.comments):
-        inline = await paged(client, f"/repos/{spec.repo}/pulls/{spec.number}/comments")
-        bodies += [c.get("body") or "" for c in inline]
-    return "\n".join(bodies)
+        items += await paged(client, f"/repos/{spec.repo}/pulls/{spec.number}/comments")
+    return app_bodies(items, slug)
 
 
-async def _post_all(client: httpx.AsyncClient, spec: PostRepliesInput) -> int:
+async def _post_all(client: httpx.AsyncClient, spec: PostRepliesInput, slug: str) -> int:
     by_id = {c.id: c for c in spec.comments}
-    posted_before = await _posted_markers(client, spec)
+    posted_before = await _posted_markers(client, spec, slug)
     posted = 0
     for reply in spec.replies:
         comment = by_id.get(reply.comment_id)

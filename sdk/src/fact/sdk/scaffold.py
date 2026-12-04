@@ -34,7 +34,7 @@ from fact.core.version import VERSION
 COMMIT_MESSAGE = "chore(fact): add fact's config, the stock standard and plan workflows and their prompts"
 # `planning.direct_paths`: what a planning run pushes straight to the default branch, the docs and top-level Markdown.
 PLANNING_PATHS = ("docs/**", "*.md")
-EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # pragma: allowlist secret - git's empty tree, the base of a home with no default branch
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree, the base of a home with no default branch
 
 
 def fact_range(version: str = VERSION) -> str:
@@ -55,7 +55,6 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     config["runner_pool"] = choices.runner_pool
-    config["defaults"] = {"harness": choices.harness, "model": choices.model}
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
     return header + yaml.safe_dump(config, sort_keys=False)
 

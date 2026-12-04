@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fact.api.mirror import store
+from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -13,6 +14,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
+from sqlalchemy import select
 
 NEEDS_HUMAN = "fact:needs-human"
 KEY = f"fact:{PROJECT}/a"
@@ -51,11 +53,14 @@ async def test_a_held_scheduled_task_is_released_on_its_row(app: FastAPI, client
     assert held.status_code == 200  # noqa: PLR2004
     assert await _labels(app) == [NEEDS_HUMAN]
 
-    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/release")
+    released = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/release", json={"instructions": "Go"})
 
     assert released.status_code == 200  # noqa: PLR2004
     assert released.json()["state"] != "needs_human"
     assert await _labels(app) == []
+    async with app.state.sessions() as session:  # kept for its next run, as an issue's
+        rows = await session.scalars(select(PendingInstruction))
+        assert [(r.task_key, r.body, r.run_id) for r in rows] == [(KEY, "Go", None)]
 
 
 @pytest.mark.usefixtures("row")
@@ -107,3 +112,48 @@ async def test_a_scheduled_task_with_a_prompt_file_shows_its_text_as_the_body(
     page = (await client.get(f"/api/v1/projects/{PROJECT}/tasks/{KEY}")).json()
 
     assert page["body"] == "Bump the dependencies."
+
+
+async def _due(app: FastAPI) -> datetime | None:
+    async with app.state.sessions() as session:
+        found = await store.find(session, KEY)
+        assert found is not None
+        return found.due_since
+
+
+@pytest.mark.usefixtures("row")
+async def test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    assert await _due(app) is not None
+
+    off = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/planned")
+    fired = await client.post(f"/api/v1/tasks/{KEY}/fire")
+
+    assert off.status_code == 200, off.text  # noqa: PLR2004
+    assert (off.json()["state"], await _labels(app)) == ("planned", ["fact:planned"])
+    assert (fired.json()["ignored"], fired.json()["coalesced"]) == (True, False)
+    assert await _due(app) is None  # the pending fire went with it, and this one changed nothing
+
+    on = await client.post(f"/api/v1/projects/{PROJECT}/tasks/{KEY}/ready")
+
+    assert on.status_code == 200, on.text  # noqa: PLR2004
+    assert await _labels(app) == []
+    assert await _due(app) is None  # turned on, it waits for its next fire
+    assert (await client.post(f"/api/v1/tasks/{KEY}/fire")).json()["ignored"] is False
+    assert await _due(app) is not None
+
+
+@pytest.mark.usefixtures("row")
+async def test_only_a_scheduled_task_is_switched(app: FastAPI, client: AsyncClient) -> None:
+    created = f"fact:{PROJECT}/made"
+    async with app.state.sessions() as session:
+        session.add(MirroredTask(key=created, project=PROJECT, title="Made", state="open", labels=[], priority="low"))
+        await session.commit()
+
+    tasks = f"/api/v1/projects/{PROJECT}/tasks"
+    assert (await client.post(f"{tasks}/gh:acme/app%231/planned")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/{created}/planned")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/{created}/ready")).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"{tasks}/fact:{PROJECT}/gone/planned")).status_code == 404  # noqa: PLR2004

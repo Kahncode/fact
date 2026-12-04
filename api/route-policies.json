@@ -181,12 +181,6 @@
   },
   {
     "method": "POST",
-    "path": "/api/v1/projects/{project}/drafts",
-    "class": "user",
-    "policy": "project(write, by_project(project))"
-  },
-  {
-    "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
     "policy": "project(admin, by_project(project))"
@@ -205,6 +199,18 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/notifications",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/notifications/{notification_id}",
+    "class": "user",
+    "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/onboarding",
     "class": "user",
     "policy": "project(read, by_project(project))"
@@ -216,10 +222,22 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/planning-sessions",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/projects/{project}/repositories",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",
-    "policy": "project(read, by_project(project), anonymous)"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "POST",
@@ -252,6 +270,12 @@
     "policy": "project(read, by_task(key), anonymous)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/draft/discard",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
     "method": "PATCH",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/labels",
     "class": "user",
@@ -260,6 +284,12 @@
   {
     "method": "POST",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/plan",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/planned",
     "class": "user",
     "policy": "project(write, by_task(key))"
   },
@@ -438,6 +468,12 @@
     "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
     "class": "service",
@@ -457,6 +493,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/commit",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/runs/{run_id}/session/finish",
     "class": "user",
     "policy": "project(write, by_run(run_id))"
@@ -470,6 +512,12 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/session/output",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/session/pause",
     "class": "user",
     "policy": "project(write, by_run(run_id))"
   },

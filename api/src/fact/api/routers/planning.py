@@ -1,13 +1,18 @@
 """
-Starting a planning run (`08-planning.md`, The planner): New task, and Plan (Continue on a closed draft).
+Starting a planning session (`08-planning.md`, The planner): New task, and Plan (Continue on a closed session task).
 
-`POST /projects/{project}/drafts` (New task) creates the project's next draft (`fact.api.drafts`), its body the
-person's first message, and starts its planning run at once. `POST /projects/{project}/tasks/{key}/plan` (Plan) starts
-the project's planning workflow (`workflows.plan`) on any of its tasks: an issue, an idea, a draft. Both are a person's
-start (`start_task` with `plan`), so neither waits for its pool's cap nor for the task's dependencies or ancestors, and
-both are refused (409) while the task has a run going, as any start is. Plan on a closed draft is Continue: the draft
-opens again and the new run gets the handoff of its last one. A start that fails leaves no draft behind: a new draft
-is removed, a reopened one closed again.
+`POST /projects/{project}/planning-sessions` (New task) creates the project's next session task
+(`fact.api.planning_sessions`), its body the person's first message, and starts its planning run at once.
+`POST /projects/{project}/tasks/{key}/plan` (Plan) starts the project's planning workflow (`workflows.plan`) on any of
+its tasks: an issue, an idea, a session task. Both are a person's start (`start_task` with `plan`), so neither waits for
+its pool's cap nor for the task's dependencies or ancestors, and both are refused (409) while the task has a run going,
+as any start is. Both answer the session task the run works on and the run.
+
+Plan on a closed session task is Continue. After an abandoned or expired session (closed as dropped) the same task opens
+again and the new run gets the handoff, the conversation and the stored proposal. After a committed one (closed as
+completed) a new session task starts, its body the old conversation and the keys it created, and the old one is left as
+it was: the answer names the new key. A start that fails leaves nothing new: a new session task is removed, a reopened
+one closed again.
 """
 
 from typing import Annotated
@@ -17,13 +22,21 @@ from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
 from fact.api.deps import get_session
-from fact.api.drafts import create_draft, draft_not_started, reopen_draft
 from fact.api.mirror.store import find
+from fact.api.planning_sessions import (
+    COMPLETED,
+    DROPPED,
+    continuation_body,
+    create_session_task,
+    reopen_session_task,
+    session_not_started,
+)
 from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
-from fact.core.tasks import is_draft, parse_key
+from fact.core.models import MirroredTask
+from fact.core.tasks import is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,12 +47,12 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-class DraftIn(BaseModel):
-    message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)  # the person's first message: the draft's body
+class SessionIn(BaseModel):
+    message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)  # the person's first message: the task's body
 
 
-class DraftStarted(BaseModel):
-    key: str  # the draft, `fact:<project>/draft-<n>`
+class PlanningStarted(BaseModel):
+    key: str  # the task the planning run works on: a new session task `fact:<project>/plan-<n>` for New task
     run: RunStarted  # its planning run
 
 
@@ -53,25 +66,55 @@ async def _plan(request: Request, session: AsyncSession, project: str, key: str)
     return await start_task(request.app.state, body, session, plan=True, user=request.state.viewer.user_id)
 
 
+async def _start_new(
+    request: Request, session: AsyncSession, project: str, message: str, title: str | None = None
+) -> PlanningStarted:
+    """Create a session task with `message` as its body and start its run; a failed start removes the task."""
+    key = (await create_session_task(session, project, message, title)).key
+    try:
+        started = await _plan(request, session, project, key)
+    except Exception:  # a refusal, Temporal down or anything else: the session task got no run, so it goes
+        await session.rollback()
+        await session_not_started(session, key)
+        raise
+    log.info("planning_session_started", task_key=key, run_id=started.run_id)
+    return PlanningStarted(key=key, run=started)
+
+
 @router.post(
-    "/projects/{project}/drafts", dependencies=[project("write", by_project())], status_code=status.HTTP_201_CREATED
+    "/projects/{project}/planning-sessions",
+    dependencies=[project("write", by_project())],
+    status_code=status.HTTP_201_CREATED,
 )
-async def new_task(project: str, body: DraftIn, request: Request, session: Session) -> DraftStarted:
-    """Create a draft (New task) whose body is the person's first message, and start its planning run at once."""
+async def new_session(project: str, body: SessionIn, request: Request, session: Session) -> PlanningStarted:
+    """Start a planning session (New task): its session task, the person's first message as its body, and its run."""
     if not body.message.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     await _known(session, project)
-    key = (await create_draft(session, project, body.message)).key
+    started = await _start_new(request, session, project, body.message)
+    await audit.record(session, request, "task.new", started.key, detail={"run_id": started.run.run_id})
+    await session.commit()
+    return started
+
+
+async def _closed_session(session: AsyncSession, project: str, key: str) -> MirroredTask | None:
+    """Return the session task `key` when it is closed (Plan on it is Continue), else None."""
+    row = await find(session, key) if is_session_task(key) else None
+    return row if row is not None and row.project == project and row.state == "closed" else None
+
+
+async def _resume(request: Request, session: AsyncSession, project: str, row: MirroredTask) -> PlanningStarted:
+    """Open an uncommitted session's task again and start its new run; a failed start closes it again as it was."""
+    key, closed = row.key, row.close_reason
+    reopen_session_task(row)
+    await session.commit()
     try:
         started = await _plan(request, session, project, key)
-    except Exception:  # a refusal, Temporal down or anything else: the draft got no run, so it goes
+    except Exception:
         await session.rollback()
-        await draft_not_started(session, key)
+        await session_not_started(session, key, closed or DROPPED)
         raise
-    log.info("draft_started", task_key=key, run_id=started.run_id)
-    await audit.record(session, request, "task.new", key, detail={"run_id": started.run_id})
-    await session.commit()
-    return DraftStarted(key=key, run=started)
+    return PlanningStarted(key=key, run=started)
 
 
 @router.post(
@@ -79,29 +122,26 @@ async def new_task(project: str, body: DraftIn, request: Request, session: Sessi
     dependencies=[project("write", by_task())],
     status_code=status.HTTP_201_CREATED,
 )
-async def plan_task(project: str, key: str, request: Request, session: Session) -> RunStarted:
+async def plan_task(project: str, key: str, request: Request, session: Session) -> PlanningStarted:
     """
     Plan: start the project's planning workflow on the task; 409 while it has a run going.
 
-    On a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.
+    On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
+    a new session task with the old conversation and the keys it created as its first context.
     """
     try:
         parse_key(key)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await _known(session, project)
-    row = await find(session, key) if is_draft(key) else None
-    closed = row.close_reason if row is not None and row.project == project and row.state == "closed" else None
-    if row is not None and closed is not None:
-        reopen_draft(row)
-        await session.commit()
-    try:
-        started = await _plan(request, session, project, key)
-    except Exception:
-        if closed is not None:
-            await session.rollback()
-            await draft_not_started(session, key, closed)  # closed again as it was
-        raise
-    await audit.record(session, request, "task.plan", key, detail={"run_id": started.run_id})
+    row = await _closed_session(session, project, key)
+    if row is None:
+        started = PlanningStarted(key=key, run=await _plan(request, session, project, key))
+    elif row.close_reason == COMPLETED:
+        context = await continuation_body(session, row)
+        started = await _start_new(request, session, project, context, title=row.title)
+    else:
+        started = await _resume(request, session, project, row)
+    await audit.record(session, request, "task.plan", started.key, detail={"run_id": started.run.run_id, "from": key})
     await session.commit()
     return started

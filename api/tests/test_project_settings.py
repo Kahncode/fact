@@ -22,7 +22,7 @@ from sqlalchemy import update
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.11"
+fact: "~0.13"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -35,8 +35,6 @@ workflows:
 STANDARD_YAML = """serves:
   types: [feature, bug]
 stages:
-  "*":
-    model: opus
   checks:
     prompt: fix_checks
     max_fixes: 3
@@ -74,6 +72,7 @@ class FakeGitHub:
     created: list[str] = field(default_factory=list)
     public: set[str] = field(default_factory=set)  # the installed repositories that are public on GitHub
     permissions: dict[str, str] = field(default_factory=dict)  # what the installation grants its tokens
+    paths: list[str] = field(default_factory=list)  # each request's path, in order
 
     async def app_info(self) -> AppInfo:
         return AppInfo(id=12, slug="fact-factory", name="fact")
@@ -92,6 +91,7 @@ class FakeGitHub:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
+        self.paths.append(request.url.path)
         path = request.url.path.removeprefix(f"/repos/{HOME}/")
         if path == "contents/.fact/workflows":
             names = [f.rsplit("/", 1)[1] for f in self.files if f.startswith(".fact/workflows/")]
@@ -127,8 +127,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                 "types": ["feature", "bug"],
                 "complexities": [],
                 "stages": [
-                    {"stage": "*", "harness": None, "model": "opus", "prompt": None, "max_fixes": None},
-                    {"stage": "checks", "harness": None, "model": None, "prompt": "fix_checks", "max_fixes": 3},
+                    {"stage": "checks", "prompt": "fix_checks", "max_fixes": 3},
                 ],
                 "change_sets": [  # from the code's declaration
                     {
@@ -140,10 +139,11 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],
-                "lines": {"start": 1, "end": 8},  # the whole file, for its link on GitHub
+                "lines": {"start": 1, "end": 6},  # the whole file, for its link on GitHub
             },
             {
                 "name": "hotfix",
@@ -161,6 +161,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                             "api_paths": ["api/openapi.json"],
                             "always_review_paths": [],
                             "review_spec_ambiguous": True,
+                            "review_before_merge_paths": [],
                         },
                     }
                 ],
@@ -168,6 +169,20 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
             },
         ],
     }
+
+
+async def test_workflows_read_from_github_are_reused_within_the_cache_window(
+    client: AsyncClient, github: FakeGitHub
+) -> None:
+    first = await client.get("/api/v1/projects/remote/workflows")
+    read = len(github.paths)
+    github.files[".fact/workflows/standard.yaml"] = "not: [valid"  # changed on GitHub since: not read again yet
+
+    second = await client.get("/api/v1/projects/remote/workflows")
+
+    assert read > 0
+    assert len(github.paths) == read
+    assert second.json() == first.json()
 
 
 async def test_an_invalid_workflow_file_is_said_not_raised(client: AsyncClient, github: FakeGitHub) -> None:

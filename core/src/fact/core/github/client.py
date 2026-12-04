@@ -1,6 +1,11 @@
-"""Thin `httpx.AsyncClient` factory for the GitHub REST API, with readable errors for 401, 403 and 404."""
+"""
+Thin `httpx.AsyncClient` factory for the GitHub REST API, with readable errors for 401, 403 and 404.
+
+Every write it sends is scrubbed of secrets first (`fact.core.github.scrubbing`).
+"""
 
 import httpx
+from fact.core.github.scrubbing import ScrubbingClient
 
 API_VERSION = "2022-11-28"
 DEFAULT_TIMEOUT_S = 30.0
@@ -70,7 +75,9 @@ def github_client(
     """
     Async client rooted at `api_url`, sending `token` (App JWT or installation token) as a bearer token.
 
-    `token=None` makes unauthenticated calls. Any 4xx or 5xx response raises a `GitHubError` subclass.
+    `token=None` makes unauthenticated calls. Any 4xx or 5xx response raises a `GitHubError` subclass. The JSON body
+    of every write (POST, PATCH, PUT) is scrubbed of secrets before it is sent (`fact.core.github.scrubbing`), the
+    process's held secrets and `token` among them; a body that cannot be scanned raises `SecretsError`, unsent.
     """
     headers = {
         "Accept": "application/vnd.github+json",
@@ -79,7 +86,8 @@ def github_client(
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"
-    return httpx.AsyncClient(
+    return ScrubbingClient(
+        token=token,
         base_url=api_url.rstrip("/"),
         headers=headers,
         transport=transport,
@@ -87,3 +95,13 @@ def github_client(
         follow_redirects=True,  # renamed repositories answer 301; httpx drops auth on cross-origin hops
         event_hooks={"response": [_raise_on_error]},
     )
+
+
+async def revoke_token(token: str, *, api_url: str, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    """
+    Revoke an installation token with the token itself (`DELETE /installation/token`): GitHub refuses it from then on.
+
+    A refusal raises a `GitHubError` subclass, an unreachable GitHub an `httpx.HTTPError`.
+    """
+    async with github_client(token, api_url=api_url, transport=transport) as client:
+        await client.delete("/installation/token")

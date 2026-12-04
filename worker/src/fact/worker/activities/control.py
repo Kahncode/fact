@@ -12,7 +12,8 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `record_message`: a message joins the task's conversation (`fact.core.conversation`), by run and key; recording it
   again changes nothing, so a retry is harmless.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
-  `Script` whose result does not match its output model); patching it again changes nothing.
+  `Script` whose result does not match its output model), or its outputs alone (the tasks an Apply filed after it
+  ended); patching it again changes nothing.
 """
 
 from datetime import UTC, datetime
@@ -79,7 +80,9 @@ class ControlActivities:
 
     @activity.defn(name=RECORD_RUN_FINISHED)
     async def record_run_finished(self, spec: RunFinishedInput) -> None:
-        body = {"status": RunStatus.FINISHED, "outcome": spec.outcome, "ended_at": _now()}
+        body: dict[str, Any] = {"status": RunStatus.FINISHED, "outcome": spec.outcome, "ended_at": _now()}
+        if spec.end is not None:  # which stage ended it and how, for the held card
+            body["end"] = spec.end.model_dump(mode="json")
         await self._patch_run(spec.run_id, body)
 
     @activity.defn(name=RECORD_RUN_SLOT)
@@ -108,7 +111,9 @@ class ControlActivities:
 
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
-        body = {"outcome": spec.outcome, "outputs": spec.outputs}
+        body: dict[str, Any] = {"outputs": spec.outputs}
+        if spec.outcome is not None:
+            body["outcome"] = spec.outcome
         await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
         with bind_run(spec.run_id, spec.step_id):
             log.info("step_outcome_recorded", outcome=spec.outcome)

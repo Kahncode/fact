@@ -21,14 +21,12 @@ from fact.core.github import app as github_app
 from fact.core.github.oidc import ISSUER, JWKS_URL, GitHubOidcVerifier
 from fastapi import FastAPI
 from httpx import AsyncClient
-from pydantic import SecretStr
 
 REPO = "Kahncode/fact"
 ACTIONS_RUN = 7001
 AUDIENCE = "fact"
 URL = "/api/v1/runner/github-job/credentials"
 RUNNER_WORKFLOW = f"{REPO}/.github/workflows/fact-runner.yaml@refs/heads/main"
-CLAUDE = "sk-ant-oat-test"
 
 
 class FakeApp:
@@ -37,7 +35,9 @@ class FakeApp:
     def __init__(self) -> None:
         self.minted: list[tuple[list[str], dict[str, str]]] = []
 
-    async def repositories_token(self, full_names: list[str], permissions: dict[str, str]) -> InstallationToken:
+    async def repositories_token(
+        self, full_names: list[str], permissions: dict[str, str], **_: object
+    ) -> InstallationToken:
         self.minted.append((list(full_names), dict(permissions)))
         return InstallationToken("ghs_fake", datetime.now(UTC) + timedelta(hours=1), Installation(7, "Kahncode"))
 
@@ -56,7 +56,7 @@ def key() -> rsa.RSAPrivateKey:
 
 @pytest.fixture
 def github(app: FastAPI, key: rsa.RSAPrivateKey) -> None:
-    """Serve the test key as GitHub's JWKS, and give the API a Temporal key and a Claude token."""
+    """Serve the test key as GitHub's JWKS, and give the API a Temporal key."""
     jwk = {**jwt.algorithms.RSAAlgorithm.to_jwk(key.public_key(), as_dict=True), "kid": "gh", "alg": "RS256"}
 
     def jwks(request: httpx.Request) -> httpx.Response:
@@ -68,7 +68,6 @@ def github(app: FastAPI, key: rsa.RSAPrivateKey) -> None:
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     ).decode()
     app.state.temporal_jwt = TemporalJwtSigner(pem, "default", timedelta(minutes=10))
-    app.state.settings = app.state.settings.model_copy(update={"claude_code_oauth_token": SecretStr(CLAUDE)})
 
 
 def _oidc(key: rsa.RSAPrivateKey, **claims: Any) -> dict[str, str]:  # noqa: ANN401
@@ -113,7 +112,7 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
     assert issued.status_code == HTTPStatus.OK, issued.text
     body = issued.json()
     assert (body["run_id"], body["project"]) == (run_id, "fact")
-    assert body["harness"] == {"CLAUDE_CODE_OAUTH_TOKEN": CLAUDE}
+    assert "harness" not in body  # no harness credential: the job's are the project's Actions secrets
     claims = jwt.decode(body["temporal"]["token"], key.public_key(), algorithms=["RS256"])
     assert (claims["sub"], claims["permissions"]) == (f"run:{run_id}", ["default:worker"])
     # the OIDC token is good for the exchange alone

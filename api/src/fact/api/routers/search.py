@@ -26,12 +26,13 @@ from fact.api.auth import USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed
 from fact.api.deps import get_session
-from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_ready, not_ready_ancestor
+from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_marked_ready, is_ready, not_ready_ancestor
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.tasks import is_issue
+from fact.core.tasks.github_fields import IDEA_LABEL
 from fact.core.tasks.views import TaskState, open_state
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel
@@ -141,8 +142,9 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         closed=row.state == "closed",
         needs_human=has_label(row, NEEDS_HUMAN),
         running=row.key.lower() in running,
-        ready=is_ready(row),
+        ready=is_marked_ready(row),
         blocked_by=[*([gated] if gated else []), *(row.waiting_on or [])],
+        idea=has_label(row, IDEA_LABEL),
     )
     return SearchTask(
         key=row.key,
@@ -150,7 +152,7 @@ def _task_view(row: MirroredTask, rows: Rows, running: set[str]) -> SearchTask:
         project=row.project or "",
         state=state,
         updated_at=row.updated_at,
-        can_start=state == TaskState.ready,
+        can_start=state == TaskState.ready and is_ready(row),  # an issue whose text is not trusted never starts
     )
 
 

@@ -19,16 +19,9 @@ const STAGE_COLUMNS: Column<StageSettings>[] = [
   {
     id: "stage",
     header: "Stage",
-    cell: (stage) => <code>{stage.stage === "*" ? "* (every stage)" : stage.stage}</code>,
+    cell: (stage) => <code>{stage.stage}</code>,
     sort: (stage) => stage.stage,
   },
-  {
-    id: "harness",
-    header: "Harness",
-    cell: (stage) => stage.harness ?? UNSET,
-    sort: (s) => s.harness,
-  },
-  { id: "model", header: "Model", cell: (stage) => stage.model ?? UNSET, sort: (s) => s.model },
   {
     id: "prompt",
     header: "Prompt",
@@ -47,7 +40,7 @@ function StagesTable({ workflow }: { workflow: Schemas["WorkflowOut"] }) {
   if (workflow.stages.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Every stage keeps the project&apos;s defaults.
+        Every stage keeps its code&apos;s prompt and retries.
       </p>
     );
   }
@@ -90,6 +83,9 @@ function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
             </Field>
             <Field term="Always review">
               <CodeList items={classify.always_review_paths ?? []} />
+            </Field>
+            <Field term="Review before merge">
+              <CodeList items={classify.review_before_merge_paths ?? []} />
             </Field>
             <Field term="Review an ambiguous spec">
               {classify.review_spec_ambiguous ? "Yes" : "No"}

@@ -13,26 +13,47 @@ A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
 It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
-remote branch holding a commit this run did not push, ends the run `needs_human`.
+remote branch holding a commit this run did not push, ends the run `needs_human`, as does one fact refused because its
+commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):
-its commits land on each repository's default branch, only under the project's planning paths
-(`RunInput.planning_paths`, from `planning.direct_paths`). A commit outside them fails the checkpoint step before any
-push (`refused`); a rebase conflict pushes nothing and is left in the clone (`conflict`). Both stay on the component
-until the next checkpoint, for the step's next turn to be told; neither ends the run.
+it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
+never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose commit's
+merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
+the step's next turn to be told; it never ends the run. A planning run stopped by Discard (the reason `discarded`)
+pushes nothing: Discard deletes its work branch.
 
-`CheckpointSteps` uses the run's `input`, `handle`, `github_runner`, `checked_out`, `pushed_heads`, `pushed`,
-`attempts`, `claim_attempt` and `human.note_outcome`.
+A step limited to paths (`Agent(paths=...)`) wraps its sessions in `limit_to` and `unlimit`: `limit_to` reads each
+clone's head (the `branch_heads` activity; a read-only one also the tree of its files, `worktree_states`), and every checkpoint until `unlimit` (its own, and a long wait's during
+it) passes the paths and those heads to the activity. One that finds a path outside them restores the clones to those
+heads and pushes nothing (`fact.worker.path_limit`); `unlimit` returns the paths it refused, for the step to end
+failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_paths`). A read-only session (`converse`)
+is limited the same way with no path allowed (`limit_to((), read_only=True)`): any commit or any uncommitted or
+untracked file is refused.
+
+`CheckpointSteps` uses the run's `input`, `handle`, `workspace`, `activity`, `github_runner`, `checked_out`, `pushed_heads`, `pushed`,
+`attempts`, `claim_attempt`, `record` and `human.note_outcome`.
 """
 
 import asyncio
+from dataclasses import dataclass, field
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import CHECKPOINT, CheckpointInput, CheckpointResult
+    from fact.core.activity_contract import (
+        BRANCH_HEADS,
+        CHECKPOINT,
+        RECORD_STEP_OUTCOME,
+        WORKTREE_STATES,
+        BranchHeadsInput,
+        CheckpointInput,
+        CheckpointResult,
+        StepOutcomeInput,
+    )
     from fact.core.enums import StepOutcome
+    from fact.core.types import DISCARDED, SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.activities import call_activity
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human
@@ -40,19 +61,71 @@ with workflow.unsafe.imports_passed_through():
 CHECKPOINT_STAGE = "checkpoint"
 
 
+@dataclass
+class _Limit:
+    """The paths a step may change (none, `read_only`), the clones' heads at its start, and what was refused so far."""
+
+    paths: tuple[str, ...]
+    since: dict[str, str]
+    read_only: bool = False
+    trees: dict[str, str] = field(default_factory=dict)  # read-only: each clone's files at its start
+    outer: _Limit | None = None  # the limit this one runs within (a limited step's question answered by `converse`)
+    outside: dict[str, list[str]] = field(default_factory=dict)
+
+
 class CheckpointSteps(Component):
     dirty: list[str] | None = None  # the last checkpoint's repositories with uncommitted changes (None: not read)
-    planning: bool = False  # a planning run: land the commits on the default branch, under the planning paths
-    refused: str | None = None  # the last planning checkpoint's commits outside the planning paths, nothing pushed
-    conflict: str | None = None  # the last planning checkpoint's rebase conflict, left for the agent to resolve
+    planning: bool = False  # a planning run: commit what the clones hold, push the work branch (`fact/<safe key>`)
+    refused: str | None = (
+        None  # the last checkpoint's paths outside its step's limit (`Agent(paths=...)`, `converse`), nothing pushed
+    )
+    conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
+    limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
+
+    async def limit_to(self, paths: tuple[str, ...], *, read_only: bool = False) -> None:
+        """
+        Limit every checkpoint until `unlimit` to `paths`, restoring the clones' heads of now when one is outside.
+
+        With `read_only` no path is allowed (`paths` must be empty): any change at all is refused. It also reads each
+        clone's files as they are (`worktree_states`), so changes another step left uncommitted before it are neither
+        counted nor undone. Limits nest: one
+        set while another runs (a `converse` answering a limited step's question) replaces it until its `unlimit`.
+        """
+        if read_only and paths:
+            msg = "a read-only limit allows no path"
+            raise ValueError(msg)
+        if not read_only and not paths:
+            msg = "a path limit needs paths, or `read_only` to allow none"
+            raise ValueError(msg)
+        handle = await self.run.workspace()
+        spec = BranchHeadsInput(handle=handle)
+        since = await self.run.activity(BRANCH_HEADS, spec, dict)
+        trees = await self.run.activity(WORKTREE_STATES, spec, dict) if read_only else {}
+        self.limit = _Limit(
+            paths=paths,
+            since={str(k): str(v) for k, v in since.items()},
+            read_only=read_only,
+            trees={str(k): str(v) for k, v in trees.items()},
+            outer=self.limit,
+        )
+
+    def unlimit(self) -> dict[str, list[str]]:
+        """
+        End the limit; return the paths outside it its checkpoints refused (repository -> paths), empty if none.
+
+        The limit it ran within, if any, holds again.
+        """
+        limit = self.limit
+        self.limit = limit.outer if limit is not None else None
+        return limit.outside if limit is not None else {}
 
     async def checkpoint(self) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
-        checkpoint that refused or stopped on a conflict did not. Shielded: a stop arriving meanwhile waits for the
-        push, then goes on. A foreign push ends the run.
+        checkpoint that found a merge conflict did not. Shielded: a stop arriving meanwhile waits for the
+        push, then goes on. A foreign push, or a push refused for a secret, ends the run.
         """
         self.dirty = None
         self.refused = self.conflict = None
@@ -61,12 +134,51 @@ class CheckpointSteps(Component):
             return True
         if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
             return False
+        if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
+            self.dirty = []
+            return True
         pushing = asyncio.create_task(self._push())
         try:
             return await asyncio.shield(pushing)
         except asyncio.CancelledError:
             await pushing  # finish the push, then let the stop go on
             raise
+
+    async def refuse_step(
+        self, stage_id: str, step: StepResult, outside: dict[str, list[str]], paths: tuple[str, ...] = ()
+    ) -> StepResult:
+        """
+        End a limited step whose checkpoints refused `outside` (`unlimit`'s) `failed_error`, naming those paths.
+
+        `paths` are the step's allowed paths, none for a read-only session. A step that did not pass keeps its
+        outcome. The outputs gain `outside_paths` (repository -> paths), recorded on the step's row when the activity
+        created one (`step_id`).
+        """
+        run = self.run
+        listed = "; ".join(f"{name}: {', '.join(changed)}" for name, changed in outside.items())
+        if paths:
+            summary = f"{stage_id} changed paths outside {', '.join(paths)}, so nothing was pushed: {listed}"
+        else:
+            summary = f"{stage_id} is read-only but changed the workspace, so it was restored: {listed}"
+        outcome = StepOutcome.FAILED_ERROR if step.outcome == StepOutcome.PASSED else step.outcome
+        step_id = step.outputs.get("step_id")
+        outputs = {k: v for k, v in step.outputs.items() if k != "step_id"} | {"outside_paths": outside}
+        corrected = step.model_copy(
+            update={"outcome": outcome, "summary": limit_text(summary, SUMMARY_MAX_BYTES), "outputs": outputs}
+        )
+        workflow.logger.warning("%s", corrected.summary)
+        run.human.note_outcome(stage_id, run.attempts(stage_id), outcome)
+        if isinstance(step_id, str):  # the activity created the step's row: record the outcome there
+            spec = StepOutcomeInput(run_id=run.input.run_id, step_id=step_id, outcome=outcome, outputs=outputs)
+            await run.record(RECORD_STEP_OUTCOME, spec)
+        return corrected
+
+    def _note_outside(self, outside: dict[str, list[str]]) -> None:
+        """Add the paths a checkpoint refused to the running limit's, for `unlimit` to return."""
+        if self.limit is None:
+            return
+        for name, paths in outside.items():
+            self.limit.outside[name] = sorted({*self.limit.outside.get(name, []), *paths})
 
     async def _push(self) -> bool:
         run = self.run
@@ -81,7 +193,10 @@ class CheckpointSteps(Component):
             pushed_heads=sorted(run.pushed_heads),
             attempt=attempt,
             planning=self.planning,
-            planning_paths=list(run.input.planning_paths) if self.planning else [],
+            allowed_paths=list(self.limit.paths) if self.limit is not None and not self.planning else [],
+            read_only=self.limit is not None and self.limit.read_only and not self.planning,
+            since=dict(self.limit.since) if self.limit is not None and not self.planning else {},
+            since_trees=dict(self.limit.trees) if self.limit is not None and not self.planning else {},
         )
         # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
         call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
@@ -97,12 +212,13 @@ class CheckpointSteps(Component):
             return False
         self.dirty = list(result.dirty)
         self.refused, self.conflict = result.refused, result.conflict
+        self._note_outside(result.outside)
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
         if result.recorded:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             outcome = StepOutcome.PASSED
-            if result.foreign is not None:
+            if result.foreign is not None or result.secret is not None:
                 outcome = StepOutcome.NEEDS_HUMAN
             elif result.warning is not None or result.refused is not None or result.conflict is not None:
                 outcome = StepOutcome.FAILED_ERROR
@@ -110,7 +226,15 @@ class CheckpointSteps(Component):
         for problem in (result.warning, result.refused, result.conflict):
             if problem is not None:
                 workflow.logger.warning("run %s: %s", spec.run_id, problem)
-        if result.foreign is not None:
-            msg = f"a checkpoint found a push this run did not make: {result.foreign}"
-            raise needs_human(msg)
+        _raise_if_ended(result)
         return result.warning is None and result.refused is None and result.conflict is None
+
+
+def _raise_if_ended(result: CheckpointResult) -> None:
+    """End the run `needs_human` after a foreign push, or a push refused for a secret the runner holds."""
+    if result.foreign is not None:
+        msg = f"a checkpoint found a push this run did not make: {result.foreign}"
+        raise needs_human(msg)
+    if result.secret is not None:
+        msg = f"a checkpoint refused to push a secret: {result.secret}"
+        raise needs_human(msg)

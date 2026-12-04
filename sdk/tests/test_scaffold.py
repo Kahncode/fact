@@ -17,7 +17,6 @@ SPEC = ScaffoldInput(
         repositories=[RepoChoice(full_name="acme/widget-api", role="backend")],
         task_source="acme/widget",
         runner_pool="docker",
-        model="opus",
     ),
 )
 
@@ -51,7 +50,8 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget", "acme/widget-api"]
     assert config["task_source"] == {"type": "github", "repo": "acme/widget"}
-    assert (config["runner_pool"], config["defaults"]["model"]) == ("docker", "opus")
+    assert config["runner_pool"] == "docker"
+    assert "defaults" not in config  # harnesses are in the workflows' code
     assert config["workflows"] == {"default": "standard", "plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
     stock = [".fact/workflows/standard.py", ".fact/workflows/plan.py", ".fact/workflows/plan.yaml"]
@@ -81,12 +81,12 @@ def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_p
 def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
     scaffold(clone, SPEC)  # the stopped run's branch
-    choices = SPEC.choices.model_copy(update={"model": "sonnet"})
+    choices = SPEC.choices.model_copy(update={"runner_pool": "local"})
 
     rewritten = scaffold(clone, SPEC.model_copy(update={"choices": choices}))
 
     assert rewritten.written == [".fact/project.yaml"]  # main has none: the choices are this run's
-    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["defaults"]["model"] == "sonnet"
+    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["runner_pool"] == "local"
     assert _git(clone, "status", "--porcelain") == ""
 
 

@@ -6,17 +6,22 @@ the workflow its file names, never one `serves` routes to, with its body, or its
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 `serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
 project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read.
+A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
+never one a refused version adds on the default branch.
 """
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
+from typing import Any
 from urllib.parse import quote
 
 from fact.api.mirror.internal import task_of
 from fact.api.mirror.store import find
+from fact.api.planning_sessions import proposal_discarded
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
+from fact.api.repository_admins import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy
@@ -28,7 +33,7 @@ from fact.core.models import MirroredTask, Project, Repository, Run
 from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import branch_name, parse_key, safe_key
-from fact.core.types import RepoCheckout, RunInput
+from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -89,8 +94,9 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
     A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
 
     Runs that never started (a failed start) are skipped; the first other run back that was not stopped ends the
-    search, so a merged or failed run in between means the note is stale. A stopped run with no note (its plan was
-    rejected, or writing the note failed) is passed over for the older stopped run's note.
+    search, so a merged or failed run in between means the note is stale, and so does a planning run whose draft was
+    discarded (Plan starts afresh). A stopped run with no note (its plan was rejected, or writing the note failed) is
+    passed over for the older stopped run's note.
     """
     query = (
         select(Run.id, Run.outcome)
@@ -99,7 +105,7 @@ async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id
         .order_by(Run.created_at.desc(), Run.id.desc())
     )
     for run_id, outcome in (await session.execute(query)).all():
-        if outcome != RunOutcome.STOPPED:
+        if outcome != RunOutcome.STOPPED or await proposal_discarded(session, run_id):
             return None
         if await asyncio.to_thread(store.exists, key := handoff_key(run_id)):
             return key
@@ -131,11 +137,11 @@ def temporal_link(settings: Settings, wf_id: str) -> str:
     return f"{settings.temporal.ui_url.rstrip('/')}/namespaces/{ns}/workflows/{quote(wf_id, safe='')}"
 
 
-async def _lookup(settings: Settings, ref: ProjectRef, task_key: str) -> FoundTask | None:
+async def _lookup(settings: Settings, ref: ProjectRef, task_key: str, *, trust: bool) -> FoundTask | None:
     async with project_tasks(settings, ref) as tasks:
         if tasks is None:
             return None
-        check = await check_task(tasks.source, task_key)
+        check = await check_task(tasks.source, task_key, trust=trust)
         return FoundTask(ref, tasks.config, check, tasks.workflows) if check else None
 
 
@@ -149,14 +155,14 @@ def _candidates(registered: list[ProjectRef], project: str | None) -> list[Proje
 
 
 async def _search(
-    settings: Settings, refs: list[ProjectRef], task_key: str, *, strict: bool
+    settings: Settings, refs: list[ProjectRef], task_key: str, *, strict: bool, trust: bool
 ) -> tuple[list[FoundTask], list[str]]:
     """Look in each project's task source; unless `strict`, a broken project is skipped, not fatal."""
     found: list[FoundTask] = []
     skipped: list[str] = []
     for ref in refs:
         try:
-            f = await _lookup(settings, ref, task_key)
+            f = await _lookup(settings, ref, task_key, trust=trust)
         except (ConfigError, TaskReadError) as exc:
             if strict:
                 raise
@@ -168,10 +174,16 @@ async def _search(
     return found, skipped
 
 
-async def find_task(settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None) -> FoundTask:
-    """Find the registered project whose task source holds `task_key`: the given one, else every one."""
+async def find_task(
+    settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None, *, trust: bool = True
+) -> FoundTask:
+    """
+    Find the registered project whose task source holds `task_key`: the given one, else every one.
+
+    With `trust` (every start but a planning session's), the check reads whether the task's text is trusted.
+    """
     refs = _candidates(registered, project)
-    found, skipped = await _search(settings, refs, task_key, strict=project is not None)
+    found, skipped = await _search(settings, refs, task_key, strict=project is not None, trust=trust)
     if not found:
         where = f"project {project}" if project else "any project"
         detail = f"Task {task_key} not found in the task source of {where}"
@@ -239,6 +251,16 @@ async def _subject(
     return Subject(ref, config.repositories)
 
 
+async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
+    """Keep in the run's workspace only the repositories the API admitted, its project's and its subject's."""
+    repositories = await admitted(session, found.ref, found.config.repositories)
+    config = found.config.model_copy(update={"repositories": repositories})
+    subject = found.subject
+    if subject is not None:
+        subject = Subject(subject.ref, await admitted(session, subject.ref, subject.repositories))
+    return replace(found, config=config, subject=subject)
+
+
 def _repository(row: Repository) -> RepositoryConfig:
     return RepositoryConfig(
         full_name=row.full_name, role=row.role or "", default_branch=row.default_branch, merge_order=row.merge_order
@@ -259,9 +281,11 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
     *,
     webhooks: bool = False,
     number: int | None = None,
-    idle_release: timedelta | None = None,
+    idle_stop: timedelta | None = None,
     runner_workflow: str | None = None,
     job_deadline_margin: timedelta | None = None,
+    proposal: dict[str, Any] | None = None,
+    resumed_session: SavedSession | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
@@ -286,7 +310,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         repos=repos,
         complexity=task.complexity,
         home_repo=home,
-        defaults=found.config.defaults,
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,
@@ -297,7 +320,9 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         webhooks=webhooks,
-        **({} if idle_release is None else {"idle_release": idle_release}),
+        proposal=proposal,
+        resumed_session=resumed_session,
+        **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )
 

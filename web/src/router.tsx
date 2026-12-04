@@ -10,7 +10,7 @@ import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { OnboardingPage } from "@/routes/onboarding";
-import { PlanPage } from "@/routes/plan";
+import { NewPlanPage, PlanPage } from "@/routes/plan";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -173,13 +173,23 @@ const projectTaskRoute = createRoute({
   },
 });
 
-// A task's planning view (a draft's page opens on it).
+// A task's planning view (a session task's page opens on it).
 const projectTaskPlanRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks/$key/plan",
   component: function ProjectTaskPlan() {
     const { project, key } = projectTaskPlanRoute.useParams();
     return <PlanPage project={project} taskKey={key} />;
+  },
+});
+
+// A new planning session before its first message (New task): Send creates its session task and opens its view.
+const projectNewPlanRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "plan",
+  component: function ProjectNewPlan() {
+    const { project } = projectNewPlanRoute.useParams();
+    return <NewPlanPage project={project} />;
   },
 });
 
@@ -262,6 +272,7 @@ export const routeTree = rootRoute.addChildren([
     projectTasksRoute,
     projectTaskRoute,
     projectTaskPlanRoute,
+    projectNewPlanRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

@@ -1,7 +1,8 @@
 """
 The `Interactive` step: turns, Apply and Finish through `send_message`, and the idle window.
 
-Turns resume one session, every message joins the conversation, and an idle session releases its slot and workspace.
+Turns resume one session, every message joins the conversation, and an idle session releases its slot and workspace
+(a planning session's run stops instead: `test_plan_workflow.py`).
 """
 
 import asyncio
@@ -162,7 +163,7 @@ async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> N
 async def test_an_idle_session_releases_its_slot_and_workspace_and_a_message_resumes_it_in_a_fresh_one() -> None:
     turns, fakes = Turns(), FakeActivities()
     env = await time_skipping_env()
-    run = run_input().model_copy(update={"idle_release": timedelta(minutes=10)})
+    run = run_input().model_copy(update={"idle_stop": timedelta(minutes=10)})
     async with workers(env.client, fakes, LightPlanning, real=[turns.agent_step, turns.record_message]):
         handle = await env.client.start_workflow(
             LightPlanning.run, run, id="run-interactive-idle", task_queue=WORKFLOW_QUEUE, result_type=RunResult
@@ -229,3 +230,30 @@ async def test_an_edit_replaces_the_output_and_the_agent_hears_of_it_with_the_ne
     assert '"z"' in heard
     assert heard.endswith("Looks right?")
     assert all("edited" not in m.body for m in turns.messages)  # an edit is no message of the conversation
+
+
+async def test_pause_releases_the_slot_and_workspace_at_once_and_a_message_resumes_it() -> None:
+    turns, fakes = Turns(), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, LightPlanning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            LightPlanning.run, run_input(), id="run-interactive-pause", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.PAUSE)
+            await until_status(handle, lambda _: bool(fakes.of(TEARDOWN_WORKSPACE)), idle=True)
+            await _act(handle, SessionActionType.PAUSE)  # paused already: nothing more to release
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionType.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
+    assert [(s.ask, s.past_cap) for s in fakes.of(RECORD_RUN_SLOT)] == [(False, False), (True, True)]
+    first, fresh = fakes.of(PREPARE_WORKSPACE)  # a fresh workspace for the message
+    assert first.light
+    assert fresh.light
+    assert (turns.specs[1].resume_session_id, turns.specs[1].message) == ("s-1", True)

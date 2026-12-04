@@ -10,7 +10,9 @@ Separately, a step that ended `failed_error` (no structured answer, a harness er
 once more (`MAX_ERROR_RETRIES`): its session resumed when it has one, else started over. One more try costs less than
 the run that the scheduler would start again from a fresh clone.
 
-A step the account's usage limit refused is a `failed_error` step like any other: nothing waits for the reset.
+A step the account's usage limit refused is a `failed_error` step like any other: nothing waits for the reset. A
+session whose harness found its credential missing or refused (`outputs.session_end` `credential_error`) is a factory
+error: it is not tried again.
 
 A session that answered `blocked` with a `question` or a `blocker` is resumed once a person answered it (`fact.sdk.asking`, through
 `AgentSteps.session`), as many times as it asks; this is not a resume these rules count.
@@ -27,6 +29,7 @@ from temporalio.exceptions import TimeoutError as TemporalTimeoutError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import AGENT_INTERRUPTED
     from fact.core.enums import StepOutcome
+    from fact.core.harness_protocol import SESSION_END_OUTPUT
     from fact.core.types import StepResult
 
 MAX_RESUMES = 1
@@ -59,7 +62,7 @@ def retry_reason(result: StepResult) -> str | None:
 
 def error_retry_context(result: StepResult) -> str | None:
     """Return the context to try a `failed_error` step again with, or None when its result is not one."""
-    if result.outcome != StepOutcome.FAILED_ERROR:
+    if result.outcome != StepOutcome.FAILED_ERROR or result.outputs.get(SESSION_END_OUTPUT) == "credential_error":
         return None
     return (
         f"your previous attempt ended in an error: {result.summary}\n\n"

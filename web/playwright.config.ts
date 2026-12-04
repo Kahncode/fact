@@ -20,7 +20,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: webUrl, trace: "retain-on-failure" },
   // `tasks.spec.ts` and `new-project.spec.ts` start runs, which the runs lists and Home would show, so they run once the
-  // others are done; `plan.spec.ts` adds a draft to `demo`'s tasks, which `tasks.spec.ts` counts, so it runs last.
+  // others are done; `plan.spec.ts` adds a session task to `demo`'s tasks, which `tasks.spec.ts` counts, so it runs last.
   projects: [
     { name: "sign-in", use: { ...devices["Desktop Chrome"] }, testMatch: /\.setup\.ts/ },
     {

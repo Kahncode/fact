@@ -1,7 +1,8 @@
 """Control activities: recording the run's start, waits, end and outputs through the runs API."""
 
 from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput
-from fact.core.enums import ChangeSetState, RunOutcome
+from fact.core.enums import ChangeSetState, RunEndCause, RunOutcome
+from fact.core.run_end import RunEnd
 from fact.core.types import PRRef, change_set_output
 from fact.core.version import VERSION
 from fact.worker.activities.control import ControlActivities
@@ -23,6 +24,17 @@ async def test_record_run_started_and_finished(client: AsyncClient, run_id: str)
     run = (await client.get(f"/api/v1/runs/{run_id}")).json()
     assert (run["status"], run["outcome"]) == ("finished", "needs_human")
     assert run["ended_at"] is not None
+    assert run["end"] is None
+
+
+async def test_record_run_finished_stores_its_end_in_run_detail(client: AsyncClient, run_id: str) -> None:
+    activities = ControlActivities(BASE, client)
+    end = RunEnd(stage="wait_for_ci", attempt=3, limit=2, cause=RunEndCause.OUT_OF_ATTEMPTS)
+
+    await activities.record_run_finished(RunFinishedInput(run_id=run_id, outcome=RunOutcome.NEEDS_HUMAN, end=end))
+
+    run = (await client.get(f"/api/v1/runs/{run_id}")).json()
+    assert run["end"] == {"stage": "wait_for_ci", "attempt": 3, "limit": 2, "cause": "out_of_attempts"}
 
 
 async def test_record_run_started_stores_the_manifest_in_run_detail(client: AsyncClient, run_id: str) -> None:
@@ -36,8 +48,8 @@ async def test_record_run_started_stores_the_manifest_in_run_detail(client: Asyn
 
 
 async def test_record_run_started_records_the_pinned_version(client: AsyncClient, run_id: str) -> None:
-    home = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
-    config = "89abcdef0123456789abcdef0123456789abcdef"  # pragma: allowlist secret
+    home = "0123456789abcdef0123456789abcdef01234567"
+    config = "89abcdef0123456789abcdef0123456789abcdef"
     version = f"fedcba987654+{config}"
     activities = ControlActivities(BASE, client, home_sha=home, config_version=config)
 

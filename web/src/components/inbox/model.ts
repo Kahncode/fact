@@ -21,8 +21,11 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
   task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
-  run_finished: { icon: "passed", tone: "bg-status-passed/10 text-status-passed" },
+  task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
+  draft_saved: { icon: "ai", tone: "bg-sage-soft text-sage-ink" },
+  run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
+  secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
 };
 
 /** An unknown notification type's icon. */
@@ -46,9 +49,15 @@ export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
 
 /**
  * The notification types that only inform (`fact.core.enums.INFORMATIONAL_NOTIFICATION_TYPES`): read, they leave the
- * inbox. A failed run asks nothing: the scheduler retries a failure, and a hold asks what a person must do.
+ * inbox. A failed run asks nothing: the scheduler retries a failure, and a hold asks what a person must do; a scrubbed
+ * secret went out scrubbed, and rotating a real one happens outside fact.
  */
-export const INFORMS: ReadonlySet<string> = new Set(["run_finished", "step_notice", "run_failed"]);
+export const INFORMS: ReadonlySet<string> = new Set([
+  "run_finished",
+  "step_notice",
+  "run_failed",
+  "secret_scrubbed",
+]);
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
@@ -57,8 +66,11 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   run_failed: "Run failed",
   error: "Error",
   task_held: "Held",
+  task_filed: "Filed",
+  draft_saved: "Draft saved",
   run_finished: "Run finished",
   step_notice: "Notice",
+  secret_scrubbed: "Secret scrubbed",
 };
 
 /**
@@ -136,6 +148,8 @@ export function askOf(item: Notification): string {
     }
     case "task_held":
       return heldReason(item.title) ?? "reschedule it, or mark it done";
+    case "task_filed":
+      return "a run filed it: plan it, or mark it ready";
     default:
       return body || item.title;
   }

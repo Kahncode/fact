@@ -41,7 +41,7 @@ const percent = (n: number) => `${(n * 100).toFixed(1)}%`;
     <div class="relative ml-[54px] h-16">
       {bars.map((bar) => (
         <i
-          class="absolute bottom-0 w-1 rounded-t-xs bg-chart-merged-by-fact opacity-85"
+          class="absolute bottom-0 w-1 rounded-t-xs bg-chart-auto-merged opacity-85"
           style={`left:${bar.left.toFixed(2)}%;height:${bar.height.toFixed(1)}px`}
         />
       ))}

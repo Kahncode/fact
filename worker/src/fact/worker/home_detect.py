@@ -114,8 +114,6 @@ async def _fact_dir(client: httpx.AsyncClient, spec: DetectHomeInput, branch: st
     choices = OnboardingChoices(
         task_source=config.task_source.repo if config.task_source else None,
         runner_pool=config.runner_pool,
-        harness=config.defaults.harness,
-        model=config.defaults.model,
     )
     base = {**base, "choices": choices}
     if (mismatch := incompatible(config)) is not None:

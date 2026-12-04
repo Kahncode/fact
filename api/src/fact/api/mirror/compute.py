@@ -15,9 +15,10 @@ references any more.
 
 from collections.abc import Iterator
 
+from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import delete
 from fact.core.models import MirroredTask, Run
-from fact.core.tasks import is_draft, is_internal, is_issue
+from fact.core.tasks import is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
 from fact.core.types import PRIORITIES
 from sqlalchemy import select
@@ -32,19 +33,29 @@ def has_label(row: MirroredTask, name: str) -> bool:
     return name.lower() in (n.lower() for n in row.labels or [])
 
 
-def is_ready(row: MirroredTask) -> bool:
+def is_marked_ready(row: MirroredTask) -> bool:
     """
-    Tell whether the row is an open task fact may run once nothing holds it.
+    Tell whether the row is an open task marked ready, as a person sees it, whether its text is trusted or not.
 
     A `fact:ready` issue, a due scheduled task (its fire no run consumed yet), or an open internal task fact created (no
-    cron: ready from its creation until it is closed), but a draft, which only runs its planning and never queues. An
-    issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea.
+    cron: ready from its creation until it is closed), but a planning session task, which only runs its planning and
+    never queues. An issue labeled `fact:idea` never is, whatever else it carries: fact never runs an idea.
     """
     if row.minimal or row.state != "open":
         return False
     if is_internal(row.key):
-        return (row.cron is None and not is_draft(row.key)) or row.due_since is not None
+        return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
     return is_issue(row.key) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
+
+
+def is_ready(row: MirroredTask) -> bool:
+    """
+    Tell whether the row is an open task fact may run once nothing holds it: marked ready and, for an issue, trusted.
+
+    An issue whose text is untrusted (`fact.core.tasks.issue_trust`), or not decided yet, never is: the scheduler never
+    offers it.
+    """
+    return is_marked_ready(row) and (not is_issue(row.key) or row.trust == TRUSTED)
 
 
 def is_done(row: MirroredTask | None) -> bool:

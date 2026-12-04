@@ -67,6 +67,16 @@ def run_lock(root: Path) -> AsyncFileLock:
     return AsyncFileLock(root.with_name(f".{root.name}.lock"))
 
 
+def cache_lock(path: Path) -> AsyncFileLock:
+    """
+    Return the lock of the repository cache `path` (a folder, or a `docker` volume named under a folder), beside it.
+
+    One refresh of a cache at a time, across worker processes: a refresh deletes the config it reads first.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return AsyncFileLock(path.with_name(f".{path.name}.lock"))
+
+
 def make_writable_and_retry(func: Callable[[str], object], path: str, _exc: BaseException) -> None:
     """Git marks object files read-only; on Windows `rmtree` needs them writable."""
     Path(path).chmod(stat.S_IWRITE)

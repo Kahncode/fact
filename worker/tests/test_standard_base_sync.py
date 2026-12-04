@@ -1,9 +1,10 @@
 """
 `Standard` merges the base into a resumed branch behind it, and into a PR when GitHub says so.
 
-A resumed branch takes it before setup; a PR only when it conflicts with the base or its merge is refused as out of date.
+A resumed branch takes it once set up (and sets up again when the merge changed setup's inputs); a PR only when it conflicts with the base or its merge is refused as out of date.
 """
 
+import pytest
 from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTIFY,
@@ -14,8 +15,10 @@ from fact.core.activity_contract import (
     NotifyInput,
     SyncBaseInput,
 )
-from fact.core.enums import NotificationType, RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunEndCause, RunOutcome, StepOutcome
+from fact.core.run_end import RunEnd
 from fact.core.types import RunResult
+from fact.sdk.base_sync import MAX_RESOLVE_ATTEMPTS
 from standard_harness import (
     MAX_BASE_SYNCS,
     MAX_FIX_ATTEMPTS,
@@ -26,6 +29,8 @@ from standard_harness import (
     run_standard,
 )
 from standard_inputs import REPO
+from standard_pr_fakes import SyncScript
+from standard_results import finished_end
 
 RESOLVE = ("resolve_conflicts", 1, "resolve_conflicts")
 CHECKS = 2  # lint and test, one round
@@ -95,6 +100,9 @@ async def test_unresolved_conflicts_end_the_run_needing_a_person() -> None:
     assert _resolves(fakes) == [RESOLVE]  # a session that does not pass is not tried again
     assert "unresolved" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+    assert finished_end(fakes) == RunEnd(
+        stage="resolve_conflicts", attempt=1, limit=MAX_RESOLVE_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> None:
@@ -107,6 +115,10 @@ async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> No
     assert [g.stage for g in fakes.gates("record_gate_opened")] == ["needs_human"]
     assert "checks still failing" in result.summary
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+    last_check = checks(fakes)[-1].attempt
+    assert finished_end(fakes) == RunEnd(
+        stage="checks", attempt=last_check, limit=MAX_FIX_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_a_pr_conflicting_again_after_the_merges_ends_the_run_needing_a_person() -> None:
@@ -118,6 +130,9 @@ async def test_a_pr_conflicting_again_after_the_merges_ends_the_run_needing_a_pe
     assert len(fakes.of(WAIT_FOR_CI)) == MAX_BASE_SYNCS + 1
     assert "conflicting with the base branch" in result.summary
     assert fakes.of(MERGE_CHANGE_SET) == []
+    assert finished_end(fakes) == RunEnd(
+        stage="sync_base", attempt=MAX_BASE_SYNCS, limit=MAX_BASE_SYNCS, cause=RunEndCause.OUT_OF_ATTEMPTS
+    )
 
 
 async def test_an_out_of_date_merge_merges_the_base_and_tries_again() -> None:
@@ -157,19 +172,62 @@ def _first(fakes: FakeActivities, name: str, check: str | None = None) -> int:
     return next(i for i, (n, spec) in enumerate(fakes.calls) if n == name and getattr(spec, "check", check) == check)
 
 
-async def test_a_resumed_branch_behind_the_base_takes_it_before_setup() -> None:
-    fakes = FakeActivities(merges=True, behind_base=True, sync_script=["merged"])
+def _setups(fakes: FakeActivities) -> list[int]:
+    """Indexes of the `setup` shell steps among the calls."""
+    return [i for i, (n, spec) in enumerate(fakes.calls) if n == SHELL_STEP and spec.check == "setup"]
+
+
+@pytest.mark.parametrize(
+    ("behind_base", "sync_script", "changes_setup", "setups"),
+    [
+        (False, [], False, 1),  # not behind the base: no merge
+        (True, ["merged"], False, 1),  # a merge that changed nothing setup reads
+        (True, ["merged"], True, 2),  # a merge that changed a lockfile sets up again
+        (True, ["conflicted", "up_to_date"], True, 2),  # so does one a resolve session concluded
+    ],
+    ids=["not_behind", "merge_keeps_inputs", "merge_changes_inputs", "resolved_changes_inputs"],
+)
+async def test_a_resumed_branch_is_set_up_before_it_takes_the_base(
+    behind_base: bool, sync_script: list[SyncScript], changes_setup: bool, setups: int  # noqa: FBT001
+) -> None:
+    fakes = FakeActivities(
+        merges=True, behind_base=behind_base, sync_script=list(sync_script), merge_changes_setup=changes_setup
+    )
     result, _ = await run_standard(fakes, "run-sync-prepare")
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert _syncs(fakes) == [(1, False)]
-    assert _first(fakes, SYNC_BASE) < _first(fakes, SHELL_STEP, "setup")  # setup runs the base's `repo.yaml`
+    assert len(_setups(fakes)) == setups
+    if behind_base:
+        assert _setups(fakes)[0] < _first(fakes, SYNC_BASE)  # the merge never runs in a workspace not set up
+    if setups == TWICE:
+        assert _setups(fakes)[1] > max(i for i, (n, _) in enumerate(fakes.calls) if n == SYNC_BASE)
 
 
-async def test_a_resumed_branch_whose_conflicts_stay_unresolved_needs_a_person_before_setup() -> None:
+async def test_conflicts_of_a_resumed_branch_are_resolved_in_a_set_up_workspace() -> None:
+    fakes = FakeActivities(merges=True, behind_base=True, sync_script=["conflicted", "up_to_date"])
+    result, _ = await run_standard(fakes, "run-sync-prepare-resolve")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    resolve = next(i for i, (n, s) in enumerate(fakes.calls) if n == "agent_step" and s.prompt_name == RESOLVE[2])
+    assert _setups(fakes)[0] < resolve
+
+
+async def test_a_resumed_branch_whose_setup_fails_needs_a_person_before_any_merge() -> None:
+    fakes = FakeActivities(behind_base=True, sync_script=["merged"], setup_outcome=StepOutcome.FAILED_CHECKS)
+    result, _ = await run_standard(fakes, "run-sync-prepare-setup")
+
+    assert _needs_a_person(fakes, result)
+    assert "setup ended" in result.summary
+    assert fakes.of(SYNC_BASE) == []
+
+
+async def test_a_resumed_branch_whose_conflicts_stay_unresolved_needs_a_person() -> None:
     fakes = FakeActivities(behind_base=True, sync_script=["conflicted"] * 3, resolve_outcome=StepOutcome.NEEDS_HUMAN)
     result, _ = await run_standard(fakes, "run-sync-prepare-conflict")
 
     assert _needs_a_person(fakes, result)
+    end = finished_end(fakes)
+    assert end is not None
+    assert (end.stage, end.cause) == ("resolve_conflicts", RunEndCause.OUT_OF_ATTEMPTS)
     assert len(_resolves(fakes)) == 1
-    assert [s for s in fakes.of(SHELL_STEP) if s.check == "setup"] == []
+    assert len(_setups(fakes)) == 1  # set up once, before the merge

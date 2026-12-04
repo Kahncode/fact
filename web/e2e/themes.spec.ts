@@ -1,9 +1,14 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
 import { expect, test, type Page } from "@playwright/test";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log and the
-// Insights charts included.
+// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log, a step's
+// filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
+// written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
+// compare before and after a UI change.
 
 const THEMES = ["light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
@@ -12,6 +17,22 @@ type Theme = (typeof THEMES)[number];
 const PAPER: Record<Theme, string> = { light: "rgb(240, 236, 225)", dark: "rgb(29, 28, 25)" };
 const RAISED: Record<Theme, string> = { light: "rgb(248, 246, 239)", dark: "rgb(39, 38, 34)" };
 const SUNKEN: Record<Theme, string> = { light: "rgb(230, 225, 211)", dark: "rgb(22, 21, 18)" };
+// what fills a pencil image's masks: the pencil (`ink`) and the accent (`sage`)
+const INK: Record<Theme, string> = { light: "rgb(47, 46, 43)", dark: "rgb(236, 231, 218)" };
+const SAGE: Record<Theme, string> = { light: "rgb(90, 117, 96)", dark: "rgb(134, 162, 139)" };
+
+const SCREENS = Boolean(process.env.FACT_SCREENS);
+
+/** Attaches `body` to the report as `<name>-<theme>.png` and, with FACT_SCREENS set, writes it under `e2e/.screens/`. */
+async function screenshot(name: string, theme: Theme, body: Buffer): Promise<void> {
+  const file = `${name}-${theme}.png`;
+  await test.info().attach(file, { body, contentType: "image/png" });
+  if (SCREENS) {
+    const folder = path.join(test.info().project.testDir, ".screens");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, file), body);
+  }
+}
 
 /** Starts the page with `theme` as the system's setting and no saved choice; returns the errors the page throws. */
 async function withSystemTheme(page: Page, theme: Theme): Promise<Error[]> {
@@ -77,27 +98,70 @@ test("choosing Dark in the user menu turns the app dark and persists across relo
 for (const theme of THEMES) {
   test(`the key pages render in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
+    // each page and the name of its screenshot
     const pages: [string, string][] = [
-      ["/", "Home"],
-      ["/projects", "Projects"],
+      ["/", "home"],
+      ["/projects", "projects"],
       ["/projects/demo", "demo"],
-      ["/projects/demo/inbox", "Inbox"],
-      ["/projects/demo/tasks", "Tasks"],
-      ["/projects/demo/runs", "Runs"],
-      ["/projects/demo/settings", "Settings"],
-      ["/new/project", "New project"],
-      ["/projects/widgets/onboarding", "widgets"],
-      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "Show the tasks page"],
-      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231/plan", "Show the tasks page"],
+      ["/projects/demo/inbox", "demo-inbox"],
+      ["/projects/demo/tasks", "demo-tasks"],
+      ["/projects/demo/runs", "demo-runs"],
+      ["/projects/demo/settings", "demo-settings"],
+      ["/new/project", "new-project"],
+      ["/projects/widgets/onboarding", "widgets-onboarding"],
+      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "demo-task"],
+      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231/plan", "demo-task-plan"],
+      // `empty` has nothing in it: each tab shows its empty state
+      ["/projects/empty/tasks", "empty-tasks"],
+      ["/projects/empty/runs", "empty-runs"],
+      ["/projects/empty/inbox", "empty-inbox"],
+      ["/projects/empty/insights", "empty-insights"],
     ];
     // one test loads every page in turn: the budget grows with the pages, as a test per page would get
     test.setTimeout(pages.length * 10_000);
-    for (const [path] of pages) {
-      await page.goto(path);
+    for (const [url, name] of pages) {
+      await page.goto(url);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
       expect(await background(page, "body")).toBe(PAPER[theme]);
+      // only for `pnpm e2e:screens`: `pnpm e2e` asserts and moves on
+      if (SCREENS) {
+        // the heading shows before the data: give every "Loading the …" state time to go, then take the page as it
+        // is (a section that never loads is what a reviewer should see)
+        await expect(page.getByText(/^Loading\b/))
+          .toHaveCount(0)
+          .catch(() => undefined);
+        await screenshot(name, theme, await page.screenshot({ fullPage: true }));
+      }
     }
+    expect(errors).toEqual([]);
+  });
+
+  test(`the header's logomark is its masks in ink and sage in the ${theme} theme`, async ({
+    page,
+  }) => {
+    const errors = await withSystemTheme(page, theme);
+    await page.goto("/projects/demo");
+    const home = page.getByRole("link", { name: "fact home" });
+    const layer = (name: string) => home.locator(`[data-pencil-layer="${name}"]`);
+    const fill = (name: string) =>
+      layer(name).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return { color: style.backgroundColor, mask: style.maskImage };
+      });
+    for (const [name, color] of [
+      ["line", INK[theme]],
+      ["accent", SAGE[theme]],
+    ] as const) {
+      const { color: filled, mask } = await fill(name);
+      expect(filled).toBe(color);
+      expect(mask).toContain(`/brand/pencil/logomark-${name}.webp`);
+    }
+    // no tile behind it: its cell is the page's paper
+    expect(
+      await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
+    ).toBe(PAPER[theme]);
+    await screenshot("logomark", theme, await home.screenshot());
     expect(errors).toEqual([]);
   });
 
@@ -107,10 +171,22 @@ for (const theme of THEMES) {
     await page.goto("/projects/demo/inbox");
     const pane = page.getByRole("complementary", { name: "Inbox item" });
     await expect(pane.getByRole("heading", { level: 2 }).first()).toBeVisible();
-    await test.info().attach(`inbox-item-${theme}.png`, {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
+    await screenshot("inbox-item", theme, await page.screenshot());
+    expect(errors).toEqual([]);
+  });
+
+  test(`a filed task's card renders in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // the seeded API's `task_filed`: a run nobody watched filed the planned issue #3
+    await page.goto("/projects/demo/inbox");
+    await page.getByRole("button", { name: /Filed · / }).click();
+    const card = page
+      .getByRole("complementary", { name: "Inbox item" })
+      .getByRole("region", { name: "Needs you" });
+    await expect(card.getByRole("button", { name: "Plan" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Mark ready" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Open the task" })).toBeVisible();
+    await screenshot("filed-task", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });
 
@@ -123,6 +199,7 @@ for (const theme of THEMES) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sign in");
       expect(await background(page, "body")).toBe(PAPER[theme]);
+      if (SCREENS) await screenshot("login", theme, await page.screenshot());
       expect(errors).toEqual([]);
     });
   });
@@ -147,10 +224,27 @@ for (const theme of THEMES) {
     });
     await output.getByRole("tab", { name: "log" }).click();
     await expect(output).toContainText("session started");
-    await test.info().attach(`run-${theme}.png`, {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
+    await screenshot("run", theme, await page.screenshot());
+    expect(errors).toEqual([]);
+  });
+
+  test(`a step's filed tasks render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // `task:seed-passed` left follow-ups: its `follow_ups` step created three tasks (`scripts/seeded_filed.py`)
+    await page.goto("/projects/demo/runs");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "task:seed-passed" })
+      .getByText("Succeeded")
+      .click();
+    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
+    const panel = page.getByRole("complementary", { name: "Step follow_ups" });
+    const created = panel.getByRole("group", { name: "Created" });
+    await expect(created.getByRole("link", { name: "Pick a form library" })).toBeVisible();
+    await expect(
+      created.getByRole("link", { name: "gh:example/demo#42", exact: true }),
+    ).toBeVisible();
+    await screenshot("step-tasks", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });
 
@@ -158,25 +252,46 @@ for (const theme of THEMES) {
     const errors = await withSystemTheme(page, theme);
     await page.goto("/projects/demo/insights");
     await expect(page.locator("main svg").first()).toBeVisible();
+    // a bar's segment is a link: focused, it shows its ring and its day's tooltip says what a click opens
+    const chart = page.getByRole("region", { name: "Runs per day" });
+    await chart
+      .getByRole("link", { name: /: \d+ runs$/ })
+      .first()
+      .focus();
+    await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
     await page.goto("/projects/demo/insights?workflow=standard");
     await expect(page.locator("main svg").first()).toBeVisible();
-    await test.info().attach(`insights-${theme}.png`, {
-      body: await page.screenshot({ fullPage: true }),
-      contentType: "image/png",
-    });
+    await expect(page.getByRole("img", { name: /^What a run costs:/ })).toBeVisible();
+    await screenshot("insights", theme, await page.screenshot({ fullPage: true }));
+    // the stage table: a day of a sparkline says its day, median and runs on focus
+    const row = page
+      .getByRole("table", { name: "Stages" })
+      .getByRole("row", { name: /^Implement/ });
+    await row.getByRole("img", { name: /^Time per run, day by day/ }).focus();
+    await expect(page.getByRole("tooltip")).toContainText("Median");
+    await screenshot(
+      "insights-stages",
+      theme,
+      await page.getByRole("table", { name: "Stages" }).screenshot(),
+    );
+    // the stage panel's time and cost charts and its totals
+    await row.click();
+    const panel = page.getByRole("complementary", { name: "Stage Implement" });
+    await expect(panel.getByRole("img", { name: /^Cost per run, day by day:/ })).toBeVisible();
+    await expect(panel.getByText("Share of the workflow")).toBeVisible();
+    await screenshot("insights-stage", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });
 
   test(`a field on a card is an inset well in the ${theme} theme`, async ({ page }) => {
     await withSystemTheme(page, theme);
     await page.goto("/projects/demo/tasks");
-    await page.getByRole("button", { name: "New task" }).click();
-    const form = page.getByRole("form", { name: "New task" });
-    const field = form.getByRole("textbox", { name: "First message" });
+    await page.getByRole("button", { name: /^demo/ }).click();
+    const field = page.getByRole("textbox", { name: "Find a project" });
     await expect(field).toBeVisible();
-    // the form floats on the card colour; its field is the sunken paper, not the card with a 1 px border
-    const surface = await form.evaluate((element) => {
-      let at: Element | null = element;
+    // the switcher floats on the card colour; its field is the sunken paper, not the card with a 1 px border
+    const surface = await field.evaluate((element) => {
+      let at: Element | null = element.parentElement;
       while (at && getComputedStyle(at).backgroundColor === "rgba(0, 0, 0, 0)")
         at = at.parentElement;
       return at ? getComputedStyle(at).backgroundColor : "";
@@ -187,9 +302,6 @@ for (const theme of THEMES) {
     await expect
       .poll(() => field.evaluate((element) => getComputedStyle(element).backgroundColor))
       .toBe(SUNKEN[theme]);
-    await test.info().attach(`field-on-card-${theme}.png`, {
-      body: await page.screenshot(),
-      contentType: "image/png",
-    });
+    await screenshot("field-on-card", theme, await page.screenshot());
   });
 }

@@ -10,6 +10,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.api.mirror import store
 from fact.api.schedule_firing import Wanted, put_schedules, wanted_schedules
 from fact.api.sync.budget import Deadline
@@ -22,7 +23,6 @@ from httpx import AsyncClient
 from scheduler_env import write_config
 from task_repo import PROJECT, write
 from temporalio.client import Client, Schedule, ScheduleActionStartWorkflow, ScheduleSpec, ScheduleState
-from temporalio.testing import WorkflowEnvironment
 
 KEY = f"fact:{PROJECT}/nightly"
 SCHEDULE_ID = f"fact-schedule-{PROJECT}-nightly"
@@ -51,7 +51,7 @@ class LocalTemporal:
 
 @pytest.fixture
 async def temporal() -> AsyncIterator[Client]:
-    async with await WorkflowEnvironment.start_local() as env:
+    async with await temporal_server.start_local() as env:
         yield env.client
 
 

@@ -1,5 +1,6 @@
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";
+import react from "eslint-plugin-react";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 import { defineConfig, globalIgnores } from "eslint/config";
@@ -25,6 +26,16 @@ export default defineConfig([
         tsconfigRootDir: import.meta.dirname,
       },
     },
+  },
+  {
+    // A component defined inside another is a new type at each render: React remounts it, losing its state and its
+    // scroll (a code block's sideways scroll reset every second). Define components at module level; a function prop
+    // the receiver calls rather than mounts is named render* (`renderRow`, `renderPlot`).
+    files: ["**/*.tsx"],
+    plugins: { react },
+    // "detect" calls an API ESLint 10 removed: the React version web/package.json pins.
+    settings: { react: { version: "19.3" } },
+    rules: { "react/no-unstable-nested-components": "error" },
   },
   {
     // docs/ is inert (AGENTS.md): nothing imports it. Path strings that name it are scripts/docs_inert.py's.

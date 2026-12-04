@@ -20,14 +20,15 @@ if TYPE_CHECKING:
     from fact.core.github.app import GitHubApp
     from fact.core.project_config import ProjectConfig
     from fact.core.settings import Settings
+    from fact.core.tasks.issue_trust import Distrust
 
 GITHUB_PREFIX = "gh:"
 INTERNAL_PREFIX = "fact:"
 _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([1-9]\d*)$")
 _INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9_][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
-DRAFT_PREFIX = "draft-"  # a draft's name: `draft-<n>`
-_DRAFT_RE = re.compile(r"^fact:[^/]+/draft-([1-9]\d*)$")
+SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
+_SESSION_TASK_RE = re.compile(r"^fact:[^/]+/plan-([1-9]\d*)$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -83,19 +84,20 @@ def internal_key(project: str, name: str) -> str:
     return f"{INTERNAL_PREFIX}{project}/{name}"
 
 
-def draft_number(key: str) -> int | None:
+def session_task_number(key: str) -> int | None:
     """
-    Return the `n` of draft `fact:<project>/draft-<n>`, or None when `key` names no draft.
+    Return the `n` of session task `fact:<project>/plan-<n>`, or None when `key` names no session task.
 
-    A draft is the internal task New task creates for its planning run (`08-planning.md`, The planner).
+    A session task is the internal task of a planning session started from scratch (New task), created with the
+    person's first message and kept, closed, as the record of what it created (`08-planning.md`, The planner).
     """
-    m = _DRAFT_RE.fullmatch(key)
+    m = _SESSION_TASK_RE.fullmatch(key)
     return int(m.group(1)) if m else None
 
 
-def is_draft(key: str) -> bool:
-    """Whether `key` names a draft (`draft_number`): it runs only its planning, and never queues."""
-    return draft_number(key) is not None
+def is_session_task(key: str) -> bool:
+    """Whether `key` names a planning session task (`session_task_number`): it runs only its planning, never queues."""
+    return session_task_number(key) is not None
 
 
 def is_issue(key: str) -> bool:
@@ -164,6 +166,14 @@ class TaskSource(Protocol):
 
     async def view(self, key: str, running: Collection[str] = ()) -> TaskView | None:
         """Return task `key` as `list_open` shows it, open or closed; None when the source has no such task."""
+        ...
+
+    async def untrusted(self, key: str) -> Distrust | None:
+        """
+        Why task `key`'s text may not reach an agent (`fact.core.tasks.issue_trust`); None when it may.
+
+        A source whose text comes from the repository or from fact (an internal task) always answers None.
+        """
         ...
 
     async def is_closed(self, key: str) -> bool:

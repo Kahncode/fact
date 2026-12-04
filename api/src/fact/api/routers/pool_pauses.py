@@ -19,6 +19,7 @@ from fact.api.auth import POOL, USER
 from fact.api.auth.authenticator import MACHINE_HEADER, Caller
 from fact.api.auth.classes import AuthClass
 from fact.api.auth.policy import factory_admin, pool_writer
+from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.scheduler import start_ready
 from fact.core.pool_pause import PoolPause, blocked_by
@@ -46,12 +47,12 @@ def _defined(request: Request, pool: str) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown runner pool: {pool}")
 
 
-def _setter(request: Request) -> tuple[str, bool]:
+async def _setter(request: Request, session: AsyncSession) -> tuple[str, bool]:
     """Return who sets the pause, and whether only later: a runner's (or the factory's own) is; a person's is not."""
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is not None and caller.auth_class is AuthClass.USER:
-        who = caller.identity.email or caller.identity.name if caller.identity else None
-        return f"person {who or 'signed in locally'}", False
+        who = await author_of(request, session)  # a GitHub login, never an email
+        return f"person {'signed in locally' if who == LOCAL_AUTHOR else who}", False
     machine = caller.machine_id if caller is not None and caller.machine_id else request.headers.get(MACHINE_HEADER)
     return f"runner {(machine or 'unnamed').strip()[:200]}", True
 
@@ -60,7 +61,7 @@ def _setter(request: Request) -> tuple[str, bool]:
 async def pause_pool(pool: str, body: PauseIn, request: Request, session: Session) -> PauseSet:
     """Pause the pool until `until`; a runner only moves the end later."""
     _defined(request, pool)
-    set_by, only_later = _setter(request)
+    set_by, only_later = await _setter(request, session)
     pause, changed = await pool_pauses.set_pause(session, pool, body.until, body.reason, set_by, only_later=only_later)
     if changed:  # a person's (a runner is no actor: nothing recorded)
         await audit.record(session, request, "pool.pause", pool, detail={"until": pause.paused_until.isoformat()})

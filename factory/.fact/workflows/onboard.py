@@ -27,10 +27,12 @@ no setup command and nothing of the repository executed in a factory process.
   approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
   at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
-  ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed.
+  ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed;
+  a `project.yaml` listing a repository none of the project's admins is `admin` on leaves it `onboarding` and ends the
+  run `needs_human` saying why. The API refuses a `configure` answer choosing a repository the person is not `admin` on.
 
 Neither agent session runs the repository: both read, search and edit files and run git, nothing else (`AGENT_TOOLS`, the
-only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.
+tools of `write`'s harness and the only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.
 Both scripts run fact's SDK from `main` with `uvx`, as a project's CI checks its `.fact/` (`fact.core.fact_check`).
 """
 
@@ -55,6 +57,7 @@ from fact.sdk import (
     Stage,
     StepExecutor,
     Workflow,
+    claude_code,
     seed_home,
     workflow,
 )
@@ -90,13 +93,14 @@ class Onboard(Workflow):
     detect = Detect("Detect the repository")
     configure = Stage("Configure the project", StepExecutor.GATE)
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
-    write = Agent("Fill in the config", tools=AGENT_TOOLS, pr_text=False)
+    write = Agent("Fill in the config", harness=claude_code(tools=AGENT_TOOLS), pr_text=False)
     check = Checks(
         "Check .fact/",
         [],
         fix=write,  # a session at `write`'s stage, with its tools, on the prompt `repair`
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
+        needs_change=False,  # a home's `.fact/` is checked even when the template changed nothing in it
     )
     setup = SetupChecklist("Repository setup")  # advice only: never fails the run, never waits
     review = Stage("Review .fact/", StepExecutor.GATE)
@@ -172,7 +176,7 @@ class Onboard(Workflow):
         """Ask for the person's choices at `configure` until they are valid; None if they reject it."""
         problem = ""
         while True:
-            summary = f"{home.reason} Choose the project's repositories, task source, runner pool, harness and model."
+            summary = f"{home.reason} Choose the project's repositories, task source, runner pool."
             details = {"summary": f"{problem}{summary}", "choices": home.choices.model_dump(mode="json")}
             answer = await self.gate(self.configure, details)
             if answer.decision != GateDecision.APPROVE:

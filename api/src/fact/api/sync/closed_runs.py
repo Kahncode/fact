@@ -5,7 +5,7 @@ Record the end of each run the database still shows open whose Temporal workflow
 or `waiting` in the database, holding its pool's slot. Once per sync pass, before `start_all`, each such run started
 more than `GRACE` ago is described in Temporal; a closed workflow is recorded:
 
-- completed: `finished` with the outcome and outputs of its `RunResult`, `ended_at` its close time;
+- completed: `finished` with the outcome, `end` and outputs of its `RunResult`, `ended_at` its close time;
 - failed, terminated, timed out or canceled: `stopped`, its task held, as a forced stop records a workflow gone from
   Temporal (`fact.api.stopped_run`).
 
@@ -16,8 +16,8 @@ way out (task write-backs, the cost comment) is not retried.
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from fact.api.drafts import draft_run_ended
 from fact.api.notification_resolve import run_changed
+from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import save_output
 from fact.api.run_schemas import OutputIn
 from fact.api.run_totals import close_running_steps, lock_run
@@ -140,11 +140,12 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
     was = run.status
     run.status = RunStatus.FINISHED
     run.outcome = result.outcome
+    run.end = result.end.model_dump(mode="json") if result.end else None
     run.ended_at = ended_at
     clear(run)  # its slot goes to the pool's next start
     await close_running_steps(session, run)
     await run_changed(session, run, was)
-    await draft_run_ended(session, run, was)
+    await session_run_ended(session, run, was)
     await session.commit()
     return True
 

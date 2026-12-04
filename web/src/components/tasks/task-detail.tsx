@@ -6,16 +6,19 @@ import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
+import { Loading } from "@/components/states";
+import { RunNowForm } from "@/components/tasks/run-now-form";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { TaskRuns } from "@/components/tasks/task-runs";
 import { TaskSidebar } from "@/components/tasks/task-sidebar";
+import { useRunNow } from "@/components/tasks/use-run-now";
 import { StatusChip } from "@/components/ui/chip";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd, taskRunSeconds } from "@/lib/format";
 import { openPullRequests } from "@/lib/pull-requests";
-import { STATE_LABELS, STATE_TONES } from "@/lib/tasks-search";
+import { taskStatus } from "@/lib/task-status";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 
@@ -46,9 +49,10 @@ function Totals({ task, now }: { task: Detail; now: Date }) {
   );
 }
 
-/** "needs human" as a chip says it: "Needs human". */
-function capitalized(words: string): string {
-  return words.charAt(0).toUpperCase() + words.slice(1);
+/** The task's one state, the same as its row in the Tasks list shows (Planning while a planning run is open). */
+function TaskStateChip({ task }: { task: Detail }) {
+  const status = taskStatus(task);
+  return <StatusChip status={status.tone}>{status.label}</StatusChip>;
 }
 
 function Header({
@@ -62,17 +66,21 @@ function Header({
   note: ReactNode;
   now: Date;
 }) {
+  const runNow = useRunNow(project, task);
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
-      actions={<TaskPageActions project={project} task={task} />}
-      below={note}
+      actions={<TaskPageActions project={project} task={task} runNow={runNow} />}
+      below={
+        <>
+          <RunNowForm runNow={runNow} />
+          {note}
+        </>
+      }
       facts={
         <>
-          <StatusChip status={STATE_TONES[task.state]}>
-            {capitalized(STATE_LABELS[task.state])}
-          </StatusChip>
+          <TaskStateChip task={task} />
           <Totals task={task} now={now} />
         </>
       }
@@ -95,7 +103,7 @@ function OpenPullRequests({ task }: { task: Detail }) {
 
 /** Only the task tracker holds it: shown while fact's copy of the task is, before the live read arrives. */
 function FromTracker({ what }: { what: string }) {
-  return <p className="animate-pulse p-4 text-sm text-muted-foreground">Reading {what}…</p>;
+  return <Loading label={`Reading ${what}…`} />;
 }
 
 /**
@@ -162,7 +170,7 @@ export function TaskDetail({
               {!placeholder && <HeadingCount value={task.runs.length} />}
             </Heading>
             {placeholder ? (
-              <p className="animate-pulse text-sm text-muted-foreground">Reading its runs…</p>
+              <Loading label="Reading its runs…" />
             ) : (
               <TaskRuns project={project} runs={task.runs} now={now} />
             )}

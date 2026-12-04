@@ -1,6 +1,10 @@
+import type { ReactNode } from "react";
+
 import type { Schemas } from "@/api/client";
+import { CompactNumber } from "@/components/compact-number";
 import { StatTiles, type Tile } from "@/components/insights/stat-tiles";
-import { formatDuration, formatUsd } from "@/lib/format";
+import type { DrillScope } from "@/lib/drill";
+import { formatDuration } from "@/lib/format";
 import { formatDecimal, formatShare } from "@/lib/insights";
 import { formatChange, type ChangeFormat } from "@/lib/workflow-versions";
 
@@ -14,7 +18,7 @@ type Figures = Schemas["Figures"];
 
 interface Figure {
   label: string;
-  value: (figures: Figures) => string;
+  value: (figures: Figures) => ReactNode;
   number: (figures: Figures) => number | null;
   format: ChangeFormat;
 }
@@ -22,7 +26,12 @@ interface Figure {
 const seconds = (value: number | null) => (value === null ? "—" : formatDuration(value));
 
 const FIGURES: Figure[] = [
-  { label: "Runs", value: (f) => String(f.runs), number: (f) => f.runs, format: "count" },
+  {
+    label: "Runs",
+    value: (f) => <CompactNumber value={f.runs} />,
+    number: (f) => f.runs,
+    format: "count",
+  },
   {
     label: "Succeeded",
     value: (f) => formatShare(f.success_rate),
@@ -44,9 +53,11 @@ const FIGURES: Figure[] = [
   {
     label: "Average cost per run",
     value: (f) =>
-      f.cost_per_run_usd === null
-        ? "—"
-        : `${formatUsd(f.cost_per_run_usd)}${f.cost_unknown_runs > 0 ? "+" : ""}`,
+      f.cost_per_run_usd === null ? (
+        "—"
+      ) : (
+        <CompactNumber value={f.cost_per_run_usd} usd suffix={f.cost_unknown_runs > 0 ? "+" : ""} />
+      ),
     number: (f) => (f.cost_per_run_usd === null ? null : Number(f.cost_per_run_usd)),
     format: "relative",
   },
@@ -82,15 +93,20 @@ function note(figure: Figure, headline: Headline, against: string) {
 export function HeadlineNumbers({
   headline,
   against,
+  scope,
 }: {
   headline: Headline;
   /** What the changes compare with: "vs previous 30 days", "vs v1". */
   against: string;
+  /** The workflow, version and range the Runs tile links to. */
+  scope: DrillScope;
 }) {
   const tiles: Tile[] = FIGURES.map((figure) => ({
     label: figure.label,
     value: figure.value(headline),
     note: note(figure, headline, against),
+    // only Runs counts runs; the other figures are shares, medians and averages of them
+    ...(figure.label === "Runs" && { drill: scope }),
   }));
   return <StatTiles tiles={tiles} />;
 }

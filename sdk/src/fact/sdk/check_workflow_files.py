@@ -2,14 +2,13 @@
 Check a project's workflow config files, `.fact/workflows/<name>.yaml` (`fact.core.workflow_config`).
 
 Each must load, name a workflow the project's code defines (`@workflow(name)`), set only stages of that workflow's
-manifest (or `*`), and name only prompts that exist under `.fact/prompts/`.
+manifest, and name only prompts that exist under `.fact/prompts/`.
 """
 
 from collections.abc import Sequence
 from pathlib import Path
 
 from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
-from fact.core.types import ANY_STAGE
 from fact.core.workflow_config import WORKFLOWS_DIR, WorkflowConfig, workflow_config_files
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_source import Problem
@@ -40,7 +39,7 @@ def _stage_problems(config: WorkflowConfig, cls: type[FactWorkflow], fact_dir: P
     stage_ids = {stage.id for stage in cls.stage_manifest}
     found: list[str] = []
     for key, settings in config.stages.items():
-        if key != ANY_STAGE and key not in stage_ids:
+        if key not in stage_ids:
             found.append(f"stages.{key}: workflow {cls.__name__} has no stage {key!r}")
         if settings.prompt is not None and not (fact_dir / PROMPTS / f"{settings.prompt}.md").is_file():
             found.append(

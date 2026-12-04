@@ -5,6 +5,7 @@ import stat
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, ProjectRef, Settings
 from fact.core.version import VERSION
@@ -25,7 +26,6 @@ from fact.worker.project_pins import remove_project_pins
 from fact.worker.runners import LocalRunner
 from home_repo import HELLO, HOME, HomeRepo, _git, _project
 from temporalio.contrib.pydantic import pydantic_data_converter
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
 
@@ -126,7 +126,7 @@ async def test_invalid_project_name_is_refused(settings: Settings, runner: Local
 async def test_loaded_workflow_passes_the_sandbox(settings: Settings, home: HomeRepo, runner: LocalRunner) -> None:
     home.push({".fact/workflows/hello.py": HELLO})
     loaded = await load_project(_project(), HOME, runner.remote_url, settings.pinned_dir, "f" * 40)
-    env_cm = await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter)
+    env_cm = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter)
     async with env_cm as env:
         # the worker imports each workflow again inside the sandbox and refuses one that fails there
         Worker(
@@ -257,7 +257,7 @@ async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.11'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.13'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
     home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
     refused: list[Refused] = []

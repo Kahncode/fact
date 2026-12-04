@@ -1,10 +1,13 @@
 """
 Run the API on a temporary database seeded with sample runs, for the web UI's Playwright scenarios.
 
-The one project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
+The main project, `demo`, is paused, of organization `default` and public (signed out it opens read only, `web/e2e/public.spec.ts`), and has a
 local home whose `.fact/` holds its settings and one workflow file. The local sign-in's user is its `admin`, so it is listed.
 The private project `vault` has a viewer, a member and an admin, whose session cookies `--roles-file` writes out
-(`seeded_roles.py`, `web/e2e/roles.spec.ts`).
+(`seeded_roles.py`, `web/e2e/roles.spec.ts`). The project `empty` is active, of organization `default`, its home
+`example/empty` on the fake GitHub, with no task, run or notification, so each of its tabs shows its empty state; the
+local sign-in's user is its `admin` (`seeded_empty.py`). `--bare` seeds no project at all: only the factory project `_factory`, which the
+API registers itself, for the factory with no projects (`scripts/seeded_factory.py` passes it through; Playwright never does).
 The GitHub App is a fake reaching a few more repositories to register (`scripts/seeded_github.py`).
 
 `uv run python scripts/seeded_api.py --port 8765 --token-file <path>` (`web/playwright.config.ts` starts it). The data
@@ -34,15 +37,13 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_empty
 import seeded_github
 import seeded_planning
 import seeded_roles
 import uvicorn
 from fact.api import organizations
 from fact.api.app import create_app
-from fact.api.project_access.rows import record
-from fact.api.project_access.users import local_user
-from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
 from fact.core.local_auth import auth_headers, ensure_local_token
@@ -50,6 +51,7 @@ from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
+from seeded_filed import seed_filed
 from seeded_history import seed_history
 from seeded_live import seed_live
 from seeded_onboarding import move_on, record_start, seed_onboarding
@@ -78,8 +80,8 @@ LOOP_RUN = {"workflow_id": "seed-loop", "task_key": "task:seed-loop"}
 LOOP_VERSIONS = {
     "worker_version": "3f2a9c41d0be+8e1d4b7a20c9",
     "fact_version": "0.5.2",
-    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",  # pragma: allowlist secret (a fake tree hash)
-    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # pragma: allowlist secret (a fake commit SHA)
+    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",  # a fake tree hash
+    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # a fake commit SHA
 }
 LOOP_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},
@@ -120,7 +122,6 @@ WORKFLOW_YAML = """serves:
   types: [feature, bug]
 stages:
   implement:
-    model: opus
     prompt: implement
 """
 
@@ -133,16 +134,15 @@ def write_home(home: Path) -> None:
     (home / ".fact" / "workflows" / "standard.py").write_text(WORKFLOW_PY, encoding="utf-8")
 
 
-def write_config(data_dir: Path, port: int) -> Path:
-    home = data_dir / "home"
-    write_home(home)
+def write_config(data_dir: Path, port: int, *, bare: bool = False) -> Path:
+    """Write the factory's settings: `demo` its one configured project, none when `bare`."""
     config = data_dir / "fact.yaml"
-    config.write_text(
-        f"data_dir: {(data_dir / 'data').as_posix()}\n"
-        f"api:\n  host: 127.0.0.1\n  port: {port}\n"
-        f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n",
-        encoding="utf-8",
-    )
+    text = f"data_dir: {(data_dir / 'data').as_posix()}\napi:\n  host: 127.0.0.1\n  port: {port}\n"
+    if not bare:
+        home = data_dir / "home"
+        write_home(home)
+        text += f"projects:\n  - name: {PROJECT}\n    home: example/{PROJECT}\n    path: {home.as_posix()}\n"
+    config.write_text(text, encoding="utf-8")
     return config
 
 
@@ -177,6 +177,17 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
+# a task a run nobody watched filed (`task_filed`): the fake GitHub's planned issue, which no scenario triages
+FILED_TASK = f"gh:example/{PROJECT}#3"
+FILED = {
+    "notification_type": "task_filed",
+    "title": "Pick a form library",
+    "body": "Compare two.",
+    "task_key": FILED_TASK,
+    "link": f"/projects/{PROJECT}/tasks/gh%3Aexample%2F{PROJECT}%233",
+}
+
+
 async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -> None:
     failed = {"notification_type": "run_failed", "title": "task:seed-failed failed", "body": "Checks failed."}
     await _notify(client, runs["seed-failed"], "run_failed", failed)
@@ -189,6 +200,7 @@ async def _seed_notifications(client: httpx.AsyncClient, runs: dict[str, str]) -
     body = f"{PR_URL}\n\nWhy a review:\n- touches the API"
     ready = {"notification_type": "prs_ready", "title": "task:seed-passed: 1 PR ready for review", "body": body}
     await _notify(client, runs["seed-passed"], "prs_ready", ready)
+    await _notify(client, runs["seed-failed-again"], f"task_filed:{FILED_TASK}", FILED)
     await _open_gate(client, runs["seed-running"])
 
 
@@ -216,11 +228,13 @@ async def seed(settings: Settings) -> dict[str, str]:
         await _seed_loop(client)
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
+        await seed_filed(client, runs["seed-passed"])
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(client, app.state.sessions, app.state.settings)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
         await _move_to_default(app.state.sessions)
-        await _grant_local_user(app.state.sessions)
+        await seeded_empty.grant_local_user(app.state.sessions, PROJECT)
+        await seeded_empty.seed_empty(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
         return await seeded_roles.seed_roles(app)
 
@@ -238,25 +252,6 @@ async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:
             msg = f"project {PROJECT} is not registered"
             raise RuntimeError(msg)
         project.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
-        await session.commit()
-
-
-async def _grant_local_user(sessions: async_sessionmaker[AsyncSession]) -> None:
-    """
-    Make the local sign-in's user `admin` of `demo`, as its GitHub role would.
-
-    The local user is a factory admin, which lists only the projects it has a role on and the internal ones
-    (`listed`): without a role, Home, the Inbox, the projects list and search would not show `demo`, now of `default`.
-    """
-    async with sessions() as session:
-        project = await session.scalar(select(Project).where(Project.name == PROJECT))
-        if project is None:
-            msg = f"project {PROJECT} is not registered"
-            raise RuntimeError(msg)
-        now = datetime.now(UTC)
-        user = await local_user(session, now)
-        await session.flush()
-        await record(session, user.id, project.id, AccessRole.ADMIN, now)
         await session.commit()
 
 
@@ -288,6 +283,14 @@ class _SeededHandle:
             await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
             if answer.decision == GateDecision.APPROVE:
                 await move_on(client, run_id, step["stage_id"])
+
+    async def cancel(self, **_: object) -> None:
+        """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
+        async with _client(self._app) as client:
+            await seeded_planning.cancel(client, self._workflow_id)
+
+    async def result(self, **_: object) -> None:
+        """Wait for the workflow to end (Discard after its cancel): `cancel` has already ended the seeded run."""
 
     async def query(self, name: str, **_: object) -> WorkflowStatus:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
@@ -367,10 +370,13 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--token-file", type=Path, help="write the local provider's token here, to sign in with")
     parser.add_argument("--roles-file", type=Path, help="write the session cookies of `vault`'s viewer, member, admin")
+    parser.add_argument("--bare", action="store_true", help="seed no project: only `_factory`, which the API registers")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, _exit_on_sigterm)
+    if hasattr(signal, "SIGBREAK"):  # Windows: CTRL_BREAK, how `seeded_factory.py` stops it
+        signal.signal(signal.SIGBREAK, _exit_on_sigterm)
     with tempfile.TemporaryDirectory(prefix="fact-seeded-api-", ignore_cleanup_errors=True) as tmp:
-        os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port))
+        os.environ[CONFIG_VAR] = str(write_config(Path(tmp), args.port, bare=args.bare))
         reset_settings()
         settings = Settings()
         token = ensure_local_token(settings)
@@ -378,7 +384,7 @@ def main() -> None:
             args.token_file.parent.mkdir(parents=True, exist_ok=True)
             args.token_file.write_text(token, encoding="utf-8")
         seeded_github.install(PROJECT_YAML)
-        cookies = asyncio.run(seed(settings))
+        cookies = {} if args.bare else asyncio.run(seed(settings))
         if args.roles_file is not None:
             seeded_roles.write_roles(args.roles_file, cookies)
         # The server answers /health only once seeding is done, which is what Playwright waits for.

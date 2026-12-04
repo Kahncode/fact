@@ -15,8 +15,8 @@ import type { Column } from "@/lib/table";
 // The Tasks tab's Scheduled view (docs/spec/11-ui-and-notifications.md, Tasks; 12-integrations.md, Scheduled tasks):
 // the project's scheduled tasks (`TaskOut.schedule`), soonest fire first, in the table style of the other views:
 // Task, Cron (UTC), Next fire (read from its Temporal Schedule, else computed from the cron), Last run (its outcome,
-// and when) and Status (the Tasks page's: what its run does while one goes, Due with its place in the queue, what holds
-// it, Idle between fires). Running tasks come first, then due ones, then the rest by their next fire. Schedules
+// and when) and Status (the task's one state, as the Tasks page shows it: Running while a run goes, Ready with its
+// place in the queue while due, what holds it, Ready or Planned (switched off) between fires). Running tasks come first, then due ones, then the rest by their next fire. Schedules
 // are code: they change through PRs to `.fact/schedules/`, never here.
 
 type Scheduled = Task & { schedule: Schedule };

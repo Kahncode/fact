@@ -5,6 +5,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.github import app as github_app
 from fact.core.models import Run
@@ -31,7 +32,7 @@ class _Connection:
 
 @pytest.fixture(scope="module")
 async def env() -> AsyncIterator[WorkflowEnvironment]:
-    async with await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter) as e:
+    async with await temporal_server.start_time_skipping(data_converter=pydantic_data_converter) as e:
         yield e
 
 

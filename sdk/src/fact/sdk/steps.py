@@ -16,13 +16,26 @@ run with the matching outcome (`needs_human` if the agent needs a person, else `
 twice). With `then`, a passed step runs that step next (`address = Agent(..., then=checks)`), which is also where its
 stage loops back to in the manifest.
 
-An agent step has every tool of its harness by default. `tools` lists the only ones its sessions get, in the harness's
-own names and rules (Claude Code's `Read`, `Edit`, `Bash(git:*)`): nothing else runs, whatever the permission mode
-(`Agent("Write the config", tools=["Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)"])`: no general shell).
+An agent step runs its sessions with its `harness` (`fact.sdk.harness`: the command, its model, tools, arguments and
+environment), else its workflow's (`Workflow.harness`), else the SDK's default (`fact.sdk.step_defaults.HARNESS`):
+`Agent("Implement", harness=claude_code(model="opus"))`. The tools its sessions get are the harness's
+(`claude_code(tools=["Read", "Edit", "Bash(git:*)"])`): nothing else runs, whatever the permission mode. A step that
+asks a person (`ask`, the default) resumes its session with the answer, so its harness must declare `resume`
+(`fact.sdk.check`).
 
 An agent step `writes` by default: each session at its stage (its fixes too) ends with a checkpoint, whatever its
 outcome, pushing what it committed (`fact.sdk.checkpoints`). A step not meant to change the workspace declares
 `writes=False` (a review): it never checkpoints, and a session that moved a branch head gets a warning on its step.
+
+`paths` limits what a writing step may change to those paths (globs matched whole, `*` within one folder, `**` across
+any: `Agent("Learn", paths=["docs/**", "**/*.md"])`). The framework enforces it at the step's checkpoints: if the
+commits its session made since its start, or the files it left uncommitted or untracked, touch any other path, every
+clone is restored to its head at the step's start (its local commits only: nothing pushed is rewritten), nothing is
+pushed, and the step ends `failed_error` with those paths in its outputs (`outside_paths`, repository -> paths).
+
+`needs_change=True` declares a step that reads the run's change (a review, the address of its findings, a learn
+from it): in a run without a change (`fact.sdk.changes`) it is skipped, not run, and returns a `skipped` result
+with no answer. Its sessions called directly (`session`, as a fix does) are never skipped.
 """
 
 import functools
@@ -36,7 +49,9 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.harness_spec import Harness
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.sdk.changes import skips_without_change
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.stages import Stage
 
@@ -51,6 +66,7 @@ class AgentResult[A: BaseModel]:
 
     step: StepResult
     answer: A | None = None
+    skipped: bool = False  # the step needs a change and the run has none: no session ran, nothing was recorded
 
     @property
     def passed(self) -> bool:
@@ -104,11 +120,16 @@ class Agent[A: BaseModel](Step):
         pr_text: bool = True,
         ask: bool = True,
         writes: bool = True,
-        tools: Sequence[str] | None = None,
+        paths: Sequence[str] | None = None,
+        needs_change: bool = False,
+        harness: Harness | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT, loops_to=then)
-        if tools is not None and (isinstance(tools, str) or not all(isinstance(t, str) and t.strip() for t in tools)):
-            msg = f"Agent {label!r}: `tools` is a list of tool names, such as ['Read', 'Edit', 'Bash(git:*)']"
+        if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
+            msg = f"Agent {label!r}: `paths` is a list of glob patterns, such as ['docs/**', '**/*.md']"
+            raise TypeError(msg)
+        if paths and not writes:
+            msg = f"Agent {label!r}: `paths` limits what a step writes; a `writes=False` step checkpoints nothing"
             raise TypeError(msg)
         self._prompt = prompt
         self.answer = answer
@@ -118,14 +139,29 @@ class Agent[A: BaseModel](Step):
         self.ask = ask
         self.asks = ask
         self.writes = writes  # each session ends with a checkpoint; False: it is not meant to change the workspace
-        self.tools = tuple(tools or ())  # the only tools its sessions get; empty: every tool of the harness
+        self.harness = harness  # its sessions' harness (`fact.sdk.harness`); None: the workflow's
+        self.paths = tuple(paths or ())  # the only paths its sessions may change; empty: any
+        self.needs_change = needs_change  # it reads the run's change: skipped in a run without one
 
     @property
     def prompt(self) -> str:
         return self._prompt or self.id
 
+    @property
+    def needs_resume(self) -> bool:
+        """A step that asks a person resumes its session with the answer: its harness must declare `resume`."""
+        return self.ask
+
     async def run_on(self, run: Run, context: str = "", *, required: bool | None = None) -> AgentResult[A]:
-        """Run the step: one session, then `then` if it passed. `required` overrides the declaration's."""
+        """
+        Run the step: one session, then `then` if it passed. `required` overrides the declaration's.
+
+        A step that `needs_change` in a run without one runs nothing and records nothing: its result is `skipped`,
+        passed with no answer, and `then` does not run.
+        """
+        if self.needs_change and await skips_without_change(run, self.id):
+            summary = f"{self.id} skipped: the run has no change"
+            return AgentResult(step=StepResult(outcome=StepOutcome.PASSED, summary=summary), skipped=True)
         required = self.required if required is None else required
         result = await self.session(run, context, required=required)
         if not result.passed:
@@ -153,10 +189,13 @@ class Agent[A: BaseModel](Step):
         `writes` checkpoints at the end, whatever happened, a stop included.
         """
         pr_text = self.pr_text if pr_text is None else pr_text
+        outside: dict[str, list[str]] = {}
         try:
+            if self.paths:
+                await run.checkpoints.limit_to(self.paths)
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
             step = await run.agents.session(
-                self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes, tools=self.tools
+                self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes, harness=self.harness
             )
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()
@@ -164,8 +203,14 @@ class Agent[A: BaseModel](Step):
                 raise
             step = session_failed(exc)
         finally:
-            if self.writes:
-                await run.checkpoints.checkpoint()
+            try:
+                if self.writes:
+                    await run.checkpoints.checkpoint()
+            finally:
+                if self.paths:
+                    outside = run.checkpoints.unlimit()
+        if outside:
+            step = await run.checkpoints.refuse_step(self.id, step, outside, self.paths)
         return self.parse(step)
 
     def parse(self, step: StepResult) -> AgentResult[A]:

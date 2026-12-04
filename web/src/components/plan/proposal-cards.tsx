@@ -15,7 +15,7 @@ import { CARD } from "@/components/ui/surface";
 import type { ProposedTask } from "@/lib/proposal";
 import { cn } from "@/lib/utils";
 
-// One card of the Tasks tab: a task to create (new, or created once applied, with its link); an edit of an existing
+// One card of the Tasks tab: a task to create (new, or created once committed, with its link); an edit of an existing
 // task is `EditCard`. Each has the planned/ready toggle, its
 // labels, priority and dependencies as chips, and opens to its body and acceptance criteria with Edit, Ask the planner
 // about this and Remove. A change sends the whole proposal at once; the planner hears of it on its next turn.
@@ -148,7 +148,7 @@ export function CreateCard({
   onAsk,
 }: CardProps & {
   task: ProposedTask;
-  /** Its key once an Apply created it. */
+  /** Its key once the commit created it. */
   createdKey: string | undefined;
   onChange: (change: Partial<ProposedTask>) => void;
   onRemove: () => void;

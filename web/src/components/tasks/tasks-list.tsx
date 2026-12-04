@@ -18,8 +18,9 @@ import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 // The Tasks tab's Queue view (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the whole queue, what
 // comes next, without filters (All tasks searches and filters). It lists fact's copy of the project's open tasks (the
 // task mirror), each placed in the queue by the API from the scheduler's own preview: running, next up in start
-// order and held (one table, a heading row per what holds the task itself). A task not marked ready, and a scheduled
-// task between fires, are in no group: All tasks lists them.
+// order, held (one table, a heading row per what holds the task itself), and the ideas (`fact:idea`), which need a
+// planning session. A planned task not marked ready, and a scheduled task between fires, are in no group: All tasks
+// lists them.
 // A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact, a factory problem) is
 // said once, in a banner, not on each row.
 
@@ -105,6 +106,26 @@ function Held({
   );
 }
 
+function NotReady({
+  title,
+  icon,
+  project,
+  tasks,
+  index,
+}: {
+  title: string;
+  icon: IconName;
+  project: string;
+  tasks: readonly Task[];
+  index: TaskIndex;
+}) {
+  return (
+    <Group title={title} icon={icon} count={tasks.length}>
+      <Table label={title} project={project} tasks={tasks} index={index} />
+    </Group>
+  );
+}
+
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
@@ -182,6 +203,7 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
   const index = useMemo(() => indexTasks(tasks), [tasks]);
   const of = (queue: NonNullable<Task["queue"]>) => tasks.filter((task) => task.queue === queue);
   const [open, next] = [of("running"), of("next")];
+  const ideas = of("not_ready").filter((task) => task.state === "idea");
   // a run waiting at a gate asks something of a person: it is not running
   const asking = open.filter((task) => task.last_run?.waiting_for === "gate");
   const running = open.filter((task) => task.last_run?.waiting_for !== "gate");
@@ -202,6 +224,9 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
       )}
       <NextUp project={project} next={next} joined={joined} index={index} />
       {held.length > 0 && <Held project={project} tasks={held} index={index} />}
+      {ideas.length > 0 && (
+        <NotReady title="Ideas" icon="idea" project={project} tasks={ideas} index={index} />
+      )}
     </>
   );
 }

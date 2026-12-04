@@ -8,3 +8,5 @@ playwright-report/
 test-results/
 # The seeded API token and the session the e2e sign-in saves
 e2e/.auth/
+# Screenshots of every page in both themes (`pnpm e2e:screens`)
+e2e/.screens/

@@ -10,12 +10,14 @@ from fact.core.github.app import (
     shared_app,
     split_full_name,
 )
+from fact.core.github.authorship import app_bodies, bot_login, by_app
 from fact.core.github.client import (
     GitHubAuthError,
     GitHubError,
     GitHubForbiddenError,
     GitHubNotFoundError,
     github_client,
+    revoke_token,
 )
 from fact.core.github.etags import ETagCache
 from fact.core.github.labels import (
@@ -27,6 +29,7 @@ from fact.core.github.labels import (
     LabelChange,
     sync_labels,
 )
+from fact.core.github.scrubbing import ScrubbedField, scrubbed_posts
 
 __all__ = [
     "AUTO_MERGE_LABEL",
@@ -46,7 +49,13 @@ __all__ = [
     "Label",
     "LabelAction",
     "LabelChange",
+    "ScrubbedField",
+    "app_bodies",
+    "bot_login",
+    "by_app",
     "github_client",
+    "revoke_token",
+    "scrubbed_posts",
     "shared_app",
     "split_full_name",
     "sync_labels",

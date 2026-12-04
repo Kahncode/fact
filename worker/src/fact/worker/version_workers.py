@@ -18,9 +18,10 @@ from fact.core.activity_contract import machine_queue, past_cap_queue, runner_qu
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
-from fact.worker.activities.agent import AgentActivities
+from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
@@ -37,6 +38,7 @@ from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.onboarding import OnboardingActivities
+from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
@@ -46,12 +48,12 @@ from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity, activity_workers
 from fact.worker.deployments import deployment_config
-from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
+from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -104,6 +106,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
     run_github: RunGitHub | None = None,
     registry: Registry | None = None,
+    secrets: Secrets = runner_secrets,
+    held: Mapping[str, str] | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
@@ -113,21 +117,29 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App the control
     activities use (the control worker's); `run_github` the runner's GitHub through the API, which the push asks its
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`).
+    `secrets`: the pool's environment the harnesses' secrets are filled from (default: the runner's `.env` and
+    environment; a GitHub runners job's, the project's Actions secrets).
+    What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
+    every token `run_github` gave.
     """
     default_sandbox = project.default_sandbox if project else None
-    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
+    own = held_from_settings(settings) | dict(held or {})
+
+    def runner_held() -> dict[str, str]:
+        return own | (run_github.held() if run_github is not None else {})
+
+    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs", held=runner_held)
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    token = settings.claude_code_oauth_token
-    harness = ClaudeCodeHarness(runner, oauth_token=token.get_secret_value() if token else None)
-    agent = AgentActivities({harness.name: harness}, reporter, runner, on_usage)
-    sessions = SessionActivities({harness.name: harness}, reporter)
+    agent = AgentActivities(reporter, runner, on_usage, secrets=secrets)
+    sessions = SessionActivities(runner, reporter)
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     gates = GateActivities(settings.api_url, http)
-    conversation = ConversationActivities(github)
+    conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
-    push = PushActivities(runner, run_github, reporter)
+    push = PushActivities(runner, run_github, reporter, held=runner_held)  # no push may carry them
+    plan_pr = PlanPRActivities(github, reporter)
     registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
     github_runner = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
@@ -137,6 +149,10 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         workspace.sync_base,
         push.push_branch,
         push.checkpoint,
+        push.land_plan,
+        push.branch_heads,
+        push.worktree_states,
+        push.workspace_changed,
         shell.shell_step,
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
@@ -156,6 +172,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         conversation.app_slug,
         AnswerWaitActivities(github).wait_for_answer,
         MergeActivities(github).merge_change_set,
+        plan_pr.open_plan_pr,
+        plan_pr.merge_plan_pr,
         control.record_run_started,
         control.record_run_slot,
         control.record_run_finished,
@@ -165,7 +183,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
         ApplyProposalActivities(settings, http, checkouts=checkouts).apply_proposal,
         FollowUpActivities(reporter, settings, http, checkouts=checkouts).file_follow_ups,
-        ClassifyActivities(runner, settings, registry, checkouts).classify_signals,
+        ClassifyActivities(github, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,

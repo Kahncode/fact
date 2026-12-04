@@ -3,6 +3,8 @@ A project's Settings page beyond its project-wide settings: its workflow files, 
 
 `GET /projects/{project}/workflows` reads each `.fact/workflows/<name>.yaml` (from the local checkout, else GitHub), as
 `GET /projects/{project}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
+An answer read from GitHub is kept in the process for `WORKFLOWS_TTL` seconds, per project and home, so repeated reads
+(anonymous ones on a public project included) cost no GitHub calls; losing it only costs speed.
 Each workflow also carries its `ChangeSet` steps' merge and classify settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
 it is listed too, with its code's path and no stages.
@@ -17,6 +19,7 @@ stored, and nothing checks it again later (`16-decisions.md`, Public projects).
 """
 
 import asyncio
+import time
 from datetime import datetime
 from typing import Annotated
 
@@ -39,6 +42,7 @@ from fact.core.github import GitHubAppConfigError, GitHubError, LabelAction, syn
 from fact.core.github import app as github_app
 from fact.core.models import Project, Repository
 from fact.core.project_config import FACT_DIR
+from fact.core.settings import Settings, project_path
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -49,11 +53,11 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
+WORKFLOWS_TTL = 180.0  # seconds a workflows answer read from a project's home on GitHub is reused
+
 
 class WorkflowStageOut(BaseModel):
-    stage: str  # a stage id, or `*` for every stage
-    harness: str | None = None
-    model: str | None = None
+    stage: str  # a stage id
     prompt: str | None = None  # `.fact/prompts/<prompt>.md`
     max_fixes: int | None = None
 
@@ -141,9 +145,32 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
 
 @router.get("/projects/{project}/workflows", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project_workflows(project: str, request: Request, session: Session) -> ProjectWorkflows:
+    """List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time)."""
     row = await _project(session, project)
+    settings: Settings = request.app.state.settings
+    ref = ref_of(row)
+    if project_path(ref) is not None:
+        return await _read_workflows(settings, row)
+    key, now = (ref.name, ref.home), time.monotonic()
+    cached = _workflows_read.get(key)
+    if cached is not None and now - cached[0] < WORKFLOWS_TTL:
+        return cached[1]
+    answer = await _read_workflows(settings, row)
+    _workflows_read[key] = (now, answer)
+    return answer
+
+
+_workflows_read: dict[tuple[str, str], tuple[float, ProjectWorkflows]] = {}  # (project, home): (read at, answer)
+
+
+def forget_workflows() -> None:
+    """Drop the cached workflows answers (each test starts from none)."""
+    _workflows_read.clear()
+
+
+async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
     try:
-        files = await workflow_files(request.app.state.settings, ref_of(row))
+        files = await workflow_files(settings, ref_of(row))
         configs = parse_workflows(files)
     except HomeError as exc:
         return ProjectWorkflows(error=str(exc))

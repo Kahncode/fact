@@ -1,7 +1,8 @@
 """
 The half of `fact.sdk.check` that reads imported workflows.
 
-Their manifests, the prompts and `Script` files they name, their step declarations, and the `workflows` mapping of
+Their manifests, the prompts and `Script` files they name, their step declarations (each agent session's harness a
+`Harness`, and one that can resume wherever a step resumes its session), and the `workflows` mapping of
 `.fact/project.yaml`.
 """
 
@@ -17,6 +18,7 @@ from typing import Any, get_args
 from fact.core.activity_contract import Check
 from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
+from fact.core.harness_spec import RESUME, Harness
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
@@ -25,6 +27,7 @@ from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
 from fact.sdk.script import Script
 from fact.sdk.stages import declarations
+from fact.sdk.step_defaults import HARNESS
 from fact.sdk.steps import Agent
 from pydantic import BaseModel
 
@@ -121,11 +124,48 @@ def _is_model(value: object) -> bool:
     return value is None or (isinstance(value, type) and issubclass(value, BaseModel))
 
 
+def workflow_harnesses(cls: type[FactWorkflow]) -> list[Harness]:
+    """Return every harness the workflow's agent stages run with: a step's own, else the workflow's (or the SDK's)."""
+    own = {a.id: a.harness for a in _agents(cls) if isinstance(a.harness, Harness)}
+    default = cls.harness if isinstance(cls.harness, Harness) else HARNESS
+    found = [own.get(s.id, default) for s in cls.stage_manifest if s.executor == StepExecutor.AGENT]
+    unique: list[Harness] = []
+    for harness in found:
+        if harness not in unique:  # equal values once
+            unique.append(harness)
+    return unique
+
+
+def harness_problems(cls: type[FactWorkflow]) -> list[str]:
+    """
+    Each harness must be a `Harness`, and a step that resumes its session must run on one declaring `resume`.
+
+    An `Interactive` step resumes every turn, and an `Agent` that asks a person (`ask`) resumes with the answer.
+    """
+    if cls.harness is not None and not isinstance(cls.harness, Harness):
+        return ["`harness` must be a harness value, such as `claude_code()` or `harness(command=[...])`"]
+    found: list[str] = []
+    for agent in {id(a): a for a in _agents(cls)}.values():  # a `Checks` fix may be a declared step too
+        own = agent.harness
+        if own is not None and not isinstance(own, Harness):
+            found.append(f"{agent.id}: `harness` must be a harness value, such as `claude_code()`")
+            continue
+        harness = own or cls.harness or HARNESS
+        if agent.needs_resume and not harness.can(RESUME):
+            why = "its turns resume the session" if isinstance(agent, Interactive) else "a question's answer resumes it"
+            found.append(
+                f"{agent.id}: harness {harness.name!r} cannot resume a session ({why}): declare {RESUME!r} in its "
+                f"`capabilities`, or give the step a harness that can (`ask=False` for an `Agent` that never asks)"
+            )
+    return found
+
+
 def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901 - one rule per step type
     """Say what is wrong with the workflow's step declarations, each as a sentence."""
     found: list[str] = []
     if cls.steps is FactWorkflow.steps:
         found.append("defines no `steps` method")
+    found += harness_problems(cls)
     for d in declarations(cls):
         if isinstance(d, (Agent, Interactive)) and not _PROMPT_NAME.fullmatch(d.prompt):
             found.append(f"{d.id}: prompt name {d.prompt!r} must be letters, digits, '-' or '_'")

@@ -35,12 +35,14 @@ from standard_harness import (
     finished,
     run_standard,
 )
-from standard_inputs import BRANCH, LEARNED, MET, PR, RUN_URL
+from standard_inputs import BRANCH, MET, PR, RUN_URL
 from standard_question_fakes import blocked
 from temporalio.client import WorkflowFailureError, WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import Replayer
+
+IMPLEMENT_TITLE = "feat(widget): add the widget"  # what the fake implement session answers
 
 
 async def test_green_path() -> None:
@@ -85,11 +87,11 @@ async def test_green_path() -> None:
         ("checks", 2, "test"),
     ]
     (described,) = fakes.of(DESCRIBE_CHANGE_SET)
-    assert (described.title, described.summary) == (LEARNED["title"], LEARNED["summary"])  # from the learn session
+    assert (described.title, described.summary) == (IMPLEMENT_TITLE, "implement done")  # never learn's
     assert [c.model_dump() for c in described.criteria] == [MET]  # a low finding needs no address_review
     assert [(c.name, c.outcome) for c in described.check_results] == [("lint", "passed"), ("test", "passed")]
     (pr_spec,) = fakes.of(OPEN_CHANGE_SET)
-    assert (pr_spec.branch, pr_spec.title, pr_spec.run_url, pr_spec.attempt) == (BRANCH, LEARNED["title"], RUN_URL, 1)
+    assert (pr_spec.branch, pr_spec.title, pr_spec.run_url, pr_spec.attempt) == (BRANCH, IMPLEMENT_TITLE, RUN_URL, 1)
     (ci_spec,) = fakes.of(WAIT_FOR_CI)
     assert (ci_spec.stage_id, ci_spec.attempt, ci_spec.pr) == ("wait_for_ci", 1, PR)
     assert [(c.run_id, c.prs) for c in fakes.of(POST_COST_COMMENT)] == [("run-1", [PR])]
@@ -196,7 +198,7 @@ async def test_pr_goes_on_the_branch_the_workspace_checked_out() -> None:
 @pytest.mark.parametrize(
     ("fakes", "outcome", "agent_steps"),
     [
-        (FakeActivities(setup_outcome=StepOutcome.FAILED_CHECKS), RunOutcome.FAILED, 0),
+        (FakeActivities(setup_outcome=StepOutcome.FAILED_CHECKS), RunOutcome.NEEDS_HUMAN, 0),
         (FakeActivities(implement_outcome=StepOutcome.FAILED_ERROR), RunOutcome.FAILED, 2),  # tried once more
         (FakeActivities(implement_outcome=StepOutcome.NEEDS_HUMAN), RunOutcome.NEEDS_HUMAN, 1),
     ],

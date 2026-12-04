@@ -4,7 +4,8 @@ The SDK API snapshot (`sdk/api-snapshot.json`): what fact promises projects, and
 The snapshot holds fact's version and what a project's `.fact/` depends on: every public `fact.sdk` name (`__all__`)
 with its signature and, for a class, its public members' signatures (for an enum, its values); the JSON schemas of
 `.fact/project.yaml` and of a schedule file, `.fact/schedules/<name>.yaml` (their prose descriptions left out); and the
-step protocol of project `Script` steps (`fact.core.step_protocol`).
+step protocol of project `Script` steps (`fact.core.step_protocol`) and the harness protocol of agent sessions
+(`fact.core.harness_protocol`).
 
 `check` compares the committed snapshot with the live one (`fact.core.schema_diff`): a change with the version where
 the snapshot left it fails, and so does a breaking change (a name, member or field removed, a signature or a type
@@ -22,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from fact.core import schema_diff, step_protocol
+from fact.core import harness_protocol, schema_diff, step_protocol
 from fact.core.project_config import ProjectConfig
 from fact.core.schedule_config import ScheduleConfig
 from fact.core.version import VERSION, Bump, breaking_bump, bump
@@ -122,6 +123,7 @@ def live_snapshot(version: str = VERSION) -> dict[str, Json]:
         "project_yaml": _without_prose(ProjectConfig.model_json_schema()),
         "schedule_yaml": _without_prose(ScheduleConfig.model_json_schema()),
         "step_protocol": _without_prose(step_protocol.contract()),
+        "harness_protocol": _without_prose(harness_protocol.contract()),
     }
 
 
@@ -142,19 +144,20 @@ def _content(snapshot: dict[str, Json]) -> dict[str, Json]:
     return {k: v for k, v in snapshot.items() if k != VERSION_KEY}
 
 
-def _extended(published: Json, live: Json) -> Json:
+def _extended(published: Json, live: Json, *, members: bool = False) -> Json:
     """
     Return `published` with each signature `live` only extends replaced by the live one, which then counts as added.
 
-    `added` collects nothing here: the replaced signature compares equal, and `refusal` still needs the version moved
-    for it, as the snapshots differ.
+    A signature is a function's `signature`, or a class member (`members`: `def (...)`, `async def (...)`). `added`
+    collects nothing here: the replaced signature compares equal, and `refusal` still needs the version moved for it,
+    as the snapshots differ.
     """
     if isinstance(published, dict) and isinstance(live, dict):
         return {
             key: (
                 live[key]
-                if key == "signature" and _only_adds_keywords(value, live.get(key))
-                else _extended(value, live.get(key))
+                if (key == "signature" or members) and _only_adds_keywords(value, live.get(key))
+                else _extended(value, live.get(key), members=key == "members")
             )
             for key, value in published.items()
         }
@@ -163,7 +166,11 @@ def _extended(published: Json, live: Json) -> Json:
 
 def _only_adds_keywords(old: Json, new: Json) -> bool:
     """Whether signature `new` is `old` with keyword-only parameters, each with a default, added at its end."""
-    if not isinstance(old, str) or not isinstance(new, str) or old == new:
+    if not isinstance(old, str) or not isinstance(new, str) or old == new or "(" not in old or "(" not in new:
+        return False
+    old_prefix, old = old[: old.index("(")], old[old.index("(") :]  # a method's `async def ` stays as it was
+    new_prefix, new = new[: new.index("(")], new[new.index("(") :]
+    if old_prefix != new_prefix:
         return False
     old_params, old_ret = _split_signature(old)
     new_params, new_ret = _split_signature(new)

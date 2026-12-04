@@ -8,7 +8,7 @@ fact, any other waits for a person's review on GitHub. A review requesting chang
 implement on the same PR. Change it as the project needs: it is the project's own code from here on.
 """
 
-from fact.sdk import Agent, ChangeSet, Checks, Review, RunResult, Workflow, review_context, workflow
+from fact.sdk import Agent, ChangeSet, Checks, Review, RunResult, Workflow, claude_code, review_context, workflow
 
 MAX_FIX_ATTEMPTS = 3
 MAX_CI_FIX_ATTEMPTS = 2
@@ -16,6 +16,7 @@ MAX_CI_FIX_ATTEMPTS = 2
 
 @workflow("standard")
 class Standard(Workflow):
+    harness = claude_code()  # every agent step's: Claude Code on sonnet; a step may name its own (`harness=`)
     implement = Agent("Implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
     review = Agent("Review", answer=Review, pr_text=False, writes=False)  # reads only: no checkpoint

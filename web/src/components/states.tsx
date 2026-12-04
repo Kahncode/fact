@@ -6,14 +6,42 @@ import { Sketch, type SketchName } from "@/components/sketches";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { StatusDot } from "@/components/ui/status-dot";
+import { cn } from "@/lib/utils";
 
 // One loading, empty and error pattern for every page (docs/spec/11-ui-and-notifications.md, Shared patterns).
 
-export function Loading({ label = "Loading…" }: { label?: string }) {
+export type LoadingSize = "page" | "section";
+
+/**
+ * A read in flight, centred where the content will be: `page` when it replaces a whole page (a bigger ring, the label
+ * in the heading font, and the page's height so nothing jumps), `section` (the default) inside a page that keeps its
+ * heading and chrome. The ring stands still under `prefers-reduced-motion`.
+ */
+export function Loading({
+  label = "Loading…",
+  size = "section",
+}: {
+  label?: string;
+  size?: LoadingSize;
+}) {
+  const page = size === "page";
   return (
-    <p role="status" className="animate-pulse py-6 text-muted-foreground">
-      {label}
-    </p>
+    <div
+      role="status"
+      className={cn(
+        "flex flex-1 flex-col items-center justify-center text-center",
+        page ? "min-h-[50vh] gap-3.5 pb-[6%]" : "min-h-32 gap-2 py-6 text-muted-foreground",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "rounded-full border-sage-soft border-t-primary motion-safe:animate-spin",
+          page ? "size-9 border-[3px]" : "size-5 border-2",
+        )}
+      />
+      <span className={page ? "font-heading text-lg" : undefined}>{label}</span>
+    </div>
   );
 }
 
@@ -35,7 +63,7 @@ export function Empty({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <Sketch name={sketch} {...(large && { className: "h-40 w-60" })} />
+      <Sketch name={sketch} {...(large && { className: "h-64 w-96 sm:h-96 sm:w-144" })} />
       <p className={large ? "font-heading text-2xl" : "font-heading text-lg"}>{title}</p>
       {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
     </div>
@@ -128,8 +156,11 @@ export function LiveQuery<T>({
   loading,
   failed,
   quiet = false,
+  size = "section",
   children,
 }: {
+  /** The loading line's size: `page` when the query is the whole page's content. */
+  size?: LoadingSize;
   query: UseQueryResult<T>;
   /** Show no "Refreshing" note (it would shift the page's layout as it comes and goes); a failed refresh still shows. */
   quiet?: boolean;
@@ -142,7 +173,7 @@ export function LiveQuery<T>({
   const retry = () => void query.refetch();
   if (query.data === undefined) {
     if (query.isError) return <ErrorState message={failed} onRetry={retry} />;
-    return <Loading label={loading} />;
+    return <Loading label={loading} size={size} />;
   }
   const placeholder = query.isPlaceholderData;
   let note: ReactNode = null;

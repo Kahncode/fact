@@ -46,9 +46,10 @@ Runs already going finish on their own generation; this local rule stays as buil
 **Guardrails for every project**
 
 - Budgets per step and per run, a cap on loop iterations, and timeouts on every activity.
-- Agents get only the secrets a step needs; model keys and the GitHub token stay with the worker.
+- Agents get only the secrets a step needs: the harness credential and a read token for the run's repositories. The write token goes only to fact's own push command, and the GitHub App key stays with the API and the control worker.
 - Agent permission checks are turned off (`bypassPermissions`) only in the `docker` pool; the `local` pool refuses it.
-- The token cannot bypass branch protection; there are no pushes to default branches.
+- The token cannot bypass branch protection, and fact never pushes a default branch: every change reaches it through a PR fact merges, a planning session's Commit plan included (one commit, only under `planning.direct_paths`, `08-planning.md`). The recommended ruleset on the default branch requires a PR and the required CI check, with only the repository's admins exempt, so no installation token (the sandbox's included) can push it (`12-integrations.md`, Repository setup).
+- fact never force-pushes and never rewrites a pushed branch. Every push is a fast-forward. A task branch is updated by merging the default branch into it (`06-workflow-authoring.md`). A planning session adds commits to its work branch, and Commit plan merges the default branch into it and lands the net change as one commit on top of the default branch (`08-planning.md`). A rejected push is someone else's push, or is fetched, merged and tried again, never forced.
 - fact acts only on people who can already write to the repository: a review or comment from anyone else (on a public repository, any GitHub account) is ignored, so it can neither merge a PR nor steer an agent (`07-reference-workflow.md`, Only maintainers count).
 
 ## Trust and known gaps
@@ -59,12 +60,34 @@ Decided 28 Nov 2026, holding until 1.0. **The organization is trusted; external 
 
 **Repository code runs in a sandbox (decided 30 Nov 2026).** Code that comes from a repository (its build, test and setup commands, `Script` steps, a `.fact/` that a check imports before the project is active) runs only in a run's sandbox, never in a factory process. The one exception is an active project's `.fact/workflows`: Temporal runs workflow code in the worker, and its workflow sandbox enforces determinism, not security, so activating a project trusts its workflows, and the worker's loader checks a version in process. That is the organization's merged code. Until a maintainer merges the onboarding PR, a repository's `.fact/`, including what the onboarding agent wrote after reading the repository, is external. With several tenants the exception no longer holds (`19-cloud.md`).
 
+**Security strategy (decided 3 Dec 2026).** An agent does what its text tells it, so security is four layers, each closing what the one before cannot:
+
+1. **Only trusted text speaks to an agent.** Trust is decided by the text's source, never by reading it. Trusted: what a member of the project writes (`write`, `maintain` or `admin` on its home repository), on GitHub or in fact's UI, and what fact itself writes (its bot's issues from planning and follow-ups, its comments, its prompts). Everything else is untrusted.
+2. **A steered agent reaches little.** The sandbox, its tokens and its network (the `docker` pool, `09-runners-and-harnesses.md`; the threat model above).
+3. **The default branch changes only through checks the agent cannot fake.** Every change is a PR; whatever fact checks about it (the files it changes, the planning paths, classification's path signals) is read from GitHub, never from the sandbox, where the agent controls git itself.
+4. **Untrusted content is screened.** Text with no author to filter (CI logs, check output, web pages, repository and dependency files, tool output) is marked as data wherever fact assembles it into a prompt; a screening model is evaluated later, for untrusted text only.
+
+The layers keep secrets from reaching an agent; what one prints anyway is scrubbed where fact writes it, posts it to GitHub or pushes it (`19-cloud.md`, Secrets are scrubbed on write).
+
+**Where each input stands:**
+
+| Input | Author | Rule |
+| --- | --- | --- |
+| Issue title and body | Anyone, on a public repository | A run starts only when the issue's author, every person who edited its title or body, and whoever applied `fact:ready` are maintainers or fact's own bot; anything else holds the task with `fact:needs-human` and a comment saying who and why, once. Read from the issue's timeline and edit history on GitHub: the mirror keeps the outcome so the scheduler never offers an untrusted issue, and every start reads it again. A failed permission lookup decides nothing: no start, no hold; nor does an issue carrying `fact:ready` whose timeline GitHub has not filled with that label's event yet, read again at the next pass. The hold's inbox item says who and why, and how a maintainer releases it. A maintainer approving an outsider's text (the text pinned when marked ready) waits for open source projects (`999-backlog.md`) |
+| Issue comments, PR reviews and review comments | Anyone | Only maintainers' count; anyone else's is never shown to a session (`07-reference-workflow.md`, Only maintainers count) |
+| Gate notes, instructions, planning messages | Members, through the UI | Trusted |
+| fact's hidden markers (`<!-- fact:... -->`, which keep a retried post from posting twice) | Anyone can type one | Counted only in comments and bodies fact's own bot wrote |
+| CI logs and check output given to fixes | The PR's own workflows, which the agent can edit | Wrapped in the prompt as untrusted data, not instructions |
+| Check results deciding "CI is green" | Any GitHub App or status | Only GitHub Actions and the checks the repository requires count |
+| Repository and dependency files, tool output, web pages | Anyone upstream | Read by the agent itself, so fact cannot wrap them: layer 4 and the egress allowlist |
+
+**Until 1.0, fact's own work merges itself.** `Standard` runs with `merge_all`: a change set classify routes to a person still merges, and the PR gets one comment mentioning the repository owner with the reasons, for a review after the merge. The paths that hand out secrets or run on the host (`.github/**`, `.railway/**`, `docker/**`, `deploy/**`, `.fact/workflows/**`, and fact's own `worker/`, `sdk/`, `core/`) are in `Standard`'s classify rules now, so they show up among those reasons; at 1.0 `merge_all` becomes `merge` and they wait for a person first. One exception holds before 1.0 (decided 3 Dec 2026, #516): the paths CI's deploy runs with the production secrets (`.github/**`, `.railway/**`, `docker/**`, `deploy/**`, and the Railway deploy scripts) wait for a person even under `merge_all` (#656). The GitHub environment `production` admits `main` only, and the Railway plan of a PR runs in its own environment, `railway-plan`, only once the owner approves it (`docs/deploy.md`). Until then a steered agent's change to fact can become code the factory runs, and every deployed change runs with production's secrets; the after-merge review is the only person in that loop.
+
 **Known gaps**
 
-- **The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and the local Temporal server has no auth, so a compromised sandbox could signal or terminate runs. Fix later: an `--internal` network whose only way out is an egress proxy that refuses host and LAN addresses; auth on Temporal and the API comes with M5.
-- **Open egress.** A sandbox can send data anywhere. Fix later: an allowlist in the same egress proxy (Anthropic API, package registries, GitHub).
-- **The write token is the sandbox's.** For up to an hour after a push, a compromised sandbox holding the push token (`contents: write`, `workflows: write`) can push to other branches of the repository, including another run's PR branch, and change their GitHub Actions workflows; the recommended ruleset stops force-pushes, deletions and tags, not that.
-- **Classification reads the run's clone.** `classify_signals` diffs inside the sandbox, whose git state the agent controls.
+- **The host is reachable.** On Docker Desktop a container reaches the host through `host.docker.internal`, and the local Temporal server has no auth, so a compromised sandbox could signal or terminate runs. The hosted API and Temporal authenticate (`19-cloud.md`), a local one only the API does. Fix: the egress proxy below refuses host and LAN addresses.
+- **Open egress.** A sandbox can send data anywhere, and agents keep web access (WebFetch, WebSearch) and GitHub. Planned: an egress proxy with a default allowlist (Anthropic, GitHub, package registries) each project extends in its `.fact/project.yaml`.
+- **The push runs in the sandbox.** The write token (`contents: write`, `workflows: write`) is handed to fact's push command inside the container; fact calls git by its absolute path with the user's config and hooks off, and revokes the token as soon as the push ends (`09-runners-and-harnesses.md`), so what is left is a compromise that reads the token during the push itself, from the process.
 - **Sandbox images are project code.** An agent's PR can change a Dockerfile, and an `auto_merge` classification merges it; the next pin builds it.
 - **GitHub runner logs are public.** On the GitHub runners pool the job's log is readable by anyone and masks only registered secrets; a fact bug that logs a fetched token or command output publishes it. The job logs only run id, step names and exit codes (`09-runners-and-harnesses.md`).
 - **Project config can loosen the sandbox.** A project's or workflow's `docker run` arguments come after fact's hardening.

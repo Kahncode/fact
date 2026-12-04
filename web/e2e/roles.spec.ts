@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { roleCookie, type Role } from "./auth";
 
-// Each role on the private project `vault` against the seeded API (`scripts/seeded_roles.py`): a viewer reads it, with
-// every call to action off and the viewer's banner; a member acts but has no Settings; an admin has Settings and its
-// Danger zone. What each sees comes from the project's `access` alone (`web/src/lib/access.ts`).
+// Each role on the private project `vault` against the seeded API (`scripts/seeded_roles.py`): a viewer reads it, its
+// Inbox included, with every call to action off and the viewer's banner; a member acts but has no Settings; an admin
+// has Settings and its Danger zone. What each sees comes from the project's `access` alone (`web/src/lib/access.ts`).
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -19,7 +19,7 @@ function tabs(page: Page) {
   return page.getByRole("navigation", { name: "Project" }).getByRole("link");
 }
 
-test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task off", async ({
+test("a viewer reads vault: the viewer's banner, no Settings, New task off", async ({
   page,
   baseURL,
 }) => {
@@ -30,17 +30,44 @@ test("a viewer reads vault: the viewer's banner, no Inbox or Settings, New task 
     "Your access comes from GitHub: write access to its repository lets you act here.",
   );
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
-  await expect(tabs(page)).toHaveText(["Home", "Tasks", "Runs", "Insights"]);
+  await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
   await page.goto("/projects/vault/tasks");
   const newTask = page.getByRole("button", { name: "New task" });
   await expect(newTask).toBeDisabled();
-  await newTask.locator("..").hover();
-  await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT);
+  // the header and the list settle first: a link or the list arriving after the hover moves the button from under the
+  // pointer, and the tooltip never opens
+  await expect(page.getByRole("link", { name: "Open in task tracker" })).toBeVisible();
+  await expect(page.getByText("No open tasks")).toBeVisible();
+  // A hover that lands while the Tasks page still lays out opens no tooltip (the pointer never moves over the
+  // trigger again): leave and hover again until it opens.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await newTask.locator("..").hover();
+    await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT, { timeout: 1000 });
+  }).toPass();
 
-  for (const closed of ["inbox", "settings"]) {
-    await page.goto(`/projects/vault/${closed}`);
-    await expect(page).toHaveURL(/\/projects\/vault$/);
-  }
+  await page.goto("/projects/vault/settings");
+  await expect(page).toHaveURL(/\/projects\/vault$/);
+});
+
+test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAs(page, "viewer", baseURL);
+  await page.goto("/projects/vault/inbox");
+  await expect(page).toHaveURL(/\/projects\/vault\/inbox/);
+  // the one item opens by itself
+  const pane = page.getByRole("complementary", { name: "Inbox item" });
+  await expect(pane.getByRole("heading", { name: "Rotate the vault keys" }).first()).toBeVisible();
+  const done = pane.getByRole("button", { name: "Done" });
+  await expect(done).toBeDisabled();
+  await expect(pane.getByRole("button", { name: "Plan" })).toBeDisabled();
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await done.locator("..").hover();
+    await expect(page.getByRole("tooltip").first()).toHaveText(VIEWER_HINT, { timeout: 1000 });
+  }).toPass();
 });
 
 test("a member acts on vault: the Inbox, New task on, no Settings", async ({ page, baseURL }) => {

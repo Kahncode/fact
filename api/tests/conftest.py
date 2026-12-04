@@ -8,7 +8,9 @@ from pathlib import Path
 import pytest
 from fact.api.app import create_app
 from fact.api.pools import forget_configs
+from fact.api.routers.project_settings import forget_workflows
 from fact.core.db import database_url
+from fact.core.github.permissions import MAINTAINERS
 from fact.core.local_auth import auth_headers
 from fact.core.migrate import upgrade
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
@@ -29,10 +31,14 @@ DATABASE_VAR = "FACT_DATABASE_URL"  # `Settings.database_url`
 
 @pytest.fixture(autouse=True)
 def _forget_configs() -> Iterator[None]:
-    """Each test reads its projects' configs afresh: none cached by an earlier one."""
+    """Each test reads its projects' configs and workflows afresh, and who maintains a repository: none cached before."""
     forget_configs()
+    forget_workflows()
+    MAINTAINERS.clear()
     yield
     forget_configs()
+    forget_workflows()
+    MAINTAINERS.clear()
 
 
 @pytest.fixture(scope="session")

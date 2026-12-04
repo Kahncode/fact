@@ -7,7 +7,7 @@ Prompts for the pencil illustrations of fact: the app's empty states (issue #409
 1. Open a new chat and paste the **meta prompt** once.
 2. For each image send only the subject line from the lists below. Ask for four variants and pick one.
 3. If the style drifts, if text appears in the picture, or if the background is not flat, paste the meta prompt again, then re-roll.
-4. Save the original, full size, as a PNG: `web/public/brand/sketches/<name>.png` for the app, `site/src/assets/illustrations/<name>.png` for the landing page (planned). The build turns the flat cream background into transparent paper, so a flat background matters more than anything else.
+4. Save the original, full size, as a PNG or a JPG (the Gemini app saves JPEG, which is fine): `web/public/brand/sketches/<name>.jpg` for the app, `site/src/assets/illustrations/<name>.jpg` for the landing page. The build measures each image's own background on its border (Gemini's cream varies a little from `#F0ECE1`) and turns it into transparent paper, so a flat background matters more than anything else.
 
 ## Meta prompt
 
@@ -20,7 +20,7 @@ A hand drawing in graphite pencil on warm cream paper, scanned flat. Confident, 
 PALETTE (three things only)
 1. Background: one flat, uniform warm cream (#F0ECE1), edge to edge. No vignette, no gradient, no shadows, no paper edges, no border. A very faint paper grain is fine.
 2. Line: graphite grey-black (#2F2E2B), with varying pressure.
-3. One accent: a single flat shape in muted sage green (#748D78), usually a solid disc behind or beside the subject, slightly off-register as in a risograph print. Use the accent exactly once, as the SUBJECT says. No other colours.
+3. One accent: a single flat shape in muted sage green (around #5A7560), usually a solid disc behind or beside the subject, slightly off-register as in a risograph print. Use the accent exactly once, as the SUBJECT says. No other colours.
 
 COMPOSITION
 Square, 1:1. One scene, centered, a few elements at most, with generous empty space around it (at least 15% margin on every side) so it can be cut out. Side-on or three-quarter view, calm and readable at small size.
@@ -32,10 +32,10 @@ NEVER
 Text, letters, numbers, logos, signatures, watermarks, frames or borders. Gradients, glow, neon, 3D, photorealism, digital airbrushing, heavy shading, busy backgrounds, symmetrical clip-art, a stock-icon look. No faces unless the SUBJECT asks for one.
 
 OUTPUT
-One image, square. The cream background must be perfectly flat so it can be removed later.
+One image, square. The cream background must be perfectly flat and the accent a single clear green, so the drawing can be separated from them later.
 ```
 
-What changed from the first logo prompt: it names no other brands (the model copies logos it is told to resemble); it asks for a flat, border-free background so the build can remove it; the accent is the brand's sage, used once, off-register; "risograph" describes only the accent, not the whole image; the drawing is described by how a person draws (overshoot, construction lines) instead of "minimalist"; and the never-list is short and specific.
+What changed from the first logo prompt: it names no other brands (the model copies logos it is told to resemble); it asks for a flat, border-free background and one clear green so the build can separate the pencil and the accent into masks; the accent is the brand's sage, used once, off-register; "risograph" describes only the accent, not the whole image; the drawing is described by how a person draws (overshoot, construction lines) instead of "minimalist"; and the never-list is short and specific.
 
 ## Subjects: the app's empty states (#409)
 

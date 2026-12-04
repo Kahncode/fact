@@ -91,7 +91,7 @@ test("the Scheduled view, between Queue and All tasks, lists each scheduled task
   expect(nightly).toHaveTextContent("0 3 * * * UTCAt 03:00");
   expect(nightly).toHaveTextContent("in 2 hours");
   expect(within(nightly).getByRole("link", { name: "Succeeded" })).toBeInTheDocument();
-  expect(nightly).toHaveTextContent(/Idle$/);
+  expect(nightly).toHaveTextContent(/Ready$/);
   expect(weekly).toHaveTextContent("0 6 * * 1 UTCAt 06:00, only on Monday");
   expect(weekly).toHaveTextContent("in 3 days(from the cron)");
   expect(within(weekly).getByRole("link", { name: "Stopped" })).toBeInTheDocument();
@@ -136,5 +136,5 @@ test("a running task comes first, then a due one, each saying so in its status a
   expect(rows[0]).toHaveTextContent("Running now");
   expect(within(table).getByRole("link", { name: "Running" })).toBeInTheDocument();
   expect(rows[1]).toHaveTextContent("Due now");
-  expect(rows[1]).toHaveTextContent(/Due#2 in queue$/);
+  expect(rows[1]).toHaveTextContent(/Ready#2 in queue$/);
 });

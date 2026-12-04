@@ -18,8 +18,8 @@ router = APIRouter(prefix="/api/v1", dependencies=[PRESIGNED, presigned()])
 
 @router.put("/presigned/{key:path}", status_code=status.HTTP_204_NO_CONTENT)
 async def put_presigned(key: str, request: Request, store: Store) -> Response:
-    """Store the body as the artifact the URL names, replacing it whole."""
-    await store.put_stream(key, request.stream())
+    """Store the body as the artifact the URL names, replacing it whole, as sent: the runner scrubbed it, as for S3."""
+    await store.put_stream(key, request.stream(), scrub=False)
     request.app.state.broker.touch(key)  # wakes the output streams reading it: a step's live output
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

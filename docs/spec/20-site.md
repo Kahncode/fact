@@ -13,7 +13,7 @@ Planned 1 Dec 2026 (M9). The public website of fact: the landing page first, lat
 ## Where it lives
 
 - **Hosting**: Cloudflare Pages, static. The `sofact.dev` zone is already Cloudflare's (`docs/deploy.md`). The apex serves the site; `app.sofact.dev` is the app; `api.sofact.dev` is the API on the same Railway service (epic #392). A preview URL comes with every pull request, so a change to the site, a self-updating one included, is reviewed on the page.
-- **Code**: `site/` in this repository, next to `web/`: Astro (static output, Markdown and MDX content collections, islands only where a component moves), Tailwind, pnpm. It is not part of the Python packages or import-linter. CI's `site` job checks and builds it (lint, types, the signup's tests, `scripts/site_tokens.py --check`, build) on a change under `site/`, to `web/design/tokens.json`, to its scripts (`scripts/site_tokens.py`, `site_paper.py`, `site_facts.py`) or to the logomark; Cloudflare Pages builds and deploys `main` and each pull request's preview itself, once a person connects the Pages project (`site/wrangler.jsonc`). It holds no server code except Cloudflare Pages Functions for the signup.
+- **Code**: `site/` in this repository, next to `web/`: Astro (static output, Markdown and MDX content collections, islands only where a component moves), Tailwind, pnpm. It is not part of the Python packages or import-linter. CI's `site` job checks and builds it (lint, types, the signup's tests, `scripts/site_tokens.py --check`, build) on a change under `site/` (the images' masks included), to `web/design/tokens.json` or to its scripts (`scripts/site_tokens.py`, `site_facts.py`); Cloudflare Pages builds and deploys `main` and each pull request's preview itself, once a person connects the Pages project (`site/wrangler.jsonc`). It holds no server code except Cloudflare Pages Functions for the signup.
 - **Content apart from layout**: page copy is Markdown or MDX in `site/src/content/`, small facts in `site/src/data/` (YAML or JSON). A rewrite of the copy touches those files only, never components or styles, so its diff is small and a person reviews text.
 - **URLs** are namespaced like the app's: a level holds fixed words or one parameter, never both. `/` the landing page, `/features` (planned), `/docs/...`, `/blog/<slug>`, `/lp/<name>`, `/privacy`; the Functions live under `/api/`.
 
@@ -49,13 +49,22 @@ Honesty rules for the page (`voice.md`): every claim is true today or says what 
   - Scroll-drawn pencil lines joining sections.
   - Section edges torn like paper, a faint dot grid and paper grain behind every section.
   - The hero's wall of runs: three columns of scrolling run lines at low contrast behind the card.
-  - Illustrations: small generated pencil images that sit in the background of a section, not the hero, never the subject. Their paper becomes transparent at build time (the flat cream background is normalised to white and multiplied onto the page).
+  - Illustrations: small generated pencil images that sit in the background of a section, not the hero, never the subject. Drawn as two masks the page fills with tokens (the pencil in `ink`, the accent in `sage`), so they follow the theme and any token change, with no paper square to hide (Illustrations, below).
 - **The hero** is the logomark lockup, the headline and the "Needs you" card against the wall of runs. A pencil sketch is never the hero.
-- **The logomark** is the generated pencil portrait (`web/public/brand/logomark.png`). Its sage disc is to be redrawn in the design system's `sage` (`DESIGN.md`, Notes on the values).
+- **The logomark** is the generated pencil portrait, drawn the same way as the illustrations: its pencil in `ink`, its disc in `sage`, so it is right on light and dark grounds and in the app and the site alike, with no separate dark version.
 
 ## Illustrations
 
-Made by hand in the Gemini app (a Google Workspace plan has no API image quota, and the Gemini API has no free image tier), from one meta prompt (the house style) and one short subject per image (`docs/brand/image-prompts.md`). The files are committed under `site/src/assets/illustrations/` (the app's sketches, issue #409, under `web/public/brand/sketches/`). An image whose cream background is not flat is generated again. Automating this through the API belongs with the generated logos (`17-future-ideas.md`) and is not decided.
+Made by hand in the Gemini app (a Google Workspace plan has no API image quota, and the Gemini API has no free image tier), from one meta prompt (the house style) and one short subject per image (`docs/brand/image-prompts.md`). Automating this through the API belongs with the generated logos (`17-future-ideas.md`) and is not decided.
+
+Every generated pencil image (the logomark, the site's illustrations, the app's empty-state sketches) is a **source**, never shipped: a PNG of three colours, a flat light background, graphite strokes and one green accent, committed under `brand/pencil/` (`logomark.png`, `illustrations/<name>.png`, `sketches/<name>.png`).
+
+- **Masks.** `scripts/pencil_masks.py` splits each source into two masks, white with an alpha channel: `<name>-line.webp` (how strongly each pixel is pencil; pressure and hatching survive as opacity) and `<name>-accent.webp` (how much of it is the accent, whole under the strokes over it). Graphite multiplies what it is drawn on, so a pixel's chromaticity gives the accent under a stroke and its luminance, against what lies under it, the stroke's strength. The masks hold no colour.
+- **Where they go.** The logomark's to both the app (`web/public/brand/pencil/`) and the site (`site/src/assets/pencil/`), an illustration's to the site, a sketch's to the app. They are committed beside the code that shows them, in plain git (not LFS), so a site change is always a file under `site/` and a Cloudflare Pages build needs no Python, no LFS and no paths outside `site/`.
+- **When they are made.** On the machine that adds or changes a source, before the commit: a pre-commit hook runs the script when a source or the script changes and stops the commit while a mask is out of date. CI runs it with `--check` and fails on a mask that does not match its source. A token change needs no new masks.
+- **How a page draws one.** One component in each (React in the app, Astro on the site) stacks two elements masked by the two files (CSS `mask-image`) and fills them with `var(--ink)` and `var(--sage)`, so the image follows the theme at once and any token, a per-section value or a daily variant can colour it. In dark the drawing reads as a negative, light pencil on dark paper, the face and every enclosed area taking the page's own colour; a light-filled face was tried and dropped (its automatic fill left artifacts).
+
+A source whose background is not flat, whose accent is not one clear green, or that holds text is generated again.
 
 ## Signup: "Keep me posted"
 
@@ -104,7 +113,7 @@ The final copy, section by section, with the person: grill each section against 
 5. **For humans**, **scary** and **what we do about it**: the claims about sandboxes, tracker tokens and checks, each checked against `docs/spec/14-dogfooding-and-safety.md`.
 6. **Numbers**: the proof section shows days since the first commit, commits on `main` and merged PRs by fact (`scripts/site_facts.py`); cost and tokens wait for the public instance.
 7. **Feature page**: whether it exists at launch, and what is on it.
-8. **Dark theme** for the site, and the logomark's dark-ground version.
+8. **Dark theme** for the site (the pencil images already follow it: Illustrations).
 9. **Landing variants**: whether the first test is planned, and how it is measured.
 
 Not in scope here: the read-only public instance (its own spec), the features page, the docs site, making the app's UI call a different origin than the API, automating illustrations through the Gemini API.

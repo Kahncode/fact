@@ -1,7 +1,13 @@
 import { useMemo, useState } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
-import { ReturnedCard, SubagentLine, TextRow, WorkRow } from "@/components/output/transcript-items";
+import {
+  ReturnedCard,
+  SubagentLine,
+  TextRow,
+  UsageLine,
+  WorkRow,
+} from "@/components/output/transcript-items";
 import { VirtualList } from "@/components/output/virtual-list";
 import type { CallPlace } from "@/lib/files-edited";
 import type { StreamState } from "@/lib/output-stream";
@@ -9,7 +15,8 @@ import type { Agent, Item } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 import { CARD } from "@/components/ui/surface";
 
-// An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output). A subagent is one line in its
+// An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output), from fact's transcript events, with
+// the usage they reported last in its bar beside the downloads of the events and of the raw transcript. A subagent is one line in its
 // parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
 // enough (56rem, a container query), else in its parent's place, with a breadcrumb back up, so which agent started
 // which stays visible at any depth. The step's output (`StepOutput`) reads the stream, as its other tabs derive from it
@@ -85,7 +92,7 @@ function Pane({
       onFollowChange={onFollowChange}
       scrollTo={scrollTo}
       className={cn(CARD, "min-h-64 flex-1 px-3")}
-      row={row}
+      renderRow={row}
     />
   );
 }
@@ -204,6 +211,7 @@ export function TranscriptView({
   count,
   live,
   download,
+  raw,
   focus,
 }: {
   root: Agent;
@@ -212,6 +220,8 @@ export function TranscriptView({
   count: number;
   live: boolean;
   download: string;
+  /** The harness's own output, for debugging. */
+  raw?: string | undefined;
   focus?: CallPlace | undefined;
 }) {
   const agents = useMemo(() => agentsById(root), [root]);
@@ -230,7 +240,15 @@ export function TranscriptView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar state={state} follow={follow} onFollowChange={setFollow} download={download} />
+      <OutputToolbar
+        state={state}
+        follow={follow}
+        onFollowChange={setFollow}
+        download={download}
+        raw={raw}
+      >
+        {root.usage && <UsageLine usage={root.usage} />}
+      </OutputToolbar>
       <StreamNote state={state} empty={count === 0} what="transcript" />
       {count > 0 && (
         <Panes

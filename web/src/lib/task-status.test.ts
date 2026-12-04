@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { TASK_STATUSES } from "@/lib/task-states";
 import { taskStatus, waitKeyLabel, type StatusDetail } from "@/lib/task-status";
 import { task } from "@/test/fixtures";
 
@@ -24,17 +25,26 @@ function run(fields: Partial<Run>): Run {
   };
 }
 
+const SCHEDULE = {
+  cron: "0 3 * * *",
+  next_fire: "2026-11-30T03:00:00Z",
+  next_fire_from: "cron",
+  file: ".fact/schedules/nightly.yaml",
+  file_url: "https://github.com/acme/app/blob/HEAD/.fact/schedules/nightly.yaml",
+} satisfies Task["schedule"];
+
 const held = (fields: Partial<Task>) => task({ queue: "held", position: null, ...fields });
 const ended = (outcome: string, fields: Partial<Run> = {}) =>
   run({ status: "finished", outcome, ...fields });
 
-// Every case of the mockup's copy table: the words and the detail line, never a sentence from the API.
+// Every state and every hold: the state's word and the detail line, never a sentence from the API. A hold that is not a
+// person's reads Ready with its reason as the detail line.
 test.each<[string, Task, string, StatusDetail | undefined]>([
   [
     "queued run",
     task({ queue: "running", last_run: run({ status: "queued" }) }),
-    "Starting",
-    undefined,
+    "Running",
+    { lineType: "text", text: "starting" },
   ],
   [
     "running run",
@@ -42,14 +52,26 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       queue: "running",
       last_run: run({ stage: { id: "implement", label: "Implementing", status: "running" } }),
     }),
-    "Implementing",
+    "Running",
+    { lineType: "text", text: "implementing" },
+  ],
+  [
+    "planning run",
+    task({ queue: "running", last_run: run({ status: "waiting", trigger: "plan" }) }),
+    "Planning",
+    undefined,
+  ],
+  [
+    "planning run, on the task's page (no queue place)",
+    task({ state: "idea", queue: null, last_run: run({ trigger: "plan" }) }),
+    "Planning",
     undefined,
   ],
   [
     "at a gate",
     task({ queue: "running", last_run: run({ status: "waiting", waiting_for: "gate" }) }),
-    "Waiting for you",
-    undefined,
+    "Needs you",
+    { lineType: "text", text: "waiting for you" },
   ],
   [
     "review",
@@ -57,7 +79,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       queue: "running",
       last_run: run({ status: "waiting", waiting_for: "review", prs: [{ ...PR, state: "open" }] }),
     }),
-    "Waiting for review",
+    "In review",
     { lineType: "pr", pr: { ...PR, state: "open" } },
   ],
   [
@@ -66,11 +88,13 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       queue: "running",
       last_run: run({ waiting_for: "ci", prs: [{ ...PR, state: "open" }] }),
     }),
-    "Waiting for CI",
+    "Running",
     { lineType: "pr", pr: { ...PR, state: "open" } },
   ],
   ["next", task({ position: 2 }), "Ready", { lineType: "position", position: 2 }],
   ["pool full", task({ position: 3, hold: "cap" }), "Ready", { lineType: "position", position: 3 }],
+  ["pool full, held", held({ hold: "cap" }), "Ready", { lineType: "text", text: "pool full" }],
+  ["no runner", held({ hold: "runners" }), "Ready", { lineType: "text", text: "no runner free" }],
   [
     "needs a person, no run",
     held({ task_hold: "needs_human" }),
@@ -111,33 +135,49 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       waiting_on: ["gh:acme/app#241"],
       blocked_by: ["gh:acme/app#241"],
     }),
-    "Waiting on",
+    "Ready",
     { lineType: "keys", keys: ["gh:acme/app#241"] },
   ],
   [
     "parent",
     held({ task_hold: "parent", gated_by: "gh:acme/app#230", blocked_by: ["gh:acme/app#230"] }),
-    "Waiting on parent",
+    "Ready",
     { lineType: "keys", keys: ["gh:acme/app#230"] },
   ],
-  ["paused project", held({ hold: "paused" }), "Paused", undefined],
+  [
+    "paused project",
+    held({ hold: "paused" }),
+    "Ready",
+    { lineType: "text", text: "project paused" },
+  ],
   [
     "paused, its own hold first",
     held({ hold: "paused", task_hold: "parent", gated_by: "gh:acme/app#9" }),
-    "Waiting on parent",
+    "Ready",
     { lineType: "keys", keys: ["gh:acme/app#9"] },
   ],
-  ["incompatible", held({ hold: "incompatible" }), "Incompatible", undefined],
+  [
+    "incompatible",
+    held({ hold: "incompatible" }),
+    "Ready",
+    { lineType: "text", text: "incompatible fact version" },
+  ],
+  [
+    "factory problem",
+    held({ hold: "factory" }),
+    "Ready",
+    { lineType: "text", text: "held by a factory problem" },
+  ],
   [
     "ended, not offered again",
     held({ last_run: ended("nothing_to_do") }),
-    "Nothing to do",
+    "Ready",
     { lineType: "text", text: "not started yet" },
   ],
   [
     "parent without work type",
     held({ sub_issues: ["gh:acme/app#2", "gh:acme/app#3"] }),
-    "Parent",
+    "Ready",
     { lineType: "text", text: "2 open sub-issues" },
   ],
   [
@@ -148,7 +188,7 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       blocked_by: ["gh:acme/app#2", "gh:acme/app#3"],
       sub_issues: ["gh:acme/app#2", "gh:acme/app#3"],
     }),
-    "Parent",
+    "Ready",
     { lineType: "text", text: "2 open sub-issues" },
   ],
   [
@@ -159,10 +199,57 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
       blocked_by: ["gh:acme/app#2", "gh:acme/app#9"],
       sub_issues: ["gh:acme/app#2"],
     }),
-    "Waiting on",
+    "Ready",
     { lineType: "keys", keys: ["gh:acme/app#2", "gh:acme/app#9"] },
   ],
   ["planned", task({ state: "planned", queue: "not_ready", position: null }), "Planned", undefined],
+  [
+    "idea",
+    task({ state: "idea", queue: "not_ready", position: null, labels: ["fact:idea"] }),
+    "Idea",
+    undefined,
+  ],
+  [
+    "idea that also carries fact:ready",
+    task({
+      state: "idea",
+      queue: "not_ready",
+      position: null,
+      labels: ["fact:idea", "fact:ready"],
+    }),
+    "Idea",
+    undefined,
+  ],
+  [
+    "blocked, with no queue place",
+    task({ state: "blocked", queue: null, blocked_by: ["gh:acme/app#4"] }),
+    "Ready",
+    { lineType: "keys", keys: ["gh:acme/app#4"] },
+  ],
+  [
+    "needs a person, with no queue place",
+    task({ state: "needs_human", queue: null }),
+    "Needs you",
+    { lineType: "text", text: "a task for you" },
+  ],
+  [
+    "a scheduled task waiting for its next fire",
+    task({ key: "fact:acme/nightly", state: "planned", queue: "not_ready", schedule: SCHEDULE }),
+    "Ready",
+    undefined,
+  ],
+  [
+    "a scheduled task switched off",
+    task({
+      key: "fact:acme/nightly",
+      state: "planned",
+      queue: "not_ready",
+      labels: ["fact:planned"],
+      schedule: SCHEDULE,
+    }),
+    "Planned",
+    undefined,
+  ],
   [
     "done",
     task({
@@ -189,7 +276,7 @@ test("a run going on links its status to the run", () => {
   const waiting = taskStatus(
     task({ queue: "running", last_run: run({ id: "r9", status: "waiting", waiting_for: "gate" }) }),
   );
-  expect(waiting).toMatchObject({ label: "Waiting for you", runId: "r9" });
+  expect(waiting).toMatchObject({ label: "Needs you", runId: "r9" });
 });
 
 test("a held task joining Next up reads Ready after the tasks it waits on", () => {
@@ -198,6 +285,22 @@ test("a held task joining Next up reads Ready after the tasks it waits on", () =
     "Ready",
     { lineType: "after", keys: ["gh:acme/app#244"] },
   ]);
+});
+
+test("no state names a hold: every task reads one of the nine states", () => {
+  const holds = [
+    "needs_human",
+    "failure_cap",
+    "dependency",
+    "parent",
+    "paused",
+    "incompatible",
+    "factory",
+  ] as const;
+  for (const hold of [...holds, "cap", "runners", "pool_paused"] as const) {
+    expect(TASK_STATUSES).toContain(taskStatus(held({ hold })).state);
+    expect(["Ready", "Needs you"]).toContain(taskStatus(held({ hold })).label);
+  }
 });
 
 test.each([

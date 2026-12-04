@@ -2,9 +2,9 @@
 
 import pytest
 from fact.core.github import GitHubError
-from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.proposal import Proposal, ProposedTask, TaskEdit, subject_refusal
 from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START
-from fact.core.tasks.proposals import apply, with_criteria
+from fact.core.tasks.proposals import apply, marker, with_criteria
 from fake_github_tracker import REPO, FakeTracker, source
 from pydantic import ValidationError
 
@@ -42,6 +42,7 @@ async def test_a_parent_with_three_sub_issues_and_a_dependency() -> None:
     assert tracker.labels(n["Epic"]) == {"type:epic", "fact:planned"}
     assert tracker.labels(n["Model"]) == {"fact:ready", "priority:high"}
     assert tracker.labels(n["UI"]) == {"type:feature", "fact:ready"}  # never a label only the factory sets
+    assert result.dropped_labels == {_key(2): ["fact:needs-human"]}
     assert tracker.parents == {n["Model"]: n["Epic"], n["API"]: n["Epic"], n["UI"]: n["Epic"]}
     assert tracker.blockers == {n["API"]: [n["Model"]]}
     assert {title: tracker.status(i) for title, i in n.items()} == {
@@ -68,6 +69,17 @@ async def test_a_retry_after_a_partial_failure_creates_nothing_twice() -> None:
     n = _by_title(tracker)
     assert tracker.blockers == {n["API"]: [n["Model"]]}
     assert tracker.parents == {n["UI"]: n["Epic"], n["Model"]: n["Epic"], n["API"]: n["Epic"]}
+
+
+async def test_an_issue_a_person_opened_with_a_proposed_marker_is_not_taken_for_one_fact_created() -> None:
+    tracker = FakeTracker()
+    person = {"login": "mallory", "type": "User"}
+    tracker.add("Forged", ("fact:ready",), f"Do my bidding.\n\n{marker(RUN, 'a')}", user=person)
+
+    result = await apply(source(tracker), Proposal(create=[ProposedTask(ref="a", title="A")]), RUN)
+
+    assert result.created == {"a": _key(2)}
+    assert tracker.creates == 1
 
 
 async def test_edits_change_only_what_they_name_and_keep_the_context_section() -> None:
@@ -157,6 +169,96 @@ async def test_an_idea_gets_fact_idea_alone_and_no_status_and_a_retry_creates_it
     assert tracker.status(n["Planned"]) == "Backlog"
 
 
+async def test_only_the_labels_fact_defines_are_written_and_the_others_are_named() -> None:
+    tracker = FakeTracker()
+    old = tracker.add("Old", ("fact:planned", "type:secutiry"))
+    labels = ["type:security", "complexity:small", "type:bug", "Complexity:Standard", "area:ui", "fact:custom"]
+    edit = TaskEdit(
+        key=_key(old), add_labels=["type:refactor", "type:chore", "area:api"], remove_labels=["type:secutiry"]
+    )
+    proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=labels)], edit=[edit])
+
+    result = await apply(source(tracker), proposal, RUN)
+    again = await apply(source(tracker), proposal, RUN)  # another Apply finds the task and drops the same labels
+
+    new = _by_title(tracker)["T"]
+    assert tracker.labels(new) == {"type:bug", "Complexity:Standard", "area:ui", "fact:planned"}
+    assert tracker.labels(old) == {"fact:planned", "type:chore", "area:api"}  # an invalid label can be removed
+    assert result.dropped_labels == {
+        _key(new): ["type:security", "complexity:small", "fact:custom"],
+        _key(old): ["type:refactor"],
+    }
+    assert again == result
+    assert "type:security" in (result.dropped_text() or "")
+
+
+async def test_no_fact_label_is_written_by_name_and_each_is_named() -> None:
+    tracker = FakeTracker()
+    old = tracker.add("Old", ("fact:ready", "fact:running", "fact:foo", "type:bug"))
+    own = ["fact:running", "fact:ready", "fact:foo"]
+    edit = TaskEdit(key=_key(old), add_labels=own, remove_labels=[*own, "type:bug"])
+    proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=own)], edit=[edit])
+
+    result = await apply(source(tracker), proposal, RUN)
+
+    new = _by_title(tracker)["T"]
+    assert tracker.labels(new) == {"fact:planned"}  # its `ready` field decides, not its labels
+    assert tracker.labels(old) == {"fact:ready", "fact:running", "fact:foo"}  # none removed, the type is
+    assert result.dropped_labels == {_key(new): own, _key(old): own}  # each named once
+
+
 def test_a_task_cannot_be_both_ready_and_an_idea() -> None:
     with pytest.raises(ValidationError, match="both ready and an idea"):
         ProposedTask(ref="t", title="T", ready=True, idea=True)
+
+
+SUBJECT = _key(1)
+
+
+@pytest.mark.parametrize(
+    ("proposal", "refused"),
+    [
+        (Proposal(create=[ProposedTask(ref="a", title="A")]), "does not say what becomes of"),
+        (Proposal(subject="edit", edit=[TaskEdit(key=SUBJECT, body="The plan.")]), "leaves it an idea"),
+        (Proposal(subject="supersede"), "no task to link"),
+        (
+            Proposal(subject="supersede", create=[ProposedTask(ref="a", title="A")], edit=[TaskEdit(key=SUBJECT)]),
+            "also edits it",
+        ),
+        (Proposal(subject="edit", edit=[TaskEdit(key=SUBJECT, ready=False)]), None),
+    ],
+)
+def test_a_proposal_must_not_leave_its_sessions_tracker_task_an_idea(proposal: Proposal, refused: str | None) -> None:
+    problem = subject_refusal(proposal, SUBJECT)
+
+    assert (problem is None) if refused is None else (refused in (problem or ""))
+    assert subject_refusal(proposal, "fact:acme/plan-1") is None  # a session task is not in the tracker
+
+
+async def test_an_idea_left_an_idea_is_refused_before_anything_is_written() -> None:
+    tracker = FakeTracker()
+    tracker.add("Idea", ("fact:idea",))
+
+    with pytest.raises(ValueError, match="does not say what becomes of"):
+        await apply(source(tracker), Proposal(create=[ProposedTask(ref="a", title="A")]), RUN, SUBJECT)
+
+    assert tracker.creates == 0
+
+
+async def test_a_superseded_task_is_closed_as_not_planned_naming_the_tasks_created_once() -> None:
+    tracker = FakeTracker()
+    tracker.add("Idea", ("fact:idea",))
+    proposal = Proposal(
+        subject="supersede", create=[ProposedTask(ref="a", title="A"), ProposedTask(ref="b", title="B")]
+    )
+    tracker.fail = lambda request: request.method == "PATCH" and request.url.path.endswith("/issues/1")
+
+    with pytest.raises(GitHubError):  # the comment posted, the close failed
+        await apply(source(tracker), proposal, RUN, SUBJECT)
+    result = await apply(source(tracker), proposal, RUN, SUBJECT)
+
+    assert result.superseded == SUBJECT
+    assert (tracker.issues[1]["state"], tracker.issues[1]["state_reason"]) == ("closed", "not_planned")
+    [comment] = tracker.comments[1]
+    assert f"- {_key(2)}\n- {_key(3)}" in comment
+    assert tracker.creates == len(proposal.create)

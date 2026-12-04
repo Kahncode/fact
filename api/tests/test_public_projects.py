@@ -2,8 +2,8 @@
 Public projects: an anonymous visitor reads a public project's pages, and nothing else (`19-cloud.md`, Auth).
 
 The marked reads answer a public project, and 404 for a private, internal or unknown one; no route but a GET or HEAD
-may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts are scrubbed for an anonymous
-reader only; `/stream` follows one public project, ends once it is private, and counts its anonymous connections.
+may admit one (every route against every caller: `test_route_matrix`). Logs and transcripts read as stored, the runner
+having scrubbed them, by an anonymous reader as by a member; `/stream` follows one public project, ends once it is private, and counts its anonymous connections.
 """
 
 import json
@@ -18,22 +18,20 @@ from fact.api.auth import USER, UnclassedRouteError, mount
 from fact.api.auth.policy import project, route_policies
 from fact.api.auth.resolvers import by_project
 from fact.api.events import ChangeEvent, ChangeType
-from fact.api.routers.stream import MAX_HELD_LINE
 from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
-from fact.core.models import MirroredTask, Project, Run, Step
-from fact.core.scrub import MARKER
+from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow, Step
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update
 from sse_stream import SseStream, open_stream
 
-SECRET = "ghp_" + "a1B2" * 9  # a GitHub token an agent echoed into its log  # pragma: allowlist secret
-LOG = f"cloning\nexport GITHUB_TOKEN={SECRET}\ndone, no newline at the end {SECRET}"
+LOG = "cloning\nexport GITHUB_TOKEN=[scrubbed]\ndone, no newline at the end é"  # as the runner stored it
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
+NOTIFICATION_IDS = {"pub": 1, "priv": 2, "inner": 3}  # each project's one Inbox item, a gate its run waits at
 
 
 class _Handle:
@@ -55,7 +53,7 @@ class _Temporal:
 
 @pytest.fixture
 async def seeded(app: FastAPI) -> FastAPI:
-    """Projects `pub`, `priv` and `inner` (internal), each with a run `r-<name>`, its finished step and a task."""
+    """Projects `pub`, `priv` and `inner` (internal), each with a run, its step, an output, a task and an Inbox item."""
     app.state.temporal = _Temporal()
     now = datetime.now(UTC)
     async with app.state.sessions() as session, session.begin():
@@ -90,8 +88,20 @@ async def seeded(app: FastAPI) -> FastAPI:
                     ended_at=now,
                 )
             )
+            session.add(RunOutputRow(run_id=run_id, key="k", output_type="proposal"))  # `_url` names an output `k`
             session.add(MirroredTask(key=_task(name), project=name, title="t", state="open", body="b"))
-            for file in ["output.log", "transcript.jsonl"]:
+            await session.flush()  # the run, before the notification about it
+            session.add(
+                Notification(
+                    id=NOTIFICATION_IDS[name],
+                    project_id=row.id,
+                    run_id=run_id,
+                    notification_type="gate_waiting",
+                    title=f"{name} waits at needs_human-1",
+                    dedupe_key=f"{run_id}:gate:needs_human-1",
+                )
+            )
+            for file in ["output.log", "events.jsonl", "transcript.jsonl"]:
                 app.state.artifacts.put_bytes(step_key(run_id, "implement", 1, file), LOG.encode())
     return app
 
@@ -129,6 +139,7 @@ def _url(path: str, name: str) -> str:
         "stage_id": "implement",
         "attempt": "1",
         "name": "log",
+        "notification_id": str(NOTIFICATION_IDS.get(name, 0)),
     }
     return re.sub(r"{([^}]+)}", lambda m: values.get(m.group(1), "x"), path)
 
@@ -172,46 +183,14 @@ async def _output(app: FastAPI, path: str, headers: dict[str, str] | None) -> st
     return text
 
 
-@pytest.mark.parametrize("name", ["log", "transcript"])
-async def test_an_anonymous_output_read_is_scrubbed_and_a_signed_in_one_is_not(seeded: FastAPI, name: str) -> None:
+@pytest.mark.parametrize("name", ["log", "transcript", "raw_transcript"])
+async def test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s(seeded: FastAPI, name: str) -> None:
     path = f"/api/v1/runs/r-pub/stages/implement/attempts/1/output/{name}/stream"
-    scrubbed = await _output(seeded, path, {})
-    assert SECRET not in scrubbed
-    assert scrubbed == LOG.replace(SECRET, MARKER)  # every line, the last one without its newline too
-    assert await _output(seeded, path, None) == LOG  # signed in: as stored
+    assert await _output(seeded, path, {}) == await _output(seeded, path, None) == LOG
+    start = LOG.index("TOKEN")  # inside a line: read from there, as stored
+    assert await _output(seeded, f"{path}?offset={start}", {}) == LOG[start:]
     async with open_stream(seeded, path.replace("r-pub", "r-priv"), {}) as stream:
         assert stream.status == HTTPStatus.NOT_FOUND
-
-
-async def test_a_scrubbed_read_resumes_at_a_line_boundary(seeded: FastAPI) -> None:
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    async with open_stream(seeded, path, {}) as stream:
-        first = json.loads((await stream.next()).data)
-    assert first["offset"] == LOG.rindex("\n") + 1  # whole lines only: the tail waits for its newline or the end
-
-
-async def test_a_scrubbed_read_from_inside_a_secret_starts_at_its_line(seeded: FastAPI) -> None:
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    line = LOG.index("export")
-    for start in [LOG.index(SECRET) + 1, LOG.rindex(SECRET) + 1]:
-        text = await _output(seeded, f"{path}?offset={start}", {})
-        assert SECRET[1:] not in text, start
-        assert LOG[LOG.rfind("\n", 0, start) + 1 :].replace(SECRET, MARKER) == text
-    text = await _output(seeded, path, {"Last-Event-ID": str(line + 3)})
-    assert text == LOG[line:].replace(SECRET, MARKER)
-
-
-async def test_an_overlong_line_is_cut_at_whitespace_and_a_read_inside_it_starts_there(seeded: FastAPI) -> None:
-    filler = "é" * (MAX_HELD_LINE // 2)  # two bytes each: a whole held line without a space
-    stored = f"x{filler} {SECRET} {filler}é"  # the second filler at an odd byte: a 64 KiB read ends inside an `é`
-    key = step_key("r-pub", "implement", 1, "output.log")
-    seeded.state.artifacts.put_bytes(key, stored.encode())
-    path = "/api/v1/runs/r-pub/stages/implement/attempts/1/output/log/stream"
-    text = await _output(seeded, path, {})
-    assert text == stored.replace(SECRET, MARKER)  # the secret whole, no character split into U+FFFD
-    start = len(f"x{filler} ".encode()) + 1
-    text = await _output(seeded, f"{path}?offset={start}", {})
-    assert text == f"{MARKER} {filler}é"  # from the whitespace before the secret, within the held window
 
 
 async def test_artifacts_stay_signed_in(anonymous: AsyncClient) -> None:
@@ -227,6 +206,29 @@ async def test_project_outputs_carry_the_viewer_s_access(anonymous: AsyncClient,
     private = await client.get("/api/v1/projects/priv")
     assert private.json()["access"] == "admin"
     assert "cache-control" not in private.headers
+
+
+async def test_a_public_project_s_inbox_reads_as_a_member_s_and_a_private_one_is_not_found(
+    anonymous: AsyncClient, client: AsyncClient
+) -> None:
+    inbox = await anonymous.get("/api/v1/projects/pub/notifications")
+    as_member = await client.get("/api/v1/notifications", params={"project": "pub"})
+    assert inbox.json() == as_member.json()
+    assert [item["title"] for item in inbox.json()["items"]] == ["pub waits at needs_human-1"]
+    one = await anonymous.get(f"/api/v1/projects/pub/notifications/{NOTIFICATION_IDS['pub']}")
+    assert one.json() == inbox.json()["items"][0]
+    another = await anonymous.get(f"/api/v1/projects/pub/notifications/{NOTIFICATION_IDS['priv']}")
+    assert another.status_code == HTTPStatus.NOT_FOUND  # another project's item, through the public one's path
+    assert (await anonymous.get("/api/v1/projects/priv/notifications")).status_code == HTTPStatus.NOT_FOUND
+    assert (await anonymous.get("/api/v1/notifications")).status_code == HTTPStatus.UNAUTHORIZED  # every project's
+
+
+async def test_an_anonymous_visitor_neither_answers_nor_reads_an_inbox_item(anonymous: AsyncClient) -> None:
+    item = NOTIFICATION_IDS["pub"]
+    assert (await anonymous.post(f"/api/v1/notifications/{item}/read")).status_code == HTTPStatus.UNAUTHORIZED
+    answer = {"decision": "approve", "note": ""}
+    gate = await anonymous.post("/api/v1/runs/r-pub/gates/needs_human-1", json=answer)
+    assert gate.status_code == HTTPStatus.UNAUTHORIZED
 
 
 STREAM = "/api/v1/stream?topic=project:"

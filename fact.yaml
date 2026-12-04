@@ -16,6 +16,9 @@ api:
 # ends. In dev (env local, test, dev) `fact scheduler on|off` switches it, across API restarts.
 concurrency:
   max_failed_runs: 3 # the scheduler stops restarting a task after this many failed runs in a row; Run now resets
+# Runner-local: read by `fact runner` on the machine that runs the agents, never by the API or the control worker. A
+# runner on another machine reads its own checkout's fact.yaml and .env, not the hosted factory's: set it there, or
+# with FACT_CLAUDE__RESERVE__FIVE_HOUR, FACT_CLAUDE__USAGE_SOURCE and the like.
 # Once a window of its Claude account reaches 1 - reserve (the share left to you: the five-hour window at 90%, the
 # weekly ones at 95%), the newest worker generation's runner pauses every pool it serves until that window resets
 # (plus 90 s): the scheduler starts no new task there, runs going on finish. It learns the windows from its agent
@@ -38,10 +41,10 @@ task_sync:
   hydrate_max_age_seconds: 600
   crawl_interval_seconds: 86400 # a task repository is listed whole this often, finding what the mirror lacks
   crawl_pages_per_pass: 5 # 0 turns the crawl off
-# Interactive sessions: a planning run no person sent a message to for expire_after (seconds, or ISO 8601 such as
-# P14D) is stopped by the task sync's sweep, and its draft dropped.
+# Interactive sessions: a planning run with no message for idle_stop (seconds, or ISO 8601 such as PT30M) after its
+# last reply ends stopped, and the session lives on as its draft (Resume planning picks it up).
 interactive:
-  expire_after: P14D
+  idle_stop: PT30M
 # Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
 # .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
 # those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.
@@ -62,7 +65,7 @@ pools:
 factory:
   runner_pool: docker
 worker:
-  keep_awake: true # Windows: no sleep while a run of the runner's pool is queued, running or waiting
+  keep_awake: true # runner-local (see `claude` above). Windows: no sleep while a run of the runner's pool is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project
 # Deprecated: the project registry is in the database (POST /api/v1/projects). The API imports the projects still
 # listed here once, at start, with a warning; a project already registered under the name is left as it is.

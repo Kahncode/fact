@@ -2,9 +2,13 @@
 The step limits every run starts from; a project's `step_defaults` in `.fact/project.yaml` overrides any value.
 
 A run carries its project's overrides (`RunInput.step_defaults`); `resolve` fills in the values it leaves out.
+`HARNESS` is the harness of an agent session whose step and workflow name none (`fact.sdk.harness`).
 """
 
 from fact.core.step_defaults import AgentStepDefaults, ShellStepDefaults, StepDefaultsConfig
+from fact.sdk.harnesses import claude_code
+
+HARNESS = claude_code()  # Claude Code on its default model, signed in with `secret("CLAUDE_CODE_OAUTH_TOKEN")`
 
 SECONDS_PER_MINUTE = 60
 

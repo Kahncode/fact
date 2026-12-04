@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-// The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `needs_human-1`, a failed run and a PR
-// to review; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
+// The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `needs_human-1`, a failed run, a PR
+// to review and a task a run filed; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
 test("an open gate approved from the side pane leaves the unresolved list", async ({ page }) => {
   await page.goto("/projects/demo/inbox");
-  const filters = page.getByRole("group", { name: "Notification type" });
-  await expect(filters.getByRole("button", { name: "All 3" })).toBeVisible();
+  // a project's Inbox tab has its filters in the left sidebar, under Show
+  const filters = page
+    .getByRole("navigation", { name: "Inbox" })
+    .getByRole("group", { name: "Show" });
+  await expect(filters.getByRole("button", { name: "All 4" })).toBeVisible();
 
   // one row per task: its notification type and what it needs under its title
   await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
@@ -20,7 +23,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
     timeout: 15_000,
   });
   await expect(page.getByRole("button", { name: /Question · / })).toHaveCount(0);
-  await expect(filters.getByRole("button", { name: "All 2" })).toBeVisible();
+  await expect(filters.getByRole("button", { name: "All 3" })).toBeVisible();
 });
 
 test("the pane is one card that scrolls inside itself, beside the list", async ({ page }) => {

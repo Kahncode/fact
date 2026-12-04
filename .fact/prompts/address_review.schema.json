@@ -1,5 +1,9 @@
 {
   "properties": {
+    "title": {
+      "type": "string",
+      "description": "The new pull request title, a conventional commit subject for the whole change, only when this change alters what the PR does, `summary` then the new PR summary; empty otherwise, so the earlier PR title and summary stay."
+    },
     "assumptions": {
       "type": "array",
       "items": { "type": "string" },

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { projectsQuery } from "@/api/queries";
+import { projectQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { sentence } from "@/lib/format";
@@ -23,8 +23,8 @@ const FACT_DIR = ".fact/";
 const PROJECT_YAML = ".fact/project.yaml";
 
 function useProject(name: string | null | undefined): Project | undefined {
-  const projects = useQuery(projectsQuery);
-  return name ? projects.data?.find((each) => each.name === name) : undefined;
+  const known = useQuery({ ...projectQuery(name ?? ""), enabled: Boolean(name) });
+  return name ? known.data : undefined;
 }
 
 /** A file or folder of the project's home on GitHub, at the refused SHA (its default branch when unknown). */

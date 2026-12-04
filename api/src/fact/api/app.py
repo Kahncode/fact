@@ -23,11 +23,13 @@ from fact.api.routers import (
     notifications,
     onboarding,
     planning,
+    planning_drafts,
     pool_pauses,
     pool_tokens,
     presigned,
     project_activity,
     project_onboarding,
+    project_repositories,
     project_settings,
     project_task_labels,
     project_task_sync,
@@ -61,7 +63,7 @@ from fact.core.db import create_engine, database_url, session_factory
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.logging import configure_logging
 from fact.core.s3_artifacts import open_store
-from fact.core.scrub import Scrubber, secrets_from_settings
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.core.version import VERSION
 from fastapi import FastAPI
@@ -81,11 +83,11 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         app.state.settings = settings
         app.state.engine = engine
         app.state.broker = Broker()
-        app.state.sessions = session_factory(engine, session_class(app.state.broker))
+        app.state.held = held_from_settings(settings)  # scrubbed from what the API stores (`fact.api.scrubbing`)
+        app.state.sessions = session_factory(engine, session_class(app.state.broker, app.state.held))
         app.state.auth = authenticator(settings, app.state.sessions)
         app.state.artifacts = open_store(settings, url_signer(settings))
         app.state.temporal = TemporalConnection(settings)
-        app.state.scrubber = Scrubber(secrets_from_settings(settings))  # anonymous logs and transcripts
         # Anonymous `/stream` connections open now: a plain count, as each request runs on this one event loop; a
         # restart loses it along with the connections it counted, so it changes nothing but the cap.
         app.state.anonymous_streams = 0
@@ -117,6 +119,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, repository_setup.router)
     mount(app, onboarding.router)
     mount(app, project_onboarding.router)
+    mount(app, project_repositories.router)
     mount(app, run_start.router)
     mount(app, runs.router)
     mount(app, run_slots.router)
@@ -132,6 +135,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, tasks.router)
     mount(app, project_tasks.router)
     mount(app, planning.router)
+    mount(app, planning_drafts.router)
     mount(app, project_task_labels.router)
     mount(app, project_task_sync.router)
     mount(app, project_tracker.router)

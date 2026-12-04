@@ -63,16 +63,16 @@ export type Day<K extends string> = { day: string } & Record<K, number>;
 /** How runs ended, bottom of the stack first; each color is at its own lightness. */
 export const BUCKETS = [
   {
-    key: "merged_by_fact",
-    label: "Merged by fact",
-    fill: "fill-chart-merged-by-fact",
-    swatch: "bg-chart-merged-by-fact",
+    key: "auto_merged",
+    label: "Auto merged",
+    fill: "fill-chart-auto-merged",
+    swatch: "bg-chart-auto-merged",
   },
   {
-    key: "merged_after_review",
-    label: "Merged after human review",
-    fill: "fill-chart-merged-after-review",
-    swatch: "bg-chart-merged-after-review",
+    key: "human_review",
+    label: "Human review",
+    fill: "fill-chart-human-review",
+    swatch: "bg-chart-human-review",
   },
   { key: "other", label: "Other", fill: "fill-chart-other", swatch: "bg-chart-other" },
   { key: "failed", label: "Failed", fill: "fill-chart-failed", swatch: "bg-chart-failed" },
@@ -83,19 +83,28 @@ export const MERGE_BUCKETS = [
   {
     key: "no_person",
     label: "No human action",
-    fill: "fill-chart-merged-by-fact",
-    swatch: "bg-chart-merged-by-fact",
+    fill: "fill-chart-auto-merged",
+    swatch: "bg-chart-auto-merged",
   },
   {
     key: "needed_person",
     label: "Human action",
-    fill: "fill-chart-merged-after-review",
-    swatch: "bg-chart-merged-after-review",
+    fill: "fill-chart-human-review",
+    swatch: "bg-chart-human-review",
   },
 ] as const satisfies readonly Bucket<keyof Omit<DayMerges, "day">>[];
 
 export function dayTotal<K extends string>(day: Day<K>, buckets: readonly Bucket<K>[]): number {
   return buckets.reduce((sum, bucket) => sum + day[bucket.key], 0);
+}
+
+/** The y axis' top: the busiest day rounded up to an even number, so the middle gridline is whole. */
+export function axisTop<K extends string>(
+  days: readonly Day<K>[],
+  buckets: readonly Bucket<K>[],
+): number {
+  const busiest = Math.max(0, ...days.map((day) => dayTotal(day, buckets)));
+  return Math.max(2, busiest + (busiest % 2));
 }
 
 const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 0 });
@@ -108,6 +117,19 @@ export function formatShare(share: number | null | undefined): string {
 /** A stage's failure rate: the runs that failed there over the runs that reached it. */
 export function failureRate(stage: StageInsight): number | null {
   return stage.runs ? stage.failed_runs / stage.runs : null;
+}
+
+/** A stage's share of the cost and of the machine time of every stage in the response (the picked version's). */
+export function workflowShares(
+  stage: StageInsight,
+  stages: readonly StageInsight[],
+): { cost: number | null; time: number | null } {
+  const cost = stages.reduce((sum, each) => sum + Number(each.cost_usd), 0);
+  const time = stages.reduce((sum, each) => sum + each.machine_seconds, 0);
+  return {
+    cost: cost > 0 ? Number(stage.cost_usd) / cost : null,
+    time: time > 0 ? stage.machine_seconds / time : null,
+  };
 }
 
 /** A known cost, marked when some steps reported none (their cost is unknown, never 0). */

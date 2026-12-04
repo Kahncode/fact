@@ -14,7 +14,8 @@ from typing import Any
 
 import httpx
 import jwt
-from fact.core.github.client import GitHubError, github_client
+from fact.core.github.authorship import bot_login
+from fact.core.github.client import GitHubError, github_client, revoke_token
 from fact.core.github.etags import ETagCache
 from fact.core.logging import get_logger
 from fact.core.settings import Settings, config_file, get_settings
@@ -196,14 +197,15 @@ class GitHubApp:
         return await self.repositories_token([full_name])
 
     async def repositories_token(
-        self, full_names: Sequence[str], permissions: Mapping[str, str] | None = None
+        self, full_names: Sequence[str], permissions: Mapping[str, str] | None = None, *, fresh: bool = False
     ) -> InstallationToken:
         """
         Mint one token reaching only `full_names` (one installation's), with only `permissions` when given.
 
         Without `permissions` it has every permission of the installation. Reused until 5 minutes before it expires;
-        concurrent calls for the same repositories and permissions mint once. `GitHubError` when the repositories
-        belong to different installations.
+        concurrent calls for the same repositories and permissions mint once. With `fresh` it is minted for this
+        caller alone and never cached, so revoking it (`revoke_token`) takes it from no one else. `GitHubError` when
+        the repositories belong to different installations.
         """
         names = sorted({name.lower(): name for name in full_names}.values(), key=str.lower)
         if not names:
@@ -211,20 +213,26 @@ class GitHubApp:
             raise ValueError(msg)
         perms = dict(sorted((permissions or {}).items()))
         key = ",".join(names).lower() + ("|" + ",".join(f"{k}:{v}" for k, v in perms.items()) if perms else "")
+        if fresh:
+            return await self._mint(names, perms)
         if cached := self._cached_token(key):
             return cached
         async with self._locks.setdefault(key, asyncio.Lock()):
             if cached := self._cached_token(key):
                 return cached
-            installation = await self._shared_installation(names)
-            body: dict[str, object] = {"repositories": [split_full_name(name)[1] for name in names]}
-            if perms:
-                body["permissions"] = perms
-            async with self.api_client(self.app_jwt()) as client:
-                answer = (await client.post(f"/app/installations/{installation.id}/access_tokens", json=body)).json()
-            granted = dict(answer.get("permissions") or {})
-            token = InstallationToken(answer["token"], _parse_time(answer["expires_at"]), installation, granted)
+            token = await self._mint(names, perms)
             self._tokens[key] = token
+        return token
+
+    async def _mint(self, names: list[str], perms: dict[str, str]) -> InstallationToken:
+        installation = await self._shared_installation(names)
+        body: dict[str, object] = {"repositories": [split_full_name(name)[1] for name in names]}
+        if perms:
+            body["permissions"] = perms
+        async with self.api_client(self.app_jwt()) as client:
+            answer = (await client.post(f"/app/installations/{installation.id}/access_tokens", json=body)).json()
+        granted = dict(answer.get("permissions") or {})
+        token = InstallationToken(answer["token"], _parse_time(answer["expires_at"]), installation, granted)
         log.info(
             "github installation token minted",
             repos=names,
@@ -233,6 +241,10 @@ class GitHubApp:
             expires_at=token.expires_at.isoformat(),
         )
         return token
+
+    async def revoke_token(self, token: str) -> None:
+        """Revoke an installation token this App minted (`fact.core.github.client.revoke_token`)."""
+        await revoke_token(token, api_url=self.api_url, transport=self._transport)
 
     async def is_public(self, full_name: str) -> bool:
         """
@@ -290,7 +302,7 @@ class GitHubApp:
         """
         if self._bot is None:
             info = await self.app_info()
-            name = f"{info.slug}[bot]"
+            name = bot_login(info.slug)
             async with self.api_client(None) as client:
                 user = (await client.get(f"/users/{name}")).json()
             self._bot = BotIdentity(slug=info.slug, name=name, email=f"{user['id']}+{name}@users.noreply.github.com")

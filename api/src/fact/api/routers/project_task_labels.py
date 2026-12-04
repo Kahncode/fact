@@ -6,6 +6,10 @@ Editing fact's labels on a task from its page: ready or planned, priority, work 
 chosen (`type:epic` is not a work type and stays). One task source reads the issue and writes the labels in one call,
 then the issue is hydrated into the mirror (best effort), whose change fills the project's pool, as Mark ready does.
 An internal task keeps these fields in its schedule's file (422); a closed issue is 409.
+
+`POST /projects/{project}/tasks/{key}/planned` (Mark planned) turns a scheduled task off: `fact:planned` on its row,
+its pending fire dropped (`fact.api.schedule_switch`); Mark ready turns it on again. Mark planned is for a scheduled
+task only (an issue, or another internal task, is 422).
 """
 
 from fact.api import audit
@@ -21,18 +25,20 @@ from fact.api.routers.project_tasks import (
     _view,
     _write_through,
 )
+from fact.api.schedule_switch import switch_schedule
 from fact.api.task_schemas import TaskOut
 from fact.core.logging import get_logger
+from fact.core.tasks import is_internal
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
-from fact.core.types import Complexity, Priority, TaskType
-from fastapi import APIRouter, BackgroundTasks, Request
+from fact.core.types import EPIC_TYPE, Complexity, Priority, TaskType
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, status
 from pydantic import BaseModel
 
 log = get_logger(__name__)
 
 router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
-EPIC_LABEL = "type:epic"
+EPIC_LABEL = f"type:{EPIC_TYPE}"
 
 
 class TaskLabelsIn(BaseModel):
@@ -89,3 +95,16 @@ async def set_task_labels(  # noqa: PLR0913 - a route's path, body and dependenc
         await audit.record(session, request, "task.labels", view.task.key, detail={"add": add, "remove": remove})
         await session.commit()
     return TaskOut.of(await _view(request, session, project, view.task.key))
+
+
+@router.post("/projects/{project}/tasks/{key:path}/planned", dependencies=[project("write", by_task())])
+async def mark_planned(project: str, key: str, request: Request, session: Session) -> TaskOut:
+    """Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task."""
+    _check_key(key)
+    if not is_internal(key):
+        detail = f"{key} is an issue: Mark planned turns a scheduled task off, and an issue is planned in its tracker"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
+    row = await switch_schedule(session, project, key, on=False)
+    await audit.record(session, request, "task.planned", row.key)
+    await session.commit()
+    return TaskOut.of(await _view(request, session, project, row.key))

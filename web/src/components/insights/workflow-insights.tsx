@@ -3,7 +3,9 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import type { Schemas } from "@/api/client";
 import { DayCharts } from "@/components/insights/day-charts";
 import { HeadlineNumbers } from "@/components/insights/headline";
+import { RunCostChart } from "@/components/insights/run-cost-chart";
 import { RunTimeChart } from "@/components/insights/run-time-chart";
+import { WithSidebar } from "@/components/page";
 import { StagePanel } from "@/components/insights/stage-panel";
 import { StagesTable, type StageContext } from "@/components/insights/stages";
 import { TokensSection } from "@/components/insights/tokens";
@@ -12,6 +14,7 @@ import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
 import { StepLayout, type PanelType } from "@/components/run/step-layout";
 import { Heading } from "@/components/ui/heading";
+import type { DrillScope } from "@/lib/drill";
 import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 
@@ -20,8 +23,8 @@ type Stage = Schemas["ManifestStage"];
 type StageInsight = Schemas["StageInsight"];
 
 // A workflow's dashboard (docs/spec/11-ui-and-notifications.md, Workflow dashboard), top to bottom: the version bar,
-// the headline numbers, how long a run takes, PRs merged and runs per day, the stage graph linked to its table, the
-// versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
+// the headline numbers, how long a run takes, what a run costs, PRs merged and runs per day, the stage graph linked to
+// its table, the versions, then the tokens. Picking a stage (its node or its row) opens its panel in the split view; a second click,
 // its close button or Escape closes it. Picking a version (the bar, a chart's version line, a Versions row) filters the
 // numbers, the graph, the table and the panel to it, while the charts keep the whole window with its days highlighted.
 
@@ -76,6 +79,14 @@ function useShownStage(stages: readonly StageInsight[], picked: string | null) {
   return stages.find((stage) => stage.stage_id === (picked ?? last));
 }
 
+/** Why a stage's change has nothing to compare against: no run in the previous window or version, or no version before. */
+function missingChange(version: number | undefined, range: Range, hasPrevious: boolean): string {
+  if (version === undefined)
+    return `No run reached this stage in the previous ${RANGE_LABELS[range]}`;
+  if (version <= 1 || !hasPrevious) return `No version before v${String(version)}`;
+  return `No run of v${String(version - 1)} reached this stage`;
+}
+
 export interface VersionPick {
   version: number | undefined;
   /** Picks a version or every version; `scroll` brings the page back to its top (a pick further down the page). */
@@ -87,18 +98,31 @@ export function WorkflowInsightsView({
   now,
   range,
   header,
+  ranges,
+  sidebar,
   pick,
 }: {
   insights: WorkflowInsights;
   now: Date;
   range: Range;
-  /** The page's title and toolbar, above the version bar. */
+  /** The page's title, above the version bar. */
   header: ReactNode;
+  /** The range switch, at the right of the version bar. */
+  ranges: ReactNode;
+  /** The tab's left sidebar (`SideNav`), beside the dashboard. */
+  sidebar?: ReactNode;
   pick: VersionPick;
 }) {
   const table = useRef<HTMLElement>(null);
   const link = useStageLink(table);
   const { version } = pick;
+  // where its counts link: the project's runs of this workflow and version over the window
+  const scope: DrillScope = {
+    project: insights.project,
+    workflow: insights.workflow_type,
+    version,
+    range,
+  };
   const picked = insights.versions.find((candidate) => candidate.number === version);
   const highlight = picked ? (day: string) => versionCovers(picked, day) : undefined;
   const lines = versionLines(insights.versions, insights.time_days);
@@ -113,6 +137,7 @@ export function WorkflowInsightsView({
     version === undefined ? insights.stages.filter((stage) => !inManifest.has(stage.stage_id)) : [];
   const context: StageContext = {
     runs: insights.headline.runs,
+    missing: missingChange(version, range, Boolean(insights.headline.previous)),
     newIn: (stage) =>
       version === undefined ? newIn(stage, insights.versions, insights.from) : null,
   };
@@ -133,24 +158,39 @@ export function WorkflowInsightsView({
       panelType={STAGE_PANEL}
       open={open}
       main={
-        <>
+        <WithSidebar sidebar={sidebar}>
           {header}
           <VersionBar
+            ranges={ranges}
             versions={insights.versions}
             picked={version}
             onPick={(number) => {
               pick.onVersion(number, false);
             }}
           />
-          <HeadlineNumbers headline={insights.headline} against={against} />
+          <HeadlineNumbers headline={insights.headline} against={against} scope={scope} />
           <RunTimeChart
             days={insights.time_days}
             versions={lines}
             picked={version}
             highlight={highlight}
             onPickVersion={fromLine}
+            scope={scope}
           />
-          <DayCharts days={insights.days} merged={insights.merged_days} highlight={highlight} />
+          <RunCostChart
+            days={insights.time_days}
+            versions={lines}
+            picked={version}
+            highlight={highlight}
+            onPickVersion={fromLine}
+            scope={scope}
+          />
+          <DayCharts
+            days={insights.days}
+            merged={insights.merged_days}
+            highlight={highlight}
+            scope={scope}
+          />
           <RunGraph manifest={manifest} now={now} annotations={annotations} link={link} />
           <section ref={table} aria-labelledby="workflow-stages" className="flex flex-col gap-2">
             <Heading id="workflow-stages" level="section">
@@ -178,17 +218,20 @@ export function WorkflowInsightsView({
             <VersionsTable versions={insights.versions} picked={version} onPick={fromLine} />
           </section>
           <TokensSection insights={insights} />
-        </>
+        </WithSidebar>
       }
       panel={
         shown && (
           <StagePanel
             stage={shown}
+            stages={insights.stages}
             versions={versionLines(insights.versions, shown.days)}
             picked={version}
             highlight={highlight}
             onPickVersion={fromLine}
             onClose={link.close}
+            scope={scope}
+            now={now}
           />
         )
       }

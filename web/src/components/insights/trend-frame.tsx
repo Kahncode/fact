@@ -1,5 +1,7 @@
 import { useState, type ReactNode, type RefObject } from "react";
 
+import { ClickHint, MarkLink, type TrendDrill } from "@/components/insights/chart-links";
+import { Figures, Legend, type Figure, type LegendEntry } from "@/components/insights/trend-legend";
 import { Heading } from "@/components/ui/heading";
 import { ChartTooltip, type ChartTooltipRow } from "@/components/ui/tooltip";
 import { WIDTH, dayLabel } from "@/lib/day-chart";
@@ -11,18 +13,9 @@ import { cn } from "@/lib/utils";
 // headline figures, a legend, then the plot, drawn at its measured width (never stretched), with a column per UTC day
 // that highlights under the pointer and a tooltip beside it, on the side with more room.
 
-export interface Figure {
-  label: string;
-  value: string;
-  note?: string;
-}
+export type { Figure, LegendEntry } from "@/components/insights/trend-legend";
 
-export interface LegendEntry {
-  label: string;
-  mark: "bar" | "area" | "line" | "ring";
-  color: string; // a `bg-*` class for bar and area, `border-*` for line and ring
-}
-
+export type { TrendDrill } from "@/components/insights/chart-links";
 /** A day's tooltip: its series rows (swatch, name, mono value), and a line under them. */
 export interface TipContent {
   rows: readonly ChartTooltipRow[];
@@ -44,7 +37,7 @@ interface TrendChartProps<T extends { day: string }> {
   legend: readonly LegendEntry[];
   height: number; // the plot's, date labels included
   gutters: { left: number; right: number };
-  plot: (props: PlotProps<T>) => ReactNode;
+  renderPlot: (props: PlotProps<T>) => ReactNode;
   /** Drawn over the plot, outside its image, for marks of its own to click (a version line). */
   overlay?: (props: PlotProps<T>) => ReactNode;
   tooltip: (day: T) => TipContent;
@@ -52,46 +45,8 @@ interface TrendChartProps<T extends { day: string }> {
   controls?: ReactNode;
   /** The heading's level: 2 on a page, 3 in a panel. */
   level?: 2 | 3;
-}
-
-function Figures({ title, figures }: { title: string; figures: readonly Figure[] }) {
-  return (
-    <dl aria-label={`${title} figures`} className="flex flex-wrap gap-x-6 gap-y-2">
-      {figures.map((figure) => (
-        <div key={figure.label} className="flex flex-col">
-          <dd className="font-mono text-lg font-bold tabular-nums">
-            {figure.value}
-            {figure.note && (
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                {figure.note}
-              </span>
-            )}
-          </dd>
-          <dt className="order-last text-xs text-muted-foreground">{figure.label}</dt>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-const MARKS: Record<LegendEntry["mark"], string> = {
-  bar: "size-2.5 rounded-xs",
-  area: "size-2.5 rounded-xs opacity-40",
-  line: "h-0 w-3.5 border-t-2",
-  ring: "size-2.5 rounded-xs border-2",
-};
-
-function Legend({ title, entries }: { title: string; entries: readonly LegendEntry[] }) {
-  return (
-    <ul aria-label={`${title} legend`} className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      {entries.map((entry) => (
-        <li key={entry.label} className="flex items-center gap-1.5">
-          <span aria-hidden="true" className={cn(MARKS[entry.mark], entry.color)} />
-          {entry.label}
-        </li>
-      ))}
-    </ul>
-  );
+  /** Each day's column and the legend entries marked `drill` link to their runs; none: no links. */
+  drill?: TrendDrill | undefined;
 }
 
 /** Horizontal gridlines at `ticks`, each labeled in the left gutter; the baseline solid, the others dotted. */
@@ -193,6 +148,33 @@ function HitColumns({
   ));
 }
 
+/** A link over each day's column, the plot's height, to that day's runs. */
+function DayLinks({
+  days,
+  at,
+  height,
+  drill,
+  onHover,
+}: {
+  days: readonly { day: string }[];
+  at: Columns;
+  height: number;
+  drill: TrendDrill;
+  onHover: (index: number) => void;
+}) {
+  return days.map((entry, index) => (
+    <MarkLink
+      key={entry.day}
+      drill={drill.to(entry.day)}
+      label={`${dayLabel(entry.day)}, ${drill.hint}`}
+      style={{ left: at.x(index), width: at.slot, top: 0, height }}
+      onPoint={() => {
+        onHover(index);
+      }}
+    />
+  ));
+}
+
 /** Beside the hovered day's column, on the side with more room, so it never covers what it describes. */
 function Tooltip({
   at,
@@ -200,19 +182,26 @@ function Tooltip({
   count,
   title,
   content,
+  hint,
 }: {
   at: Columns;
   index: number;
   count: number;
   title: string;
   content: TipContent;
+  hint: string | undefined;
 }) {
   const right = index < count / 2;
   return (
     <ChartTooltip
       title={title}
       rows={content.rows}
-      footer={content.footer}
+      footer={
+        <>
+          {content.footer}
+          {hint && <ClickHint>Click: {hint}</ClickHint>}
+        </>
+      }
       style={right ? { left: at.x(index + 1) + 6 } : { right: at.width - at.x(index) + 6 }}
       className="top-0"
     />
@@ -226,16 +215,19 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
   const at = columns(measured || WIDTH, days.length, props.gutters);
   const day = hovered === null ? undefined : days[hovered];
   return (
-    <div ref={ref as RefObject<HTMLDivElement>} className="relative min-w-0">
+    <div
+      ref={ref as RefObject<HTMLDivElement>}
+      className="relative min-w-0"
+      onMouseLeave={() => {
+        setHovered(null);
+      }}
+    >
       <svg
         role="img"
         aria-label={props.summary}
         viewBox={`0 0 ${String(at.width)} ${String(height)}`}
         height={height}
         className="block w-full overflow-visible"
-        onMouseLeave={() => {
-          setHovered(null);
-        }}
       >
         {hovered !== null && (
           <rect
@@ -246,10 +238,19 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
             className="fill-foreground/5"
           />
         )}
-        {props.plot({ days, hovered, at })}
+        {props.renderPlot({ days, hovered, at })}
         <DateTicks days={days} at={at} y={height - 2} />
         <HitColumns days={days} at={at} height={height} onHover={setHovered} />
       </svg>
+      {props.drill && (
+        <DayLinks
+          days={days}
+          at={at}
+          height={height - 16}
+          drill={props.drill}
+          onHover={setHovered}
+        />
+      )}
       {props.overlay && (
         // over the plot but outside its image, so its controls are in the accessibility tree; it lets the pointer
         // through to the days' columns except on its own marks
@@ -268,6 +269,7 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
           count={days.length}
           title={dayLabel(day.day)}
           content={props.tooltip(day)}
+          hint={props.drill?.hint}
         />
       )}
     </div>
@@ -284,7 +286,7 @@ export function TrendChart<T extends { day: string }>(props: TrendChartProps<T>)
         {props.controls}
       </div>
       {props.figures.length > 0 && <Figures title={props.title} figures={props.figures} />}
-      <Legend title={props.title} entries={props.legend} />
+      <Legend title={props.title} entries={props.legend} drill={props.drill?.to()} />
       <Plot {...props} />
     </section>
   );

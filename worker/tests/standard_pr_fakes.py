@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 
 from fact.core.activity_contract import (
+    BRANCH_HEADS,
     CHECKPOINT,
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
@@ -15,10 +16,13 @@ from fact.core.activity_contract import (
     POST_COST_COMMENT,
     POST_REPLIES,
     PUSH_BRANCH,
+    PUSH_SECRET_REFUSED,
     REQUEST_REVIEW,
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
+    WORKTREE_STATES,
+    BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     CIPoll,
@@ -42,9 +46,10 @@ from fact.core.activity_contract import (
     WaitForCIInput,
     WaitForReviewInput,
 )
-from fact.core.classification import ClassifySignal
+from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
+from fact.worker.activities.classify import PATH_SIGNALS, matches
 from standard_inputs import PR, REPO
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
@@ -73,8 +78,14 @@ class FakePRSteps:
     merges: bool = True  # whether `merge_change_set` merges; False: GitHub refuses, so the run waits for a person
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
+    merge_changes_setup: bool = False  # whether a merge `sync_base` made or verified changed what setup reads
     signals: list[ClassifySignal] = field(default_factory=list)  # what `classify_signals` raises
+    # the PR's files on GitHub: `classify_signals` also raises the path signals the input's globs match
+    changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
+    push_refused: str | None = None  # `push_branch` refuses its commits for a secret the runner holds, saying this
+    # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
+    changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
     calls: list[tuple[str, object]] = field(default_factory=list)
     merge_results: list[tuple[str, MergeResult]] = field(default_factory=list)
     queues: list[tuple[str, str]] = field(default_factory=list)  # (activity, the task queue it ran on)
@@ -92,6 +103,8 @@ class FakePRSteps:
     @activity.defn(name=PUSH_BRANCH)
     async def push_branch(self, spec: PushBranchInput) -> str:
         self._call(PUSH_BRANCH, spec)
+        if self.push_refused is not None:
+            raise ApplicationError(self.push_refused, type=PUSH_SECRET_REFUSED, non_retryable=True)
         fixed = len(self.of(PUSH_BRANCH)) - 1 if self.fix_ci_commits else 0
         return PR.head_sha if fixed == 0 else f"fix{fixed}"  # the head `open_change_set` then reads
 
@@ -148,7 +161,9 @@ class FakePRSteps:
             "merged" if merged else self.review_script.pop(0) if self.review_script else self.pr_state
         )
         review_id = (
-            100 + len(self.of(WAIT_FOR_REVIEW)) if review_event_type in {"approved", "changes_requested"} else None
+            100 + len(self.of(WAIT_FOR_REVIEW))
+            if review_event_type in {"approved", "changes_requested", "commented"}
+            else None
         )
         if review_event_type == "approved":
             self.ci_failures += self.ci_failures_after_approval
@@ -187,9 +202,22 @@ class FakePRSteps:
         self.merge_results.append((MERGE_CHANGE_SET, result))
         return result
 
+    @activity.defn(name=BRANCH_HEADS)
+    async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
+        self._call(BRANCH_HEADS, spec)
+        return dict.fromkeys(spec.handle.repos, "start")
+
+    @activity.defn(name=WORKTREE_STATES)
+    async def worktree_states(self, spec: BranchHeadsInput) -> dict[str, str]:
+        self._call(WORKTREE_STATES, spec)
+        return dict.fromkeys(spec.handle.repos, "tree")
+
     @activity.defn(name=CHECKPOINT)
     async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:
         self._call(CHECKPOINT, spec)
+        if spec.read_only and self.changed_read_only:
+            outside = self.changed_read_only.pop(0)
+            return CheckpointResult(recorded=True, refused="nothing was pushed", outside=outside)
         return self.checkpoints.pop(0) if self.checkpoints else CheckpointResult()
 
     @activity.defn(name=SYNC_BASE)
@@ -199,13 +227,19 @@ class FakePRSteps:
         if state == "conflicted":
             outputs = {"merged": [], "conflicts": {REPO: ["docs/ARCHITECTURE.md"]}}
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 files conflict", outputs=outputs)
-        outputs = {"merged": [REPO] if state == "merged" else [], "conflicts": {}}
+        merged = state == "merged" or spec.verify_only  # a verified merge: one a resolve session concluded
+        inputs = {REPO: ["uv.lock"]} if merged and self.merge_changes_setup else {}
+        outputs = {"merged": [REPO] if state == "merged" else [], "conflicts": {}, "setup_inputs": inputs}
         return StepResult(outcome=StepOutcome.PASSED, summary=state, outputs=outputs)
 
     @activity.defn(name=CLASSIFY_SIGNALS)
     async def classify_signals(self, spec: ClassifySignalsInput) -> list[ClassifySignal]:
         self._call(CLASSIFY_SIGNALS, spec)
-        return self.signals
+        found = []
+        for name, globs in PATH_SIGNALS:
+            flagged = [ChangedPath(repo=REPO, path=p) for p in self.changed_paths if matches(p, getattr(spec, globs))]
+            found += [ClassifySignal(name=name, paths=flagged)] if flagged else []
+        return [*self.signals, *found]
 
     @activity.defn(name=LABEL_CHANGE_SET)
     async def label_change_set(self, spec: LabelChangeSetInput) -> None:

@@ -1,6 +1,6 @@
 # Settings of the `report` workflow (report.py), described in README.md here. It serves no task by type or complexity,
-# so routing never picks it: a scheduled task names it (`workflow: report` in .fact/schedules/<name>.yaml).
+# so selection never picks it: a scheduled task names it (`workflow: report` in .fact/schedules/<name>.yaml). Its
+# harness and model are in its code (report.py).
 stages:
   report:
     prompt: report
-    model: opus # a report is only as good as its search: a weak model misses what is there

@@ -10,7 +10,6 @@ from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import DEFAULT_POOL, POOL_NAME, RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.step_defaults import StepDefaultsConfig
-from fact.core.types import DEFAULT_ROUTE, Route
 from fact.core.version import VERSION, in_range, parse_range, range_above
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
@@ -78,9 +77,14 @@ class PlanningConfig(_Model):
     direct_paths: list[str] = []
 
 
+def path_allowed(path: str, globs: list[str]) -> bool:
+    """Whether `path` (repository-relative, `/`-separated) matches one of `globs` whole (`PurePosixPath.full_match`)."""
+    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+
+
 def planning_path_allowed(path: str, globs: list[str]) -> bool:
     """Whether a planning run may push a commit touching `path` (repository-relative, `/`-separated)."""
-    return any(PurePosixPath(path).full_match(glob) for glob in globs)
+    return path_allowed(path, globs)
 
 
 class ProjectConfig(_Model):
@@ -94,8 +98,6 @@ class ProjectConfig(_Model):
     budget_usd_per_day: float | None = Field(default=None, ge=0)
     merge_policy: Literal["human"] = "human"
     workflows: WorkflowsConfig
-    # harness and model of every agent step no workflow file stage sets (`fact.worker.routing`)
-    defaults: Route = DEFAULT_ROUTE
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
     planning: PlanningConfig = PlanningConfig()  # the paths a planning run pushes to the default branch
@@ -112,12 +114,6 @@ class ProjectConfig(_Model):
     def default_workflow(self) -> str | None:
         """The workflow of a task no workflow file serves; None for a factory project declaring none."""
         return self.workflows.default if self.workflows is not None else None
-
-    @field_validator("defaults", mode="before")
-    @classmethod
-    def _defaults_fill_in(cls, value: object) -> object:
-        """Either field may be left out: it keeps the built-in default."""
-        return {**DEFAULT_ROUTE.model_dump(), **value} if isinstance(value, dict) else value
 
     @field_validator("fact")
     @classmethod

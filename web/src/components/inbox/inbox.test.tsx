@@ -1,10 +1,12 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { useState } from "react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
 import { notification, runDetail, step, task } from "@/test/fixtures";
+import { asReader, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -19,13 +21,17 @@ const TASK = task({
   effective_priority: "high",
 });
 
-function OpenInbox({ item }: { item?: number }) {
+function OpenInbox({ item, controls }: { item?: number; controls?: "sidebar" }) {
   const [selected, setSelected] = useState<number | undefined>(item);
-  return <Inbox project="demo" selected={selected} onSelect={setSelected} />;
+  return <Inbox project="demo" selected={selected} onSelect={setSelected} controls={controls} />;
 }
+
+// The items marked read, in order (`serve` empties it).
+const reads: number[] = [];
 
 // An API holding `items`: lists and counts them by the filters the inbox sends, and records what is posted.
 function serve(items: Item[]) {
+  reads.length = 0;
   const posted: { path: string; body?: unknown }[] = [];
   const shown = (query: URLSearchParams) =>
     items.filter(
@@ -41,19 +47,24 @@ function serve(items: Item[]) {
     items[at] = changed;
     return changed;
   };
+  const page = (request: Request) => {
+    const query = new URL(request.url).searchParams;
+    const found = shown(query);
+    return { items: query.get("limit") === "0" ? [] : found, count: found.length };
+  };
+  const one = (id: number) => items.find((item) => item.id === id) ?? notification({ id });
   server.use(
-    http.get("/api/v1/notifications", ({ request, response }) => {
-      const query = new URL(request.url).searchParams;
-      const found = shown(query);
-      return response(200).json({
-        items: query.get("limit") === "0" ? [] : found,
-        count: found.length,
-      });
-    }),
-    http.get("/api/v1/notifications/{notification_id}", ({ params, response }) => {
-      const id = Number(params.notification_id);
-      return response(200).json(items.find((item) => item.id === id) ?? notification({ id }));
-    }),
+    // every project's (Home), and one project's under it (a project's tab)
+    http.get("/api/v1/notifications", ({ request, response }) => response(200).json(page(request))),
+    http.get("/api/v1/projects/{project}/notifications", ({ request, response }) =>
+      response(200).json(page(request)),
+    ),
+    http.get("/api/v1/notifications/{notification_id}", ({ params, response }) =>
+      response(200).json(one(Number(params.notification_id))),
+    ),
+    http.get("/api/v1/projects/{project}/notifications/{notification_id}", ({ params, response }) =>
+      response(200).json(one(Number(params.notification_id))),
+    ),
     http.get("/api/v1/projects", ({ response }) =>
       response(200).json([
         {
@@ -84,9 +95,12 @@ function serve(items: Item[]) {
         needs: null,
       }),
     ),
-    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) =>
-      response(200).json(set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" })),
-    ),
+    http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
+      reads.push(Number(params.notification_id));
+      return response(200).json(
+        set(Number(params.notification_id), { read_at: "2026-11-29T10:00:00Z" }),
+      );
+    }),
     http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
       posted.push({ path: `gate ${params.run_id} ${params.gate_id}`, body: await request.json() });
       set(1, { resolved_at: "2026-11-29T10:00:00Z" }); // the run recorded the answer
@@ -171,6 +185,28 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   await expect.poll(() => read).toContain(2); // opened is read, and the API resolves it
 });
 
+test("a scrubbed secret only informs: its type and where, no answer, and read it leaves", async () => {
+  const scrubbed = notification({
+    id: 3,
+    notification_type: "secret_scrubbed",
+    severity: "error",
+    title: "A secret was scrubbed from the PR body on Kahncode/fact#7",
+    body: "fact posted the PR body on Kahncode/fact#7 with `[scrubbed]` where a secret was.",
+    dedupe_key: "r1:secret_scrubbed:s1",
+    created_at: new Date().toISOString(),
+  });
+  serve([scrubbed]);
+  renderWithRouter(<OpenInbox />);
+
+  const row = await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ });
+  expect(within(row).getByText(/Secret scrubbed/)).toBeInTheDocument();
+  fireEvent.click(row);
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  expect(await within(pane).findByText(/where a secret was/)).toBeInTheDocument();
+  expect(within(pane).queryByRole("region", { name: "Needs you" })).toBeNull(); // it asks nothing
+  await expect.poll(() => reads).toContain(3); // opened is read, and the API resolves it
+});
+
 test("one row per task: its title, what its newest item needs, its priority; the pane shows the task", async () => {
   serve([
     notification({
@@ -205,7 +241,7 @@ test("one row per task: its title, what its newest item needs, its priority; the
   expect(await within(about).findByText("The plan.")).toBeInTheDocument();
 });
 
-test("one list holds every item, the notification type chips narrow it, and Resolved adds the resolved items below", async () => {
+test("on Home one list holds every item, the notification type chips above it narrow it, and Resolved adds the resolved items below", async () => {
   serve([
     notification({
       id: 5,
@@ -251,6 +287,68 @@ test("one list holds every item, the notification type chips narrow it, and Reso
     ]);
 });
 
+test("in a project's tab the filters, the sort and Resolved are in the sidebar, and each still changes the list", async () => {
+  serve([
+    notification({
+      id: 5,
+      notification_type: "task_held",
+      title: "gh:Kahncode/fact#30 is held: 3 failed runs in a row",
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }),
+    notification({
+      id: 6,
+      notification_type: "run_failed",
+      task_key: "gh:Kahncode/fact#31",
+      title: "gh:Kahncode/fact#31 failed",
+      created_at: new Date().toISOString(),
+    }),
+    notification({
+      id: 7,
+      notification_type: "prs_ready",
+      task_key: "gh:Kahncode/fact#32",
+      title: "gh:Kahncode/fact#32: PR ready",
+      resolved_at: "2026-11-29T09:00:00Z",
+      created_at: new Date(Date.now() - 240_000).toISOString(),
+    }),
+  ]);
+  renderWithRouter(<OpenInbox controls="sidebar" />);
+  const rows = async () =>
+    (await within(await unresolvedList()).findAllByRole("button")).map((row) => row.textContent);
+  const sidebar = await screen.findByRole("navigation", { name: "Inbox" });
+  const show = within(sidebar).getByRole("group", { name: "Show" });
+
+  // nothing above the list: it holds only the list
+  const items = screen.getByRole("region", { name: "Inbox items" });
+  expect(within(items).queryByRole("switch")).not.toBeInTheDocument();
+  expect(screen.queryByRole("group", { name: "Notification type" })).not.toBeInTheDocument();
+
+  expect(await within(show).findByRole("button", { name: "All 2" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  // the task with a priority (high) leads, then the newest
+  expect(await rows()).toEqual([
+    expect.stringContaining("Held · "),
+    expect.stringContaining("Run failed · "),
+  ]);
+  fireEvent.click(within(sidebar).getByRole("button", { name: "Newest" }));
+  expect(await rows()).toEqual([
+    expect.stringContaining("Run failed · "),
+    expect.stringContaining("Held · "),
+  ]);
+  fireEvent.click(within(show).getByRole("button", { name: "Held 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Held · ")]);
+  fireEvent.click(within(show).getByRole("button", { name: "All 2" }));
+  fireEvent.click(within(sidebar).getByRole("switch", { name: "Resolved" }));
+  await expect
+    .poll(rows)
+    .toEqual([
+      expect.stringContaining("Run failed · "),
+      expect.stringContaining("Held · "),
+      expect.stringContaining("Review · "),
+    ]);
+});
+
 test("Enter on a focused button is the button's, not the inbox's", async () => {
   serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
@@ -292,7 +390,7 @@ test("a list cut at one page says how many it leaves out", async () => {
   const first = notification({ id: 1, created_at: new Date().toISOString() });
   serve([first]);
   server.use(
-    http.get("/api/v1/notifications", ({ response }) =>
+    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
       response(200).json({ items: [first], count: 120 }),
     ),
   );
@@ -313,10 +411,36 @@ test("an empty inbox shows only its sketch: no filters, no list, no pane", async
 test("a project running nothing is a row that opens its queue, and goes once a run is going", async () => {
   serve([]);
   server.use(http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])));
-  server.use(http.get("/api/v1/runs", ({ response }) => response(200).json([])));
   renderWithRouter(<OpenInbox />);
 
   const link = await screen.findByRole("link", { name: /Nothing is running/ });
   expect(link).toHaveAttribute("href", "/projects/demo/tasks");
   expect(screen.queryByText("Nothing in your inbox")).not.toBeInTheDocument();
+});
+
+test("a public view's visitor reads a project's Inbox: every answer off, nothing marked read, no list of every project", async () => {
+  const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  const across: string[] = [];
+  server.use(
+    http.untyped.get("/api/v1/projects", () => {
+      across.push("projects");
+      return new HttpResponse(null, { status: 401 });
+    }),
+    http.untyped.get("/api/v1/notifications", () => {
+      across.push("notifications");
+      return new HttpResponse(null, { status: 401 });
+    }),
+    http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asReader(<OpenInbox />));
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  await expectReadOnly(within(pane).getByRole("button", { name: /Approve/ }));
+  await expectReadOnly(within(pane).getByRole("button", { name: /Reject/ }));
+  await expectReadOnly(within(pane).getByLabelText("Your answer"));
+  fireEvent.keyDown(document, { key: "a" });
+  expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();
+  expect(posted).toEqual([]);
+  expect(reads).toEqual([]);
+  expect(across).toEqual([]);
 });

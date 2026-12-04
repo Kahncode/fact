@@ -11,7 +11,7 @@ import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/lib/table";
-import { hasFilters, IDEA_LABEL, type TasksSearch } from "@/lib/tasks-search";
+import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
 import { useSettled } from "@/lib/use-settled";
 
 // Finished (docs/spec/11-ui-and-notifications.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
@@ -89,17 +89,8 @@ export function FinishedTable({ rows, across }: { rows: readonly Finished[]; acr
 }
 
 function filtersOf(search: TasksSearch): FinishedFilters {
-  const { text, type, complexity, priority, planning_phase: phase } = search;
-  // Ideas are a label to the API; a label picked as well wins
-  const label = search.label ?? (phase === "idea" ? IDEA_LABEL : undefined);
-  const filters = {
-    text,
-    label,
-    type,
-    complexity,
-    priority,
-    draft: phase === "draft" || undefined,
-  };
+  const { text, label, type, complexity, priority } = search;
+  const filters = { text, label, type, complexity, priority };
   return Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
 }
 

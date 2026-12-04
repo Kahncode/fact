@@ -22,8 +22,8 @@
   --pr-open: oklch(0.52 0.12 150);
   --pr-merged: oklch(0.5 0.15 300);
   --pr-closed: oklch(0.5 0.16 28);
-  --chart-merged-by-fact: oklch(0.56 0.12 150);
-  --chart-merged-after-review: oklch(0.74 0.13 120);
+  --chart-auto-merged: oklch(0.56 0.12 150);
+  --chart-human-review: oklch(0.74 0.13 120);
   --chart-other: oklch(0.65 0.11 240);
   --chart-failed: oklch(0.46 0.16 28);
   --chart-opened: oklch(0.647 0.119 57);
@@ -95,8 +95,8 @@
   --color-pr-open: var(--pr-open);
   --color-pr-merged: var(--pr-merged);
   --color-pr-closed: var(--pr-closed);
-  --color-chart-merged-by-fact: var(--chart-merged-by-fact);
-  --color-chart-merged-after-review: var(--chart-merged-after-review);
+  --color-chart-auto-merged: var(--chart-auto-merged);
+  --color-chart-human-review: var(--chart-human-review);
   --color-chart-other: var(--chart-other);
   --color-chart-failed: var(--chart-failed);
   --color-chart-opened: var(--chart-opened);

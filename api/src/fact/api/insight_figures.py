@@ -2,12 +2,14 @@
 A workflow's headline numbers and its time day by day (`docs/spec/11-ui-and-notifications.md`, Workflow dashboard).
 
 Total time is a run's `ended_at - started_at`, machine time its `machine_seconds`, waiting time its
-`human_wait_seconds`. A stage's time in a run is the machine time of its finished steps, every attempt added
+`human_wait_seconds`, cost its `cost_usd` when every agent step reported one (an unknown cost is never 0, only
+counted). A stage's time and cost in a run are those of its finished steps, every attempt added
 (`fact.api.run_totals.step_machine_seconds`). Percentiles interpolate linearly between the two nearest values.
 """
 
 from collections import defaultdict
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
@@ -84,6 +86,12 @@ def _by_end_day(runs: Sequence[Run]) -> dict[date, list[Run]]:
     return days
 
 
+def _known_cost(run: Run) -> float | None:
+    """Return a finished run's cost when every agent step reported one, else None (an unknown cost is never 0)."""
+    known = run.status == RunStatus.FINISHED and run.cost_unknown_steps == 0
+    return float(run.cost_usd) if known else None
+
+
 def time_days(days: Sequence[date], ended: Sequence[Run]) -> list[TimeDay]:
     """One entry per day, over the runs that ended on it."""
     by_day = _by_end_day(ended)
@@ -98,28 +106,50 @@ def time_days(days: Sequence[date], ended: Sequence[Run]) -> list[TimeDay]:
             total_seconds=of(runs, total_seconds),
             machine_seconds=of(runs, lambda r: r.machine_seconds),
             waiting_seconds=of(runs, lambda r: r.human_wait_seconds),
+            cost_usd=of(runs, _known_cost),
+            cost_unknown_runs=sum(1 for r in runs if r.status == RunStatus.FINISHED and r.cost_unknown_steps),
         )
         for day in days
     ]
 
 
-def stage_seconds(steps: Sequence[Step]) -> dict[tuple[str, str], float]:
-    """Each (run, stage) pair's time: the machine time of its finished steps, every attempt added."""
-    seconds: dict[tuple[str, str], float] = defaultdict(float)
+@dataclass
+class _InRun:
+    """A stage in one run: the machine time and the cost of its finished steps, every attempt added."""
+
+    seconds: float = 0.0
+    cost: Decimal | None = Decimal(0)  # None once one of its agent steps reported no cost
+
+
+def _stage_runs(steps: Sequence[Step]) -> dict[tuple[str, str], _InRun]:
+    found: dict[tuple[str, str], _InRun] = defaultdict(_InRun)
     for step in steps:
-        finished = step.status == StepStatus.FINISHED
-        seconds[step.run_id, step.stage_id] += step_machine_seconds(step) if finished else 0.0
-    return seconds
+        pair = found[step.run_id, step.stage_id]
+        if step.status != StepStatus.FINISHED:
+            continue
+        pair.seconds += step_machine_seconds(step)
+        if step.cost_usd is not None and pair.cost is not None:
+            pair.cost += Decimal(step.cost_usd)
+        elif step.cost_usd is None and step.harness is not None:
+            pair.cost = None
+    return found
+
+
+def _stage_day(day: date, pairs: Sequence[_InRun]) -> StageDay:
+    return StageDay(
+        day=day,
+        runs=len(pairs),
+        seconds=spread([p.seconds for p in pairs]),
+        cost_usd=spread([float(p.cost) for p in pairs if p.cost is not None]),
+        cost_unknown_runs=sum(1 for p in pairs if p.cost is None),
+    )
 
 
 def stage_days(days: Sequence[date], ended: Sequence[Run], steps: Sequence[Step]) -> dict[str, list[StageDay]]:
-    """For each stage, one entry per day: its time per run over the runs that ended that day and reached it."""
+    """For each stage, one entry per day: its time and cost per run over the runs that ended that day and reached it."""
     end_day = {r.id: utc(r.ended_at).date() for r in ended if r.ended_at is not None}
-    values: dict[str, dict[date, list[float]]] = defaultdict(lambda: defaultdict(list))
-    for (run_id, stage_id), seconds in stage_seconds(steps).items():
+    values: dict[str, dict[date, list[_InRun]]] = defaultdict(lambda: defaultdict(list))
+    for (run_id, stage_id), pair in _stage_runs(steps).items():
         if run_id in end_day:
-            values[stage_id][end_day[run_id]].append(seconds)
-    return {
-        stage_id: [StageDay(day=day, seconds=spread(by_day.get(day, []))) for day in days]
-        for stage_id, by_day in values.items()
-    }
+            values[stage_id][end_day[run_id]].append(pair)
+    return {stage_id: [_stage_day(day, by_day.get(day, [])) for day in days] for stage_id, by_day in values.items()}

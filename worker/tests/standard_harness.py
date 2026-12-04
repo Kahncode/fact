@@ -23,6 +23,7 @@ from fact.core.activity_contract import (
     SAVE_SESSION,
     SHELL_STEP,
     TEARDOWN_WORKSPACE,
+    WORKSPACE_CHANGED,
     WRITE_HANDOFF,
     AgentStepInput,
     FactDirChangedInput,
@@ -38,6 +39,7 @@ from fact.core.activity_contract import (
     SessionFileInput,
     ShellStepInput,
     StepOutcomeInput,
+    WorkspaceChangedInput,
 )
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
@@ -56,6 +58,7 @@ from standard_results import agent_sessions, change_set_states, checks, finished
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import Client, WorkflowHandle, WorkflowHistory
+from temporalio.exceptions import ApplicationError
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 
@@ -73,6 +76,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, summary="looks good", outputs=CLEAN_REVIEW)
     )
     address_outcome: StepOutcome = StepOutcome.PASSED
+    address_outputs: dict[str, Any] = field(default_factory=lambda: {"summary": "addressed"})
     learn: StepResult | Exception = field(
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, outputs=LEARNED)
     )
@@ -90,6 +94,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     client: Client | None = None  # set by `started_standard`, to answer gates
     workspaces: str = "/ws"  # where `prepare_workspace` puts the run's folder: a real one for activities that use it
     fact_changed: bool = False  # whether the change touches `.fact/` (`fact_dir_changed`), adding the `fact_check`
+    changed: bool = True  # whether the run has a change (`workspace_changed`); False: a design run's empty diff
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
     sessions: dict[str, str] = field(default_factory=dict)  # the artifact store's saved sessions: key -> session id
 
@@ -167,7 +172,9 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RESTORE_SESSION)
     async def restore_session(self, spec: SessionFileInput) -> None:
         self._call(RESTORE_SESSION, spec)
-        assert self.sessions[spec.key] == spec.session_id
+        if self.sessions.get(spec.key) != spec.session_id:  # as the worker's: missing, a fallback's fails at once
+            msg = f"no session file {spec.key}"
+            raise ApplicationError(msg, non_retryable=True)
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -193,7 +200,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
             return StepResult(outcome=outcome, summary=summary)
         if spec.prompt_name == "address_review":
             self.test_failures += self.test_failures_after_address
-            return StepResult(outcome=self.address_outcome, summary="addressed", outputs={"summary": "addressed"})
+            return StepResult(outcome=self.address_outcome, summary="addressed", outputs=self.address_outputs)
         outputs = {"title": "feat(widget): add the widget"} if implementing else {}
         outcome = self.implement_outcome if implementing else StepOutcome.PASSED
         return StepResult(outcome=outcome, summary=f"{spec.prompt_name} done", outputs=outputs)
@@ -223,6 +230,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     async def fact_dir_changed(self, spec: FactDirChangedInput) -> bool:
         self._call(FACT_DIR_CHANGED, spec)
         return self.fact_changed
+
+    @activity.defn(name=WORKSPACE_CHANGED)
+    async def workspace_changed(self, spec: WorkspaceChangedInput) -> bool:
+        self._call(WORKSPACE_CHANGED, spec)
+        return self.changed
 
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
@@ -256,6 +268,8 @@ async def workers(
         fakes.restore_session,
         fakes.push_branch,
         fakes.checkpoint,
+        fakes.branch_heads,
+        fakes.worktree_states,
         fakes.describe_change_set,
         fakes.open_change_set,
         fakes.post_cost_comment,
@@ -279,6 +293,7 @@ async def workers(
         fakes.agent_step,
         fakes.shell_step,
         fakes.fact_dir_changed,
+        fakes.workspace_changed,
     ]
     replaced = {activity_name(fn) for fn in real}
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)

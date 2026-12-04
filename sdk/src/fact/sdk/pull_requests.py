@@ -4,7 +4,8 @@ The mechanics that act on the run's PRs: push and open them, comment the cost, w
 The `ChangeSet` step (`fact.sdk.change_set_step`) runs them through its slots. `PullRequestSteps` is a component of the
 run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome`, `activity`, `record`,
 `lifecycle.record_output`, `follow_up_steps.remember`, and the `pr_title`, `pr_summary`, `pr_fallback`, `assumptions`, `spec_ambiguous`, `prs`,
-`pushed_heads`, `pushed_at` and `change_set` it holds. Every push records the change set as the run's output (`record_output`),
+`pushed_heads`, `pushed_at` and `change_set` it holds. A push fact refused because its commits hold a secret the runner
+holds (`PUSH_SECRET_REFUSED`) ends the run `needs_human`. Every push records the change set as the run's output (`record_output`),
 `open`; a merge of all its PRs records it `merged`. Waiting for review is in `fact.sdk.review_wait`.
 """
 
@@ -13,6 +14,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 
 from temporalio import workflow
+from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
@@ -20,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
         OPEN_CHANGE_SET,
         POST_COST_COMMENT,
         PUSH_BRANCH,
+        PUSH_SECRET_REFUSED,
         WAIT_FOR_CI,
         CIPoll,
         MergeChangeSetInput,
@@ -41,6 +44,7 @@ with workflow.unsafe.imports_passed_through():
         text_output,
     )
     from fact.sdk.component import Component
+    from fact.sdk.outcomes import needs_human
 
 PUSH_STAGE = "push"
 OPEN_PR_STAGE = "open_pr"
@@ -67,16 +71,19 @@ class PullRequestSteps(Component):
         Keep what a passed session wrote for the PR description.
 
         Its `assumptions` (fix sessions may add some too), its `follow_ups` (`fact.sdk.follow_ups`) and its
-        `spec_ambiguous` verdict always; with `pr_text`, its `title` and `summary` replace the earlier ones, and the
-        first one's step summary is the fallback.
+        `spec_ambiguous` verdict always; with `pr_text`, a non-empty `title` replaces the earlier one, and with it its
+        non-empty `summary` (every session answers a summary, its step's: one that answers no title, as an `address`
+        that did not change what the PR does, keeps the earlier PR text), and the first one's step summary is the
+        fallback.
         """
         run = self.run
         run.follow_up_steps.remember(result)
         run.assumptions += [a for a in assumptions_output(result) if a not in run.assumptions]
         run.spec_ambiguous = run.spec_ambiguous or spec_ambiguous_output(result)
         if pr_text:
-            run.pr_title = text_output(result, "title") or run.pr_title
-            run.pr_summary = text_output(result, "summary") or run.pr_summary
+            if title := text_output(result, "title"):
+                run.pr_title = title
+                run.pr_summary = text_output(result, "summary") or run.pr_summary
             run.pr_fallback = run.pr_fallback or result.summary.strip() or None
 
     async def push(self, description: PRDescription) -> list[PRRef]:
@@ -97,7 +104,14 @@ class PullRequestSteps(Component):
             attempt=run.next_attempt(OPEN_PR_STAGE),
         )
         pushed = push_input(run.input, run.change_set, run.next_attempt(PUSH_STAGE))
-        head = await run.activity(PUSH_BRANCH, pushed, str)  # what fact pushed, not GitHub's read
+        try:
+            head = await run.activity(PUSH_BRANCH, pushed, str)  # what fact pushed, not GitHub's read
+        except ActivityError as exc:
+            if isinstance(exc.cause, ApplicationError) and exc.cause.type == PUSH_SECRET_REFUSED:
+                run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.NEEDS_HUMAN)
+                msg = f"the push was refused: {exc.cause.message}"
+                raise needs_human(msg) from exc
+            raise
         run.pushed_heads.add(head)
         run.pushed[pushed.repo] = head
         run.human.note_outcome(PUSH_STAGE, pushed.attempt, StepOutcome.PASSED)

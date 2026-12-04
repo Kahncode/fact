@@ -7,12 +7,14 @@ import {
   Coins,
   Copy,
   Check,
+  ChevronDown,
   ChevronRight,
   DiagramFlowHorizontal,
   ExternalLink,
   GitPullRequestArrow,
   House,
   Info,
+  Lightbulb,
   Keyboard,
   ListOrdered,
   LogOut,
@@ -37,6 +39,7 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  SendHorizontal,
   ThumbsDown,
   ThumbsUp,
   Trash,
@@ -47,6 +50,7 @@ import {
   Sun,
   Globe,
   Lock,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +63,7 @@ export const Icons = {
   inbox: MessageSquareDot,
   tasks: SquareCheck,
   planned: PencilSparkles, // a task planned, not yet marked ready
+  idea: Lightbulb, // an idea (`fact:idea`): a task that still needs a planning session
   runs: CirclePlay,
   insights: ChartNoAxesCombined,
   settings: Settings,
@@ -71,14 +76,16 @@ export const Icons = {
   agent: BotMessageSquare,
   script: Terminal,
   checks: ShieldCheck,
-  held: Pause,
+  held: Pause, // every pause: a held task, Pause on a planning session
   failed: CircleX,
   error: TriangleAlert, // something to fix in a project's setup (`error` notifications)
-  passed: CircleCheck,
+  secret: KeyRound, // a secret scrubbed from what fact posted to GitHub (`secret_scrubbed` notifications)
+  done: CircleCheck, // finishes something (Done on a held task, Commit plan), and a finished run
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
+  navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   edit: Pencil,
-  ai: BotMessageSquare, // any action that hands work to an agent (AI edit, a planning session)
+  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Resume planning, Continue)
   info: Info,
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
@@ -96,8 +103,9 @@ export const Icons = {
   reject: ThumbsDown,
   retry: RotateCcw, // do it again: Reschedule a held task, Try again
   sync: RefreshCw,
-  add: Plus,
-  delete: Trash,
+  add: Plus, // creates something: New task
+  delete: Trash, // every discard or delete (Discard a planning draft)
+  send: SendHorizontal, // sends a message (the planning composer's Send)
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,

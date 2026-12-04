@@ -65,19 +65,19 @@ async def test_a_schedule_file_is_mirrored_with_its_fields(app: FastAPI, checkou
     assert row.due_since is None
 
 
-async def test_labels_survive_a_pass(app: FastAPI, checkout: Path) -> None:
+async def test_labels_survive_a_pass_the_off_switch_included(app: FastAPI, checkout: Path) -> None:
     write(checkout, {".fact/schedules/a.yaml": SCHEDULE})
     await _row(app)
     async with app.state.sessions() as session:
         row = await store.find(session, KEY)
         assert row is not None
-        row.labels = ["fact:needs-human"]
+        row.labels = ["fact:planned", "fact:needs-human"]  # switched off by a person, and held
         await session.commit()
 
     row = await _row(app)
 
     assert row is not None
-    assert row.labels == ["fact:needs-human"]
+    assert row.labels == ["fact:planned", "fact:needs-human"]
 
 
 @pytest.mark.parametrize("change", ["delete", "disable"])

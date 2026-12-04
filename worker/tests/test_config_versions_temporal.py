@@ -11,6 +11,7 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 
 import pytest
+import temporal_server
 from fact.core.activity_contract import RECORD_RUN_FINISHED, RECORD_RUN_STARTED, workflow_queue
 from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
@@ -22,7 +23,6 @@ from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentRequest
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.service import RPCError, RPCStatusCode
-from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Worker
 from test_pinned_run import PINNED, TEMPORAL, Build
 
@@ -111,7 +111,7 @@ async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_
     builds = {v.version: Build(v.version) for v in versions.values()}
     head = [sha_a]
 
-    env_cm = await WorkflowEnvironment.start_local(
+    env_cm = await temporal_server.start_local(
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
     )
     async with env_cm as env:
@@ -162,7 +162,7 @@ async def test_a_deleted_project_has_its_workers_stopped_and_its_deployment_dele
     builds = {v.version: Build(v.version) for v in (old, current)}
     registry = {project: current.home}
 
-    env_cm = await WorkflowEnvironment.start_local(
+    env_cm = await temporal_server.start_local(
         data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
     )
     async with env_cm as env:

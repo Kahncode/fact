@@ -185,6 +185,17 @@
         "title": "AuthorType",
         "type": "string"
       },
+      "Bucket": {
+        "description": "How a run ended, as Insights' runs per day stacks it.",
+        "enum": [
+          "auto_merged",
+          "human_review",
+          "other",
+          "failed"
+        ],
+        "title": "Bucket",
+        "type": "string"
+      },
       "ChangeEvent": {
         "description": "Something changed: refetch it. `project` is the project's name, None for a notification about none.\n\n`run` is the run a hint is about (the run's own id for a run; a step's or a notification's run), None for none.",
         "properties": {
@@ -253,6 +264,7 @@
             "default": {
               "always_review_paths": [],
               "api_paths": [],
+              "review_before_merge_paths": [],
               "review_spec_ambiguous": true,
               "schema_paths": []
             }
@@ -292,7 +304,7 @@
       },
       "ClassifyRules": {
         "additionalProperties": false,
-        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review.",
+        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews\nit, whatever the step's `on_green`.",
         "properties": {
           "always_review_paths": {
             "items": {
@@ -306,6 +318,13 @@
               "type": "string"
             },
             "title": "Api Paths",
+            "type": "array"
+          },
+          "review_before_merge_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Review Before Merge Paths",
             "type": "array"
           },
           "review_spec_ambiguous": {
@@ -475,6 +494,11 @@
       "DayRuns": {
         "description": "The runs created on one UTC day, by how they ended.",
         "properties": {
+          "auto_merged": {
+            "default": 0,
+            "title": "Auto Merged",
+            "type": "integer"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -485,14 +509,9 @@
             "title": "Failed",
             "type": "integer"
           },
-          "merged_after_review": {
+          "human_review": {
             "default": 0,
-            "title": "Merged After Review",
-            "type": "integer"
-          },
-          "merged_by_fact": {
-            "default": 0,
-            "title": "Merged By Fact",
+            "title": "Human Review",
             "type": "integer"
           },
           "other": {
@@ -507,36 +526,30 @@
         "title": "DayRuns",
         "type": "object"
       },
-      "DraftIn": {
+      "DraftDiscarded": {
         "properties": {
-          "message": {
-            "maxLength": 16000,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message"
-        ],
-        "title": "DraftIn",
-        "type": "object"
-      },
-      "DraftStarted": {
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
           },
-          "run": {
-            "$ref": "#/components/schemas/RunStarted"
+          "deleted_branches": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted Branches",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
           }
         },
         "required": [
-          "key",
-          "run"
+          "run_id",
+          "cancelled",
+          "deleted_branches"
         ],
-        "title": "DraftStarted",
+        "title": "DraftDiscarded",
         "type": "object"
       },
       "Figures": {
@@ -628,6 +641,11 @@
             "format": "date-time",
             "title": "Due Since",
             "type": "string"
+          },
+          "ignored": {
+            "default": false,
+            "title": "Ignored",
+            "type": "boolean"
           },
           "key": {
             "title": "Key",
@@ -864,13 +882,6 @@
       "GitHubJobCredentials": {
         "description": "What a GitHub runners job runs its run with; never logged, never in a Temporal payload.",
         "properties": {
-          "harness": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Harness",
-            "type": "object"
-          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -890,7 +901,6 @@
           "run_id",
           "project",
           "temporal",
-          "harness",
           "session"
         ],
         "title": "GitHubJobCredentials",
@@ -1431,6 +1441,24 @@
         "title": "ManifestStage",
         "type": "object"
       },
+      "Merge": {
+        "description": "A change set's classification: the label classify put on its PRs.",
+        "enum": [
+          "auto_merged",
+          "human_review"
+        ],
+        "title": "Merge",
+        "type": "string"
+      },
+      "MergedBy": {
+        "description": "Whether a person acted on a run before its change set merged, as PRs merged per day splits it.",
+        "enum": [
+          "person",
+          "no_person"
+        ],
+        "title": "MergedBy",
+        "type": "string"
+      },
       "MessageIn": {
         "properties": {
           "text": {
@@ -1504,7 +1532,8 @@
       "MessageSource": {
         "description": "Where a message was given; the Inbox, the issue and approval notes join later.",
         "enum": [
-          "session"
+          "session",
+          "instructions"
         ],
         "title": "MessageSource",
         "type": "string"
@@ -1852,6 +1881,17 @@
               }
             ]
           },
+          "task_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          },
           "title": {
             "maxLength": 300,
             "minLength": 1,
@@ -2032,8 +2072,11 @@
           "run_failed",
           "run_finished",
           "task_held",
+          "task_filed",
           "step_notice",
-          "error"
+          "draft_saved",
+          "error",
+          "secret_scrubbed"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -2211,10 +2254,11 @@
         "type": "object"
       },
       "OutputName": {
-        "description": "A step's output files: its log, and an agent step's transcript.",
+        "description": "A step's output files: its log and, for an agent step, its transcript and its raw transcript.\n\nThe transcript is fact's transcript events (`fact.core.harness_protocol`), the same for every harness, which the\nUI renders; the raw transcript is the harness's native output, kept for debugging.",
         "enum": [
           "log",
-          "transcript"
+          "transcript",
+          "raw_transcript"
         ],
         "title": "OutputName",
         "type": "string"
@@ -2290,7 +2334,9 @@
           "change_set",
           "deployment",
           "tasks",
-          "project"
+          "proposal",
+          "project",
+          "session"
         ],
         "title": "OutputType",
         "type": "string"
@@ -2406,6 +2452,25 @@
         "title": "PinnedOut",
         "type": "object"
       },
+      "PlannedBy": {
+        "description": "The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.",
+        "properties": {
+          "run": {
+            "title": "Run",
+            "type": "string"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run",
+          "task_key"
+        ],
+        "title": "PlannedBy",
+        "type": "object"
+      },
       "PlannedRequest": {
         "properties": {
           "detail": {
@@ -2458,6 +2523,23 @@
           "task"
         ],
         "title": "PlannedTask",
+        "type": "object"
+      },
+      "PlanningStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunStarted"
+          }
+        },
+        "required": [
+          "key",
+          "run"
+        ],
+        "title": "PlanningStarted",
         "type": "object"
       },
       "PoolLoad": {
@@ -3714,6 +3796,19 @@
         "title": "RefusalWorker",
         "type": "string"
       },
+      "ReleaseIn": {
+        "description": "What a person says on Done or Reschedule: instructions for the task's next run, if any.",
+        "properties": {
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
+          }
+        },
+        "title": "ReleaseIn",
+        "type": "object"
+      },
       "RepositoryAccess": {
         "properties": {
           "account": {
@@ -3775,6 +3870,35 @@
           "ok"
         ],
         "title": "RepositoryAccess",
+        "type": "object"
+      },
+      "RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
         "type": "object"
       },
       "RepositoryOut": {
@@ -4073,6 +4197,16 @@
             "title": "Created At",
             "type": "string"
           },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ended_at": {
             "anyOf": [
               {
@@ -4308,6 +4442,53 @@
         ],
         "title": "RunDetail",
         "type": "object"
+      },
+      "RunEnd": {
+        "description": "The stage that ended the run, the attempt number of its last step, its limit of attempts and how it ended.",
+        "properties": {
+          "attempt": {
+            "minimum": 0.0,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cause": {
+            "$ref": "#/components/schemas/RunEndCause"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit"
+          },
+          "stage": {
+            "maxLength": 100,
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stage",
+          "attempt",
+          "cause"
+        ],
+        "title": "RunEnd",
+        "type": "object"
+      },
+      "RunEndCause": {
+        "description": "How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.",
+        "enum": [
+          "out_of_attempts",
+          "timed_out",
+          "not_passed"
+        ],
+        "title": "RunEndCause",
+        "type": "string"
       },
       "RunOut": {
         "properties": {
@@ -4840,12 +5021,27 @@
         "title": "RunSlot",
         "type": "object"
       },
+      "RunSort": {
+        "enum": [
+          "newest",
+          "cost",
+          "duration"
+        ],
+        "title": "RunSort",
+        "type": "string"
+      },
       "RunStart": {
         "properties": {
           "handoff": {
             "default": true,
             "title": "Handoff",
             "type": "boolean"
+          },
+          "instructions": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Instructions",
+            "type": "string"
           },
           "override_deps": {
             "default": false,
@@ -4944,6 +5140,16 @@
               }
             ],
             "title": "Config Version"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunEnd"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "ended_at": {
             "anyOf": [
@@ -5535,6 +5741,21 @@
         "title": "SearchTask",
         "type": "object"
       },
+      "SessionIn": {
+        "properties": {
+          "message": {
+            "maxLength": 16000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "SessionIn",
+        "type": "object"
+      },
       "SessionOut": {
         "properties": {
           "auth_class": {
@@ -5595,7 +5816,9 @@
         "enum": [
           "thinking",
           "applying",
-          "waiting"
+          "committing",
+          "waiting",
+          "stopping"
         ],
         "title": "SessionState",
         "type": "string"
@@ -5620,6 +5843,22 @@
             "title": "Can Apply",
             "type": "boolean"
           },
+          "can_commit": {
+            "default": false,
+            "title": "Can Commit",
+            "type": "boolean"
+          },
+          "commit_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit Error"
+          },
           "conflict": {
             "anyOf": [
               {
@@ -5642,6 +5881,11 @@
               }
             ],
             "title": "Output"
+          },
+          "plan_complete": {
+            "default": false,
+            "title": "Plan Complete",
+            "type": "boolean"
           },
           "reply": {
             "default": "",
@@ -5717,7 +5961,8 @@
           "delete_branch",
           "labels",
           "fact_check",
-          "branch_rules"
+          "branch_rules",
+          "secret_scanning"
         ],
         "title": "SetupCheckId",
         "type": "string"
@@ -5846,12 +6091,30 @@
         "type": "object"
       },
       "StageDay": {
-        "description": "A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.",
+        "description": "A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
           },
           "seconds": {
             "anyOf": [
@@ -5866,7 +6129,10 @@
         },
         "required": [
           "day",
-          "seconds"
+          "runs",
+          "seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "StageDay",
         "type": "object"
@@ -5927,6 +6193,17 @@
           "machine_seconds_per_run": {
             "title": "Machine Seconds Per Run",
             "type": "number"
+          },
+          "previous_cost_per_run_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Cost Per Run Usd"
           },
           "previous_machine_seconds_per_run": {
             "anyOf": [
@@ -6760,6 +7037,16 @@
             ],
             "title": "Parent"
           },
+          "planned_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedBy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "position": {
             "anyOf": [
               {
@@ -7329,6 +7616,16 @@
             "title": "Status",
             "type": "string"
           },
+          "trigger": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunTrigger"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "waiting_for": {
             "anyOf": [
               {
@@ -7399,6 +7696,7 @@
         "enum": [
           "needs_human",
           "running",
+          "idea",
           "ready",
           "blocked",
           "planned",
@@ -7477,8 +7775,22 @@
         "type": "object"
       },
       "TimeDay": {
-        "description": "The runs that ended on one UTC day: their total time, machine time and time waiting for a person.",
+        "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
+          "cost_unknown_runs": {
+            "title": "Cost Unknown Runs",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -7524,7 +7836,9 @@
           "runs",
           "total_seconds",
           "machine_seconds",
-          "waiting_seconds"
+          "waiting_seconds",
+          "cost_usd",
+          "cost_unknown_runs"
         ],
         "title": "TimeDay",
         "type": "object"
@@ -7873,6 +8187,23 @@
         "title": "VersionOut",
         "type": "object"
       },
+      "VersionRepositories": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/RepositoryConfig"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
+        "type": "object"
+      },
       "VersionStage": {
         "properties": {
           "id": {
@@ -8191,17 +8522,6 @@
       },
       "WorkflowStageOut": {
         "properties": {
-          "harness": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Harness"
-          },
           "max_fixes": {
             "anyOf": [
               {
@@ -8212,17 +8532,6 @@
               }
             ],
             "title": "Max Fixes"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
           },
           "prompt": {
             "anyOf": [
@@ -8499,7 +8808,7 @@
         "summary": "Artifact Size"
       },
       "patch": {
-        "description": "Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.\n\nBytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused\n(409, with the current size to resend from).",
+        "description": "Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.\n\nBytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused\n(409, with the current size to resend from).",
         "operationId": "append_artifact_api_v1_artifacts__key__patch",
         "parameters": [
           {
@@ -8982,7 +9291,7 @@
     },
     "/api/v1/notifications/{notification_id}/read": {
       "post": {
-        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.",
+        "description": "Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.\n\nRead is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.",
         "operationId": "mark_read_api_v1_notifications__notification_id__read_post",
         "parameters": [
           {
@@ -9251,7 +9560,7 @@
         "summary": "Get Presigned"
       },
       "put": {
-        "description": "Store the body as the artifact the URL names, replacing it whole.",
+        "description": "Store the body as the artifact the URL names, replacing it whole, as sent: the runner scrubbed it, as for S3.",
         "operationId": "put_presigned_api_v1_presigned__key__put",
         "parameters": [
           {
@@ -9496,7 +9805,7 @@
     },
     "/api/v1/projects/{project}/activate": {
       "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.",
+        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\n409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503\nwhen GitHub cannot say now (asked again).",
         "operationId": "activate_project_api_v1_projects__project__activate_post",
         "parameters": [
           {
@@ -9532,56 +9841,6 @@
           }
         },
         "summary": "Activate Project"
-      }
-    },
-    "/api/v1/projects/{project}/drafts": {
-      "post": {
-        "description": "Create a draft (New task) whose body is the person's first message, and start its planning run at once.",
-        "operationId": "new_task_api_v1_projects__project__drafts_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project",
-            "required": true,
-            "schema": {
-              "title": "Project",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DraftIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DraftStarted"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "New Task"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -9742,6 +10001,169 @@
         "summary": "Sync Project Labels"
       }
     },
+    "/api/v1/projects/{project}/notifications": {
+      "get": {
+        "description": "One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.\n\nA `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.",
+        "operationId": "list_project_notifications_api_v1_projects__project__notifications_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resolved",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ResolvedFilter",
+              "default": "false"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unread",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unread",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notification_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Notification Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "severity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/NotificationSeverity"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Severity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 0,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Notifications"
+      }
+    },
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+      "get": {
+        "description": "One item of the project's Inbox, whatever its filter; another project's is not found.",
+        "operationId": "get_project_notification_api_v1_projects__project__notifications__notification_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "title": "Notification Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Notification"
+      }
+    },
     "/api/v1/projects/{project}/onboarding": {
       "get": {
         "description": "Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.",
@@ -9820,6 +10242,106 @@
           }
         },
         "summary": "Pause Project"
+      }
+    },
+    "/api/v1/projects/{project}/planning-sessions": {
+      "post": {
+        "description": "Start a planning session (New task): its session task, the person's first message as its body, and its run.",
+        "operationId": "new_session_api_v1_projects__project__planning_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanningStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "New Session"
+      }
+    },
+    "/api/v1/projects/{project}/repositories": {
+      "put": {
+        "description": "Record a version's repositories once the project's admins administer those it adds; 409 refuses it.",
+        "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRepositories"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRepositories"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Version Repositories"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -10054,6 +10576,220 @@
           },
           {
             "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "failed_stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failed Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needed_person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Needed Person"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merge",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Merge"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merge"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Bucket"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bucket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MergedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunSort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -10089,7 +10825,15 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many runs the filters match.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -10277,24 +11021,6 @@
             }
           },
           {
-            "description": "True: only the drafts (New task's); false: none of them",
-            "in": "query",
-            "name": "draft",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "True: only the drafts (New task's); false: none of them",
-              "title": "Draft"
-            }
-          },
-          {
             "description": "Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all",
             "in": "query",
             "name": "closed_since",
@@ -10378,7 +11104,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}": {
       "get": {
-        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never\nhydrates one.",
+        "description": "Show one task with its place in the queue and every run of it.\n\nA task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than\n`VIEW_HYDRATE_AFTER` is hydrated after the response; any\nother (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its\nsource, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory\nadmin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public\nproject) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold\n(`19-cloud.md`, Public projects).",
         "operationId": "get_task_api_v1_projects__project__tasks__key__get",
         "parameters": [
           {
@@ -10423,6 +11149,55 @@
           }
         },
         "summary": "Get Task"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/draft/discard": {
+      "post": {
+        "description": "Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR.",
+        "operationId": "discard_draft_api_v1_projects__project__tasks__key__draft_discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDiscarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Draft"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/labels": {
@@ -10486,7 +11261,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.",
+        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts\na new session task with the old conversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -10513,7 +11288,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunStarted"
+                  "$ref": "#/components/schemas/PlanningStarted"
                 }
               }
             },
@@ -10533,9 +11308,58 @@
         "summary": "Plan Task"
       }
     },
+    "/api/v1/projects/{project}/tasks/{key}/planned": {
+      "post": {
+        "description": "Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task.",
+        "operationId": "mark_planned_api_v1_projects__project__tasks__key__planned_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Planned"
+      }
+    },
     "/api/v1/projects/{project}/tasks/{key}/ready": {
       "post": {
-        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.\n\nOne task source reads the task and writes the labels.",
+        "description": "Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.\n\nOne task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning\nsession first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing\ndue: its next fire does. Another internal task is 422.",
         "operationId": "mark_ready_api_v1_projects__project__tasks__key__ready_post",
         "parameters": [
           {
@@ -10584,7 +11408,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/release": {
       "post": {
-        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing.",
+        "description": "Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.\n\nThe mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that\nis not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,\nthe signed-in person their author (`fact.api.run_instructions`). The body may be empty.",
         "operationId": "release_task_api_v1_projects__project__tasks__key__release_post",
         "parameters": [
           {
@@ -10606,6 +11430,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ReleaseIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -10852,6 +11693,7 @@
     },
     "/api/v1/projects/{project}/workflows": {
       "get": {
+        "description": "List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).",
         "operationId": "get_project_workflows_api_v1_projects__project__workflows_get",
         "parameters": [
           {
@@ -11359,7 +12201,7 @@
     },
     "/api/v1/runs": {
       "get": {
-        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.\nOnly the runs of the viewer's own projects (`listed`).",
+        "description": "Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.\n\nFilters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`\n(created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):\n`version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or\n`min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`\nor `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.\nEach row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects\n(`listed`).",
         "operationId": "list_runs_api_v1_runs_get",
         "parameters": [
           {
@@ -11500,6 +12342,220 @@
           },
           {
             "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Version"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "max_attempts",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Attempts"
+            }
+          },
+          {
+            "in": "query",
+            "name": "failed_stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Failed Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "needed_person",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Needed Person"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merge",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Merge"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merge"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Bucket"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bucket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "merged_by",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MergedBy"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Merged By"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RunSort"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
             "name": "project",
             "required": false,
             "schema": {
@@ -11551,7 +12607,15 @@
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "Successful Response",
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many runs the filters match.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
           },
           "422": {
             "content": {
@@ -11738,7 +12802,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {
@@ -11999,6 +13063,54 @@
       }
     },
     "/api/v1/runs/{run_id}/outputs/{key}": {
+      "get": {
+        "description": "Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.",
+        "operationId": "get_output_api_v1_runs__run_id__outputs__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Output"
+      },
       "put": {
         "description": "Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).\n\nA change set recorded `merged` or `closed` resolves the run's `prs_ready`.",
         "operationId": "record_output_api_v1_runs__run_id__outputs__key__put",
@@ -12138,6 +13250,46 @@
         "summary": "Apply"
       }
     },
+    "/api/v1/runs/{run_id}/session/commit": {
+      "post": {
+        "description": "Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).\n\nAccepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409\nwith the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.",
+        "operationId": "commit_api_v1_runs__run_id__session_commit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Commit"
+      }
+    },
     "/api/v1/runs/{run_id}/session/finish": {
       "post": {
         "description": "End the interactive step: it returns its last output and the run goes on.",
@@ -12230,7 +13382,7 @@
     },
     "/api/v1/runs/{run_id}/session/output": {
       "put": {
-        "description": "Replace the step's current output with the person's edit (a card edited in the planning view).\n\nApply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's\nreason when the step cannot take it now (it is thinking) or the output does not match its model.",
+        "description": "Replace the step's current output with the person's edit (a card edited in the planning view).\n\nApply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's\nreason when the step cannot take it now (it is thinking) or the output does not match its model.",
         "operationId": "edit_output_api_v1_runs__run_id__session_output_put",
         "parameters": [
           {
@@ -12276,6 +13428,46 @@
           }
         },
         "summary": "Edit Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/pause": {
+      "post": {
+        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
+        "operationId": "pause_api_v1_runs__run_id__session_pause_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pause"
       }
     },
     "/api/v1/runs/{run_id}/slot": {
@@ -12330,7 +13522,7 @@
     },
     "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream": {
       "get": {
-        "description": "Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is\nas stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets\nand known token shapes (best effort), the offsets still the stored file's bytes.",
+        "description": "Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.\n\nThe output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).\n\nThe step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an\nanonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.",
         "operationId": "attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get",
         "parameters": [
           {
@@ -12983,7 +14175,7 @@
     },
     "/api/v1/tasks/{key}/fire": {
       "post": {
-        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.",
+        "description": "Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.\n\nA task switched off ignores the fire: nothing becomes due.",
         "operationId": "fire_scheduled_task_api_v1_tasks__key__fire_post",
         "parameters": [
           {

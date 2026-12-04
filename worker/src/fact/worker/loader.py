@@ -10,7 +10,8 @@ the sandbox images its workflows name (`sandboxes.py`); a version whose images c
 workflow.
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
-importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
+importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A runner refuses a version whose harnesses reference a secret its environment does not supply
+(`fact.worker.secrets`), a `machine` refusal. A version's config version is the git tree hash of `.fact/` at its SHA, so commits outside
 `.fact/` keep it, and its build id is `<factory SHA[:12]>+<config version>`.
 """
 
@@ -35,6 +36,7 @@ from fact.core.pools import CONTAINER_POOLS, DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     ProjectConfig,
+    RepositoryConfig,
     for_project,
 )
 from fact.core.refusals import RefusalClass
@@ -44,6 +46,7 @@ from fact.sdk.base import FactWorkflow
 from fact.worker.git_push import run_git
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
 from fact.worker.runners.workspace_files import make_writable_and_retry
+from fact.worker.secrets import check_secrets, runner_secrets
 from fact.worker.version_checks import check_range, pool_of, project_config_of, sandbox_images, sandbox_names
 from temporalio.worker.workflow_sandbox import SandboxedWorkflowRunner, SandboxRestrictions
 
@@ -72,6 +75,7 @@ class ProjectWorkflows:
     sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (`docker` pool)
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
     default_sandbox: str | None = None  # for a workflow naming no sandbox (`docker` pool)
+    repositories: tuple[RepositoryConfig, ...] = ()  # those its `.fact/project.yaml` lists
 
     @property
     def task_queue(self) -> str:
@@ -267,11 +271,14 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     settings: Settings | None,
     *,
     build_sandboxes: bool = True,
+    secrets: Mapping[str, str] | None = None,
 ) -> ProjectWorkflows:
     """
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
 
     On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
+    A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
+    its own (`fact.worker.secrets.runner_secrets`); the control worker runs no harness and checks none.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
@@ -283,6 +290,8 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         pool = pool_of(config, settings or get_settings())
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
+        if secrets is not None or build_sandboxes:
+            check_secrets(project, workflows, runner_secrets() if secrets is None else secrets)
         images: Mapping[str, str] = {}
         if pool.type in CONTAINER_POOLS:  # a `github` pool's job builds its images itself, from the home SHA
             names = sandbox_names(project, checkout, default_sandbox, workflows)
@@ -300,8 +309,9 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         checkout=str(checkout),
     )
     version = version_id(factory, config_version)
+    repositories = tuple(config.repositories) if config is not None else ()
     return ProjectWorkflows(
-        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox
+        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox, repositories
     )
 
 

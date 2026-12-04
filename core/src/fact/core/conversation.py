@@ -26,6 +26,7 @@ class MessageSource(StrEnum):
     """Where a message was given; the Inbox, the issue and approval notes join later."""
 
     SESSION = "session"  # an interactive step
+    INSTRUCTIONS = "instructions"  # instructions for the next run, given on Done, Reschedule or Run now
 
 
 class RecordMessageInput(BaseModel):
@@ -41,3 +42,17 @@ class RecordMessageInput(BaseModel):
     body: str
     stage_id: str | None = None  # the step it was said in, if any
     at: datetime  # when it was said, the workflow's clock
+
+
+class RunInstruction(BaseModel):
+    """
+    Instructions a person gave for the task's next run (Done, Reschedule, Run now): every agent session of it gets them.
+
+    The run that takes them gets them in `RunInput.instructions`, oldest first (`05-domain-model.md`, Instructions).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    author: str
+    at: datetime
+    text: str

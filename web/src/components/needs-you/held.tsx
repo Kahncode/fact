@@ -1,55 +1,132 @@
 import { Link } from "@tanstack/react-router";
+import { useState, type ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import { useReleaseTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { HandoffNoteText } from "@/components/run/run-history";
+import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
+import { usePlan } from "@/components/tasks/use-plan";
+import { tooLong } from "@/lib/next-run-instructions";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
 // A held task's card (it carries `fact:needs-human`): a task only a human can do is Done once they did it; a task its
-// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`).
+// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`), with the
+// optional instructions for the task's next run written above their buttons (one card wherever it shows). Plan, the
+// card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
+// hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
+// framework's loops (`RunDetail.end`) says which stage ended it and how, and links to that step. A hold no run made
+// says why with its notification's body (`fact.api.held_notifications`: an untrusted issue's says who and how to
+// release it), else to do what the task says.
+
+type RunEnd = Schemas["RunEnd"];
+type EndedRun = Pick<Schemas["RunDetail"], "end" | "manifest" | "steps">;
+
+const DO_THE_TASK = "Do what the task says, then choose Done.";
+
+// Stage-neutral: the limit counts fix sessions for CI and checks, resolve sessions for conflicts, and base merges for
+// `sync_base`, so the line says only that the stage still did not pass after that many.
+function attempts(limit: number): string {
+  return limit === 1 ? "1 attempt" : `${String(limit)} attempts`;
+}
+
+/** Why the run's stage ended it, as the card's sentence after the stage's label. */
+function endedHow(end: RunEnd): string {
+  if (end.cause === "timed_out") return "timed out.";
+  if (end.cause === "not_passed") return "did not pass.";
+  return end.limit == null
+    ? "ran out of attempts."
+    : `still not passing after ${attempts(end.limit)}.`;
+}
+
+/** The reason line of a run its stage ended, and the step it links to (that attempt, else the stage's last). */
+function stageEnd(run: EndedRun & { end: RunEnd }): {
+  reason: ReactNode;
+  stepId: string | undefined;
+} {
+  const { end } = run;
+  const label = run.manifest?.find((stage) => stage.id === end.stage)?.label ?? end.stage;
+  const ofStage = run.steps.filter((step) => step.stage_id === end.stage);
+  const step = ofStage.find((candidate) => candidate.attempt === end.attempt) ?? ofStage.at(-1);
+  const reason = (
+    <>
+      <strong className="font-semibold">{label}</strong> {endedHow(end)}
+    </>
+  );
+  return { reason, stepId: step?.id };
+}
 
 export function HeldCard({
   project,
   taskKey,
   runId,
   reason,
+  body,
   showRun = true,
   handoffRef,
+  run,
 }: {
   project: string;
   taskKey: string;
   /** The run that held it; none when a human or the planner did. */
   runId: string | null | undefined;
   reason: string | undefined;
+  /** Why a hold no run made holds the task (its notification's body); none says to do what the task says. */
+  body?: string | undefined;
   /** Open the last run, unless this is its page. */
   showRun?: boolean;
   /** The note its run's stop left for the next run, shown on the card. */
   handoffRef?: string | null | undefined;
+  /** The run that held it, once loaded: its `end` says which stage ended it and how. */
+  run?: EndedRun | undefined;
 }) {
   const release = useReleaseTask(project);
+  const { plan, start } = usePlan(project);
+  const [instructions, setInstructions] = useState("");
   const onRelease = () => {
-    release.mutate(taskKey);
+    release.mutate({ key: taskKey, instructions: instructions.trim() });
   };
+  const field = <NextRunInstructions value={instructions} onChange={setInstructions} />;
+  const blocked = tooLong(instructions);
+  const error = (release.error ?? plan.error)?.message;
+  const planButton = (
+    <Button
+      writes
+      size="sm"
+      variant="secondary"
+      pending={plan.isPending}
+      onClick={() => {
+        start(taskKey);
+      }}
+    >
+      <Icon name="ai" />
+      Plan
+    </Button>
+  );
   if (!runId) {
     return (
-      <NeedsYouCard
-        reason="Do what the task says, then choose Done."
-        error={release.error?.message}
-      >
-        <Button writes size="sm" pending={release.isPending} onClick={onRelease}>
-          <Icon name="passed" />
+      <NeedsYouCard reason={body?.trim() ? body : DO_THE_TASK} body={field} error={error}>
+        <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
+          <Icon name="done" />
           Done
         </Button>
+        {planButton}
       </NeedsYouCard>
     );
   }
+  const ended = run?.end ? stageEnd({ ...run, end: run.end }) : undefined;
   return (
     <NeedsYouCard
-      reason={`${sentence(reason ?? "its last run ended and the task is held")}.`}
-      body={handoffRef ? <HandoffNoteText noteRef={handoffRef} /> : undefined}
-      error={release.error?.message}
+      reason={ended?.reason ?? `${sentence(reason ?? "its last run ended and the task is held")}.`}
+      body={
+        <>
+          {handoffRef && <HandoffNoteText noteRef={handoffRef} />}
+          {field}
+        </>
+      }
+      error={error}
     >
       {showRun && (
         <Button size="sm" asChild>
@@ -59,16 +136,30 @@ export function HeldCard({
           </Link>
         </Button>
       )}
+      {ended?.stepId && (
+        <Button size="sm" variant="secondary" asChild>
+          <Link
+            to="/projects/$project/runs/$runId"
+            params={{ project, runId }}
+            search={{ step: ended.stepId }}
+          >
+            <Icon name="failed" />
+            Open the step
+          </Link>
+        </Button>
+      )}
       <Button
         writes
         size="sm"
         variant={showRun ? "secondary" : "default"}
+        disabled={blocked}
         pending={release.isPending}
         onClick={onRelease}
       >
         <Icon name="retry" />
         Reschedule
       </Button>
+      {planButton}
     </NeedsYouCard>
   );
 }

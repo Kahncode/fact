@@ -27,6 +27,7 @@ $acceptance_criteria
 - The branch may already hold an earlier run's unfinished, possibly broken commits (fact pushes the branch after each step that writes, and a restarted task resumes from it): build on them, never rewrite them.
 - Never rewrite existing commits: add new ones.
 - Fix only what the review raised.
+- Anything outside this fix that you notice goes in `follow_ups` (a `title`, a `body`, and a `status` of `planned` or `idea`), never into the change.
 - A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
 
@@ -38,6 +39,7 @@ End with the structured answer:
 
 - `status`: `done` only when the fixes are committed and the checks pass; `blocked` when you could not address the review.
 - `summary`: what you fixed, and which findings you left and why.
+- `title`: leave it out or empty unless your change alters what the PR does (a new behavior, a dropped part, a different approach): then the pull request's new title for the whole change, a conventional commit subject such as `feat(worker): <what it adds>` (the scope names the area of the code it touches, never the task id), and write `summary` as the pull request's new summary for the whole change instead: a few lines of markdown saying what changed, why, which findings you left and why, and anything a reviewer should check. With no `title`, the earlier PR title and summary stay.
 - `assumptions`: each assumption you made where the task or the docs did not say, one sentence each; leave it out or `[]` when you made none. They are added to the PR description.
 - `blocker`: when blocked, what stopped you and what would unblock it.
 - `question`: when blocked because you need information or a decision only a person can give (the task is unclear, two readings change what gets built): the question to ask them, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer. Leave it out for any other blocker.

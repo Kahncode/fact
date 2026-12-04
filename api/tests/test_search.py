@@ -23,6 +23,9 @@ async def _search(client: AsyncClient, q: str) -> dict[str, Any]:
 
 
 async def _mirror(app: FastAPI, *tasks: MirroredTask) -> None:
+    """Write the rows, each issue's text trusted (maintainers wrote it) unless the row says otherwise."""
+    for task in tasks:
+        task.trust = task.trust or "trusted"
     async with app.state.sessions() as session:
         session.add_all(tasks)
         await session.commit()
@@ -42,6 +45,13 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
         MirroredTask(key="gh:acme/app#122", project="fact", title="Old box search", state="open", updated_at=day(1)),
         MirroredTask(key="gh:other/lib#12", project="remote", title="Elsewhere", state="closed"),
         MirroredTask(key="gh:acme/app#123", minimal=True, state="open"),
+        MirroredTask(
+            key="gh:acme/app#124",
+            project="fact",
+            title="Box search idea",
+            state="open",
+            labels=["fact:idea", "fact:ready"],
+        ),
     )
     await _run(client, "gh:acme/app#120")
 
@@ -54,6 +64,7 @@ async def test_ranks_number_and_key_first_then_title_prefix_then_open_before_clo
     found = (await _search(client, "box SEARCH"))["tasks"]
     assert [(t["key"], t["state"], t["can_start"]) for t in found] == [
         ("gh:acme/app#120", "running", False),
+        ("gh:acme/app#124", "idea", False),  # an idea never starts, whatever else it carries
         ("gh:acme/app#122", "planned", False),
         ("gh:acme/app#12", "ready", True),
         ("gh:acme/app#121", "closed", False),

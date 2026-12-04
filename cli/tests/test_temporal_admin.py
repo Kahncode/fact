@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from datetime import timedelta
 
 import pytest
+import temporal_server
 from fact.cli import temporal_admin
 from fact.cli.dev_commands import temporal_endpoint
 from fact.core.settings import Settings
@@ -26,7 +27,7 @@ pytestmark = pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is no
 
 @pytest.fixture
 async def env() -> AsyncIterator[WorkflowEnvironment]:
-    started = await WorkflowEnvironment.start_local(
+    started = await temporal_server.start_local(
         dev_server_existing_path=TEMPORAL, dev_server_extra_args=[*FAST_DRAINAGE, *FAST_POLLERS]
     )
     async with started:

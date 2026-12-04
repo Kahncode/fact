@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { useRunActions } from "@/components/run/use-run-actions";
 import { CommandBox } from "@/components/shell/command-box";
 import { TaskPageActions } from "@/components/tasks/task-actions";
+import { useRunNow } from "@/components/tasks/use-run-now";
 import { remember } from "@/lib/recent";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -110,8 +111,8 @@ test("a closed task found is listed after the open one, marked closed", async ()
     .map((option) => option.textContent)
     .filter((text) => /^(Tasks)?gh:/.test(text));
   expect(tasks).toEqual([
-    expect.stringMatching(/#12.*acme · ready$/),
-    expect.stringMatching(/#3.*acme · closed$/),
+    expect.stringMatching(/#12.*acme · Ready$/),
+    expect.stringMatching(/#3.*acme · Closed$/),
   ]);
 });
 
@@ -143,7 +144,7 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
   renderWithRouter(
     <>
       <CommandBox />
-      <TaskPageActions project="acme" task={task} />
+      <PageActions task={task} />
     </>,
   );
   const box = await screen.findByRole("combobox", { name: "Search" });
@@ -152,6 +153,11 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
   expect(screen.getByRole("button", { name: "Mark ready" })).toBeVisible();
   expect(screen.queryByRole("option", { name: /Run now|Mark ready/ })).toBeNull();
 });
+
+/** A task page's actions, with the page's Run now. */
+function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
+  return <TaskPageActions project="acme" task={task} runNow={useRunNow("acme", task)} />;
+}
 
 /** The run page's actions: its buttons over what they open. */
 function RunActions({ run }: { run: Parameters<typeof useRunActions>[0] }) {

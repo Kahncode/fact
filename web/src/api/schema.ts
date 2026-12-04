@@ -48,7 +48,7 @@ export interface paths {
         head: operations["artifact_size_api_v1_artifacts__key__head"];
         /**
          * Append Artifact
-         * @description Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.
+         * @description Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.
          *
          *     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
          *     (409, with the current size to resend from).
@@ -230,6 +230,8 @@ export interface paths {
         /**
          * Mark Read
          * @description Mark a notification read; reading it again keeps the first time. Reading one that only informs resolves it.
+         *
+         *     Read is the item's, not the person's, so it is a write: a `viewer` of its project gets 403.
          */
         post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
         delete?: never;
@@ -327,7 +329,7 @@ export interface paths {
         get: operations["get_presigned_api_v1_presigned__key__get"];
         /**
          * Put Presigned
-         * @description Store the body as the artifact the URL names, replacing it whole.
+         * @description Store the body as the artifact the URL names, replacing it whole, as sent: the runner scrubbed it, as for S3.
          */
         put: operations["put_presigned_api_v1_presigned__key__put"];
         post?: never;
@@ -431,28 +433,11 @@ export interface paths {
         /**
          * Activate Project
          * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
+         *
+         *     409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
+         *     when GitHub cannot say now (asked again).
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/projects/{project}/drafts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * New Task
-         * @description Create a draft (New task) whose body is the person's first message, and start its planning run at once.
-         */
-        post: operations["new_task_api_v1_projects__project__drafts_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -523,6 +508,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Project Notifications
+         * @description One project's Inbox, as `GET /notifications?project=` lists it to a member: what a project read shows.
+         *
+         *     A `viewer` and, on a public project, an anonymous visitor read the same items; answering one stays a member's.
+         */
+        get: operations["list_project_notifications_api_v1_projects__project__notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Notification
+         * @description One item of the project's Inbox, whatever its filter; another project's is not found.
+         */
+        get: operations["get_project_notification_api_v1_projects__project__notifications__notification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/onboarding": {
         parameters: {
             query?: never;
@@ -557,6 +584,46 @@ export interface paths {
          * @description Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.
          */
         post: operations["pause_project_api_v1_projects__project__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/planning-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * New Session
+         * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
+         */
+        post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Version Repositories
+         * @description Record a version's repositories once the project's admins administer those it adds; 409 refuses it.
+         */
+        put: operations["record_version_repositories_api_v1_projects__project__repositories_put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -677,12 +744,34 @@ export interface paths {
          *     A task the mirror holds with its body is shown from the mirror, and an issue synced longer ago than
          *     `VIEW_HYDRATE_AFTER` is hydrated after the response; any
          *     other (an internal task, one not mirrored yet, a row mirrored before the mirror kept bodies) is read from its
-         *     source, an issue hydrated before the answer. An anonymous visitor reads an issue from the mirror only, and never
-         *     hydrates one.
+         *     source, an issue hydrated before the answer. Only one who may write the project (a member, an admin, a factory
+         *     admin) makes fact read the tracker: anyone else (an anonymous visitor, a viewer, a person with no role on a public
+         *     project) reads an issue from the mirror only, never hydrates one, and gets 404 for one the mirror does not hold
+         *     (`19-cloud.md`, Public projects).
          */
         get: operations["get_task_api_v1_projects__project__tasks__key__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/draft/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Draft
+         * @description Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR.
+         */
+        post: operations["discard_draft_api_v1_projects__project__tasks__key__draft_discard_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -722,9 +811,30 @@ export interface paths {
          * Plan Task
          * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
          *
-         *     On a closed draft this is Continue: the draft opens again and its new run gets the last one's handoff.
+         *     On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
+         *     a new session task with the old conversation and the keys it created as its first context.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/planned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark Planned
+         * @description Turn the scheduled task off: `fact:planned` on its row, so it ignores its fires; 422 for any other task.
+         */
+        post: operations["mark_planned_api_v1_projects__project__tasks__key__planned_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -742,9 +852,11 @@ export interface paths {
         put?: never;
         /**
          * Mark Ready
-         * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source.
+         * @description Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
          *
-         *     One task source reads the task and writes the labels.
+         *     One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
+         *     session first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing
+         *     due: its next fire does. Another internal task is 422.
          */
         post: operations["mark_ready_api_v1_projects__project__tasks__key__ready_post"];
         delete?: never;
@@ -767,7 +879,8 @@ export interface paths {
          * @description Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
          *
          *     The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-         *     is not held changes nothing.
+         *     is not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,
+         *     the signed-in person their author (`fact.api.run_instructions`). The body may be empty.
          */
         post: operations["release_task_api_v1_projects__project__tasks__key__release_post"];
         delete?: never;
@@ -843,7 +956,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Project Workflows */
+        /**
+         * Get Project Workflows
+         * @description List the project's workflows; read from GitHub at most once per `WORKFLOWS_TTL` (a checkout each time).
+         */
         get: operations["get_project_workflows_api_v1_projects__project__workflows_get"];
         put?: never;
         post?: never;
@@ -1127,8 +1243,12 @@ export interface paths {
          * @description Active runs first (any status but `finished`), then the newest: a page of at most `limit` after `offset`.
          *
          *     Filters: `project`, `status`, `outcome`, `started_by`, `workflow_type`, `task_key`, `workflow_id`, and `since`
-         *     (created at or after) and `until` (created before). Each row adds its task's title, its current stage and its PRs.
-         *     Only the runs of the viewer's own projects (`listed`).
+         *     (created at or after) and `until` (created before); and what Insights counts (`fact.api.run_predicates`):
+         *     `version` (with one `workflow_type` and the `project`), `stage` (runs that reached it), `attempts` or
+         *     `min_attempts` and `max_attempts` there, `failed_stage`, `needed_person`, `merge` and `bucket`. `sort` is `cost`
+         *     or `duration` (the largest first), `newest` by default. The `X-Total-Count` header counts every run that matches.
+         *     Each row adds its task's title, its current stage and its PRs. Only the runs of the viewer's own projects
+         *     (`listed`).
          */
         get: operations["list_runs_api_v1_runs_get"];
         put?: never;
@@ -1201,6 +1321,9 @@ export interface paths {
         /**
          * Answer Gate
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
+         *
+         *     An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
+         *     it; `fact.api.repository_admins`), before the workflow sees it.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -1293,7 +1416,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Output
+         * @description Read the run's output `key`, such as a planning session's `proposal`; 404 when the run has none.
+         */
+        get: operations["get_output_api_v1_runs__run_id__outputs__key__get"];
         /**
          * Record Output
          * @description Create the run's output `key`, or replace what it says: a step records it again as it changes (idempotent).
@@ -1342,6 +1469,29 @@ export interface paths {
          * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
          */
         post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit
+         * @description Commit a planning session's plan: land its spec, write its tasks, end the run (`08-planning.md`, Proposal and commit).
+         *
+         *     Accepted at once: the commit runs after the response, and its failure shows in the session's `commit_error`. 409
+         *     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
+         */
+        post: operations["commit_api_v1_runs__run_id__session_commit_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1400,11 +1550,34 @@ export interface paths {
          * Edit Output
          * @description Replace the step's current output with the person's edit (a card edited in the planning view).
          *
-         *     Apply then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
+         *     Apply or the commit then writes the edited output, and the agent hears of it with the next message. 409 with the workflow's
          *     reason when the step cannot take it now (it is thinking) or the output does not match its model.
          */
         put: operations["edit_output_api_v1_runs__run_id__session_output_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause
+         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).
+         *
+         *     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
+         *     turn runs.
+         */
+        post: operations["pause_api_v1_runs__run_id__session_pause_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1440,11 +1613,12 @@ export interface paths {
         };
         /**
          * Attempt Output Stream
-         * @description Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.
+         * @description Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.
          *
-         *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
-         *     as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets
-         *     and known token shapes (best effort), the offsets still the stored file's bytes.
+         *     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
+         *
+         *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an
+         *     anonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.
          */
         get: operations["attempt_output_stream_api_v1_runs__run_id__stages__stage_id__attempts__attempt__output__name__stream_get"];
         put?: never;
@@ -1776,6 +1950,8 @@ export interface paths {
         /**
          * Fire Scheduled Task
          * @description Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.
+         *
+         *     A task switched off ignores the fire: nothing becomes due.
          */
         post: operations["fire_scheduled_task_api_v1_tasks__key__fire_post"];
         delete?: never;
@@ -2051,6 +2227,12 @@ export interface components {
          */
         AuthorType: "person" | "agent" | "fact";
         /**
+         * Bucket
+         * @description How a run ended, as Insights' runs per day stacks it.
+         * @enum {string}
+         */
+        Bucket: "auto_merged" | "human_review" | "other" | "failed";
+        /**
          * ChangeEvent
          * @description Something changed: refetch it. `project` is the project's name, None for a notification about none.
          *
@@ -2079,6 +2261,7 @@ export interface components {
              * @default {
              *       "always_review_paths": [],
              *       "api_paths": [],
+             *       "review_before_merge_paths": [],
              *       "review_spec_ambiguous": true,
              *       "schema_paths": []
              *     }
@@ -2102,13 +2285,16 @@ export interface components {
          * @description A `ChangeSet`'s classify rules.
          *
          *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-         *     ambiguous spec forces a review.
+         *     ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
+         *     it, whatever the step's `on_green`.
          */
         ClassifyRules: {
             /** Always Review Paths */
             always_review_paths?: string[];
             /** Api Paths */
             api_paths?: string[];
+            /** Review Before Merge Paths */
+            review_before_merge_paths?: string[];
             /**
              * Review Spec Ambiguous
              * @default true
@@ -2229,6 +2415,11 @@ export interface components {
          */
         DayRuns: {
             /**
+             * Auto Merged
+             * @default 0
+             */
+            auto_merged: number;
+            /**
              * Day
              * Format: date
              */
@@ -2239,31 +2430,24 @@ export interface components {
              */
             failed: number;
             /**
-             * Merged After Review
+             * Human Review
              * @default 0
              */
-            merged_after_review: number;
-            /**
-             * Merged By Fact
-             * @default 0
-             */
-            merged_by_fact: number;
+            human_review: number;
             /**
              * Other
              * @default 0
              */
             other: number;
         };
-        /** DraftIn */
-        DraftIn: {
-            /** Message */
-            message: string;
-        };
-        /** DraftStarted */
-        DraftStarted: {
-            /** Key */
-            key: string;
-            run: components["schemas"]["RunStarted"];
+        /** DraftDiscarded */
+        DraftDiscarded: {
+            /** Cancelled */
+            cancelled: boolean;
+            /** Deleted Branches */
+            deleted_branches: string[];
+            /** Run Id */
+            run_id: string;
         };
         /**
          * Figures
@@ -2298,6 +2482,11 @@ export interface components {
              * Format: date-time
              */
             due_since: string;
+            /**
+             * Ignored
+             * @default false
+             */
+            ignored: boolean;
             /** Key */
             key: string;
         };
@@ -2386,10 +2575,6 @@ export interface components {
          * @description What a GitHub runners job runs its run with; never logged, never in a Temporal payload.
          */
         GitHubJobCredentials: {
-            /** Harness */
-            harness: {
-                [key: string]: string;
-            };
             /** Project */
             project: string;
             /** Run Id */
@@ -2591,6 +2776,18 @@ export interface components {
             /** Loops To */
             loops_to?: string | null;
         };
+        /**
+         * Merge
+         * @description A change set's classification: the label classify put on its PRs.
+         * @enum {string}
+         */
+        Merge: "auto_merged" | "human_review";
+        /**
+         * MergedBy
+         * @description Whether a person acted on a run before its change set merged, as PRs merged per day splits it.
+         * @enum {string}
+         */
+        MergedBy: "person" | "no_person";
         /** MessageIn */
         MessageIn: {
             /** Text */
@@ -2624,7 +2821,7 @@ export interface components {
          * @description Where a message was given; the Inbox, the issue and approval notes join later.
          * @enum {string}
          */
-        MessageSource: "session";
+        MessageSource: "session" | "instructions";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -2719,6 +2916,8 @@ export interface components {
             /** Run Id */
             run_id?: string | null;
             severity?: components["schemas"]["NotificationSeverity"] | null;
+            /** Task Key */
+            task_key?: string | null;
             /** Title */
             title: string;
         };
@@ -2774,7 +2973,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "step_notice" | "error";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -2838,10 +3037,13 @@ export interface components {
         };
         /**
          * OutputName
-         * @description A step's output files: its log, and an agent step's transcript.
+         * @description A step's output files: its log and, for an agent step, its transcript and its raw transcript.
+         *
+         *     The transcript is fact's transcript events (`fact.core.harness_protocol`), the same for every harness, which the
+         *     UI renders; the raw transcript is the harness's native output, kept for debugging.
          * @enum {string}
          */
-        OutputName: "log" | "transcript";
+        OutputName: "log" | "transcript" | "raw_transcript";
         /** OutputOut */
         OutputOut: {
             /**
@@ -2874,7 +3076,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "project";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -2914,6 +3116,16 @@ export interface components {
             /** Project */
             project: string;
         };
+        /**
+         * PlannedBy
+         * @description The planning session that created a task (`fact.api.task_planned_by`): its run and the run's task, the session.
+         */
+        PlannedBy: {
+            /** Run */
+            run: string;
+            /** Task Key */
+            task_key: string;
+        };
         /** PlannedRequest */
         PlannedRequest: {
             /**
@@ -2933,6 +3145,12 @@ export interface components {
             detail: string;
             hold?: components["schemas"]["Hold"] | null;
             task: components["schemas"]["ReadyTask"];
+        };
+        /** PlanningStarted */
+        PlanningStarted: {
+            /** Key */
+            key: string;
+            run: components["schemas"]["RunStarted"];
         };
         /**
          * PoolLoad
@@ -3432,6 +3650,17 @@ export interface components {
          * @enum {string}
          */
         RefusalWorker: "control" | "runner";
+        /**
+         * ReleaseIn
+         * @description What a person says on Done or Reschedule: instructions for the task's next run, if any.
+         */
+        ReleaseIn: {
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
+        };
         /** RepositoryAccess */
         RepositoryAccess: {
             /** Account */
@@ -3446,6 +3675,23 @@ export interface components {
             installation_id?: number | null;
             /** Ok */
             ok: boolean;
+        };
+        /** RepositoryConfig */
+        RepositoryConfig: {
+            /**
+             * Default Branch
+             * @default main
+             */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Merge Order
+             * @default 0
+             */
+            merge_order: number;
+            /** Role */
+            role: string;
         };
         /** RepositoryOut */
         RepositoryOut: {
@@ -3569,6 +3815,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            end?: components["schemas"]["RunEnd"] | null;
             /** Ended At */
             ended_at: string | null;
             /** Fact Version */
@@ -3628,6 +3875,25 @@ export interface components {
             /** Workflow Type */
             workflow_type: string;
         };
+        /**
+         * RunEnd
+         * @description The stage that ended the run, the attempt number of its last step, its limit of attempts and how it ended.
+         */
+        RunEnd: {
+            /** Attempt */
+            attempt: number;
+            cause: components["schemas"]["RunEndCause"];
+            /** Limit */
+            limit?: number | null;
+            /** Stage */
+            stage: string;
+        };
+        /**
+         * RunEndCause
+         * @description How the stage that ended a run `needs_human` ended it (`fact.core.run_end.RunEnd`): the loop's mechanism.
+         * @enum {string}
+         */
+        RunEndCause: "out_of_attempts" | "timed_out" | "not_passed";
         /** RunOut */
         RunOut: {
             /** Cache Read Tokens */
@@ -3789,6 +4055,11 @@ export interface components {
             /** Wants Slot */
             wants_slot: boolean;
         };
+        /**
+         * RunSort
+         * @enum {string}
+         */
+        RunSort: "newest" | "cost" | "duration";
         /** RunStart */
         RunStart: {
             /**
@@ -3796,6 +4067,11 @@ export interface components {
              * @default true
              */
             handoff: boolean;
+            /**
+             * Instructions
+             * @default
+             */
+            instructions: string;
             /**
              * Override Deps
              * @default false
@@ -3838,6 +4114,7 @@ export interface components {
         RunUpdate: {
             /** Config Version */
             config_version?: string | null;
+            end?: components["schemas"]["RunEnd"] | null;
             /** Ended At */
             ended_at?: string | null;
             /** Fact Version */
@@ -4026,6 +4303,11 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /** SessionIn */
+        SessionIn: {
+            /** Message */
+            message: string;
+        };
         /** SessionOut */
         SessionOut: {
             auth_class: components["schemas"]["AuthClass"];
@@ -4042,7 +4324,7 @@ export interface components {
          * SessionState
          * @enum {string}
          */
-        SessionState: "thinking" | "applying" | "waiting";
+        SessionState: "thinking" | "applying" | "committing" | "waiting" | "stopping";
         /**
          * SessionStatus
          * @description The interactive step a run is in: its state, its last reply and output, and what the person may do.
@@ -4057,12 +4339,24 @@ export interface components {
              * @default false
              */
             can_apply: boolean;
+            /**
+             * Can Commit
+             * @default false
+             */
+            can_commit: boolean;
+            /** Commit Error */
+            commit_error?: string | null;
             /** Conflict */
             conflict?: string | null;
             /** Output */
             output?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Plan Complete
+             * @default false
+             */
+            plan_complete: boolean;
             /**
              * Reply
              * @default
@@ -4094,7 +4388,7 @@ export interface components {
          * SetupCheckId
          * @enum {string}
          */
-        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules";
+        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules" | "secret_scanning";
         /**
          * SetupStatus
          * @enum {string}
@@ -4160,14 +4454,19 @@ export interface components {
         };
         /**
          * StageDay
-         * @description A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day.
+         * @description A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it.
          */
         StageDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
              */
             day: string;
+            /** Runs */
+            runs: number;
             seconds: components["schemas"]["Spread"] | null;
         };
         /**
@@ -4199,6 +4498,8 @@ export interface components {
             machine_seconds: number;
             /** Machine Seconds Per Run */
             machine_seconds_per_run: number;
+            /** Previous Cost Per Run Usd */
+            previous_cost_per_run_usd?: string | null;
             /** Previous Machine Seconds Per Run */
             previous_machine_seconds_per_run?: number | null;
             /** Retries */
@@ -4428,6 +4729,7 @@ export interface components {
             needs?: components["schemas"]["TaskNeeds"] | null;
             /** Parent */
             parent: string | null;
+            planned_by?: components["schemas"]["PlannedBy"] | null;
             /** Position */
             position?: number | null;
             /** Priority */
@@ -4593,6 +4895,7 @@ export interface components {
             stage?: components["schemas"]["CurrentStage"] | null;
             /** Status */
             status: string;
+            trigger?: components["schemas"]["RunTrigger"] | null;
             waiting_for?: components["schemas"]["RunWait"] | null;
         };
         /**
@@ -4621,7 +4924,7 @@ export interface components {
          * TaskState
          * @enum {string}
          */
-        TaskState: "needs_human" | "running" | "ready" | "blocked" | "planned" | "closed";
+        TaskState: "needs_human" | "running" | "idea" | "ready" | "blocked" | "planned" | "closed";
         /** TaskSynced */
         TaskSynced: {
             /** Key */
@@ -4672,9 +4975,12 @@ export interface components {
         };
         /**
          * TimeDay
-         * @description The runs that ended on one UTC day: their total time, machine time and time waiting for a person.
+         * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
+            /** Cost Unknown Runs */
+            cost_unknown_runs: number;
+            cost_usd: components["schemas"]["Spread"] | null;
             /**
              * Day
              * Format: date
@@ -4819,6 +5125,11 @@ export interface components {
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
         };
+        /** VersionRepositories */
+        VersionRepositories: {
+            /** Repositories */
+            repositories: components["schemas"]["RepositoryConfig"][];
+        };
         /** VersionStage */
         VersionStage: {
             /** Id */
@@ -4929,12 +5240,8 @@ export interface components {
         };
         /** WorkflowStageOut */
         WorkflowStageOut: {
-            /** Harness */
-            harness?: string | null;
             /** Max Fixes */
             max_fixes?: number | null;
-            /** Model */
-            model?: string | null;
             /** Prompt */
             prompt?: string | null;
             /** Stage */
@@ -5863,41 +6170,6 @@ export interface operations {
             };
         };
     };
-    new_task_api_v1_projects__project__drafts_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DraftIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DraftStarted"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
@@ -5996,6 +6268,76 @@ export interface operations {
             };
         };
     };
+    list_project_notifications_api_v1_projects__project__notifications_get: {
+        parameters: {
+            query?: {
+                resolved?: components["schemas"]["ResolvedFilter"];
+                unread?: boolean;
+                notification_type?: components["schemas"]["NotificationType"] | null;
+                severity?: components["schemas"]["NotificationSeverity"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_notification_api_v1_projects__project__notifications__notification_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                notification_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_onboarding_api_v1_projects__project__onboarding_get: {
         parameters: {
             query?: never;
@@ -6045,6 +6387,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    new_session_api_v1_projects__project__planning_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_version_repositories_api_v1_projects__project__repositories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRepositories"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRepositories"];
                 };
             };
             /** @description Validation Error */
@@ -6131,6 +6543,19 @@ export interface operations {
                 workflow_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                version?: number | null;
+                stage?: string | null;
+                attempts?: number | null;
+                min_attempts?: number | null;
+                max_attempts?: number | null;
+                failed_stage?: string | null;
+                needed_person?: boolean | null;
+                merge?: components["schemas"]["Merge"] | null;
+                bucket?: components["schemas"]["Bucket"] | null;
+                merged_since?: string | null;
+                merged_until?: string | null;
+                merged_by?: components["schemas"]["MergedBy"] | null;
+                sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
             };
@@ -6145,6 +6570,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description How many runs the filters match. */
+                    "X-Total-Count"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -6206,8 +6633,6 @@ export interface operations {
                 label?: string | null;
                 /** @description Case-insensitive, in the key or the title */
                 text?: string | null;
-                /** @description True: only the drafts (New task's); false: none of them */
-                draft?: boolean | null;
                 /** @description Only the tasks closed at or after this time (UTC when naive); with `scope` closed or all */
                 closed_since?: string | null;
                 /** @description At most this many tasks, from `offset` */
@@ -6275,6 +6700,38 @@ export interface operations {
             };
         };
     };
+    discard_draft_api_v1_projects__project__tasks__key__draft_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     set_task_labels_api_v1_projects__project__tasks__key__labels_patch: {
         parameters: {
             query?: never;
@@ -6329,7 +6786,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunStarted"];
+                    "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_planned_api_v1_projects__project__tasks__key__planned_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */
@@ -6385,7 +6874,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReleaseIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -6917,6 +7410,19 @@ export interface operations {
                 workflow_id?: string | null;
                 since?: string | null;
                 until?: string | null;
+                version?: number | null;
+                stage?: string | null;
+                attempts?: number | null;
+                min_attempts?: number | null;
+                max_attempts?: number | null;
+                failed_stage?: string | null;
+                needed_person?: boolean | null;
+                merge?: components["schemas"]["Merge"] | null;
+                bucket?: components["schemas"]["Bucket"] | null;
+                merged_since?: string | null;
+                merged_until?: string | null;
+                merged_by?: components["schemas"]["MergedBy"] | null;
+                sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;
                 offset?: number;
@@ -6930,6 +7436,8 @@ export interface operations {
             /** @description Successful Response */
             200: {
                 headers: {
+                    /** @description How many runs the filters match. */
+                    "X-Total-Count"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -7250,6 +7758,38 @@ export interface operations {
             };
         };
     };
+    get_output_api_v1_runs__run_id__outputs__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_output_api_v1_runs__run_id__outputs__key__put: {
         parameters: {
             query?: never;
@@ -7318,6 +7858,37 @@ export interface operations {
         };
     };
     apply_api_v1_runs__run_id__session_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commit_api_v1_runs__run_id__session_commit_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -7428,6 +7999,37 @@ export interface operations {
                 "application/json": components["schemas"]["fact__api__routers__interactive__OutputIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_api_v1_runs__run_id__session_pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

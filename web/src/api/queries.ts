@@ -83,12 +83,25 @@ export type NotificationQuery = NonNullable<
   operations["list_notifications_api_v1_notifications_get"]["parameters"]["query"]
 >;
 
+/**
+ * A page of the inbox in `query`'s scope: one project's under the project (a project read, so a viewer and a public
+ * view's visitor read it too), else every project's.
+ */
+async function notificationPage(query: NotificationQuery) {
+  const { project, ...rest } = query;
+  return project
+    ? api.GET("/api/v1/projects/{project}/notifications", {
+        params: { path: { project }, query: rest },
+      })
+    : api.GET("/api/v1/notifications", { params: { query } });
+}
+
 /** The inbox: notifications in a scope (a project, or every one), newest first (a page of the list's `items`). */
 export function notificationsQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "list", query],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/notifications", { params: { query } });
+      const { data, error } = await notificationPage(query);
       if (error) {
         throw new Error("could not load the notifications", { cause: error });
       }
@@ -110,14 +123,18 @@ export const reachableRepositoriesQuery = queryOptions({
   },
 });
 
-/** One notification, whatever the inbox's filter: the item a link (`?item=<id>`) opens. */
-export function notificationQuery(id: number) {
+/** One notification, whatever the inbox's filter: the item a link (`?item=<id>`) opens, under its project if named. */
+export function notificationQuery(id: number, project?: string) {
   return queryOptions({
-    queryKey: ["notifications", "one", id],
+    queryKey: ["notifications", "one", id, project ?? null],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/notifications/{notification_id}", {
-        params: { path: { notification_id: id } },
-      });
+      const { data, error } = project
+        ? await api.GET("/api/v1/projects/{project}/notifications/{notification_id}", {
+            params: { path: { project, notification_id: id } },
+          })
+        : await api.GET("/api/v1/notifications/{notification_id}", {
+            params: { path: { notification_id: id } },
+          });
       if (error) {
         throw new Error("could not load the notification", { cause: error });
       }
@@ -131,9 +148,7 @@ export function notificationCountQuery(query: NotificationQuery) {
   return queryOptions({
     queryKey: ["notifications", "count", query],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/notifications", {
-        params: { query: { ...query, limit: 0 } },
-      });
+      const { data, error } = await notificationPage({ ...query, limit: 0 });
       if (error) {
         throw new Error("could not count the notifications", { cause: error });
       }

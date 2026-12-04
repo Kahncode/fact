@@ -11,8 +11,8 @@ class DayRuns(BaseModel):
     """The runs created on one UTC day, by how they ended."""
 
     day: date
-    merged_by_fact: int = 0  # the change set merged with `fact:auto-merge`
-    merged_after_review: int = 0  # the change set merged after a person reviewed it
+    auto_merged: int = 0  # the change set merged with `fact:auto-merge`
+    human_review: int = 0  # the change set merged with `fact:needs-review`
     failed: int = 0  # outcome `failed` or `needs_human`
     other: int = 0  # anything else, runs still going included
 
@@ -85,10 +85,13 @@ class Spread(BaseModel):
 
 
 class StageDay(BaseModel):
-    """A stage's time per run (machine time, every attempt added) over the runs that ended on one UTC day."""
+    """A stage's time and cost per run (every attempt added) over the runs that ended on one UTC day and reached it."""
 
     day: date
+    runs: int  # the runs that ended that day and reached the stage
     seconds: Spread | None  # None on a day without a run that reached the stage
+    cost_usd: Spread | None  # over the runs whose steps of the stage all reported a cost; None without one
+    cost_unknown_runs: int  # runs with a step of the stage that reported no cost: unknown, never 0
 
 
 class StageInsight(BaseModel):
@@ -111,6 +114,7 @@ class StageInsight(BaseModel):
     first_version: int | None = None  # the first workflow version whose manifest has it, over the whole history
     days: list[StageDay] = []  # every UTC day of the window, by the day each run ended, whatever `version`
     previous_machine_seconds_per_run: float | None = None  # over the previous window, or the previous version's runs
+    previous_cost_per_run_usd: Decimal | None = None  # the same
 
 
 class InsightsWindow(BaseModel):
@@ -192,13 +196,15 @@ class VersionInsight(BaseModel):
 
 
 class TimeDay(BaseModel):
-    """The runs that ended on one UTC day: their total time, machine time and time waiting for a person."""
+    """The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost."""
 
     day: date
     runs: int
     total_seconds: Spread | None  # None on a day without a run
     machine_seconds: Spread | None
     waiting_seconds: Spread | None
+    cost_usd: Spread | None  # the finished runs whose every agent step reported a cost; None without one
+    cost_unknown_runs: int  # finished runs with a step that reported no cost: unknown, never 0
 
 
 class WorkflowInsights(InsightsWindow):

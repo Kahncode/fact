@@ -2,9 +2,9 @@
 Classify's pure half: brief the read-only classify session, parse its answer and decide the change set's route.
 
 Safe in workflow code. A change set goes to `human_review` when any signal holds (`06-workflow-authoring.md`,
-Classify): the spec was ambiguous, a security finding, a schema change, an API change or break, an always-review
-path, the task closed during the run, high risk, a one-way door; and when the classify session gave no valid answer,
-so nothing unjudged is merged. Otherwise `auto_merge`. Assumptions alone never force a review.
+Classify): the spec was ambiguous, a security finding, a schema change, an API change or break, an always-review or
+review-before-merge path, the task closed during the run, high risk, a one-way door; and when the classify session gave
+no valid answer, so nothing unjudged is merged. Otherwise `auto_merge`. Assumptions alone never force a review.
 """
 
 from collections.abc import Sequence
@@ -21,6 +21,7 @@ SIGNAL_REASONS: dict[SignalName, str] = {
     "api_change": "changes the API surface",
     "api_breaking": "breaks the published API",
     "always_review": "touches a path that is always reviewed",
+    "review_before_merge": "touches a path a person reviews before it merges",
     "task_closed": "the task was closed during the run",
 }
 MAX_LISTED_PATHS = 5  # per signal, in a reason

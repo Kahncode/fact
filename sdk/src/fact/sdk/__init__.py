@@ -6,6 +6,7 @@ It is the one module of fact a project workflow imports (`python -m fact.sdk.che
 ```python
 @workflow("standard")
 class Standard(Workflow):
+    harness = claude_code(model="opus")  # every agent step's, unless the step names its own
     implement = Agent("Implement", prompt="implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
     deploy = Script("Deploy preview", run=["uv", "run", ".fact/steps/deploy.py"], input=DeployIn, output=DeployOut)
@@ -23,6 +24,7 @@ from fact.core.activity_contract import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.gates import GateDecision
+from fact.core.harness_spec import Harness, Secret
 from fact.core.onboarding import Home, HomeState, OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
@@ -30,6 +32,7 @@ from fact.sdk.base import FactWorkflow as Workflow
 from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.checks import Checks
+from fact.sdk.harnesses import claude_code, harness, pi, secret
 from fact.sdk.interactive import Interactive
 from fact.sdk.onboarding import Activate, Detect, SetupChecklist, seed_home
 from fact.sdk.review import Review, review_context
@@ -48,6 +51,7 @@ __all__ = [
     "ClassifyRules",
     "Detect",
     "GateDecision",
+    "Harness",
     "Home",
     "HomeState",
     "Interactive",
@@ -60,12 +64,17 @@ __all__ = [
     "ScaffoldInput",
     "ScaffoldResult",
     "Script",
+    "Secret",
     "SetupChecklist",
     "Stage",
     "StageGroup",
     "StepExecutor",
     "Workflow",
+    "claude_code",
+    "harness",
+    "pi",
     "review_context",
+    "secret",
     "seed_home",
     "workflow",
 ]

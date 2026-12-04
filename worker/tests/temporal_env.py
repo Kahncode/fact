@@ -2,6 +2,7 @@
 
 import contextlib
 
+import temporal_server
 from standard_env import IDENTITY
 from temporalio.client import WorkflowHandle
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -15,7 +16,7 @@ async def time_skipping_env() -> WorkflowEnvironment:
     """Start the shared server on first use; `conftest.py` shuts it down at the end of the module."""
     global _env  # noqa: PLW0603 - a per-process singleton, like the server it holds
     if _env is None:
-        _env = await WorkflowEnvironment.start_time_skipping(data_converter=pydantic_data_converter, identity=IDENTITY)
+        _env = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter, identity=IDENTITY)
     return _env
 
 

@@ -9,12 +9,15 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 
 import asyncio
 import os
+import sys
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import asyncpg
 import boto3
 import pytest
+from fact.core import betterleaks, secrets
 from fact.core.db import render
 from fact.core.migrate import upgrade
 from fact.core.settings import S3Settings
@@ -25,6 +28,12 @@ from sqlalchemy import URL, make_url
 # Tests read this checkout's fact.yaml, never one a developer's shell points `FACT_CONFIG` at: an outside file
 # (the main checkout seen from a worktree, say) can carry keys this branch has removed or renamed.
 os.environ.pop("FACT_CONFIG", None)
+
+# Test modules of every package import the helpers in testing/ (such as `temporal_server`) by name;
+# `--import-mode=importlib` adds no path.
+TESTING = str(Path(__file__).parent / "testing")
+if TESTING not in sys.path:
+    sys.path.insert(0, TESTING)
 
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
 
@@ -127,3 +136,34 @@ def local_s3(_s3_server: str) -> S3Settings:
         Bucket=s3.bucket
     )
     return s3
+
+
+# Where the tests find betterleaks when no image installed it: CI installs it here before the tests
+# (`python -I core/src/fact/core/betterleaks.py .tools`), and so can a developer, once.
+TEST_TOOLS = Path(__file__).parent / ".tools"
+
+
+def _preinstalled_betterleaks() -> Path:
+    platform = betterleaks.host_platform()
+    executable = "betterleaks.exe" if platform.startswith("windows") else "betterleaks"
+    for root in (betterleaks.PREINSTALLED, TEST_TOOLS):
+        path = betterleaks.install_dir(root, platform) / executable
+        if path.is_file():
+            return path
+    msg = (
+        f"betterleaks {betterleaks.VERSION} is not installed for the tests, which never download it:"
+        " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
+    )
+    raise betterleaks.BetterleaksError(msg)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _preinstalled_betterleaks_only() -> Iterator[None]:
+    """
+    Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`.tools`), never a download.
+
+    Network is localhost fakes only (the testing skill): a scan without either fails, saying how to install it.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(secrets, "_binary", _preinstalled_betterleaks)
+        yield

@@ -5,13 +5,13 @@ Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
-# what `wait_for_review` saw on a PR: a person merged or closed it, approved it, or requested changes
-ReviewEventType = Literal["merged", "closed", "approved", "changes_requested"]
+# what `wait_for_review` saw on a PR: a person merged or closed it, approved it, requested changes, or commented
+ReviewEventType = Literal["merged", "closed", "approved", "changes_requested", "commented"]
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
 CommentType = Literal["review", "review_comment", "comment"]
 
@@ -33,10 +33,12 @@ class ReviewEvent(_Input):
 
     pr: PRRef
     review_event_type: ReviewEventType
-    review_id: int | None = None  # for `approved` and `changes_requested`
+    review_id: int | None = None  # for `approved`, `changes_requested` and `commented`
     reviewer: str = ""  # the review's author's login
     commit_id: str = ""  # the commit the review was submitted on, which may be older than `pr.head_sha`
     older_approvals: list[int] = Field(default_factory=list)  # earlier unhandled approvals this one supersedes
+    # unhandled `COMMENTED` reviews submitted before this approval: it overtakes them, and none starts a round
+    overtaken_comments: list[int] = Field(default_factory=list)
 
 
 class Comment(_Input):
@@ -78,6 +80,9 @@ class PostRepliesInput(_Input):
     comments: list[Comment]  # what the session read: says where each reply goes
     replies: list[Reply]
     key: str  # one per conversation, so a retried attempt never posts a reply twice
+    # the session step whose replies these are: a secret scrubbed from them is a warning on its outputs
+    step_id: str | None = None
+    step_outputs: dict[str, Any] = Field(default_factory=dict)
 
 
 class WaitForAnswerInput(_Input):

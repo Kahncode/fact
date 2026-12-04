@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
+import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { task } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -118,7 +119,7 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
   expect(rows[1]).toHaveTextContent("Needs youa task for you");
   expect(held).not.toHaveTextContent("carries"); // no sentence from the API
   const waitsOn = await row("Blocked task");
-  expect(waitsOn).toHaveTextContent("Waiting on#3docs#12"); // another repository keeps its name
+  expect(waitsOn).toHaveTextContent("Ready#3docs#12"); // a hold is a ready task's detail; another repository keeps its name
   const planned = within(waitsOn).getByRole("link", { name: "#3" });
   expect(planned.closest("[data-waits-on]")).toContainElement(
     within(waitsOn).getByLabelText("Planned"),
@@ -128,6 +129,26 @@ test("held tasks share one table, a heading row per hold, each waited-on task a 
   await expect
     .poll(() => router.state.location.pathname)
     .toBe(`/projects/acme/tasks/${encodeURIComponent("gh:acme/app#3")}`);
+});
+
+test("a planned task says which tasks wait on it, in All tasks", async () => {
+  serve();
+  server.use(
+    http.get("/api/v1/projects/{project}/tracker", ({ response }) =>
+      response(200).json({
+        task_source_type: "github",
+        tasks_url: "https://github.com/acme/app/issues",
+        search_url: "https://github.com/acme/app/issues",
+      }),
+    ),
+  );
+  renderWithRouter(
+    <AllTasks project="acme" search={{ view: "all" }} onSearchChange={() => undefined} />,
+  );
+
+  const planned = await row("Planned task");
+  expect(planned).toHaveTextContent("Plannedblocks#2");
+  expect(within(planned).getByRole("link", { name: "#2" })).toBeInTheDocument();
 });
 
 test("a click anywhere in a row opens fact's page of the task, and a row has no actions", async () => {

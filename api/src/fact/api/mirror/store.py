@@ -6,15 +6,16 @@ seen held, or becoming held, gets a `task_held` unless it has one or a run in pr
 
 An issue is a full row when it carries a `fact:*` label and its repository is a project's task repository (`project`
 given), its body kept as GitHub has it; otherwise it is kept as a minimal row, without a body, while a full row references it (`compute.prune` drops it after). An
-upsert from a read without relations (a REST listing) keeps the row's relations and clears `relations_synced_at` when
-the issue changed, so the hydrate phase reads it first. Keys are matched case-insensitively.
+upsert from a read without relations (a REST listing) keeps the row's relations and trust, and when the issue changed
+clears `relations_synced_at`, so the hydrate phase reads it first, and its trust, so it is not ready until then. Keys are matched case-insensitively.
 """
 
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
+from fact.api.filed_notifications import is_triaged, task_triaged
 from fact.api.held_notifications import is_held, notify_held
-from fact.api.mirror.issue import Issue, Ref
+from fact.api.mirror.issue import TRUSTED, UNTRUSTED, Issue, Ref
 from fact.api.notification_resolve import task_released
 from fact.core.models import MirroredTask, Run
 from fact.core.tasks.github_fields import priority, work_type
@@ -116,8 +117,21 @@ async def _referenced(session: AsyncSession, keys: list[str]) -> None:
         session.add(row)
 
 
+def _trust(row: MirroredTask, issue: Issue) -> None:
+    """Keep the issue's trust as judged; an issue a REST read saw changed is undecided until GraphQL reads it again."""
+    if not issue.relations and aware(row.updated_at) == issue.updated_at:
+        return
+    trust, distrust = issue.trust, issue.trust.distrust if issue.trust else None
+    decided = trust is not None and trust.decided
+    row.trust = None if not decided else (UNTRUSTED if distrust else TRUSTED)
+    row.untrusted_by, row.untrusted_how = (distrust.login, distrust.how) if distrust else (None, None)
+    if row.trust == TRUSTED:
+        row.trust_held_for = None  # released: a later untrusted change is held again, even by the same person
+
+
 def _fill(row: MirroredTask, issue: Issue, project: str | None, now: datetime) -> None:
     full = project is not None and issue.fact_labelled
+    _trust(row, issue)
     if aware(row.updated_at) != issue.updated_at and not issue.relations:
         row.relations_synced_at = None  # changed since: read its relations first
     row.minimal, row.project, row.repo = not full, project if full else None, issue.repo
@@ -139,14 +153,17 @@ async def upsert(session: AsyncSession, issue: Issue, project: str | None, now: 
     Write `issue` (full when labeled in a task repository of `project`) and the issues it references.
 
     A task that loses its hold here (`fact:needs-human` removed, or the issue closed) resolves its `task_held`; one
-    that gains it (or is first seen with it) gets one (`notify_held`).
+    that gains it (or is first seen with it) gets one (`notify_held`). One triaged here (`fact:ready` or running, or
+    closed) resolves its `task_filed`.
     """
     row = await find(session, issue.key)
     if row is None:
         row = _new(issue.key)
         session.add(row)
-    was_held = is_held(row)
+    was_held, was_triaged = is_held(row), is_triaged(row)
     _fill(row, issue, project, now)
+    if not was_triaged and is_triaged(row):
+        await task_triaged(session, row.key)
     if was_held and not is_held(row):
         await task_released(session, row.key)
     elif not was_held and is_held(row):

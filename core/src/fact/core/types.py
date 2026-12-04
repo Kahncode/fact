@@ -5,18 +5,26 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
+import re
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
+from fact.core.conversation import RunInstruction
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
+from fact.core.run_end import RunEnd
 from fact.core.step_defaults import StepDefaultsConfig
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ArtifactRef = str  # key in the artifact store
 TaskType = Literal["feature", "chore", "bug", "onboard"]  # `onboard`: a project's onboarding (the factory's)
 Complexity = Literal["trivial", "standard", "complex"]
+COMPLEXITIES: tuple[Complexity, ...] = get_args(Complexity)
+# the work types a `type:*` label may name (an `incident` runs as a bug: `github_fields.TYPE_ALIASES`)
+WorkType = Literal["feature", "bug", "chore", "incident"]
+WORK_TYPES: tuple[WorkType, ...] = get_args(WorkType)
+EPIC_TYPE = "epic"  # `type:epic`: a parent, for people; never a work type, never read
 Priority = Literal["urgent", "high", "medium", "low"]  # highest first
 PRIORITIES: tuple[Priority, ...] = ("urgent", "high", "medium", "low")
 
@@ -58,6 +66,36 @@ def cut_text(s: str, max_bytes: int, *, tail: bool = False, whole: str = "", tot
     kept = (encoded[len(encoded) - budget :] if tail else encoded[:budget]).decode("utf-8", errors="ignore")
     note = notice(len(kept.encode("utf-8")))
     return f"{note}\n\n{kept}" if tail else f"{kept}\n\n{note}"
+
+
+# Untrusted text fact puts in a prompt (CI logs, check output) goes in one block, which the prompt calls data, never
+# instructions (`docs/spec/14-dogfooding-and-safety.md`, Security strategy, layer 4).
+UNTRUSTED_TAG = "untrusted-data"
+UNTRUSTED_OPEN = f"<{UNTRUSTED_TAG}>"
+UNTRUSTED_CLOSE = f"</{UNTRUSTED_TAG}>"
+_DELIMITER = re.compile(rf"<(?=\s*/?\s*{UNTRUSTED_TAG})", re.IGNORECASE)  # anything that could open or close a block
+_SOURCE_MAX_BYTES = 512
+
+
+def _inert(text: str) -> str:
+    """Escape every `<` that starts a block delimiter, in any case or spacing, so the text cannot end its block."""
+    return _DELIMITER.sub("&lt;", text)
+
+
+def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str:
+    """
+    Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
+
+    The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
+    escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
+    the block itself afterwards, which would drop its closing delimiter.
+    """
+    origin = limit_text(" ".join(source.split()), _SOURCE_MAX_BYTES)
+    head, foot = f"{UNTRUSTED_OPEN}\nsource: {_inert(origin)}\n\n", f"\n{UNTRUSTED_CLOSE}"
+    body = _inert(text)
+    if max_bytes is not None:
+        body = cut_text(body, max(0, max_bytes - len(f"{head}{foot}".encode())), tail=tail)
+    return f"{head}{body}{foot}"
 
 
 class _Model(BaseModel):
@@ -148,43 +186,23 @@ class StepResult(_Model):
         return v
 
 
-class RouteOverride(_Model):
-    """A partial harness and model choice: a step-level override. Unset fields fall through."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    harness: str | None = None
-    model: str | None = None
-
-
 STAGE_NAME = r"^[a-z][a-z0-9_]*$"  # a stage id
 PROMPT_NAME = r"^[A-Za-z0-9][A-Za-z0-9_-]*$"  # `.fact/prompts/<name>.md`
-ANY_STAGE = "*"  # the stage key whose harness and model apply to every stage of a workflow
 
 
-class StageSettings(RouteOverride):
+class StageSettings(_Model):
     """
-    One stage's settings in a workflow file (`.fact/workflows/<name>.yaml`). Unset fields fall through.
+    One stage's settings in a workflow file (`.fact/workflows/<name>.yaml`). Unset fields fall through to the code.
 
-    `harness` and `model` route its agent sessions (`fact.worker.routing`); `prompt` replaces the prompt the workflow
-    code names (an `Agent`'s, or a `Checks` step's fix prompt); `max_fixes` replaces its fix limit (a `Checks` step's
-    `max_fixes`; on `wait_for_ci`, the `ChangeSet` step's `max_ci_fixes`).
+    `prompt` replaces the prompt the workflow code names (an `Agent`'s, or a `Checks` step's fix prompt); `max_fixes`
+    replaces its fix limit (a `Checks` step's `max_fixes`; on `wait_for_ci`, the `ChangeSet` step's `max_ci_fixes`).
+    A step's harness and model are its code's (`fact.sdk.harness`), never a setting here.
     """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     prompt: str | None = Field(default=None, pattern=PROMPT_NAME)
     max_fixes: int | None = Field(default=None, ge=0)
-
-
-class Route(_Model):
-    """The harness and model an agent step runs on."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    harness: str
-    model: str
-
-
-DEFAULT_ROUTE = Route(harness="claude-code", model="sonnet")
 
 
 class PRRef(_Model):
@@ -197,6 +215,20 @@ class PRRef(_Model):
 MergeMethod = Literal["squash", "merge", "rebase"]
 
 
+class SavedSession(_Model):
+    """
+    An agent session a run saved to the artifact store when it ended: its id, the stage that ran it, and its run.
+
+    A planning run records it as its `session` output when it stops (`fact.sdk.interactive`), and Resume planning hands
+    it to the next run (`RunInput.resumed_session`), which restores the file (`artifacts.session_key(run_id,
+    session_id)`) and resumes the session.
+    """
+
+    run_id: str
+    stage_id: str
+    session_id: str
+
+
 class RunInput(_Model):
     run_id: str
     project: str
@@ -206,11 +238,13 @@ class RunInput(_Model):
     repos: list[RepoCheckout] = Field(default_factory=list)
     complexity: Complexity = "standard"
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
-    defaults: Route = DEFAULT_ROUTE  # the project's `defaults`: harness and model where no stage sets them
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
     handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
+    # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
+    # ended uncommitted (abandoned, expired); its interactive step starts from it
+    proposal: dict[str, Any] | None = None
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
     runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
@@ -221,8 +255,13 @@ class RunInput(_Model):
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
     webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
-    # an interactive step keeps its slot and workspace this long after its last reply (`interactive.idle_release`)
-    idle_release: timedelta = timedelta(minutes=10)
+    # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
+    idle_stop: timedelta = timedelta(minutes=30)
+    # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
+    # it, and falls back to a new session (the handoff and the stored proposal) when its file is missing
+    resumed_session: SavedSession | None = None
+    # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
+    instructions: list[RunInstruction] = Field(default_factory=list)
 
 
 class RunOutput(_Model):
@@ -246,6 +285,9 @@ class RunOutput(_Model):
 
 CHANGE_SET_KEY = "change_set"
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
+PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
+DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
+SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 
 def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
@@ -260,12 +302,17 @@ def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
 
 
 class RunResult(_Model):
-    """How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload)."""
+    """
+    How a run ended: a generic outcome, the outputs its steps recorded, and a summary (cut to fit a payload).
+
+    `end` says, as data, which stage ended a `needs_human` run and how (`RunEnd`), when the framework's loop knows.
+    """
 
     outcome: RunOutcome
     prs: list[PRRef] = Field(default_factory=list)  # the change set's PRs, if it has one
     summary: str = Field(default="")
     outputs: list[RunOutput] = Field(default_factory=list)
+    end: RunEnd | None = None
 
     @field_validator("summary")
     @classmethod

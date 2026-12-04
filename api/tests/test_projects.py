@@ -24,6 +24,7 @@ from fact.core.models import Organization, Project, Run
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, AppEnv, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from issues_env import AppInfo
 from mirror_github import MirrorGitHub
 from run_start_env import Connection, FailingClient
 from sqlalchemy import select
@@ -50,6 +51,9 @@ class FakeHomes:
             msg = f"the App is not installed on {full_name}"
             raise GitHubNotFoundError(msg, 404)
         return _Token(f"tok-{full_name}")
+
+    async def app_info(self) -> AppInfo:
+        return AppInfo()
 
     def api_client(self, token: str | None) -> httpx.AsyncClient:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self._handle))

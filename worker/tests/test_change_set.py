@@ -1,7 +1,8 @@
 """
 `push_branch` then `open_change_set` on `LocalRunner`: push to a local bare remote, then open or reuse its PR.
 
-The fake GitHub reads the branch's head from that remote, as GitHub would after the push.
+The fake GitHub reads the branch's head from that remote, as GitHub would after the push, and mints and revokes the
+push's write tokens.
 """
 
 import subprocess
@@ -9,9 +10,9 @@ from pathlib import Path
 
 import httpx
 import pytest
-from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, WRITE_TOKEN, AppRunGitHub, FakeGitHub, private_key
+from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, AppRunGitHub, FakeGitHub, private_key
 from fact.core.activity_contract import PushBranchInput
-from fact.core.github import GitHubApp
+from fact.core.github import GitHubApp, GitHubAuthError
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities, OpenChangeSetInput
@@ -169,7 +170,12 @@ async def test_pushes_then_creates_then_reuses_pr(  # noqa: PLR0913, PLR0917
     assert patched == [{"body": created["body"]}]
     assert len(fake.posted_prs()) == 1
 
-    secrets = [WRITE_TOKEN, auth_header(WRITE_TOKEN).rpartition(" ")[2]]
+    assert len(fake.write_tokens) == 2  # one per push  # noqa: PLR2004
+    assert fake.revoked == fake.write_tokens  # each revoked as its push ended
+    async with github.api_client(fake.write_tokens[0]) as later:
+        with pytest.raises(GitHubAuthError):
+            await later.get(f"/repos/{FULL_NAME}")
+    secrets = [s for token in fake.write_tokens for s in (token, auth_header(token).rpartition(" ")[2])]
     for stage in ("push", "open_pr"):
         step_log = (tmp_path / "logs" / run_id / stage / "1" / "output.log").read_text(encoding="utf-8")
         assert not any(s in step_log for s in secrets)
@@ -184,6 +190,7 @@ async def test_push_refuses_the_default_or_another_branch(  # noqa: PLR0913, PLR
     runner: LocalRunner,
     run_id: str,
     github: GitHubApp,
+    fake: FakeGitHub,
     checkout: str,
     branch: str,
 ) -> None:
@@ -194,8 +201,30 @@ async def test_push_refuses_the_default_or_another_branch(  # noqa: PLR0913, PLR
     with pytest.raises(ApplicationError) as info:
         await _push(PushActivities(runner, AppRunGitHub(github), reporter), run_id, worktree, branch=branch)
     assert info.value.non_retryable
+    assert fake.revoked == fake.write_tokens != []  # revoked though nothing was pushed
     assert _git("for-each-ref", "--format=%(refname)", cwd=remote) == "refs/heads/main"
     assert _git("rev-parse", "refs/heads/main", cwd=remote) != _git("rev-parse", "HEAD", cwd=worktree)
+
+
+async def test_a_revocation_github_refuses_is_a_warning_and_the_push_passes(  # noqa: PLR0913, PLR0917
+    settings: Settings,
+    remote: Path,
+    reporter: StepReporter,
+    runner: LocalRunner,
+    run_id: str,
+    github: GitHubApp,
+    fake: FakeGitHub,
+    tmp_path: Path,
+) -> None:
+    worktree = await _prepare(settings, remote, reporter, run_id)
+    _commit(worktree, "one.txt")
+    fake.refuse_revoke = True
+
+    pushed = await _push(PushActivities(runner, AppRunGitHub(github), reporter), run_id, worktree)
+
+    assert pushed == _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote)
+    step_log = (tmp_path / "logs" / run_id / "push" / "1" / "output.log").read_text(encoding="utf-8")
+    assert "warning: GitHub did not revoke the push's token" in step_log
 
 
 async def test_without_github_app_is_non_retryable(

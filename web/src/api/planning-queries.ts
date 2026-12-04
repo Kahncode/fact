@@ -5,8 +5,8 @@ import { refusal, useRefetchTasks } from "@/api/task-queries";
 import type { Proposal } from "@/lib/proposal";
 
 // The planning view's reads and actions (docs/spec/08-planning.md, The planner): the interactive step's state and the
-// task's conversation, New task and Plan, and the person's actions in the step (Send, edit the proposal, Apply,
-// Finish). Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
+// task's conversation, New task and Plan (Continue), and the person's actions in the session (Send, edit the
+// proposal, Commit plan, Pause) and Discard of a draft. Every key starts with `runs`, so a run or step hint on the stream refetches them; while a turn or an Apply
 // runs, which sends no hint until it records its reply, they also poll.
 
 const BUSY_MS = 1_500; // a turn or an Apply runs: its reply lands any moment
@@ -50,15 +50,18 @@ function useRefetchRuns() {
   return () => client.invalidateQueries({ queryKey: ["runs"] });
 }
 
-/** New task: create a draft whose body is the first message, and start its planning run. */
+/** New task: start a planning session, its session task's body the first message, and its run. */
 export function useNewTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
     mutationFn: async (message: string) => {
-      const { data, error, response } = await api.POST("/api/v1/projects/{project}/drafts", {
-        params: { path: { project } },
-        body: { message },
-      });
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/planning-sessions",
+        {
+          params: { path: { project } },
+          body: { message },
+        },
+      );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
@@ -66,7 +69,10 @@ export function useNewTask(project: string) {
   });
 }
 
-/** Plan (Continue on a closed draft): start the project's planning workflow on the task. */
+/**
+ * Plan: start the project's planning workflow on the task. On a closed session task it is Continue: an uncommitted
+ * session resumes on the same task, a committed one starts a new session task; the answer's `key` names it.
+ */
 export function usePlanTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
@@ -98,7 +104,7 @@ export function useSendMessage(runId: string) {
   });
 }
 
-/** Replace the proposal with the person's edit: Apply writes it, and the planner hears of it next turn. */
+/** Replace the proposal with the person's edit: it is stored, the commit writes it, the planner hears of it next turn. */
 export function useEditProposal(runId: string) {
   const client = useQueryClient();
   return useMutation({
@@ -114,12 +120,14 @@ export function useEditProposal(runId: string) {
   });
 }
 
-/** Apply: fact writes the proposal through the task source. */
-export function useApply(runId: string) {
-  const refetch = useRefetchRuns();
+/** A session action that takes no body (`POST /runs/{id}/session/<action>`). */
+type SessionPath = "/api/v1/runs/{run_id}/session/commit" | "/api/v1/runs/{run_id}/session/pause";
+
+function useSessionAction(runId: string, path: SessionPath) {
+  const refetch = useRefetchTasks(); // the session task's state follows the run
   return useMutation({
     mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/apply", {
+      const { data, error, response } = await api.POST(path, {
         params: { path: { run_id: runId } },
       });
       if (!response.ok || !data) throw refusal(error, response);
@@ -129,14 +137,28 @@ export function useApply(runId: string) {
   });
 }
 
-/** Finish: the interactive step ends and the run goes on to its end. */
-export function useFinish(runId: string) {
-  const refetch = useRefetchTasks();
+/** Commit plan: the spec lands, the tasks are written, the session ends; a failure shows as `commit_error`. */
+export function useCommitPlan(runId: string) {
+  return useSessionAction(runId, "/api/v1/runs/{run_id}/session/commit");
+}
+
+/** Pause: the planning run ends at once, keeping its draft; Resume planning picks it up. */
+export function usePause(runId: string) {
+  return useSessionAction(runId, "/api/v1/runs/{run_id}/session/pause");
+}
+
+/**
+ * Discard the task's planning draft: an open planning run is cancelled, the work branch deleted, the proposal marked
+ * discarded and a session task closed; the conversation and the runs stay.
+ */
+export function useDiscardDraft(project: string) {
+  const refetch = useRefetchTasks(); // the task's state, its runs and its `draft_saved`
   return useMutation({
-    mutationFn: async () => {
-      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/finish", {
-        params: { path: { run_id: runId } },
-      });
+    mutationFn: async (key: string) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/draft/discard",
+        { params: { path: { project, key } } },
+      );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },

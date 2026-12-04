@@ -1,0 +1,21 @@
+# betterleaks' config for fact's own repository: the default rules, and the few known non-secrets they flag.
+# Pre-commit and CI pass it with --config and --ignore-gitleaks-allow, so a `betterleaks:allow` comment or an ignore
+# file committed elsewhere changes nothing; `.github/**` waits for a person before it merges.
+title = "fact"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "CI's throwaway Postgres service: user and password `postgres`, reachable only inside the job"
+condition = "AND"
+paths = ['''^\.github/workflows/ci\.yaml$''']
+regexTarget = "line"
+regexes = ['''POSTGRES_PASSWORD: postgres\s*$''', '''postgresql://postgres:postgres@localhost:5432/postgres\s*$''']
+
+[[allowlists]]
+description = "detect-secrets' old `.secrets.baseline` (gone since #721): its `hashed_secret` values are SHA-1 hashes of flagged lines, not secrets, and still show in the history of branches that predate the move"
+condition = "AND"
+paths = ['''^\.secrets\.baseline$''']
+regexTarget = "line"
+regexes = ['''^\s*"hashed_secret": "[0-9a-f]{40}",?\s*$''']

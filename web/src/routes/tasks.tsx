@@ -12,7 +12,7 @@ import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
 import { LiveQuery } from "@/components/states";
 import { useRemember } from "@/lib/recent";
-import { isDraftKey, isInternalKey } from "@/lib/task-key";
+import { isSessionTaskKey, isInternalKey } from "@/lib/task-key";
 import { TaskDetail } from "@/components/tasks/task-detail";
 import { FinishedView } from "@/components/tasks/finished-tasks";
 import { AllTasks } from "@/components/tasks/tasks-all";
@@ -97,9 +97,9 @@ export function TasksPage({
   );
 }
 
-/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). A draft's is its planning view. */
+/** One task's page at `/<project>/tasks/<key>`; its header is the task's own (`TaskDetail`). A session task's is its planning view. */
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
-  if (isDraftKey(taskKey)) {
+  if (isSessionTaskKey(taskKey)) {
     return (
       <Navigate
         to="/projects/$project/tasks/$key/plan"
@@ -123,6 +123,7 @@ function TaskPageOf({ project, taskKey }: { project: string; taskKey: string }) 
         query={task}
         source={internal ? "fact" : "the task tracker"}
         quiet
+        size="page"
         loading="Loading the task…"
         failed={`Could not load ${taskKey}.`}
       >

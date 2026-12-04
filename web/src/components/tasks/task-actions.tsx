@@ -1,13 +1,15 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { usePlanTask } from "@/api/planning-queries";
 import { canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
-import { useRunNow } from "@/components/tasks/use-run-now";
+import { DiscardButton } from "@/components/plan/session-actions";
+import { usePlan } from "@/components/tasks/use-plan";
+import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
+import { hasDraft } from "@/lib/planning-draft";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -15,7 +17,7 @@ type RunNow = ReturnType<typeof useRunNow>;
 // A task page's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Tasks): the Tasks page's rows have
 // none, so a run starts only where the task is in view: its page, and a failed run's page (`RunNowButton`).
 
-/** The Run now button, off with why in its tooltip while the task cannot start. */
+/** The Run now button, off with why in its tooltip while the task cannot start; it opens Run now's form. */
 export function RunNowButton({ runNow }: { runNow: RunNow }) {
   const { hint, start } = runNow;
   const button = (
@@ -34,17 +36,23 @@ export function RunNowButton({ runNow }: { runNow: RunNow }) {
   );
 }
 
-/** Run now and Mark ready. Neither (nor Plan) is in the header's command box: it offers nothing that starts work (`page-actions.ts`). */
-function useTaskPageActions(project: string, task: TaskDetail) {
-  const runNow = useRunNow(project, task);
+/**
+ * Run now and Mark ready (a scheduled task switched off too; Mark planned is the sidebar's Ready switch, as an issue's
+ * is). None (nor Plan) is in the header's command box: it offers nothing that starts work (`page-actions.ts`).
+ */
+function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
   const ready = useMarkReady(project);
   const markReady = () => {
     ready.mutate(task.key);
   };
-  return { runNow, ready, markReady, error: runNow.start.error ?? ready.error };
+  const error = runNow.start.error ?? ready.error;
+  return { runNow, ready, markReady, error };
 }
 
-/** Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. */
+/**
+ * Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. While
+ * the task holds a draft it reads Resume planning, with Discard draft (confirmed) beside it.
+ */
 function PlanButton({
   project,
   task,
@@ -54,27 +62,22 @@ function PlanButton({
   task: TaskDetail;
   primary: boolean;
 }) {
-  const navigate = useNavigate();
-  const plan = usePlanTask(project);
+  const { plan, start } = usePlan(project);
+  const draft = hasDraft(task);
   return (
     <>
       <Button
         writes
-        variant={primary ? "default" : "secondary"}
+        variant={primary || draft ? "default" : "secondary"}
         pending={plan.isPending}
         onClick={() => {
-          plan.mutate(task.key, {
-            onSuccess: () =>
-              void navigate({
-                to: "/projects/$project/tasks/$key/plan",
-                params: { project, key: task.key },
-              }),
-          });
+          start(task.key);
         }}
       >
         <Icon name="ai" />
-        Plan
+        {draft ? "Resume planning" : "Plan"}
       </Button>
+      {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
       {plan.error && (
         <p role="alert" className="basis-full text-sm text-status-failed">
           {plan.error.message}
@@ -84,7 +87,7 @@ function PlanButton({
   );
 }
 
-/** Where the run going is followed: a planning run's planning view, any other run's page. */
+/** Where the run going is followed: a planning run's planning view with its page beside it, any other run's page. */
 function GoingRun({
   project,
   task,
@@ -95,32 +98,46 @@ function GoingRun({
   run: { id: string };
 }) {
   const planning = task.runs.some((each) => each.id === run.id && each.trigger === "plan");
+  const openRun = (
+    <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
+      <Icon name="runs" />
+      Open the run
+    </Link>
+  );
+  if (!planning) return <Button asChild>{openRun}</Button>;
   return (
-    <Button asChild>
-      {planning ? (
+    <>
+      <Button asChild>
         <Link to="/projects/$project/tasks/$key/plan" params={{ project, key: task.key }}>
           <Icon name="ai" />
           Open the planning view
         </Link>
-      ) : (
-        <Link to="/projects/$project/runs/$runId" params={{ project, runId: run.id }}>
-          <Icon name="runs" />
-          Open the run
-        </Link>
-      )}
-    </Button>
+      </Button>
+      <Button variant="secondary" asChild>
+        {openRun}
+      </Button>
+    </>
   );
 }
 
 /**
  * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
- * Open in task tracker.
+ * Open in task tracker. Run now stays on a scheduled task switched off.
+ * `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself (`RunNowForm`).
  */
-export function TaskPageActions({ project, task }: { project: string; task: TaskDetail }) {
-  const { runNow, ready, markReady, error } = useTaskPageActions(project, task);
+export function TaskPageActions({
+  project,
+  task,
+  runNow: pageRunNow,
+}: {
+  project: string;
+  task: TaskDetail;
+  runNow: RunNow;
+}) {
+  const { runNow, ready, markReady, error } = useTaskPageActions(project, task, pageRunNow);
   const { going } = runNow;
-  // A planned task cannot run yet: planning it further is the action, so it is the only call to action.
-  const planned = !going && task.state === "planned" && !task.schedule;
+  // An idea or a planned task cannot run yet: planning it further is the action, so it is the only call to action.
+  const planned = !going && (task.state === "planned" || task.state === "idea") && !task.schedule;
   return (
     <div className="flex flex-col items-start gap-1 sm:items-end">
       <div className="flex flex-wrap gap-2">

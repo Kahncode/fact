@@ -1,0 +1,7 @@
+# Deploy paths wait for a person even under merge_all
+
+**What:** #656. `ClassifyRules` gains `review_before_merge_paths` (globs, last field, default empty). `classify_signals` raises a `review_before_merge` signal for each PR file GitHub lists that matches one (`ClassifySignalsInput.review_before_merge_paths`); like every signal it routes `human_review`. `ChangeSetFlow.merge_or_review` does not turn a `human_review` change set into a merge under `on_green="merge_all"` when its classification holds that signal: it keeps `fact:needs-review`, sends `prs_ready` and waits for the review as under `merge`. `Standard` moves `.github/**`, `.railway/**`, `docker/**`, `deploy/**` from `always_review_paths` to `review_before_merge_paths` and adds `scripts/railway_config.py`, `scripts/railway_deploy.py`, `scripts/deploy_changes.py`. The Settings page shows the list ("Review before merge"). fact 0.12.3.
+
+**Why:** CI's deploy runs these paths with the production `RAILWAY_TOKEN` (`docs/spec/14-dogfooding-and-safety.md`, Until 1.0). A signal of its own, rather than a second glob match in the SDK, keeps matching in the control activity on GitHub's file list, never the workspace, and puts the paths among the reasons.
+
+**Choices:** the name says what the paths get (a review before the merge), next to `always_review_paths`. The deploy paths left `always_review_paths` in `Standard`, so a change is not listed twice in its reasons. The field is last in `ClassifyRules` so the SDK snapshot counts it as a compatible addition.

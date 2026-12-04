@@ -3,7 +3,7 @@ import type { Allowed } from "@/lib/access";
 import type { PageAction } from "@/lib/page-actions";
 import type { Recent } from "@/lib/recent";
 import { syncItem } from "@/lib/command-sync";
-import { STATE_LABELS } from "@/lib/tasks-search";
+import { API_STATE_STATUS, STATUS_LABELS } from "@/lib/task-states";
 
 // What the header's search-and-command box lists (docs/spec/11-ui-and-notifications.md, Keyboard and search): the
 // recent tasks and runs, the open page's actions, the pages to go to (project tabs and views, settings), and the
@@ -61,23 +61,23 @@ export interface CommandContext {
   sync?: ((project: string, key: string) => void) | undefined;
   /**
    * What the viewer may do on the open project (`@/lib/access`; all outside a project): without `write`, no action at
-   * all (not even Sync from GitHub, which writes the mirror); a page only with what it `needs` (the Inbox, Settings).
+   * all (not even Sync from GitHub, which writes the mirror); a page only with what it `needs` (Settings).
    */
   allowed?: PageRights | undefined;
 }
 
 /** What the box asks of `Allowed`: whether to offer actions, and the pages a project's tabs need. */
-export type PageRights = Pick<Allowed, "write" | "inbox" | "admin">;
+export type PageRights = Pick<Allowed, "write" | "admin">;
 
-const EVERY_RIGHT: PageRights = { write: true, inbox: true, admin: true };
+const EVERY_RIGHT: PageRights = { write: true, admin: true };
 
 /** A project's pages: its tabs, the Tasks tab's views and its settings, with the words that find them. */
 const PROJECT_PAGES: readonly {
   label: string;
   words: string;
   target: (project: string) => Target;
-  /** What the viewer must be allowed to go there: the Inbox, Settings. */
-  needs?: "inbox" | "admin";
+  /** What the viewer must be allowed to go there: Settings. */
+  needs?: "admin";
 }[] = [
   {
     label: "Home",
@@ -88,7 +88,6 @@ const PROJECT_PAGES: readonly {
     label: "Inbox",
     words: "notifications",
     target: (project) => ({ to: "/projects/$project/inbox", params: { project } }),
-    needs: "inbox",
   },
   {
     label: "Tasks",
@@ -252,7 +251,7 @@ function foundItems(found: Schemas["SearchResults"]): CommandItem[] {
     label: task.key,
     detail: task.title,
     project: task.project,
-    meta: STATE_LABELS[task.state],
+    meta: STATUS_LABELS[API_STATE_STATUS[task.state]],
     done: task.state === "closed",
     command: {
       commandType: "go",

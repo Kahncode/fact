@@ -4,8 +4,8 @@ The `docker` CLI as the docker runner uses it: the run's container and volume, a
 Values the container's commands get (a token among them) reach `docker exec` through the client's own environment, as
 `--env NAME` without a value: never in argv, so never in a process listing, a log line or the container's config.
 
-Every `docker exec` process is already the leader of its own process group. The command runs under a small `sh`
-wrapper that writes its pid (so the group id) to a file in the container's `/tmp` and stays the group's leader. When
+Every `docker exec` process is already the leader of its own process group. The command runs under a small `/bin/sh`
+wrapper (by its absolute path: the agent can put its own `sh` on `PATH`) that writes its pid (so the group id) to a file in the container's `/tmp` and stays the group's leader. When
 the command ends, a second `docker exec` kills that group, since killing the `docker` client stops nothing inside: on
 timeout or cancel to stop the command, and after a normal exit too, so background children (`server &`) die with the
 command as they do with the local runner.
@@ -16,6 +16,7 @@ import posixpath
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from fact.core.logging import get_logger
@@ -28,8 +29,10 @@ log = get_logger(__name__)
 
 DOCKER = "docker"  # the CLI, found on PATH
 REPOS = PurePosixPath("/repos")  # a light container's repository cache (`repo_cache`)
+TOOLS = PurePosixPath("/opt/fact-runner/tools")  # the tools volume, read-only: fact's own betterleaks (`sandbox_tools`)
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
+SH = "/bin/sh"
 CLI_TIMEOUT = 300.0  # `docker run` may wait on a busy daemon
 KILL_TIMEOUT = 30.0
 # `$0` is the pid file, left for the kill to read and remove; the wrapper stays the group's leader so the group id is
@@ -41,22 +44,41 @@ _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); do
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
-def run_args(
-    run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str], repos_volume: str | None = None
-) -> list[str]:
-    """
-    `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
+@dataclass(frozen=True)
+class ExecOptions:
+    """How the docker runner runs a command in the container: its timeout, its standard input, stderr merged or not."""
 
-    The only mounts are the run's named volume and, for a light workspace, its repository cache volume at `/repos`
-    (`repo_cache`): no bind mount, no Docker socket.
-    """
-    hardening = [
+    timeout: float | None = None
+    stdin: bytes | None = None
+    merge_stderr: bool = True
+
+
+def _hardening(pool: RunnerPoolSettings) -> list[str]:
+    return [
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
         "--memory", pool.memory,
         "--cpus", str(pool.cpus),
         "--pids-limit", str(pool.pids),
     ]  # fmt: skip
+
+
+def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow's arguments, and its volumes
+    run_id: str,
+    image: str,
+    pool: RunnerPoolSettings,
+    sandbox_args: Sequence[str],
+    repos_volume: str | None = None,
+    *,
+    tools_volume: str | None = None,
+) -> list[str]:
+    """
+    `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
+
+    The only mounts are the run's named volume, the tools volume read-only (`sandbox_tools`: the push check's
+    betterleaks) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
+    bind mount, no Docker socket.
+    """
     own = [
         "--name", container_name(run_id),
         "--init",
@@ -65,9 +87,33 @@ def run_args(
         "--mount", f"type=volume,source={volume_name(run_id)},target={WORKSPACE}",
         "--workdir", str(WORKSPACE),
     ]  # fmt: skip
+    if tools_volume is not None:
+        own += ["--mount", f"type=volume,source={tools_volume},target={TOOLS},readonly"]
     if repos_volume is not None:
-        own += ["--mount", f"type=volume,source={repos_volume},target={REPOS}"]
-    return ["run", "--detach", *hardening, *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+        own += ["--mount", f"type=volume,source={repos_volume},target={REPOS},readonly"]
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+
+
+def cache_container(run_id: str) -> str:
+    """Name the short-lived container in which fact alone refreshes a run's repository cache (`docker_cache`)."""
+    return f"{container_name(run_id)}-cache"
+
+
+def cache_run_args(run_id: str, image: str, pool: RunnerPoolSettings, repos_volume: str) -> list[str]:
+    """
+    `docker run` arguments of the cache container: the run's hardening and the pool's `run_args`, the cache writable.
+
+    It mounts nothing else and takes none of the workflow's `sandbox_args`; it runs only fact's own git commands.
+    """
+    own = [
+        "--name", cache_container(run_id),
+        "--init",
+        "--user", USER,
+        "--label", f"{LABEL_RUN}={run_id}",
+        "--mount", f"type=volume,source={repos_volume},target={REPOS}",
+        "--workdir", str(REPOS),
+    ]  # fmt: skip
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, image, "sleep", "infinity"]
 
 
 async def docker(args: Sequence[str], timeout: float = CLI_TIMEOUT) -> tuple[int, list[str]]:  # noqa: ASYNC109
@@ -107,8 +153,8 @@ async def ensure_running(container: str) -> None:
 
 
 async def remove(run_id: str) -> None:
-    """Remove the run's container and its volume; both may already be gone."""
-    await docker_ok(["rm", "--force", "--volumes", container_name(run_id)])
+    """Remove the run's container, its cache container and its volume; each may already be gone."""
+    await docker_ok(["rm", "--force", "--volumes", container_name(run_id), cache_container(run_id)])
     await docker_ok(["volume", "rm", "--force", volume_name(run_id)])
 
 
@@ -131,7 +177,7 @@ async def exec_stream(  # noqa: PLR0913 - options are keyword-only
     pidfile = f"/tmp/fact-exec-{uuid.uuid4().hex}.pid"  # noqa: S108 - the container's own /tmp
     names = [flag for name in sorted(env) for flag in ("--env", name)]
     interactive = ["--interactive"] if stdin is not None else []
-    wrapped = [container, "sh", "-c", _WRAPPER, pidfile, *argv]
+    wrapped = [container, SH, "-c", _WRAPPER, pidfile, *argv]
     args = [DOCKER, "exec", *interactive, "--workdir", str(workdir), *names, *wrapped]
     proc = await spawn(args, _HOST_CWD, {**os.environ, **env}, pipe_stdin=stdin is not None, merge_stderr=merge_stderr)
     ended = False
@@ -149,7 +195,7 @@ async def exec_stream(  # noqa: PLR0913 - options are keyword-only
 
 async def _kill_group(container: str, pidfile: str, *, wait: bool) -> None:
     script = _KILL if wait else _KILL_GROUP
-    code, lines = await docker(["exec", container, "sh", "-c", script, pidfile], KILL_TIMEOUT)
+    code, lines = await docker(["exec", container, SH, "-c", script, pidfile], KILL_TIMEOUT)
     if code != 0:
         log.warning("exec_kill_failed", container=container, exit_code=code, output=lines[-5:])
 

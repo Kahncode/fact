@@ -80,10 +80,11 @@ async def test_failed_stream_leaves_nothing(tmp_path: Path) -> None:
         yield b"partial"
         raise ConnectionError
 
-    with pytest.raises(ConnectionError):
-        await store.put_stream("a/b.log", chunks())
-    assert not store.exists("a/b.log")
-    assert not list((tmp_path / ".tmp").iterdir())
+    for scrub in (True, False):
+        with pytest.raises(ConnectionError):
+            await store.put_stream("a/b.log", chunks(), scrub=scrub)
+        assert not store.exists("a/b.log")
+        assert not list((tmp_path / ".tmp").glob("*"))
 
 
 def test_bad_keys_on_put_file_and_open(tmp_path: Path) -> None:
@@ -94,3 +95,24 @@ def test_bad_keys_on_put_file_and_open(tmp_path: Path) -> None:
         store.put_file("../x", src)
     with pytest.raises(InvalidArtifactKeyError):
         store.open("../x")
+
+
+TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token shape betterleaks knows
+
+
+async def test_a_text_a_factory_process_writes_is_stored_scrubbed(tmp_path: Path) -> None:
+    store = LocalArtifactStore(tmp_path, held={"service token": "service-token-9f2c"})
+    store.put_bytes("runs/r/handoff.md", f"token {TOKEN}, key service-token-9f2c".encode())
+    assert store.read("runs/r/handoff.md", 0, 100) == b"token [scrubbed], key [scrubbed]"
+    binary = b"\xff\xfe" + TOKEN.encode()  # not UTF-8: not a text artifact
+    store.put_bytes("runs/r/blob.bin", binary)
+    assert store.read("runs/r/blob.bin", 0, 100) == binary
+
+    async def chunks() -> AsyncIterator[bytes]:
+        yield TOKEN[:10].encode()
+        yield TOKEN[10:].encode()
+
+    await store.put_stream("runs/r/a.log", chunks())
+    assert store.read("runs/r/a.log", 0, 100) == b"[scrubbed]"
+    await store.put_stream("runs/r/b.log", chunks(), scrub=False)  # a runner's upload: it scrubbed it itself
+    assert store.read("runs/r/b.log", 0, 100) == TOKEN.encode()

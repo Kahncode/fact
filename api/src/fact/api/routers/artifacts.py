@@ -4,7 +4,8 @@ Artifacts (`19-cloud.md`, Credentials stay where they belong).
 A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
 (`fact.api.routers.presigned`). The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are
-the factory's own (the control worker's handoff note), through the API.
+the factory's own (the control worker's handoff note), through the API: `PUT` stores a text scrubbed
+(`fact.core.artifacts`), while a runner's presigned upload and live append hold what it scrubbed itself.
 """
 
 import asyncio
@@ -35,7 +36,7 @@ router = APIRouter(prefix="/api/v1")
 Store = Annotated[ArtifactStore, Depends(get_artifacts)]
 Session = Annotated[AsyncSession, Depends(get_session)]
 TEXT_SUFFIXES = (".log", ".jsonl")
-LIVE_NAMES = ("output.log", "transcript.jsonl")  # the files a running step appends to
+LIVE_NAMES = ("output.log", "transcript.jsonl", "events.jsonl")  # the files a running step appends to
 MAX_CHUNK = 4 * 1024 * 1024
 READ_CHUNK = 64 * 1024
 
@@ -144,14 +145,14 @@ async def append_artifact(
     key: str, request: Request, store: Store, session: Session, offset: Annotated[int, Query(ge=0)]
 ) -> ArtifactSize | JSONResponse:
     """
-    Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.
+    Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.
 
     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
     (409, with the current size to resend from).
     """
     _key(key)
     if PurePosixPath(key).name not in LIVE_NAMES or not key.startswith("runs/"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {' or '.join(LIVE_NAMES)} takes appends")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {', '.join(LIVE_NAMES)} take appends")
     await require_artifact_pool(request, session, key)
     if not isinstance(store, LocalArtifactStore):  # S3 has no append: a runner uploads whole files, presigned
         raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Appends need the local store: upload a presigned PUT")

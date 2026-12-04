@@ -21,7 +21,7 @@ const ICONS: Record<CalloutTone, IconName> = {
   neutral: "info",
   attention: "error",
   error: "failed",
-  success: "passed",
+  success: "done",
 };
 
 const ICON_TONES: Record<CalloutTone, string> = {
@@ -65,7 +65,7 @@ export function Callout({
     >
       <div className="flex min-w-0 flex-[1_1_14rem] items-center gap-2">
         {shown !== null && <Icon name={shown} className={cn("shrink-0", ICON_TONES[tone])} />}
-        <div className="min-w-0 wrap-anywhere">{children}</div>
+        <div className="min-w-0 flex-1 wrap-anywhere">{children}</div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>

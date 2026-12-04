@@ -1,19 +1,21 @@
 """`Standard` classifies the change set once CI is green, labels its PRs, and again when a base sync moves a head."""
 
+import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     CLASSIFY_SIGNALS,
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
+    NOTIFY,
     OPEN_CHANGE_SET,
     POST_COMMENT,
     WAIT_FOR_REVIEW,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
-from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, run_standard
-from standard_inputs import MET, REPO
+from standard_inputs import MET, PR, REPO
 
 TWICE = 2
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
@@ -45,6 +47,46 @@ async def test_merge_all_merges_a_change_set_routed_to_review_and_mentions_the_o
     (comment,) = fakes.of(POST_COMMENT)
     assert comment.body.startswith(f"@{REPO.split('/')[0]} ")
     assert "`core/migrations/0009.py`" in comment.body  # the reason classify gave
+
+
+async def test_merge_all_merges_a_change_to_worker_and_names_the_always_review_path() -> None:
+    fakes = FakeActivities(changed_paths=["worker/src/fact/worker/app.py", "docs/notes.md"])
+    result, _ = await run_standard(fakes, "run-merge-all-worker")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    (signals,) = fakes.of(CLASSIFY_SIGNALS)
+    assert signals.prs == [PR]  # judged by the PR's files on GitHub
+    (comment,) = fakes.of(POST_COMMENT)
+    assert "`worker/src/fact/worker/app.py`" in comment.body  # among the reasons, by `Standard`'s own rules
+    assert "docs/notes.md" not in comment.body
+
+
+@pytest.mark.parametrize("path", [".railway/railway.py", ".github/workflows/ci.yaml", "scripts/railway_deploy.py"])
+async def test_merge_all_waits_for_a_person_on_a_deploy_path(path: str) -> None:
+    fakes = FakeActivities(changed_paths=[path, "worker/src/fact/worker/app.py"], pr_state="merged")
+    result, _ = await run_standard(fakes, "run-merge-all-deploy")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")  # by the person
+    assert not fakes.of(MERGE_CHANGE_SET)  # fact never merged it
+    assert fakes.of(WAIT_FOR_REVIEW)
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == "human_review"  # `fact:needs-review`
+    assert f"`{path}`" in "; ".join(labeled.change_set.classification.reasons)
+    (ready,) = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.PRS_READY]
+    assert f"`{path}`" in str(ready.model_dump())
+    assert not fakes.of(POST_COMMENT)  # no after-merge comment: the review came first
+
+
+async def test_merge_all_waits_for_a_person_when_the_signals_cannot_be_read() -> None:
+    fakes = FakeActivities(broken=CLASSIFY_SIGNALS, changed_paths=[".railway/railway.py"], pr_state="merged")
+    result, _ = await run_standard(fakes, "run-merge-all-unread")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")  # by the person
+    assert not fakes.of(MERGE_CHANGE_SET)
+    assert fakes.of(WAIT_FOR_REVIEW)
+    (labeled,) = fakes.of(LABEL_CHANGE_SET)
+    assert labeled.change_set.classification.route == "human_review"
+    assert not fakes.of(POST_COMMENT)
 
 
 async def test_merge_all_says_nothing_on_a_change_set_that_needed_no_review() -> None:

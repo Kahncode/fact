@@ -2,23 +2,29 @@
 `POST /api/v1/runs`: start the project's workflow for a task; `start_task` is also how `start_next` starts.
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
-Plan, New task and Continue (`fact.api.routers.planning`). A draft runs nothing else, so `POST /runs` refuses one.
+Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`).
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
 while it is due.
+
+Every start takes the task's pending instructions for its next run (`fact.api.run_instructions`), a Run now's own
+`instructions` stored first: the run gets them in `RunInput.instructions`, and they are taken only once Temporal took it.
 """
 
 from dataclasses import replace
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import audit, run_instructions
 from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
+from fact.api.planning_sessions import latest_draft
 from fact.api.pools import pool_load
 from fact.api.projects import is_paused, registered
 from fact.api.run_counts import run_histories
@@ -26,6 +32,7 @@ from fact.api.run_start import (
     FoundTask,
     StartError,
     active_run_id,
+    admitted_workspace,
     find_internal,
     find_task,
     latest_handoff,
@@ -37,6 +44,7 @@ from fact.api.run_start import (
     workflow_id,
     workflow_type,
 )
+from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
@@ -52,9 +60,10 @@ from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
-from fact.core.tasks import is_draft, is_internal
+from fact.core.tasks import is_internal, is_session_task
+from fact.core.tasks.issue_trust import describe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,6 +88,9 @@ class RunStart(BaseModel):
     # false: the new run gets no handoff note, as after a forced stop (its last run wrote none, and an older run's note
     # predates the work it pushed)
     handoff: bool = True
+    # a person's instructions for this run (Run now): stored pending just before the start, which takes them with any
+    # a release left (`fact.api.run_instructions`)
+    instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
 
 
 class RunStarted(BaseModel):
@@ -89,19 +101,21 @@ class RunStarted(BaseModel):
     temporal_url: str
 
 
-async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> FoundTask:
+async def _find(settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False) -> FoundTask:
     try:
         if is_internal(body.task_key):  # its subject may be onboarding
             projects = await registered(session, onboarding=True)
             found = await find_internal(settings, session, projects, body.task_key, body.project)
         else:
-            found = await find_task(settings, await registered(session), body.task_key, body.project)
+            projects = await registered(session)
+            found = await find_task(settings, projects, body.task_key, body.project, trust=not plan)
     except StartError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     except ConfigError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     except TaskReadError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    found = await admitted_workspace(session, found)
     # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
     # would never start
     mismatch = incompatible(found.config)
@@ -109,6 +123,9 @@ async def _find(settings: Settings, session: AsyncSession, body: RunStart) -> Fo
         raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
     if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
         raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")
+    if (untrusted := found.check.untrusted) is not None:  # every start but a planning session's
+        detail = {"message": f"fact will not run {body.task_key}: {describe(untrusted)}", "untrusted": untrusted.how}
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     ancestor = found.check.gated_by
     if ancestor and not body.override_deps:
         message = f"{body.task_key} is under {ancestor}, which is not marked ready"
@@ -236,37 +253,45 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
     run.outcome = RunOutcome.FAILED
     clear(run)  # it never ran: its slot is free at once
     row = await session.get(MirroredTask, run.task_id) if run.task_id is not None else None
-    if row is not None and found.due_since is not None and row.due_since is None:
-        row.due_since = found.due_since  # the run never started: it consumed no fire
+    if row is not None and found.due_since is not None and row.due_since is None and not is_off(row):
+        row.due_since = found.due_since  # the run never started: it consumed no fire (none while switched off)
     await session.commit()
 
 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
     """Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`)."""
-    started = await start_task(request.app.state, body, session, user=request.state.viewer.user_id)
+    viewer = request.state.viewer.user_id
+    started = await start_task(request.app.state, body, session, user=viewer, author=await author_of(request, session))
     project = await session.scalar(select(Project).where(Project.name == started.project))
     await audit.record(session, request, "run.start", started.run_id, project=project)
     await session.commit()
     return started
 
 
-async def start_task(
-    state: State, body: RunStart, session: AsyncSession, *, plan: bool = False, user: int | None = None
+async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
+    state: State,
+    body: RunStart,
+    session: AsyncSession,
+    *,
+    plan: bool = False,
+    user: int | None = None,
+    author: str = "",
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
 
-    With `plan`, the project's planning workflow runs on the task, a draft's only workflow. `user` is the person who
-    starts it (`runs.started_by_user`), None for the scheduler or the factory itself.
+    With `plan`, the project's planning workflow runs on the task, a session task's only workflow. `user` is the person who
+    starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
+    `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`).
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
-    found = await _find(settings, session, body)
+    found = await _find(settings, session, body, plan=plan)
     if plan:
         found = _planning(found)
-    elif is_draft(found.check.task.key):
-        detail = f"{found.check.task.key} is a draft: it only runs its planning (Plan or Continue on its page)"
+    elif is_session_task(found.check.task.key):
+        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
@@ -277,10 +302,15 @@ async def start_task(
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, session, found)
+    # pending until a start takes them: this one, or the next if it fails
+    await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
+    await session.commit()
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user)
+        given = await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
+        draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         pool = settings.pool(found.config.runner_pool)
@@ -292,10 +322,12 @@ async def start_task(
             started_by,
             webhooks=settings.github_webhooks,
             number=number,
-            idle_release=settings.interactive.idle_release,
+            idle_stop=settings.interactive.idle_stop,
             runner_workflow=pool.runner_workflow if pool else None,
             job_deadline_margin=pool.job_deadline_margin if pool else None,
-        )
+            proposal=draft.proposal if draft else None,
+            resumed_session=draft.saved if draft else None,
+        ).model_copy(update={"instructions": [each.instruction for each in given]})
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:
@@ -311,6 +343,7 @@ async def start_task(
         break
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
+    await run_instructions.take(session, run, given)
     await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)

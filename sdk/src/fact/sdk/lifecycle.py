@@ -3,8 +3,9 @@ The run lifecycle, a component of the run: the framework runs it around the proj
 
 The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temporal run method, which calls
 `run_lifecycle`: record the start (with the worker version the run is pinned to and the stage manifest the UI draws) and report it to the task, run
-`steps()`, file the follow-ups its agents left (`fact.sdk.follow_ups`, unless a person stopped it), then end the run,
-whatever happened:
+`steps()`, file the follow-ups its agents left (`fact.sdk.follow_ups`) on every end but a stop (a failed or
+`needs_human` end and a Temporal failure included, so what an agent delivered is not lost with the run), then end the
+run, whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
   `succeeded`, or `nothing_to_do` when no step recorded an output;
@@ -12,8 +13,10 @@ whatever happened:
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
-Every end records the outcome, reports it to the task (`report_run_end`), sends the run-end notification
-(`notify_run_end`: a scheduler run that ended well sends none), tears the workspace down when the run succeeded and
+Every end records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
+state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
+(`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
+sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
 `fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
@@ -33,9 +36,11 @@ with workflow.unsafe.imports_passed_through():
         RECORD_OUTPUT,
         RECORD_RUN_FINISHED,
         RECORD_RUN_STARTED,
+        RECORD_STEP_OUTCOME,
         RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,
+        StepOutcomeInput,
         TaskEvent,
     )
     from fact.core.enums import (
@@ -52,8 +57,9 @@ with workflow.unsafe.imports_passed_through():
 
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
-# how a run's end reaches its task: a merged change set closes it; the others hold it (`fact:needs-human`,
-# `task_held`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
+# how a run's end reaches its task: a merged change set closes it, and so does a `succeeded` run with no change set
+# but a `tasks` output (`completed`: what it filed was its work); the others hold it (`fact:needs-human`,
+# `task_held`), but a planning run's `stopped` says nothing (`_planning_stop`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
     RunOutcome.NEEDS_HUMAN: "needs_human",
@@ -86,12 +92,13 @@ class LifecycleSteps(Component):
             await run.record(RECORD_RUN_STARTED, started)
             await run.tasks.report("run_started")
             ended = await self._steps()
-            if not run.stop_requested():
+            if not run.stop_requested() and (ended is None or ended.outcome != RunOutcome.STOPPED):
                 await run.follow_up_steps.file()
         except (FailureError, asyncio.CancelledError) as exc:  # a canceled activity may raise either
             if run.stop_requested():
                 return await run.stops.stop()
             if isinstance(exc, FailureError):
+                await run.follow_up_steps.file()  # what the agents delivered is not lost with the failure
                 await self.end_run(self._result(RunResult(outcome=RunOutcome.FAILED, summary=_failure(exc))))
             raise
         result = self._result(ended)
@@ -110,8 +117,11 @@ class LifecycleSteps(Component):
         """Record the end, report it to the task (`detail`, else the summary), notify, tear down, post the cost."""
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        await run.record(RECORD_RUN_FINISHED, RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome))
-        if (event := self._end_event(result)) is not None:
+        finished = RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome, end=result.end)
+        await run.record(RECORD_RUN_FINISHED, finished)
+        if (event := self._end_event(result)) == "completed":
+            await run.tasks.report_end(event, _filed(result))
+        elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
         if self._done(result) and not run.github_runner.enabled:
@@ -135,6 +145,30 @@ class LifecycleSteps(Component):
         tasks = {"created": {**data["created"], **created}, "edited": sorted({*data["edited"], *edited})}
         await self.record_output(RunOutput(output_type=OutputType.TASKS, key=TASKS_KEY, data=tasks))
 
+    async def record_step_tasks(self, created: list[str], edited: list[str]) -> None:
+        """
+        Add tasks an Apply created and edited to the `tasks` output of the step that applied (`run.last_step`).
+
+        The planning view's Apply runs after the turn that proposed, and a report's after its agent step: the run's last
+        agent step is the one that produced them, and its side panel lists them. Nothing when the Apply wrote none.
+        """
+        step = self.run.last_step
+        step_id = step.outputs.get("step_id") if step is not None else None
+        if step is None or not isinstance(step_id, str) or not (created or edited):
+            return
+        earlier = step.outputs.get(TASKS_KEY)
+        earlier = earlier if isinstance(earlier, dict) else {}
+        tasks = {
+            "created": list(dict.fromkeys([*earlier.get("created", []), *created])),
+            "edited": list(dict.fromkeys([*earlier.get("edited", []), *edited])),
+        }
+        outputs = {**step.outputs, TASKS_KEY: tasks}
+        self.run.last_step = step.model_copy(update={"outputs": outputs})
+        recorded = {k: v for k, v in outputs.items() if k != "step_id"}
+        await self.run.record(
+            RECORD_STEP_OUTCOME, StepOutcomeInput(run_id=self.run.input.run_id, step_id=step_id, outputs=recorded)
+        )
+
     def change_set_state(self) -> str | None:
         """Return the state of the run's change set (`ChangeSetState`), or None before one is opened."""
         change_set = self.run.outputs.get(CHANGE_SET_KEY)
@@ -146,8 +180,11 @@ class LifecycleSteps(Component):
 
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
-        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing.
+        does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
+        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`).
         """
+        if self._planning_stop(result):
+            return
         state = self.change_set_state() if result.outcome == RunOutcome.SUCCEEDED else None
         human = self.run.human
         if state == ChangeSetState.MERGED and self.run.merged_by_fact:
@@ -177,17 +214,36 @@ class LifecycleSteps(Component):
         if outcome == RunOutcome.SUCCEEDED and not outputs:
             outcome = RunOutcome.NOTHING_TO_DO
         summary = ended.summary if ended is not None and ended.summary else ", ".join(o.url for o in outputs if o.url)
-        return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs)
+        end = ended.end if ended is not None else None
+        return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs, end=end)
 
     @staticmethod
     def _done(result: RunResult) -> bool:
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
 
+    def _planning_stop(self, result: RunResult) -> bool:
+        """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""
+        return result.outcome == RunOutcome.STOPPED and type(self.run.workflow).planning
+
     def _end_event(self, result: RunResult) -> TaskEvent | None:
-        if result.outcome == RunOutcome.SUCCEEDED:
-            return CHANGE_SET_EVENTS.get(self.change_set_state() or "")
-        return END_EVENTS.get(result.outcome)
+        if self._planning_stop(result):
+            return None
+        if result.outcome != RunOutcome.SUCCEEDED:
+            return END_EVENTS.get(result.outcome)
+        if (state := self.change_set_state()) is not None:
+            return CHANGE_SET_EVENTS.get(state)
+        # only the tasks it filed (a design's follow-ups): its work is done, so the task closes; a planning run's task
+        # is the one it plans, and stays open
+        if TASKS_KEY in self.run.outputs and not type(self.run.workflow).planning:
+            return "completed"
+        return None
+
+
+def _filed(result: RunResult) -> str:
+    """Name the tasks the run created (its `tasks` output), for the comment that closes its task; "" for none."""
+    tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
+    return ", ".join(tasks.get("created", {}).values())
 
 
 def _failure(exc: FailureError) -> str:

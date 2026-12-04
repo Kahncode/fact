@@ -3,6 +3,10 @@ A fake GitHub for the task mirror tests: the REST listing and reads, the GraphQL
 
 PRs are read one at a time (`GET /repos/{repo}/pulls/{n}`, from `pulls`: number -> `open`, `merged` or `closed`).
 
+Each issue's GraphQL node carries its history (author, the `fact:ready` label event, edits) for its trust: by default
+written and labeled by `MAINTAINER`; `GET /repos/{repo}/collaborators/{login}/permission` answers `write` for
+`maintainers` (`permission_status` fails it), `read` for anyone else.
+
 The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
 sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
 labels, comments and closing.
@@ -19,7 +23,7 @@ from typing import Any
 
 import httpx
 from fact.core.github import github_client
-from issues_env import PROJECT_YAML
+from issues_env import BOT, MAINTAINER, PROJECT_YAML, AppInfo, history
 
 REPO = "acme/app"
 _ALIAS = re.compile(r'(n\d+): repository\(owner: "([^"]+)", name: "([^"]+)"\) \{ issueOrPullRequest\(number: (\d+)\)')
@@ -41,6 +45,11 @@ class Fake:
     closed: int | None = None  # when it was closed, in minutes after `_START`
     parent: int | None = None
     blocked_by: list[int] = field(default_factory=list)
+    author: str = MAINTAINER
+    labeled_by: str | None = MAINTAINER  # who applied `fact:ready`, at minute `labeled_at`; None: no event yet
+    labeled_at: int = 1
+    edits: list[tuple[str, int]] = field(default_factory=list)  # (editor, minute) of each body edit
+    bots: frozenset[str] = frozenset({BOT})  # the logins above that are bots
 
 
 @dataclass
@@ -53,6 +62,8 @@ class MirrorGitHub:
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
     pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
+    maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
+    permission_status: int = 200
 
     def add(self, n: int, *labels: str, **kw: Any) -> Fake:  # noqa: ANN401
         self.issues[n] = Fake(title=f"Issue {n}", labels=list(labels), **kw)
@@ -183,13 +194,16 @@ class MirrorGitHub:
             "parent": self._ref(f.parent) if f.parent else None,
             "subIssues": {"nodes": [self._ref(c) for c in subs]},
             "blockedBy": {"nodes": [self._ref(b) for b in f.blocked_by if b in self.issues]},
+            **history(f.author, f.labeled_by, f.edits, f.bots, f.labeled_at),
         }
 
     def _graphql(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         query, variables = body["query"], body["variables"]
         data: dict[str, Any] = {}
-        if "$number" in query:
+        if "issue(number: $number)" in query:  # a start's read of one issue's history
+            data["repository"] = {"issue": self.node(variables["number"])}
+        elif "$number" in query:
             data["repository"] = {"issueOrPullRequest": self.node(variables["number"])}
         else:
             data["nodes"] = [self.node(int(i.removeprefix("I_"))) for i in variables["ids"]]
@@ -206,13 +220,20 @@ class MirrorGitHub:
             "X-RateLimit-Reset": str(reset),
         }
 
+    def _permission(self, login: str) -> httpx.Response:
+        if self.permission_status != 200:  # noqa: PLR2004 - HTTP OK
+            return httpx.Response(self.permission_status, json={"message": "unavailable"})
+        return httpx.Response(200, json={"permission": "write" if login in self.maintainers else "read"})
+
     def handle(self, request: httpx.Request) -> httpx.Response:
-        if request.url.path == "/graphql":
+        parts = request.url.path.strip("/").split("/")
+        if parts[3:4] == ["collaborators"]:
+            response = self._permission(parts[4])
+        elif request.url.path == "/graphql":
             response = self._graphql(request)
         elif "/contents/" in request.url.path:  # no repository serves files: a home without a checkout is unread
             response = httpx.Response(404, json={"message": "Not Found"})
         else:
-            parts = request.url.path.strip("/").split("/")
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
             elif parts[3] == "pulls":
@@ -242,6 +263,9 @@ class FakeApp:
 
     async def installation_token(self, full_name: str) -> _Token:
         return _Token(f"tok-{full_name}")
+
+    async def app_info(self) -> AppInfo:
+        return AppInfo()
 
     def api_client(self, token: str | None) -> httpx.AsyncClient:
         return github_client(token, api_url="https://gh.test", transport=httpx.MockTransport(self.github.handle))

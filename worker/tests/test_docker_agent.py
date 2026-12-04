@@ -1,4 +1,8 @@
-"""An agent step on DockerRunner against real Docker: `claude` is a fake inside the test image, replaying a stream."""
+"""
+An agent step on DockerRunner against real Docker: the harness is a fake inside the test image, by the protocol.
+
+The harness command, its protocol files and the session files its result names are all in the run's container.
+"""
 
 import json
 import shutil
@@ -13,13 +17,14 @@ from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import AgentStepInput, SessionFileInput, ShellStepInput
 from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
+from fact.core.harness_protocol import HarnessResult
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
-from fact.core.types import RepoCheckout, Route, StepResult, Task, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import RepoCheckout, StepResult, Task, WorkspaceHandle, WorkspaceSpec
+from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
-from fact.worker.harnesses import ClaudeCodeHarness
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecLine
 from fact.worker.runners.docker_cli import container_name, volume_name
@@ -28,19 +33,21 @@ from temporalio.testing import ActivityEnvironment
 FIXTURES = Path(__file__).parent / "fixtures"
 FULL_NAME = "acme/widget"
 OAUTH = "sk-ant-oat01-fake-4c1d"
-SESSION = "80ea6d1c-fe93-46a2-866a-e0872757af8d"  # the session id of claude_stream_ok.jsonl
+SESSION = "80ea6d1c-fe93-46a2-866a-e0872757af8d"
+SESSION_FILE = f"/workspace/.claude-config/projects/-workspace/{SESSION}.jsonl"  # on the run's volume
 ANSWER = {"status": "done", "summary": "Did it in the container."}
+USAGE = {"tokens_in": 32612, "tokens_out": 4, "cache_read_tokens": 13121, "cache_write_tokens": 19489}
+RAW_LINE = json.dumps({"type": "system", "subtype": "init", "session_id": SESSION})
 TASK = Task(key="gh:acme/widget#148", id="148", title="Run in the container")
 # a check that passes only where the clone is: in the container, at /workspace/widget
 REPO_YAML = 'lint:\n  - [sh, -c, "test \\"$(pwd)\\" = /workspace/widget"]\n'
 DOCKERFILE = f"""FROM {BASE_IMAGE}
 RUN apk add --no-cache git git-lfs python3 && adduser -D -u 1000 fact && mkdir /workspace && chown fact:fact /workspace
 COPY --chown=fact:fact remote.git /srv/remote.git
-COPY fake_claude.py stream.jsonl /opt/fake/
-COPY claude /usr/local/bin/claude
-RUN chmod 755 /usr/local/bin/claude
-ENV FAKE_STREAM=/opt/fake/stream.jsonl FAKE_RECORD=/tmp/fake-record.json
+COPY fake_harness.py script.json /opt/fake/
 """
+RECORD = "/tmp/fake-record.jsonl"  # noqa: S108 - the container's /tmp
+HARNESS = ["python3", "/opt/fake/fake_harness.py", "/opt/fake/script.json"]
 
 pytestmark = [needs_docker, pytest.mark.timeout(300)]  # the first test builds the image
 
@@ -50,17 +57,33 @@ def _run(*args: str, cwd: Path | None = None, check: bool = True) -> str:
     return result.stdout.strip()
 
 
-def _stream_with_answer() -> str:
-    """Return the recorded OK stream, its result carrying the structured answer `--json-schema` asks for."""
-    lines = (FIXTURES / "claude_stream_ok.jsonl").read_text(encoding="utf-8").splitlines()
-    result = json.loads(lines[-1])
-    lines[-1] = json.dumps({**result, "structured_output": ANSWER})
-    return "\n".join(lines) + "\n"
+def _script() -> str:
+    """Return the fake harness's script: an answered session whose file is on the volume, resumed only when it is there."""
+    result = HarnessResult(
+        end="answered",
+        answer=ANSWER,
+        session_id=SESSION,
+        session_files=[SESSION_FILE],
+        usage={**USAGE, "cost_usd": 0.00403121},
+    )
+    script = {
+        "record": RECORD,
+        "raw": [RAW_LINE],
+        "events": [json.dumps({"event": "session", "session_id": SESSION})],
+        "session_files": {SESSION_FILE: RAW_LINE + "\n"},
+        "resume_check": True,
+        "result": result.model_dump(mode="json"),
+    }
+    return json.dumps(script)
+
+
+async def _fake(_spec: AgentStepInput) -> list[str]:
+    return HARNESS
 
 
 @pytest.fixture(scope="module")
 def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
-    """Build the test image: `main` with an `implement` prompt in /srv/remote.git, and the fake `claude` on PATH."""
+    """Build the test image: `main` with an `implement` prompt in /srv/remote.git, and the fake harness."""
     context = tmp_path_factory.mktemp("agent-image")
     seed = context / "seed"
     _run("git", "init", "-b", "main", str(seed))
@@ -71,9 +94,8 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     _run("git", "-C", str(seed), "add", ".")
     _run("git", "-C", str(seed), "-c", "user.name=seed", "-c", "user.email=seed@example.com", "commit", "-m", "init")
     _run("git", "clone", "--bare", str(seed), str(context / "remote.git"))
-    shutil.copy(FIXTURES / "fake_claude.py", context / "fake_claude.py")
-    (context / "stream.jsonl").write_bytes(_stream_with_answer().encode("utf-8"))
-    (context / "claude").write_bytes(b'#!/bin/sh\nexec python3 /opt/fake/fake_claude.py "$@"\n')
+    shutil.copy(FIXTURES / "fake_harness.py", context / "fake_harness.py")
+    (context / "script.json").write_text(_script(), encoding="utf-8")
     (context / "Dockerfile").write_text(DOCKERFILE, encoding="utf-8")
     tag = f"fact-test/docker-agent:{uuid.uuid4().hex[:12]}"
     _run("docker", "build", "--quiet", "--tag", tag, str(context))
@@ -92,15 +114,15 @@ async def run_id(client: httpx.AsyncClient) -> AsyncIterator[str]:
 
 
 class Sandbox:
-    """The run's container, and an agent step on it with Claude Code as the harness."""
+    """The run's container, and an agent step on it with the fake harness."""
 
     def __init__(self, settings: Settings, image: str, client: httpx.AsyncClient, tmp_path: Path) -> None:
         pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
         self.runner = DockerRunner(settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git")
-        harness = ClaudeCodeHarness(self.runner, oauth_token=OAUTH)
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
-        self.agent = AgentActivities({harness.name: harness}, reporter, self.runner)
-        self.sessions = SessionActivities({harness.name: harness}, reporter)
+        secrets = {"CLAUDE_CODE_OAUTH_TOKEN": OAUTH}  # what the pool gives harness commands
+        self.agent = AgentActivities(reporter, self.runner, secrets=lambda: secrets, command=_fake, follow_interval=0.1)
+        self.sessions = SessionActivities(self.runner, reporter)
         self.shell = ShellActivities(self.runner, reporter)
         self.client = client
 
@@ -116,7 +138,7 @@ class Sandbox:
             handle=handle,
             task=TASK,
             prompt_name="implement",
-            defaults=Route(harness="claude-code", model="sonnet"),
+            harness=claude_code(),
             resume_session_id=resume,
             context="the worker restarted",
         )
@@ -132,7 +154,9 @@ def sandbox(settings: Settings, image: str, client: httpx.AsyncClient, tmp_path:
     return Sandbox(settings, image, client, tmp_path)
 
 
-async def test_agent_step_runs_claude_in_the_container_and_records_its_result(sandbox: Sandbox, run_id: str) -> None:
+async def test_an_agent_step_runs_its_harness_in_the_container_and_records_its_result(
+    sandbox: Sandbox, run_id: str
+) -> None:
     handle = await sandbox.prepare(run_id)
 
     result = await sandbox.step(handle)
@@ -143,17 +167,25 @@ async def test_agent_step_runs_claude_in_the_container_and_records_its_result(sa
     assert step["tokens_in"] == 2 + 19489 + 13121
     assert float(step["cost_usd"]) == pytest.approx(0.00403121, abs=1e-6)  # stored to the micro-dollar
     transcript = (await sandbox.client.get(f"/api/v1/artifacts/{step['transcript_ref']}")).text
-    assert json.loads(transcript.splitlines()[0])["session_id"] == SESSION  # written on the host from the stream
+    assert transcript.splitlines() == [RAW_LINE]  # written on the host from the harness's stdout
+    events = await sandbox.client.get(f"/api/v1/artifacts/runs/{run_id}/implement/1/events.jsonl")
+    assert json.loads(events.text.splitlines()[0])["session_id"] == SESSION  # read from the container
 
-    record = json.loads(await sandbox.out(handle, "cat", "/tmp/fake-record.json"))  # noqa: S108 - the container's /tmp
-    assert record["prompt"] == "Implement 148 in /workspace\n"  # the prompt from the clone in the container
-    assert record["argv"][record["argv"].index("--permission-mode") + 1] == "bypassPermissions"
-    assert (record["oauth_token"], record["config_dir"]) == (OAUTH, "/workspace/.claude-config")
-    # the token reached the agent command alone: not another command, nor the container's config
+    records = await sandbox.out(handle, "cat", RECORD)
+    (record,) = [json.loads(line) for line in records.splitlines()]
+    assert record["request"]["prompt"] == "Implement 148 in /workspace\n"  # the prompt from the clone in the container
+    assert (record["request"]["isolation"], record["cwd"]) == ("container", "/workspace")
+    assert record["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == OAUTH
+    assert record["env"]["FACT_HARNESS_REQUEST"] == "/workspace/.fact-harness/implement-1/request.json"
+    # the token reached the harness command alone: not another command, nor the container's config
     assert await sandbox.out(handle, "sh", "-c", 'echo "${CLAUDE_CODE_OAUTH_TOKEN:-unset}"') == "unset"
     assert OAUTH not in _run("docker", "inspect", container_name(run_id))
     mounts = json.loads(_run("docker", "inspect", "--format", "{{json .Mounts}}", container_name(run_id)))
-    assert [(m["Type"], m["Destination"]) for m in mounts] == [("volume", "/workspace")]  # no host path, no ~/.claude
+    # no host path, no ~/.claude: the run's volume, and fact's tools read-only
+    assert sorted((m["Type"], m["Destination"], m["RW"]) for m in mounts) == [
+        ("volume", "/opt/fact-runner/tools", False),
+        ("volume", "/workspace", True),
+    ]
 
 
 async def test_a_session_resumed_after_a_container_restart_finds_its_store(sandbox: Sandbox, run_id: str) -> None:
@@ -165,7 +197,7 @@ async def test_a_session_resumed_after_a_container_restart_finds_its_store(sandb
     unknown = await sandbox.step(handle, attempt=3, resume="no-such-session")
 
     assert resumed.outcome == StepOutcome.PASSED
-    assert unknown.outcome == StepOutcome.FAILED_ERROR  # the fake does check the store
+    assert unknown.outcome == StepOutcome.FAILED_ERROR  # the fake does check the session's file
     assert "No conversation found" in unknown.summary
 
 
@@ -188,7 +220,6 @@ async def test_a_session_saved_before_the_teardown_resumes_in_a_fresh_container(
         stage_id="implement",
         session_id=first.session_id,
         key=session_key(run_id, first.session_id),
-        defaults=Route(harness="claude-code", model="sonnet"),
     )
 
     assert await ActivityEnvironment().run(sandbox.sessions.save_session, spec)
@@ -199,4 +230,4 @@ async def test_a_session_saved_before_the_teardown_resumes_in_a_fresh_container(
     await ActivityEnvironment().run(sandbox.sessions.restore_session, spec.model_copy(update={"handle": fresh}))
     resumed = await sandbox.step(fresh, attempt=2, resume=first.session_id)
 
-    assert resumed.outcome == StepOutcome.PASSED, resumed.summary  # the fake finds the session in its store
+    assert resumed.outcome == StepOutcome.PASSED, resumed.summary  # the fake finds the session where it was named

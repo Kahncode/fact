@@ -61,6 +61,41 @@ class LongWaitSteps(Component):
         await run.teardown()
         run.forget_workspace()
 
+    async def keep(self, stage_id: str, session: str | None) -> bool:
+        """
+        Checkpoint and save `session` (run by `stage_id`) for a later run, as `enter` does; whether its file is saved.
+
+        A planning run that stops keeps its draft so (`fact.sdk.interactive`): the next run restores the file
+        (`restore_from`). Nothing to save without a workspace or a session; a failure is logged.
+        """
+        run = self.run
+        if run.handle is None or session is None:
+            return False
+        if not await run.checkpoints.checkpoint():
+            workflow.logger.warning("stopping with a checkpoint that did not push every commit")
+        try:
+            return await self.run.activity(SAVE_SESSION, self._spec(run.handle, stage_id, session), bool)
+        except ActivityError as exc:
+            workflow.logger.warning("saving session %s failed: %s", session, exc.cause or exc)
+            return False
+
+    async def restore_from(self, run_id: str, stage_id: str, session: str) -> bool:
+        """
+        Put back in the run's workspace the session `session` another run saved (`keep`); whether it is there now.
+
+        Prepares the workspace if the run has none yet. A missing file fails at once (`SessionFileInput.fallback`).
+        """
+        handle = await self.run.workspace()
+        spec = self._spec(handle, stage_id, session).model_copy(
+            update={"key": session_key(run_id, session), "fallback": True}
+        )
+        try:
+            await self.run.activity(RESTORE_SESSION, spec, type(None))
+        except ActivityError as exc:
+            workflow.logger.warning("restoring session %s of run %s failed: %s", session, run_id, exc.cause or exc)
+            return False
+        return True
+
     async def _save(self, handle: WorkspaceHandle, stage_id: str, session: str) -> bool:
         """Save the session's file; False when it failed. A workspace without it has nothing to resume either."""
         try:
@@ -92,6 +127,4 @@ class LongWaitSteps(Component):
             stage_id=stage_id,
             session_id=session,
             key=session_key(run.run_id, session),
-            defaults=run.defaults,
-            stages=run.stages,
         )
