@@ -1,18 +1,25 @@
 ---
-title: Code and agents, together.
-eyebrow: What we do about it
+title: Code controls the agents.
+eyebrow: Fighting AI slop
+soon: soon
+lead: Claude can't fix it!
 cards:
   - {
-      title: Sandboxed agents,
-      body: "Each run works in its own container. An agent can read and write code; it holds no tracker write token.",
+      title: "The same process, every time",
+      body: "Harnesses as part of a larger, repeatable, measurable process.",
     }
   - {
-      title: Checks that are code,
-      body: "Tests, lint and merge guards run as plain commands. The model doesn't get to say they passed.",
+      title: No vendor lock-in,
+      body: "Plug in the harness you want, or several, and pit them against each other.",
     }
   - {
-      title: A human for what matters,
-      body: "Risky changes wait for your review. Everything else merges, and says so.",
+      title: See where quality goes,
+      body: "Analysis, benchmarks and dashboards show whether your code gets better or worse.",
+      soon: true,
+    }
+  - {
+      title: You set the bar,
+      body: "Define your human review gates, your quality control, your automated checks. Built a good slop detector? We want to hear from you.",
     }
 illustration:
   {
@@ -22,4 +29,4 @@ illustration:
   }
 ---
 
-Code is deterministic: it decides what runs next, runs the checks, guards the merge. Agents are not: they work inside those walls, in sandboxes, and never hold a tracker write token. That is how fact gets to determinism. It still takes good engineering practice to steer agents into building the right thing, and that part stays with you.
+Let agents run wild and you get code nobody can maintain. Writing it is the easy part. Architecture and maintainability are hard, and you don't want to be crushed by years of technical debt, fixing AI slop one line at a time. That's where models are still weak, and where you matter most. fact gives you the tools to watch, control and steer it.

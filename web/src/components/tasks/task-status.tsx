@@ -13,10 +13,9 @@ import {
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
-import { StatusChip } from "@/components/ui/chip";
 
-// The Status cell of the Tasks page's tables (`@/lib/task-status` writes it): the task's state as a small status chip,
-// linking to the run while one goes, over a detail line of a few words, links or a number. The tasks it waits on are
+// The Status cell of the Tasks page's tables (`@/lib/task-status` writes it): the task's state as a dot and its words,
+// no border, linking to the run while one goes, over a detail line of a few words, links or a number. The tasks it waits on are
 // short task links, each with a dot for that task's own status.
 
 /** The project's tasks by lower-cased key: what a waited-on task's dot reads its status from. */
@@ -86,19 +85,21 @@ function Detail({
 }
 
 function Words({ status, project }: { status: TaskStatus; project: string }) {
-  const chip = (
-    <StatusChip status={status.tone} size="sm" className={cn(status.runId && "hover:bg-accent")}>
+  const words = (
+    <>
+      <Dot tone={status.tone} />
       {status.label}
-    </StatusChip>
+    </>
   );
-  if (!status.runId) return <span className="inline-flex">{chip}</span>;
+  const look = "inline-flex items-center gap-1.5 whitespace-nowrap";
+  if (!status.runId) return <span className={look}>{words}</span>;
   return (
     <Link
       to="/projects/$project/runs/$runId"
       params={{ project, runId: status.runId }}
-      className="inline-flex w-fit"
+      className={cn(look, "hover:underline")}
     >
-      {chip}
+      {words}
     </Link>
   );
 }
@@ -118,10 +119,10 @@ export function TaskStatusCell({
   const blocks = index && !after ? blockedByTask(task, index.values()) : [];
   const status = taskStatus(task, after, blocks);
   return (
-    <div className="flex flex-col items-start gap-1 text-sm">
+    <div className="flex flex-col items-start gap-0.5 text-sm">
       <Words status={status} project={project} />
       {status.detail && (
-        <span className="text-xs text-muted-foreground">
+        <span className="pl-4 text-xs text-muted-foreground">
           <Detail detail={status.detail} project={project} own={task.key} index={index} />
         </span>
       )}

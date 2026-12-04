@@ -3,7 +3,7 @@ Write the figures the site's proof section shows to `site/src/data/facts.json`, 
 
 `uv run python scripts/site_facts.py` reads the fact version (the root `pyproject.toml`), the date of the repository's
 first commit and the days since, the commits on `main`, and, when `GITHUB_TOKEN` (or `GH_TOKEN`) is set, the merged
-pull requests opened by fact's GitHub App. It never estimates: a figure it cannot read (no token, a shallow clone, no
+pull requests. It never estimates: a figure it cannot read (no token, a shallow clone, no
 `main`) is left out of the file, never written as 0, and the page omits it. `site/src/data/facts.schema.json`
 describes the file.
 """
@@ -20,9 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "site" / "src" / "data" / "facts.json"
-# The repository on GitHub and fact's GitHub App (its bot commits as `sofact-dev[bot]`)
+# The repository on GitHub
 GITHUB_REPO = "Kahncode/fact"
-APP_SLUG = "sofact-dev"
 MAIN_REFS = ("origin/main", "main")
 
 
@@ -64,9 +63,9 @@ def history_facts(repo: Path, today: date) -> dict[str, str | int]:
     }
 
 
-def merged_pull_requests_by_fact(token: str, repo: str = GITHUB_REPO, app: str = APP_SLUG) -> int:
-    """Count the merged pull requests of `repo` opened by the GitHub App `app` (GitHub's search, `total_count`)."""
-    query = urllib.parse.urlencode({"q": f"repo:{repo} is:pr is:merged author:app/{app}", "per_page": "1"})
+def merged_pull_requests(token: str, repo: str = GITHUB_REPO) -> int:
+    """Count the merged pull requests of `repo` (GitHub's search, `total_count`), whoever opened them."""
+    query = urllib.parse.urlencode({"q": f"repo:{repo} is:pr is:merged", "per_page": "1"})
     request = urllib.request.Request(
         f"https://api.github.com/search/issues?{query}",
         headers={
@@ -88,7 +87,7 @@ def collect(repo: Path, today: date, token: str | None) -> dict[str, str | int]:
     facts: dict[str, str | int] = {"fact_version": fact_version(repo), "as_of": today.isoformat()}
     facts |= history_facts(repo, today)
     if token:
-        facts["merged_pull_requests_by_fact"] = merged_pull_requests_by_fact(token)
+        facts["merged_pull_requests"] = merged_pull_requests(token)
     return facts
 
 

@@ -1,12 +1,14 @@
 ---
-title: Lots of work. Few signals.
+title: fact does the work. You make the calls.
+mark: You make the calls.
+doodle: double
 eyebrow: For humans
 card_title: Your day with fact
 sample_label: sample data
 lanes: { fact: fact, you: you }
 # {runs}, {merged} and {asks} come from the sample day (src/samples/landing.yaml)
 summary: "{runs} runs · {merged} PRs merged · asked you {asks} times"
-note: coffee. design review. a walk.
+note: feed it. steer it. ship it.
 illustration:
   {
     name: desk,
@@ -15,4 +17,6 @@ illustration:
   }
 ---
 
-fact is built to do a great deal and ask for very little. When it needs you, it says what happened, why, and what it would do. The rest of the day is yours: architecture, design, taste. The engineering you got into this for.
+fact takes the work off your plate and asks you only for the important decisions. Your time goes where it matters most: feeding the queue monster, architecture, design, code quality, performance...
+
+How much can it get through in a day? The sky is the limit.

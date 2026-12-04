@@ -1602,6 +1602,10 @@
       "entry_type": "function",
       "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = ()) -> Harness"
     },
+    "pi": {
+      "entry_type": "function",
+      "signature": "(*, provider: str, model: str, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
+    },
     "review_context": {
       "entry_type": "function",
       "signature": "(review: Review) -> str"
@@ -1723,5 +1727,5 @@
       "passed": 0
     }
   },
-  "version": "0.13.1"
+  "version": "0.13.2"
 }

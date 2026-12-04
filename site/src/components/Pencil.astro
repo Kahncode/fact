@@ -1,7 +1,7 @@
 ---
-// The page's pencil (site/DESIGN.md, The pencil): the graphite grain the strokes are masked with, the canvas of the
-// cursor trail, and the scripts that draw. Without JavaScript none of it draws and the page is complete, only less
-// drawn; under prefers-reduced-motion the strokes show finished, with no trail and no scroll drawing.
+// The page's pencil (site/DESIGN.md, The pencil): the graphite grain the strokes are masked with and the script that
+// draws them. Without JavaScript none of it draws and the page is complete, only less drawn; under
+// prefers-reduced-motion the strokes show finished.
 ---
 
 <svg width="0" height="0" class="absolute" aria-hidden="true" focusable="false">
@@ -24,18 +24,14 @@
     </filter>
   </defs>
 </svg>
-<canvas class="pencil-trail" aria-hidden="true"></canvas>
 
 <script>
   import { drawAnnotations, watchSections } from "../scripts/pencil";
-  import { drawScrollLine } from "../scripts/scroll-line";
-  import { startTrail } from "../scripts/trail";
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function draw() {
     drawAnnotations(reduced);
-    drawScrollLine(reduced);
   }
 
   void document.fonts.ready.then(() => {
@@ -47,7 +43,6 @@
       timer = window.setTimeout(draw, 250);
     });
   });
-  startTrail(reduced);
 </script>
 
 <style is:global>
@@ -59,13 +54,5 @@
     pointer-events: none;
     overflow: visible;
     z-index: 7;
-  }
-  .pencil-trail {
-    position: fixed;
-    inset: 0;
-    width: 100vw;
-    height: 100vh;
-    pointer-events: none;
-    z-index: 60;
   }
 </style>

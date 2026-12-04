@@ -4,7 +4,7 @@ The map of what is not done yet. Work that is specced and tracked is a GitHub is
 
 **Organized by horizon, then by theme.** Last checked against `main`: 2026-12-03. Issues that are `fact:ready`, running or done are not listed: the tracker has them.
 
-**The three big tickets:** security (open to outsiders), finishing the website, and a cloud runner pool on Daytona. Security and the site gate going public; the pool gates the hosted factory not needing a PC.
+**The road to 1.0 (below) is the gate.** Inside it, the big tickets are operating the hosted factory (environments, backups, alerts) and committing the SDK and API; security and the site gate going public. The Daytona pool comes after 1.0: compute is the user's own at first.
 
 | Tag | Meaning |
 |---|---|
@@ -12,6 +12,73 @@ The map of what is not done yet. Work that is specced and tracked is a GitHub is
 | `confirmed` | Checked in the code on the date above: still true |
 | `unverified` | From the old backlog, not checked: verify, then file or delete |
 | `needs you` | Blocked on a person's decision or action |
+
+---
+
+## Road to 1.0
+
+**1.0 is** (decided 4 Dec 2026, `16-decisions.md`, What 1.0 is): cloud hosted; fact built by the production factory, not a local one; reasonable security; fact public, read only; the SDK, abstractions and API reviewed and committed, so breaking changes are rare. Compute and keys are the user's own: fact holds no third-party credential (`16-decisions.md`, Secrets come from the runner pool).
+
+**Not in 1.0:** spend limits (bring your own key and compute), the Daytona pool, outsiders' issues (1.0 runs maintainers' issues only), organizations beyond rows (project names stay one namespace, so they change no URL).
+
+Items below link the sections further down rather than repeat them. The road is spec for now: its items get filed only when planned.
+
+### Operate the hosted factory
+
+| Item | Issue |
+|---|---|
+| Three environments: development, staging, production; every version bump to staging, which runs a canary project; production on a release a person cuts by tag (`16-decisions.md`, Three environments) | no issue |
+| **Backup and recovery** (first): factory database (Supabase point-in-time recovery), Temporal's database, the artifact store; recovery targets written down; a restore tried on staging, then on a schedule | no issue |
+| Alerting: errors and health of `api`, `control-worker`, `sync`, `temporal` and the runners reach a person without the UI open | no issue |
+| Admin dashboard with a kill switch: start nothing factory-wide, stop every run, pause a pool or project; reachable through the API when the UI is down (outside dev there is no switch today) | no issue |
+| Retention: decide how long logs, transcripts and artifacts are kept (kept forever today, `10-observability.md`) | no issue |
+| Migrations go expand and contract, so a release can be rolled back and nothing stops every run (`19-cloud.md`, Upgrades 7); revisit the draining cap (Upgrades 5) | no issue |
+
+### fact builds itself on production
+
+How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.md`, fact builds itself on production).
+
+| Item | Issue |
+|---|---|
+| A project runs on its newest compatible config: the worker keeps the newest `.fact/` whose `fact` range includes it, the scheduler keeps starting its tasks, a notice instead of an error | no issue |
+| fact's CI checks `.fact/` against the production release's SDK: passes there, or its range excludes that release | no issue |
+| Move fact's project to production on its own pool (#651); retire the local pinned factory for fact's tasks | #651 |
+| Break-glass runbook (roll back a release, restore, fix by hand), tried once on staging | no issue |
+| Route issues between factories with `fact:factory-<name>` (no label: production), so work needing unreleased fact or risking the factory runs on staging or a local factory (`16-decisions.md`, Routing a project's work between factories) | no issue |
+| `merge_all` becomes `merge`, so sensitive paths wait for a person | see Security |
+
+### Reasonable security
+
+**Model screening of untrusted content (#273) is a major blocker: 1.0 does not ship without it.** Every piece of untrusted content that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, measured on fact's own inputs (layer 4, `14-dogfooding-and-safety.md`, Security strategy).
+
+Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: secret redaction #699–#703, edge protection and the Cloudflare pass (go-live #423), anonymous reads that reach GitHub #525, the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar.
+
+### fact public, read only
+
+fact's own project public on production (public projects exist); what an anonymous viewer reads is scrubbed (secret redaction) and rate-limited (edge protection).
+
+### Committed SDK, abstractions and API
+
+| Item | Issue |
+|---|---|
+| Review and list what is committed at 1.0 (`fact.sdk`, the step and harness protocols, the `.fact/project.yaml` and schedule schemas, prompt variables, the runner API) and what stays internal (routes only the UI calls) | no issue |
+| Deprecation policy for the committed surfaces; semver from 1.0 | no issue |
+| Tagged releases; a project's CI checks against a release, not fact `main` (`.github/actions/check`, the `uvx` command) | no issue |
+
+### Bring your own compute and key
+
+Runner enrollment in the UI: create a pool token, copy one command, see the runner connect (#444) · pools owned by an organization or project (#651) · sign-ups.
+
+### Quality and visibility
+
+| Item | Issue |
+|---|---|
+| Code quality monitoring, analysis and dashboards (Peter's dashboards) | no issue |
+| Docs website: SDK reference, `.fact/` authoring, runner setup | no issue |
+
+### Reliability
+
+The open items of Reliability and bugs (below): duplicate comments, `report_status` losing the event on a 403, the foreign push during a review wait, runs no worker serves (#374), orphan control (Runners and recovery), and the handoff note on `failed` and `needs_human` ends.
 
 ---
 
@@ -23,7 +90,7 @@ Goal: a public project can take issues and PRs from strangers, and the public si
 
 | Item | Issue | Priority |
 |---|---|---|
-| Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
+| Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | 1.0 blocker |
 | Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |
 | Open source projects: a maintainer approves an outsider's issue text (the text pinned when marked ready, held again on an outsider's edit) instead of runs taking maintainers' issues only | no issue | |
 | At 1.0: `merge_all` becomes `merge` in `.fact/workflows/standard.py`, so the sensitive paths in its classify rules wait for a person | no issue | at 1.0 |
@@ -86,7 +153,7 @@ A harness becomes a program in the sandbox behind the harness protocol, set per 
 
 Follow-ups, filed beside it: the Codex harness, built as the others; usage windows for harnesses other than Claude Code, in the runner; fact's own `Standard` moving some steps to Pi (started by a person).
 
-### 2. A cloud runner pool on Daytona (big ticket)
+### 2. A cloud runner pool on Daytona (after 1.0)
 
 A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if it falls short) beside `local`, `docker` and `github`: sandboxes on demand instead of a PC. Needs a pool type behind the `Runner` interface (prepare, exec, teardown), image delivery without a local Docker build (links to #355, sandbox images from a registry), and a cost model (compute next to inference in cost per PR). Evaluate first, then spec; nothing filed.
 

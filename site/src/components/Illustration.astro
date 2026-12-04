@@ -1,7 +1,9 @@
 ---
 // A generated pencil illustration (site/DESIGN.md, Illustration): its two masks (src/assets/pencil/<name>-line.webp
 // and -accent.webp, from brand/pencil/illustrations/<name>.png by scripts/pencil_masks.py) filled with the site's ink
-// and sage, a square centred in its box. Until its masks are committed the slot is a dashed box naming it.
+// and sage. The masks are framed to the drawing (scripts/pencil_masks.py), so `width` and `height` bound the drawing
+// itself: it takes the largest size of its own proportions that fits them, and keeps them as it shrinks on a narrow
+// screen. Until its masks are committed the slot is a dashed box naming it.
 import { pencilMasks } from "../lib/pencil";
 import PencilImage from "./PencilImage.astro";
 
@@ -16,7 +18,9 @@ interface Props {
 
 const { name, alt, description, width, height, class: className } = Astro.props;
 const masks = pencilMasks(name);
-const box = `width:${String(width)}px;height:${String(height)}px`;
+const fit = masks ? Math.min(width / masks.width, height / masks.height) : 1;
+const [w, h] = masks ? [masks.width * fit, masks.height * fit] : [width, height];
+const box = `width:${w.toFixed(0)}px;aspect-ratio:${String(w)}/${String(h)}`;
 ---
 
 {masks ? (
@@ -26,7 +30,7 @@ const box = `width:${String(width)}px;height:${String(height)}px`;
     class:list={["illustration flex max-w-full justify-center", className]}
     style={box}
   >
-    <PencilImage masks={masks} class="h-full max-w-full" />
+    <PencilImage masks={masks} class="w-full" />
   </div>
 ) : (
   <div

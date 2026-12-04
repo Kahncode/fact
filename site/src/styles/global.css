@@ -127,6 +127,34 @@
   }
 }
 
+/* A section clips what passes the page's edge (the hero's wall, a tilted card). */
+@media (min-width: 901px) {
+  [data-pencil-section] {
+    overflow-x: clip;
+  }
+}
+
+/* Below 900 px an illustration is a small doodle in its section's top corner, beside the heading, rather than a block
+   of its own; the heading's first lines keep clear of it. */
+@media (max-width: 900px) {
+  [data-pencil-section] {
+    overflow-x: clip;
+  }
+  .illustration {
+    position: absolute;
+    top: -34px;
+    right: -18px;
+    z-index: 0;
+    width: 120px !important;
+    margin: 0 !important;
+    rotate: -5deg;
+  }
+  [data-pencil-section]:has(.illustration) h2,
+  [data-pencil-section]:has(.illustration) .section-eyebrow {
+    padding-right: 96px;
+  }
+}
+
 /* A section's body copy (its Markdown): ink a shade softer than headings, lines kept short. */
 @utility body-copy {
   & p {
@@ -136,7 +164,7 @@
   }
 }
 
-/* Reduced motion: nothing moves. Strokes show finished, the cursor trail and scrolling walls stay off. */
+/* Reduced motion: nothing moves. Strokes show finished and the scrolling walls stay still. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
