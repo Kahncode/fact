@@ -1,8 +1,8 @@
 ---
-// "Config as code": the copy and the blueprint illustration on the right, the workflow's code taped to the page
+// "Config as code": the copy, "code" marked by the pencil, and the blueprint illustration on the right, the workflow's code taped to the page
 // on the left with the small graph that run follows under it, and the margin note above.
 import { z } from "astro/zod";
-import { IllustrationSlot, landing, samples } from "../../lib/copy";
+import { Doodle, IllustrationSlot, landing, samples } from "../../lib/copy";
 import { GraphNodes } from "../../lib/samples";
 import HandNote from "../HandNote.astro";
 import Illustration from "../Illustration.astro";
@@ -14,6 +14,8 @@ import WorkflowCode from "../WorkflowCode.astro";
 
 const Config = z.object({
   title: z.string(),
+  mark: z.string(),
+  doodle: Doodle.optional(),
   eyebrow: z.string(),
   code_path: z.string(),
   code_label: z.string(),
@@ -28,7 +30,7 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
 <Section id="config" alt>
   <div class="split split-rev">
     <div class="copy">
-      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} mark={data.mark} doodle={data.doodle} />
       <div class="body-copy">
         <Content />
       </div>

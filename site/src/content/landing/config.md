@@ -1,5 +1,6 @@
 ---
 title: Your factory is code.
+mark: code
 eyebrow: Config as code
 code_path: .fact/workflows/standard.py
 code_label: simplified
