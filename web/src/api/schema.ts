@@ -2977,7 +2977,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).

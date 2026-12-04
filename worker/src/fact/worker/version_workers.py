@@ -133,7 +133,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     gates = GateActivities(settings.api_url, http)
-    conversation = ConversationActivities(github)
+    conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
     push = PushActivities(runner, run_github, reporter)
     plan_pr = PlanPRActivities(github, reporter)

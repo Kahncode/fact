@@ -8,9 +8,10 @@ the process holds** (`held`, name to value: `held_from_settings`, plus what a ru
 base64-encoded, percent-encoded and JSON-escaped, longest first; a value under `MIN_SECRET_LENGTH` is skipped, and a
 multi-line one (a PEM) also gives each of its lines but the `-----` ones.
 
-`scan(text, held)` lists the findings, `scrub(text, held)` replaces each with `MARKER` too. A finding names its
-betterleaks rule or the held secret, and its line, never the value. A failure to scan raises `SecretsError`: a text is
-never passed on unscanned.
+`scan(text, held)` lists the findings, `scrub(text, held)` replaces each with `MARKER` too, and `scrub_texts(texts,
+held)` scrubs several texts in one scan (each finding's line is its own text's). A finding names its betterleaks rule or
+the held secret, and its line, never the value. A failure to scan raises `SecretsError`: a text is never passed on
+unscanned. `process_held()` is what this process holds, from its settings, read once per settings object.
 """
 
 import base64
@@ -20,8 +21,8 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -78,7 +79,35 @@ def scan(text: str, held: Held) -> list[Finding]:
 def scrub(text: str, held: Held) -> Scrubbed:
     """`text` with each secret found replaced by `MARKER`, and the findings."""
     data = _encode(text)
+    return _scrubbed(data, _hits(data, held))
+
+
+_SEPARATOR = b"\n\n"  # between the texts of one scan: a blank line, which no rule's secret runs across
+
+
+def scrub_texts(texts: Sequence[str], held: Held) -> list[Scrubbed]:
+    """Each of `texts` scrubbed as `scrub` would, in one scan; each finding's line counts from its own text's start."""
+    if not texts:
+        return []
+    chunks = [_encode(text) for text in texts]
+    data = _SEPARATOR.join(chunks)
     hits = _hits(data, held)
+    out: list[Scrubbed] = []
+    offset = 0
+    for chunk in chunks:
+        end = offset + len(chunk)
+        local = []
+        for hit in hits:
+            start, stop = max(hit.start, offset) - offset, min(hit.end, end) - offset
+            if start < stop:  # a hit across the separator scrubs its part on each side
+                line = chunk.count(b"\n", 0, start) + 1
+                local.append(_Hit(start, stop, replace(hit.finding, line=line)))
+        out.append(_scrubbed(chunk, local))
+        offset = end + len(_SEPARATOR)
+    return out
+
+
+def _scrubbed(data: bytes, hits: list[_Hit]) -> Scrubbed:
     out, cursor = bytearray(), 0
     for start, end in _merged(hits):
         out += data[cursor:start] + MARKER.encode()
@@ -249,3 +278,15 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
         for i, password in enumerate(_url_password(settings.database_url.get_secret_value())):
             held["database password" + (" (decoded)" if i else "")] = password
     return {name: value for name, value in held.items() if value}
+
+
+_process_held: tuple[Settings, dict[str, str]] | None = None
+
+
+def process_held(settings: Settings | None = None) -> dict[str, str]:
+    """Return what this process holds (`held_from_settings`), read once per settings object."""
+    global _process_held  # noqa: PLW0603 - one cache per process
+    s = settings or get_settings()
+    if _process_held is None or _process_held[0] is not s:
+        _process_held = (s, held_from_settings(s))
+    return dict(_process_held[1])

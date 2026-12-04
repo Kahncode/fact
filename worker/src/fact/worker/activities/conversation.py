@@ -8,9 +8,12 @@ The GitHub side of a conversation (`fact.sdk.converse`) and of a review round, a
 - `post_replies`: post a session's replies. A reply to an inline review comment goes in its thread; any other is a
   comment on the PR or issue that quotes what it answers. Each carries a hidden key, and a reply whose key is already
   in a comment of the App's bot user is skipped (a key in anyone else's comment does not count), so a retried attempt never posts twice. A reply to a comment the session never read is dropped.
-  Threads are never resolved: that is the reviewer's call.
+  Threads are never resolved: that is the reviewer's call. A secret the GitHub client scrubbed from a reply is a warning
+  on the session step's outputs and one `secret_scrubbed` notification (`fact.worker.scrubbed_posts`), sent once the
+  attempt ends, also when a later reply failed: what was posted stays posted.
 - `post_comment`: post one comment on a PR or an issue, once: a comment carrying its hidden key is not posted again
-  when the App's bot user wrote the comment that carries it.
+  when the App's bot user wrote the comment that carries it. It posts for no step: a secret scrubbed from it sends one
+  `secret_scrubbed`, keyed `<run id>:secret_scrubbed:post_comment:<key>`.
 - `request_review`: ask the reviewers for a review again; GitHub refusing (such as a reviewer without access) is logged.
 - `app_slug`: the App's slug, which people mention to answer fact on an issue.
 
@@ -34,9 +37,10 @@ from fact.core.activity_contract import (
     Reply,
     RequestReviewInput,
 )
-from fact.core.github import GitHubApp, GitHubError, app_bodies
+from fact.core.github import GitHubApp, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
 from fact.core.logging import bind_run, get_logger
 from fact.worker.reviews import collect, paged
+from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -67,8 +71,11 @@ def _quote(comment: Comment) -> str:
 class ConversationActivities:
     """Control zone: reads and writes comments with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None) -> None:
+    def __init__(
+        self, github: GitHubApp | None, api_url: str | None = None, http: httpx.AsyncClient | None = None
+    ) -> None:
         self._github = github
+        self._api_url, self._http = api_url, http  # the API, where a scrubbed reply's warning and notification go
 
     def _app(self) -> GitHubApp:
         if self._github is None:
@@ -128,7 +135,27 @@ class ConversationActivities:
             async def work(client: httpx.AsyncClient) -> int:
                 return await _post_all(client, spec, (await self._app().app_info()).slug)
 
-            return await self._with_client(spec.repo, work)
+            with scrubbed_posts() as scrubbed:
+                try:
+                    return await self._with_client(spec.repo, work)
+                finally:
+                    await self._report_scrubbed(spec, scrubbed)
+
+    async def _report_scrubbed(self, spec: PostRepliesInput, scrubbed: list[ScrubbedField]) -> None:
+        """Warn on the session step and notify the project of what was scrubbed from the replies; best effort."""
+        if not scrubbed:
+            return
+        if self._http is None or self._api_url is None or spec.step_id is None:
+            log.warning("secret_scrubbed_not_reported", reason="no API or no session step", key=spec.key)
+            return
+        await report_scrubbed(
+            self._http,
+            self._api_url,
+            run_id=spec.run_id,
+            step_id=spec.step_id,
+            step_outputs=spec.step_outputs,
+            fields=scrubbed,
+        )
 
     @activity.defn(name=POST_COMMENT)
     async def post_comment(self, spec: PostCommentInput) -> bool:
@@ -144,7 +171,8 @@ class ConversationActivities:
             return True
 
         with bind_run(spec.run_id):
-            posted = await self._with_client(spec.repo, work)
+            async with notify_scrubbed(self._http, self._api_url, spec.run_id, f"post_comment:{spec.key}"):
+                posted = await self._with_client(spec.repo, work)
             log.info("comment_posted", repo=spec.repo, number=spec.number, key=spec.key, posted=posted)
             return posted
 
