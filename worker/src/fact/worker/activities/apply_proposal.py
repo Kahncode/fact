@@ -10,7 +10,8 @@ It is idempotent, so Temporal retries it freely: a task an earlier attempt creat
 
 With `notify` (a run nobody watches, `report`), it then sends one `task_filed` notification per task created
 (`POST /api/v1/notifications`, best effort: a failure logs), about that task, keyed `<run id>:task_filed:<task key>`, so
-a retried Apply, which finds its tasks again, sends no second one. An edit sends none, and so does an Apply a person
+a retried Apply, which finds its tasks again, sends no second one. A secret the GitHub client scrubbed from a title or a
+body it wrote sends one `secret_scrubbed`, keyed `<run id>:secret_scrubbed:apply_proposal` (`notify_scrubbed`). An edit sends none, and so does an Apply a person
 made (a planning session's Commit plan, an interactive Apply). The framework's `follow_ups` step
 (`fact.worker.activities.follow_ups`) always sends the same, through `_notify_filed`: no person files a follow-up.
 """
@@ -26,6 +27,7 @@ from fact.core.proposal import ProposedTask
 from fact.core.settings import get_settings
 from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent
+from fact.worker.scrubbed_posts import notify_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -67,8 +69,10 @@ class ApplyProposalActivities(TaskStatusActivities):
     async def apply_proposal(self, spec: ApplyProposalInput) -> ApplyResult:
         with bind_run(spec.run_id):
             writer = await self._writer(spec.project)
+            api_url = (self._settings or get_settings()).api_url
             try:
-                result = await apply(writer, spec.proposal, spec.run_id, spec.task_key)
+                async with notify_scrubbed(self._http, api_url, spec.run_id, "apply_proposal"):
+                    result = await apply(writer, spec.proposal, spec.run_id, spec.task_key)
             except GitHubError as exc:
                 if permanent(exc):
                     raise ApplicationError(str(exc), non_retryable=True) from exc

@@ -127,17 +127,21 @@ class NotificationType(StrEnum):
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     DRAFT_SAVED = "draft_saved"  # a planning session's run stopped idle: its draft waits for Resume planning or Discard
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
+    # a secret was scrubbed from what a step posted to GitHub: rotate a real one
+    SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105  # pragma: allowlist secret
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
 # hold (`task_held`) asks for what a person must do, and a task an unattended run filed (`task_filed`) asks for its
-# triage. Every other type asks a person for something and leaves the inbox only once that is done
-# (`fact.api.notification_resolve`); none is ever dismissed by hand.
+# triage; a scrubbed secret (`secret_scrubbed`) went out scrubbed, and rotating a real one happens outside fact. Every
+# other type asks a person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`);
+# none is ever dismissed by hand.
 INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
     {
         NotificationType.RUN_FINISHED,
         NotificationType.STEP_NOTICE,
         NotificationType.RUN_FAILED,
+        NotificationType.SECRET_SCRUBBED,
     }
 )
 
@@ -159,4 +163,5 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.STEP_NOTICE: NotificationSeverity.INFO,
     NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
+    NotificationType.SECRET_SCRUBBED: NotificationSeverity.WARNING,  # its sender says error for a secret fact holds
 }

@@ -5,7 +5,7 @@ Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
@@ -80,6 +80,9 @@ class PostRepliesInput(_Input):
     comments: list[Comment]  # what the session read: says where each reply goes
     replies: list[Reply]
     key: str  # one per conversation, so a retried attempt never posts a reply twice
+    # the session step whose replies these are: a secret scrubbed from them is a warning on its outputs
+    step_id: str | None = None
+    step_outputs: dict[str, Any] = Field(default_factory=dict)
 
 
 class WaitForAnswerInput(_Input):

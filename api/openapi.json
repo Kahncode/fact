@@ -2083,7 +2083,8 @@
           "task_filed",
           "step_notice",
           "draft_saved",
-          "error"
+          "error",
+          "secret_scrubbed"
         ],
         "title": "NotificationType",
         "type": "string"
