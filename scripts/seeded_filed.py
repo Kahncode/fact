@@ -20,7 +20,7 @@ async def seed_filed(client: httpx.AsyncClient, run_id: str) -> None:
     """Give the run a finished `follow_ups` step that created `CREATED`."""
     body = {"stage_id": "follow_ups", "executor": "github", "attempt": 1, "started_at": STARTED.isoformat()}
     step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", body)
-    outputs = {"created": dict(zip(["a", "b", "c"], CREATED, strict=True)), "not_created": [], "rejected": []}
+    outputs = {"created": dict(zip(["a", "b", "c"], CREATED, strict=True)), "rejected": []}
     outputs["tasks"] = {"created": CREATED, "edited": []}
     done = {"status": "finished", "outcome": "passed", "ended_at": ENDED.isoformat(), "outputs": outputs}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", done)

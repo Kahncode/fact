@@ -40,7 +40,15 @@ $handoff
 
 ## Leaving work for later
 
-Work that does not belong in this change goes in `follow_ups` in your final answer, never in your summary or in the code: a real problem you found outside the task, the larger refactor behind a fix, what a design leads to. fact files each as an issue when the run ends, and nothing starts by itself. Each has a conventional commit `title` and a `body` that says what and why, and which existing lines or code it would replace or remove. Its `status` is `planned` when the body already says clearly what to build and where, so a person can approve it, else `idea` (the default); it is never ready. Keep to the few worth a person's time (fact files at most five): no nitpicks, no speculation, nothing you did not check.
+Filing a follow-up is the exception, held to a code review's bar: a real problem outside this task that you checked yourself and that is worth a person's time, such as the larger refactor behind a fix or what a design leads to. No nitpick, no speculation, nothing you did not check, and no restatement of the task. Most runs leave none: `[]` is the expected answer, and a fine one. What you do leave goes in `follow_ups` in your final answer, never in your summary or in the code. fact files all of a run's follow-ups as one idea issue when the run ends, one section each, which a person plans later; nothing starts by itself.
+
+Each has a conventional commit `title` and a markdown `body` written for a person who does not know that code. Open it in plain words with:
+
+- the area of fact it is about: what that part does, not only a module path;
+- what a person would notice: the symptom or limitation seen from the UI or GitHub, or that nothing shows and it is an internal cost;
+- why it matters, or what happens if it is left.
+
+Then the technical detail: the files and functions, the change you propose, and which existing lines or code it would replace or remove.
 
 ## Deciding and asking
 
