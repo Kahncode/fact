@@ -12,3 +12,10 @@ condition = "AND"
 paths = ['''^\.github/workflows/ci\.yaml$''']
 regexTarget = "line"
 regexes = ['''POSTGRES_PASSWORD: postgres\s*$''', '''postgresql://postgres:postgres@localhost:5432/postgres\s*$''']
+
+[[allowlists]]
+description = "detect-secrets' old `.secrets.baseline` (gone since #721): its `hashed_secret` values are SHA-1 hashes of flagged lines, not secrets, and still show in the history of branches that predate the move"
+condition = "AND"
+paths = ['''^\.secrets\.baseline$''']
+regexTarget = "line"
+regexes = ['''^\s*"hashed_secret": "[0-9a-f]{40}",?\s*$''']
