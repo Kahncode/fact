@@ -9,7 +9,7 @@ the workspace's SDK, so a change to a harness is used by the run that makes it.
 
 from fact.core.fact_check import FACT_GIT, FACT_REF, PYTHON
 
-FACT_HARNESSES = frozenset({"claude-code"})  # the harnesses `fact-harness` ships, by name
+FACT_HARNESSES = frozenset({"claude-code", "pi"})  # the harnesses `fact-harness` ships, by name
 
 
 def harness_command(name: str, *, factory_clone: str | None = None, ref: str = FACT_REF) -> list[str]:

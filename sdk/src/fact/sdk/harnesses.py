@@ -2,17 +2,19 @@
 Harnesses as values (`docs/spec/09-runners-and-harnesses.md`, Harnesses): what each agent step runs its session with.
 
 ```python
-from fact.sdk import Agent, Workflow, claude_code, secret
+from fact.sdk import Agent, Workflow, claude_code, pi, secret
 
 opus = claude_code(model="opus")
 glm = claude_code(model="glm-4.6", env={
     "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
     "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY"),
 })
+kimi = pi(provider="openrouter", model="moonshotai/kimi-k2")  # its key: secret("OPENROUTER_API_KEY")
 
 class Standard(Workflow):
     harness = opus                               # the workflow's default
     implement = Agent("Implement", harness=glm)  # a step's own
+    review = Agent("Review", harness=kimi)
 ```
 
 A step's harness wins over its workflow's (`Workflow.harness`), which wins over the SDK's default
@@ -28,6 +30,19 @@ from fact.core.harness_spec import FACT_HARNESS, RESUME, Harness, Secret
 
 CLAUDE_CODE_MODEL = "sonnet"  # `claude_code()`'s model when it names none
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the secret's name: its login (`claude setup-token`)
+# The variable Pi reads each provider's key from, which `pi()` references as the secret of the same name
+PI_PROVIDER_KEYS = {
+    "anthropic": "ANTHROPIC_API_KEY",
+    "openai": "OPENAI_API_KEY",
+    "google": "GEMINI_API_KEY",
+    "openrouter": "OPENROUTER_API_KEY",
+    "deepseek": "DEEPSEEK_API_KEY",
+    "mistral": "MISTRAL_API_KEY",
+    "groq": "GROQ_API_KEY",
+    "xai": "XAI_API_KEY",
+    "zai": "ZAI_API_KEY",
+    "moonshotai": "MOONSHOT_API_KEY",
+}
 
 
 def secret(name: str) -> Secret:
@@ -80,6 +95,35 @@ def claude_code(
         command=(FACT_HARNESS, "claude-code"),
         env={CLAUDE_CODE_TOKEN: secret(CLAUDE_CODE_TOKEN), **(env or {})},
         args=args,
+        model=model,
+        tools=tools,
+        capabilities=(RESUME,),
+    )
+
+
+def pi(
+    *,
+    provider: str,
+    model: str,
+    tools: Iterable[str] = (),
+    args: Iterable[str] = (),
+    env: Mapping[str, str | Secret] | None = None,
+) -> Harness:
+    """
+    Return Pi, the harness fact ships as `fact-harness pi`, on `provider`'s `model` (Pi's names: `openrouter`, ...).
+
+    `tools` are the only tools its sessions get, in Pi's names (`read`, `grep`, `find`, `ls`, `edit`, `write`, `bash`);
+    empty, Pi's defaults. `env` is added to its own: for a provider in `PI_PROVIDER_KEYS` the key Pi reads, as the
+    secret of the same name (`secret("OPENROUTER_API_KEY")`); any other provider's key goes in `env`.
+    """
+    if isinstance(tools, str) or isinstance(args, str):
+        msg = "pi: `args` and `tools` are lists of strings, such as ['read', 'grep']"
+        raise TypeError(msg)
+    key = PI_PROVIDER_KEYS.get(provider)
+    return harness(
+        command=(FACT_HARNESS, "pi"),
+        env={**({key: secret(key)} if key else {}), **(env or {})},
+        args=("--provider", provider, *args),
         model=model,
         tools=tools,
         capabilities=(RESUME,),
