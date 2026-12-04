@@ -30,7 +30,12 @@ const { workflow } = await samples(z.object({ workflow: GraphNodes }));
 <Section id="config" alt>
   <div class="split split-rev">
     <div class="copy">
-      <SectionHeading title={data.title} eyebrow={data.eyebrow} mark={data.mark} doodle={data.doodle} />
+      <SectionHeading
+        title={data.title}
+        eyebrow={data.eyebrow}
+        mark={data.mark}
+        doodle={data.doodle}
+      />
       <div class="body-copy">
         <Content />
       </div>
