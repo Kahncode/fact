@@ -21,7 +21,7 @@ The map of what is not done yet. Work that is specced and tracked is a GitHub is
 
 **Not in 1.0:** spend limits (bring your own key and compute), the Daytona pool, outsiders' issues (1.0 runs maintainers' issues only), organizations beyond rows (project names stay one namespace, so they change no URL).
 
-Items below link the sections further down rather than repeat them; an item with no issue gets filed when planned.
+Items below link the sections further down rather than repeat them. The road is spec for now: its items get filed only when planned.
 
 ### Operate the hosted factory
 
@@ -44,6 +44,7 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 | fact's CI checks `.fact/` against the production release's SDK: passes there, or its range excludes that release | no issue |
 | Move fact's project to production on its own pool (#651); retire the local pinned factory for fact's tasks | #651 |
 | Break-glass runbook (roll back a release, restore, fix by hand), tried once on staging | no issue |
+| Route issues between factories with `fact:factory-<name>` (no label: production), so work needing unreleased fact or risking the factory runs on staging or a local factory (`16-decisions.md`, Routing a project's work between factories) | no issue |
 | `merge_all` becomes `merge`, so sensitive paths wait for a person | see Security |
 
 ### Reasonable security
