@@ -31,7 +31,7 @@ from fact.worker.temporal_jwt import IssuedJwt
 from temporal_env import time_skipping_env
 
 TEMPLATE = Path(__file__).parents[1] / "src" / "fact" / "worker" / "templates" / "fact-runner.yaml"
-TOKEN = "ghs_" + "a1B2c3D4" * 5  # a GitHub installation token's shape  # pragma: allowlist secret
+TOKEN = "ghs_" + "a1B2c3D4" * 5  # a GitHub installation token's shape
 RUN = "run-7"
 
 

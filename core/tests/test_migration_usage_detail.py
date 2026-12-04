@@ -9,8 +9,8 @@ from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 from renamed_columns import STEP_EXECUTOR
 
-BEFORE = "b8d4f02c3e51"  # pragma: allowlist secret
-USAGE_DETAIL = "c5e1a7d93f20"  # pragma: allowlist secret
+BEFORE = "b8d4f02c3e51"
+USAGE_DETAIL = "c5e1a7d93f20"
 
 
 def _table(name: str, row: dict[str, object]) -> sa.TableClause:

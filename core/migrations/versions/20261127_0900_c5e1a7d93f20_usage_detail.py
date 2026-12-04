@@ -15,8 +15,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "c5e1a7d93f20"  # pragma: allowlist secret
-down_revision: str | None = "b8d4f02c3e51"  # pragma: allowlist secret
+revision: str = "c5e1a7d93f20"
+down_revision: str | None = "b8d4f02c3e51"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 breaking = True  # `steps.cost_usd` becomes nullable (`fact.core.migration_rules`)

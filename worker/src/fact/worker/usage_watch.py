@@ -34,7 +34,7 @@ from fact.core.usage_reserve import full_reason, paused_until, reserve_windows
 
 log = get_logger(__name__)
 
-API_KEY_VAR = "ANTHROPIC_API_KEY"  # pragma: allowlist secret
+API_KEY_VAR = "ANTHROPIC_API_KEY"
 API_PREFIX = "/api/v1"
 READ_INTERVAL = timedelta(minutes=5)  # the usage endpoint is read at most this often
 MAX_BACKOFF = timedelta(hours=1)  # the longest wait after refused reads

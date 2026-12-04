@@ -12,11 +12,11 @@ from pydantic import SecretStr
 # Made-up samples, built from parts so no scanner mistakes this file for a leak
 _BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # pragma: allowlist secret
 # 43 URL-safe characters, as fact mints
-_TOKEN = "Qm7_Rt2-Kp9Wx4Zv8Ny3Hb6Jc1Ld5Fg0Ts7Ue2Ai4Ow"  # noqa: S105  # pragma: allowlist secret
+_MINTED = "Qm7_Rt2-Kp9Wx4Zv8Ny3Hb6Jc1Ld5Fg0Ts7Ue2Ai4Ow"
 GITHUB = "ghp_" + _BODY[:36]
 ANTHROPIC = "sk-ant-" + "api03-" + (_BODY * 3)[:93] + "AA"
-POOL = "fact_pool_" + _TOKEN
-RUN = "fact_run_" + _TOKEN[::-1]
+POOL = "fact_pool_" + _MINTED
+RUN = "fact_run_" + _MINTED[::-1]
 PEM = "\n".join(
     [
         "-----BEGIN " + "RSA PRIVATE KEY-----",

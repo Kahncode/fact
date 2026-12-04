@@ -40,7 +40,7 @@ PROJECTS = {PUBLIC: ("public", False), PRIVATE: ("private", False), INTERNAL: ("
 HIDDEN = "hush"  # in every name, title, body and log line of the private and internal projects
 POOL, OTHER_POOL = "local", "docker"
 GATE = "needs_human-1"
-WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105  # pragma: allowlist secret
+WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105
 PARAM = re.compile(r"{([^}]+)}")
 # name -> (role on each of the three projects, factory admin)
 PEOPLE: dict[str, tuple[str | None, bool]] = {
