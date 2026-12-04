@@ -27,7 +27,7 @@ from fact.core.types import StepResult
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, judge
 from fact.worker.activities.agent_prompt import Prompts, home
-from fact.worker.factory_clone import is_factory_clone
+from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
@@ -108,7 +108,9 @@ class AgentActivities:
         """
         Return the harness's argv; any command runs as it is but `fact-harness <name>`, which is fact's own.
 
-        It is the home clone's in fact's repository, else of the factory SHA the worker runs.
+        It is the home clone's in fact's repository, unless that clone holds unmerged paths (its files carry conflict
+        markers, so the clone's own harness may not start, and the `resolve_conflicts` session that would fix them
+        never could); otherwise, and then, the factory SHA's the worker runs.
         """
         command = list(spec.harness.command)
         if command[0] != FACT_HARNESS:
@@ -119,7 +121,9 @@ class AgentActivities:
             raise ApplicationError(msg, non_retryable=True)
         if not spec.factory_prompts:
             repo, clone = home(spec)
-            if await is_factory_clone(self._runner, spec.handle, repo, clone):
+            if await is_factory_clone(self._runner, spec.handle, repo, clone) and not await has_unmerged_paths(
+                self._runner, spec.handle, clone
+            ):
                 return harness_command(name, factory_clone=clone) + command[2:]
         sha = factory_sha()
         return harness_command(name, ref=FACT_REF if sha == UNKNOWN else sha) + command[2:]
