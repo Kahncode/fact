@@ -1,9 +1,11 @@
+import json
 from pathlib import Path
 
 import httpx
 import pytest
 from fact.core.artifacts import InvalidArtifactKeyError
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.github import github_client
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.types import Usage
 from fact.worker.live_output import LiveOutput
@@ -208,3 +210,39 @@ async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, r
     now[0] = 10.0
     await live.flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
+
+
+GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up  # pragma: allowlist secret
+
+
+async def test_a_secret_scrubbed_from_a_post_warns_on_the_step_and_notifies_once(
+    client: AsyncClient, run_id: str, tmp_path: Path
+) -> None:
+    posted: list[bytes] = []
+
+    def github(request: httpx.Request) -> httpx.Response:
+        posted.append(request.content)
+        return httpx.Response(201, json={})
+
+    async def attempt() -> None:  # the same activity attempt, run again as a retry does
+        transport = httpx.MockTransport(github)
+        async with (
+            _reporter(client, tmp_path).step(run_id, "open_pr", StepExecutor.GITHUB, 1) as s,
+            github_client("installation-token", api_url="https://gh.test", transport=transport) as gh,
+        ):
+            await gh.patch("/repos/o/r/pulls/7", json={"body": f"uses {GITHUB_TOKEN}"})
+            s.finish(StepOutcome.PASSED, "opened", {"prs": []})
+
+    await attempt()
+    await attempt()
+
+    assert all(GITHUB_TOKEN.encode() not in body for body in posted)
+    (step,) = await _steps(client, run_id)
+    assert "the PR body on o/r#7" in step["outputs"]["warning"]
+    assert step["outputs"]["prs"] == []
+    items = (await client.get("/api/v1/notifications")).json()["items"]
+    (notification,) = [n for n in items if n["notification_type"] == "secret_scrubbed"]
+    assert notification["dedupe_key"] == f"{run_id}:secret_scrubbed:{step['id']}"
+    assert notification["severity"] == "warning"  # a token shape, no secret fact holds
+    assert "github-pat" in notification["body"]
+    assert GITHUB_TOKEN not in json.dumps(notification)

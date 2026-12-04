@@ -5,7 +5,7 @@ from urllib.parse import quote
 
 import pytest
 from fact.core import secrets
-from fact.core.secrets import MARKER, Finding, SecretsError, held_from_settings, scan, scrub
+from fact.core.secrets import MARKER, Finding, SecretsError, held_from_settings, scan, scrub, scrub_texts
 from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from pydantic import SecretStr
 
@@ -74,6 +74,17 @@ def test_held_secrets_are_scrubbed_as_written_and_encoded_and_named_without_thei
     assert Finding(line=5, held="GitHub App key") in scrubbed.findings
     assert value not in repr(scrubbed.findings)
     assert scan(text, held) == list(scrubbed.findings)
+
+
+def test_several_texts_are_scrubbed_in_one_scan_each_finding_on_its_own_line() -> None:
+    texts = ["nothing here", f"one\ntwo {GITHUB}", "", f"held {POOL[::-1]} and {GITHUB}"]
+
+    scrubbed = scrub_texts(texts, {"pool token": POOL[::-1]})
+
+    assert [s.text for s in scrubbed] == ["nothing here", f"one\ntwo {MARKER}", "", f"held {MARKER} and {MARKER}"]
+    assert [len(s.findings) for s in scrubbed] == [0, 1, 0, 2]
+    assert scrubbed[1].findings[0].line == 2  # noqa: PLR2004 - its own text's second line
+    assert Finding(line=1, held="pool token") in scrubbed[3].findings
 
 
 def test_allow_comments_ignore_files_and_configs_change_nothing(

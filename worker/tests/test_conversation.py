@@ -171,6 +171,43 @@ async def test_replies_go_in_their_thread_or_on_the_pr_once_each(private_key: st
     assert pr_body["body"].startswith("@octo wrote:\n> Rename it\n\nre 9")
 
 
+async def test_a_secret_scrubbed_from_a_reply_warns_on_the_session_step_and_notifies(private_key: str) -> None:
+    held = TOKEN  # the installation token the replies are posted with
+    api: list[tuple[str, str, dict]] = []
+
+    def factory(request: httpx.Request) -> httpx.Response:
+        api.append((request.method, request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json={"id": 1})
+
+    fake = FakeGitHub()
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    async with httpx.AsyncClient(transport=httpx.MockTransport(factory)) as http:
+        activities = ConversationActivities(github, "http://api.test", http)
+        spec = PostRepliesInput(
+            run_id="r",
+            repo=REPO,
+            number=7,
+            comments=[_comment(22, "review_comment")],
+            replies=[Reply(comment_id=22, body=f"I pushed with {held}")],
+            key="k",
+            step_id="s1",
+            step_outputs={"decision": "rework", "summary": "done"},
+        )
+        await ActivityEnvironment().run(activities.post_replies, spec)
+
+    ((_, body),) = fake.writes
+    assert held not in body["body"]
+    assert "[scrubbed]" in body["body"]
+    patch, notify = api
+    assert patch[:2] == ("PATCH", "/api/v1/steps/s1")
+    assert patch[2]["outputs"]["decision"] == "rework"
+    assert "a review reply on acme/widget#7" in patch[2]["outputs"]["warning"]
+    assert notify[:2] == ("POST", "/api/v1/notifications")
+    assert (notify[2]["dedupe_key"], notify[2]["severity"]) == ("r:secret_scrubbed:s1", "error")  # a secret fact holds
+    assert "GitHub token" in notify[2]["body"]
+    assert held not in json.dumps(api)
+
+
 async def test_a_refused_review_request_is_not_an_error(private_key: str) -> None:
     fake = FakeGitHub(refuse_writes=422)
     pr = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha="abc")

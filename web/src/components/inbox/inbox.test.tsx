@@ -185,6 +185,28 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   await expect.poll(() => read).toContain(2); // opened is read, and the API resolves it
 });
 
+test("a scrubbed secret only informs: its type and where, no answer, and read it leaves", async () => {
+  const scrubbed = notification({
+    id: 3,
+    notification_type: "secret_scrubbed",
+    severity: "error",
+    title: "A secret was scrubbed from the PR body on Kahncode/fact#7",
+    body: "fact posted the PR body on Kahncode/fact#7 with `[scrubbed]` where a secret was.",
+    dedupe_key: "r1:secret_scrubbed:s1",
+    created_at: new Date().toISOString(),
+  });
+  serve([scrubbed]);
+  renderWithRouter(<OpenInbox />);
+
+  const row = await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ });
+  expect(within(row).getByText(/Secret scrubbed/)).toBeInTheDocument();
+  fireEvent.click(row);
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  expect(await within(pane).findByText(/where a secret was/)).toBeInTheDocument();
+  expect(within(pane).queryByRole("region", { name: "Needs you" })).toBeNull(); // it asks nothing
+  await expect.poll(() => reads).toContain(3); // opened is read, and the API resolves it
+});
+
 test("one row per task: its title, what its newest item needs, its priority; the pane shows the task", async () => {
   serve([
     notification({
