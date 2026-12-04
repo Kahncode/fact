@@ -73,7 +73,7 @@ Skills and subagents are edited only under `.agents/`. There is no cross-tool st
 | Database       | SQLAlchemy 2 async ORM                         | Plain ORM, no extra abstraction layers                                     |
 | CLI            | Typer                                          | `fact` command                                                             |
 | Settings       | pydantic-settings + `fact.yaml`                | Layered config, `FACT_*` env overrides                                     |
-| Lint / format  | ruff (`select = ALL`), black (line length 120) | Enforced by pre-commit                                                     |
+| Lint / format  | ruff (`select = ALL`), black (line length 120) | Enforced by pre-commit; black formats, `ruff format` is not used           |
 | Boundaries     | import-linter (`[tool.importlinter]`)          | Package dependencies checked by pre-commit and CI                          |
 | Tests          | pytest, pytest-asyncio (auto mode), pytest-timeout (60 s) | Per-package `tests/`; a deadlocked test fails with its stack       |
 
@@ -298,6 +298,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - No file over 300 lines; split if larger.
 - No function over 50 lines; extract helpers.
 - `ruff`, `black`, `lint-imports` and `pytest` must pass before committing.
+- **black is the only formatter; never run `ruff format`.** ruff is the linter only (`ruff check`). The two disagree on a few lines and ruff's side is not configurable: ruff leaves pragma comments (`# noqa`, `# type:`) out of a line's width, black counts them, so a signature ending in `# noqa` splits differently.
 - **CI runs the full suite, and is the only place that does.** Locally, the Checks step runs `scripts/check.py`, which runs only what the change touches; an agent session runs the tests relevant to its own change, chosen itself, never the whole `uv run pytest`.
 
 ### 3. Git workflow
