@@ -16,12 +16,12 @@ luminance), so chromaticity says how much accent lies under a stroke and luminan
 how strong the stroke is. The background is measured on the image's border, the accent on its most chromatic pixels.
 
 `uv run scripts/pencil_masks.py` makes every mask from every source (`docs/spec/20-site.md`, Illustrations): each
-source under `brand/pencil/` (`logomark.png`, `illustrations/<name>.png`, `sketches/<name>.png`; `.jpg` too) gives
-`<name>-line.webp` and `<name>-accent.webp` in each place that shows it: the logomark in `web/public/brand/pencil/` and
-`site/src/assets/pencil/`, an illustration in the site's, a sketch in the app's. An illustration's masks are framed: cut to the
-drawing plus a small margin, as the generated canvas carries wide empty margins of no reliable size, so the page lays
-each one out by what it draws. Only a mask that is missing or no longer
-matches its source is written, and a mask whose source is gone is deleted. `--check` writes nothing and fails naming each
+source `brand/pencil/<name>.png` (`.jpg` too) gives `<name>-line.webp` and `<name>-accent.webp` in both the app's
+`web/public/brand/pencil/` and the site's `site/src/assets/pencil/`, so either can show any image. Every image gets the
+same treatment: its masks are framed, cut to the drawing plus a small margin, as the generated canvas carries wide
+empty margins of no reliable size, so a page lays each one out by what it draws; and its longest side is at most
+`SIZE`. Only a mask that is missing or no longer matches its source is written, and a mask whose source is gone is
+deleted. `--check` writes nothing and fails naming each
 missing, stale or orphaned mask (CI); `--hook` writes them and fails when it changed one, so the commit is made again
 with them (the pre-commit hook). `--input <image> --output <stem>` writes one image's masks.
 """
@@ -55,14 +55,10 @@ ACCENT_SPAN = 0.7
 # A line opacity below this is paper grain and dropped; the rest is stretched back to 0..1 and lifted by this curve.
 GRAIN = 0.06
 LINE_CURVE = 0.85
-# The longest side written by default: twice the largest size a page shows an image at.
-DEFAULT_SIZE = 1200
-# Each source's longest side, at most twice the largest it is shown at: the logomark at 190 px in the site's hero (96 px
-# in the app's header), an illustration in a box at most 600 px high, a sketch at most 384 px high (its large 576 x 384 box).
-LOGOMARK_SIZE = 384
-ILLUSTRATION_SIZE = 1200
-SKETCH_SIZE = 768
-# Framing an illustration: a row or column is part of the drawing when more than CROP_MIN_PIXELS of its pixels are above
+# Every mask's longest side at most: twice the largest size a page shows an image at (an illustration in a box at most
+# 600 px high).
+SIZE = 1200
+# Framing an image: a row or column is part of the drawing when more than CROP_MIN_PIXELS of its pixels are above
 # CROP_THRESHOLD in either mask (a stray speck of grain is not), and the drawing keeps CROP_MARGIN of its longest side
 # around it.
 CROP_THRESHOLD = 0.1
@@ -153,15 +149,15 @@ def is_lfs_pointer(path: Path) -> bool:
         return file.read(40).startswith(b"version https://git-lfs")
 
 
-def render(source: Path, size: int, *, framed: bool = False) -> dict[str, Image.Image]:
-    """Split `source` into its masks by suffix (`line`, `accent`), its longest side at most `size`, framed if asked."""
+def render(source: Path, size: int = SIZE) -> dict[str, Image.Image]:
+    """Split `source` into its masks by suffix (`line`, `accent`), framed to the drawing, its longest side at most `size`."""
     if is_lfs_pointer(source):
         message = f"{source} is a git LFS pointer: fetch the LFS files (git lfs pull) first"
         raise SystemExit(message)
     with Image.open(source) as image:
         rgb = image.convert("RGB")
     rgb.thumbnail((size, size), Image.Resampling.LANCZOS)
-    masks = frame(split(rgb)) if framed else split(rgb)
+    masks = frame(split(rgb))
     return {"line": mask_image(masks.line), "accent": mask_image(masks.accent)}
 
 
@@ -180,30 +176,12 @@ def convert(source: Path, stem: Path, size: int) -> list[Path]:
     return written
 
 
-@dataclass(frozen=True)
-class Job:
-    """One source, the folders its masks go to, their longest side and whether they are framed to the drawing."""
-
-    source: Path
-    folders: tuple[Path, ...]
-    size: int
-    framed: bool = False
-
-
-def sources(folder: Path) -> list[Path]:
+def sources(root: Path = ROOT) -> list[Path]:
+    """Every source in `brand/pencil/`."""
+    folder = root / SOURCE_DIR
     if not folder.is_dir():
         return []
     return sorted(path for path in folder.iterdir() if path.suffix.lower() in SOURCE_SUFFIXES)
-
-
-def jobs(root: Path = ROOT) -> list[Job]:
-    """Every source under `brand/pencil/` and where its masks go."""
-    brand = root / SOURCE_DIR
-    app, site = root / APP_MASKS, root / SITE_MASKS
-    found = [Job(source, (app, site), LOGOMARK_SIZE) for source in sources(brand) if source.stem == "logomark"]
-    found += [Job(source, (site,), ILLUSTRATION_SIZE, framed=True) for source in sources(brand / "illustrations")]
-    found += [Job(source, (app,), SKETCH_SIZE) for source in sources(brand / "sketches")]
-    return found
 
 
 def matches(mask: Image.Image, output: Path) -> bool:
@@ -219,10 +197,11 @@ def sync(root: Path = ROOT, *, write: bool) -> list[str]:
     """Bring every mask in line with its source (or, without `write`, only say what is not): one line per mask."""
     problems: list[str] = []
     expected: set[Path] = set()
-    for job in jobs(root):
-        for name, mask in render(job.source, job.size, framed=job.framed).items():
-            for folder in job.folders:
-                output = folder / f"{job.source.stem}-{name}.webp"
+    folders = (root / APP_MASKS, root / SITE_MASKS)
+    for source in sources(root):
+        for name, mask in render(source).items():
+            for folder in folders:
+                output = folder / f"{source.stem}-{name}.webp"
                 expected.add(output)
                 state = "missing" if not output.exists() else None if matches(mask, output) else "stale"
                 if state is None:
@@ -230,7 +209,7 @@ def sync(root: Path = ROOT, *, write: bool) -> list[str]:
                 problems.append(f"{output.relative_to(root).as_posix()}: {state}")
                 if write:
                     save(mask, output)
-    for folder in (root / APP_MASKS, root / SITE_MASKS):
+    for folder in folders:
         for output in sorted(folder.glob("*.webp")) if folder.is_dir() else []:
             if output not in expected:
                 problems.append(f"{output.relative_to(root).as_posix()}: orphaned (its source is gone)")
@@ -243,7 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.strip().split("\n\n")[0])
     parser.add_argument("--input", type=Path, help="one generated image (with --output)")
     parser.add_argument("--output", type=Path, help="its masks' path without suffix: <stem>")
-    parser.add_argument("--size", type=int, default=DEFAULT_SIZE, help="their longest side at most, in pixels")
+    parser.add_argument("--size", type=int, default=SIZE, help="their longest side at most, in pixels")
     parser.add_argument("--root", type=Path, default=ROOT, help=argparse.SUPPRESS)  # the repository: tests use another
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="write nothing; fail on a missing, stale or orphaned mask")

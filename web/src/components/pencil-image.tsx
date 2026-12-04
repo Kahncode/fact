@@ -5,7 +5,9 @@ import { cn } from "@/lib/utils";
 
 // A generated pencil image (docs/spec/20-site.md, Illustrations): two masks `scripts/pencil_masks.py` made from its
 // source, stacked, the accent filled with `--sage` and the pencil over it with `--ink`. The page's tokens colour it, so
-// it follows the theme (in dark, light pencil on dark paper) and any token change, with no square behind it.
+// it follows the theme (in dark, light pencil on dark paper) and any token change, with no square behind it. The masks
+// are framed to the drawing, so each is fitted whole in its box (`contain`) and centred: the drawing touches the box on
+// its longer side, with no generated margin around it.
 
 const FILL: Record<PencilLayer, string> = { accent: "var(--sage)", line: "var(--ink)" };
 
@@ -14,17 +16,19 @@ function layerStyle(name: PencilName, layer: PencilLayer): CSSProperties {
   return {
     backgroundColor: FILL[layer],
     maskImage: image,
-    maskSize: "100% 100%",
+    maskSize: "contain",
+    maskPosition: "center",
     maskRepeat: "no-repeat",
     WebkitMaskImage: image,
-    WebkitMaskSize: "100% 100%",
+    WebkitMaskSize: "contain",
+    WebkitMaskPosition: "center",
     WebkitMaskRepeat: "no-repeat",
   };
 }
 
 /**
- * A pencil image, square, sized by `className`. With `alt` it is an image of that name; without, it is decorative
- * and hidden from assistive technology.
+ * A pencil image fitted in its box, sized by `className` (square unless it sets both sides). With `alt` it is an image
+ * of that name; without, it is decorative and hidden from assistive technology.
  */
 export function PencilImage({
   name,

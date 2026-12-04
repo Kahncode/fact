@@ -1,5 +1,5 @@
 // The site's generated pencil images (docs/spec/20-site.md, Illustrations): each is two masks in src/assets/pencil/,
-// `<name>-line.webp` and `<name>-accent.webp`, written from its source in brand/pencil/ by scripts/pencil_masks.py.
+// `<name>-line.webp` and `<name>-accent.webp`, written from its source in brand/pencil/ by scripts/pencil_masks.py, framed to the drawing.
 import type { ImageMetadata } from "astro";
 
 const files = import.meta.glob<ImageMetadata>("../assets/pencil/*.webp", {

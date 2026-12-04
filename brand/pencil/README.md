@@ -1,19 +1,20 @@
-# The empty states' sketches
+# The generated pencil images
 
-One pencil drawing per meaning, shown by `Sketch` (`web/src/components/sketches.tsx`) in the empty states
-(`web/src/components/states.tsx`). Each was generated in the Gemini app (Google Workspace, no API) in the logomark's
-style: the meta prompt below once at the start of a chat, then the image's `SUBJECT:` line, four variants asked for and
-one picked.
+Every pencil image fact shows, in one folder: the logomark, the landing page's illustrations and the app's empty-state
+sketches. Each was generated in the Gemini app (Google Workspace, no API) in the logomark's style: the meta prompt below
+once at the start of a chat, then the image's `SUBJECT:` line, four variants asked for and one picked (the landing
+page's subjects are in `docs/brand/image-prompts.md`).
 
 | File | What it is | Shown at |
 | --- | --- | --- |
-| `<name>.jpg` (here) | the image as generated, 2048 x 2048, committed as is (git LFS) | never: the source |
-| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` | its two masks, 320 px, written by `uv run scripts/pencil_masks.py` (git LFS; the api image's `lfs` stage fetches them) | the app, filled with `ink` and `sage` by `PencilImage`, at most 160 px high (the large sketch's 240 x 160 box) |
+| `<name>.jpg` or `.png` (here) | the image as generated, 2048 x 2048, committed as is (git LFS) | never: the source |
+| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` and the same in `site/src/assets/pencil/` | its two masks, framed to the drawing (cut to it plus a 3% margin), longest side at most 1200 px, written by `uv run scripts/pencil_masks.py` (git LFS; every build fills the pointers itself or checks out with LFS: the api image's `lfs` stage, the site's `prebuild`, CI's `site` job) | the app and the site, filled with `ink` and `sage` by `PencilImage`, fitted whole in its box and centred |
 
-To add or replace one: generate it as below, save the original here as `<name>.png` or `<name>.jpg` (the name is its
-`SketchName`), run `uv run scripts/pencil_masks.py` (the pre-commit hook does it, and fails once so you add the masks)
-and commit the source with its masks. A background that is not flat, or an accent that is not one clear green, splits
-badly: re-roll rather than retouch.
+Every image gets the same treatment and goes to both the app and the site, so either can show any of them; the name is
+unique across all of them (for a sketch, its `SketchName`). To add or replace one: generate it as below, save the
+original here as `<name>.png` or `<name>.jpg`, run `uv run scripts/pencil_masks.py` (the pre-commit hook does it, and
+fails once so you add the masks) and commit the source with its masks. A background that is not flat, or an accent
+that is not one clear green, splits badly: re-roll rather than retouch.
 
 ## Meta prompt
 
