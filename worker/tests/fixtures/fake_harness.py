@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def main() -> int:
+    sys.stdout.reconfigure(newline="\n")  # LF on every platform, as a real harness writes
     script = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     request = json.loads(Path(os.environ["FACT_HARNESS_REQUEST"]).read_text(encoding="utf-8"))
     with Path(script["record"]).open("a", encoding="utf-8") as record:
@@ -27,14 +28,14 @@ def main() -> int:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
     sys.stderr.write(script.get("stderr", ""))
-    with Path(os.environ["FACT_HARNESS_EVENTS"]).open("a", encoding="utf-8") as events:
+    with Path(os.environ["FACT_HARNESS_EVENTS"]).open("a", encoding="utf-8", newline="\n") as events:
         for line in script.get("events", []):
             events.write(line + "\n")
             events.flush()
     time.sleep(script.get("delay", 0))
     for path, text in script.get("session_files", {}).items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(text, encoding="utf-8")
+        Path(path).write_text(text, encoding="utf-8", newline="\n")
     if script.get("result") is not None:
         Path(os.environ["FACT_HARNESS_RESULT"]).write_text(json.dumps(script["result"]), encoding="utf-8")
     return int(script.get("exit", 0))

@@ -61,6 +61,7 @@ def _record_calls(path: Path, earlier: dict[str, int]) -> None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(newline="\n")  # LF on every platform, as the real CLI writes
     prompt = sys.stdin.read()
     args = sys.argv[1:]
     if record := os.environ.get("FAKE_RECORD"):
