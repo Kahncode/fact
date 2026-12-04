@@ -111,7 +111,9 @@ async def test_on_docker_the_pinned_read_only_betterleaks_refuses_a_held_secret_
         settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=github
     )
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
-    handle = await runner.prepare(WorkspaceSpec(run_id=api_run_id, task_key="gh:acme/widget#702", repos=[repo]))
+    handle = await runner.prepare(
+        WorkspaceSpec(run_id=api_run_id, task_key="gh:acme/widget#702", repos=[repo], sandbox="tiny")
+    )
     push = PushActivities(runner, github, StepReporter("http://test", client, log_dir=tmp_path), held=dict)
     spec = PushBranchInput(run_id=api_run_id, handle=handle, repo=FULL_NAME, branch=BRANCH, default_branch="main")
 
