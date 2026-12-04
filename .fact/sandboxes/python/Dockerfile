@@ -20,9 +20,9 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Claude Code from npm, global; its auto-updater is off (below), as `fact` cannot write there: a new CLI comes with a
-# rebuilt image
-RUN npm install --global @anthropic-ai/claude-code && npm cache clean --force
+# Claude Code and Pi from npm, global; Claude Code's auto-updater is off (below), as `fact` cannot write there: a new
+# CLI comes with a rebuilt image
+RUN npm install --global @anthropic-ai/claude-code @earendil-works/pi-coding-agent && npm cache clean --force
 
 # pnpm through corepack, which fetches the version web/package.json pins on first use, without asking
 RUN corepack enable
