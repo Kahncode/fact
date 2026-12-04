@@ -8,16 +8,19 @@ name, or the betterleaks rule), never the value, and that a real secret should b
 secret the process holds matched, `warning` for a rule's finding alone.
 
 `fact.worker.reporting` does it for every reported step; an activity posting for a step it does not report (the
-replies of a conversation) calls `report_scrubbed` itself.
+replies of a conversation) calls `report_scrubbed` itself. An activity that posts for no step at all (`apply_proposal`,
+`report_status`, `post_comment`) wraps its posts in `notify_scrubbed`: there is no step to warn on, but the project still
+gets its one notification, keyed by the run and the activity (`<run id>:secret_scrubbed:apply_proposal`).
 """
 
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Sequence
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
 from fact.core.activity_contract import NotifyInput
 from fact.core.enums import NotificationSeverity, NotificationType
-from fact.core.github import ScrubbedField
+from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.logging import get_logger
 
 log = get_logger(__name__)
@@ -107,3 +110,25 @@ async def report_scrubbed(  # noqa: PLR0913 - the step, what it posted, and the 
     except httpx.HTTPError as exc:
         log.warning("secret_scrubbed_warning_not_recorded", step_id=step_id, error=str(exc))
     await send_notification(http, api_url, scrubbed_notification(run_id, step_id, fields))
+
+
+@asynccontextmanager
+async def notify_scrubbed(
+    http: httpx.AsyncClient | None, api_url: str | None, run_id: str, source: str
+) -> AsyncIterator[list[ScrubbedField]]:
+    """
+    Collect what the posts of the block scrubbed; then send the run's one `secret_scrubbed` for `source`.
+
+    For an activity that posts for no step (`source` names it, and what it posted when it runs more than once in a
+    run): the dedupe key is `<run id>:secret_scrubbed:<source>`, so a retried attempt sends no second one. Sent even
+    when the block raises, as what was posted before stays posted; best effort, and logged when there is no API.
+    """
+    with scrubbed_posts() as fields:
+        try:
+            yield fields
+        finally:
+            if fields:
+                if http is None or api_url is None:
+                    log.warning("secret_scrubbed_not_reported", reason="no API", source=source)
+                else:
+                    await send_notification(http, api_url, scrubbed_notification(run_id, source, fields))

@@ -227,6 +227,32 @@ async def test_a_comment_is_posted_once_per_key(private_key: str) -> None:
     assert fake.writes == [(path, {"body": f"Merged.\n\n{comment_marker('k')}"})]
 
 
+async def test_a_secret_scrubbed_from_a_comment_notifies_the_project_once(private_key: str) -> None:
+    path = f"/repos/{REPO}/issues/7/comments"
+    sent: list[dict] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": 1})
+
+    fake = FakeGitHub()
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    spec = PostCommentInput(run_id="r", repo=REPO, number=7, body=f"Merged with {TOKEN}.", key="k")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as http:
+        activities = ConversationActivities(github, "http://api.test", http)
+        assert await ActivityEnvironment().run(activities.post_comment, spec)
+        fake.lists[path] = [{"id": 40, "user": BOT, "body": fake.writes[0][1]["body"]}]
+        assert not await ActivityEnvironment().run(activities.post_comment, spec)  # a retried attempt
+
+    ((_, body),) = fake.writes
+    assert TOKEN not in body["body"]
+    assert "[scrubbed]" in body["body"]
+    (notification,) = sent  # no step to warn on: the notification alone
+    assert notification["dedupe_key"] == "r:secret_scrubbed:post_comment:k"
+    assert notification["severity"] == "error"  # the installation token, a secret fact holds
+    assert TOKEN not in json.dumps(sent)
+
+
 async def test_a_key_in_someone_elses_comment_does_not_stop_the_comment(private_key: str) -> None:
     path = f"/repos/{REPO}/issues/7/comments"
     forged = {"id": 40, "user": PERSON, "body": f"lgtm\n\n{comment_marker('k')}"}

@@ -12,7 +12,8 @@ The GitHub side of a conversation (`fact.sdk.converse`) and of a review round, a
   on the session step's outputs and one `secret_scrubbed` notification (`fact.worker.scrubbed_posts`), sent once the
   attempt ends, also when a later reply failed: what was posted stays posted.
 - `post_comment`: post one comment on a PR or an issue, once: a comment carrying its hidden key is not posted again
-  when the App's bot user wrote the comment that carries it.
+  when the App's bot user wrote the comment that carries it. It posts for no step: a secret scrubbed from it sends one
+  `secret_scrubbed`, keyed `<run id>:secret_scrubbed:post_comment:<key>`.
 - `request_review`: ask the reviewers for a review again; GitHub refusing (such as a reviewer without access) is logged.
 - `app_slug`: the App's slug, which people mention to answer fact on an issue.
 
@@ -39,7 +40,7 @@ from fact.core.activity_contract import (
 from fact.core.github import GitHubApp, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
 from fact.core.logging import bind_run, get_logger
 from fact.worker.reviews import collect, paged
-from fact.worker.scrubbed_posts import report_scrubbed
+from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -170,7 +171,8 @@ class ConversationActivities:
             return True
 
         with bind_run(spec.run_id):
-            posted = await self._with_client(spec.repo, work)
+            async with notify_scrubbed(self._http, self._api_url, spec.run_id, f"post_comment:{spec.key}"):
+                posted = await self._with_client(spec.repo, work)
             log.info("comment_posted", repo=spec.repo, number=spec.number, key=spec.key, posted=posted)
             return posted
 
