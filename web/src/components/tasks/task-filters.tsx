@@ -21,9 +21,10 @@ import { useSettled } from "@/lib/use-settled";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
 // fields and labels, applied in the page as the list is fact's copy; a notice under it sends the same search to the
-// task tracker for everything else. Above them, the Status filter: one chip per task state (`@/lib/task-status`), All
-// first; Done and Closed list the closed tasks. The Finished view has the same toolbar without the toggle, the Status
-// filter and the order (its tasks are closed, newest closed first), its filters applied by the API.
+// task tracker for everything else. Status is a select like the others, one option per task state
+// (`@/lib/task-status`), All first; Done and Closed list the closed tasks. The Finished view has the same toolbar
+// without the toggle, the Status filter and the order (its tasks are closed, newest closed first), its filters applied
+// by the API.
 
 function Choice<T extends string>({
   label,
@@ -96,44 +97,6 @@ function OpenClosed({
   );
 }
 
-/** The Status filter: All, then one chip per task state. */
-export function StatusFilter({
-  search,
-  onChange,
-}: {
-  search: TasksSearch;
-  onChange: (search: TasksSearch) => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span id="status-filter" className="text-xs font-medium text-muted-foreground">
-        Status
-      </span>
-      <div role="group" aria-labelledby="status-filter" className="flex flex-wrap gap-1">
-        <FilterChip
-          pressed={search.state === undefined}
-          onClick={() => {
-            onChange(withState(search, undefined));
-          }}
-        >
-          All
-        </FilterChip>
-        {TASK_STATUSES.map((state) => (
-          <FilterChip
-            key={state}
-            pressed={search.state === state}
-            onClick={() => {
-              onChange(withState(search, state));
-            }}
-          >
-            {STATUS_LABELS[state]}
-          </FilterChip>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** The toolbar over the table; `labels` are the labels the tasks carry, for the Label filter. */
 export function TasksToolbar({
   search,
@@ -156,7 +119,6 @@ export function TasksToolbar({
   };
   return (
     <div className="flex flex-col gap-3">
-      {!finished && <StatusFilter search={search} onChange={onChange} />}
       <form
         role="search"
         aria-label="Filter tasks"
@@ -179,6 +141,18 @@ export function TasksToolbar({
           />
         </Field>
         {!finished && <OpenClosed search={search} counts={counts} onChange={onChange} />}
+        {!finished && (
+          <Choice
+            label="Status"
+            any="All"
+            value={search.state}
+            options={TASK_STATUSES}
+            names={STATUS_LABELS}
+            onChange={(state) => {
+              onChange(withState(search, state));
+            }}
+          />
+        )}
         <Choice label="Label" value={search.label} options={labels} onChange={set("label")} />
         <Choice label="Type" value={search.type} options={TASK_TYPES} onChange={set("type")} />
         <Choice
