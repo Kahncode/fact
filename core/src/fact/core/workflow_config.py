@@ -1,16 +1,16 @@
 """
 Workflow config: `.fact/workflows/<name>.yaml`, the settings of workflow `<name>` beside its code.
 
-`serves` says which tasks the workflow takes (`types` and `complexities`); `stages` gives each stage its harness,
-model, prompt and fix limit, `*` the harness and model of every stage. `select_workflow` picks a task's workflow
-among the files; a task none serves gets the project's `workflows.default`.
+`serves` says which tasks the workflow takes (`types` and `complexities`); `stages` gives each stage its prompt and
+fix limit. A step's harness and model are its code's (`fact.sdk.harness`), never a setting here. `select_workflow`
+picks a task's workflow among the files; a task none serves gets the project's `workflows.default`.
 """
 
 import re
 from pathlib import Path
 
 from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
-from fact.core.types import ANY_STAGE, STAGE_NAME, Complexity, StageSettings, TaskType
+from fact.core.types import STAGE_NAME, Complexity, StageSettings, TaskType
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 WORKFLOWS_DIR = "workflows"
@@ -18,14 +18,10 @@ WORKFLOW_SUFFIX = ".yaml"
 
 
 def stage_settings_keys(v: dict[str, StageSettings]) -> dict[str, StageSettings]:
-    """Check a workflow's stage keys: stage ids or `*`, which sets only `harness` and `model`."""
-    for key, settings in v.items():
-        if key == ANY_STAGE:
-            if settings.prompt is not None or settings.max_fixes is not None:
-                msg = f"stage {ANY_STAGE!r} sets only harness and model"
-                raise ValueError(msg)
-        elif not re.fullmatch(STAGE_NAME, key):
-            msg = f"stage {key!r} must be a stage id (lowercase, digits, underscores) or {ANY_STAGE!r}"
+    """Check a workflow's stage keys: stage ids."""
+    for key in v:
+        if not re.fullmatch(STAGE_NAME, key):
+            msg = f"stage {key!r} must be a stage id (lowercase, digits, underscores)"
             raise ValueError(msg)
     return v
 
@@ -51,7 +47,7 @@ class Serves(_Model):
 
 class WorkflowConfig(_Model):
     serves: Serves = Serves()
-    stages: dict[str, StageSettings] = Field(default_factory=dict)  # by stage id; `*`: every stage
+    stages: dict[str, StageSettings] = Field(default_factory=dict)  # by stage id
 
     @field_validator("stages")
     @classmethod

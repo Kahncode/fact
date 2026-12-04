@@ -39,9 +39,7 @@ def _write(home: Path, name: str, text: str) -> None:
 
 
 def test_files_load_by_workflow_name(tmp_path: Path) -> None:
-    _write(
-        tmp_path, "standard.yaml", "serves: {types: [bug]}\nstages:\n  '*': {model: opus}\n  checks: {max_fixes: 1}\n"
-    )
+    _write(tmp_path, "standard.yaml", "serves: {types: [bug]}\nstages:\n  checks: {max_fixes: 1}\n")
     _write(tmp_path, "_draft.yaml", "not: valid")
     configs = load_workflow_configs(tmp_path)
     assert list(configs) == ["standard"]
@@ -51,8 +49,10 @@ def test_files_load_by_workflow_name(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "field"),
     [
-        ("stages:\n  '*': {prompt: implement}\n", "stages"),  # `*` sets only harness and model
-        ("stages:\n  Not-A-Stage: {model: opus}\n", "stages"),
+        ("stages:\n  '*': {prompt: implement}\n", "stages"),
+        ("stages:\n  Not-A-Stage: {prompt: implement}\n", "stages"),
+        ("stages:\n  review: {model: opus}\n", "model"),  # a harness and model are the code's
+        ("stages:\n  review: {harness: claude-code}\n", "harness"),
         ("serves: {types: [epic]}\n", "serves.types"),
         ("stages:\n  review: {modle: opus}\n", "modle"),
     ],

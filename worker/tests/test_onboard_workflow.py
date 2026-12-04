@@ -46,7 +46,7 @@ Onboard = importlib.import_module("onboard").Onboard
 
 DIFF = "+name: widget\n"
 NOTES = "- `test`: `npm test`, from `.github/workflows/ci.yml` (job `test`)"
-CHOICES = {"task_source": "acme/widget", "runner_pool": "docker", "model": "opus"}
+CHOICES = {"task_source": "acme/widget", "runner_pool": "docker"}
 
 
 def _input() -> RunInput:
@@ -165,7 +165,7 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert _asked(onboarding) == ["configure", "review"]
     assert onboarding.gates[1].details["diff"] == DIFF
     [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
-    assert scaffold.input["choices"]["model"] == "opus"  # the configure gate's answer
+    assert scaffold.input["choices"]["runner_pool"] == "docker"  # the configure gate's answer
     assert shown.input["diff_only"]  # review shows the diff as the agents left it
     filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
     assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
@@ -286,7 +286,7 @@ async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> N
     assert {s.prompt_name for s in sessions} == {"write", "repair"}
     for session in sessions:
         assert session.factory_prompts  # the factory's own prompts, never the repository's
-        argv = build_argv(HarnessRequest(prompt="x", tools=session.allowed_tools), ["claude"])
+        argv = build_argv(HarnessRequest(prompt="x", tools=list(session.harness.tools)), ["claude"])
         allowed = argv[argv.index("--allowedTools") + 1 :]
         assert "Bash(git:*)" in allowed
         assert "Bash" not in allowed  # git only, no general shell

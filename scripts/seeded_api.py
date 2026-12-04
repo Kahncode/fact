@@ -122,7 +122,6 @@ WORKFLOW_YAML = """serves:
   types: [feature, bug]
 stages:
   implement:
-    model: opus
     prompt: implement
 """
 

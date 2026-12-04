@@ -22,7 +22,7 @@ from sqlalchemy import update
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.12"
+fact: "~0.13"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -35,8 +35,6 @@ workflows:
 STANDARD_YAML = """serves:
   types: [feature, bug]
 stages:
-  "*":
-    model: opus
   checks:
     prompt: fix_checks
     max_fixes: 3
@@ -129,8 +127,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                 "types": ["feature", "bug"],
                 "complexities": [],
                 "stages": [
-                    {"stage": "*", "harness": None, "model": "opus", "prompt": None, "max_fixes": None},
-                    {"stage": "checks", "harness": None, "model": None, "prompt": "fix_checks", "max_fixes": 3},
+                    {"stage": "checks", "prompt": "fix_checks", "max_fixes": 3},
                 ],
                 "change_sets": [  # from the code's declaration
                     {
@@ -146,7 +143,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         },
                     }
                 ],
-                "lines": {"start": 1, "end": 8},  # the whole file, for its link on GitHub
+                "lines": {"start": 1, "end": 6},  # the whole file, for its link on GitHub
             },
             {
                 "name": "hotfix",

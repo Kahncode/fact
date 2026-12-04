@@ -303,6 +303,11 @@ Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 
+The API holds no harness secret, not even Claude Code's token: a GitHub runners job's credentials are only its run's
+Temporal JWT and run token. The secrets a project's harnesses reference (`secret("NAME")` in its `.fact/workflows/`,
+`CLAUDE_CODE_OAUTH_TOKEN` for `claude_code()`) are that project's repository Actions secrets, which its runner workflow
+(`worker/src/fact/worker/templates/fact-runner.yaml`) passes to the job as `FACT_SECRETS: ${{ toJSON(secrets) }}`.
+
 The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument
 `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build: `GET /api/v1/version` names it, and the control worker
 and the PC's runner follow it. Nothing to set; `factory_sha` `unknown` there means the build did not get it, and the
@@ -455,7 +460,8 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
    | `FACT_POOL_TOKEN` | the pool token from step 10, the runner's only credential (or `fact runner --token`) |
-   | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token, for the `docker` pool's agent sessions |
+   | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token: the secret `claude_code()` references, given to its agent sessions alone |
+   | any other secret a project's harness references | its value, under the name its `secret("NAME")` gives |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
    It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name. It
@@ -464,6 +470,8 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    from the API, narrowed to the run's repositories. A PC that already ran a runner from before #335 keeps
    `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
    and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
+   A project version whose harnesses reference a secret this `.env` does not set is refused on this runner (a
+   `machine` refusal in the Inbox naming the secret); add it to `.env` and the next config round loads the version.
 4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
    token as options instead of in `.env`: `--api https://api.sofact.dev --token <pool token>`; in VS Code, open the
    clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and

@@ -4,8 +4,8 @@ A GitHub runners job's credentials and its run's end (`docs/spec/09-runners-and-
 The job (`github_job_role.py`) asks GitHub for its OIDC token with fact's audience (`github_runners.audience`),
 through the variables a job with `id-token: write` gets (`ACTIONS_ID_TOKEN_REQUEST_URL` and `..._TOKEN`), and
 exchanges it at `POST /api/v1/runner/github-job/credentials` for its run's credentials (`JobCredentials`): a Temporal
-JWT, the harness credentials, a run token (the Bearer of every other call it makes) and the run's project. Nothing
-comes from Actions secrets. `JobJwts` exchanges a fresh OIDC token each time the Temporal JWT is due
+JWT, a run token (the Bearer of every other call it makes) and the run's project. fact's credentials never come from
+Actions secrets; the harnesses' secrets are the project's, from its Actions secrets (`fact.worker.secrets`). `JobJwts` exchanges a fresh OIDC token each time the Temporal JWT is due
 (`temporal_jwt.keep_fresh`). `RunWatch` reads the run's status (`GET /api/v1/runner/runs/{id}/status`) every
 `WATCH_S` until it has ended: `finished`, or the run token refused (401, 403) or the run gone (404), which only an
 ended run's token gets. Never log a token: the job's log is public.
@@ -44,7 +44,6 @@ class JobCredentials:
     run_id: str
     project: str
     temporal: IssuedJwt
-    harness: Mapping[str, str] = field(repr=False)
     session: str = field(repr=False)  # the run token
     session_expires_at: datetime | None = None
 
@@ -65,13 +64,10 @@ def _credentials(answer: Mapping[str, object]) -> JobCredentials:
     temporal, session = answer["temporal"], answer["session"]
     assert isinstance(temporal, dict)  # noqa: S101 - the API's schema
     assert isinstance(session, dict)  # noqa: S101
-    harness = answer.get("harness") or {}
-    assert isinstance(harness, dict)  # noqa: S101
     return JobCredentials(
         run_id=str(answer["run_id"]),
         project=str(answer["project"]),
         temporal=IssuedJwt(str(temporal["token"]), datetime.fromisoformat(str(temporal["expires_at"]))),
-        harness={str(k): str(v) for k, v in harness.items()},
         session=str(session["token"]),
         session_expires_at=datetime.fromisoformat(str(session["expires_at"])),
     )

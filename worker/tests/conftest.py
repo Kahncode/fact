@@ -84,3 +84,11 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def run_id(client: AsyncClient) -> str:
     body = {"workflow_id": "wf-1", "project": "fact", "task_key": "gh:acme/widget#105", "workflow_type": "standard"}
     return (await client.post("/api/v1/run-records", json=body)).json()["id"]
+
+
+@pytest.fixture
+def harness_token(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Put the secret `claude_code()` references in the runner's environment: a runner loads versions using it."""
+    token = "claude-code-oauth-token-for-tests"  # noqa: S105 - a test value
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", token)
+    return token

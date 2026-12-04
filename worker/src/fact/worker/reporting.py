@@ -31,7 +31,7 @@ from fact.core.enums import StepExecutor, StepOutcome, StepStatus
 from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
-from fact.core.secrets import Held, SecretsError
+from fact.core.secrets import Held, SecretsError, scrub_held
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
@@ -79,10 +79,25 @@ class StepContext:
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
         self.scrubbed: list[ScrubbedField] = []  # what the GitHub client scrubbed from the step's posts
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
+        # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
+        self.held: Held = {}
+
+    def scrub(self, text: str) -> str:
+        return scrub_held(text, self.held)
+
+    def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
+        """Return JSON data with every string in it scrubbed."""
+        if isinstance(value, str):
+            return self.scrub(value)
+        if isinstance(value, dict):
+            return {k: self.scrub_data(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.scrub_data(v) for v in value]
+        return value
 
     def log(self, line: str) -> None:
-        """Append a line to the step's local `output.log`."""
-        self._log_file.write(line.rstrip("\n") + "\n")
+        """Append a line to the step's local `output.log`, scrubbed of the secrets its command was given."""
+        self._log_file.write(self.scrub(line.rstrip("\n")) + "\n")
 
     async def attach(self, name: str, path: Path) -> str:
         """Upload `path` as an artifact of this step and return its key (deterministic, even if the upload failed)."""
@@ -121,11 +136,11 @@ class StepContext:
         outputs: dict[str, Any] | None = None,
         usage: Usage | None = None,
     ) -> None:
-        """Record the step's outcome; it is sent when the `async with` block ends."""
+        """Record the step's outcome, scrubbed of the secrets its command was given; sent when the block ends."""
         self.result = StepResult(
             outcome=outcome,
-            summary=limit_text(summary, SUMMARY_MAX_BYTES),
-            outputs=outputs or {},
+            summary=limit_text(self.scrub(summary), SUMMARY_MAX_BYTES),
+            outputs=self.scrub_data(outputs or {}),
             usage=usage or Usage(),
         )
 

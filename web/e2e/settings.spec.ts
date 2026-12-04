@@ -15,7 +15,7 @@ test("the seeded project's settings show its pause state and its workflow with i
   await expect(
     page.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" }),
   ).toHaveAttribute("href", "https://github.com/example/demo/edit/main/.fact/project.yaml");
-  await expect(page.getByRole("table", { name: "Stages of standard" })).toContainText("opus");
+  await expect(page.getByRole("table", { name: "Stages of standard" })).toContainText("implement");
 });
 
 test("each repository has its Repository setup section, advice only, in place of the old buttons", async ({

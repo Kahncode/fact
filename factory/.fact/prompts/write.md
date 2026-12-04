@@ -30,7 +30,7 @@ $task_body
    ```
 
    Leave a key `[]` when the repository has nothing for it. Never wrap a command in a shell (`[sh, -c, ...]`) unless the repository's own CI does.
-2. **`.fact/project.yaml`**: keep the person's choices (the repositories, task source, runner pool, harness and model) as they are. Fill only what the template left at a default the repository says otherwise about, such as the home repository's `role`, and keep the `fact` range.
+2. **`.fact/project.yaml`**: keep the person's choices (the repositories, task source and runner pool) as they are. Fill only what the template left at a default the repository says otherwise about, such as the home repository's `role`, and keep the `fact` range.
 
 Keep every file and value of `.fact/` that a person wrote; fill only what the template wrote or left empty. Leave the workflows and prompts as they are.
 

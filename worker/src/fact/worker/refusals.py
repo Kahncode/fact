@@ -37,7 +37,7 @@ from fact.core.refusals import (
     machine_key,
 )
 from fact.core.version import VERSION
-from fact.worker.load_errors import DOCKER, FILESYSTEM, GIT, LOAD, Refused
+from fact.worker.load_errors import DOCKER, FILESYSTEM, GIT, LOAD, SECRET, Refused
 
 log = get_logger(__name__)
 
@@ -48,6 +48,7 @@ MACHINE_PROBLEMS = {
     GIT: "git cannot reach a project's home",
     FILESYSTEM: "a disk or file-system error",
     LOAD: "a project version cannot be loaded",
+    SECRET: "a secret a harness needs is missing from its environment",  # pragma: allowlist secret
 }
 
 
@@ -203,7 +204,7 @@ async def sweep_runner(http: httpx.AsyncClient, api_url: str, who: Who, failing:
     Docker's is `fact.worker.docker_watch`'s: resolved at its first `docker info` that passes.
     """
     url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
-    for cause in (GIT, FILESYSTEM, LOAD):
+    for cause in (GIT, FILESYSTEM, LOAD, SECRET):
         key = machine_key(who.worker, who.machine_id, cause)
         if key not in failing:
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()

@@ -11,7 +11,6 @@ import { http, server } from "@/test/server";
 const SETTINGS = {
   task_source: { type: "github", repo: "acme/home" },
   repositories: [{ full_name: "acme/home", role: "backend", default_branch: "trunk" }],
-  defaults: { harness: "claude-code", model: "sonnet" },
   runner_pool: "docker",
 };
 
@@ -68,9 +67,7 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
       path: ".fact/workflows/standard.yaml",
       types: ["feature"],
       complexities: [],
-      stages: [
-        { stage: "checks", harness: null, model: "opus", prompt: "fix_checks", max_fixes: 3 },
-      ],
+      stages: [{ stage: "checks", prompt: "fix_checks", max_fixes: 3 }],
       change_sets: [
         {
           step: "ship",
@@ -259,7 +256,7 @@ test("the header edits the project file on GitHub; each pencil shows its section
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
-  expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
+  expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
   expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/project.yaml",
@@ -291,7 +288,7 @@ test("the factory project's settings are read-only: no edit action and no danger
   serve({ name: "_factory", paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);
 
-  expect(await screen.findByLabelText("Default model")).toHaveTextContent("sonnet");
+  expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
   expect(screen.queryByRole("link", { name: /on GitHub/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "AI edit" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Pause project" })).not.toBeInTheDocument();

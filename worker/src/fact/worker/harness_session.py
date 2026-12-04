@@ -3,7 +3,8 @@ Run a harness command for one agent step: its raw output to the transcript, its 
 
 The command runs through `Runner.exec` in the run's sandbox (in the run's container on `docker`); canceling the run
 kills its process tree there. Its stdout is the agent's raw output, written line by line to the step's
-`transcript.jsonl`; its stderr goes to the step's log. While it runs, its events file is read every
+`transcript.jsonl`; its stderr goes to the step's log. Every line it stores is scrubbed of the secrets the command was
+given (`StepContext.held`). While it runs, its events file is read every
 `FOLLOW_INTERVAL_S` and mirrored to the step's `events.jsonl` (both sent live with the log), and the events give the
 heartbeats their progress: the turns so far and the session id, which a worker that dies hands to the next attempt
 (`fact.sdk.sessions`).
@@ -94,10 +95,11 @@ class HarnessRun:
                     if isinstance(item, ExecExit):
                         code = item.exit_code
                     elif item.stderr:
-                        self._step.log(f"harness: {item.text}")
-                        self.stderr_tail = (self.stderr_tail + item.text + "\n")[-STDERR_TAIL:]
+                        text = self._step.scrub(item.text)
+                        self._step.log(f"harness: {text}")
+                        self.stderr_tail = (self.stderr_tail + text + "\n")[-STDERR_TAIL:]
                     else:
-                        transcript.write(item.text + "\n")
+                        transcript.write(self._step.scrub(item.text) + "\n")
                         transcript.flush()  # a canceled or crashed run still leaves its transcript
             finally:
                 follow.cancel()
@@ -114,7 +116,8 @@ class HarnessRun:
                 await self._poll(events)
 
     async def _poll(self, events: IO[str]) -> None:
-        for line in await self._follower.poll():
+        for raw in await self._follower.poll():
+            line = self._step.scrub(raw)
             events.write(line + "\n")
             try:
                 event = parse_event(line)

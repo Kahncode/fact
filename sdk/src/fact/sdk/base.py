@@ -30,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
         SessionAction,
         WorkflowStatus,
     )
+    from fact.core.harness_spec import Harness
     from fact.core.proposal import ApplyResult, Proposal
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
@@ -57,6 +58,9 @@ class FactWorkflow:
     # a planning run: checkpoints push the session's work branch, and only its commit (`commit_plan`) lands it on the
     # default branch, through a PR under the planning paths (`fact.sdk.checkpoints`, `fact.sdk.planning`)
     planning: ClassVar[bool] = False
+    # the harness of every agent session whose step names none (`fact.sdk.harness`); None: the SDK's default,
+    # `fact.sdk.step_defaults.HARNESS`
+    harness: ClassVar[Harness | None] = None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:  # noqa: ANN401
         """Derive the subclass's stage manifest from its stage declarations and the lifecycle stages."""

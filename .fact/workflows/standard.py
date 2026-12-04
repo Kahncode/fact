@@ -35,6 +35,7 @@ from fact.sdk import (
     Review,
     RunResult,
     Workflow,
+    claude_code,
     review_context,
     workflow,
 )
@@ -46,6 +47,7 @@ MAX_CI_FIX_ATTEMPTS = 2
 @workflow("standard")
 class Standard(Workflow):
     sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node, Claude Code and Chromium for Playwright
+    harness = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
 
     implement = Agent("Implement")
     checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)

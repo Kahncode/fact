@@ -15,10 +15,12 @@ from agent_env import (
     handle,  # noqa: F401 - fixture
     result,
 )
-from fact.core.types import RouteOverride
 from fact.core.version import VERSION
+from fact.sdk import claude_code
+from fact.sdk import harness as harness_value
 from fact.worker.activities import agent_prompt
 from temporalio.exceptions import ApplicationError
+from temporalio.testing import ActivityEnvironment
 
 
 async def test_prompt_schema_adds_fields_to_the_answer(env: Env) -> None:
@@ -51,13 +53,19 @@ async def test_missing_prompt_is_non_retryable(env: Env) -> None:
 @pytest.mark.parametrize(
     ("extra", "error"),
     [
-        ({"override": RouteOverride(harness="nope")}, "not available"),
         ({"home_repo": "acme/missing"}, "home repository"),
     ],
 )
 async def test_bad_setup_is_non_retryable(env: Env, extra: dict[str, Any], error: str) -> None:
     with pytest.raises(ApplicationError, match=error) as info:
         await env.run(FakeHarness(), **extra)
+    assert info.value.non_retryable
+
+
+async def test_a_fact_harness_fact_does_not_ship_is_non_retryable(env: Env) -> None:
+    spec = env.input(harness=harness_value(command=["fact-harness", "nope"], capabilities={"resume"}))
+    with pytest.raises(ApplicationError, match="no harness 'nope'") as info:
+        await ActivityEnvironment().run(env.activities(FakeHarness(), own_command=True).agent_step, spec)
     assert info.value.non_retryable
 
 
@@ -83,7 +91,8 @@ async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
     monkeypatch.setattr(agent_prompt, "FACTORY_HOME", factory)
     harness = FakeHarness()
 
-    await env.run(harness, prompt_name="repair", factory_prompts=True, allowed_tools=["Read", "Bash(git:*)"])
+    tools = claude_code(tools=["Read", "Bash(git:*)"])
+    await env.run(harness, prompt_name="repair", factory_prompts=True, harness=tools)
 
     [request] = harness.requests
     assert request.prompt.startswith("Repair ctx here against\n{")

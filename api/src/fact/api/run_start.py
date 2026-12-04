@@ -310,7 +310,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         repos=repos,
         complexity=task.complexity,
         home_repo=home,
-        defaults=found.config.defaults,
         stages=workflow_stages(found.workflows, workflow_type(found)),
         step_defaults=found.config.step_defaults,
         run_url=run_url,

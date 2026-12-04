@@ -186,43 +186,23 @@ class StepResult(_Model):
         return v
 
 
-class RouteOverride(_Model):
-    """A partial harness and model choice: a step-level override. Unset fields fall through."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    harness: str | None = None
-    model: str | None = None
-
-
 STAGE_NAME = r"^[a-z][a-z0-9_]*$"  # a stage id
 PROMPT_NAME = r"^[A-Za-z0-9][A-Za-z0-9_-]*$"  # `.fact/prompts/<name>.md`
-ANY_STAGE = "*"  # the stage key whose harness and model apply to every stage of a workflow
 
 
-class StageSettings(RouteOverride):
+class StageSettings(_Model):
     """
-    One stage's settings in a workflow file (`.fact/workflows/<name>.yaml`). Unset fields fall through.
+    One stage's settings in a workflow file (`.fact/workflows/<name>.yaml`). Unset fields fall through to the code.
 
-    `harness` and `model` route its agent sessions (`fact.worker.routing`); `prompt` replaces the prompt the workflow
-    code names (an `Agent`'s, or a `Checks` step's fix prompt); `max_fixes` replaces its fix limit (a `Checks` step's
-    `max_fixes`; on `wait_for_ci`, the `ChangeSet` step's `max_ci_fixes`).
+    `prompt` replaces the prompt the workflow code names (an `Agent`'s, or a `Checks` step's fix prompt); `max_fixes`
+    replaces its fix limit (a `Checks` step's `max_fixes`; on `wait_for_ci`, the `ChangeSet` step's `max_ci_fixes`).
+    A step's harness and model are its code's (`fact.sdk.harness`), never a setting here.
     """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     prompt: str | None = Field(default=None, pattern=PROMPT_NAME)
     max_fixes: int | None = Field(default=None, ge=0)
-
-
-class Route(_Model):
-    """The harness and model an agent step runs on."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    harness: str
-    model: str
-
-
-DEFAULT_ROUTE = Route(harness="claude-code", model="sonnet")
 
 
 class PRRef(_Model):
@@ -258,7 +238,6 @@ class RunInput(_Model):
     repos: list[RepoCheckout] = Field(default_factory=list)
     complexity: Complexity = "standard"
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
-    defaults: Route = DEFAULT_ROUTE  # the project's `defaults`: harness and model where no stage sets them
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR

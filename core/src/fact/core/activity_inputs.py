@@ -15,16 +15,13 @@ from fact.core.enums import (
     StepOutcome,
 )
 from fact.core.gates import GateDecision
+from fact.core.harness_spec import Harness
 from fact.core.run_end import RunEnd
 from fact.core.types import (
-    DEFAULT_ROUTE,
     MergeMethod,
     PRRef,
     RepoCheckout,
-    Route,
-    RouteOverride,
     RunOutput,
-    StageSettings,
     Task,
     WorkspaceHandle,
 )
@@ -63,9 +60,9 @@ class AgentStepInput(_Input):
     task: Task
     prompt_name: str  # `.fact/prompts/<prompt_name>.md` in the home repository
     context: str = ""  # `$context` in the prompt, such as failing check output
-    override: RouteOverride | None = None
-    defaults: Route = DEFAULT_ROUTE  # the run's project `defaults`
-    stages: dict[str, StageSettings] = Field(default_factory=dict)  # the run's workflow file `stages`
+    # what the session runs with (`fact.sdk.harness`): its command, environment (secrets by name, never their values),
+    # arguments, model, tools and capabilities, the step's own, else its workflow's, else the SDK's default
+    harness: Harness
     max_turns: int | None = None  # None: the harness's own limit
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
@@ -80,8 +77,6 @@ class AgentStepInput(_Input):
     output_schema: dict[str, Any] | None = None
     # when the person's message was taken (workflow time): the step logs how long it took to its first answer
     message_at: datetime | None = None
-    # the session's tools in the harness's own names (`Agent(tools=...)`): it has only these; empty: every tool
-    allowed_tools: list[str] = Field(default_factory=list)
     # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
     # from the workspace: a run of the factory project works on another project's repository
     factory_prompts: bool = False

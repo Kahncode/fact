@@ -1,8 +1,12 @@
 # fact's runner workflow: one job runs one fact run on a GitHub-hosted runner (fact's worker/README.md, GitHub runners).
 # Commit it as .github/workflows/fact-runner.yaml on the default branch, or under the `workflow` name the factory's
-# `github` pool sets. fact dispatches it once per run; nothing else should. It asks for no secret: the job gets its
-# run's credentials from the fact API in exchange for its GitHub OIDC token (`id-token: write`), and prints only the run
-# id, step names and exit codes, as anyone can read this log on a public repository.
+# `github` pool sets. fact dispatches it once per run; nothing else should. fact's own credentials are never Actions
+# secrets: the job gets its run's from the fact API in exchange for its GitHub OIDC token (`id-token: write`). The
+# harnesses' secrets are the project's: set each one a workflow's harness references (`secret("NAME")` in
+# .fact/workflows/, such as CLAUDE_CODE_OAUTH_TOKEN for Claude Code, made with `claude setup-token`) as a repository
+# Actions secret; the job gets them all as FACT_SECRETS and gives each only to the command that references it. GitHub
+# masks them in this log, which prints only the run id, step names and exit codes, as anyone can read it on a public
+# repository.
 #
 # Repository variables (Settings > Secrets and variables > Actions > Variables; none is a secret):
 #   FACT_API_URL           the fact API's URL, reachable from GitHub
@@ -77,4 +81,5 @@ jobs:
           FACT_API__URL: ${{ vars.FACT_API_URL }}
           FACT_TEMPORAL__ADDRESS: ${{ vars.FACT_TEMPORAL_ADDRESS }}
           FACT_DATA_DIR: ${{ runner.temp }}/fact
+          FACT_SECRETS: ${{ toJSON(secrets) }}
         run: uv run --project ../fact fact runner --github-run "$RUN_ID" --job "$FACTORY_SHA" "$HOME_SHA"

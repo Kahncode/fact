@@ -10,6 +10,8 @@ encoded and JSON-escaped, longest first; one under `MIN_SECRET_LENGTH` is skippe
 `scan(text, held)` lists the findings (`scrub` replaces each with `MARKER`, `scrub_texts` several texts in one scan, each
 finding's line its own text's; `find_held` is the held layer alone, a push's check), naming the rule or held secret and
 the line, never the value; a failure raises `SecretsError`. `process_held()`: what this process holds, read once.
+`scrub_held(text, held)` is the held layer's scrub, for a runner's hot path: each line a harness command writes,
+scrubbed of the secrets the command was given.
 """
 
 import base64
@@ -112,6 +114,19 @@ def _scrubbed(data: bytes, hits: list[_Hit]) -> Scrubbed:
         cursor = end
     out += data[cursor:]
     return Scrubbed(bytes(out).decode("utf-8", errors="surrogatepass"), tuple(hit.finding for hit in hits))
+
+
+def scrub_held(text: str, held: Held) -> str:
+    """`text` with each exact value in `held` (and its encoded forms) replaced by `MARKER`; no betterleaks scan."""
+    if not held:
+        return text
+    data = _encode(text)
+    out, cursor = bytearray(), 0
+    for start, end in _merged(_held_hits(data, held)):
+        out += data[cursor:start] + MARKER.encode()
+        cursor = end
+    out += data[cursor:]
+    return bytes(out).decode("utf-8", errors="surrogatepass")
 
 
 def _encode(text: str) -> bytes:
@@ -268,7 +283,7 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
     Return every secret the settings hold, by name.
 
     Tokens, signing keys, the GitHub App key, database passwords, and `fact dev`'s local token. A runner adds what it
-    gets for a run (its run token, the harness credential, the GitHub tokens) to this mapping.
+    gets for a run (its run token, the secrets its harness commands are given, the GitHub tokens) to this mapping.
     """
     named = {
         "service token": settings.service_token,
@@ -276,7 +291,6 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
         "session secret": settings.session_secret,
         "Temporal JWT key": settings.temporal_jwt_key,
         "GitHub webhook secret": settings.github_webhook_secret,
-        "Claude Code OAuth token": settings.claude_code_oauth_token,
         "S3 secret access key": settings.artifact_store.s3.secret_access_key if settings.artifact_store.s3 else None,
     }
     held = {name: secret.get_secret_value() for name, secret in named.items() if secret is not None}

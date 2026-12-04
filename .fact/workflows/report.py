@@ -15,12 +15,13 @@ cannot ask a person (`ask=False`: no `needs_human` gate, no `answer` session in 
 ends the run `needs_human`, which holds the scheduled task and notifies.
 """
 
-from fact.sdk import Agent, Proposal, Workflow, workflow
+from fact.sdk import Agent, Proposal, Workflow, claude_code, workflow
 
 
 @workflow("report")
 class Report(Workflow):
     light_workspace = True  # the agent reads, searches and runs git: no setup, nothing of the repositories executed
+    harness = claude_code(model="opus")  # a report is only as good as its search: a weak model misses what is there
 
     report = Agent("Report", answer=Proposal, pr_text=False, writes=False, ask=False)  # reads only; nobody to ask
 

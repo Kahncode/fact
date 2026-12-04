@@ -21,7 +21,7 @@ from fact.core.logging import get_logger
 from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
-from fact.worker.activities.agent import AgentActivities
+from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
@@ -53,6 +53,7 @@ from fact.worker.registry import ApiRegistry, Registry
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
+from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
 from temporalio.client import Client
 from temporalio.worker import Worker
@@ -105,6 +106,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
     run_github: RunGitHub | None = None,
     registry: Registry | None = None,
+    secrets: Secrets = runner_secrets,
     held: Mapping[str, str] | None = None,
 ) -> list[Activity]:
     """
@@ -115,6 +117,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App the control
     activities use (the control worker's); `run_github` the runner's GitHub through the API, which the push asks its
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`).
+    `secrets`: the pool's environment the harnesses' secrets are filled from (default: the runner's `.env` and
+    environment; a GitHub runners job's, the project's Actions secrets).
     What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
     every token `run_github` gave.
     """
@@ -126,7 +130,6 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
 
     reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs", held=runner_held)
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    secrets = settings.harness_secrets() if runner.capabilities().isolation != "none" else {}
     agent = AgentActivities(reporter, runner, on_usage, secrets=secrets)
     sessions = SessionActivities(runner, reporter)
     change_set = ChangeSetActivities(github, reporter)

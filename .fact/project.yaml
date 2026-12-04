@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.11 only: no earlier version reads `task_source.type`, the key 0.11 named.
-fact: "~0.12"
+# 0.13 only: no earlier version reads harnesses from the workflows' code (`claude_code()`, fact.sdk).
+fact: "~0.13"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -22,7 +22,6 @@ planning:
   direct_paths: ["docs/**", "*.md"]
 runner_pool: docker # one hardened container per run (Docker Desktop)
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
-# Harness and model of every agent step that its workflow file (.fact/workflows/<name>.yaml) does not set: the
-# built-in `defaults` (claude-code, sonnet), left unset so fact `main`'s check, which runs on this file, accepts it.
+# Each agent step's harness and model are in its workflow's code (`harness = claude_code(...)`, fact.sdk).
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults
 # (fact.sdk.step_defaults); set `step_defaults.<executor>.<field>` here to override one.
