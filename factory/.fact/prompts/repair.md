@@ -19,7 +19,7 @@ Then read the whole `.fact/` again for what the check will name next: it stops a
 
 ## The authoring rules
 
-- A workflow is `.fact/workflows/<name>.py`, its settings beside it in `.fact/workflows/<name>.yaml` (`serves`: the task types and complexities it serves; `stages`: per stage id its `harness`, `model`, `prompt` and `max_fixes`). Files starting with `_` are not loaded.
+- A workflow is `.fact/workflows/<name>.py`, its settings beside it in `.fact/workflows/<name>.yaml` (`serves`: the task types and complexities it serves; `stages`: per stage id its `prompt` and `max_fixes`); an agent step's harness and model are set in the code (`fact.sdk.claude_code`, `fact.sdk.harness`), never in the YAML. Files starting with `_` are not loaded.
 - A workflow imports only `fact.sdk`, and of it only the names its `__all__` lists (the `sdk` section of the snapshot below): never `temporalio`, `fact.core` or a `fact.sdk.<module>`, never `from fact.sdk.types import ...`. Its own modules it may import relatively. It never calls `execute_activity`, `start_activity` or their local variants: steps run activities, workflows never do.
 - A workflow subclasses `Workflow` and is decorated with `@workflow("<name>")`. It writes only `async def steps(self)` (returning `RunResult | None`), never `@workflow.run`, and needs no `__init__`.
 - Stages are declared once, as class attributes: `Stage(label, executor)` or a step type (`Agent`, `Checks`, `Script`, `ChangeSet`, ...); a stage's id is its attribute name. There is no `@stages` decorator. A step is called as `await self.<stage>(...)`.
