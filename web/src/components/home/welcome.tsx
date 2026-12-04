@@ -18,7 +18,7 @@ export function Welcome() {
         PAGE_CLASSES.narrow,
       )}
     >
-      <Sketch name="seedling" className="h-28 w-42" />
+      <Sketch name="seedling" size="page" />
       <Heading level="page">Start your first project</Heading>
       <p className="reading text-muted-foreground">
         A project is a GitHub repository fact works on: it reads its issues as tasks and opens pull

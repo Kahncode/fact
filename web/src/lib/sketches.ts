@@ -13,3 +13,17 @@ export const SKETCH_NAMES = [
 ] as const;
 
 export type SketchName = (typeof SKETCH_NAMES)[number];
+
+/**
+ * Each sketch's width over its height, as its masks are framed (`scripts/pencil_masks.py`): `Sketch` sizes each to the
+ * same area, so a tall one and a wide one weigh the same. Update it when a source is recropped.
+ */
+export const SKETCH_ASPECTS: Record<SketchName, number> = {
+  coffee: 1.2,
+  seedling: 1.25,
+  ticked: 0.93,
+  clock: 1.1,
+  folder: 1.35,
+  signpost: 0.55,
+  boat: 1.54,
+};

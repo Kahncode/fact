@@ -32,7 +32,7 @@ import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
 import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
 import { SidebarSlot } from "@/components/page";
-import { Empty, ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 import { allowed, ProjectAccess, useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
@@ -213,9 +213,9 @@ export function Inbox({
     return (
       <>
         {controls === "sidebar" && title}
-        <div className="flex min-h-[60vh] w-full items-center justify-center">
-          <Empty title="Nothing in your inbox" sketch="coffee" large>
-            Nothing waits on you.
+        <div className="w-full">
+          <Empty title="Nothing in your inbox" sketch="coffee" size="page">
+            Nothing waits on you. Questions, reviews and failures show here when they do.
           </Empty>
         </div>
       </>
@@ -275,6 +275,13 @@ export function Inbox({
           taskOf={taskOf}
           empty={emptyText(notificationType)}
           hideEmpty={idle.length > 0 && notificationType === "all"}
+          onClear={
+            notificationType === "all"
+              ? undefined
+              : () => {
+                  setNotificationType("all");
+                }
+          }
           projectOf={showProject ? nameOf : undefined}
           cursor={cursor}
           selected={selected}
@@ -355,6 +362,7 @@ function InboxList({
   taskOf,
   empty,
   hideEmpty,
+  onClear,
   projectOf,
   cursor,
   selected,
@@ -366,6 +374,8 @@ function InboxList({
   empty: string;
   /** Another row already fills the list (an idle project): no sketch under it. */
   hideEmpty: boolean;
+  /** Back to every notification type, when a type emptied the list. */
+  onClear: (() => void) | undefined;
   projectOf: ((id: number | null | undefined) => string | undefined) | undefined;
   cursor: number | undefined;
   selected: number | undefined;
@@ -378,7 +388,8 @@ function InboxList({
     return <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />;
   }
   if (rows.length === 0) {
-    return hideEmpty ? null : <Empty title={empty} sketch="coffee" />;
+    // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line
+    return hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />;
   }
   const itemList = (label: string, shown: readonly InboxRow[]) => (
     <ul aria-label={label} className="flex flex-col gap-0.5">

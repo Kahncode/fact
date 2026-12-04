@@ -99,7 +99,7 @@ export function ProjectsPage() {
         />
       )}
       {projects.data?.length === 0 && (
-        <Empty title="No projects yet" sketch="seedling">
+        <Empty title="No projects yet" sketch="seedling" size="page">
           Add the first one with New project.
         </Empty>
       )}

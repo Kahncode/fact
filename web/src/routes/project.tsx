@@ -34,7 +34,9 @@ export function ProjectLayout() {
   if (known.isError) {
     return (
       <Page title="Not found" width="narrow">
-        <Empty title={`No project named ${project}`} sketch="signpost" />
+        <Empty title={`No project named ${project}`} sketch="signpost" size="page">
+          All projects lists the ones you can open.
+        </Empty>
       </Page>
     );
   }

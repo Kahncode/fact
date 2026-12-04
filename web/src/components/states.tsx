@@ -2,7 +2,7 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 import { Icon } from "@/components/icons";
-import { Sketch, type SketchName } from "@/components/sketches";
+import { Sketch, type SketchName, type SketchSize } from "@/components/sketches";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { StatusDot } from "@/components/ui/status-dot";
@@ -46,26 +46,33 @@ export function Loading({
 }
 
 /**
- * Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty and what to do about it. The title is
- * a line in the heading font, not a heading in the outline.
+ * Nothing there yet: its sketch (one per meaning, `sketches.tsx`), what is empty (the title, a line in the heading
+ * font, not a heading in the outline) and, always, a line under it saying what fills it or what to do. `page` when it
+ * is the whole content of a page or tab (the list it would hold is all there is): centred in the space the content
+ * would take; `section` (default) for a panel or a section within a page.
  */
 export function Empty({
   title,
   sketch,
-  large = false,
+  size = "section",
   children,
 }: {
   title: string;
   sketch: SketchName;
-  /** A page's whole content: a bigger sketch and title. */
-  large?: boolean;
-  children?: ReactNode;
+  size?: SketchSize;
+  children: ReactNode;
 }) {
+  const page = size === "page";
   return (
-    <div className="flex flex-col items-center gap-2 py-10 text-center">
-      <Sketch name={sketch} {...(large && { className: "h-64 w-96 sm:h-96 sm:w-144" })} />
-      <p className={large ? "font-heading text-2xl" : "font-heading text-lg"}>{title}</p>
-      {children && <div className="max-w-prose text-muted-foreground">{children}</div>}
+    <div
+      className={cn(
+        "flex flex-col items-center justify-center text-center",
+        page ? "min-h-[50vh] gap-3 py-12" : "gap-2 py-10",
+      )}
+    >
+      <Sketch name={sketch} size={size} />
+      <p className={cn("font-heading", page ? "mt-2 text-2xl" : "mt-1 text-lg")}>{title}</p>
+      <div className="max-w-prose text-muted-foreground">{children}</div>
     </div>
   );
 }

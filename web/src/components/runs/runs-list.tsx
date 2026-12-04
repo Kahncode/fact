@@ -91,7 +91,7 @@ export function RunsList({
             }}
           />
         ) : (
-          <Empty title="No runs yet" sketch="boat">
+          <Empty title="No runs yet" sketch="boat" size="page">
             A run starts when you press Run now on a task, or when the scheduler takes a ready one.
           </Empty>
         ))}
