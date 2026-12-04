@@ -1,0 +1,177 @@
+"""
+`codex exec --json`'s events (`codex-rs/exec/src/exec_events.rs`) as fact's transcript events, and what the result needs.
+
+`thread.started` names the session; `item.started` and `item.completed` carry the agent's messages and its tool calls
+(commands, file changes, MCP and collaboration tools, web searches), each call once with its result once completed;
+`turn.completed` carries the session's usage, `turn.failed` and `error` what stopped it. With `--output-schema` the
+final agent message is the structured answer, as JSON.
+"""
+
+import json
+import re
+from typing import Any
+
+from fact.core.harness_protocol import (
+    MessageEvent,
+    ProgressEvent,
+    SessionEvent,
+    ToolCallEvent,
+    ToolDenial,
+    ToolResultEvent,
+    UsageEvent,
+)
+from fact.harness.codex.sessions import tokens
+from pydantic import BaseModel
+
+# How Codex says the API refused its key (`401 Unauthorized`, OpenAI's `invalid_api_key`) or that no login is there
+CREDENTIAL_RE = re.compile(r"401 Unauthorized|invalid_api_key|incorrect api key|not logged in", re.IGNORECASE)
+# How Codex says a usage or rate limit refused it: a plan's usage limit, a 429 after its retries, an exhausted quota
+LIMIT_RE = re.compile(
+    r"usage limit|usage_limit_reached|429 Too Many Requests|rate limit|quota exceeded|insufficient_quota", re.IGNORECASE
+)
+SHELL = "shell"  # the tool name of a command Codex ran
+APPLY_PATCH = "apply_patch"  # the tool name of the file changes Codex made
+
+
+class Collector:
+    """Keeps what the result needs from the events: the session id, the last agent message, usage, failures, denials."""
+
+    def __init__(self) -> None:
+        self.session_id: str | None = None
+        self.last_message: str | None = None
+        self.usage: dict[str, Any] | None = None  # the last `turn.completed`'s: the session's whole
+        self.turns_completed = 0
+        self.failure: str | None = None  # what stopped the session: `turn.failed`'s message, else the last `error`'s
+        self.denials: list[ToolDenial] = []
+
+    def add(self, event: dict[str, Any]) -> None:
+        kind = event.get("type")
+        item = event.get("item") if isinstance(event.get("item"), dict) else {}
+        if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
+            self.session_id = tid
+        elif kind == "turn.completed":
+            self.turns_completed += 1
+            self.failure = None  # an `error` it recovered from (a reconnect) stopped nothing
+            if isinstance(usage := event.get("usage"), dict):
+                self.usage = usage
+        elif kind == "turn.failed":
+            error = event.get("error")
+            self.failure = str(error.get("message") or "") if isinstance(error, dict) else "turn failed"
+        elif kind == "error":
+            self.failure = str(event.get("message") or "")
+        elif kind == "item.completed" and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
+            self.last_message = item["text"]
+        elif kind == "item.completed" and item.get("type") == "command_execution" and item.get("status") == "declined":
+            self.denials.append(ToolDenial(tool_name=SHELL, tool_input={"command": str(item.get("command") or "")}))
+
+
+class EventTranslator:
+    """Turns each Codex event into fact's events, a tool call once however many times its item is reported."""
+
+    def __init__(self) -> None:
+        self._called: set[str] = set()
+        self._done: set[str] = set()
+
+    def events(self, event: dict[str, Any]) -> list[BaseModel]:
+        kind = event.get("type")
+        if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
+            return [SessionEvent(session_id=tid)]
+        if kind == "turn.completed" and isinstance(usage := event.get("usage"), dict):
+            return [UsageEvent(usage=tokens(usage)), ProgressEvent(text=f"turn completed: {_usage_line(usage)}")]
+        if kind == "turn.failed":
+            error = event.get("error")
+            return [ProgressEvent(text=f"turn failed: {error.get('message') if isinstance(error, dict) else error}")]
+        if kind == "error":
+            return [ProgressEvent(text=f"error: {event.get('message')}")]
+        item = event.get("item")
+        if not isinstance(item, dict) or kind not in {"item.started", "item.updated", "item.completed"}:
+            return []
+        return self._item(item, completed=kind == "item.completed")
+
+    def _item(self, item: dict[str, Any], *, completed: bool) -> list[BaseModel]:
+        item_id = str(item.get("id") or "")
+        kind = item.get("type")
+        if kind == "agent_message":
+            text = item.get("text")
+            return [MessageEvent(role="assistant", text=text)] if completed and isinstance(text, str) else []
+        if kind == "error":
+            return [ProgressEvent(text=f"error: {item.get('message')}")] if completed else []
+        if kind == "todo_list":
+            return [] if completed else [ProgressEvent(text=_plan(item))]
+        call = _call(item)
+        if call is None:
+            return []
+        out: list[BaseModel] = []
+        if item_id not in self._called:
+            self._called.add(item_id)
+            out.append(ToolCallEvent(id=item_id, name=call[0], input=call[1]))
+        if completed and item_id not in self._done:
+            self._done.add(item_id)
+            out.append(_result(item_id, item))
+        return out
+
+
+def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    """Return a tool item's name and input, or None when the item is no tool call (reasoning)."""
+    kind = item.get("type")
+    if kind == "command_execution":
+        return SHELL, {"command": item.get("command")}
+    if kind == "file_change":
+        return APPLY_PATCH, {"changes": item.get("changes") or []}
+    if kind == "mcp_tool_call":
+        arguments = item.get("arguments")
+        return f"{item.get('server')}.{item.get('tool')}", arguments if isinstance(arguments, dict) else {}
+    if kind == "collab_tool_call":
+        return f"collab.{item.get('tool')}", {"prompt": item.get("prompt"), "to": item.get("receiver_thread_ids")}
+    if kind == "web_search":
+        return "web_search", {"query": item.get("query")}
+    return None
+
+
+def _result(item_id: str, item: dict[str, Any]) -> ToolResultEvent:
+    kind = item.get("type")
+    status = item.get("status")
+    if kind == "command_execution":
+        failed = status != "completed" or item.get("exit_code") not in (0, None)
+        return ToolResultEvent(id=item_id, output=str(item.get("aggregated_output") or ""), is_error=failed)
+    if kind == "file_change":
+        changes = [f"{c.get('kind')} {c.get('path')}" for c in item.get("changes") or [] if isinstance(c, dict)]
+        return ToolResultEvent(id=item_id, output="\n".join(changes), is_error=status == "failed")
+    if kind == "mcp_tool_call":
+        error = item.get("error")
+        if isinstance(error, dict):
+            return ToolResultEvent(id=item_id, output=str(error.get("message") or ""), is_error=True)
+        result = item.get("result")
+        content = result.get("content") if isinstance(result, dict) else None
+        return ToolResultEvent(id=item_id, output=_text(content), is_error=status == "failed")
+    if kind == "web_search":
+        return ToolResultEvent(id=item_id, output=_text(item.get("results")))
+    return ToolResultEvent(id=item_id, output=json.dumps(item.get("agents_states") or {}), is_error=status == "failed")
+
+
+def _text(content: Any) -> str:  # noqa: ANN401 - MCP content blocks, search results
+    if not isinstance(content, list):
+        return ""
+    texts = [
+        b.get("text") if isinstance(b, dict) and isinstance(b.get("text"), str) else json.dumps(b) for b in content
+    ]
+    return "\n".join(texts)
+
+
+def _plan(item: dict[str, Any]) -> str:
+    steps = [i for i in item.get("items") or [] if isinstance(i, dict)]
+    return "plan: " + "; ".join(f"[{'x' if s.get('completed') else ' '}] {s.get('text')}" for s in steps)
+
+
+def _usage_line(usage: dict[str, Any]) -> str:
+    u = tokens(usage)
+    return f"{u.tokens_in} tokens in ({u.cache_read_tokens} cached), {u.tokens_out} out, cost unknown"
+
+
+def parse_line(line: str) -> dict[str, Any] | None:
+    """One `--json` line as a dict, or None for blank or non-JSON lines."""
+    try:
+        event = json.loads(line)
+    except ValueError:
+        return None
+    return event if isinstance(event, dict) else None

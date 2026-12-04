@@ -12,11 +12,12 @@ from collections.abc import Awaitable, Callable
 
 from fact.core.harness_protocol import HarnessRequest, HarnessResult
 from fact.harness.claude_code.adapter import run_claude_code
+from fact.harness.codex.adapter import run_codex
 from fact.harness.pi.adapter import run_pi
 from fact.harness.protocol_io import Events, ProtocolError, read_request, write_result
 
 type Harness = Callable[[HarnessRequest, Events], Awaitable[HarnessResult]]
-HARNESSES: dict[str, Harness] = {"claude-code": run_claude_code, "pi": run_pi}
+HARNESSES: dict[str, Harness] = {"claude-code": run_claude_code, "codex": run_codex, "pi": run_pi}
 
 
 async def _run(name: str) -> int:

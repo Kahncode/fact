@@ -1594,6 +1594,10 @@
       "entry_type": "function",
       "signature": "(*, model: str | None = 'sonnet', tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
     },
+    "codex": {
+      "entry_type": "function",
+      "signature": "(*, model: str | None = None, tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
+    },
     "harness": {
       "entry_type": "function",
       "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = ()) -> Harness"
@@ -1723,5 +1727,5 @@
       "passed": 0
     }
   },
-  "version": "0.13.1"
+  "version": "0.13.2"
 }

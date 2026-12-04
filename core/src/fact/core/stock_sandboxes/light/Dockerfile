@@ -2,7 +2,7 @@
 # planning, onboarding), one container per run, whatever the project's own sandboxes are (fact.core.sandboxes).
 # git and git-lfs for the clones of the runner's repository cache (mounted read-only at /repos; fact fills it in a
 # container of its own from this image, which gives the volume /repos' owner the first time), Node and the CLIs of the
-# harnesses fact ships (Claude Code, Pi) for the agent sessions, Python 3.15 and uv for onboarding's scripts
+# harnesses fact ships (Claude Code, Codex, Pi) for the agent sessions, Python 3.15 and uv for onboarding's scripts
 # (`uvx ... fact-scaffold`, `fact-check`), which install fact's SDK at run time. Nothing of the repositories runs here but an onboarded `.fact/`, imported by the
 # check. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
 ARG UV_VERSION=0.13.9
@@ -20,7 +20,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install --global @anthropic-ai/claude-code @earendil-works/pi-coding-agent && npm cache clean --force
+RUN npm install --global @anthropic-ai/claude-code @openai/codex @earendil-works/pi-coding-agent && npm cache clean --force
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 

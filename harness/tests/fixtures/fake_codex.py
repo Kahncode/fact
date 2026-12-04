@@ -1,0 +1,99 @@
+"""
+Stands in for `codex` in tests: records argv, stdin and environment, replays a `--json` fixture, then exits.
+
+Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (file for argv, prompt and env),
+FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line).
+
+It keeps its sessions in CODEX_HOME as Codex does, refusing a home that does not exist: the thread it replays is saved
+as `sessions/2026/12/04/rollout-<time>-<id>.jsonl`, its model calls as `token_count` records (two calls and a repeated
+count), and `exec resume <id>` fails as Codex does when that session is not in the home. A resume appends to that
+file, its totals (and `turn.completed`'s usage) counting on from the earlier invocations', as Codex's do.
+"""
+
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+CALLS = (  # each model call's input, and the session's totals after it
+    ({"input_tokens": 10000}, {"input_tokens": 10000, "cached_input_tokens": 9000, "output_tokens": 50}),
+    ({"input_tokens": 14763}, {"input_tokens": 24763, "cached_input_tokens": 24448, "output_tokens": 122}),
+)
+
+
+def _home() -> Path:
+    home = Path(os.environ["CODEX_HOME"])
+    if not home.is_dir():
+        sys.stderr.write(f'Error finding codex home: CODEX_HOME points to "{home}", but that path does not exist\n')
+        raise SystemExit(1)
+    return home
+
+
+def _rollout(home: Path, thread: str) -> Path:
+    found = sorted((home / "sessions").glob(f"*/*/*/rollout-*-{thread}.jsonl"))
+    return (
+        found[0] if found else home / "sessions" / "2026" / "12" / "04" / f"rollout-2026-12-04T09-06-19-{thread}.jsonl"
+    )
+
+
+def _earlier_total(path: Path) -> dict[str, int]:
+    """Return the session's token totals its file already holds: a resume counts on from them, as Codex does."""
+    total: dict[str, int] = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            payload = json.loads(line).get("payload") or {}
+            if payload.get("type") == "token_count":
+                total = payload["info"]["total_token_usage"]
+    return total
+
+
+def _plus(usage: dict, earlier: dict[str, int]) -> dict:
+    return {k: v + earlier.get(k, 0) if isinstance(v, int) else v for k, v in usage.items()}
+
+
+def _record_calls(path: Path, earlier: dict[str, int]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as file:
+        for last, total in (*CALLS, CALLS[-1]):  # the last count repeated, as a rate-limit update repeats it
+            info = {"total_token_usage": _plus(total, earlier), "last_token_usage": last}
+            file.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": info}}) + "\n")
+
+
+def main() -> int:
+    prompt = sys.stdin.read()
+    args = sys.argv[1:]
+    if record := os.environ.get("FAKE_RECORD"):
+        recorded = {
+            "argv": args,
+            "prompt": prompt,
+            "home": os.environ.get("CODEX_HOME"),
+            "api_key": os.environ.get("CODEX_API_KEY"),
+        }
+        Path(record).write_text(json.dumps(recorded), encoding="utf-8")
+    home = _home()
+    resumed = args[args.index("-") - 1] if args[:2] == ["exec", "resume"] else None
+    if resumed is not None and not _rollout(home, resumed).is_file():
+        sys.stderr.write(f"Error: thread/resume: thread/resume failed: no rollout found for thread id {resumed}\n")
+        return 1
+    earlier = _earlier_total(_rollout(home, resumed)) if resumed is not None else {}
+    sys.stderr.write(os.environ.get("FAKE_STDERR", ""))
+    sys.stderr.flush()
+    lines = Path(os.environ["FAKE_STREAM"]).read_text(encoding="utf-8").splitlines()
+    for i, line in enumerate(lines):
+        if resumed is not None and json.loads(line).get("type") == "thread.started":
+            line = json.dumps({"type": "thread.started", "thread_id": resumed})  # noqa: PLW2901 - a resume keeps its id
+        if earlier and json.loads(line).get("type") == "turn.completed":  # the thread's whole usage, earlier included
+            event = json.loads(line)
+            line = json.dumps({**event, "usage": _plus(event["usage"], earlier)})  # noqa: PLW2901
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+        if (thread := json.loads(line).get("thread_id")) is not None:
+            _record_calls(_rollout(home, thread), earlier)
+        if i == 0 and os.environ.get("FAKE_HANG"):
+            time.sleep(3600)
+    return int(os.environ.get("FAKE_EXIT", "0"))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
