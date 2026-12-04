@@ -1,0 +1,7 @@
+# The pencil masks are in git LFS, and every build fills their pointers itself
+
+**What:** #754. `.gitattributes` no longer keeps `web/public/brand/pencil/*.webp` and `site/src/assets/pencil/*.webp` out of LFS: they fall under the `*.webp` rule, and the committed masks were renormalized into LFS objects (history not rewritten). The site's `prebuild` (`site/package.json`) runs `node scripts/lfs-fetch.ts src/assets/pencil`, the Node twin of `deploy/api/lfs_fetch.py`: it asks GitHub's LFS batch API of `Kahncode/fact` (`--repository` to change it; no credentials, the repository is public) for each pointer's object, checks its size and SHA-256, and only once every object checked writes them over the pointers, so a failure leaves the files as they were and fails the build. A file that is not a pointer is left alone, so a checkout with LFS downloads nothing. CI's `site` job checks out with LFS; the api image's `lfs` stage already covered `web/public/`.
+
+**Why:** every mask regeneration added about 1.7 MB per side to the history for good. The site still builds with no Python and no paths outside `site/`, so Cloudflare Pages' Git integration, which checks out without LFS, keeps working.
+
+**Choices:** the script is TypeScript run by Node's type stripping (as `dev/preview-functions.ts`), in `site/scripts/` with its Vitest tests against a fake `fetch`. Downloads all happen before any write, rather than file by file as the Python script does, so a failed build never leaves half the masks swapped.

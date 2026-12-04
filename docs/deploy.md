@@ -311,8 +311,8 @@ Temporal JWT and run token. The secrets a project's harnesses reference (`secret
 The image has no `.git`, so it records the commit it is built from as `FACT_FACTORY_SHA` from the build argument
 `RAILWAY_GIT_COMMIT_SHA`, which Railway passes to every build: `GET /api/v1/version` names it, and the control worker
 and the PC's runner follow it. Nothing to set; `factory_sha` `unknown` there means the build did not get it, and the
-control worker waits. The UI's brand images are in git LFS, which Railway's checkout leaves out: the image's `lfs` stage
-fetches them from GitHub (`deploy/api/lfs_fetch.py`).
+control worker waits. The UI's brand images and pencil masks are in git LFS, which Railway's checkout leaves out: the image's
+`lfs` stage fetches them from GitHub (`deploy/api/lfs_fetch.py`).
 
 A UI built without the two `VITE_` values has no Supabase sign-in: its login page asks for the one-time link `fact dev`
 prints, which the hosted API never makes. Change one, then redeploy: it is baked in at build time.
