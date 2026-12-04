@@ -59,7 +59,7 @@ from fact.core import betterleaks, secrets
 path = betterleaks.binary(betterleaks.host_platform(), Path("/nonexistent"))
 assert path.is_relative_to(betterleaks.PREINSTALLED), path
 secrets._binary = lambda: path
-token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # pragma: allowlist secret
+token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"
 assert secrets.scrub("token " + token, {}).text == "token " + secrets.MARKER
 """
 

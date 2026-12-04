@@ -25,12 +25,12 @@ from pathlib import Path
 
 VERSION = "1.10.1"
 SHA256 = {
-    "darwin_arm64": "ca91eb3b006f15478411f235b5e2712fb15cea74f6701ebadc2364efe0af1403",  # pragma: allowlist secret
-    "darwin_x64": "1ae2e3885d161918d8ad2e911e205e73f0d9ffba52c85b38126586c52d355ef4",  # pragma: allowlist secret
-    "linux_arm64": "62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf",  # pragma: allowlist secret
-    "linux_x64": "c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e",  # pragma: allowlist secret
-    "windows_arm64": "f93d26dfc7b939f967c74e3f908b44faec1b1cb6ffb29c75c0a1d7e713ab8f70",  # pragma: allowlist secret
-    "windows_x64": "53d4b37635a999992fb8e1d79f8215279315cbb3b4139314289b69407e79143d",  # pragma: allowlist secret
+    "darwin_arm64": "ca91eb3b006f15478411f235b5e2712fb15cea74f6701ebadc2364efe0af1403",
+    "darwin_x64": "1ae2e3885d161918d8ad2e911e205e73f0d9ffba52c85b38126586c52d355ef4",
+    "linux_arm64": "62a63199f9f61a6b5e5a6f58f048493db20fbc8c770014f4d903a4d97886e1bf",
+    "linux_x64": "c174b42d7aa60caf58c0c3e555c0e4bed01fe6b0d99a412bce777b5af4ce913e",
+    "windows_arm64": "f93d26dfc7b939f967c74e3f908b44faec1b1cb6ffb29c75c0a1d7e713ab8f70",
+    "windows_x64": "53d4b37635a999992fb8e1d79f8215279315cbb3b4139314289b69407e79143d",
 }
 RELEASE_URL = f"https://github.com/betterleaks/betterleaks/releases/download/v{VERSION}"
 # Where an image installs the binary at build (the same layout as `<data_dir>/tools`)

@@ -128,7 +128,7 @@ class NotificationType(StrEnum):
     DRAFT_SAVED = "draft_saved"  # a planning session's run stopped idle: its draft waits for Resume planning or Discard
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
-    SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105  # pragma: allowlist secret
+    SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a

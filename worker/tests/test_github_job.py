@@ -78,7 +78,7 @@ async def test_in_job_mode_command_output_and_a_logged_token_reach_only_the_jobs
 
 def test_a_public_value_holding_a_token_is_never_printed() -> None:
     # identifier-shaped: only the scan finds it
-    token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # pragma: allowlist secret
+    token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"
     event = {"event": "github_job_ended", "run_id": RUN, "reason": token, "exit_code": 0}
     assert public_line(event) == f"github_job_ended run_id={RUN} reason=? exit_code=0"
 

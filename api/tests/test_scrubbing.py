@@ -18,7 +18,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import JSON, Column, Integer, MetaData, Table, Text, select
 from test_audit import _person, _Temporal
 
-TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a pasted token  # pragma: allowlist secret
+TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a pasted token
 SAID = f"use {TOKEN} to clone"
 SCRUBBED = "use [scrubbed] to clone"
 RUN = {"workflow_id": "wf-scrub", "project": "fact", "task_key": "task:scrub", "workflow_type": "standard"}
@@ -73,6 +73,7 @@ async def test_what_agents_and_people_write_is_stored_scrubbed(app: FastAPI, cli
 
 
 def test_the_strings_of_one_flush_are_scanned_together_and_kept_apart() -> None:
-    held = {"database password": "s3cret-pass-1234"}  # pragma: allowlist secret
-    texts = ["a s3cret-pass-1234 b", "no secret", ""]
+    value = "made-up-value-1234"
+    held = {"database password": value}
+    texts = [f"a {value} b", "no secret", ""]
     assert scrubbing.scrub_all(texts, held) == ["a [scrubbed] b", "no secret", ""]

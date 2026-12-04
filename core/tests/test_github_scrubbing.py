@@ -6,7 +6,7 @@ from fact.core.github import ScrubbedField, github_client, scrubbed_posts
 from fact.core.secrets import MARKER
 
 # Made-up samples, built from parts so no scanner mistakes this file for a leak
-_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # pragma: allowlist secret
+_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"
 GITHUB = "ghp_" + _BODY[:36]
 CLIENT_TOKEN = "installation-" + _BODY[::-1]  # the client's own token: a held secret, whatever its shape
 

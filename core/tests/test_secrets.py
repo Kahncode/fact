@@ -10,7 +10,7 @@ from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from pydantic import SecretStr
 
 # Made-up samples, built from parts so no scanner mistakes this file for a leak
-_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # pragma: allowlist secret
+_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"
 # 43 URL-safe characters, as fact mints
 _MINTED = "Qm7_Rt2-Kp9Wx4Zv8Ny3Hb6Jc1Ld5Fg0Ts7Ue2Ai4Ow"
 GITHUB = "ghp_" + _BODY[:36]
@@ -25,7 +25,7 @@ PEM = "\n".join(
         "-----END " + "RSA PRIVATE KEY-----",
     ]
 )
-SHA = "3f786850e387550fdab836ed7e6dc881de23001b"  # pragma: allowlist secret
+SHA = "3f786850e387550fdab836ed7e6dc881de23001b"
 UUID = "123e4567-e89b-12d3-a456-426614174000"
 
 
