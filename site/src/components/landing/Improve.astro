@@ -1,0 +1,58 @@
+---
+// "A process that improves itself": the copy on the right; on the left a workflow's cost per run, its median falling
+// with each version, as the app's workflow dashboard shows it, labelled sample data, and the margin note.
+import { z } from "astro/zod";
+import { landing } from "../../lib/copy";
+import CostTrend from "../CostTrend.astro";
+import HandNote from "../HandNote.astro";
+import NoteCard from "../NoteCard.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+
+const Improve = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  soon: z.string().optional(),
+  card_title: z.string(),
+  sample_label: z.string(),
+  legend: z.object({ median: z.string(), half: z.string() }),
+  axis: z.object({ start: z.string(), end: z.string() }),
+  note: z.string(),
+});
+const { data, Content } = await landing("improve", Improve);
+---
+
+<Section id="improve">
+  <div class="split split-rev">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} soon={data.soon} />
+      <div class="body-copy">
+        <Content />
+      </div>
+    </div>
+    <div class="relative self-center">
+      <NoteCard tilt={1.2} tapes={["left:44px;top:-12px;transform:rotate(-4deg)"]}>
+        <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5">
+          <b class="font-heading text-base font-semibold">{data.card_title}</b>
+          <span class="ml-auto font-mono text-xs text-ink-muted">{data.sample_label}</span>
+        </div>
+        <div class="px-4 pt-3 pb-3">
+          <CostTrend label={data.card_title} start={data.axis.start} end={data.axis.end} />
+          <div class="mt-2 flex flex-wrap gap-x-5 gap-y-1 font-mono text-xs text-ink-muted">
+            <span class="flex items-center gap-1.5">
+              <span class="h-0.5 w-4 rounded bg-sage-ink"></span>
+              {data.legend.median}
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="h-2.5 w-4 rounded-sm bg-sage/40"></span>
+              {data.legend.half}
+            </span>
+          </div>
+        </div>
+      </NoteCard>
+      <HandNote tilt={-3} place="right:16px;bottom:-50px">
+        {data.note}
+      </HandNote>
+    </div>
+  </div>
+</Section>

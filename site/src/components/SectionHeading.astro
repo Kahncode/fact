@@ -1,23 +1,36 @@
 ---
-// A section's eyebrow and title. `circle` names the words the pencil loops (src/scripts/pencil.ts); the loop is
-// drawn around them, beside the text, never on data.
-import { splitCircle } from "../lib/copy";
+// A section's eyebrow and title. `mark` names the words the pencil marks, with `doodle` (src/scripts/pencil.ts: an
+// underline by default, a double underline or emphasis ticks); it is drawn beside the text, never on data.
+import { splitMark } from "../lib/copy";
+import Soon from "./Soon.astro";
 
 interface Props {
   title: string;
   eyebrow?: string | undefined;
-  circle?: string | undefined;
+  /** the "soon" stamp's word, beside the eyebrow, for a section about something not built yet */
+  soon?: string | undefined;
+  mark?: string | undefined;
+  doodle?: string | undefined;
   size?: "section" | "display";
   class?: string;
 }
 
-const { title, eyebrow, circle, size = "section", class: className } = Astro.props;
-const [before, circled, after] = splitCircle(title, circle);
+const {
+  title,
+  eyebrow,
+  soon,
+  mark,
+  doodle = "underline",
+  size = "section",
+  class: className,
+} = Astro.props;
+const [before, marked, after] = splitMark(title, mark);
 ---
 
 {eyebrow && (
-  <p class="mb-3 font-mono text-[13px] font-medium tracking-[0.06em] text-sage-ink uppercase">
+  <p class="section-eyebrow mb-3 font-mono text-[13px] font-medium tracking-[0.06em] text-sage-ink uppercase">
     {eyebrow}
+    {soon && <Soon label={soon} class="ml-2 align-middle" />}
   </p>
 )}
 <h2
@@ -28,9 +41,9 @@ const [before, circled, after] = splitCircle(title, circle);
   ]}
 >
   {before}
-  {circled && (
-    <span data-pencil="circle" class="relative inline-block">
-      {circled}
+  {marked && (
+    <span data-pencil={doodle} class="relative inline-block">
+      {marked}
     </span>
   )}
   {after}

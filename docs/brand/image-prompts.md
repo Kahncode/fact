@@ -58,4 +58,6 @@ Send each as `SUBJECT: ...`. The first word is the file name.
 - **tightrope** ("Sounds scary?"): A small figure walking a tightrope between two posts, a cup of coffee in one hand and a balancing pole in the other, perfectly calm. The ground is far below, with no net. ACCENT: a sage disc behind the figure.
 - **shepherd** ("Code and agents, together"): A shepherd with a crook, seen from the side, gently herding five round robot sheep (boxy bodies, antenna ears) across a hill. ACCENT: a flat sage hill under them.
 - **fork** ("Not happy? Fork it."): A garden fork standing upright in the soil, with a small seedling growing beside it. ACCENT: the seedling's leaves in sage.
+- **keys** ("Bring your own key. Bring your own compute."): A robot arm resting its elbow on a table, its hand holding up a large ring of old skeleton keys, as if handing them over. ACCENT: a sage disc behind the keys.
+- **selfbuild** ("fact builds itself"): A slender robot arm on a workbench, holding a pencil and drawing a sketch of itself on a sheet of paper; the drawn arm on the paper is half-finished. A few loose sketches lie around. ACCENT: a sage disc behind the arm.
 - **cups** (community): Two cups of coffee on a small round table, side by side, steam rising, as if two people had just sat down. ACCENT: a sage disc behind the table.

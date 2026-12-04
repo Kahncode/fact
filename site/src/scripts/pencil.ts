@@ -1,8 +1,8 @@
 import rough from "roughjs";
 import type { Options } from "roughjs/bin/core";
 
-// The pencil's annotations (site/DESIGN.md, The pencil): rough.js loops around the words marked
-// `data-pencil="circle"` and arrows from an element marked `data-pencil-arrow="<id>"` to that element. Each section
+// The pencil's annotations (site/DESIGN.md, The pencil): a notebook doodle on the words marked `data-pencil="<doodle>"`
+// (an underline, a double underline or emphasis ticks) and arrows from an element marked `data-pencil-arrow="<id>"` to that element. Each section
 // (`data-pencil-section`) gets its own overlay; its strokes draw themselves (stroke-dashoffset) when it scrolls into
 // view. They go beside or around text, never on data, tables, charts or the run graph (DESIGN.md, principle 2).
 
@@ -60,6 +60,31 @@ function arrowPath(from: Box, to: Box, bend: number): [string, string] {
   ];
 }
 
+/** A pen stroke under a box, `at` (a share of its height) down, a little past its ends, rising slightly as a hand does. */
+function underPath(r: Box, at: number, inset: number): string {
+  const y = r.y + r.h * at;
+  return `M${String(r.x - 4 + inset)} ${String(y + 2)}L${String(r.x + r.w + 6 - inset)} ${String(y - 2)}`;
+}
+
+/** Three short emphasis ticks off a box's top right corner, the marks a hand draws beside what matters. */
+function ticksPath(r: Box): string {
+  const [x, y] = [r.x + r.w + 2, r.y + r.h * 0.22];
+  return [-1.1, -0.45, 0.2]
+    .map((angle, i) => {
+      const [from, to] = [8, 26 + (i % 2) * 6];
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      return `M${String(x + from * c)} ${String(y + from * s)}L${String(x + to * c)} ${String(y + to * s)}`;
+    })
+    .join("");
+}
+
+/** Each doodle's strokes for a box: the paths and the colour they take. */
+const DOODLES: Record<string, (r: Box) => { paths: string[]; color: string }> = {
+  underline: (r) => ({ paths: [underPath(r, 0.95, 0)], color: "--sage" }),
+  double: (r) => ({ paths: [underPath(r, 0.9, 0), underPath(r, 1.14, 14)], color: "--sage" }),
+  ticks: (r) => ({ paths: [ticksPath(r)], color: "--graphite" }),
+};
+
 /** An element's box in its section's coordinates; `null` when it is not shown (the hero's right side on a phone). */
 function boxIn(element: Element, section: DOMRect): Box | null {
   const r = element.getBoundingClientRect();
@@ -85,11 +110,22 @@ function annotate(section: HTMLElement, reduced: boolean) {
     prepare(node, delay, reduced, drawn);
   };
 
-  for (const word of section.querySelectorAll("[data-pencil=circle]")) {
+  for (const word of section.querySelectorAll<HTMLElement>("[data-pencil]")) {
+    const doodle = DOODLES[word.dataset.pencil ?? ""];
     const r = boxIn(word, bounds);
-    if (!r) continue;
-    const loop = { ...base, fill: "none", stroke: token("--sage"), strokeWidth: 2.6 };
-    add(pen.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w + 48, r.h + 16, loop), 0.2);
+    if (!doodle || !r) continue;
+    const { paths, color } = doodle(r);
+    const ink = {
+      ...base,
+      roughness: 0.7,
+      bowing: 1,
+      stroke: token(color),
+      strokeWidth: 3.2,
+      disableMultiStroke: true,
+    };
+    paths.forEach((d, i) => {
+      add(pen.path(d, ink), 0.2 + i * 0.35);
+    });
   }
   // the arrows join things side by side; stacked in one column (below 900 px) they would cross the cards
   if (innerWidth <= STACKED) return;

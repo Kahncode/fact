@@ -1,15 +1,17 @@
 ---
-// The landing page (docs/spec/20-site.md, The landing page): the hero, the nine sections in their order, the footer,
-// and the page's pencil. The copy is src/content/landing/; the components only place it.
+// The landing page (docs/spec/20-site.md, The landing page): the hero, the sections in their order, the footer, and
+// the page's pencil. The copy is src/content/landing/; the components only place it.
 import { z } from "astro/zod";
 import Footer from "../components/Footer.astro";
 import Pencil from "../components/Pencil.astro";
+import Byo from "../components/landing/Byo.astro";
 import Community from "../components/landing/Community.astro";
 import Config from "../components/landing/Config.astro";
 import Fork from "../components/landing/Fork.astro";
 import Hero from "../components/landing/Hero.astro";
 import How from "../components/landing/How.astro";
 import Humans from "../components/landing/Humans.astro";
+import Improve from "../components/landing/Improve.astro";
 import Practice from "../components/landing/Practice.astro";
 import Proof from "../components/landing/Proof.astro";
 import Scary from "../components/landing/Scary.astro";
@@ -23,13 +25,15 @@ const { data } = await landing("header", z.object({ title: z.string(), descripti
 <Base title={data.title} description={data.description}>
   <main class="relative">
     <Hero />
-    <How />
-    <Config />
-    <Sources />
     <Humans />
-    <Proof />
+    <How />
+    <Byo />
+    <Sources />
+    <Config />
+    <Improve />
     <Scary />
     <Practice />
+    <Proof />
     <Fork />
     <Community />
   </main>
