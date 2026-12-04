@@ -8,7 +8,7 @@ from fact.core.github import (
     github_client,
 )
 
-SECRET = "ghs_supersecret"  # noqa: S105 fake  # pragma: allowlist secret
+SECRET = "ghs_supersecret"  # noqa: S105 fake
 
 
 def _client(status: int, body: object = None, *, token: str | None = SECRET) -> httpx.AsyncClient:

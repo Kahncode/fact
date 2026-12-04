@@ -6,7 +6,9 @@ with the same mechanics, as a `shell` step in stage `checkpoint`; with nothing t
 new commits when its head is not among the run's pushed heads, not the remote task branch's last known head
 (`origin/<branch>`) and not already on `origin/<default branch>`: a session that committed nothing pushes nothing. A
 retry pushes again every head the run has not recorded, so a repository an earlier attempt pushed is reported too. A
-push the remote refuses as not a fast-forward is a foreign push: reported as `foreign`, never retried. Any other
+push the remote refuses as not a fast-forward is a foreign push: reported as `foreign`, never retried; so is a push fact
+refuses because its commits hold a secret the runner holds (`secret`, `fact.worker.push_check`), the commits kept in the
+clone, and `push_branch` fails with `PUSH_SECRET_REFUSED` then, its step `needs_human`. Any other
 failure is retried by the activity's policy; the last attempt reports it as a `warning` on the step instead of failing.
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
 wait keeps a workspace whose teardown would lose them.
@@ -34,6 +36,7 @@ from fact.core.activity_contract import (
     BRANCH_HEADS,
     CHECKPOINT,
     PUSH_BRANCH,
+    PUSH_SECRET_REFUSED,
     WORKSPACE_CHANGED,
     WORKTREE_STATES,
     BranchHeadsInput,
@@ -43,11 +46,13 @@ from fact.core.activity_contract import (
     WorkspaceChangedInput,
 )
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.worker.activities.plan_push import CHECKPOINT_STAGE, Branch, PlanPushActivities, last_attempt
+from fact.worker.activities.plan_push import CHECKPOINT_STAGE, PlanPushActivities
+from fact.worker.activities.push_common import Branch, last_attempt, secret_refused
 from fact.worker.git_push import (
     PushError,
     PushRefusedError,
     PushRejectedError,
+    PushSecretError,
     ahead_of_default,
     push_branch,
 )
@@ -71,16 +76,34 @@ class PushActivities(PlanPushActivities):
             msg = f"repository {spec.repo!r} is not in the workspace"
             raise ApplicationError(msg, non_retryable=True)
         inputs = {"repo": spec.repo, "branch": spec.branch}
+        refused: PushSecretError | None = None
+        sha = ""
         async with (
             self._reporter.step(spec.run_id, PUSH_STAGE, StepExecutor.SHELL, spec.attempt, inputs=inputs) as step,
             self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
         ):
             git = WorkspaceGit(self._runner, spec.handle, worktree)
+            held = await self._run_held(spec.run_id, list(spec.handle.repos))
+            found = step.pushed_secrets.extend
             try:
-                sha = await push_branch(git, spec.branch, default_branch=spec.default_branch, token=token, log=step.log)
+                sha = await push_branch(
+                    git,
+                    spec.branch,
+                    default_branch=spec.default_branch,
+                    token=token,
+                    log=step.log,
+                    held=held,
+                    found=found,
+                )
             except PushRefusedError as exc:  # a bug or a tampered clone, not worth a retry
                 raise ApplicationError(str(exc), non_retryable=True) from exc
-            step.finish(StepOutcome.PASSED, f"pushed {spec.branch} at {sha[:12]}", outputs={"head_sha": sha})
+            except PushSecretError as exc:  # the step says so; the run ends `needs_human`
+                refused = exc
+                step.finish(StepOutcome.NEEDS_HUMAN, str(exc), outputs={"secret": str(exc)})
+            else:
+                step.finish(StepOutcome.PASSED, f"pushed {spec.branch} at {sha[:12]}", outputs={"head_sha": sha})
+        if refused is not None:
+            raise ApplicationError(str(refused), type=PUSH_SECRET_REFUSED, non_retryable=True) from refused
         return sha
 
     @activity.defn(name=CHECKPOINT)
@@ -131,22 +154,34 @@ class PushActivities(PlanPushActivities):
 
     async def _push_all(self, spec: CheckpointInput, branches: list[Branch], step: StepContext) -> CheckpointResult:
         async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
-            return await self._push_each(branches, step, token)
+            return await self._push_each(
+                branches, step, token, await self._run_held(spec.run_id, list(spec.handle.repos))
+            )
 
     @staticmethod
-    async def _push_each(branches: list[Branch], step: StepContext, token: str | None) -> CheckpointResult:
+    async def _push_each(
+        branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]
+    ) -> CheckpointResult:
         pushed: dict[str, str] = {}
         for branch in branches:
             step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
             try:
                 pushed[branch.repo.full_name] = await push_branch(
-                    branch.git, branch.name, default_branch=branch.repo.default_branch, token=token, log=step.log
+                    branch.git,
+                    branch.name,
+                    default_branch=branch.repo.default_branch,
+                    token=token,
+                    log=step.log,
+                    held=held,
+                    found=step.pushed_secrets.extend,
                 )
             except PushRejectedError as exc:
                 foreign = f"{branch.repo.full_name}: {exc}; the branch was taken over"
                 step.log(foreign)
                 step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
                 return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
+            except PushSecretError as exc:  # never retried: the commits keep it
+                return secret_refused(branch.repo.full_name, exc, pushed, step)
             except PushError as exc:
                 if not isinstance(exc, PushRefusedError) and not last_attempt():  # a refusal never passes on a retry
                     raise

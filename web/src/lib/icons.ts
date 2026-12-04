@@ -50,6 +50,7 @@ import {
   Sun,
   Globe,
   Lock,
+  KeyRound,
   type LucideIcon,
 } from "lucide-react";
 
@@ -78,6 +79,7 @@ export const Icons = {
   held: Pause, // every pause: a held task, Pause on a planning session
   failed: CircleX,
   error: TriangleAlert, // something to fix in a project's setup (`error` notifications)
+  secret: KeyRound, // a secret scrubbed from what fact posted to GitHub (`secret_scrubbed` notifications)
   done: CircleCheck, // finishes something (Done on a held task, Commit plan), and a finished run
   external: ExternalLink,
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)

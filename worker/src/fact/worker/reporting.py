@@ -3,11 +3,17 @@ Step reporter: the one way an activity reports a step to the factory API.
 
 `StepReporter.step(...)` creates the step row, binds `run_id` and `step_id` to logs, keeps the step's output in a local
 log file, sends that file and the agent transcript next to it as they grow (`fact.worker.live_output`), and on exit
-uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Artifacts go straight to
-the store through presigned URLs the API issues (`fact.worker.presigned`): the runner holds no storage credential. Steps
-never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on disk.
-The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call is
-retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
+uploads that file, patches the step with its outcome and usage, and returns a `StepResult`. Nothing leaves unscrubbed
+(`19-cloud.md`, Secrets are scrubbed on write): the log and transcripts go as their scrubbed copies
+(`fact.worker.scrubbed_output`, whole lines), and every other artifact is scrubbed whole before its upload
+(`fact.core.artifacts.scrubbed`), each with the secrets the runner holds then (`held`); a scan that fails uploads
+nothing. What the GitHub client scrubbed from the step's posts (`fact.core.github.scrubbed_posts`), and what betterleaks
+found in what it pushed (`StepContext.pushed_secrets`), becomes a warning on its outputs and one `secret_scrubbed`
+notification (`fact.worker.scrubbed_posts`). Artifacts go straight to the store through presigned URLs the API issues
+(`fact.worker.presigned`): the runner holds no storage credential. Steps never depend on the API being up: every API
+call is best effort, failures are logged, and the log file stays on disk. The worker's client retries while the API
+restarts (`fact.core.http_retry`, `api_http`); on top of that each call is retried once, and a streamed upload the
+transport cannot send again is retried here on 502/503/504 for as long.
 """
 
 import asyncio
@@ -20,15 +26,19 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fact.core.artifacts import step_key
+from fact.core.artifacts import scrubbed, step_key
 from fact.core.enums import StepExecutor, StepOutcome, StepStatus
+from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
-from fact.core.secrets import Held, scrub_held
+from fact.core.secrets import Held, SecretsError, scrub_held
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
 from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
+from fact.worker.push_check import PushFinding
+from fact.worker.scrubbed_output import ScrubbedCopy
+from fact.worker.scrubbed_posts import push_warning, pushed_notification, scrub_warning, scrubbed_notification
 
 log = get_logger(__name__)
 
@@ -39,6 +49,7 @@ EVENTS_NAME = "events.jsonl"  # fact's transcript events of an agent step (`fact
 SERVER_ERROR = 500
 RETRIES = 1  # one retry after the first failed call
 DEFAULT_LOG_DIR = Path(tempfile.gettempdir()) / "fact-steps"
+OUTPUT_NAMES = (LOG_NAME, TRANSCRIPT_NAME, EVENTS_NAME)  # a step's live outputs, uploaded as scrubbed copies
 
 
 def _now() -> datetime:
@@ -55,6 +66,10 @@ class StepContext:
         self.attempt = attempt
         self.step_id: str | None = None  # None when the API could not create the step
         self.log_path = log_path
+        # the scrubbed copies of the log and transcripts, by file name: what is uploaded of them
+        self.outputs = {n: ScrubbedCopy(log_path.with_name(n), reporter.held) for n in OUTPUT_NAMES}
+        for copy in self.outputs.values():
+            copy.reset()  # a fresh attempt never appends to an old file
         self._log_file = log_path.open("a", encoding="utf-8", newline="\n", buffering=1)
         self.result: StepResult | None = None  # set by `finish`; final (with `log_ref`) after the block ends
         self.transcript_ref: str | None = None  # set by `attach_transcript`; kept even if the body raises
@@ -62,6 +77,8 @@ class StepContext:
         # raises or never calls `finish`
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
+        self.scrubbed: list[ScrubbedField] = []  # what the GitHub client scrubbed from the step's posts
+        self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
         self.held: Held = {}
 
@@ -85,8 +102,20 @@ class StepContext:
     async def attach(self, name: str, path: Path) -> str:
         """Upload `path` as an artifact of this step and return its key (deterministic, even if the upload failed)."""
         key = step_key(self.run_id, self.stage_id, self.attempt, name)
-        await self._reporter.upload(key, path)
+        await self.upload(key, path)
         return key
+
+    async def upload(self, key: str, path: Path) -> bool:
+        """Upload one of the step's outputs as its scrubbed copy, every line; any other file scrubbed whole."""
+        copy = self.outputs.get(path.name)
+        if copy is None or copy.raw != path:
+            return await self._reporter.upload(key, path)
+        try:
+            await asyncio.to_thread(copy.catch_up, final=True)
+        except SecretsError as exc:
+            log.warning("report_failed", what="scrub step output", error=str(exc))
+            return False
+        return await self._reporter.upload(key, copy.path, scrubbed=True)
 
     async def record_inputs(self, inputs: dict[str, Any]) -> None:
         """Record what this attempt received on its row (`steps.inputs`), now; best effort."""
@@ -96,7 +125,7 @@ class StepContext:
     async def attach_transcript(self, path: Path) -> str | None:
         """Upload the agent transcript and record it as the step's `transcript_ref`; None if the upload failed."""
         key = step_key(self.run_id, self.stage_id, self.attempt, TRANSCRIPT_NAME)
-        if self.step_id is not None and await self._reporter.upload(key, path):
+        if self.step_id is not None and await self.upload(key, path):
             self.transcript_ref = key
         return self.transcript_ref
 
@@ -151,11 +180,14 @@ class StepReporter:
         policy: RetryPolicy = WORKER_POLICY,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         live_interval: float = LIVE_INTERVAL,
+        held: Callable[[], Held] = dict,
     ) -> None:
+        """`held` gives the secrets the runner holds now (its settings', its runs' tokens), scrubbed from uploads."""
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
         self._log_dir = log_dir or DEFAULT_LOG_DIR
         self._policy, self._sleep, self._live_interval = policy, sleep, live_interval
+        self.held = held
 
     @asynccontextmanager
     async def step(  # noqa: PLR0913, PLR0917
@@ -182,9 +214,6 @@ class StepReporter:
         step_key(run_id, stage_id, attempt, LOG_NAME)  # refuses unsafe ids before anything touches the disk
         log_path = self._log_dir / run_id / stage_id / str(attempt) / LOG_NAME
         log_path.parent.mkdir(parents=True, exist_ok=True)
-        log_path.unlink(missing_ok=True)  # a fresh attempt never appends to an old file
-        log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
-        log_path.with_name(EVENTS_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         log.info("step_started", run_id=run_id, stage_id=stage_id, executor=executor, attempt=attempt)
@@ -194,7 +223,7 @@ class StepReporter:
         if ctx.step_id is not None:
             ctx.live = asyncio.create_task(self._live(ctx).run())
         try:
-            with bind_run(run_id, ctx.step_id):
+            with bind_run(run_id, ctx.step_id), scrubbed_posts() as ctx.scrubbed:
                 try:
                     yield ctx
                 except asyncio.CancelledError as exc:
@@ -221,8 +250,7 @@ class StepReporter:
         await self._create_step(run_id, stage_id, executor, attempt, None, None, started_at)
 
     def _live(self, ctx: StepContext) -> LiveOutput:
-        names = (LOG_NAME, TRANSCRIPT_NAME, EVENTS_NAME)
-        files = {step_key(ctx.run_id, ctx.stage_id, ctx.attempt, n): ctx.log_path.with_name(n) for n in names}
+        files = {step_key(ctx.run_id, ctx.stage_id, ctx.attempt, n): copy for n, copy in ctx.outputs.items()}
         return LiveOutput(self._http, self._base, files, self._live_interval)
 
     async def _finalize(self, ctx: StepContext, started: datetime) -> None:
@@ -232,15 +260,30 @@ class StepReporter:
         if ctx.result is None:
             ctx.log("step ended without reporting an outcome")
             ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)
+        if ctx.scrubbed:
+            ctx.warn(scrub_warning(ctx.scrubbed))
+        if ctx.pushed_secrets:
+            ctx.warn(push_warning(ctx.pushed_secrets))
+        if ctx.scrubbed or ctx.pushed_secrets:
+            await self._notify_scrubbed(ctx)
         result = ctx.result
         ctx.close_log()
         log_ref = None
         if ctx.step_id is not None:
             key = step_key(ctx.run_id, ctx.stage_id, ctx.attempt, LOG_NAME)
-            log_ref = key if await self.upload(key, ctx.log_path) else None
+            log_ref = key if await ctx.upload(key, ctx.log_path) else None
             await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started)
         ctx.result = result.model_copy(update={"log_ref": log_ref, "transcript_ref": ctx.transcript_ref})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)
+
+    async def _notify_scrubbed(self, ctx: StepContext) -> None:
+        """Send the run's one `secret_scrubbed` for this step; keyed by its row, else by its stage and attempt."""
+        step = ctx.step_id or f"{ctx.stage_id}-{ctx.attempt}"
+        if ctx.scrubbed:
+            notification = scrubbed_notification(ctx.run_id, step, ctx.scrubbed)
+        else:  # the same key: one per step, whatever found it
+            notification = pushed_notification(ctx.run_id, step, ctx.pushed_secrets)
+        await self._send("notify secret_scrubbed", "POST", "/notifications", json=notification.model_dump(mode="json"))
 
     async def _create_step(  # noqa: PLR0913, PLR0917
         self,
@@ -308,8 +351,28 @@ class StepReporter:
         response = await self._send("download artifact", "GET", url, storage=lambda: ())
         return response.content if response is not None else None
 
-    async def upload(self, key: str, path: Path) -> bool:
-        """Upload a file through a presigned URL; False (after one retry) if refused or unreachable. It stays on disk."""
+    async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
+        """
+        Upload a file through a presigned URL, scrubbed whole unless it already is; False when it was not.
+
+        Not uploaded: the scan failed, or the store refused or was out of reach (after one retry). It stays on disk.
+        """
+        if scrubbed:
+            return await self._upload_file(key, path)
+        try:
+            data = await asyncio.to_thread(self._scrubbed, path)
+        except (OSError, SecretsError) as exc:
+            log.warning("report_failed", what="scrub artifact", error=str(exc) or type(exc).__name__)
+            return False
+        with tempfile.TemporaryDirectory(prefix="fact-upload-") as folder:
+            clean = Path(folder) / path.name
+            await asyncio.to_thread(clean.write_bytes, data)
+            return await self._upload_file(key, clean)
+
+    def _scrubbed(self, path: Path) -> bytes:
+        return scrubbed(path.read_bytes(), self.held())
+
+    async def _upload_file(self, key: str, path: Path) -> bool:
         if (url := await self._presign("upload artifact", key, "PUT")) is None:
             return False
         size = (await asyncio.to_thread(path.stat)).st_size

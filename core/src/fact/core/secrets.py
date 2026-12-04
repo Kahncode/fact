@@ -3,15 +3,15 @@ Find and scrub secrets in a text (`docs/spec/19-cloud.md`, Secrets are scrubbed 
 
 Two layers. **betterleaks**, the pinned binary (`fact.core.betterleaks`), one `betterleaks stdin` per call with fact's
 config (`betterleaks.toml`: the default rules plus fact's own tokens), never a repository's config, ignore file or
-`betterleaks:allow` comment, and never validating a finding against a vendor. Then **the exact values of the secrets
-the process holds** (`held`, name to value: `held_from_settings`, plus what a runner adds for a run), each also
-base64-encoded, percent-encoded and JSON-escaped, longest first; a value under `MIN_SECRET_LENGTH` is skipped, and a
-multi-line one (a PEM) also gives each of its lines but the `-----` ones.
+`betterleaks:allow` comment, never validated with a vendor. Then **the exact values of the secrets the process holds**
+(`held`, name to value: `held_from_settings`, plus what a runner adds for a run), each also base64-encoded, percent-
+encoded and JSON-escaped, longest first; one under `MIN_SECRET_LENGTH` is skipped, a PEM gives each line but `-----`s.
 
-`scan(text, held)` lists the findings, `scrub(text, held)` replaces each with `MARKER` too. A finding names its
-betterleaks rule or the held secret, and its line, never the value. A failure to scan raises `SecretsError`: a text is
-never passed on unscanned. `scrub_held(text, held)` is the second layer alone, for a runner's hot path: each line a
-harness command writes, scrubbed of the secrets the command was given.
+`scan(text, held)` lists the findings (`scrub` replaces each with `MARKER`, `scrub_texts` several texts in one scan, each
+finding's line its own text's; `find_held` is the held layer alone, a push's check), naming the rule or held secret and
+the line, never the value; a failure raises `SecretsError`. `process_held()`: what this process holds, read once.
+`scrub_held(text, held)` is the held layer's scrub, for a runner's hot path: each line a harness command writes,
+scrubbed of the secrets the command was given.
 """
 
 import base64
@@ -21,8 +21,8 @@ import os
 import re
 import subprocess
 import tempfile
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote, urlsplit
@@ -79,7 +79,35 @@ def scan(text: str, held: Held) -> list[Finding]:
 def scrub(text: str, held: Held) -> Scrubbed:
     """`text` with each secret found replaced by `MARKER`, and the findings."""
     data = _encode(text)
+    return _scrubbed(data, _hits(data, held))
+
+
+_SEPARATOR = b"\n\n"  # between the texts of one scan: a blank line, which no rule's secret runs across
+
+
+def scrub_texts(texts: Sequence[str], held: Held) -> list[Scrubbed]:
+    """Each of `texts` scrubbed as `scrub` would, in one scan; each finding's line counts from its own text's start."""
+    if not texts:
+        return []
+    chunks = [_encode(text) for text in texts]
+    data = _SEPARATOR.join(chunks)
     hits = _hits(data, held)
+    out: list[Scrubbed] = []
+    offset = 0
+    for chunk in chunks:
+        end = offset + len(chunk)
+        local = []
+        for hit in hits:
+            start, stop = max(hit.start, offset) - offset, min(hit.end, end) - offset
+            if start < stop:  # a hit across the separator scrubs its part on each side
+                line = chunk.count(b"\n", 0, start) + 1
+                local.append(_Hit(start, stop, replace(hit.finding, line=line)))
+        out.append(_scrubbed(chunk, local))
+        offset = end + len(_SEPARATOR)
+    return out
+
+
+def _scrubbed(data: bytes, hits: list[_Hit]) -> Scrubbed:
     out, cursor = bytearray(), 0
     for start, end in _merged(hits):
         out += data[cursor:start] + MARKER.encode()
@@ -129,6 +157,11 @@ def _binary_in(data_dir: Path) -> Path:
 
 def _binary() -> Path:
     return _binary_in(get_settings().data_dir)
+
+
+def binary() -> Path:
+    """Return this host's pinned betterleaks, the one every scan runs (and the push check on a `local` runner)."""
+    return _binary()
 
 
 def _run_betterleaks(data: bytes) -> list[dict[str, Any]]:
@@ -204,6 +237,11 @@ def _forms(value: str) -> set[str]:
     return {form for form in forms if len(form) >= MIN_SECRET_LENGTH}
 
 
+def find_held(text: str, held: Held) -> list[Finding]:
+    """Find the held secrets in `text` alone, no betterleaks: what a push's added lines and messages are checked for."""
+    return [hit.finding for hit in _held_hits(_encode(text), held)]
+
+
 def _held_hits(data: bytes, held: Held) -> list[_Hit]:
     names: dict[bytes, str] = {}
     for name, value in held.items():
@@ -262,3 +300,15 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
         for i, password in enumerate(_url_password(settings.database_url.get_secret_value())):
             held["database password" + (" (decoded)" if i else "")] = password
     return {name: value for name, value in held.items() if value}
+
+
+_process_held: tuple[Settings, dict[str, str]] | None = None
+
+
+def process_held(settings: Settings | None = None) -> dict[str, str]:
+    """Return what this process holds (`held_from_settings`), read once per settings object."""
+    global _process_held  # noqa: PLW0603 - one cache per process
+    s = settings or get_settings()
+    if _process_held is None or _process_held[0] is not s:
+        _process_held = (s, held_from_settings(s))
+    return dict(_process_held[1])

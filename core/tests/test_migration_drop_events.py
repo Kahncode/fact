@@ -8,8 +8,8 @@ from fact.core.db import database_url, render
 from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 
-BEFORE = "e7b3c9d15f28"  # pragma: allowlist secret
-DROP_EVENTS = "a4781e504925"  # pragma: allowlist secret
+BEFORE = "e7b3c9d15f28"
+DROP_EVENTS = "a4781e504925"
 
 
 def test_drop_events_upgrade_and_downgrade(tmp_path: Path) -> None:

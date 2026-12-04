@@ -181,7 +181,11 @@ async def test_an_agent_step_runs_its_harness_in_the_container_and_records_its_r
     assert await sandbox.out(handle, "sh", "-c", 'echo "${CLAUDE_CODE_OAUTH_TOKEN:-unset}"') == "unset"
     assert OAUTH not in _run("docker", "inspect", container_name(run_id))
     mounts = json.loads(_run("docker", "inspect", "--format", "{{json .Mounts}}", container_name(run_id)))
-    assert [(m["Type"], m["Destination"]) for m in mounts] == [("volume", "/workspace")]  # no host path, no ~/.claude
+    # no host path, no ~/.claude: the run's volume, and fact's tools read-only
+    assert sorted((m["Type"], m["Destination"], m["RW"]) for m in mounts) == [
+        ("volume", "/opt/fact-runner/tools", False),
+        ("volume", "/workspace", True),
+    ]
 
 
 async def test_a_session_resumed_after_a_container_restart_finds_its_store(sandbox: Sandbox, run_id: str) -> None:

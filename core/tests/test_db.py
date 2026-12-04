@@ -32,7 +32,7 @@ def test_a_data_dir_with_url_characters_gives_a_valid_sqlite_url(tmp_path: Path)
 
 
 def test_a_postgres_database_url_runs_on_asyncpg() -> None:
-    secret = "p@ss/word"  # noqa: S105  # pragma: allowlist secret
+    secret = "p@ss/word"  # noqa: S105
     given = URL.create("postgresql", "fact", secret, "pooler.example.com", 5432, "postgres")
     settings = Settings(database_url=render(given))
 

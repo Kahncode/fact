@@ -10,8 +10,8 @@ from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 from renamed_columns import STEP_EXECUTOR
 
-BEFORE = "a7c3e91b2d40"  # pragma: allowlist secret
-STOPPED_OUTCOME = "b8d4f02c3e51"  # pragma: allowlist secret
+BEFORE = "a7c3e91b2d40"
+STOPPED_OUTCOME = "b8d4f02c3e51"
 
 
 # Plain tables with only the columns this test touches: the ORM models follow the newest schema, not this revision's.

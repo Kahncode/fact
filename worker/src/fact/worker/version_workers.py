@@ -18,6 +18,7 @@ from fact.core.activity_contract import machine_queue, past_cap_queue, runner_qu
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities, Secrets
@@ -106,6 +107,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     run_github: RunGitHub | None = None,
     registry: Registry | None = None,
     secrets: Secrets = runner_secrets,
+    held: Mapping[str, str] | None = None,
 ) -> list[Activity]:
     """
     Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
@@ -117,9 +119,16 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`).
     `secrets`: the pool's environment the harnesses' secrets are filled from (default: the runner's `.env` and
     environment; a GitHub runners job's, the project's Actions secrets).
+    What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
+    every token `run_github` gave.
     """
     default_sandbox = project.default_sandbox if project else None
-    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs")
+    own = held_from_settings(settings) | dict(held or {})
+
+    def runner_held() -> dict[str, str]:
+        return own | (run_github.held() if run_github is not None else {})
+
+    reporter = StepReporter(settings.api_url, http, log_dir=settings.data_dir / "step-logs", held=runner_held)
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     agent = AgentActivities(reporter, runner, on_usage, secrets=secrets)
     sessions = SessionActivities(runner, reporter)
@@ -127,9 +136,9 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     gates = GateActivities(settings.api_url, http)
-    conversation = ConversationActivities(github)
+    conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
-    push = PushActivities(runner, run_github, reporter)
+    push = PushActivities(runner, run_github, reporter, held=runner_held)  # no push may carry them
     plan_pr = PlanPRActivities(github, reporter)
     registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)

@@ -16,8 +16,8 @@ from datetime import UTC, datetime
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "b7d9f1a3c5e8"  # pragma: allowlist secret
-down_revision: str | None = "c7e9a1b3d5f8"  # pragma: allowlist secret
+revision: str = "b7d9f1a3c5e8"
+down_revision: str | None = "c7e9a1b3d5f8"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

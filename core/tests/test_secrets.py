@@ -5,18 +5,18 @@ from urllib.parse import quote
 
 import pytest
 from fact.core import secrets
-from fact.core.secrets import MARKER, Finding, SecretsError, held_from_settings, scan, scrub
+from fact.core.secrets import MARKER, Finding, SecretsError, held_from_settings, scan, scrub, scrub_texts
 from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from pydantic import SecretStr
 
 # Made-up samples, built from parts so no scanner mistakes this file for a leak
-_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"  # pragma: allowlist secret
+_BODY = "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"
 # 43 URL-safe characters, as fact mints
-_TOKEN = "Qm7_Rt2-Kp9Wx4Zv8Ny3Hb6Jc1Ld5Fg0Ts7Ue2Ai4Ow"  # noqa: S105  # pragma: allowlist secret
+_MINTED = "Qm7_Rt2-Kp9Wx4Zv8Ny3Hb6Jc1Ld5Fg0Ts7Ue2Ai4Ow"
 GITHUB = "ghp_" + _BODY[:36]
 ANTHROPIC = "sk-ant-" + "api03-" + (_BODY * 3)[:93] + "AA"
-POOL = "fact_pool_" + _TOKEN
-RUN = "fact_run_" + _TOKEN[::-1]
+POOL = "fact_pool_" + _MINTED
+RUN = "fact_run_" + _MINTED[::-1]
 PEM = "\n".join(
     [
         "-----BEGIN " + "RSA PRIVATE KEY-----",
@@ -25,7 +25,7 @@ PEM = "\n".join(
         "-----END " + "RSA PRIVATE KEY-----",
     ]
 )
-SHA = "3f786850e387550fdab836ed7e6dc881de23001b"  # pragma: allowlist secret
+SHA = "3f786850e387550fdab836ed7e6dc881de23001b"
 UUID = "123e4567-e89b-12d3-a456-426614174000"
 
 
@@ -74,6 +74,17 @@ def test_held_secrets_are_scrubbed_as_written_and_encoded_and_named_without_thei
     assert Finding(line=5, held="GitHub App key") in scrubbed.findings
     assert value not in repr(scrubbed.findings)
     assert scan(text, held) == list(scrubbed.findings)
+
+
+def test_several_texts_are_scrubbed_in_one_scan_each_finding_on_its_own_line() -> None:
+    texts = ["nothing here", f"one\ntwo {GITHUB}", "", f"held {POOL[::-1]} and {GITHUB}"]
+
+    scrubbed = scrub_texts(texts, {"pool token": POOL[::-1]})
+
+    assert [s.text for s in scrubbed] == ["nothing here", f"one\ntwo {MARKER}", "", f"held {MARKER} and {MARKER}"]
+    assert [len(s.findings) for s in scrubbed] == [0, 1, 0, 2]
+    assert scrubbed[1].findings[0].line == 2  # noqa: PLR2004 - its own text's second line
+    assert Finding(line=1, held="pool token") in scrubbed[3].findings
 
 
 def test_allow_comments_ignore_files_and_configs_change_nothing(

@@ -8,8 +8,8 @@ from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 from renamed_columns import STEP_EXECUTOR
 
-BEFORE = "c5e1a7d93f20"  # pragma: allowlist secret
-STEP_NAME = "d6f2b8a04e31"  # pragma: allowlist secret
+BEFORE = "c5e1a7d93f20"
+STEP_NAME = "d6f2b8a04e31"
 
 ROWS = {
     "projects": {"id": 1, "name": "fact", "home_repo": "Kahncode/fact", "created_at": "2026-11-27"},

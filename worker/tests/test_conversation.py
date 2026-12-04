@@ -171,6 +171,43 @@ async def test_replies_go_in_their_thread_or_on_the_pr_once_each(private_key: st
     assert pr_body["body"].startswith("@octo wrote:\n> Rename it\n\nre 9")
 
 
+async def test_a_secret_scrubbed_from_a_reply_warns_on_the_session_step_and_notifies(private_key: str) -> None:
+    held = TOKEN  # the installation token the replies are posted with
+    api: list[tuple[str, str, dict]] = []
+
+    def factory(request: httpx.Request) -> httpx.Response:
+        api.append((request.method, request.url.path, json.loads(request.content)))
+        return httpx.Response(200, json={"id": 1})
+
+    fake = FakeGitHub()
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    async with httpx.AsyncClient(transport=httpx.MockTransport(factory)) as http:
+        activities = ConversationActivities(github, "http://api.test", http)
+        spec = PostRepliesInput(
+            run_id="r",
+            repo=REPO,
+            number=7,
+            comments=[_comment(22, "review_comment")],
+            replies=[Reply(comment_id=22, body=f"I pushed with {held}")],
+            key="k",
+            step_id="s1",
+            step_outputs={"decision": "rework", "summary": "done"},
+        )
+        await ActivityEnvironment().run(activities.post_replies, spec)
+
+    ((_, body),) = fake.writes
+    assert held not in body["body"]
+    assert "[scrubbed]" in body["body"]
+    patch, notify = api
+    assert patch[:2] == ("PATCH", "/api/v1/steps/s1")
+    assert patch[2]["outputs"]["decision"] == "rework"
+    assert "a review reply on acme/widget#7" in patch[2]["outputs"]["warning"]
+    assert notify[:2] == ("POST", "/api/v1/notifications")
+    assert (notify[2]["dedupe_key"], notify[2]["severity"]) == ("r:secret_scrubbed:s1", "error")  # a secret fact holds
+    assert "GitHub token" in notify[2]["body"]
+    assert held not in json.dumps(api)
+
+
 async def test_a_refused_review_request_is_not_an_error(private_key: str) -> None:
     fake = FakeGitHub(refuse_writes=422)
     pr = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha="abc")
@@ -188,6 +225,32 @@ async def test_a_comment_is_posted_once_per_key(private_key: str) -> None:
     fake.lists[path] = [{"id": 40, "user": BOT, "body": fake.writes[0][1]["body"]}]
     assert not await ActivityEnvironment().run(activities.post_comment, spec)  # a retried attempt
     assert fake.writes == [(path, {"body": f"Merged.\n\n{comment_marker('k')}"})]
+
+
+async def test_a_secret_scrubbed_from_a_comment_notifies_the_project_once(private_key: str) -> None:
+    path = f"/repos/{REPO}/issues/7/comments"
+    sent: list[dict] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"id": 1})
+
+    fake = FakeGitHub()
+    github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
+    spec = PostCommentInput(run_id="r", repo=REPO, number=7, body=f"Merged with {TOKEN}.", key="k")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as http:
+        activities = ConversationActivities(github, "http://api.test", http)
+        assert await ActivityEnvironment().run(activities.post_comment, spec)
+        fake.lists[path] = [{"id": 40, "user": BOT, "body": fake.writes[0][1]["body"]}]
+        assert not await ActivityEnvironment().run(activities.post_comment, spec)  # a retried attempt
+
+    ((_, body),) = fake.writes
+    assert TOKEN not in body["body"]
+    assert "[scrubbed]" in body["body"]
+    (notification,) = sent  # no step to warn on: the notification alone
+    assert notification["dedupe_key"] == "r:secret_scrubbed:post_comment:k"
+    assert notification["severity"] == "error"  # the installation token, a secret fact holds
+    assert TOKEN not in json.dumps(sent)
 
 
 async def test_a_key_in_someone_elses_comment_does_not_stop_the_comment(private_key: str) -> None:

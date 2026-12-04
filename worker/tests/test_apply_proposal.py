@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.activity_contract import ApplyProposalInput
+from fact.core.github import github_client
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import TaskStatus
@@ -179,3 +180,55 @@ async def test_a_persons_apply_or_an_empty_proposal_files_none(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput
 ) -> None:
     assert await _apply(tmp_path, monkeypatch, spec) == []
+
+
+GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up
+
+
+class PostingWriter(NumberingWriter):
+    """Posts each issue it creates to GitHub through the scrubbing client, as `GitHubIssueCreates` does."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.posted: list[bytes] = []
+
+    async def create(self, title: str, body: str, labels: list[str]) -> str:
+        def github(request: httpx.Request) -> httpx.Response:
+            self.posted.append(request.content)
+            return httpx.Response(201, json={"number": 2})
+
+        transport = httpx.MockTransport(github)
+        async with github_client("installation-token", api_url="https://gh.test", transport=transport) as gh:
+            await gh.post("/repos/acme/widget/issues", json={"title": title, "body": body, "labels": labels})
+        return await super().create(title, body, labels)
+
+
+async def test_a_secret_scrubbed_from_an_issue_it_files_notifies_the_project_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    writer = PostingWriter()
+    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    sent: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/notifications"):
+            sent.append(json.loads(request.content))
+        return httpx.Response(200, json={})
+
+    spec = ApplyProposalInput(
+        run_id="r1", project="acme", proposal=Proposal(create=[ProposedTask(ref="a", title="A", body=GITHUB_TOKEN)])
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
+        activities = ApplyProposalActivities(Settings(), http, registry=_registry(tmp_path, "github"))
+        await activities.apply_proposal(spec)
+        await activities.apply_proposal(spec)  # a retried Apply: finds its issue, posts nothing, sends nothing
+
+    (posted,) = writer.posted
+    assert GITHUB_TOKEN.encode() not in posted
+    assert b"[scrubbed]" in posted
+    (notification,) = sent
+    assert notification["notification_type"] == "secret_scrubbed"
+    assert notification["dedupe_key"] == "r1:secret_scrubbed:apply_proposal"
+    assert notification["severity"] == "warning"  # a token shape, no secret fact holds
+    assert "the issue body on acme/widget" in str(notification["body"])
+    assert GITHUB_TOKEN not in json.dumps(sent)

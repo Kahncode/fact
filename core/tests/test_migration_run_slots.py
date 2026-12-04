@@ -8,8 +8,8 @@ from fact.core.db import database_url, render
 from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 
-BEFORE = "b9d1f3a5c7e9"  # pragma: allowlist secret
-RUN_SLOTS = "c0e2f4a6b8d1"  # pragma: allowlist secret
+BEFORE = "b9d1f3a5c7e9"
+RUN_SLOTS = "c0e2f4a6b8d1"
 
 # Plain tables with only the columns this test touches: the ORM models follow the newest schema, not this revision's.
 RUNS = sa.table(

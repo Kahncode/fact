@@ -45,7 +45,7 @@ class SetupCheckId(StrEnum):
     LABELS = "labels"
     FACT_CHECK = "fact_check"
     BRANCH_RULES = "branch_rules"
-    SECRET_SCANNING = "secret_scanning"  # noqa: S105  # pragma: allowlist secret (a check id)
+    SECRET_SCANNING = "secret_scanning"  # noqa: S105  # a check id
 
 
 class SetupCheck(BaseModel):
@@ -279,8 +279,8 @@ def secret_scanning(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck: 
         message = "GitHub did not tell the App whether secret scanning and push protection are on: check them."
         return out(SetupStatus.UNKNOWN, message)
     switches = {  # GitHub's names in `security_and_analysis`, and on the settings page
-        "secret_scanning": "Secret scanning",  # pragma: allowlist secret (a setting's name)
-        "secret_scanning_push_protection": "Push protection",  # pragma: allowlist secret (a setting's name)
+        "secret_scanning": "Secret scanning",
+        "secret_scanning_push_protection": "Push protection",
     }
     if off := [name for key, name in switches.items() if (analysis.get(key) or {}).get("status") != "enabled"]:
         message = (

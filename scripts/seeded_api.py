@@ -80,8 +80,8 @@ LOOP_RUN = {"workflow_id": "seed-loop", "task_key": "task:seed-loop"}
 LOOP_VERSIONS = {
     "worker_version": "3f2a9c41d0be+8e1d4b7a20c9",
     "fact_version": "0.5.2",
-    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",  # pragma: allowlist secret (a fake tree hash)
-    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # pragma: allowlist secret (a fake commit SHA)
+    "config_version": "8e1d4b7a20c95f3e6a1b2c3d4e5f60718293a4b5",  # a fake tree hash
+    "home_sha": "c41d0be93f2a7e6d5c4b3a291807f6e5d4c3b2a1",  # a fake commit SHA
 }
 LOOP_MANIFEST = [
     {"id": "implement", "label": "Implement", "executor": "agent"},

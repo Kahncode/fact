@@ -1,0 +1,14 @@
+# betterleaks' config for fact's own repository: the default rules, and the few known non-secrets they flag.
+# Pre-commit and CI pass it with --config and --ignore-gitleaks-allow, so a `betterleaks:allow` comment or an ignore
+# file committed elsewhere changes nothing; `.github/**` waits for a person before it merges.
+title = "fact"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "CI's throwaway Postgres service: user and password `postgres`, reachable only inside the job"
+condition = "AND"
+paths = ['''^\.github/workflows/ci\.yaml$''']
+regexTarget = "line"
+regexes = ['''POSTGRES_PASSWORD: postgres\s*$''', '''postgresql://postgres:postgres@localhost:5432/postgres\s*$''']

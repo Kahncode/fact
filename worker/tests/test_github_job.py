@@ -34,7 +34,7 @@ from fact.worker.temporal_jwt import IssuedJwt
 from temporal_env import time_skipping_env
 
 TEMPLATE = Path(__file__).parents[1] / "src" / "fact" / "worker" / "templates" / "fact-runner.yaml"
-TOKEN = "ghs_" + "a1B2c3D4" * 5  # a GitHub installation token's shape  # pragma: allowlist secret
+TOKEN = "ghs_" + "a1B2c3D4" * 5  # a GitHub installation token's shape
 RUN = "run-7"
 
 
@@ -84,7 +84,7 @@ async def test_in_job_mode_command_output_and_a_logged_token_reach_only_the_jobs
 
 def test_a_public_value_holding_a_token_is_never_printed() -> None:
     # identifier-shaped: only the scan finds it
-    token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # pragma: allowlist secret
+    token = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"
     event = {"event": "github_job_ended", "run_id": RUN, "reason": token, "exit_code": 0}
     assert public_line(event) == f"github_job_ended run_id={RUN} reason=? exit_code=0"
 
@@ -128,7 +128,8 @@ async def test_a_job_that_fails_unexpectedly_exits_1_and_uploads_why_never_print
         f"fact: github_job_ended run_id={RUN} reason=failed exit_code=1",
     ]
     uploaded = uploads[-1].decode()  # the last upload holds why the job failed and how it ended
-    assert all(text in uploaded for text in ("Traceback", f"docker info said {TOKEN}", "github_job_ended"))
+    assert all(text in uploaded for text in ("Traceback", "docker info said [scrubbed]", "github_job_ended"))
+    assert TOKEN not in uploaded  # the job's log is scrubbed before it is uploaded
 
 
 async def test_the_job_takes_the_projects_actions_secrets_out_of_its_environment_for_its_harnesses(

@@ -28,6 +28,7 @@ from pathlib import Path
 import httpx
 from fact.core.activity_contract import github_runner_queue
 from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.worker.activity_workers import activity_workers
 from fact.worker.client import api_http, connect
@@ -41,6 +42,7 @@ from fact.worker.registry import StaticRegistry
 from fact.worker.run_github import RunGitHub, api_github
 from fact.worker.runners import DockerRunner, LocalRunner
 from fact.worker.sandboxes import GHA_CACHE
+from fact.worker.scrubbed_output import ScrubbedCopy
 from fact.worker.secrets import job_secrets
 from fact.worker.temporal_jwt import keep_fresh
 from fact.worker.version_checks import sandbox_images, sandbox_names
@@ -110,8 +112,13 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     *,
     started_at: datetime | None = None,
     secrets: Mapping[str, str] | None = None,
+    held: Mapping[str, str] | None = None,
 ) -> list[Worker]:
-    """Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one."""
+    """
+    Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one.
+
+    `held`: the run's own secrets besides the settings' (`job_held`), scrubbed from what the job uploads.
+    """
     queue = github_runner_queue(run_id)
     local = LocalRunner(settings, github=github)
     runner = DockerRunner(
@@ -125,7 +132,15 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     )
     job_env = dict(secrets or {})
     activities = factory_activities(
-        settings, http, runner, None, project, run_github=github, registry=StaticRegistry(), secrets=lambda: job_env
+        settings,
+        http,
+        runner,
+        None,
+        project,
+        run_github=github,
+        registry=StaticRegistry(),
+        secrets=lambda: job_env,
+        held=held,
     )
     return activity_workers(client, project, activities, control=False, workspace_queue=queue)
 
@@ -136,6 +151,11 @@ async def serve_until_ended(workers: Sequence[Worker], watch: RunWatch) -> str:
         for worker in workers:
             await stack.enter_async_context(worker)
         return await watch.ended()
+
+
+def job_held(credentials: JobCredentials) -> dict[str, str]:
+    """Return the secrets the exchange gave the job, by name: its run token (no harness credential: fact stores none)."""
+    return {"run token": credentials.session}
 
 
 async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
@@ -162,6 +182,7 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
             github,
             started_at=options.started_at,
             secrets=options.secrets,
+            held=job_held(credentials),
         )
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
@@ -172,7 +193,9 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http:
         base = settings.api_url.rstrip("/") + API_PREFIX
         job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
-        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): job_log}, LOG_INTERVAL_S)
+        held = held_from_settings(settings) | job_held(credentials)
+        copy = ScrubbedCopy(job_log, lambda: held)
+        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): copy}, LOG_INTERVAL_S)
         code, reason = 1, "cancelled"
         try:
             code, reason = 0, await _serve_run(settings, credentials, options, jwts, http, live)
@@ -180,7 +203,7 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
             code, reason = 1, _failed(options.run_id, exc)
         finally:
             _ended(options.run_id, code, reason)
-            await live.flush()
+            await live.flush(final=True)
         return code
 
 

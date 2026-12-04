@@ -9,8 +9,8 @@ from fact.core.migrate import alembic_config, upgrade
 from fact.core.settings import Settings
 from renamed_columns import NOTIFICATION_TYPE
 
-BEFORE = "a4781e504925"  # pragma: allowlist secret
-RULES = "e8b3c5d27f19"  # pragma: allowlist secret
+BEFORE = "a4781e504925"
+RULES = "e8b3c5d27f19"
 
 PROJECT = {"id": 1, "name": "fact", "home_repo": "Kahncode/fact", "created_at": "2026-11-28"}
 RUN = {

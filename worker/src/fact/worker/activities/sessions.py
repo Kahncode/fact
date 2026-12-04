@@ -5,16 +5,21 @@ A run in a long wait tears its workspace down; when the wait is inside a session
 session's files first and restores them in the fresh workspace, so the harness resumes the session with its context
 (`fact.sdk.long_waits`). Which files hold a session is what the harness's result named, recorded in the workspace by
 the agent step (`fact.worker.harness_files`); they go to the store as one bundle and come back at the same paths. The
-bytes go through presigned URLs, as every artifact of a runner does. Both are idempotent: the key is the session's.
+bytes go through presigned URLs, as every artifact of a runner does, each file scrubbed whole first
+(`fact.core.artifacts.scrubbed`, with the secrets the runner holds; `19-cloud.md`, Secrets are scrubbed on write), so a
+resumed session has the scrubbed text. Both are idempotent: the key is the session's.
 """
 
+import asyncio
 import base64
 import json
 import tempfile
 from pathlib import Path
 
 from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION, SessionFileInput
+from fact.core.artifacts import scrubbed
 from fact.core.logging import bind_run, get_logger
+from fact.core.secrets import SecretsError
 from fact.worker.harness_files import read_bytes, record_session_files, session_files, write_bytes
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import Runner, RunnerError
@@ -46,7 +51,7 @@ class SessionActivities:
         files = {}
         for path in paths:
             if (data := await read_bytes(self._runner, spec.handle, path)) is not None:
-                files[path] = data
+                files[path] = await asyncio.to_thread(scrubbed, data, self._reporter.held())
         return files
 
     @activity.defn(name=SAVE_SESSION)
@@ -55,16 +60,16 @@ class SessionActivities:
         with bind_run(spec.run_id):
             try:
                 files = await self._read(spec)
-            except RunnerError as exc:
+            except (RunnerError, SecretsError) as exc:
                 msg = f"reading session {spec.session_id} failed: {exc}"
-                raise ApplicationError(msg) from exc  # retried: the runner may be busy
+                raise ApplicationError(msg) from exc  # retried: the runner may be busy, the scan may pass
             if not files:
                 log.warning("session_file_missing", session_id=spec.session_id)
                 return False
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / "session.json"
                 path.write_bytes(bundle(files))
-                if not await self._reporter.upload(spec.key, path):
+                if not await self._reporter.upload(spec.key, path, scrubbed=True):  # each file is
                     msg = f"uploading session {spec.session_id} failed"
                     raise ApplicationError(msg)
             log.info("session_saved", session_id=spec.session_id, key=spec.key, files=len(files))

@@ -13,6 +13,9 @@ in the task mirror, so its labels and its closing are written through the API (`
 Write-through: once GitHub took an issue's write-backs, the activity asks the API to hydrate the task
 (`POST /api/v1/tasks/{key}/hydrate`), so the task mirror has what fact wrote when the activity returns; the worker
 never touches the database. A failed hydrate only logs: the task sync catches up.
+
+A secret the GitHub client scrubbed from a comment or a label it wrote sends one `secret_scrubbed` per run and event,
+keyed `<run id>:secret_scrubbed:report_status:<event>` (`fact.worker.scrubbed_posts.notify_scrubbed`).
 """
 
 import asyncio
@@ -30,6 +33,7 @@ from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskSource, is_internal, is_issue, source_for
 from fact.core.tasks.events import report
 from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
+from fact.worker.scrubbed_posts import notify_scrubbed
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
@@ -133,8 +137,10 @@ class TaskStatusActivities:
             if source is None:
                 log.info("report_status_skipped", project=spec.project, task_key=spec.task_key, task_event=spec.event)
                 return
+            api_url = (self._settings or get_settings()).api_url
             try:
-                await report(source, spec)
+                async with notify_scrubbed(self._http, api_url, spec.run_id, f"report_status:{spec.event}"):
+                    await report(source, spec)
             except GitHubError as exc:
                 if permanent(exc):  # no access, no such issue, refused: retrying only delays the run
                     raise ApplicationError(str(exc), non_retryable=True) from exc

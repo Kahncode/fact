@@ -20,9 +20,9 @@ ENV = "/usr/bin/env"
 NO_FILE = "/dev/null"
 # the image's root-owned folders: where git finds `git-lfs` and the programs of its transports
 SAFE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
-_GIT_CONFIG_OFF = ("GIT_CONFIG_GLOBAL=" + NO_FILE, "GIT_CONFIG_SYSTEM=" + NO_FILE, "GIT_CONFIG_NOSYSTEM=1")
+GIT_CONFIG_OFF = ("GIT_CONFIG_GLOBAL=" + NO_FILE, "GIT_CONFIG_SYSTEM=" + NO_FILE, "GIT_CONFIG_NOSYSTEM=1")
 FACT_GIT = FactGit(
-    (ENV, f"PATH={SAFE_PATH}", *_GIT_CONFIG_OFF, GIT),  # in argv, not the env: the host's `docker` keeps its `PATH`
+    (ENV, f"PATH={SAFE_PATH}", *GIT_CONFIG_OFF, GIT),  # in argv, not the env: the host's `docker` keeps its `PATH`
     config=(
         *clone_overrides(NO_FILE),
         ("credential.helper", ""),  # an empty value drops the helpers the clone's config names
