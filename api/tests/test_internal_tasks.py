@@ -87,6 +87,33 @@ async def test_a_scheduled_task_carries_its_schedule_computed_from_its_cron_with
     assert schedule["file_url"] == "https://github.com/acme/app/blob/HEAD/.fact/schedules/a.yaml"
 
 
+@pytest.mark.usefixtures("settings")
+async def test_a_scheduled_task_with_a_prompt_file_shows_its_text_as_the_body(
+    app: FastAPI, client: AsyncClient, tmp_path: Path
+) -> None:
+    prompts = tmp_path / "home" / ".fact" / "prompts"
+    prompts.mkdir(parents=True)
+    (prompts / "nightly.md").write_text("Bump the dependencies.", encoding="utf-8")
+    async with app.state.sessions() as session:
+        session.add(
+            MirroredTask(
+                key=KEY,
+                project=PROJECT,
+                title="Nightly",
+                state="open",
+                labels=[],
+                priority="low",
+                cron="0 3 * * *",
+                prompt="nightly",
+            )
+        )
+        await session.commit()
+
+    page = (await client.get(f"/api/v1/projects/{PROJECT}/tasks/{KEY}")).json()
+
+    assert page["body"] == "Bump the dependencies."
+
+
 async def _due(app: FastAPI) -> datetime | None:
     async with app.state.sessions() as session:
         found = await store.find(session, KEY)
