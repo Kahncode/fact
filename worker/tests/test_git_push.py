@@ -46,16 +46,19 @@ class RecordingRunner(LocalRunner):
         super().__init__(settings)
         self.calls: list[tuple[list[str], dict[str, str]]] = []
 
-    def exec(
+    def exec(  # noqa: PLR0913 - the `Runner` protocol's
         self,
         handle: WorkspaceHandle,
         argv: Sequence[str],
         cwd: Path | str | None = None,
         env: Mapping[str, str] | None = None,
         timeout: float | None = None,
+        *,
+        stdin: bytes | None = None,
+        merge_stderr: bool = True,
     ) -> AsyncIterator[ExecOutput]:
         self.calls.append((list(argv), dict(env or {})))
-        return super().exec(handle, argv, cwd, env, timeout)
+        return super().exec(handle, argv, cwd, env, timeout, stdin=stdin, merge_stderr=merge_stderr)
 
 
 @pytest.fixture

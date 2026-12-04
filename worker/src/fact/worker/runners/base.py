@@ -1,7 +1,7 @@
 """The runner interface: prepare a workspace, run commands in it, tear it down."""
 
-from collections.abc import AsyncIterator, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Protocol
 
@@ -87,9 +87,26 @@ class FactGit:
         return [*self.command, *flags, *args]
 
 
+@dataclass(frozen=True)
+class FactBetterleaks:
+    """
+    How fact runs the pinned betterleaks over a clone's commits before it pushes them (`fact.worker.push_check`).
+
+    `command` starts it by its absolute path: on `local` the host's (`fact.core.secrets.binary`), on `docker` the linux
+    one in the read-only tools volume (`sandbox_tools`), through `/usr/bin/env` as `FactGit` does, so the git it starts
+    is the image's `/usr/bin/git` with no user or system config (on `local`, `env` puts fact's git first on `PATH`).
+    `null` is an empty file: its ignore file.
+    """
+
+    command: tuple[str, ...]
+    null: str
+    env: Mapping[str, str] = field(default_factory=dict)  # on `local`: `PATH` starting with fact's git's folder
+
+
 class Runner(Protocol):
     task_queue: str  # the queue its handles name: the workers that reach its workspaces poll it
     fact_git: FactGit  # how fact runs its own git commands in its workspaces (`fact.worker.workspace_git`)
+    fact_betterleaks: Callable[[], FactBetterleaks]  # how it runs betterleaks there (the push check)
 
     async def prepare(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         """Create the run's workspace: one checkout per repository on its task branch."""

@@ -16,6 +16,7 @@ import posixpath
 import tempfile
 import uuid
 from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from fact.core.logging import get_logger
@@ -28,6 +29,7 @@ log = get_logger(__name__)
 
 DOCKER = "docker"  # the CLI, found on PATH
 REPOS = PurePosixPath("/repos")  # a light container's repository cache (`repo_cache`)
+TOOLS = PurePosixPath("/opt/fact-runner/tools")  # the tools volume, read-only: fact's own betterleaks (`sandbox_tools`)
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
 SH = "/bin/sh"
@@ -42,6 +44,15 @@ _KILL = 'i=0; while [ ! -s "$0" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); do
 _HOST_CWD = Path(tempfile.gettempdir())  # the client touches no file; any existing folder will do
 
 
+@dataclass(frozen=True)
+class ExecOptions:
+    """How the docker runner runs a command in the container: its timeout, its standard input, stderr merged or not."""
+
+    timeout: float | None = None
+    stdin: bytes | None = None
+    merge_stderr: bool = True
+
+
 def _hardening(pool: RunnerPoolSettings) -> list[str]:
     return [
         "--cap-drop", "ALL",
@@ -52,14 +63,21 @@ def _hardening(pool: RunnerPoolSettings) -> list[str]:
     ]  # fmt: skip
 
 
-def run_args(
-    run_id: str, image: str, pool: RunnerPoolSettings, sandbox_args: Sequence[str], repos_volume: str | None = None
+def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow's arguments, and its volumes
+    run_id: str,
+    image: str,
+    pool: RunnerPoolSettings,
+    sandbox_args: Sequence[str],
+    repos_volume: str | None = None,
+    *,
+    tools_volume: str | None = None,
 ) -> list[str]:
     """
     `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
 
-    The only mounts are the run's named volume and, for a light workspace, its repository cache volume at `/repos`,
-    read-only (`repo_cache`): no bind mount, no Docker socket.
+    The only mounts are the run's named volume, the tools volume read-only (`sandbox_tools`: the push check's
+    betterleaks) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
+    bind mount, no Docker socket.
     """
     own = [
         "--name", container_name(run_id),
@@ -69,6 +87,8 @@ def run_args(
         "--mount", f"type=volume,source={volume_name(run_id)},target={WORKSPACE}",
         "--workdir", str(WORKSPACE),
     ]  # fmt: skip
+    if tools_volume is not None:
+        own += ["--mount", f"type=volume,source={tools_volume},target={TOOLS},readonly"]
     if repos_volume is not None:
         own += ["--mount", f"type=volume,source={repos_volume},target={REPOS},readonly"]
     return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]

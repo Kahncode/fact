@@ -135,7 +135,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
-    push = PushActivities(runner, run_github, reporter)
+    push = PushActivities(runner, run_github, reporter, held=runner_held)  # no push may carry them
     plan_pr = PlanPRActivities(github, reporter)
     registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)

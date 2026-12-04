@@ -13,7 +13,8 @@ A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
 It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
-remote branch holding a commit this run did not push, ends the run `needs_human`.
+remote branch holding a commit this run did not push, ends the run `needs_human`, as does one fact refused because its
+commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):
 it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
@@ -124,7 +125,7 @@ class CheckpointSteps(Component):
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
         checkpoint that found a merge conflict did not. Shielded: a stop arriving meanwhile waits for the
-        push, then goes on. A foreign push ends the run.
+        push, then goes on. A foreign push, or a push refused for a secret, ends the run.
         """
         self.dirty = None
         self.refused = self.conflict = None
@@ -217,7 +218,7 @@ class CheckpointSteps(Component):
         if result.recorded:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             outcome = StepOutcome.PASSED
-            if result.foreign is not None:
+            if result.foreign is not None or result.secret is not None:
                 outcome = StepOutcome.NEEDS_HUMAN
             elif result.warning is not None or result.refused is not None or result.conflict is not None:
                 outcome = StepOutcome.FAILED_ERROR
@@ -225,7 +226,15 @@ class CheckpointSteps(Component):
         for problem in (result.warning, result.refused, result.conflict):
             if problem is not None:
                 workflow.logger.warning("run %s: %s", spec.run_id, problem)
-        if result.foreign is not None:
-            msg = f"a checkpoint found a push this run did not make: {result.foreign}"
-            raise needs_human(msg)
+        _raise_if_ended(result)
         return result.warning is None and result.refused is None and result.conflict is None
+
+
+def _raise_if_ended(result: CheckpointResult) -> None:
+    """End the run `needs_human` after a foreign push, or a push refused for a secret the runner holds."""
+    if result.foreign is not None:
+        msg = f"a checkpoint found a push this run did not make: {result.foreign}"
+        raise needs_human(msg)
+    if result.secret is not None:
+        msg = f"a checkpoint refused to push a secret: {result.secret}"
+        raise needs_human(msg)

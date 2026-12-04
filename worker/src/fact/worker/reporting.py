@@ -7,12 +7,13 @@ uploads that file, patches the step with its outcome and usage, and returns a `S
 (`19-cloud.md`, Secrets are scrubbed on write): the log and transcripts go as their scrubbed copies
 (`fact.worker.scrubbed_output`, whole lines), and every other artifact is scrubbed whole before its upload
 (`fact.core.artifacts.scrubbed`), each with the secrets the runner holds then (`held`); a scan that fails uploads
-nothing. What the GitHub client scrubbed from the step's posts (`fact.core.github.scrubbed_posts`) becomes a warning on
-its outputs and one `secret_scrubbed` notification (`fact.worker.scrubbed_posts`). Artifacts go straight to
-the store through presigned URLs the API issues (`fact.worker.presigned`): the runner holds no storage credential. Steps
-never depend on the API being up: every API call is best effort, failures are logged, and the log file stays on disk.
-The worker's client retries while the API restarts (`fact.core.http_retry`, `api_http`); on top of that each call is
-retried once, and a streamed upload the transport cannot send again is retried here on 502/503/504 for as long.
+nothing. What the GitHub client scrubbed from the step's posts (`fact.core.github.scrubbed_posts`), and what betterleaks
+found in what it pushed (`StepContext.pushed_secrets`), becomes a warning on its outputs and one `secret_scrubbed`
+notification (`fact.worker.scrubbed_posts`). Artifacts go straight to the store through presigned URLs the API issues
+(`fact.worker.presigned`): the runner holds no storage credential. Steps never depend on the API being up: every API
+call is best effort, failures are logged, and the log file stays on disk. The worker's client retries while the API
+restarts (`fact.core.http_retry`, `api_http`); on top of that each call is retried once, and a streamed upload the
+transport cannot send again is retried here on 502/503/504 for as long.
 """
 
 import asyncio
@@ -35,8 +36,9 @@ from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
 from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
+from fact.worker.push_check import PushFinding
 from fact.worker.scrubbed_output import ScrubbedCopy
-from fact.worker.scrubbed_posts import scrub_warning, scrubbed_notification
+from fact.worker.scrubbed_posts import push_warning, pushed_notification, scrub_warning, scrubbed_notification
 
 log = get_logger(__name__)
 
@@ -76,6 +78,7 @@ class StepContext:
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
         self.scrubbed: list[ScrubbedField] = []  # what the GitHub client scrubbed from the step's posts
+        self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
 
     def log(self, line: str) -> None:
         """Append a line to the step's local `output.log`."""
@@ -244,6 +247,9 @@ class StepReporter:
             ctx.finish(StepOutcome.FAILED_ERROR, "Step ended without reporting an outcome", usage=ctx.reported_usage)
         if ctx.scrubbed:
             ctx.warn(scrub_warning(ctx.scrubbed))
+        if ctx.pushed_secrets:
+            ctx.warn(push_warning(ctx.pushed_secrets))
+        if ctx.scrubbed or ctx.pushed_secrets:
             await self._notify_scrubbed(ctx)
         result = ctx.result
         ctx.close_log()
@@ -258,7 +264,10 @@ class StepReporter:
     async def _notify_scrubbed(self, ctx: StepContext) -> None:
         """Send the run's one `secret_scrubbed` for this step; keyed by its row, else by its stage and attempt."""
         step = ctx.step_id or f"{ctx.stage_id}-{ctx.attempt}"
-        notification = scrubbed_notification(ctx.run_id, step, ctx.scrubbed)
+        if ctx.scrubbed:
+            notification = scrubbed_notification(ctx.run_id, step, ctx.scrubbed)
+        else:  # the same key: one per step, whatever found it
+            notification = pushed_notification(ctx.run_id, step, ctx.pushed_secrets)
         await self._send("notify secret_scrubbed", "POST", "/notifications", json=notification.model_dump(mode="json"))
 
     async def _create_step(  # noqa: PLR0913, PLR0917

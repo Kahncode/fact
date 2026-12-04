@@ -11,6 +11,9 @@ secret the process holds matched, `warning` for a rule's finding alone.
 replies of a conversation) calls `report_scrubbed` itself. An activity that posts for no step at all (`apply_proposal`,
 `report_status`, `post_comment`) wraps its posts in `notify_scrubbed`: there is no step to warn on, but the project still
 gets its one notification, keyed by the run and the activity (`<run id>:secret_scrubbed:apply_proposal`).
+
+A push is not scrubbed but checked (`fact.worker.push_check`): a betterleaks finding alone in the pushed commits is pushed,
+and the step that pushed gets the same warning and notification (`push_warning`, `pushed_notification`), with the step's key.
 """
 
 from collections.abc import AsyncIterator, Sequence
@@ -22,6 +25,7 @@ from fact.core.activity_contract import NotifyInput
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.logging import get_logger
+from fact.worker.push_check import PushFinding
 
 log = get_logger(__name__)
 
@@ -69,6 +73,32 @@ def scrubbed_notification(run_id: str, step_id: str, fields: Sequence[ScrubbedFi
         notification_type=NotificationType.SECRET_SCRUBBED,
         severity=NotificationSeverity.ERROR if held else NotificationSeverity.WARNING,
         title=f"A secret was scrubbed from {places[0]}"[:TITLE_MAX],
+        body=body,
+        dedupe_key=dedupe_key(run_id, step_id),
+    )
+
+
+def push_warning(findings: Sequence[PushFinding]) -> str:
+    """Return a push's warning: betterleaks found a secret in the commits it pushed, none fact holds (by rule, never the value)."""
+    listed = "; ".join(str(finding) for finding in findings)
+    return (
+        f"betterleaks found a secret in the pushed commits ({listed}); it is no secret fact holds, so they were pushed:"
+        " rotate it if it is a real secret"
+    )
+
+
+def pushed_notification(run_id: str, step_id: str, findings: Sequence[PushFinding]) -> NotifyInput:
+    """Return the run's one `secret_scrubbed` for a step that pushed commits in which betterleaks found a secret."""
+    listed = "; ".join(str(finding) for finding in findings)
+    body = (
+        f"fact pushed commits in which betterleaks found a secret: {listed}. It is no secret fact holds, so the push"
+        " went on (a test fixture never blocks a run). If it is a real secret, remove it from the branch and rotate it."
+    )
+    return NotifyInput(
+        run_id=run_id,
+        notification_type=NotificationType.SECRET_SCRUBBED,
+        severity=NotificationSeverity.WARNING,
+        title=f"A pushed commit may hold a secret: {findings[0].file or 'a commit message'}"[:TITLE_MAX],
         body=body,
         dedupe_key=dedupe_key(run_id, step_id),
     )

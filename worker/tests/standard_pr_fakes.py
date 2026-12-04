@@ -16,6 +16,7 @@ from fact.core.activity_contract import (
     POST_COST_COMMENT,
     POST_REPLIES,
     PUSH_BRANCH,
+    PUSH_SECRET_REFUSED,
     REQUEST_REVIEW,
     SYNC_BASE,
     WAIT_FOR_CI,
@@ -82,6 +83,7 @@ class FakePRSteps:
     # the PR's files on GitHub: `classify_signals` also raises the path signals the input's globs match
     changed_paths: list[str] = field(default_factory=list)
     checkpoints: list[CheckpointResult] = field(default_factory=list)  # first `checkpoint` results, then nothing pushed
+    push_refused: str | None = None  # `push_branch` refuses its commits for a secret the runner holds, saying this
     # what the first read-only checkpoints (`converse` sessions') find changed, refusing it; then nothing changed
     changed_read_only: list[dict[str, list[str]]] = field(default_factory=list)
     calls: list[tuple[str, object]] = field(default_factory=list)
@@ -101,6 +103,8 @@ class FakePRSteps:
     @activity.defn(name=PUSH_BRANCH)
     async def push_branch(self, spec: PushBranchInput) -> str:
         self._call(PUSH_BRANCH, spec)
+        if self.push_refused is not None:
+            raise ApplicationError(self.push_refused, type=PUSH_SECRET_REFUSED, non_retryable=True)
         fixed = len(self.of(PUSH_BRANCH)) - 1 if self.fix_ci_commits else 0
         return PR.head_sha if fixed == 0 else f"fix{fixed}"  # the head `open_change_set` then reads
 

@@ -6,6 +6,7 @@ A light workspace's repositories are local clones of the runner's repository cac
 """
 
 import asyncio
+import functools
 import os
 import shutil
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
@@ -21,6 +22,7 @@ from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, ExecOutput, FactGit, RunnerCapabilities, RunnerError, clone_overrides
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
+from fact.worker.runners.sandbox_tools import host_betterleaks
 from fact.worker.runners.workspace_files import (
     SHALLOW_CLONE,
     WORKSPACE_MD,
@@ -92,6 +94,7 @@ class LocalRunner:
         self._github = github
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
+        self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
         """Return the same runner for runner pool `pool`: its handles name `runner-<pool>-<machine>` (or `runner-<pool>`)."""
