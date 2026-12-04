@@ -1,5 +1,5 @@
 ---
-title: A process that improves itself.
+title: Stop guessing. Start improving.
 eyebrow: Experiments
 soon: soon
 card_title: Cost per run, median per day
