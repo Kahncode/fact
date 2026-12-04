@@ -18,15 +18,16 @@ already, the work adds nothing, so committing again after a later failure pushes
 
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
 Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
-pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. A revocation GitHub does not
+pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. Every push is checked for
+secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets) and the run's
+GitHub tokens: one of those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a
+betterleaks finding alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation GitHub does not
 confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until it expires.
 """
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
 
-import httpx
 from fact.core.activity_contract import (
     LAND_PLAN,
     CheckpointInput,
@@ -35,10 +36,17 @@ from fact.core.activity_contract import (
     LandPlanResult,
 )
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.github import GitHubError
 from fact.core.logging import get_logger
+from fact.core.secrets import process_held
 from fact.core.types import RepoCheckout
-from fact.worker.git_push import PushError, PushRejectedError, push_branch
+from fact.worker.activities.push_common import (
+    Branch,
+    Clone,
+    last_attempt,
+    revoke_push_token,
+    secret_refused,
+)
+from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch
 from fact.worker.plan_changes import work_changes
 from fact.worker.plan_land import (
     adds_nothing,
@@ -62,10 +70,24 @@ log = get_logger(__name__)
 class PlanPushActivities:
     """Without `github` the push gets no token: only a remote needing none (a local bare repository) takes it."""
 
-    def __init__(self, runner: Runner, github: RunGitHub | None, reporter: StepReporter) -> None:
+    def __init__(
+        self,
+        runner: Runner,
+        github: RunGitHub | None,
+        reporter: StepReporter,
+        held: Callable[[], Mapping[str, str]] = process_held,
+    ) -> None:
         self._runner = runner
         self._github = github
         self._reporter = reporter
+        self._held = held  # the secrets the runner holds (its settings'), which no push may carry
+
+    async def _run_held(self, run_id: str, full_names: list[str]) -> dict[str, str]:
+        """Return what no push of the run may carry: the runner's secrets and the run's read token (the push adds its own)."""
+        held = dict(self._held())
+        if self._github is not None and full_names:
+            held["GitHub token (read)"] = await self._github.token(run_id, full_names, "read")
+        return held
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
@@ -120,6 +142,7 @@ class PlanPushActivities:
         pushed: dict[str, str] = {}
         changes: list[dict[str, str]] = []
         known = set(spec.pushed_heads)
+        held = await self._run_held(spec.run_id, list(spec.handle.repos))
         for clone in clones:
             await commit_pending(clone.git, step.log)
             branch = await self._branch(spec, clone.repo)
@@ -129,13 +152,21 @@ class PlanPushActivities:
                 step.log(f"## {branch.repo.full_name}: {branch.name} at {branch.head[:12]}")
                 try:
                     pushed[branch.repo.full_name] = await push_branch(
-                        branch.git, branch.name, default_branch=branch.repo.default_branch, token=token, log=step.log
+                        branch.git,
+                        branch.name,
+                        default_branch=branch.repo.default_branch,
+                        token=token,
+                        log=step.log,
+                        held=held,
+                        found=step.pushed_secrets.extend,
                     )
                 except PushRejectedError as exc:
                     foreign = f"{branch.repo.full_name}: {exc}; the branch was taken over"
                     step.log(foreign)
                     step.finish(StepOutcome.NEEDS_HUMAN, foreign, outputs={"pushed": pushed, "foreign": foreign})
                     return CheckpointResult(pushed=pushed, recorded=True, foreign=foreign)
+                except PushSecretError as exc:
+                    return secret_refused(branch.repo.full_name, exc, pushed, step)
             changes += await work_changes(clone.git, clone.repo.full_name, clone.repo.default_branch)
         heads = ", ".join(f"{name} at {sha[:12]}" for name, sha in pushed.items())
         outputs: dict[str, object] = {"pushed": pushed, "changes": changes}
@@ -196,6 +227,7 @@ class PlanPushActivities:
         """Push each work branch that adds something, fast-forward; delete one that adds nothing."""
         pushed: dict[str, str] = {}
         branches: dict[str, str] = {}
+        held = await self._run_held(spec.run_id, list(spec.handle.repos))
         for clone in clones:
             name, default = clone.repo.full_name, clone.repo.default_branch
             branch = spec.handle.branches.get(name, clone.repo.branch)
@@ -205,10 +237,16 @@ class PlanPushActivities:
                     step.log(f"## {name}: deleted {branch}")
                 continue
             step.log(f"## {name}: pushing {branch}")
+            found = step.pushed_secrets.extend
             try:
-                pushed[name] = await push_branch(clone.git, branch, default_branch=default, token=token, log=step.log)
+                pushed[name] = await push_branch(
+                    clone.git, branch, default_branch=default, token=token, log=step.log, held=held, found=found
+                )
             except PushRejectedError as exc:
                 problem = f"{name}: {exc}; the work branch was taken over, nothing was merged"
+                return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
+            except PushSecretError as exc:
+                problem = f"{name}: {exc}; nothing was merged"
                 return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
             branches[name] = branch
         return LandPlanResult(pushed=pushed, branches=branches)
@@ -254,41 +292,3 @@ class PlanPushActivities:
             yield token
         finally:
             await revoke_push_token(self._github, token, step)
-
-
-async def revoke_push_token(github: RunGitHub, token: str, step: StepContext) -> None:
-    """Revoke the push's token; a revocation GitHub does not confirm is a warning on the step, never a failure."""
-    try:
-        await github.revoke(token)
-    except (GitHubError, httpx.HTTPError) as exc:
-        log.warning("push_token_not_revoked", run_id=step.run_id, error=str(exc) or type(exc).__name__)
-        step.warn(f"warning: GitHub did not revoke the push's token, valid until it expires: {exc}")
-
-
-@dataclass(frozen=True)
-class Branch:
-    """A clone's task branch, as a checkpoint reads it before pushing."""
-
-    repo: RepoCheckout
-    name: str
-    git: WorkspaceGit
-    head: str
-    remote: str | None  # `origin/<branch>`: where the remote branch was at the last fetch or push; None if never
-    on_default: bool  # the head is already on `origin/<default branch>`: no commit of the run to push
-
-
-@dataclass(frozen=True)
-class Clone:
-    """A clone of a planning run: its checkpoints and its commit push its work branch."""
-
-    repo: RepoCheckout
-    git: WorkspaceGit
-
-
-def last_attempt() -> bool:
-    """Whether this is the activity's last attempt under its retry policy (True outside an activity)."""
-    if not activity.in_activity():
-        return True
-    info = activity.info()
-    limit = info.retry_policy.maximum_attempts if info.retry_policy is not None else 0
-    return limit > 0 and info.attempt >= limit

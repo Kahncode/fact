@@ -305,6 +305,10 @@ CANCEL_GITHUB_RUNNER = "cancel_github_runner"
 # session id to resume. A worker that dies outright surfaces as a heartbeat timeout whose last heartbeat details carry
 # `(progress, session_id)`, the details the step hands the worker's heartbeat wrapper.
 AGENT_INTERRUPTED = "AgentInterrupted"
+# `push_branch` fails with this non-retryable ApplicationError type when the pushed commits hold a secret the runner
+# holds (`fact.worker.push_check`): nothing was pushed, and the run ends `needs_human`; the message names the commit,
+# file, line and secret, never its value.
+PUSH_SECRET_REFUSED = "PushSecretRefused"  # noqa: S105 - an error type, not a secret
 
 HEARTBEAT_INTERVAL = timedelta(seconds=30)  # the worker heartbeats every running activity this often
 HEARTBEAT_TIMEOUT = timedelta(minutes=2)  # an attempt not heard from for this long is given up and retried

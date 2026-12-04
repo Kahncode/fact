@@ -24,9 +24,12 @@ A planning session's work branch is pushed with `push_branch` too, fast-forward 
 """
 
 import base64
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from types import MappingProxyType
 
+from fact.core.secrets import Held
+from fact.worker.push_check import PushCheckError, PushFinding, check_push
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.runners.sandbox_git import TOKEN_ENV
@@ -54,6 +57,23 @@ class PushError(RuntimeError):
 
 class PushRefusedError(PushError):
     """The branch must not be pushed, such as the repository's default branch."""
+
+
+class PushSecretError(PushError):
+    """
+    The pushed commits hold a secret the runner holds (`fact.worker.push_check`): nothing was pushed.
+
+    The commits stay in the clone. The message names each commit, file and line and the secret by name, never its value.
+    """
+
+    def __init__(self, branch: str, findings: Sequence[PushFinding]) -> None:
+        listed = "; ".join(str(finding) for finding in findings)
+        super().__init__(
+            f"refusing to push {branch!r}: its commits hold a secret fact holds ({listed}); nothing was pushed, the"
+            " commits stay in the workspace: remove the secret from them by hand, and rotate it"
+        )
+        self.branch = branch
+        self.findings = tuple(findings)
 
 
 class PushRejectedError(PushError):
@@ -189,15 +209,24 @@ async def run_logged(
         raise PushError(msg)
 
 
-async def push_branch(
-    git: WorkspaceGit, branch: str, *, default_branch: str, token: str | None, log: Callable[[str], None]
+async def push_branch(  # noqa: PLR0913 - the options are keyword-only
+    git: WorkspaceGit,
+    branch: str,
+    *,
+    default_branch: str,
+    token: str | None,
+    log: Callable[[str], None],
+    held: Held = MappingProxyType({}),
+    found: Callable[[Sequence[PushFinding]], None] | None = None,
 ) -> str:
     """
     Push `branch` to the clone's `origin`, LFS objects first, without pre-push hooks; return the commit pushed.
 
     Refuses the default branch and a branch not checked out in the clone, and never forces: a push the remote refuses
     as not a fast-forward raises `PushRejectedError`, naming the remote's head; any other failure `PushError`. Output
-    lines go to `log`, redacted.
+    lines go to `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
+    `held` (by name to value; the write `token` is added) raises `PushSecretError`, betterleaks' findings alone go to
+    `found` and the push goes on.
     """
     if branch == default_branch:
         msg = f"refusing to push {branch!r}: it is the repository's default branch"
@@ -210,6 +239,7 @@ async def push_branch(
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)
     await refuse_unsafe_clone(git, f"push {branch!r}")
+    await check_secrets(git, branch, {**held, "GitHub token (push)": token} if token else held, log, found)
     env, redact = push_env(token), redactor(token)
     if await has_lfs(git):
         await run_logged(git, ["lfs", "push", "origin", branch], env, log, redact)
@@ -226,6 +256,30 @@ async def push_branch(
         msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
         raise PushError(msg)
     return await git.value("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+
+
+async def check_secrets(
+    git: WorkspaceGit,
+    branch: str,
+    held: Held,
+    log: Callable[[str], None],
+    found: Callable[[Sequence[PushFinding]], None] | None,
+) -> None:
+    """Check what a push of `branch` sends (`fact.worker.push_check`); log the time it took and what it found."""
+    try:
+        check = await check_push(git, branch, held)
+    except PushCheckError as exc:
+        msg = f"the pushed commits could not be checked for secrets, nothing was pushed: {exc}"
+        raise PushError(msg) from exc
+    log(f"checked the pushed commits for secrets in {check.seconds:.2f}s")
+    for finding in check.held:
+        log(f"a secret fact holds: {finding}")
+    if check.held:
+        raise PushSecretError(branch, check.held)
+    for finding in check.rules:
+        log(f"warning: betterleaks found a secret, pushed anyway: {finding}")
+    if check.rules and found is not None:
+        found(check.rules)
 
 
 async def _remote_head(git: WorkspaceGit, branch: str, env: dict[str, str], redact: Callable[[str], str]) -> str | None:

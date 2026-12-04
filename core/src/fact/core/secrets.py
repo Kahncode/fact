@@ -3,15 +3,13 @@ Find and scrub secrets in a text (`docs/spec/19-cloud.md`, Secrets are scrubbed 
 
 Two layers. **betterleaks**, the pinned binary (`fact.core.betterleaks`), one `betterleaks stdin` per call with fact's
 config (`betterleaks.toml`: the default rules plus fact's own tokens), never a repository's config, ignore file or
-`betterleaks:allow` comment, and never validating a finding against a vendor. Then **the exact values of the secrets
-the process holds** (`held`, name to value: `held_from_settings`, plus what a runner adds for a run), each also
-base64-encoded, percent-encoded and JSON-escaped, longest first; a value under `MIN_SECRET_LENGTH` is skipped, and a
-multi-line one (a PEM) also gives each of its lines but the `-----` ones.
+`betterleaks:allow` comment, never validated with a vendor. Then **the exact values of the secrets the process holds**
+(`held`, name to value: `held_from_settings`, plus what a runner adds for a run), each also base64-encoded, percent-
+encoded and JSON-escaped, longest first; one under `MIN_SECRET_LENGTH` is skipped, a PEM gives each line but `-----`s.
 
-`scan(text, held)` lists the findings, `scrub(text, held)` replaces each with `MARKER` too, and `scrub_texts(texts,
-held)` scrubs several texts in one scan (each finding's line is its own text's). A finding names its betterleaks rule or
-the held secret, and its line, never the value. A failure to scan raises `SecretsError`: a text is never passed on
-unscanned. `process_held()` is what this process holds, from its settings, read once per settings object.
+`scan(text, held)` lists the findings (`scrub` replaces each with `MARKER`, `scrub_texts` several texts in one scan, each
+finding's line its own text's; `find_held` is the held layer alone, a push's check), naming the rule or held secret and
+the line, never the value; a failure raises `SecretsError`. `process_held()`: what this process holds, read once.
 """
 
 import base64
@@ -146,6 +144,11 @@ def _binary() -> Path:
     return _binary_in(get_settings().data_dir)
 
 
+def binary() -> Path:
+    """Return this host's pinned betterleaks, the one every scan runs (and the push check on a `local` runner)."""
+    return _binary()
+
+
 def _run_betterleaks(data: bytes) -> list[dict[str, Any]]:
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith(_ENV_CONFIG)}
     try:
@@ -217,6 +220,11 @@ def _forms(value: str) -> set[str]:
         json.dumps(value)[1:-1],
     }
     return {form for form in forms if len(form) >= MIN_SECRET_LENGTH}
+
+
+def find_held(text: str, held: Held) -> list[Finding]:
+    """Find the held secrets in `text` alone, no betterleaks: what a push's added lines and messages are checked for."""
+    return [hit.finding for hit in _held_hits(_encode(text), held)]
 
 
 def _held_hits(data: bytes, held: Held) -> list[_Hit]:

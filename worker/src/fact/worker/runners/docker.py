@@ -10,11 +10,11 @@ GitHub access inside is a `contents: read` installation token for the run's repo
 (`fact.worker.run_github`; reused while fresh) for each command, prepare's network git commands included, and handed
 to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. An agent's git reads it through a credential
 helper set in the container user's global git config, which holds the helper, never the token; fact's own git never
-reads that config (`sandbox_git.FACT_GIT`, `/usr/bin/git` checked to exist at prepare).
+reads that config (`sandbox_git.FACT_GIT`, `/usr/bin/git` checked to exist at prepare). The check before a push runs
+fact's own betterleaks from the tools volume, mounted read-only (`sandbox_tools`).
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
-from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 
@@ -24,9 +24,9 @@ from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cache, docker_cli
+from fact.worker.runners import docker_cache, docker_cli, sandbox_tools
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError, lfs_hooks
-from fact.worker.runners.docker_cli import SH, WORKSPACE, container_name
+from fact.worker.runners.docker_cli import SH, WORKSPACE, ExecOptions, container_name
 from fact.worker.runners.local import commit_identity, github_url
 from fact.worker.runners.repo_cache import clone
 from fact.worker.runners.sandbox_git import AGENT_HELPER, CHECK_GIT, FACT_GIT, TOKEN_ENV
@@ -61,6 +61,7 @@ class DockerRunner:
     """
 
     fact_git = FACT_GIT
+    fact_betterleaks = staticmethod(sandbox_tools.docker_betterleaks)
 
     def __init__(  # noqa: PLR0913 - the options are keyword-only
         self,
@@ -147,7 +148,8 @@ class DockerRunner:
                 cache, blobless = await docker_cache.refresh(
                     spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
                 )
-            run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache)
+            tools = await sandbox_tools.ensure_volume(self._settings, image)  # the push check's betterleaks
+            run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools)
             await docker_cli.docker_ok(run)
             await self._run(spec.run_id, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
             await self._run(spec.run_id, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
@@ -221,7 +223,7 @@ class DockerRunner:
         """Run a command of fact's own; its output, or `RunnerError` with it unless it exits 0."""
         lines: list[str] = []
         code = -1
-        async for item in self._exec(run_id, argv, cwd, env, _ExecOptions(GIT_TIMEOUT)):
+        async for item in self._exec(run_id, argv, cwd, env, ExecOptions(GIT_TIMEOUT)):
             if isinstance(item, ExecLine):
                 lines.append(item.text)
             else:
@@ -256,7 +258,7 @@ class DockerRunner:
         if not argv:
             msg = "argv is empty"
             raise RunnerError(msg)
-        options = _ExecOptions(timeout, stdin, merge_stderr=merge_stderr)
+        options = ExecOptions(timeout, stdin, merge_stderr=merge_stderr)
         return self._exec_with_token(handle, argv, docker_cli.workdir(cwd), dict(env or {}), options)
 
     async def _exec_with_token(
@@ -265,7 +267,7 @@ class DockerRunner:
         argv: Sequence[str],
         cwd: PurePosixPath,
         env: dict[str, str],
-        options: _ExecOptions,
+        options: ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
         token = {} if TOKEN_ENV in env else await self._token_env(handle.run_id, list(handle.repos))  # push: its own
         async for item in self._exec(handle.run_id, argv, cwd, {**token, **env}, options):  # the caller's env wins
@@ -277,7 +279,7 @@ class DockerRunner:
         argv: Sequence[str],
         cwd: PurePosixPath,
         env: Mapping[str, str],
-        options: _ExecOptions,
+        options: ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
         container = container_name(run_id)
         await docker_cli.ensure_running(container)
@@ -291,13 +293,6 @@ class DockerRunner:
         async with run_lock(self._lock_path(handle.run_id)):
             await docker_cli.remove(handle.run_id)
         log.info("workspace_removed", run_id=handle.run_id)
-
-
-@dataclass(frozen=True)
-class _ExecOptions:
-    timeout: float | None = None
-    stdin: bytes | None = None
-    merge_stderr: bool = True
 
 
 def _clone(full_name: str) -> PurePosixPath:

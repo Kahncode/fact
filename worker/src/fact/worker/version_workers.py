@@ -18,6 +18,7 @@ from fact.core.activity_contract import machine_queue, past_cap_queue, runner_qu
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.secrets import process_held
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activities.agent import AgentActivities
@@ -126,7 +127,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
-    push = PushActivities(runner, run_github, reporter)
+    push = PushActivities(runner, run_github, reporter, held=lambda: process_held(settings))  # no push may carry them
     plan_pr = PlanPRActivities(github, reporter)
     registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
     onboarding = OnboardingActivities(github, reporter, settings.api_url, http)

@@ -83,6 +83,21 @@ async def test_merges_main_into_the_work_branch_and_pushes_it_never_main(  # noq
     assert [s["outcome"] for s in await _land_steps(client, handle.run_id)] == ["passed"]
 
 
+async def test_a_work_branch_holding_a_secret_fact_holds_is_not_pushed(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
+) -> None:
+    pool_token = "fact_pool_" + "x7" * 22
+    commit(Path(handle.repos[REPO]), "docs/spec/plan.md", f"the plan\nrun with {pool_token}\n")
+    push = PushActivities(runner, None, reporter, held=lambda: {"pool token": pool_token})
+
+    result = await _land(push, handle, repos)
+
+    assert result.problem is not None
+    assert "docs/spec/plan.md, line 2: pool token" in result.problem
+    assert pool_token not in result.problem
+    assert (result.pushed, head_of(remote, BRANCH)) == ({}, None)
+
+
 async def test_work_that_adds_nothing_pushes_nothing_and_deletes_the_work_branch(
     runner: LocalRunner,
     reporter: StepReporter,
