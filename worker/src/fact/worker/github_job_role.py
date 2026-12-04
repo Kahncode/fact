@@ -26,6 +26,7 @@ from pathlib import Path
 import httpx
 from fact.core.activity_contract import github_runner_queue
 from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.worker.activity_workers import activity_workers
 from fact.worker.client import api_http, connect
@@ -39,6 +40,7 @@ from fact.worker.registry import StaticRegistry
 from fact.worker.run_github import RunGitHub, api_github
 from fact.worker.runners import DockerRunner, LocalRunner
 from fact.worker.sandboxes import GHA_CACHE
+from fact.worker.scrubbed_output import ScrubbedCopy
 from fact.worker.temporal_jwt import keep_fresh
 from fact.worker.version_checks import sandbox_images, sandbox_names
 from fact.worker.version_workers import factory_activities
@@ -104,8 +106,13 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     github: RunGitHub | None,
     *,
     started_at: datetime | None = None,
+    held: Mapping[str, str] | None = None,
 ) -> list[Worker]:
-    """Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one."""
+    """
+    Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one.
+
+    `held`: the run's own secrets besides the settings' (`job_held`), scrubbed from what the job uploads.
+    """
     queue = github_runner_queue(run_id)
     local = LocalRunner(settings, github=github)
     runner = DockerRunner(
@@ -117,7 +124,9 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
         task_queue=queue,
         job_started_at=started_at,
     )
-    activities = factory_activities(settings, http, runner, None, project, run_github=github, registry=StaticRegistry())
+    activities = factory_activities(
+        settings, http, runner, None, project, run_github=github, registry=StaticRegistry(), held=held
+    )
     return activity_workers(client, project, activities, control=False, workspace_queue=queue)
 
 
@@ -127,6 +136,12 @@ async def serve_until_ended(workers: Sequence[Worker], watch: RunWatch) -> str:
         for worker in workers:
             await stack.enter_async_context(worker)
         return await watch.ended()
+
+
+def job_held(credentials: JobCredentials) -> dict[str, str]:
+    """Return the secrets the exchange gave the job: its run token and the harness credentials, by name."""
+    harness = {f"harness credential {name}": value for name, value in credentials.harness.items()}
+    return {"run token": credentials.session, **harness}
 
 
 def _job_settings(settings: Settings, credentials: JobCredentials) -> Settings:
@@ -150,7 +165,10 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)
         github = await api_github(http, settings.api_url, settings.github_api_url)
-        workers = job_workers(client, settings, http, project, options.run_id, github, started_at=options.started_at)
+        held = job_held(credentials)
+        workers = job_workers(
+            client, settings, http, project, options.run_id, github, started_at=options.started_at, held=held
+        )
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
 
@@ -160,7 +178,9 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http:
         base = settings.api_url.rstrip("/") + API_PREFIX
         job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
-        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): job_log}, LOG_INTERVAL_S)
+        held = held_from_settings(settings) | job_held(credentials)
+        copy = ScrubbedCopy(job_log, lambda: held)
+        live = LiveOutput(http, base, {LOG_KEY.format(run_id=options.run_id): copy}, LOG_INTERVAL_S)
         code, reason = 1, "cancelled"
         try:
             code, reason = 0, await _serve_run(settings, credentials, options, jwts, http, live)
@@ -168,7 +188,7 @@ async def _serve(settings: Settings, credentials: JobCredentials, options: GitHu
             code, reason = 1, _failed(options.run_id, exc)
         finally:
             _ended(options.run_id, code, reason)
-            await live.flush()
+            await live.flush(final=True)
         return code
 
 

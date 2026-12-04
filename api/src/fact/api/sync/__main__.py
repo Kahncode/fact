@@ -17,6 +17,7 @@ from fact.core.github.app import GitHubApp
 from fact.core.local_auth import auth_headers
 from fact.core.logging import configure_logging, get_logger
 from fact.core.s3_artifacts import open_store
+from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import State
@@ -36,7 +37,7 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
     """
     state = State()
     state.settings = settings
-    state.sessions = session_factory(engine, session_class(forwarder))
+    state.sessions = session_factory(engine, session_class(forwarder, held_from_settings(settings)))
     state.artifacts = open_store(settings, url_signer(settings))
     state.temporal = TemporalConnection(settings)
     return state
