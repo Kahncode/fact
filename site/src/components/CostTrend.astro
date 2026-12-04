@@ -1,0 +1,109 @@
+---
+// A cost per run chart drawn as the app's workflow dashboard draws a time per day (docs/spec/11-ui-and-notifications.md,
+// Workflow dashboard): the daily median as the line to read, over a soft band where half of the day's runs fall, and a
+// dashed line labelled `v<n>` where each version first ran. Static SVG built here from the sample (src/samples/
+// landing.yaml, `cost_trend`): each version's median, with a small seeded wobble per day so it reads as real days.
+import { z } from "astro/zod";
+import { samples } from "../lib/copy";
+
+interface Props {
+  label: string;
+  start: string;
+  end: string;
+}
+const { label, start, end } = Astro.props;
+
+const Trend = z.object({
+  cost_trend: z.object({
+    days: z.number(),
+    spread: z.number(),
+    ticks: z.array(z.number()),
+    versions: z.array(z.object({ name: z.string(), from: z.number(), median: z.number() })),
+  }),
+});
+const { cost_trend: trend } = await samples(Trend);
+
+const [W, TOP, PLOT, LEFT, RIGHT] = [520, 20, 180, 40, 10];
+const BASE = TOP + PLOT;
+const H = BASE + 26;
+const top = Math.max(...trend.ticks) * 1.15; // room above the top gridline for the band
+const x = (day: number) => LEFT + ((W - LEFT - RIGHT) * (day + 0.5)) / trend.days;
+const y = (cost: number) => BASE - (cost / top) * PLOT;
+const at = (n: number) => n.toFixed(1);
+
+// a day's median: its version's, wobbling a little (deterministic: the same page every build)
+const days = Array.from({ length: trend.days }, (_, day) => {
+  const version = trend.versions.filter((v) => v.from <= day).at(-1) ?? trend.versions[0];
+  const median =
+    (version?.median ?? 0) * (1 + 0.07 * Math.sin(day * 2.3) + 0.04 * Math.cos(day * 5.1));
+  return { day, median, p25: median * (1 - trend.spread), p75: median * (1 + trend.spread * 1.3) };
+});
+const band = [
+  ...days.map((d) => `${at(x(d.day))},${at(y(d.p75))}`),
+  ...[...days].reverse().map((d) => `${at(x(d.day))},${at(y(d.p25))}`),
+].join(" ");
+const line = days.map((d) => `${at(x(d.day))},${at(y(d.median))}`).join(" ");
+---
+
+<svg
+  viewBox={`0 0 ${String(W)} ${String(H)}`}
+  class="block h-auto w-full"
+  role="img"
+  aria-label={label}
+>
+  {trend.ticks.map((tick) => (
+    <g>
+      <line
+        x1={LEFT}
+        x2={W - RIGHT}
+        y1={y(tick)}
+        y2={y(tick)}
+        class="stroke-line"
+        stroke-dasharray={tick ? "2 4" : undefined}
+      />
+      <text
+        x={LEFT - 8}
+        y={y(tick) + 4}
+        text-anchor="end"
+        class="fill-ink-muted font-mono text-[11px]"
+      >
+        ${tick}
+      </text>
+    </g>
+  ))}
+  {trend.versions.map((version, i) => {
+    const vx = x(version.from) - (W - LEFT - RIGHT) / trend.days / 2;
+    return (
+      <g>
+        {i > 0 && (
+          <line
+            x1={vx}
+            x2={vx}
+            y1={TOP - 4}
+            y2={BASE}
+            class="stroke-ink-muted"
+            stroke-dasharray="3 3"
+          />
+        )}
+        <text x={vx + 4} y={TOP - 6} class="fill-ink-muted font-mono text-[11px]">
+          {version.name}
+        </text>
+      </g>
+    );
+  })}
+  <polygon points={band} class="fill-sage/40" />
+  <polyline
+    points={line}
+    fill="none"
+    class="stroke-sage-ink"
+    stroke-width="2.2"
+    stroke-linejoin="round"
+    stroke-linecap="round"
+  />
+  <text x={LEFT} y={H - 6} class="fill-ink-muted font-mono text-[11px]">
+    {start}
+  </text>
+  <text x={W - RIGHT} y={H - 6} text-anchor="end" class="fill-ink-muted font-mono text-[11px]">
+    {end}
+  </text>
+</svg>

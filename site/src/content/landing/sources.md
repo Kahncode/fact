@@ -1,14 +1,24 @@
 ---
-title: Every signal becomes work.
-eyebrow: Software that improves itself
-small: "Today fact reads GitHub Issues; Linear is next. A source is a small adapter: write yours, or ask."
+title: Plug it in.
+eyebrow: Integrations
+# each source's stamp: "soon" for one not built yet (the honesty rule), anything else for one there today
+soon: soon
 sources:
-  - { name: GitHub Issues, tag: today }
-  - { name: Linear, tag: next }
-  - { name: "Sentry, incidents, feedback", tag: yours }
-issue: { chip: "fact:ready", title: Checkout fails on retry, note: from a Sentry error }
-change: { chip: merged, title: "A fix, reviewed", note: error rate checked }
-note: bug → fix → fewer bugs.
+  - { name: GitHub Issues, stamp: today }
+  - { name: "Errors, incidents, user feedback", stamp: yours }
+  - { name: Slack, stamp: soon }
+  - { name: Linear, stamp: soon }
+issue:
+  { chip: ready, title: '"Chart labels are unreadable in dark mode"', note: from user feedback }
+change:
+  {
+    chip: merged,
+    title: "Chart labels use the theme's ink colour",
+    note: "checks green · reviewed",
+  }
+note: Incident reported at 2am. I wake up to a fix PR waiting in the morning!
 ---
 
-Work can come from anywhere that tells you what is wrong: your error tracker, your bug database, incident reports, customer feedback. Plug a source in and fact turns what arrives into specs, issues and pull requests, then checks that the fix held. The software starts improving itself, and you decide what it improves toward.
+Issues, error reports, incident alerts, user feedback, a message in Slack: wherever work shows up, fact can pick it up, fix it and ship it. You stay in control of how that happens.
+
+We will build the common integrations, and our API makes it easy to add your own.

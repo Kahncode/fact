@@ -18,7 +18,9 @@ how strong the stroke is. The background is measured on the image's border, the 
 `uv run scripts/pencil_masks.py` makes every mask from every source (`docs/spec/20-site.md`, Illustrations): each
 source under `brand/pencil/` (`logomark.png`, `illustrations/<name>.png`, `sketches/<name>.png`; `.jpg` too) gives
 `<name>-line.webp` and `<name>-accent.webp` in each place that shows it: the logomark in `web/public/brand/pencil/` and
-`site/src/assets/pencil/`, an illustration in the site's, a sketch in the app's. Only a mask that is missing or no longer
+`site/src/assets/pencil/`, an illustration in the site's, a sketch in the app's. An illustration's masks are framed: cut to the
+drawing plus a small margin, as the generated canvas carries wide empty margins of no reliable size, so the page lays
+each one out by what it draws. Only a mask that is missing or no longer
 matches its source is written, and a mask whose source is gone is deleted. `--check` writes nothing and fails naming each
 missing, stale or orphaned mask (CI); `--hook` writes them and fails when it changed one, so the commit is made again
 with them (the pre-commit hook). `--input <image> --output <stem>` writes one image's masks.
@@ -56,10 +58,16 @@ LINE_CURVE = 0.85
 # The longest side written by default: twice the largest size a page shows an image at.
 DEFAULT_SIZE = 1200
 # Each source's longest side, at most twice the largest it is shown at: the logomark at 190 px in the site's hero (96 px
-# in the app's header), an illustration in a box at most 300 px wide, a sketch at most 384 px high (its large 576 x 384 box).
+# in the app's header), an illustration in a box at most 600 px high, a sketch at most 384 px high (its large 576 x 384 box).
 LOGOMARK_SIZE = 384
-ILLUSTRATION_SIZE = 600
+ILLUSTRATION_SIZE = 1200
 SKETCH_SIZE = 768
+# Framing an illustration: a row or column is part of the drawing when more than CROP_MIN_PIXELS of its pixels are above
+# CROP_THRESHOLD in either mask (a stray speck of grain is not), and the drawing keeps CROP_MARGIN of its longest side
+# around it.
+CROP_THRESHOLD = 0.1
+CROP_MIN_PIXELS = 3
+CROP_MARGIN = 0.03
 # A stored mask matches what its source gives when no alpha differs by more than this (of 255): another platform's
 # floating point or WebP decoder never moves it further, a changed source or script always does.
 MATCH_TOLERANCE = 2
@@ -120,6 +128,19 @@ def split(image: Image.Image) -> Masks:
     return Masks(line=line, accent=accent)
 
 
+def frame(masks: Masks) -> Masks:
+    """Cut both masks to the drawing's bounds plus a margin; an image with nothing drawn is left whole."""
+    drawn = np.maximum(masks.line, masks.accent) > CROP_THRESHOLD
+    rows = np.flatnonzero(drawn.sum(axis=1) > CROP_MIN_PIXELS)
+    cols = np.flatnonzero(drawn.sum(axis=0) > CROP_MIN_PIXELS)
+    if rows.size == 0 or cols.size == 0:
+        return masks
+    margin = round(CROP_MARGIN * max(rows[-1] - rows[0], cols[-1] - cols[0]))
+    top, bottom = max(0, rows[0] - margin), min(drawn.shape[0], rows[-1] + 1 + margin)
+    left, right = max(0, cols[0] - margin), min(drawn.shape[1], cols[-1] + 1 + margin)
+    return Masks(line=masks.line[top:bottom, left:right], accent=masks.accent[top:bottom, left:right])
+
+
 def mask_image(alpha: np.ndarray) -> Image.Image:
     """White with the mask as its alpha: CSS `mask-image` reads the alpha channel."""
     rgba = np.full((*alpha.shape, 4), 255, dtype=np.uint8)
@@ -132,15 +153,15 @@ def is_lfs_pointer(path: Path) -> bool:
         return file.read(40).startswith(b"version https://git-lfs")
 
 
-def render(source: Path, size: int) -> dict[str, Image.Image]:
-    """Split `source` into its masks by suffix (`line`, `accent`), its longest side at most `size`."""
+def render(source: Path, size: int, *, framed: bool = False) -> dict[str, Image.Image]:
+    """Split `source` into its masks by suffix (`line`, `accent`), its longest side at most `size`, framed if asked."""
     if is_lfs_pointer(source):
         message = f"{source} is a git LFS pointer: fetch the LFS files (git lfs pull) first"
         raise SystemExit(message)
     with Image.open(source) as image:
         rgb = image.convert("RGB")
     rgb.thumbnail((size, size), Image.Resampling.LANCZOS)
-    masks = split(rgb)
+    masks = frame(split(rgb)) if framed else split(rgb)
     return {"line": mask_image(masks.line), "accent": mask_image(masks.accent)}
 
 
@@ -161,11 +182,12 @@ def convert(source: Path, stem: Path, size: int) -> list[Path]:
 
 @dataclass(frozen=True)
 class Job:
-    """One source, the folders its masks go to and their longest side."""
+    """One source, the folders its masks go to, their longest side and whether they are framed to the drawing."""
 
     source: Path
     folders: tuple[Path, ...]
     size: int
+    framed: bool = False
 
 
 def sources(folder: Path) -> list[Path]:
@@ -179,7 +201,7 @@ def jobs(root: Path = ROOT) -> list[Job]:
     brand = root / SOURCE_DIR
     app, site = root / APP_MASKS, root / SITE_MASKS
     found = [Job(source, (app, site), LOGOMARK_SIZE) for source in sources(brand) if source.stem == "logomark"]
-    found += [Job(source, (site,), ILLUSTRATION_SIZE) for source in sources(brand / "illustrations")]
+    found += [Job(source, (site,), ILLUSTRATION_SIZE, framed=True) for source in sources(brand / "illustrations")]
     found += [Job(source, (app,), SKETCH_SIZE) for source in sources(brand / "sketches")]
     return found
 
@@ -198,7 +220,7 @@ def sync(root: Path = ROOT, *, write: bool) -> list[str]:
     problems: list[str] = []
     expected: set[Path] = set()
     for job in jobs(root):
-        for name, mask in render(job.source, job.size).items():
+        for name, mask in render(job.source, job.size, framed=job.framed).items():
             for folder in job.folders:
                 output = folder / f"{job.source.stem}-{name}.webp"
                 expected.add(output)

@@ -1,16 +1,20 @@
 ---
-// "What we do about it": the copy and the shepherd illustration; three taped cards, one per practice.
+// "Fighting AI slop": the copy and the shepherd illustration; the lead-in, then the taped cards, one per practice,
+// two by two, a card about something not built yet stamped "soon".
 import { z } from "astro/zod";
 import { IllustrationSlot, landing } from "../../lib/copy";
 import Illustration from "../Illustration.astro";
 import NoteCard from "../NoteCard.astro";
 import Section from "../Section.astro";
+import Soon from "../Soon.astro";
 import SectionHeading from "../SectionHeading.astro";
 
 const Practice = z.object({
   title: z.string(),
   eyebrow: z.string(),
-  cards: z.array(z.object({ title: z.string(), body: z.string() })),
+  soon: z.string(),
+  lead: z.string(),
+  cards: z.array(z.object({ title: z.string(), body: z.string(), soon: z.boolean().optional() })),
   illustration: IllustrationSlot,
 });
 const { data, Content } = await landing("practice", Practice);
@@ -19,24 +23,31 @@ const looks = [
   { tilt: -1.2, tape: "left:20px;top:-12px;transform:rotate(-4deg)" },
   { tilt: 1, tape: "right:24px;top:-12px;transform:rotate(4deg)" },
   { tilt: -1.2, tape: "left:60px;top:-12px;transform:rotate(2deg)" },
+  { tilt: 1.4, tape: "right:40px;top:-12px;transform:rotate(-3deg)" },
 ];
 ---
 
-<Section id="practice" alt>
+<Section id="practice">
   <div class="split">
     <div class="copy">
       <SectionHeading title={data.title} eyebrow={data.eyebrow} />
       <div class="body-copy">
         <Content />
       </div>
-      <Illustration {...data.illustration} width={250} height={180} />
+      <Illustration {...data.illustration} width={560} height={380} class="mt-6" />
     </div>
-    <div class="grid gap-6">
+    <div class="grid content-center gap-6 sm:grid-cols-2">
+      <p class="font-hand text-[26px] leading-tight font-bold text-sage-ink sm:col-span-2">
+        {data.lead}
+      </p>
       {data.cards.map((card, i) => {
         const look = looks[i % looks.length] ?? looks[0];
         return (
           <NoteCard tilt={look?.tilt ?? 0} tapes={look ? [look.tape] : []} class="p-4">
-            <b class="mb-1 block font-heading text-base font-semibold">{card.title}</b>
+            <b class="mb-1 block font-heading text-base font-semibold">
+              {card.title}
+              {card.soon && <Soon label={data.soon} class="ml-1.5" />}
+            </b>
             <p class="text-sm leading-5 text-ink/90">{card.body}</p>
           </NoteCard>
         );

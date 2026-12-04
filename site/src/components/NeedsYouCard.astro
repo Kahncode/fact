@@ -1,6 +1,6 @@
 ---
-// The app's Needs-you callout (Callout `attention`): what happened, the machine detail, and the two answers, taped
-// over the hero's wall of runs. The buttons are a picture of the app's, not actions.
+// The app's Needs-you callout (Callout `attention`): what happened, the machine detail, and its answers, taped over
+// the hero's wall of runs. The buttons are a picture of the app's, not actions.
 import Button from "./Button.astro";
 import Chip from "./Chip.astro";
 import NoteCard from "./NoteCard.astro";
@@ -14,6 +14,9 @@ interface Props {
   /** This card's place among the cards waiting, and how many there are. */
   index?: number;
   total?: number;
+  /** Its angle in degrees and its tape's place (`NoteCard`). */
+  tilt?: number | undefined;
+  tape?: string | undefined;
   class?: string;
   id?: string;
 }
@@ -26,18 +29,14 @@ const {
   actions,
   index = 1,
   total = 1,
+  tilt = 2.2,
+  tape = "left:128px;top:-12px;transform:rotate(3deg)",
   class: className,
   id,
 } = Astro.props;
 ---
 
-<NoteCard
-  tone="attention"
-  tilt={2.2}
-  tapes={["left:128px;top:-12px;transform:rotate(3deg)"]}
-  class={className}
-  id={id}
->
+<NoteCard tone="attention" tilt={tilt} tapes={[tape]} class={className} id={id}>
   <div class="flex flex-wrap items-center gap-2.5 border-b px-3.5 py-2.5">
     <Chip status="waiting">{chip}</Chip>
     <span class="ml-auto font-mono text-xs text-ink-muted">

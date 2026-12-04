@@ -1,21 +1,24 @@
 ---
 title: A software factory for humans.
-circle: humans.
+mark: humans.
 wordmark: fact
 logo_alt: fact's logomark, a pencil portrait on a sage disc
 ctas:
   - { label: See it for yourself →, link: see_it, primary: true }
-  - { label: Join the community, link: "#community" }
-small: Open source, Apache 2.0. No account needed to look.
-card:
-  chip: Needs you
-  title: CI is red after 2 fixes.
-  code: test_merge_guard
-  body: fails on Windows only. Look at the PR, then Retry or Stop.
-  actions: [Retry, Stop]
-# {runs} is the sample day's run count (src/samples/landing.yaml)
-note: "{runs} runs today. this is the only one that needs me."
+  - { label: Keep me posted, link: "#community" }
+# What waits in the Inbox: an agent's question and a change to review. Two of them, never a red CI.
+cards:
+  - chip: Needs you
+    title: A question on free trials.
+    code: fact#212
+    body: "A user cancels on day 10 of a 14-day trial. Keep their access until day 14, or end it now?"
+    actions: [Answer, Open the task]
+  - chip: Needs you
+    title: Checkout, ready for your review.
+    code: PR#648
+    body: The code touches payments, so it waits for your approval. Checks are green.
+    actions: [Review the PR]
 wall_label: Runs going through fact, scrolling past.
 ---
 
-Agents write the code. You architect, steer and decide, and fact asks you only for what matters. Be the creative engineer you always wanted to be.
+Agents write the code. You specify, architect, steer and decide, and fact asks you only when it matters. Be the creative engineer you always wanted to be.

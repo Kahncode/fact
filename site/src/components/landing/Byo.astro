@@ -1,0 +1,37 @@
+---
+// "Your keys, your machines": the copy, the plan not built yet under it with its "soon" stamp, and the illustration
+// on the right.
+import { z } from "astro/zod";
+import { IllustrationSlot, landing } from "../../lib/copy";
+import Illustration from "../Illustration.astro";
+import Section from "../Section.astro";
+import SectionHeading from "../SectionHeading.astro";
+import Soon from "../Soon.astro";
+
+const Byo = z.object({
+  title: z.string(),
+  eyebrow: z.string(),
+  soon: z.string(),
+  later: z.string(),
+  illustration: IllustrationSlot,
+});
+const { data, Content } = await landing("byo", Byo);
+---
+
+<Section id="byo" alt>
+  <div class="split">
+    <div class="copy">
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
+      <div class="body-copy">
+        <Content />
+      </div>
+      <p class="max-w-[33em] text-ink/90">
+        {data.later}
+        <Soon label={data.soon} class="ml-1.5 align-middle" />
+      </p>
+    </div>
+    <div class="flex min-w-0 items-center justify-center">
+      <Illustration {...data.illustration} width={460} height={420} class="pointer-events-none" />
+    </div>
+  </div>
+</Section>

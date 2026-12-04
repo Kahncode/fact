@@ -7,14 +7,18 @@ const files = import.meta.glob<ImageMetadata>("../assets/pencil/*.webp", {
   import: "default",
 });
 
-/** An image's two masks, the URLs the build gives them; undefined until both are committed. */
+/** An image's two masks, the URLs the build gives them, and their size; undefined until both are committed. */
 export interface PencilMasks {
   line: string;
   accent: string;
+  width: number;
+  height: number;
 }
 
 export function pencilMasks(name: string): PencilMasks | undefined {
   const line = files[`../assets/pencil/${name}-line.webp`];
   const accent = files[`../assets/pencil/${name}-accent.webp`];
-  return line && accent ? { line: line.src, accent: accent.src } : undefined;
+  return line && accent
+    ? { line: line.src, accent: accent.src, width: line.width, height: line.height }
+    : undefined;
 }

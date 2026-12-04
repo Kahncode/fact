@@ -1,7 +1,15 @@
 ---
-title: Your whole development team, run as a process.
+title: Your whole development process, automated.
 eyebrow: What it does
-caption: One of fact's workflows, as its run page shows it. Yours can look like anything.
+caption: What will your loop look like?
+illustration:
+  {
+    name: factory,
+    alt: "A small brick factory with crates on a conveyor, drawn in pencil",
+    description: "a small factory, crates rolling out",
+  }
 ---
 
-fact automates the full software development lifecycle: it breaks a spec into issues, plans each one, writes the code, runs the checks, fixes what fails, reviews, merges, and learns from the run. Many projects at once, many repositories each. You are asked only for what matters.
+fact runs the whole software development lifecycle: it plans the work with you, writes the code, runs the checks, fixes what fails, reviews, merges, and learns at every step. It orchestrates your trusted coding harnesses and your tools, and you sit on top, with an overview of many projects and repositories at once.
+
+You own the loop. Add or drop a step, bring in a human when you want, use different flows for different cases. If you do it, fact can do it your way. You're in control.

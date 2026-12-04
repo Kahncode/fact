@@ -1,12 +1,11 @@
 ---
-title: Come watch. Come talk.
+title: Get in touch.
 discord:
   title: Discord
-  body: Questions, show-and-tell, red runs.
   cta: { label: Join the Discord, link: discord, primary: true }
 list:
   title: Keep me posted
-  body: Release notes and the odd blog post. Hosted access, when it opens, goes to this list first.
+  body: Release notes and blog posts. Hosted access is coming soon.
   label: Email
   placeholder: you@example.com
   button: Keep me posted
@@ -24,4 +23,4 @@ illustration:
   }
 ---
 
-fact is built in public, and the people building with it talk on Discord. Prefer quiet? Get a note when something real ships. No countdowns, no "last chance".
+Questions? Suggestions? Every bit of input helps. Think fact sucks? Tell us about it.

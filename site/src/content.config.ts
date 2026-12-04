@@ -37,7 +37,7 @@ const facts = defineCollection({
     first_commit: isoDate.optional(),
     days_since_first_commit: count.optional(),
     commits_on_main: count.optional(),
-    merged_pull_requests_by_fact: count.optional(),
+    merged_pull_requests: count.optional(),
     cost_per_pr_usd: z.number().nonnegative().optional(),
     token_spend_usd: z.number().nonnegative().optional(),
     tokens: count.optional(),

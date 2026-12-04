@@ -14,6 +14,8 @@ SAGE = (116, 141, 120)
 PENCIL = (50, 50, 50)  # what graphite multiplies the paper by: a stroke darkens what lies under it
 SOLID = 180  # alpha at least this: clearly there (graphite is not black, so its stroke is not fully opaque)
 CLEAR = 20  # alpha at most this: not there
+DRAWN = (200, 100)  # the framing test's drawing, height and width; framed, each side gains at most FRAMED_MARGIN
+FRAMED_MARGIN = 15
 
 
 def load_script() -> ModuleType:
@@ -136,3 +138,17 @@ def test_the_hook_writes_what_changed_and_fails_until_it_is_committed(tmp_path: 
 
     assert pencil_masks.main(["--root", str(tmp_path), "--hook"]) == 1
     assert pencil_masks.main(["--root", str(tmp_path), "--hook"]) == 0
+
+
+def test_an_illustration_is_framed_to_its_drawing() -> None:
+    """A small drawing in a wide empty canvas: its masks keep the drawing and a thin margin, the speck of grain is cut."""
+    image = Image.new("RGB", (400, 400), CREAM)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((150, 100, 250, 300), fill=PENCIL)
+    draw.point((20, 20), fill=PENCIL)
+
+    masks = pencil_masks.frame(pencil_masks.split(image))
+
+    height, width = masks.line.shape
+    assert DRAWN[0] < height <= DRAWN[0] + FRAMED_MARGIN
+    assert DRAWN[1] < width <= DRAWN[1] + FRAMED_MARGIN

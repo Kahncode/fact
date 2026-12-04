@@ -1,0 +1,23 @@
+---
+// A rubber stamp (site/DESIGN.md, Soon stamp): mono capitals, a double border, a slight turn. `soon` (the default),
+// in `status-waiting`, marks a feature the page shows that is not built yet: the honesty rule's mark, never
+// decoration; `done`, in `sage-ink`, marks one that is there today (a source's "today", "yours").
+interface Props {
+  label: string;
+  tone?: "soon" | "done";
+  class?: string;
+}
+const { label, tone = "soon", class: className } = Astro.props;
+const ink =
+  tone === "soon" ? "border-status-waiting text-status-waiting" : "border-sage-ink text-sage-ink";
+---
+
+<span
+  class:list={[
+    "soon-stamp inline-block -rotate-6 rounded-sm border-2 border-double px-1.5 font-mono text-[11px] leading-4 font-bold tracking-[0.12em] uppercase opacity-90",
+    ink,
+    className,
+  ]}
+>
+  {label}
+</span>
