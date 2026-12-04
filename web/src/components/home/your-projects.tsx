@@ -28,7 +28,7 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
       )}
       {projects.data?.length === 0 && (
         <Empty title="No projects yet" sketch="seedling">
-          Add one from <Link to="/projects">All projects</Link>.
+          Room to grow.
         </Empty>
       )}
       {summaries.summaries.length > 0 && (

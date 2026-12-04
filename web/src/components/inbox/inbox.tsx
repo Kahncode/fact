@@ -215,7 +215,7 @@ export function Inbox({
         {controls === "sidebar" && title}
         <div className="w-full">
           <Empty title="Nothing in your inbox" sketch="coffee" size="page">
-            Nothing waits on you. Questions, reviews and failures show here when they do.
+            You&apos;re free!
           </Empty>
         </div>
       </>

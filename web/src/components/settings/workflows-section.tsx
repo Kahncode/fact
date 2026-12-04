@@ -166,7 +166,7 @@ export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"
       )}
       {workflows.data && !workflows.data.error && workflows.data.workflows.length === 0 && (
         <Empty title="No workflow files" sketch="folder">
-          The project has no <code>.fact/workflows/*.yaml</code>.
+          Nothing to follow.
         </Empty>
       )}
       {workflows.data?.workflows.map((workflow) => (

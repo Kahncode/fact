@@ -92,7 +92,7 @@ export function RunsList({
           />
         ) : (
           <Empty title="No runs yet" sketch="boat" size="page">
-            A run starts when you press Run now on a task, or when the scheduler takes a ready one.
+            Smooth sailing.
           </Empty>
         ))}
       {runs.data && runs.data.rows.length > 0 && runs.data.total !== null && (

@@ -39,7 +39,7 @@ const rootRoute = createRootRoute({
   notFoundComponent: () => (
     <Page title="Not found" width="narrow">
       <Empty title="There is no page here" sketch="signpost" size="page">
-        Check the address, or start again from Home.
+        Wrong turn?
       </Empty>
     </Page>
   ),

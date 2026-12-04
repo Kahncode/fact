@@ -242,7 +242,7 @@ export function TasksQueue({ project }: { project: string }) {
       )}
       {tasks.data?.length === 0 && (
         <Empty title="No open tasks" sketch="ticked" size="page">
-          The project&apos;s issues with a fact label show here, with the tasks fact creates.
+          What&apos;s next?
         </Empty>
       )}
       {tasks.data && tasks.data.length > 0 && <Queue project={project} tasks={tasks.data} />}
