@@ -1,102 +1,57 @@
 ---
 name: worktree
-description: Create a git worktree + branch for isolated task work
+description: Create a git worktree under .claude/worktrees/ and move this session's work into it, leaving others' changes where they are.
 scope: project
-argument-hint: <branch-name> [base-branch]
-allowed-tools: Bash, Read, AskUserQuestion
+argument-hint: <name> [base]
 ---
 
-# Git Worktree — Isolated Task Branch
+# Worktree
 
-Create a new git worktree so this task runs on its own branch in its own directory. The main branch stays untouched. If anything goes wrong, delete the branch — zero risk.
+Gives this session a worktree of its own and carries the work it already did there, so the checkout it started in goes
+back to how its owner left it. Other sessions and the person share that checkout: move only what this session made.
 
-**Arguments:** $ARGUMENTS
+The argument is a short name; the optional base defaults to `origin/<default branch>`.
 
-## Step 0 — Parse Arguments
+## 1. Sort the changes
 
-- **First argument:** branch name (required). If not provided, ask the user.
-- **Second argument:** base branch to branch from (optional, defaults to `main` or `master`)
+In the current checkout, `git status --short` and `git log --oneline origin/<default>..HEAD`. Sort every changed file,
+untracked file and commit into:
 
-Branch naming convention: `task/<descriptive-name>`
-- If the user provides just a name like `auth-fix`, prefix it: `task/auth-fix`
-- If they already include a prefix like `feat/login`, use as-is
+- **Mine**: made by this session, which you know from your own edits and commits in this conversation.
+- **Not mine**: everything else. It stays exactly where it is, unless the user explicitly asks to move it too.
+- **Mixed**: a file where both your edits and someone else's sit. Ask the user which way it goes.
 
-## Step 1 — Verify Git State
+Done when: every entry of the status and the log is in one group, and the user answered for each mixed one.
 
-```bash
-git rev-parse --git-dir
-git status --porcelain
-```
+## 2. Create the worktree
 
-**If there are uncommitted changes:** warn the user and ask whether to:
-- Stash changes first (`git stash`)
-- Commit changes first
-- Abort
+1. The root is the default checkout: the first `worktree` line of `git worktree list --porcelain`. Every worktree
+   lives in its `.claude/worktrees/` (git-ignored), never a sibling folder.
+2. Branch name: the repository's convention (fact: `feat/`, `fix/`, `docs/`, `refactor/` + the name).
+3. `git fetch origin`, then `git -C <root> worktree add -b <branch> <root>/.claude/worktrees/<name> <base>`. A name or
+   branch already taken: ask.
 
-**Never create a worktree with dirty state** — changes could bleed between worktrees.
+## 3. Move the work
 
-## Step 2 — Determine Base Branch
+Carry each of yours over, check it arrived, then remove it from the old checkout, in that order:
 
-```bash
-git symbolic-ref refs/remotes/origin/HEAD 2>/dev/null | sed 's@^refs/remotes/origin/@@'
-```
+- **Commits**: `git -C <new> cherry-pick <sha>...`, oldest first. Leave the old branch's history alone; if those
+  commits should leave it too, ask.
+- **Tracked changes**: `git diff HEAD -- <files> > <scratchpad>/move.patch`, `git -C <new> apply --3way
+  <scratchpad>/move.patch`, then `git restore --staged --worktree -- <files>` in the old checkout.
+- **Untracked files**: copy each to the same path in the new worktree, then delete the original.
 
-If no remote, check whether `main` or `master` exists locally. Use the second argument if provided, otherwise use the detected default branch.
+Move with patches, commits and copies. The stash stack is shared by every worktree and session, so `git stash` could
+hand your work to someone else or take theirs.
 
-## Step 3 — Create Branch + Worktree
+Done when: `git -C <new> status` and `log` show all of yours, and the old checkout's status lists only what is not
+yours.
 
-The worktree directory goes next to the current repo as `../<repo-name>--<branch-name>`:
+## 4. Switch
 
-```bash
-REPO_NAME=$(basename "$(git rev-parse --show-toplevel)")
-BRANCH_NAME="<branch>"
-WORKTREE_DIR="../${REPO_NAME}--${BRANCH_NAME//\//-}"
+Work in the new worktree from here on: switch the session into it if the harness has a tool for that, else `cd` and
+absolute paths. In fact, `uv sync` there before running Python; `pnpm install --frozen-lockfile` in `web/` or `site/`
+before their commands.
 
-git worktree add -b "$BRANCH_NAME" "$WORKTREE_DIR" "$BASE_BRANCH"
-```
-
-## Step 4 — Verify
-
-```bash
-git worktree list
-```
-
-## Step 5 — Report
-
-```
-Git Worktree Created
-====================
-Branch:    task/auth-fix
-Base:      main
-Directory: ../my-app--task-auth-fix
-Main repo: ../my-app (untouched)
-
-Next steps:
-  cd ../my-app--task-auth-fix
-  claude                          # start a new Claude session here
-
-When done:
-  cd ../my-app
-  git merge task/auth-fix         # or open a PR
-  git worktree remove ../my-app--task-auth-fix
-  git branch -d task/auth-fix
-
-If something went wrong:
-  git worktree remove ../my-app--task-auth-fix --force
-  git branch -D task/auth-fix     # main was never touched
-```
-
-## When the Task Is Done
-
-When the user says they're done with work on a worktree branch:
-
-1. Show `git diff main...HEAD` summary (files changed, insertions, deletions)
-2. Ask: "Ready to merge into main, or do you want to open a PR?"
-
-## Quick Reference
-
-```bash
-git worktree list                             # see all active worktrees
-git worktree remove ../my-app--branch-name   # clean up finished task
-git worktree prune                            # remove stale entries
-```
+Report: the worktree path, its branch and base, what moved (commits, files), and what stayed behind as not yours.
+A finished worktree goes with `git worktree remove <path>`, or in fact `uv run python scripts/worktree_cleanup.py`.
