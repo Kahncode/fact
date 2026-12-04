@@ -5,8 +5,9 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Tooltip } from "@/components/ui/tooltip";
 
-// The run graph's controls over its canvas: zoom in and out, recenter, and follow the run. Floating over the canvas,
-// each is a small bordered card button with the popover shadow; Follow, pressed, takes the selected (`sage-soft`) fill.
+// The run graph's controls over its canvas: zoom in and out, and one button that follows the run (centers on its stage
+// and keeps it centered; pressed while following, with the selected `sage-soft` fill) or, for a workflow alone, which
+// does not move, recenters. Floating over the canvas, each is a small bordered card button with the popover shadow.
 
 function ControlButton({
   label,
@@ -40,7 +41,7 @@ function ControlButton({
   );
 }
 
-/** The zoom, recenter and follow buttons over the canvas. */
+/** The zoom buttons and the follow (or recenter) button over the canvas. */
 export function ViewControls({
   follow,
   followable,
@@ -70,32 +71,26 @@ export function ViewControls({
         <Minus className="size-3.5" aria-hidden="true" />
       </ControlButton>
       <ControlButton
-        label="Recenter"
-        tip="Center the view on the stage the run is at, and follow it again"
+        label={followable ? "Follow the run" : "Recenter"}
+        tip={
+          !followable
+            ? "Center the view on the workflow"
+            : follow
+              ? "Following the run: the view pans to keep its stage centered. Click to stop"
+              : "Follow the run: center on its stage and keep it centered"
+        }
+        {...(followable && { pressed: follow })}
         onClick={() => {
-          onCenter();
-          onFollow(true);
+          if (!followable) {
+            onCenter();
+            return;
+          }
+          if (!follow) onCenter();
+          onFollow(!follow);
         }}
       >
         <LocateFixed className="size-3.5" aria-hidden="true" />
       </ControlButton>
-      {followable && (
-        <ControlButton
-          label="Follow"
-          tip={
-            follow
-              ? "Following the run: the view pans to keep its stage centered"
-              : "Follow the run: the view pans to keep its stage centered"
-          }
-          pressed={follow}
-          onClick={() => {
-            if (!follow) onCenter();
-            onFollow(!follow);
-          }}
-        >
-          Follow
-        </ControlButton>
-      )}
     </Panel>
   );
 }

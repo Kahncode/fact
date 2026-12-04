@@ -23,9 +23,9 @@ type Stage = Schemas["ManifestStage"];
 
 // The run graph (docs/spec/11-ui-and-notifications.md, Run graph) on a pan and zoom canvas, like a map: drag to pan,
 // wheel to zoom, no scrollbars. It opens at zoom 1 centered on the run's cursor (the stage running or waiting, else
-// the one that ran last) and, while "Follow" is on, pans (never zooms) to keep the cursor centered as the run moves.
-// Panning or zooming by hand turns Follow off, and while the pointer is over the canvas the view stays still; Follow
-// or Recenter turns it back on. The edges the run took are drawn in the accent color. Without a run (Insights) the
+// the one that ran last) and, while following (the follow button pressed), pans (never zooms) to keep the cursor
+// centered as the run moves. Panning or zooming by hand stops following, and while the pointer is over the canvas the
+// view stays still; the follow button turns it back on. The edges the run took are drawn in the accent color. Without a run (Insights) the
 // nodes carry no status; Insights gives each node lines of numbers instead (`annotations`) and links them to its stage
 // table: the stage it points at (`highlighted`) and the one it picked (`picked`) are marked in sage, and a node
 // reports the pointer or focus over it (`onHover`) and a click on it (`onPick`).
