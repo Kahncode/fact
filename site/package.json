@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "prebuild": "node scripts/lfs-fetch.ts src/assets/pencil",
     "build": "astro check && astro build",
     "preview": "astro preview",
     "preview:functions": "pnpm build && node dev/preview-functions.ts",

@@ -8,7 +8,7 @@ one picked.
 | File | What it is | Shown at |
 | --- | --- | --- |
 | `<name>.jpg` (here) | the image as generated, 2048 x 2048, committed as is (git LFS) | never: the source |
-| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` | its two masks, 320 px, written by `uv run scripts/pencil_masks.py` (plain git) | the app, filled with `ink` and `sage` by `PencilImage`, at most 160 px high (the large sketch's 240 x 160 box) |
+| `web/public/brand/pencil/<name>-line.webp`, `-accent.webp` | its two masks, 320 px, written by `uv run scripts/pencil_masks.py` (git LFS; the api image's `lfs` stage fetches them) | the app, filled with `ink` and `sage` by `PencilImage`, at most 160 px high (the large sketch's 240 x 160 box) |
 
 To add or replace one: generate it as below, save the original here as `<name>.png` or `<name>.jpg` (the name is its
 `SketchName`), run `uv run scripts/pencil_masks.py` (the pre-commit hook does it, and fails once so you add the masks)

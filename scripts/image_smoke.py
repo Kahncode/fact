@@ -1,9 +1,9 @@
 """
 Check a built `api` image (`docker/api.Dockerfile`): its betterleaks, migrations, `/health`, the UI and its brand images.
 
-Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images: the logomark's mask (plain
-git, `scripts/pencil_masks.py`) as a WebP, and the favicon as a PNG, not the git LFS pointer a checkout without LFS
-holds (the image's `lfs` stage fetches it).
+Its migrations run on SQLite, and it serves `/health`, the UI's index and its brand images: the logomark's mask
+(`scripts/pencil_masks.py`) as a WebP and the favicon as a PNG, both in git LFS: not the pointer a checkout without LFS
+holds (the image's `lfs` stage fetches them).
 
 CI's `images` job runs it after `docker build`: `uv run python scripts/image_smoke.py <image>`. It starts the image
 as Railway does (`FACT_ENV=production`), with no database URL, so the factory DB is SQLite in the container's `/data`.
@@ -22,7 +22,7 @@ WAIT_S = 90.0
 CONTAINER = "fact-image-smoke"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 WEBP_SIGNATURE = (b"RIFF", b"WEBP")  # bytes 0-4 and 8-12 of a WebP file
-LOGOMARK_MASK = "/brand/pencil/logomark-line.webp"  # what the header draws the logomark from
+LOGOMARK_MASK = "/brand/pencil/logomark-line.webp"  # what the header draws the logomark from; in git LFS too
 FAVICON = "/brand/avatar.png"  # in git LFS: the `lfs` stage fetched it when the checkout had its pointer
 
 

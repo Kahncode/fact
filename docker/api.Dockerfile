@@ -2,7 +2,7 @@
 # the pre-deploy command in .railway/railway.py) and the task sync (`python -m fact.api.sync`, the `sync` cron service).
 # Build from the repository root: docker build -f docker/api.Dockerfile .
 
-# The UI's brand images (web/public/brand/*.png) are in git LFS, and Railway builds from a GitHub checkout without it,
+# The UI's brand images (web/public/brand/*.png, the pencil masks in web/public/brand/pencil/) are in git LFS, and Railway builds from a GitHub checkout without it,
 # so they arrive as pointer files: this stage swaps each pointer under web/public/ for its object, from GitHub's LFS
 # API (deploy/api/lfs_fetch.py; a checkout with LFS downloads nothing). Only this image needs it: no other image uses
 # LFS files.
