@@ -52,8 +52,7 @@ export function SpecChanges({ changes, committed }: { changes: FileChange[]; com
   if (changes.length === 0) {
     return (
       <Empty title="No spec change yet" sketch="folder">
-        The planner writes each decision into the spec as it is made; the files it changed show
-        here.
+        Blank pages, for now.
       </Empty>
     );
   }

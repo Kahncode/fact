@@ -166,7 +166,12 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(runDetail({ steps }))),
     http.post("/api/v1/notifications/{notification_id}/read", ({ params, response }) => {
       read.push(Number(params.notification_id));
-      return response(200).json({ ...failed, read_at: "2026-11-29T10:00:00Z" });
+      // it only informs: the API resolves it as it is read
+      Object.assign(failed, {
+        read_at: "2026-11-29T10:00:00Z",
+        resolved_at: "2026-11-29T10:00:00Z",
+      });
+      return response(200).json({ ...failed });
     }),
   );
   renderWithRouter(<OpenInbox />);
@@ -183,6 +188,9 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
   expect(within(pane).queryByRole("button", { name: /Run/ })).toBeNull(); // the scheduler retries it
   expect(within(pane).queryByRole("button", { name: /Resolve|Undo/ })).toBeNull();
   await expect.poll(() => read).toContain(2); // opened is read, and the API resolves it
+  // it left the list, but stays open to be read until another is opened
+  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
+  expect(screen.getByRole("complementary", { name: "Inbox item" })).toBeInTheDocument();
 });
 
 test("a scrubbed secret only informs: its type and where, no answer, and read it leaves", async () => {
@@ -366,16 +374,23 @@ test("the first item opens by itself, so the pane beside the list is never empty
   expect(await screen.findByRole("complementary", { name: "Inbox item" })).toBeInTheDocument();
 });
 
-test("an item the shown filter does not hold still opens by its id", async () => {
+test("an open item the list does not hold still opens by its id", async () => {
+  const listed = notification({ id: 1, created_at: new Date().toISOString() });
   serve([
+    listed,
     notification({
       id: 4,
       notification_type: "run_failed",
       title: "gh:Kahncode/fact#30 failed",
-      resolved_at: "2026-11-29T09:00:00Z",
       created_at: new Date().toISOString(),
     }),
   ]);
+  // past the list's one page
+  server.use(
+    http.get("/api/v1/projects/{project}/notifications", ({ response }) =>
+      response(200).json({ items: [listed], count: 2 }),
+    ),
+  );
   renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
@@ -383,7 +398,65 @@ test("an item the shown filter does not hold still opens by its id", async () =>
   expect(within(pane).getAllByRole("heading", { level: 2 })[0]).toHaveTextContent(
     "gh:Kahncode/fact#30 failed",
   );
-  expect(screen.getByText("Nothing in your inbox")).toBeInTheDocument();
+});
+
+test("a resolved item is never opened by its id: an empty inbox shows empty", async () => {
+  serve([
+    notification({
+      id: 4,
+      notification_type: "run_failed",
+      title: "gh:Kahncode/fact#30 failed",
+      resolved_at: "2026-11-29T09:00:00Z",
+    }),
+  ]);
+  renderWithRouter(<OpenInbox item={4} />);
+
+  expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
+  expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
+});
+
+test("answering an item opens the next one; a type that hides the opened item opens its first", async () => {
+  serve([
+    notification({ id: 1, created_at: new Date().toISOString() }),
+    notification({
+      id: 2,
+      notification_type: "run_failed",
+      task_key: "gh:Kahncode/fact#31",
+      title: "gh:Kahncode/fact#31 failed",
+      dedupe_key: "r2:run_failed",
+      created_at: new Date(Date.now() - 60_000).toISOString(),
+    }),
+    notification({
+      id: 3,
+      task_key: "gh:Kahncode/fact#32",
+      title: "gh:Kahncode/fact#32 waits for you at gate needs_human-1 (needs_human)",
+      dedupe_key: "r3:gate:needs_human-1",
+      created_at: new Date(Date.now() - 120_000).toISOString(),
+    }),
+  ]);
+  renderWithRouter(<OpenInbox item={2} />);
+  const title = async () =>
+    within(await screen.findByRole("complementary", { name: "Inbox item" })).getAllByRole(
+      "heading",
+      { level: 2 },
+    )[0];
+
+  await expect.poll(async () => (await title())?.textContent).toContain("#31 failed");
+  fireEvent.click(await screen.findByRole("button", { name: /^Questions/ }));
+  await expect.poll(async () => (await title())?.textContent).toContain("#30");
+  fireEvent.click(
+    within(await screen.findByRole("complementary", { name: "Inbox item" })).getByRole("button", {
+      name: /Approve/,
+    }),
+  );
+  await expect.poll(async () => (await title())?.textContent).toContain("#32");
+  // a type with nothing open is a filter's miss: a quiet line back to every type, no sketch
+  fireEvent.click(screen.getByRole("button", { name: /^Reviews/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+  expect(await screen.findByRole("button", { name: /^All/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });
 
 test("a list cut at one page says how many it leaves out", async () => {

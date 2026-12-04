@@ -38,7 +38,9 @@ const rootRoute = createRootRoute({
   component: AppShell,
   notFoundComponent: () => (
     <Page title="Not found" width="narrow">
-      <Empty title="There is no page here" sketch="signpost" />
+      <Empty title="There is no page here" sketch="signpost" size="page">
+        Wrong turn?
+      </Empty>
     </Page>
   ),
 });

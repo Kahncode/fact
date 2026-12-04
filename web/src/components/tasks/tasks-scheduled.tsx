@@ -116,9 +116,8 @@ export function ScheduledTasks({ project }: { project: string }) {
         />
       )}
       {tasks.data && scheduled.length === 0 && (
-        <Empty title="No scheduled tasks" sketch="clock">
-          A file in <code>.fact/schedules/</code> of the project&apos;s home repository declares
-          one.
+        <Empty title="No scheduled tasks" sketch="clock" size="page">
+          Snoozing.
         </Empty>
       )}
       {scheduled.length > 0 && (

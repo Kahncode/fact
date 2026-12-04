@@ -1,5 +1,7 @@
+import type { CSSProperties } from "react";
+
 import { PencilImage } from "@/components/pencil-image";
-import type { SketchName } from "@/lib/sketches";
+import { SKETCH_ASPECTS, type SketchName } from "@/lib/sketches";
 import { cn } from "@/lib/utils";
 
 export type { SketchName };
@@ -10,10 +12,29 @@ export type { SketchName };
 // with no square around it in both themes. A list a filter emptied gets none (`NoMatch` in `states.tsx`), so a miss
 // never reads as a real empty state.
 
-/** An empty state's pencil drawing, as large as fits its 3:2 box (120 x 80 px unless `className` sizes it). */
-export function Sketch({ name, className }: { name: SketchName; className?: string }) {
+/** How big a sketch is: `page` when the empty state is a page's or tab's whole content, `section` within a page. */
+export type SketchSize = "page" | "section";
+
+// The side of the square each sketch's area equals; its box takes the sketch's own aspect, so the drawing fills it.
+const SIDE: Record<SketchSize, string> = {
+  page: "[--sketch-side:11rem] sm:[--sketch-side:16rem]",
+  section: "[--sketch-side:8rem]",
+};
+
+/** An empty state's pencil drawing, every sketch the same area at a size, in a box of its own aspect. */
+export function Sketch({ name, size }: { name: SketchName; size: SketchSize }) {
+  const root = Math.sqrt(SKETCH_ASPECTS[name]);
+  const style = {
+    width: `calc(var(--sketch-side) * ${root.toFixed(3)})`,
+    height: `calc(var(--sketch-side) / ${root.toFixed(3)})`,
+  } satisfies CSSProperties;
   return (
-    <div aria-hidden="true" data-sketch={name} className={cn("flex h-20 w-30 shrink-0", className)}>
+    <div
+      aria-hidden="true"
+      data-sketch={name}
+      className={cn("flex shrink-0", SIDE[size])}
+      style={style}
+    >
       <PencilImage name={name} className="size-full" />
     </div>
   );

@@ -119,3 +119,20 @@ test("without a run the stages show no status and are not clickable", () => {
   expect(within(graph).getByRole("img", { name: "Implement" })).not.toHaveAttribute("data-status");
   expect(within(graph).getByRole("img", { name: "Checks loops back to Implement" })).toBeVisible();
 });
+
+test("one button follows the run, pressed while it does; without a run it only recenters", () => {
+  const { unmount } = render(
+    <RunGraph manifest={MANIFEST} run={{ status: "running", steps: STEPS }} now={NOW} />,
+  );
+
+  const follow = screen.getByRole("button", { name: "Follow the run" });
+  expect(follow).toHaveAttribute("aria-pressed", "true");
+  expect(screen.queryByRole("button", { name: "Recenter" })).toBeNull();
+  fireEvent.click(follow);
+  expect(follow).toHaveAttribute("aria-pressed", "false");
+  unmount();
+
+  render(<RunGraph manifest={MANIFEST} now={NOW} />);
+  expect(screen.getByRole("button", { name: "Recenter" })).not.toHaveAttribute("aria-pressed");
+  expect(screen.queryByRole("button", { name: "Follow the run" })).toBeNull();
+});

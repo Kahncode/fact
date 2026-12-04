@@ -355,9 +355,10 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 /* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
 .fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
 .fx-pencil svg { display: block; width: 100%; height: 100%; }
-.fx-sketch { width: 120px; height: 80px; display: flex; flex: none; }
+.fx-sketch { display: flex; flex: none; } /* sized inline: the area of a square of its size's side, at its own aspect */
 .fx-sketch .fx-pencil { width: 100%; height: 100%; }
-.fx-sketch.lg { width: 576px; height: 384px; max-width: 100%; }
+.fx-empty.page { min-height: 50vh; justify-content: center; gap: 12px; padding: 48px 0; }
+.fx-empty.page .t { font-size: 24px; line-height: 32px; margin-top: 8px; }
 .fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
 .fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .fx-sketches figcaption { font-size: 12px; line-height: 16px; color: var(--muted-foreground); }
@@ -754,7 +755,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="feedback">
   <header>
     <h2>Feedback and states</h2>
-    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
+    <p>One <b>callout</b> in four tones (neutral, attention, error, success) carries every banner, note and error box. Loading, empty and error read the same on every page (loading is a sage ring centred where the content will be: small inside a page, large and in the heading font when it is the whole page); an empty state has a sketch, its title and one short line, at the page size when it is a page's whole content and the section size within a page, every sketch the same area in a box of its own aspect; a filter that matched nothing gets one quiet line. The seven sketches are generated pencil drawings in the logomark's style. A <b>pencil image</b> (<code>PencilImage</code>: the logomark, a sketch) is two masks (<code>web/public/brand/pencil/</code>, made by <code>scripts/pencil_masks.py</code>) filled with <code>ink</code> and <code>sage</code>, so it reads as light pencil on the dark paper, with no square in either theme. The app masks with CSS <code>mask-image</code>; this page, opened from the disk where a browser refuses a CSS mask, draws the same masks as SVG.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -768,22 +769,26 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="fx-nomatch"><svg class="fx-icon"><use href="#i-search"/></svg>No task matches these filters. <button>Clear filters</button></div>
       <div class="fx-surface"><div class="fx-loading" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the tasks…</span></div></div>
       <div class="fx-surface"><div class="fx-loading page" role="status"><span class="ring" aria-hidden="true"></span><span>Loading the run…</span></div></div>
+      <div class="fx-surface"><div class="fx-empty page">
+        <span class="fx-sketch" aria-hidden="true" style="width:280px;height:234px"><span class="fx-pencil" data-name="coffee"></span></span>
+        <p class="t">Nothing in your inbox</p><p class="d">You&rsquo;re free!</p>
+      </div></div>
       <div class="fx-surface"><div class="fx-empty">
-        <span class="fx-sketch lg" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span>
-        <p class="t">Nothing needs you</p><p class="d">When a run asks a question or waits for a review, it lands here.</p>
+        <span class="fx-sketch" aria-hidden="true" style="width:149px;height:110px"><span class="fx-pencil" data-name="folder"></span></span>
+        <p class="t">No spec change yet</p><p class="d">Blank pages, for now.</p>
       </div></div>
       <div class="fx-surface"><div class="fx-sketches">
         <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:96px"></span><figcaption>logomark: the header, 96 px</figcaption></figure>
         <figure><span class="fx-pencil" data-name="logomark" role="img" aria-label="fact" style="width:40px"></span><figcaption>logomark: sign in, 40 px</figcaption></figure>
       </div></div>
       <div class="fx-surface"><div class="fx-sketches">
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="coffee"></span></span><figcaption>coffee: nothing needs you</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="seedling"></span></span><figcaption>seedling: no project yet</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="ticked"></span></span><figcaption>ticked: no open task</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="clock"></span></span><figcaption>clock: no scheduled task</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="folder"></span></span><figcaption>folder: no file</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="signpost"></span></span><figcaption>signpost: nothing here</figcaption></figure>
-        <figure><span class="fx-sketch" aria-hidden="true"><span class="fx-pencil" data-name="boat"></span></span><figcaption>boat: no run yet</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:140px;height:117px"><span class="fx-pencil" data-name="coffee"></span></span><figcaption>coffee: nothing needs you</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:143px;height:114px"><span class="fx-pencil" data-name="seedling"></span></span><figcaption>seedling: no project yet</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:123px;height:133px"><span class="fx-pencil" data-name="ticked"></span></span><figcaption>ticked: no open task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:134px;height:122px"><span class="fx-pencil" data-name="clock"></span></span><figcaption>clock: no scheduled task</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:149px;height:110px"><span class="fx-pencil" data-name="folder"></span></span><figcaption>folder: no file</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:95px;height:173px"><span class="fx-pencil" data-name="signpost"></span></span><figcaption>signpost: nothing here</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:159px;height:103px"><span class="fx-pencil" data-name="boat"></span></span><figcaption>boat: no run yet</figcaption></figure>
       </div></div>
     </div>
   </div></div>

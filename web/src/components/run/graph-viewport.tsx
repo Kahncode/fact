@@ -8,7 +8,7 @@ import type { Point } from "@/lib/graph-paths";
 
 /**
  * Center on the cursor (panning only) whenever it moves while following, and on the selected stage when one is picked
- * (from the graph or the steps table): picking stops following, and until Follow or Recenter the view stays on the pick while
+ * (from the graph or the steps table): picking stops following, and until Follow the view stays on the pick while
  * the pane resizes (the step panel opening). The controls.
  */
 export function Viewport({

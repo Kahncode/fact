@@ -68,7 +68,7 @@ export function ProposalTasks({
     if (written) return <CommittedTasks project={project} written={written} />;
     return (
       <Empty title="No proposal yet" sketch="seedling">
-        The planner proposes the tasks once the open questions that shape the work are answered.
+        Questions first.
       </Empty>
     );
   }

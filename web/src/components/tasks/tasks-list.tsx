@@ -240,7 +240,11 @@ export function TasksQueue({ project }: { project: string }) {
       {tasks.isError && (
         <ErrorState message="Could not load the tasks." onRetry={() => void tasks.refetch()} />
       )}
-      {tasks.data?.length === 0 && <Empty title="No open tasks" sketch="ticked" />}
+      {tasks.data?.length === 0 && (
+        <Empty title="No open tasks" sketch="ticked" size="page">
+          What&apos;s next?
+        </Empty>
+      )}
       {tasks.data && tasks.data.length > 0 && <Queue project={project} tasks={tasks.data} />}
     </div>
   );
