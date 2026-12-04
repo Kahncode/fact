@@ -127,6 +127,4 @@ class LongWaitSteps(Component):
             stage_id=stage_id,
             session_id=session,
             key=session_key(run.run_id, session),
-            defaults=run.defaults,
-            stages=run.stages,
         )

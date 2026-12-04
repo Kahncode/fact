@@ -10,7 +10,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the workflows import, which derives each one's stage manifest;
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
-- the step declarations are valid, and `workflows.default` (and `workflows.plan`, when set) in `.fact/project.yaml`
+- the step declarations are valid (each harness a `Harness`, one declaring `resume` wherever a step resumes its
+  session: an `Interactive` step, an `Agent` that asks), and `workflows.default` (and `workflows.plan`, when set) in `.fact/project.yaml`
   names a workflow that exists;
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
@@ -49,7 +50,13 @@ from fact.sdk.check_source import (
     workflow_files,
 )
 from fact.sdk.check_workflow_files import workflow_file_problems
-from fact.sdk.check_workflows import config_names_problems, import_workflows, workflow_classes, workflow_problems
+from fact.sdk.check_workflows import (
+    config_names_problems,
+    import_workflows,
+    workflow_classes,
+    workflow_harnesses,
+    workflow_problems,
+)
 
 __all__ = [
     "Problem",
@@ -66,6 +73,7 @@ __all__ = [
     "workflow_classes",
     "workflow_file_problems",
     "workflow_files",
+    "workflow_harnesses",
     "workflow_problems",
 ]
 

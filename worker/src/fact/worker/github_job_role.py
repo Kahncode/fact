@@ -5,8 +5,10 @@ The runner workflow (`templates/fact-runner.yaml`) checks the project's home out
 its factory SHA and starts this (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: The job). It sends every
 output of the process to its log file (`job_output`), so the public Actions log carries only the run id, step names,
 outcomes and exit codes, and that file goes to the artifact store (`runs/<run id>/github-job/job.log`) as it grows.
-It exchanges the job's OIDC token for the run's credentials (`github_job.JobJwts`), refuses to serve another run or
-another factory build, loads the home's `.fact/` as the control worker loaded it (same build id), builds the run's
+It takes the project's Actions secrets out of its environment (`FACT_SECRETS`, which the runner workflow fills with
+`${{ toJSON(secrets) }}`; `fact.worker.secrets.job_secrets`), from which its harnesses' secrets are filled, and refuses
+the version when one is missing there. It exchanges the job's OIDC token for the run's credentials
+(`github_job.JobJwts`), refuses to serve another run or another factory build, loads the home's `.fact/` as the control worker loaded it (same build id), builds the run's
 sandbox images with GitHub's build cache, and runs the version's workspace activities on the `docker` runner, the
 job's VM as its host, polling only `runner-github-<run_id>`. Its API calls carry the run token; its Temporal JWT is
 renewed by exchanging a fresh OIDC token. Its workspace handles carry when the job started (`job_started_at`: the
@@ -19,7 +21,7 @@ import asyncio
 import os
 from collections.abc import Mapping, Sequence
 from contextlib import AsyncExitStack
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -39,10 +41,10 @@ from fact.worker.registry import StaticRegistry
 from fact.worker.run_github import RunGitHub, api_github
 from fact.worker.runners import DockerRunner, LocalRunner
 from fact.worker.sandboxes import GHA_CACHE
+from fact.worker.secrets import job_secrets
 from fact.worker.temporal_jwt import keep_fresh
 from fact.worker.version_checks import sandbox_images, sandbox_names
 from fact.worker.version_workers import factory_activities
-from pydantic import SecretStr
 from temporalio.client import Client
 from temporalio.worker import Worker
 
@@ -51,7 +53,6 @@ log = get_logger(__name__)
 API_PREFIX = "/api/v1"
 LOG_KEY = "runs/{run_id}/github-job/job.log"
 LOG_INTERVAL_S = 5.0  # between uploads of the job's log
-CLAUDE_TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the variable's name
 JOB_STARTED_VAR = "FACT_JOB_STARTED"  # the job's start (ISO 8601, UTC), which the runner workflow's first step records
 
 
@@ -64,6 +65,8 @@ class GitHubJobOptions:
     checkout: Path  # the home checked out at `home_sha`
     cache: str | None = GHA_CACHE  # the sandbox build cache: GitHub's
     started_at: datetime | None = None  # when the job started, from which GitHub's limit counts; None: read at start
+    # the project's Actions secrets (`FACT_SECRETS`), which fill its harnesses' `secret(...)`s; read at start
+    secrets: Mapping[str, str] = field(default_factory=dict, repr=False)
 
 
 class JobRefusedError(RuntimeError):
@@ -78,7 +81,9 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
     project, checkout = credentials.project, options.checkout
     config_version = await config_version_of(checkout, options.home_sha)
     shas = (options.home_sha, config_version, options.factory_sha)
-    loaded = await load_checkout(project, options.repository, checkout, shas, settings, build_sandboxes=False)
+    loaded = await load_checkout(
+        project, options.repository, checkout, shas, settings, build_sandboxes=False, secrets=options.secrets
+    )
     if loaded.pool.runner_workflow is None:
         msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool of the factory settings"
         raise JobRefusedError(msg)
@@ -104,6 +109,7 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     github: RunGitHub | None,
     *,
     started_at: datetime | None = None,
+    secrets: Mapping[str, str] | None = None,
 ) -> list[Worker]:
     """Return the version's workspace activity workers on the run's queue alone, its runner the `docker` one."""
     queue = github_runner_queue(run_id)
@@ -117,7 +123,10 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
         task_queue=queue,
         job_started_at=started_at,
     )
-    activities = factory_activities(settings, http, runner, None, project, run_github=github, registry=StaticRegistry())
+    job_env = dict(secrets or {})
+    activities = factory_activities(
+        settings, http, runner, None, project, run_github=github, registry=StaticRegistry(), secrets=lambda: job_env
+    )
     return activity_workers(client, project, activities, control=False, workspace_queue=queue)
 
 
@@ -127,12 +136,6 @@ async def serve_until_ended(workers: Sequence[Worker], watch: RunWatch) -> str:
         for worker in workers:
             await stack.enter_async_context(worker)
         return await watch.ended()
-
-
-def _job_settings(settings: Settings, credentials: JobCredentials) -> Settings:
-    """Return the settings the run's activities see: the harness's token is the one the exchange gave."""
-    token = credentials.harness.get(CLAUDE_TOKEN_VAR)
-    return settings.model_copy(update={"claude_code_oauth_token": SecretStr(token)}) if token else settings
 
 
 async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
@@ -150,7 +153,16 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)
         github = await api_github(http, settings.api_url, settings.github_api_url)
-        workers = job_workers(client, settings, http, project, options.run_id, github, started_at=options.started_at)
+        workers = job_workers(
+            client,
+            settings,
+            http,
+            project,
+            options.run_id,
+            github,
+            started_at=options.started_at,
+            secrets=options.secrets,
+        )
         return await serve_until_ended(workers, RunWatch(http, settings.api_url, options.run_id))
 
 
@@ -201,7 +213,7 @@ async def _run(settings: Settings, options: GitHubJobOptions) -> int:
         except Exception as exc:  # noqa: BLE001 - logged to the job's log, never to the public one
             _ended(options.run_id, 1, _failed(options.run_id, exc))
             return 1
-        return await _serve(_job_settings(settings, credentials), credentials, options, jwts)
+        return await _serve(settings, credentials, options, jwts)
 
 
 async def run_github_job(options: GitHubJobOptions, settings: Settings | None = None) -> int:
@@ -209,6 +221,8 @@ async def run_github_job(options: GitHubJobOptions, settings: Settings | None = 
     settings = settings or get_settings()
     if options.started_at is None:
         options = replace(options, started_at=job_started(os.environ, datetime.now(UTC)))
+    if not options.secrets:  # out of the environment at once, so no command the job starts inherits them
+        options = replace(options, secrets=job_secrets(os.environ))
     job_log = settings.data_dir / "github-job" / f"{options.run_id}.log"
     with job_output(job_log, settings.env):
         log.info("github_job_started", run_id=options.run_id)

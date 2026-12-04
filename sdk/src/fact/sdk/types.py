@@ -15,14 +15,11 @@ from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, Wo
 from fact.core.run_end import RunEnd
 from fact.core.types import (
     CHANGE_SET_KEY,
-    DEFAULT_ROUTE,
     SUMMARY_MAX_BYTES,
     ArtifactRef,
     Complexity,
     PRRef,
     RepoCheckout,
-    Route,
-    RouteOverride,
     RunInput,
     RunOutput,
     RunResult,
@@ -42,7 +39,6 @@ from fact.core.types import (
 
 __all__ = [
     "CHANGE_SET_KEY",
-    "DEFAULT_ROUTE",
     "SUMMARY_MAX_BYTES",
     "ArtifactRef",
     "Assignment",
@@ -61,8 +57,6 @@ __all__ = [
     "Reply",
     "RepoCheckout",
     "ReviewEvent",
-    "Route",
-    "RouteOverride",
     "RunEnd",
     "RunEndCause",
     "RunExperiments",

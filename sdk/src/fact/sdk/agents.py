@@ -9,7 +9,6 @@ The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the libra
 `activity` and `pull_requests.remember`.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any
@@ -22,6 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
+    from fact.core.harness_spec import RESUME, Harness
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
@@ -52,7 +52,7 @@ class _Options:
     writes: bool = True
     turn: Turn | None = None
     message: bool = False  # `context` is the person's message to the resumed session
-    tools: tuple[str, ...] = ()  # the only tools the session gets (`Agent(tools=...)`); empty: every tool
+    harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
 
 
 class AgentSteps(Component):
@@ -65,7 +65,7 @@ class AgentSteps(Component):
         pr_text: bool = True,
         ask: bool = True,
         writes: bool = True,
-        tools: Sequence[str] = (),
+        harness: Harness | None = None,
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -79,9 +79,11 @@ class AgentSteps(Component):
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. The run's instructions
         (`RunInput.instructions`) go into every new session's context (`fact.sdk.run_instructions`); instructions queued
         by the `steer` signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
-        branch head gets a warning on its step. With `tools`, the session gets those tools only.
+        branch head gets a warning on its step. `harness` is the step's own (`fact.sdk.harness`); None, its workflow's,
+        else the SDK's default (`Run.harness`). A harness without `resume` never resumes: a retry starts the session
+        over with its first context.
         """
-        options = _Options(writes=writes, tools=tuple(tools))
+        options = _Options(writes=writes, harness=harness)
         result = await self._resumed(stage_id, prompt, context, None, options)
         while ask and (question := question_of(result)) is not None:
             answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
@@ -89,21 +91,30 @@ class AgentSteps(Component):
                 result = stopped_by(result, question, answered)
                 break
             reply = resume_context(question, answered)
-            session = result.session_id
+            session = result.session_id if self.run.harness(harness).can(RESUME) else None
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
             result = await self._resumed(stage_id, prompt, again, session, options)
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
         return result
 
-    async def turn(self, stage_id: str, prompt: str, message: str, resume: str | None, turn: Turn) -> StepResult:
+    async def turn(  # noqa: PLR0913 - the turn's parts
+        self,
+        stage_id: str,
+        prompt: str,
+        message: str,
+        resume: str | None,
+        turn: Turn,
+        *,
+        harness: Harness | None = None,
+    ) -> StepResult:
         """
         One turn of an interactive step (`fact.sdk.interactive`): resume session `resume` with the person's `message`.
 
         Without a session to resume, the prompt starts one, `message` its context (the opening turn). The turn is
         resumed and retried as any session is (`_resumed`), but never asks a person: one is already there.
         """
-        options = _Options(writes=turn.writes, turn=turn, message=resume is not None)
+        options = _Options(writes=turn.writes, turn=turn, message=resume is not None, harness=harness)
         return await self._resumed(stage_id, prompt, message, resume, options)
 
     async def _resumed(
@@ -116,11 +127,12 @@ class AgentSteps(Component):
         """
         first_context = context
         resumes = errors = 0
+        can_resume = self.run.harness(options.harness).can(RESUME)
         while True:
             try:
                 result = await self._agent_session(stage_id, prompt, context, resume, options)
             except ActivityError as exc:
-                resume = interrupted_session(exc)
+                resume = interrupted_session(exc) if can_resume else None
                 if resume is None or resumes == MAX_RESUMES:
                     raise
                 resumes += 1
@@ -131,7 +143,7 @@ class AgentSteps(Component):
             if retry is not None and errors < MAX_ERROR_RETRIES:
                 errors += 1
                 workflow.logger.warning("%s: step ended failed_error; trying once more", stage_id)
-                resume, options = result.session_id, replace(options, message=False)
+                resume, options = result.session_id if can_resume else None, replace(options, message=False)
                 context = retry if resume else f"{first_context}\n\n{retry}"  # no session to resume: start it over
                 continue
             reason = retry_reason(result)
@@ -140,7 +152,9 @@ class AgentSteps(Component):
             resumes += 1
             workflow.logger.info("%s: agent reported a temporary problem; resuming after %s", stage_id, RESUME_DELAY)
             await workflow.sleep(RESUME_DELAY)
-            resume, context = result.session_id, f"you reported a temporary problem: {reason}"
+            resume, context = result.session_id if can_resume else None, f"you reported a temporary problem: {reason}"
+            if resume is None:  # no session to resume: start it over
+                context = f"{first_context}\n\n{context}"
             options = replace(options, message=False)
 
     async def _agent_session(
@@ -159,8 +173,7 @@ class AgentSteps(Component):
             context=self.run.human.with_steering(
                 context if resume else with_run_instructions(context, run.instructions)
             ),
-            defaults=run.defaults,
-            stages=run.stages,
+            harness=self.run.harness(options.harness),
             max_turns=limits.max_turns,
             permission_mode=limits.permission_mode,
             home_repo=run.home_repo,
@@ -170,7 +183,6 @@ class AgentSteps(Component):
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
             message_at=options.turn.message_at if options.turn and options.message else None,
-            allowed_tools=list(options.tools),
             factory_prompts=is_factory(run.project),
         )
         duration = timedelta(seconds=timeout_s(limits))

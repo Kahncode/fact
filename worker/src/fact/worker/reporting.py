@@ -24,6 +24,7 @@ from fact.core.artifacts import step_key
 from fact.core.enums import StepExecutor, StepOutcome, StepStatus
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
+from fact.core.scrub import Scrubber
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
@@ -61,10 +62,15 @@ class StepContext:
         # raises or never calls `finish`
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
+        # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
+        self.scrubber: Scrubber | None = None
+
+    def scrub(self, text: str) -> str:
+        return text if self.scrubber is None else self.scrubber.scrub_line(text)
 
     def log(self, line: str) -> None:
-        """Append a line to the step's local `output.log`."""
-        self._log_file.write(line.rstrip("\n") + "\n")
+        """Append a line to the step's local `output.log`, scrubbed of the secrets its command was given."""
+        self._log_file.write(self.scrub(line.rstrip("\n")) + "\n")
 
     async def attach(self, name: str, path: Path) -> str:
         """Upload `path` as an artifact of this step and return its key (deterministic, even if the upload failed)."""
@@ -91,11 +97,11 @@ class StepContext:
         outputs: dict[str, Any] | None = None,
         usage: Usage | None = None,
     ) -> None:
-        """Record the step's outcome; it is sent when the `async with` block ends."""
+        """Record the step's outcome, scrubbed of the secrets its command was given; sent when the block ends."""
         self.result = StepResult(
             outcome=outcome,
-            summary=limit_text(summary, SUMMARY_MAX_BYTES),
-            outputs=outputs or {},
+            summary=limit_text(self.scrub(summary), SUMMARY_MAX_BYTES),
+            outputs=(outputs or {}) if self.scrubber is None else self.scrubber.scrub_data(outputs or {}),
             usage=usage or Usage(),
         )
 

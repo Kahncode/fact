@@ -20,7 +20,8 @@ from fact.core.enums import StepOutcome
 from fact.core.harness_protocol import HarnessResult
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
-from fact.core.types import RepoCheckout, Route, StepResult, Task, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import RepoCheckout, StepResult, Task, WorkspaceHandle, WorkspaceSpec
+from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
@@ -76,7 +77,7 @@ def _script() -> str:
     return json.dumps(script)
 
 
-async def _fake(_spec: AgentStepInput, _name: str) -> list[str]:
+async def _fake(_spec: AgentStepInput) -> list[str]:
     return HARNESS
 
 
@@ -120,7 +121,7 @@ class Sandbox:
         self.runner = DockerRunner(settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git")
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
         secrets = {"CLAUDE_CODE_OAUTH_TOKEN": OAUTH}  # what the pool gives harness commands
-        self.agent = AgentActivities(reporter, self.runner, secrets=secrets, command=_fake, follow_interval=0.1)
+        self.agent = AgentActivities(reporter, self.runner, secrets=lambda: secrets, command=_fake, follow_interval=0.1)
         self.sessions = SessionActivities(self.runner, reporter)
         self.shell = ShellActivities(self.runner, reporter)
         self.client = client
@@ -137,7 +138,7 @@ class Sandbox:
             handle=handle,
             task=TASK,
             prompt_name="implement",
-            defaults=Route(harness="claude-code", model="sonnet"),
+            harness=claude_code(),
             resume_session_id=resume,
             context="the worker restarted",
         )
@@ -215,7 +216,6 @@ async def test_a_session_saved_before_the_teardown_resumes_in_a_fresh_container(
         stage_id="implement",
         session_id=first.session_id,
         key=session_key(run_id, first.session_id),
-        defaults=Route(harness="claude-code", model="sonnet"),
     )
 
     assert await ActivityEnvironment().run(sandbox.sessions.save_session, spec)

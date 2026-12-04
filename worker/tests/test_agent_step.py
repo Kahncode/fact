@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811, ASYNC240 - fixtures imported from agent_env by name; test files
 import asyncio
+import json
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -11,9 +12,9 @@ import pytest
 from agent_env import (
     DONE,
     EVENTS,
-    HOME,
     RAW,
     STREAMED,
+    TOKEN,
     USAGE,
     Env,
     FakeHarness,
@@ -22,8 +23,9 @@ from agent_env import (
     result,
 )
 from fact.core.activity_contract import AGENT_INTERRUPTED
-from fact.core.harness_protocol import REQUEST_ENV, ToolDenial
-from fact.core.project_config import load_project_config
+from fact.core.harness_protocol import REQUEST_ENV, SESSION_END_OUTPUT, ProgressEvent, ToolDenial, event_line
+from fact.sdk import harness as harness_value
+from fact.sdk import secret
 from fact.sdk.sessions import interrupted_session
 from fact.worker.heartbeats import heartbeating
 from fact.worker.prompts import BASE_OUTPUT_SCHEMA
@@ -72,17 +74,91 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
     assert (await env.artifact(inputs["prompt_artifact"])) == request.prompt
 
 
-async def test_the_projects_defaults_pick_the_model_no_stage_sets(env: Env) -> None:
-    home = Path(env.handle.repos[HOME])
-    project = (
-        f"name: widget\nfact: '~0.12'\nrepositories:\n  - full_name: {HOME}\n    role: app\nworkflows:\n  default: standard\n"
-        "defaults:\n  harness: claude-code\n  model: haiku\n"
+async def test_each_step_runs_its_own_harness_value(env: Env) -> None:
+    """Two steps of one run with different harness values: each its own command, model, arguments, tools, env."""
+    glm, kimi = FakeHarness(folder=env.tmp_path / "glm"), FakeHarness(folder=env.tmp_path / "kimi")
+    for fake in (glm, kimi):
+        fake.folder.mkdir()  # type: ignore[union-attr] - set just above
+    env.pool_env = {
+        "ZAI_API_KEY": "zai-secret-value-123456",  # pragma: allowlist secret
+        "OPENROUTER_API_KEY": "or-secret-value-654321",  # pragma: allowlist secret
+    }
+    values = {
+        "glm": harness_value(
+            command=glm.argv(),
+            model="glm-4.6",
+            args=["--verbose"],
+            tools=["Read"],
+            env={"ANTHROPIC_BASE_URL": "https://example.test/anthropic", "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY")},
+        ),
+        "kimi": harness_value(
+            command=kimi.argv(),
+            model="moonshotai/kimi-k2",
+            tools=["read", "grep"],
+            env={"OPENROUTER_API_KEY": secret("OPENROUTER_API_KEY")},
+        ),
+    }
+    activities = {name: env.activities(fake, own_command=True) for name, fake in (("glm", glm), ("kimi", kimi))}
+    for attempt, name in enumerate(("glm", "kimi"), start=1):
+        spec = env.input(attempt=attempt, harness=values[name])
+        await ActivityEnvironment().run(activities[name].agent_step, spec)
+
+    (glm_record,), (kimi_record,) = glm.records(), kimi.records()
+    assert (glm.requests[0].model, glm.requests[0].arguments, glm.requests[0].tools) == (
+        "glm-4.6",
+        ["--verbose"],
+        ["Read"],
     )
-    (home / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
+    assert glm_record["env"]["ANTHROPIC_BASE_URL"] == "https://example.test/anthropic"
+    assert glm_record["env"]["ANTHROPIC_AUTH_TOKEN"] == "zai-secret-value-123456"  # noqa: S105 - a test value
+    assert "OPENROUTER_API_KEY" not in glm_record["env"]  # a secret goes to the command that references it alone
+    assert (kimi.requests[0].model, kimi.requests[0].tools) == ("moonshotai/kimi-k2", ["read", "grep"])
+    assert kimi_record["env"]["OPENROUTER_API_KEY"] == "or-secret-value-654321"  # pragma: allowlist secret
+    assert "ANTHROPIC_AUTH_TOKEN" not in kimi_record["env"]
+    steps = (await env.client.get(f"/api/v1/runs/{env.handle.run_id}")).json()["steps"]
+    assert sorted((s["attempt"], s["model"]) for s in steps) == [(1, "glm-4.6"), (2, "moonshotai/kimi-k2")]
+
+
+async def test_a_secret_value_stays_out_of_the_payloads_log_and_transcripts(env: Env) -> None:
+    leaked = f"I read {TOKEN} from my environment"
+    raw = [json.dumps({"type": "assistant", "text": leaked})]
+    answer = {**DONE, "summary": leaked}
+    harness = FakeHarness(result(answer=answer), stderr=f"token={TOKEN}\n")
+    spec = env.input()
+    harness.folder = env.tmp_path
+    script = json.loads(harness.script().read_text(encoding="utf-8"))
+    script["raw"] = raw
+    script["events"] = [event_line(ProgressEvent(text=leaked))]
+    harness.script = lambda: _written(env.tmp_path / "leak.json", script)  # type: ignore[method-assign]
+
+    got = await ActivityEnvironment().run(env.activities(harness).agent_step, spec)
+
+    assert harness.records()[0]["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == TOKEN  # the command got it
+    assert TOKEN not in spec.model_dump_json()  # the activity's input carries the name only
+    assert TOKEN not in got.model_dump_json()  # nor its result: the summary and outputs are scrubbed
+    step = await env.step()
+    stored = [
+        await env.artifact(got.log_ref or ""),
+        await env.artifact(step["transcript_ref"]),
+        await env.artifact(f"runs/{env.handle.run_id}/implement/1/events.jsonl"),
+        json.dumps(step),
+    ]
+    assert all(TOKEN not in text for text in stored)
+    assert "[scrubbed]" in stored[1]
+
+
+async def test_a_secret_missing_from_the_pool_fails_the_step_as_a_factory_error(env: Env) -> None:
+    env.pool_env = {}
     harness = FakeHarness()
-    await env.run(harness, stages={}, defaults=load_project_config(home).defaults)
-    assert harness.requests[0].model == "haiku"
-    assert (await env.step())["model"] == "haiku"
+    got = await env.run(harness)
+    assert (got.outcome, got.outputs[SESSION_END_OUTPUT]) == ("failed_error", "credential_error")
+    assert "CLAUDE_CODE_OAUTH_TOKEN" in got.summary
+    assert harness.records() == []  # nothing ran
+
+
+def _written(path: Path, script: dict[str, Any]) -> Path:
+    path.write_text(json.dumps(script), encoding="utf-8")
+    return path
 
 
 async def test_step_is_named_after_its_prompt(env: Env) -> None:

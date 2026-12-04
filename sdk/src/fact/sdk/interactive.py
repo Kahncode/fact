@@ -216,7 +216,7 @@ class InteractiveSteps(Component):
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
         try:
-            result = await run.agents.turn(step.id, prompt, message, session.session_id, turn)
+            result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
         except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
             run.raise_if_stopped()
             result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")

@@ -14,6 +14,8 @@ from fact.worker.loader import IncompatibleProjectError, version_id
 from fact.worker.runners import LocalRunner
 from home_repo import HELLO, HomeRepo
 
+pytestmark = pytest.mark.usefixtures("harness_token")  # a runner loads it: its harness's secret is there
+
 
 def _git(*args: str, cwd: Path) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603, S607

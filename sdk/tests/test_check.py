@@ -165,6 +165,40 @@ def test_invalid_interactive_declarations_fail(tmp_path: Path, before: str, afte
     assert found in _messages(fact_dir)
 
 
+NO_RESUME = 'harness(command=["my-agent"])'
+
+
+@pytest.mark.parametrize(
+    ("source", "before", "after"),
+    [
+        (INTERACTIVE, "output=Proposal)", f"output=Proposal, harness={NO_RESUME})"),
+        (INTERACTIVE, "class Talk(Workflow):\n", f"class Talk(Workflow):\n    harness = {NO_RESUME}\n"),
+        (WORKFLOW, 'Agent("Implement")', f'Agent("Implement", harness={NO_RESUME})'),  # it asks: answers resume it
+    ],
+)
+def test_a_step_that_resumes_on_a_harness_without_resume_fails_naming_it(
+    tmp_path: Path, source: str, before: str, after: str
+) -> None:
+    code = source.replace(before, after).replace("import Interactive,", "import Interactive, harness,")
+    fact_dir = write_project(tmp_path, code.replace("import Agent,", "import Agent, harness,"))
+
+    step = "plan" if source is INTERACTIVE else "implement"
+    assert f"{step}: harness 'my-agent' cannot resume a session" in _messages(fact_dir)
+
+
+def test_a_harness_that_resumes_or_a_step_that_never_asks_passes(tmp_path: Path) -> None:
+    resumes = 'harness(command=["my-agent"], capabilities={"resume"})'
+    code = WORKFLOW.replace('Agent("Implement")', f'Agent("Implement", harness={resumes})')
+    code = code.replace("import Agent,", "import Agent, harness,")
+    code = code.replace(
+        "    async def steps", f'    review = Agent("Review", ask=False, harness={NO_RESUME})\n\n    async def steps'
+    )
+    fact_dir = write_project(tmp_path, code)
+    (fact_dir / "prompts" / "review.md").write_text("Review.\n", encoding="utf-8")
+
+    assert check.check(fact_dir) == []
+
+
 @pytest.mark.parametrize(
     ("workflows", "found"),
     [
@@ -192,7 +226,7 @@ def test_a_file_setting_its_workflows_stages_passes(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path)
     _write_file(
         fact_dir,
-        "serves: {types: [bug]}\nstages:\n  '*': {model: opus}\n  checks: {prompt: fix_checks, max_fixes: 1}\n",
+        "serves: {types: [bug]}\nstages:\n  checks: {prompt: fix_checks, max_fixes: 1}\n",
     )
     assert check.check(fact_dir) == []
 
@@ -200,7 +234,7 @@ def test_a_file_setting_its_workflows_stages_passes(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("text", "name", "found"),
     [
-        ("stages:\n  deploy: {model: opus}\n", None, "has no stage 'deploy'"),
+        ("stages:\n  deploy: {max_fixes: 1}\n", None, "has no stage 'deploy'"),
         ("stages:\n  implement: {prompt: missing}\n", None, "prompts/missing.md is missing"),
         ("stages:\n  implement: {modle: opus}\n", None, "modle"),
         ("stages: {}\n", "nowhere", "names workflow 'nowhere', which no workflow defines"),

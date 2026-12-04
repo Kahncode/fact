@@ -36,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
+    from fact.core.harness_spec import Harness
     from fact.core.sandboxes import LIGHT_SANDBOX
     from fact.core.types import (
         PRRef,
@@ -65,6 +66,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
     from fact.sdk.slots import SlotSteps, needs_slot
+    from fact.sdk.step_defaults import HARNESS
     from fact.sdk.stop import StopSteps
     from fact.sdk.task_status import TaskStatusSteps
     from fact.sdk.wakes import Wakes
@@ -152,6 +154,10 @@ class Run:
     def stage(self, stage_id: str) -> StageSettings:
         """Return what the run's workflow file sets for `stage_id` (`.fact/workflows/<name>.yaml`); empty if none."""
         return self.input.stages.get(stage_id) or StageSettings()
+
+    def harness(self, own: Harness | None = None) -> Harness:
+        """Return the harness a session runs with: the step's `own`, else its workflow's, else the SDK's default."""
+        return own or type(self.workflow).harness or HARNESS
 
     def attempts(self, stage_id: str) -> int:
         """Return how many attempts of `stage_id` started so far."""

@@ -56,14 +56,13 @@ class StubStandard:
         return run_input
 
 
-def test_routing_and_step_limits_come_from_the_project() -> None:
+def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.12",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
-            "defaults": {"harness": "claude-code", "model": "haiku"},
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
@@ -71,19 +70,19 @@ def test_routing_and_step_limits_come_from_the_project() -> None:
         ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
     )
     run = run_input(found, "run-1")
-    assert (run.defaults, run.step_defaults) == (config.defaults, config.step_defaults)
+    assert run.step_defaults == config.step_defaults
 
 
 def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.12",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
     )
-    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(model="opus")})
+    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(prompt="fix_bug")})
     workflows = {"standard": WorkflowConfig(), "bugfix": bugfix}
 
     def found(task_type: TaskType) -> FoundTask:
@@ -245,7 +244,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.12",
+            "fact": "~0.13",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

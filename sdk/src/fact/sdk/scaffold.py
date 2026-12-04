@@ -55,7 +55,6 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     config["runner_pool"] = choices.runner_pool
-    config["defaults"] = {"harness": choices.harness, "model": choices.model}
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
     return header + yaml.safe_dump(config, sort_keys=False)
 

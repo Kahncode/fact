@@ -12,19 +12,14 @@ import { spanOf } from "@/lib/github";
 interface ProjectSettings {
   task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
-  defaults: { harness: string; model: string };
   runner_pool: string; // a runner pool of the factory settings, by name
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
 type Project = Schemas["ProjectDetail"];
 
-const HARNESS_ACCOUNTS: Record<string, string> = {
-  "claude-code": "Claude subscription (the Claude Code login fact runs with)",
-};
-
 /** The settings General shows, by their key in the file. */
-const GENERAL_KEYS = ["task_source", "defaults"];
+const GENERAL_KEYS = ["task_source"];
 
 function settingsOf(project: Project): ProjectSettings | undefined {
   return project.settings ? (project.settings as unknown as ProjectSettings) : undefined;
@@ -71,11 +66,7 @@ export function GeneralSection({ project }: { project: Project }) {
     <FileSection title="General" project={project} keys={GENERAL_KEYS}>
       <Fields>
         <Field term="Task tracker">{tracker(settings.task_source)}</Field>
-        <Field term="Default harness">{settings.defaults.harness}</Field>
-        <Field term="Default model">{settings.defaults.model}</Field>
-        <Field term="Agent account">
-          {HARNESS_ACCOUNTS[settings.defaults.harness] ?? settings.defaults.harness}
-        </Field>
+        <Field term="Agent harnesses">In each workflow&apos;s code</Field>
       </Fields>
     </FileSection>
   );

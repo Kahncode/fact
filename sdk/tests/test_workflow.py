@@ -1,8 +1,9 @@
 import pytest
 from fact.core.types import CUT_MARKER, UNTRUSTED_CLOSE
-from fact.sdk import Agent, Checks, Stage, StageGroup, workflow
+from fact.sdk import Agent, Checks, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
+from fact.sdk.step_defaults import HARNESS
 from fact.sdk.types import CheckResult, PRRef, StepExecutor, StepOutcome, StepResult
 
 
@@ -142,3 +143,20 @@ class OwnRun(FactWorkflow):
 def test_the_workflow_decorator_refuses_a_run_method_of_the_projects() -> None:
     with pytest.raises(TypeError, match="the framework owns the run method"):
         workflow("own_run")(OwnRun)
+
+
+def test_a_steps_harness_wins_over_its_workflows_which_wins_over_the_sdks_default() -> None:
+    glm, opus = claude_code(model="glm-4.6"), claude_code(model="opus")
+
+    class Mixed(FactWorkflow):
+        harness = opus
+        implement = Agent("Implement", harness=glm)
+        review = Agent("Review")
+
+    class Plain(FactWorkflow):
+        review = Agent("Review")
+
+    mixed, plain = Mixed().fact_run, Plain().fact_run
+    assert mixed.harness(Mixed.implement.harness) == glm
+    assert mixed.harness(Mixed.review.harness) == opus
+    assert plain.harness(Plain.review.harness) == HARNESS

@@ -3,8 +3,8 @@
 serves:
   types: [feature, chore, bug]
   complexities: [trivial, standard, complex]
-# Per stage id: harness, model, prompt (.fact/prompts/<name>.md) and max_fixes. "*" sets the harness and model of
-# every stage; a field left unset falls through to "*", then to `defaults` in .fact/project.yaml.
+# Per stage id: prompt (.fact/prompts/<name>.md) and max_fixes; a field left unset keeps the code's. Each step's
+# harness and model are in the code (standard.py: `harness = claude_code(...)`).
 stages:
   implement:
     prompt: implement

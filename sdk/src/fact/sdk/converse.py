@@ -35,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
         Reply,
     )
     from fact.core.enums import StepOutcome
+    from fact.core.harness_spec import Harness
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
     from fact.sdk.component import Component
     from fact.sdk.failures import CONTEXT_MAX_BYTES
@@ -119,12 +120,14 @@ class ConverseSteps(Component):
         review_id: int | None = None,
         mentioning_app: bool = False,
         context: str = "",
+        harness: Harness | None = None,
     ) -> Conversation:
         """
         Read the people's comments on PR (or issue) `number` since `since`, answer them in one session, post its replies.
 
         `context` goes before the comments in the session's `$context`. With `review_id`, that review's body and
-        comments are read whatever `since` says. With `mentioning_app`, only the comments that mention the App.
+        comments are read whatever `since` says. With `mentioning_app`, only the comments that mention the App. `harness`
+        is the session's (`fact.sdk.harness`); None, the workflow's.
         """
         run_id = self.run.input.run_id
         spec = CollectCommentsInput(
@@ -138,7 +141,7 @@ class ConverseSteps(Component):
         )
         comments = await self.run.activity(COLLECT_COMMENTS, spec, list[Comment])
         brief = "\n\n".join(p for p in (context, f"## Comments\n\n{comments_text(comments)}") if p)
-        step = await self._read_only_session(stage_id, prompt, cut_text(brief, CONTEXT_MAX_BYTES))
+        step = await self._read_only_session(stage_id, prompt, cut_text(brief, CONTEXT_MAX_BYTES), harness)
         step, answer = parse_conversation(step, decisions)
         if answer is not None and (replies := answer.to_post(comments)):
             key = f"{run_id}:{stage_id}-{self.run.attempts(stage_id)}"
@@ -151,13 +154,13 @@ class ConverseSteps(Component):
                 workflow.logger.warning("%s: posting the replies failed: %s", stage_id, exc.cause or exc)
         return Conversation(step=step, answer=answer, comments=comments)
 
-    async def _read_only_session(self, stage_id: str, prompt: str, context: str) -> StepResult:
+    async def _read_only_session(self, stage_id: str, prompt: str, context: str, harness: Harness | None) -> StepResult:
         """Run the session under the path limit with no path allowed; one that changed anything is refused."""
         checkpoints = self.run.checkpoints
         outside: dict[str, list[str]] = {}
         await checkpoints.limit_to((), read_only=True)
         try:
-            step = await self.run.agents.session(stage_id, prompt, context, pr_text=False, ask=False)
+            step = await self.run.agents.session(stage_id, prompt, context, pr_text=False, ask=False, harness=harness)
         finally:
             try:
                 await checkpoints.checkpoint()

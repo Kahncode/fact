@@ -12,13 +12,15 @@ session open, and committing again retries. A project names this workflow as its
 `.fact/project.yaml`.
 """
 
-from fact.sdk import Interactive, Proposal, Workflow, workflow
+from fact.sdk import Interactive, Proposal, Workflow, claude_code, workflow
 
 
 @workflow("plan")
 class Plan(Workflow):
     light_workspace = True  # the agent reads, searches, edits files and runs git: no setup, nothing executed
     planning = True  # checkpoints push the work branch; only the commit lands it, through a PR under the planning paths
+    # planning is where a weak model costs most: every task it writes runs on it
+    harness = claude_code(model="opus")
 
     plan = Interactive("Plan", prompt="plan", output=Proposal)
 

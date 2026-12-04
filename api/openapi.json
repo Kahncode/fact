@@ -882,13 +882,6 @@
       "GitHubJobCredentials": {
         "description": "What a GitHub runners job runs its run with; never logged, never in a Temporal payload.",
         "properties": {
-          "harness": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Harness",
-            "type": "object"
-          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -908,7 +901,6 @@
           "run_id",
           "project",
           "temporal",
-          "harness",
           "session"
         ],
         "title": "GitHubJobCredentials",
@@ -8528,17 +8520,6 @@
       },
       "WorkflowStageOut": {
         "properties": {
-          "harness": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Harness"
-          },
           "max_fixes": {
             "anyOf": [
               {
@@ -8549,17 +8530,6 @@
               }
             ],
             "title": "Max Fixes"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
           },
           "prompt": {
             "anyOf": [

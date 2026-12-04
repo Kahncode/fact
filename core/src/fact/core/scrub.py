@@ -9,6 +9,7 @@ guarantee: a secret that is neither one of ours nor shaped like a known vendor's
 
 import re
 from collections.abc import Iterable
+from typing import Any
 from urllib.parse import unquote, urlsplit
 
 from fact.core.settings import Settings
@@ -67,6 +68,16 @@ class Scrubber:
         """Scrub a whole text, a private key block across all its lines."""
         return self._scrub(text, _PEM_BLOCK)
 
+    def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
+        """Return JSON data with every string in it scrubbed as a line."""
+        if isinstance(value, str):
+            return self.scrub_line(value)
+        if isinstance(value, dict):
+            return {k: self.scrub_data(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [self.scrub_data(v) for v in value]
+        return value
+
 
 def _url_password(url: str) -> list[str]:
     try:
@@ -85,7 +96,6 @@ def secrets_from_settings(settings: Settings) -> list[str]:
         settings.temporal_jwt_key,
         settings.github_app_private_key,
         settings.github_webhook_secret,
-        settings.claude_code_oauth_token,
         settings.artifact_store.s3.secret_access_key if settings.artifact_store.s3 else None,
     ]
     values = [s.get_secret_value() for s in held if s is not None]

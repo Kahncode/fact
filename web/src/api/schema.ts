@@ -2574,10 +2574,6 @@ export interface components {
          * @description What a GitHub runners job runs its run with; never logged, never in a Temporal payload.
          */
         GitHubJobCredentials: {
-            /** Harness */
-            harness: {
-                [key: string]: string;
-            };
             /** Project */
             project: string;
             /** Run Id */
@@ -5240,12 +5236,8 @@ export interface components {
         };
         /** WorkflowStageOut */
         WorkflowStageOut: {
-            /** Harness */
-            harness?: string | null;
             /** Max Fixes */
             max_fixes?: number | null;
-            /** Model */
-            model?: string | null;
             /** Prompt */
             prompt?: string | null;
             /** Stage */

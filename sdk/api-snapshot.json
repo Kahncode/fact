@@ -657,22 +657,6 @@
         ],
         "type": "object"
       },
-      "Route": {
-        "additionalProperties": false,
-        "properties": {
-          "harness": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "harness",
-          "model"
-        ],
-        "type": "object"
-      },
       "ShellStepDefaults": {
         "additionalProperties": false,
         "properties": {
@@ -788,13 +772,6 @@
           }
         ],
         "default": null
-      },
-      "defaults": {
-        "$ref": "#/$defs/Route",
-        "default": {
-          "harness": "claude-code",
-          "model": "sonnet"
-        }
       },
       "experiments": {
         "additionalProperties": {
@@ -967,6 +944,7 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_resume": "property -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
@@ -974,7 +952,7 @@
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
         "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
       },
-      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, tools: Sequence[str] | None = None, paths: Sequence[str] | None = None, needs_change: bool = False) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None"
     },
     "AgentResult": {
       "entry_type": "class",
@@ -1139,6 +1117,43 @@
         "REJECT": "reject"
       }
     },
+    "Harness": {
+      "entry_type": "class",
+      "members": {
+        "can": "def (self, capability: str) -> bool",
+        "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
+        "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
+        "from_orm": "classmethod (obj: Any) -> Self",
+        "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
+        "model_computed_fields": "attribute: deprecated_instance_property",
+        "model_config": "attribute: dict",
+        "model_construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "model_copy": "def (self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self",
+        "model_dump": "def (self, *, mode: Literal['json', 'python'] | str = 'python', include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> Dict[str, Any]",
+        "model_dump_json": "def (self, *, indent: int | None = None, ensure_ascii: bool = False, include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> str",
+        "model_extra": "property -> Dict[str, Any] | None",
+        "model_fields": "attribute: deprecated_instance_property",
+        "model_fields_set": "property -> set[str]",
+        "model_json_schema": "classmethod (by_alias: bool | None = None, ref_template: str = '#/$defs/{model}', schema_generator: type[GenerateJsonSchema] = <class 'pydantic.json_schema.GenerateJsonSchema'>, mode: JsonSchemaMode = 'validation', *, union_format: Literal['any_of', 'primitive_type_array'] = 'any_of') -> Dict[str, Any]",
+        "model_parametrized_name": "classmethod (params: tuple[TypeForm[Any], ...]) -> str",
+        "model_post_init": "def (self, context: Any, /) -> None",
+        "model_rebuild": "classmethod (*, force: bool = False, raise_errors: bool = True, _parent_namespace_depth: int = 2, _types_namespace: MappingNamespace | None = None) -> bool | None",
+        "model_validate": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, from_attributes: bool | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_json": "classmethod (json_data: str | bytes | bytearray, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_strings": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "name": "property -> str",
+        "parse_file": "classmethod (path: str | Path, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "parse_obj": "classmethod (obj: Any) -> Self",
+        "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
+        "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "secret_names": "def (self) -> list[str]",
+        "update_forward_refs": "classmethod (**localns: Any) -> None",
+        "validate": "classmethod (value: Any) -> Self"
+      },
+      "signature": "(*, command: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], environment: dict[str, str | fact.core.harness_spec.Secret] = <factory>, arguments: tuple[str, ...] = (), model: str | None = None, tools: tuple[str, ...] = (), capabilities: frozenset[str] = frozenset()) -> None"
+    },
     "Home": {
       "entry_type": "class",
       "members": {
@@ -1194,12 +1209,13 @@
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
+        "needs_resume": "attribute: bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None) -> None"
     },
     "OnboardingChoices": {
       "entry_type": "class",
@@ -1233,7 +1249,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, repositories: list[fact.core.onboarding.RepoChoice] = <factory>, home_role: typing.Annotated[str, MaxLen(max_length=50)] = 'app', task_source: str | None = None, runner_pool: <class 'str'> = 'local', harness: <class 'str'> = 'claude-code', model: <class 'str'> = 'sonnet') -> None"
+      "signature": "(*, repositories: list[fact.core.onboarding.RepoChoice] = <factory>, home_role: typing.Annotated[str, MaxLen(max_length=50)] = 'app', task_source: str | None = None, runner_pool: <class 'str'> = 'local') -> None"
     },
     "PRDescription": {
       "entry_type": "class",
@@ -1469,6 +1485,40 @@
       },
       "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True) -> None"
     },
+    "Secret": {
+      "entry_type": "class",
+      "members": {
+        "construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "copy": "def (self, *, include: AbstractSetIntStr | MappingIntStrAny | None = None, exclude: AbstractSetIntStr | MappingIntStrAny | None = None, update: Dict[str, Any] | None = None, deep: bool = False) -> Self",
+        "dict": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False) -> Dict[str, Any]",
+        "from_orm": "classmethod (obj: Any) -> Self",
+        "json": "def (self, *, include: IncEx | None = None, exclude: IncEx | None = None, by_alias: bool = False, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, encoder: Callable[[Any], Any] | None = PydanticUndefined, models_as_dict: bool = PydanticUndefined, **dumps_kwargs: Any) -> str",
+        "model_computed_fields": "attribute: deprecated_instance_property",
+        "model_config": "attribute: dict",
+        "model_construct": "classmethod (_fields_set: set[str] | None = None, **values: Any) -> Self",
+        "model_copy": "def (self, *, update: Mapping[str, Any] | None = None, deep: bool = False) -> Self",
+        "model_dump": "def (self, *, mode: Literal['json', 'python'] | str = 'python', include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> Dict[str, Any]",
+        "model_dump_json": "def (self, *, indent: int | None = None, ensure_ascii: bool = False, include: IncEx | None = None, exclude: IncEx | None = None, context: Any | None = None, by_alias: bool | None = None, exclude_unset: bool = False, exclude_defaults: bool = False, exclude_none: bool = False, exclude_computed_fields: bool = False, round_trip: bool = False, warnings: bool | Literal['none', 'warn', 'error'] = True, fallback: Callable[[Any], Any] | None = None, serialize_as_any: bool = False, polymorphic_serialization: bool | None = None) -> str",
+        "model_extra": "property -> Dict[str, Any] | None",
+        "model_fields": "attribute: deprecated_instance_property",
+        "model_fields_set": "property -> set[str]",
+        "model_json_schema": "classmethod (by_alias: bool | None = None, ref_template: str = '#/$defs/{model}', schema_generator: type[GenerateJsonSchema] = <class 'pydantic.json_schema.GenerateJsonSchema'>, mode: JsonSchemaMode = 'validation', *, union_format: Literal['any_of', 'primitive_type_array'] = 'any_of') -> Dict[str, Any]",
+        "model_parametrized_name": "classmethod (params: tuple[TypeForm[Any], ...]) -> str",
+        "model_post_init": "def (self, context: Any, /) -> None",
+        "model_rebuild": "classmethod (*, force: bool = False, raise_errors: bool = True, _parent_namespace_depth: int = 2, _types_namespace: MappingNamespace | None = None) -> bool | None",
+        "model_validate": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, from_attributes: bool | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_json": "classmethod (json_data: str | bytes | bytearray, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "model_validate_strings": "classmethod (obj: Any, *, strict: bool | None = None, extra: ExtraValues | None = None, context: Any | None = None, by_alias: bool | None = None, by_name: bool | None = None) -> Self",
+        "parse_file": "classmethod (path: str | Path, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "parse_obj": "classmethod (obj: Any) -> Self",
+        "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
+        "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
+        "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "update_forward_refs": "classmethod (**localns: Any) -> None",
+        "validate": "classmethod (value: Any) -> Self"
+      },
+      "signature": "(*, secret: typing.Annotated[str, _PydanticGeneralMetadata(pattern='^[A-Za-z_][A-Za-z0-9_]*$')]) -> None"
+    },
     "SetupChecklist": {
       "entry_type": "class",
       "members": {
@@ -1521,6 +1571,7 @@
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
         "github_event": "def (self, event: GitHubEvent) -> None",
+        "harness": "attribute: ClassVar[Harness | None]",
         "input": "property -> RunInput",
         "light_workspace": "attribute: ClassVar[bool]",
         "manifest": "classmethod () -> list[dict[str, Any]]",
@@ -1539,9 +1590,21 @@
       },
       "signature": "()"
     },
+    "claude_code": {
+      "entry_type": "function",
+      "signature": "(*, model: str | None = 'sonnet', tools: Iterable[str] = (), args: Iterable[str] = (), env: Mapping[str, str | Secret] | None = None) -> Harness"
+    },
+    "harness": {
+      "entry_type": "function",
+      "signature": "(*, command: Iterable[str], env: Mapping[str, str | Secret] | None = None, args: Iterable[str] = (), model: str | None = None, tools: Iterable[str] = (), capabilities: Iterable[str] = ()) -> Harness"
+    },
     "review_context": {
       "entry_type": "function",
       "signature": "(review: Review) -> str"
+    },
+    "secret": {
+      "entry_type": "function",
+      "signature": "(name: str) -> Secret"
     },
     "seed_home": {
       "entry_type": "function",
@@ -1656,5 +1719,5 @@
       "passed": 0
     }
   },
-  "version": "0.12.6"
+  "version": "0.13.0"
 }

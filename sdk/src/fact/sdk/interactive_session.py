@@ -10,6 +10,7 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
+    from fact.core.harness_spec import Harness
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal
     from fact.sdk.steps import Step
 
@@ -21,17 +22,29 @@ type Commit[O: BaseModel] = Callable[[O], Awaitable[object]]
 
 
 class Interactive[O: BaseModel](Step):
-    """A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it."""
+    """
+    A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
+
+    Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`.
+    """
 
     needs_workspace = True
+    needs_resume = True  # every turn after the first resumes the session (`fact.sdk.check`)
 
     def __init__(
-        self, label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True
+        self,
+        label: str,
+        *,
+        prompt: str | None = None,
+        output: type[O] | None = None,
+        writes: bool = True,
+        harness: Harness | None = None,
     ) -> None:
         super().__init__(label, StepExecutor.AGENT)
         self._prompt = prompt
         self.output = output
         self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
+        self.harness = harness  # its turns' harness (`fact.sdk.harness`); None: the workflow's
 
     @property
     def prompt(self) -> str:

@@ -7,7 +7,7 @@ It runs against the real API app (`fixtures/fake_harness.py`). Test modules impo
 import asyncio
 import json
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -25,7 +25,8 @@ from fact.core.harness_protocol import (
     event_line,
 )
 from fact.core.settings import Settings
-from fact.core.types import Route, StageSettings, StepResult, Task, Usage, WorkspaceHandle
+from fact.core.types import StepResult, Task, Usage, WorkspaceHandle
+from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.heartbeats import heartbeating
 from fact.worker.reporting import StepReporter
@@ -46,9 +47,10 @@ EVENTS = [
     event_line(UsageEvent(usage=STREAMED.model_copy(update={"peak_context_tokens": 705}))),
     event_line(ProgressEvent(text="result 1: error_max_turns, 101 turns, session cost $0.2000")),
 ]
-# the run's project defaults and workflow file stages, as `AgentSteps.session` passes them
-DEFAULTS = Route(harness="claude-code", model="sonnet")
-STAGES = {"implement": StageSettings(model="opus")}
+# the step's harness, as `AgentSteps.session` passes it, and what the runner's pool supplies for its secret
+HARNESS = claude_code(model="opus")
+TOKEN = "oauth-token-value-0123456789"  # noqa: S105 - a test value
+POOL_ENV = {"CLAUDE_CODE_OAUTH_TOKEN": TOKEN}
 
 
 def result(
@@ -98,7 +100,10 @@ class FakeHarness:
         path.write_text(json.dumps(script), encoding="utf-8")
         return path
 
-    async def command(self, _spec: AgentStepInput, _name: str) -> list[str]:
+    async def command(self, _spec: AgentStepInput) -> list[str]:
+        return self.argv()
+
+    def argv(self) -> list[str]:
         return [sys.executable, str(FAKE), str(self.script())]
 
     def records(self) -> list[dict[str, Any]]:
@@ -132,10 +137,19 @@ class Env:
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
     session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session
 
-    def activities(self, harness: FakeHarness, client: AsyncClient | None = None, **reporter: float) -> AgentActivities:
+    pool_env: Mapping[str, str] = field(default_factory=lambda: POOL_ENV)  # what the runner's pool supplies
+
+    def activities(
+        self, harness: FakeHarness, client: AsyncClient | None = None, *, own_command: bool = False, **reporter: float
+    ) -> AgentActivities:
+        """Return the activities running `harness`; with `own_command`, the step's harness value names its command."""
         harness.folder = harness.folder or self.tmp_path
         logs = StepReporter("http://test", client or self.client, log_dir=self.tmp_path / "logs", **reporter)
-        return AgentActivities(logs, self.runner, self.on_usage, command=harness.command, follow_interval=0.02)
+        command = None if own_command else harness.command
+        pool = dict(self.pool_env)
+        return AgentActivities(
+            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=0.02
+        )
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401
         values = {
@@ -146,15 +160,14 @@ class Env:
             "task": TASK,
             "prompt_name": "implement",
             "context": "ctx here",
-            "defaults": DEFAULTS,
-            "stages": STAGES,
+            "harness": HARNESS,
             "max_turns": 100,
             "permission_mode": "auto",
         }
         return AgentStepInput.model_validate(values | extra)
 
-    async def run(self, harness: FakeHarness, **extra: object) -> StepResult:
-        return await ActivityEnvironment().run(self.activities(harness).agent_step, self.input(**extra))
+    async def run(self, fake: FakeHarness, /, **extra: object) -> StepResult:
+        return await ActivityEnvironment().run(self.activities(fake).agent_step, self.input(**extra))
 
     async def step(self) -> dict[str, Any]:
         (step,) = (await self.client.get(f"/api/v1/runs/{self.handle.run_id}")).json()["steps"]

@@ -12,7 +12,6 @@ from fact.core.project_config import (
     project_pool,
 )
 from fact.core.settings import REPO_ROOT, Settings
-from fact.core.types import Route
 from pydantic import ValidationError
 
 
@@ -65,15 +64,16 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.12'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.13'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
 
 
-def test_project_defaults_fill_in_the_route(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", BASE + "defaults: {model: opus}\n")
-    assert load_project_config(tmp_path).defaults == Route(harness="claude-code", model="opus")
+def test_a_harness_or_model_in_the_project_yaml_is_refused(tmp_path: Path) -> None:
+    _write(tmp_path, "project.yaml", BASE + "defaults: {harness: claude-code, model: opus}\n")
+    with pytest.raises(ConfigError, match="defaults"):  # harnesses are values in the workflows' code
+        load_project_config(tmp_path)
 
 
 def test_missing_file_named(tmp_path: Path) -> None:
@@ -81,7 +81,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.12'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.13'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 @pytest.mark.parametrize(

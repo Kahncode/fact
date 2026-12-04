@@ -57,9 +57,7 @@ WORKFLOWS_TTL = 180.0  # seconds a workflows answer read from a project's home o
 
 
 class WorkflowStageOut(BaseModel):
-    stage: str  # a stage id, or `*` for every stage
-    harness: str | None = None
-    model: str | None = None
+    stage: str  # a stage id
     prompt: str | None = None  # `.fact/prompts/<prompt>.md`
     max_fixes: int | None = None
 

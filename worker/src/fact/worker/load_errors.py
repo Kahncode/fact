@@ -26,6 +26,7 @@ DOCKER = "docker"  # the cause of a `machine` refusal for Docker unavailable
 GIT = "git"  # git or the network: a clone, a fetch, `ls-remote`
 FILESYSTEM = "filesystem"  # a disk or file-system error
 LOAD = "load"  # any other failure of the machine
+SECRET = "secret"  # a secret a harness references is not in the runner's environment  # noqa: S105  # pragma: allowlist secret
 
 
 class WorkflowLoadError(Exception):

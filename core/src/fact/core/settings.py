@@ -18,7 +18,7 @@ from typing import Any, Literal
 
 from dotenv import dotenv_values
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_blocks
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, SecretStr, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -207,6 +207,11 @@ def _dotenv_path() -> Path:
     return config_file().parent / ".env"
 
 
+def dotenv_values_here() -> dict[str, str]:
+    """Return the variables the settings' `.env` sets (beside `fact.yaml`), those without a value left out."""
+    return {k: v for k, v in dotenv_values(_dotenv_path()).items() if v is not None}
+
+
 _VAR_PATTERN = re.compile(r"\$\{([^}]+)\}")
 
 
@@ -274,11 +279,6 @@ class Settings(BaseSettings):
     github_webhooks: bool = False
     # The App's webhook secret, which signs each delivery (`X-Hub-Signature-256`); `FACT_GITHUB_WEBHOOK_SECRET` in `.env`
     github_webhook_secret: SecretStr | None = None
-    # Claude Code's long-lived login for agent sessions in a container (`claude setup-token`), read from `.env` under
-    # its own name; only the agent command of a `docker` pool run receives it
-    claude_code_oauth_token: SecretStr | None = Field(
-        default=None, validation_alias=AliasChoices("CLAUDE_CODE_OAUTH_TOKEN", "claude_code_oauth_token")
-    )
     # Signs the UI's session cookie outside dev (locally the local token does); a secret, `FACT_SESSION_SECRET` in `.env`
     session_secret: SecretStr | None = None
     # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
@@ -329,15 +329,6 @@ class Settings(BaseSettings):
     def pool(self, name: str) -> RunnerPoolSettings | None:
         """Return the runner pool named `name`; None when the factory settings define none by that name."""
         return next((p for p in self.pools if p.name == name), None)
-
-    def harness_secrets(self) -> dict[str, str]:
-        """
-        Return the environment a container pool gives the harness commands it runs: the Claude Code token when set.
-
-        On the runner's own machine a harness uses its own login, so a `local` pool gives none.
-        """
-        token = self.claude_code_oauth_token
-        return {"CLAUDE_CODE_OAUTH_TOKEN": token.get_secret_value()} if token else {}
 
     def is_dev_environment(self) -> bool:
         return self.env in (AppEnv.LOCAL, AppEnv.TEST, AppEnv.DEV)

@@ -16,7 +16,7 @@ from typing import Any
 
 from fact.core.activity_contract import AgentStepInput, ScriptStepInput
 from fact.core.factory_project import FACTORY_DIR
-from fact.core.types import CUT_MARKER, Route
+from fact.core.types import CUT_MARKER
 from fact.worker.prompts import prompt_file
 from fact.worker.reporting import StepContext
 
@@ -41,15 +41,13 @@ def cut_warnings(values: dict[str, str]) -> list[str]:
     ]
 
 
-async def record_agent(
-    step: StepContext, spec: AgentStepInput, route: Route, values: dict[str, str], prompt: str
-) -> None:
+async def record_agent(step: StepContext, spec: AgentStepInput, values: dict[str, str], prompt: str) -> None:
     """Store the rendered prompt as `prompt.md` and record the agent step's inputs on its row."""
     key = await attach_text(step, PROMPT_NAME, prompt)
     template = prompt_file(spec.prompt_name)
     inputs: dict[str, Any] = {
-        "harness": route.harness,
-        "model": route.model,
+        "harness": spec.harness.name,
+        "model": spec.harness.model,
         "prompt": spec.prompt_name,
         "template": f"{FACTORY_DIR}/{template}" if spec.factory_prompts else template,  # the factory's own
         "context": values,
