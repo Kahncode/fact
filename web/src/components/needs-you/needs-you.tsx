@@ -10,7 +10,6 @@ import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { DraftCard } from "@/components/needs-you/draft";
-import { FiledCard } from "@/components/needs-you/filed";
 import { HeldCard } from "@/components/needs-you/held";
 import { NeedNotificationType, questionOf, type Need } from "@/components/needs-you/need";
 import { RefusalCard } from "@/components/needs-you/refusal";
@@ -167,17 +166,6 @@ function NeedCard(props: NeedsYouProps) {
         showRun={need.run_id !== here}
         handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
         run={run}
-      />
-    ) : null;
-  }
-  if (need.notification_type === "task_filed") {
-    return need.task_key ? (
-      <FiledCard
-        project={project}
-        taskKey={need.task_key}
-        runId={need.run_id}
-        showTask={need.task_key !== taskHere}
-        showRun={need.run_id !== here}
       />
     ) : null;
   }

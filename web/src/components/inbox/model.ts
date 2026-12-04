@@ -50,13 +50,15 @@ export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
 /**
  * The notification types that only inform (`fact.core.enums.INFORMATIONAL_NOTIFICATION_TYPES`): read, they leave the
  * inbox. A failed run asks nothing: the scheduler retries a failure, and a hold asks what a person must do; a scrubbed
- * secret went out scrubbed, and rotating a real one happens outside fact.
+ * secret went out scrubbed, and rotating a real one happens outside fact; a task a run filed is news, triaged from the
+ * Tasks tab.
  */
 export const INFORMS: ReadonlySet<string> = new Set([
   "run_finished",
   "step_notice",
   "run_failed",
   "secret_scrubbed",
+  "task_filed",
 ]);
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
@@ -149,7 +151,7 @@ export function askOf(item: Notification): string {
     case "task_held":
       return heldReason(item.title) ?? "reschedule it, or mark it done";
     case "task_filed":
-      return "a run filed it: plan it, or mark it ready";
+      return "a run filed it";
     default:
       return body || item.title;
   }

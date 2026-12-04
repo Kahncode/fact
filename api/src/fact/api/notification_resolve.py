@@ -17,7 +17,7 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
 - `task_filed` (a task a run nobody watches filed, `notifications.task_key` the new task's; `fact.api.filed_notifications`):
   the task was triaged: its mirror row turned `fact:ready` or `fact:running`, or closed, or a run of it was created.
-- `run_finished`, `step_notice`, `run_failed` and `secret_scrubbed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
+- `run_finished`, `step_notice`, `run_failed`, `secret_scrubbed` and `task_filed` (`INFORMATIONAL_NOTIFICATION_TYPES`): read
   (`POST /notifications/{id}/read`), as they ask nothing; the rules above clear one never read.
 - `error` (a version the worker refused, keyed `version_refused:<project>:...`): the worker resolves the project's
   once a version of it loads (`fact.worker.refusals` through `POST /refusals/resolve`, those without a project

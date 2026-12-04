@@ -1,8 +1,9 @@
 """
 When a `task_filed` leaves the inbox: once its task no longer waits for triage (`docs/spec/11-ui-and-notifications.md`).
 
-A run nobody watches (`report`) files a task `fact:planned` and tells a person (`task_filed`, about the new task's
-key). It asks for triage, Plan or Mark ready, so it resolves once the task is triaged, whoever did it:
+A run files a task on its own (a `report`, a follow-up) and tells a person (`task_filed`, about the new task's key).
+It only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): reading it resolves it, and so does the task's triage, whoever
+did it, should nobody read it:
 
 - the task's mirror row turns `fact:ready` or `fact:running`, or closed (`task_triaged`, from `fact.api.mirror.store`);
 - a run of the task is created, Plan's included (`fact.api.notification_resolve.run_created`);

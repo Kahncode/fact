@@ -123,7 +123,7 @@ class NotificationType(StrEnum):
     RUN_FAILED = "run_failed"  # a run ended badly: failed, or gave up and needs a person
     RUN_FINISHED = "run_finished"  # a run ended any other way worth telling a person about
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
-    TASK_FILED = "task_filed"  # a run nobody watches (a `report`) created a task: Plan it or mark it ready
+    TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
     DRAFT_SAVED = "draft_saved"  # a planning session's run stopped idle: its draft waits for Resume planning or Discard
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
@@ -132,8 +132,8 @@ class NotificationType(StrEnum):
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
-# hold (`task_held`) asks for what a person must do, and a task an unattended run filed (`task_filed`) asks for its
-# triage; a scrubbed secret (`secret_scrubbed`) went out scrubbed, and rotating a real one happens outside fact. Every
+# hold (`task_held`) asks for what a person must do; a task a run filed (`task_filed`) is news, its triage the Tasks
+# tab's (it shows `Planned` or `Idea` there); a scrubbed secret (`secret_scrubbed`) went out scrubbed, and rotating a real one happens outside fact. Every
 # other type asks a person for something and leaves the inbox only once that is done (`fact.api.notification_resolve`);
 # none is ever dismissed by hand.
 INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
@@ -142,6 +142,7 @@ INFORMATIONAL_NOTIFICATION_TYPES: frozenset[str] = frozenset(
         NotificationType.STEP_NOTICE,
         NotificationType.RUN_FAILED,
         NotificationType.SECRET_SCRUBBED,
+        NotificationType.TASK_FILED,
     }
 )
 
