@@ -8,7 +8,12 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   const filters = page
     .getByRole("navigation", { name: "Inbox" })
     .getByRole("group", { name: "Show" });
-  await expect(filters.getByRole("button", { name: "All 4" })).toBeVisible();
+  // how many are open depends on what the other scenarios read: an item that only informs (the failed run, the filed
+  // task) leaves the inbox once opened
+  const all = filters.getByRole("button", { name: /^All \d+$/ });
+  const count = async () => Number(/\d+/.exec((await all.textContent()) ?? "")?.[0]);
+  await expect(all).toBeVisible();
+  const before = await count();
 
   // one row per task: its notification type and what it needs under its title
   await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
@@ -23,7 +28,7 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
     timeout: 15_000,
   });
   await expect(page.getByRole("button", { name: /Question · / })).toHaveCount(0);
-  await expect(filters.getByRole("button", { name: "All 3" })).toBeVisible();
+  await expect.poll(count).toBeLessThan(before);
 });
 
 test("the pane is one card that scrolls inside itself, beside the list", async ({ page }) => {
