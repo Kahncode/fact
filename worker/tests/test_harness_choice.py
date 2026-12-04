@@ -55,6 +55,11 @@ async def test_a_clone_stopped_on_merge_conflicts_runs_the_factory_s_harness(env
     git("checkout", "main", cwd=clone)
     commit(clone, "main\n", "main")
     git("checkout", "task", cwd=clone)
-    stopped = subprocess.run(["git", "merge", "main"], cwd=clone, capture_output=True, check=False)  # noqa: S607
-    assert stopped.returncode != 0
+    stopped = subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "main"],  # noqa: S607
+        cwd=clone,
+        capture_output=True,
+        check=False,
+    )
+    assert b"CONFLICT" in stopped.stdout
     assert (await command(env))[0] == "uvx"
