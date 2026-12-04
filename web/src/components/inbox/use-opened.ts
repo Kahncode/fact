@@ -55,8 +55,12 @@ export function useOpened(
     ...notificationQuery(selected ?? 0, project),
     enabled: selected !== undefined && inList === undefined && keptRead === undefined,
   });
+  // only while the list does not hold it: once it does, its filter decides (an earlier read stays cached)
   const alone =
-    single.data && single.data.id === selected && single.data.resolved_at === null
+    inList === undefined &&
+    single.data &&
+    single.data.id === selected &&
+    single.data.resolved_at === null
       ? single.data
       : undefined;
   const opened = listed ?? alone;
