@@ -19,7 +19,7 @@ The map of what is not done yet. Work that is specced and tracked is a GitHub is
 
 **1.0 is** (decided 4 Dec 2026, `16-decisions.md`, What 1.0 is): cloud hosted; fact built by the production factory, not a local one; reasonable security; fact public, read only; the SDK, abstractions and API reviewed and committed, so breaking changes are rare. Compute and keys are the user's own: fact holds no third-party credential (`16-decisions.md`, Secrets come from the runner pool).
 
-**Not in 1.0:** spend limits (bring your own key and compute), the Daytona pool, model screening of untrusted content (#273), outsiders' issues (1.0 runs maintainers' issues only), organizations beyond rows (project names stay one namespace, so they change no URL).
+**Not in 1.0:** spend limits (bring your own key and compute), the Daytona pool, outsiders' issues (1.0 runs maintainers' issues only), organizations beyond rows (project names stay one namespace, so they change no URL).
 
 Items below link the sections further down rather than repeat them; an item with no issue gets filed when planned.
 
@@ -48,7 +48,9 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 
 ### Reasonable security
 
-Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: secret redaction #699–#703, edge protection and the Cloudflare pass (go-live #423), anonymous reads that reach GitHub #525, the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar.
+**Model screening of untrusted content (#273) is a major blocker: 1.0 does not ship without it.** Every piece of untrusted content that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, measured on fact's own inputs (layer 4, `14-dogfooding-and-safety.md`, Security strategy).
+
+Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: secret redaction #699–#703, edge protection and the Cloudflare pass (go-live #423), anonymous reads that reach GitHub #525, the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar.
 
 ### fact public, read only
 
@@ -87,7 +89,7 @@ Goal: a public project can take issues and PRs from strangers, and the public si
 
 | Item | Issue | Priority |
 |---|---|---|
-| Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | |
+| Screen untrusted content with a model (Jev first, then Haiku), measured on fact's own inputs: layer 4 after the easy guards | #273 | 1.0 blocker |
 | Egress allowlist: a proxy with a default list each project extends in `.fact/project.yaml`; also refuses host and LAN addresses | no issue | |
 | Open source projects: a maintainer approves an outsider's issue text (the text pinned when marked ready, held again on an outsider's edit) instead of runs taking maintainers' issues only | no issue | |
 | At 1.0: `merge_all` becomes `merge` in `.fact/workflows/standard.py`, so the sensitive paths in its classify rules wait for a person | no issue | at 1.0 |
