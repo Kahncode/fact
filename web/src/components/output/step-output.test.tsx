@@ -7,10 +7,10 @@ import { StepOutput } from "@/components/output/step-output";
 import { renderWithQuery } from "@/test/render";
 import { serveOutput } from "@/test/output";
 import { http, server } from "@/test/server";
-import transcript from "@/test/transcript.jsonl?raw";
+import events from "@/test/events.jsonl?raw";
 
-// A recorded `stream-json` transcript: the agent reads code, then asks a `reviewer` subagent, which asks an
-// `Explore` subagent of its own, then answers with a structured output. The step's prompt is its input.
+// A recorded transcript of fact's events: the agent reads code, runs the tests (which fail), and answers; its usage
+// comes in `usage` events, its answer is the step's outputs. The step's prompt is its input.
 
 const STEP: Schemas["StepOut"] = {
   id: "s1",
@@ -25,7 +25,7 @@ const STEP: Schemas["StepOut"] = {
   model: "sonnet",
   queued_at: null,
   started_at: "2026-11-29T10:00:00Z",
-  ended_at: "2026-11-29T10:01:00Z",
+  ended_at: "2026-11-29T10:00:22Z",
   wait_seconds: 0,
   tokens_in: 0,
   tokens_out: 0,
@@ -38,58 +38,51 @@ const STEP: Schemas["StepOut"] = {
   log_ref: null,
   transcript_ref: "runs/r1/implement/1/transcript.jsonl",
   inputs: null,
-  outputs: null,
+  outputs: {
+    status: "done",
+    summary: "Made the widget return 1, covered by test_widget.",
+    assumptions: ["The widget keeps its name."],
+  },
 };
 
 // an edit after the answer, in a work row of its own: two lines for one, and a failed write
 const EDITS = [
   {
-    type: "assistant",
-    message: {
-      id: "msg_e",
-      content: [
-        {
-          type: "tool_use",
-          id: "toolu_edit",
-          name: "Edit",
-          input: {
-            file_path: "/workspace/src/widget.py",
-            old_string: "return 0",
-            new_string: "x = 1\nreturn x\n",
-          },
-        },
-        {
-          type: "tool_use",
-          id: "toolu_w",
-          name: "Write",
-          input: { file_path: "/workspace/notes.md", content: "a" },
-        },
-      ],
+    event: "tool_call",
+    id: "call_edit",
+    name: "Edit",
+    input: {
+      file_path: "/workspace/src/widget.py",
+      old_string: "return 0",
+      new_string: "x = 1\nreturn x\n",
     },
-    parent_tool_use_id: null,
   },
   {
-    type: "user",
-    message: {
-      content: [
-        { type: "tool_result", tool_use_id: "toolu_edit", content: "ok" },
-        { type: "tool_result", tool_use_id: "toolu_w", content: "denied", is_error: true },
-      ],
-    },
-    parent_tool_use_id: null,
+    event: "tool_call",
+    id: "call_w",
+    name: "Write",
+    input: { file_path: "/workspace/notes.md", content: "a" },
   },
+  { event: "tool_result", id: "call_edit", output: "ok" },
+  { event: "tool_result", id: "call_w", output: "denied", is_error: true },
 ]
-  .map((message) => JSON.stringify(message) + "\n")
+  .map((event) => JSON.stringify(event) + "\n")
   .join("");
 
-function showTranscript(edits = false) {
-  const text = edits ? transcript.trimEnd() + "\n" + EDITS : transcript;
-  const middle = text.indexOf("toolu_rev"); // a chunk ending inside a line
+function showTranscript({ edits = false, step = STEP } = {}) {
+  const text = edits ? events + EDITS : events;
+  const middle = text.indexOf("call_r2"); // a chunk ending inside a line
   server.use(
     serveOutput("transcript", [text.slice(0, middle), text.slice(middle)]).handler,
     serveOutput("log", []).handler,
   );
-  renderWithQuery(<StepOutput step={STEP} />);
+  renderWithQuery(<StepOutput step={step} />);
+}
+
+/** The paragraph whose whole text is `text` (a usage line spans several elements). */
+function line(text: string) {
+  return (_: string, element: Element | null) =>
+    element?.tagName === "P" && element.textContent === text;
 }
 
 function tabNames() {
@@ -101,6 +94,8 @@ test("tool calls between two messages fold into one line that opens on each call
   showTranscript();
 
   expect(await screen.findByText("I'll look at the widget code first.")).toBeInTheDocument();
+  expect(screen.getByText("Make the widget return 1.")).toBeInTheDocument(); // the prompt
+  expect(screen.queryByText("compacting the context")).not.toBeInTheDocument(); // progress is the log's
   const work = screen.getByRole("button", { name: "Worked 7s · ran 1 command · read 2 files" });
   expect(screen.queryByText("Bash: List the sources")).not.toBeInTheDocument();
 
@@ -109,46 +104,54 @@ test("tool calls between two messages fold into one line that opens on each call
   const calls = screen.getByRole("group", { name: "Tool calls" });
   expect(within(calls).getByText("Bash: List the sources")).toBeInTheDocument();
   expect(within(calls).getByText("Read: /workspace/src/widget.py")).toBeInTheDocument();
-  expect(within(calls).getByText(/assert widget\(\) == 1/)).toBeInTheDocument(); // a result in text blocks
+  expect(within(calls).getByText(/assert widget\(\) == 1/)).toBeInTheDocument();
 });
 
-test("a subagent opens its transcript beside its parent's, and a breadcrumb walks back up", async () => {
+test("a live transcript follows new events, its bar showing the usage they reported last", async () => {
+  const stream = serveOutput(
+    "transcript",
+    [events.split("\n").slice(0, 5).join("\n") + "\n"],
+    false,
+  );
+  server.use(stream.handler, serveOutput("log", [], false).handler);
+  renderWithQuery(
+    <StepOutput step={{ ...STEP, status: "running", outcome: null, outputs: null }} />,
+  );
+
+  expect(
+    await screen.findByText(line("cost unknown · 12.8K tokens in · 40 out · 1 turns")),
+  ).toBeInTheDocument();
+  expect(tabNames()).toEqual(["Transcript", "Log"]); // no answer while it runs
+
+  const send = await stream.live;
+  send(
+    [
+      { event: "message", role: "assistant", text: "Still reading." },
+      { event: "usage", usage: { tokens_in: 20000, tokens_out: 70, cost_usd: 0.1, turns: 2 } },
+    ]
+      .map((event) => JSON.stringify(event) + "\n")
+      .join(""),
+  );
+
+  expect(await screen.findByText("Still reading.")).toBeInTheDocument();
+  expect(screen.getByText(line("$0.10 · 20K tokens in · 70 out · 2 turns"))).toBeInTheDocument();
+});
+
+test("the transcript downloads fact's events, and the raw transcript beside them", async () => {
   showTranscript();
 
-  const reviewer = await screen.findByRole("button", {
-    name: /reviewer.*Review the widget change.*done.*10s/,
-  });
-  expect(screen.queryByText("Checking which tests cover the widget.")).not.toBeInTheDocument();
-
-  fireEvent.click(reviewer);
-  const pane = screen.getByRole("region", { name: "Subagent reviewer" });
-  expect(within(pane).getByText("Checking which tests cover the widget.")).toBeInTheDocument();
-  expect(within(pane).getByRole("region", { name: "Returned" })).toHaveTextContent("Looks good.");
-
-  fireEvent.click(within(pane).getByRole("button", { name: /Explore.*Find the widget's tests/ }));
-
-  const deeper = screen.getByRole("region", { name: "Subagent Explore" });
-  expect(within(deeper).getByRole("navigation", { name: "Subagents" })).toHaveTextContent(
-    "Main›reviewer›Explore",
+  const raw = await screen.findByRole("link", { name: "Raw transcript" });
+  expect(raw).toHaveAttribute("href", "/api/v1/artifacts/runs/r1/implement/1/transcript.jsonl");
+  expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+    "href",
+    "/api/v1/artifacts/runs/r1/implement/1/events.jsonl",
   );
-  expect(
-    within(deeper).getByRole("button", { name: "Worked 1s · ran 1 file search" }),
-  ).toBeInTheDocument();
-  expect(within(deeper).getByRole("region", { name: "Returned" })).toHaveTextContent(
-    "One test file calls widget(): src/test_widget.py.",
-  );
-  // its parent's transcript is the one beside it now
-  expect(screen.getByRole("list", { name: "Transcript of reviewer" })).toBeInTheDocument();
-
-  fireEvent.click(within(deeper).getByRole("button", { name: "Main" }));
-  expect(screen.queryByRole("region", { name: /^Subagent/ })).not.toBeInTheDocument();
-  expect(screen.getByRole("list", { name: "Transcript" })).toBeInTheDocument();
 });
 
 test("the tabs run from the step's transcript to its output, the answer a card with its tokens and cost", async () => {
   showTranscript();
 
-  await screen.findByRole("tab", { name: "Transcript" });
+  await screen.findByText("I'll look at the widget code first.");
   expect(tabNames()).toEqual(["Transcript", "Log", "Output"]); // no inputs recorded, no edits
   expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   expect(screen.queryByRole("region", { name: "Answer" })).not.toBeInTheDocument();
@@ -158,17 +161,29 @@ test("the tabs run from the step's transcript to its output, the answer a card w
   expect(answer).toHaveTextContent("done");
   expect(answer).toHaveTextContent("Made the widget return 1, covered by test_widget.");
   expect(within(answer).getByRole("listitem")).toHaveTextContent("The widget keeps its name.");
+  // nothing recorded on the step: the usage its events reported last
   expect(answer).toHaveTextContent("$0.42 · 80K tokens in · 900 out · 6 turns · 22s");
 });
 
+test("a step that ended without an answer shows its outcome and its last message", async () => {
+  const step = { ...STEP, outcome: "failed_error", outputs: {}, tokens_in: 5000, tokens_out: 50 };
+  showTranscript({ step });
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Output" }));
+  const answer = screen.getByRole("region", { name: "Answer" });
+  expect(answer).toHaveTextContent("failed_error");
+  expect(answer).toHaveTextContent("Done: the widget returns 1.");
+  expect(answer).toHaveTextContent("cost unknown · 5K tokens in · 50 out · 22s"); // as the step recorded it
+});
+
 test("files edited lists each file with its lines, and a file opens its call in the transcript", async () => {
-  showTranscript(true);
+  showTranscript({ edits: true });
 
   fireEvent.click(await screen.findByRole("tab", { name: "Files edited" }));
   const files = screen.getByRole("list", { name: "Files edited" });
   const [widget, notes] = within(files).getAllByRole("button");
-  expect(widget).toHaveTextContent(/^src\/widget\.py1 edit\+2−1$/);
-  expect(notes).toHaveTextContent(/^notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
+  expect(widget).toHaveTextContent(/^\/workspace\/src\/widget\.py1 edit\+2−1$/);
+  expect(notes).toHaveTextContent(/^\/workspace\/notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
 
   if (!widget) throw new Error("no file row");
   fireEvent.click(widget);

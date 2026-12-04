@@ -9,12 +9,13 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
   An anonymous visitor follows one public project (`project:<name>`, the `stream()` policy checks it), receives only
   its hints, and the stream ends at its next hint once the project is no longer public; at most
   `api.anonymous_stream_limit` such streams are open at once (429 past it).
-- `GET /runs/{run}/stages/{stage}/attempts/{n}/output/{log|transcript}/stream?offset=n`: a step's output text from byte
-  `offset`, then each chunk as it is appended, and `end` once the step has ended and the file is complete. A write
-  through the API wakes it (the local store's presigned uploads); with the S3 store the runner writes straight to
+- `GET /runs/{run}/stages/{stage}/attempts/{n}/output/{log|transcript|raw_transcript}/stream?offset=n`: a step's output
+  text from byte `offset`, then each chunk as it is appended, and `end` once the step has ended and the file is
+  complete. The transcript is fact's transcript events (`events.jsonl`), the raw transcript the harness's own output
+  (`transcript.jsonl`). A write through the API wakes it (the local store's presigned uploads); with the S3 store the runner writes straight to
   storage, so it looks every second. The one path the UI reads output through: an anonymous visitor of a public project
   reads it too, every line scrubbed (`fact.core.secrets`), only whole lines sent (`19-cloud.md`, Auth: Views, not files).
-- `GET /steps/{id}/output/{log|transcript}/stream`: the same by step id, signed in only.
+- `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
 
@@ -52,13 +53,23 @@ MAX_HELD_LINE = 1024 * 1024  # a scrubbed stream sends a line this long without 
 
 
 class OutputName(StrEnum):
-    """A step's output files: its log, and an agent step's transcript."""
+    """
+    A step's output files: its log and, for an agent step, its transcript and its raw transcript.
+
+    The transcript is fact's transcript events (`fact.core.harness_protocol`), the same for every harness, which the
+    UI renders; the raw transcript is the harness's native output, kept for debugging.
+    """
 
     LOG = "log"
     TRANSCRIPT = "transcript"
+    RAW_TRANSCRIPT = "raw_transcript"
 
 
-FILE_NAMES = {OutputName.LOG: "output.log", OutputName.TRANSCRIPT: "transcript.jsonl"}
+FILE_NAMES = {
+    OutputName.LOG: "output.log",
+    OutputName.TRANSCRIPT: "events.jsonl",
+    OutputName.RAW_TRANSCRIPT: "transcript.jsonl",
+}
 
 
 @router.get("/stream", dependencies=[USER, stream()], response_class=EventSourceResponse)
@@ -150,7 +161,9 @@ async def attempt_output_stream(  # noqa: PLR0913, PLR0917 - the attempt's path,
     last_event_id: LastEventId = None,
 ) -> EventSourceResponse:
     """
-    Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.
+    Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.
+
+    The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
 
     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
     as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets

@@ -11,12 +11,14 @@ import { ContentTabs } from "@/components/ui/content-tabs";
 import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
 import { useOutputStream } from "@/lib/output-stream";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
-import { buildTranscript, parseMessage } from "@/lib/transcript";
+import { stepAnswer } from "@/lib/step-answer";
+import { buildTranscript, parseEvent } from "@/lib/transcript";
 
 // A step attempt's output in its side panel, as tabs from what it received to what it gave: for an agent step its
 // prompt (as the agent got it), its inputs, its transcript (the first shown), the log, the files the agent edited and
 // its answer; for another step its inputs, the log and its outputs. A tab with nothing to show for the step is left
-// out. The transcript and log follow the output stream; the download is the artifact file itself.
+// out. The transcript (fact's transcript events) and log follow the output stream; the download is the artifact file
+// itself, and the transcript's bar also downloads the raw transcript (the harness's own output).
 
 type Step = Schemas["StepOut"];
 type Tab = "prompt" | "inputs" | "transcript" | "log" | "files" | "answer";
@@ -85,12 +87,13 @@ function shownTabs(flags: [Tab, unknown][]): Tab[] {
 }
 
 function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
-  const output = useOutputStream(step, "transcript", parseMessage);
+  const output = useOutputStream(step, "transcript", parseEvent);
   const root = useMemo(
     () => buildTranscript(output.items, output.count),
     [output.items, output.count],
   );
   const files = useMemo(() => filesEdited(root), [root]);
+  const answer = useMemo(() => stepAnswer(step, root), [step, root]);
   const [tab, setTab] = useState<Tab>("transcript");
   // a file opened from Files edited: the transcript mounts afresh at its first call
   const [focus, setFocus] = useState<{ place: CallPlace; n: number }>();
@@ -100,7 +103,7 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
     ["transcript", true],
     ["log", true],
     ["files", files.length > 0],
-    ["answer", root.answer],
+    ["answer", answer],
   ]);
   const shown = tabs.includes(tab) ? tab : "transcript";
   const select = (next: Tab) => {
@@ -120,7 +123,8 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
           count={output.count}
           live={live}
           focus={focus?.place}
-          download={downloadUrl(step.transcript_ref ?? artifactKey(step, "transcript.jsonl"))}
+          download={downloadUrl(artifactKey(step, "events.jsonl"))}
+          raw={downloadUrl(step.transcript_ref ?? artifactKey(step, "transcript.jsonl"))}
         />
       )}
       {shown === "log" && <Log step={step} />}
@@ -134,9 +138,9 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
           }}
         />
       )}
-      {shown === "answer" && root.answer && (
+      {shown === "answer" && answer && (
         <div className="min-h-0 flex-1 overflow-auto">
-          <AnswerCard answer={root.answer} />
+          <AnswerCard answer={answer} />
         </div>
       )}
     </Tabs>

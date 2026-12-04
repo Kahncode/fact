@@ -11,7 +11,7 @@ test("the answer's JSON view shows the structured output and copies it", async (
     <AnswerCard
       answer={{
         isError: false,
-        subtype: "success",
+        outcome: "passed",
         text: "",
         structured,
         costUsd: 0.5,
