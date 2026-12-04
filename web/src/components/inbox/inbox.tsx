@@ -183,13 +183,26 @@ export function Inbox({
       ? here.write
       : each.project_id == null ||
         allowed({ access: accessOf(each) ?? "read", signedIn: true }).write;
-  const item = useOpened(listed, selected, onSelect, { project, writes });
+  const visible = useMemo(
+    () => new Set(rows.flatMap((row) => row.items.map((each) => each.id))),
+    [rows],
+  );
+  const next = (id: number) => {
+    const at = rows.findIndex((row) => row.items.some((each) => each.id === id));
+    return (rows[at + 1] ?? rows[at - 1])?.items[0]?.id;
+  };
+  const item = useOpened(listed, selected, onSelect, {
+    project,
+    writes,
+    shown: (id) => visible.has(id),
+    next,
+  });
   const open = (each: Notification) => {
     setCursor(each.id);
     item.open(each);
   };
   useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
-  useOpenFirst(order, selected, onSelect);
+  useOpenFirst(order, list.data !== undefined, selected, item.hidden, onSelect);
   const nameOf = (id: number | null | undefined) =>
     projects.data?.find((known) => known.id === id)?.name;
   const projectName = project ?? nameOf(item.opened?.project_id);
@@ -305,18 +318,23 @@ function OpenedAccess({
   return across ? <ProjectAccess access={access}>{children}</ProjectAccess> : <>{children}</>;
 }
 
-/** Open the first item while none is: the pane, always beside the list, is never empty while the list is not. */
+/**
+ * Open the first item while none shows (nothing selected, or the selection resolved or filtered out), or none when the
+ * list is empty: the pane, always beside the list, is never empty while the list is not, nor shows what it does not.
+ */
 function useOpenFirst(
   order: readonly Notification[],
+  loaded: boolean,
   selected: number | undefined,
+  hidden: boolean,
   onSelect: (id: number | undefined) => void,
 ) {
   const first = order[0]?.id;
   useEffect(() => {
-    if (selected === undefined && first !== undefined) {
+    if (loaded && (hidden || selected === undefined) && first !== selected) {
       onSelect(first);
     }
-  }, [selected, first, onSelect]);
+  }, [loaded, hidden, selected, first, onSelect]);
 }
 
 /** The open list is one page, the newest: say so when there are more than it shows. */
