@@ -14,7 +14,8 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
   complete. The transcript is fact's transcript events (`events.jsonl`), the raw transcript the harness's own output
   (`transcript.jsonl`). A write through the API wakes it (the local store's presigned uploads); with the S3 store the runner writes straight to
   storage, so it looks every second. The one path the UI reads output through: an anonymous visitor of a public project
-  reads it too, every line scrubbed (`fact.core.secrets`), only whole lines sent (`19-cloud.md`, Auth: Views, not files).
+  reads it too, the stored bytes as a member does, as the runner scrubbed them before uploading (`19-cloud.md`, Auth:
+  Views, not files; Secrets are scrubbed on write).
 - `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """
@@ -36,7 +37,6 @@ from fact.api.stream_access import AnonymousSlot, scope_of
 from fact.core.artifacts import ArtifactStore, LocalArtifactStore, step_key
 from fact.core.enums import StepStatus
 from fact.core.models import Project, Step
-from fact.core.secrets import Held, scrub
 from fastapi import APIRouter, Header, HTTPException, Path, Query, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -49,7 +49,6 @@ router = APIRouter(prefix="/api/v1")
 PING_SECONDS = 15  # a comment line, so proxies keep an idle stream open
 CHUNK = 64 * 1024
 STORAGE_POLL_SECONDS = 1.0  # how often a stream looks at a store the API does not see written (S3)
-MAX_HELD_LINE = 1024 * 1024  # a scrubbed stream sends a line this long without its newline, scrubbed as one line
 
 
 class OutputName(StrEnum):
@@ -165,9 +164,8 @@ async def attempt_output_stream(  # noqa: PLR0913, PLR0917 - the attempt's path,
 
     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
 
-    The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
-    as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets
-    and known token shapes (best effort), the offsets still the stored file's bytes.
+    The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in or an
+    anonymous visitor of a public project, the text is as stored: the runner scrubbed it before uploading.
     """
     sessions: async_sessionmaker[AsyncSession] = request.app.state.sessions
     query = select(Step).where(Step.run_id == run_id, Step.stage_id == stage_id, Step.attempt == attempt)
@@ -175,9 +173,7 @@ async def attempt_output_stream(  # noqa: PLR0913, PLR0917 - the attempt's path,
         step = await session.scalar(query)
     if step is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown step")
-    viewer: Viewer = request.state.viewer
-    held = request.app.state.held if viewer.principal is Principal.ANONYMOUS else None
-    return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset, held)
+    return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset)
 
 
 @router.get(
@@ -204,40 +200,20 @@ async def output_stream(
         step = await session.get(Step, step_id)
     if step is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown step: {step_id}")
-    return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset, None)
+    return _stream_output(request, step, name, last_event_id if last_event_id is not None else offset)
 
 
-def _stream_output(
-    request: Request, step: Step, name: OutputName, start: int, held: Held | None
-) -> EventSourceResponse:
+def _stream_output(request: Request, step: Step, name: OutputName, start: int) -> EventSourceResponse:
     # Always the attempt's own key, never the stored ref: a row written before refs were checked could point anywhere.
     key = step_key(step.run_id, step.stage_id, step.attempt, FILE_NAMES[name])
-    reader = _OutputReader(request.app.state, step.id, key, held)
+    reader = _OutputReader(request.app.state, step.id, key)
     return EventSourceResponse(reader.events(start), ping=PING_SECONDS)
-
-
-_SPACES = (b" ", b"\t", b"\r", b"\n")
-
-
-def _last_space(data: bytes) -> int:
-    return max(data.rfind(space) for space in _SPACES)
-
-
-def _overlong_cut(held: bytes) -> int:
-    """Where to cut an overlong line: after its last whitespace, else at its end, never inside a UTF-8 character."""
-    if (space := _last_space(held)) >= 0:
-        return space + 1
-    lead = len(held) - 1
-    while lead > 0 and held[lead] & 0xC0 == 0x80:  # noqa: PLR2004 - continuation bytes are 10xxxxxx
-        lead -= 1
-    width = 1 if held[lead] < 0xC0 else 2 if held[lead] < 0xE0 else 3 if held[lead] < 0xF0 else 4  # noqa: PLR2004
-    return lead if lead > 0 and lead + width > len(held) else len(held)
 
 
 class _OutputReader:
     """Follows one output file: sends what it holds past an offset, waits for appends, ends with the step."""
 
-    def __init__(self, state: State, step_id: str, key: str, held: Held | None) -> None:
+    def __init__(self, state: State, step_id: str, key: str) -> None:
         self.broker: Broker = state.broker
         self.sessions: async_sessionmaker[AsyncSession] = state.sessions
         self.store: ArtifactStore = state.artifacts
@@ -246,13 +222,9 @@ class _OutputReader:
         self.poll = None if isinstance(self.store, LocalArtifactStore) else STORAGE_POLL_SECONDS
         self.decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self.position = 0  # bytes read; the decoder may hold the start of a character back
-        # scrubbed (an anonymous reader, with the secrets the API holds): whole lines only, so the bytes after the
-        # last newline wait here
-        self.held_secrets, self.pending = held, b""
 
     async def events(self, start: int) -> AsyncIterator[ServerSentEvent]:
-        # scrubbed, the first line is read whole: started inside a token, the scan would not know its shape
-        self.position = start if self.held_secrets is None else await asyncio.to_thread(self._line_start, start)
+        self.position = start
         with self.broker.watch(self.key, self.step_id) as woken:
             while True:
                 woken.clear()  # before looking, so a change while we look wakes the next wait
@@ -260,9 +232,7 @@ class _OutputReader:
                 async for sent in self._new_output():
                     yield sent
                 if ended:
-                    if self.held_secrets is not None and self.pending:
-                        yield await self._scrubbed(len(self.pending))
-                    elif tail := self.decoder.decode(b"", final=True):
+                    if tail := self.decoder.decode(b"", final=True):
                         yield self._output(tail)
                     yield ServerSentEvent(data="{}", event="end")
                     return
@@ -273,57 +243,15 @@ class _OutputReader:
         if await asyncio.to_thread(self.store.size, self.key) < self.position:  # emptied for a retried attempt
             self.position = 0
             self.decoder.reset()
-            self.pending = b""
             yield ServerSentEvent(data='{"offset": 0}', event="reset")
         while data := await asyncio.to_thread(self.store.read, self.key, self.position, CHUNK):
             self.position += len(data)
-            if self.held_secrets is not None:
-                self.pending += data
-                # up to the last newline (never inside a UTF-8 character), or an overlong line at its last space
-                cut = self.pending.rfind(b"\n") + 1
-                if not cut and len(self.pending) > MAX_HELD_LINE:
-                    cut = _overlong_cut(self.pending)
-                if cut:
-                    yield await self._scrubbed(cut)
-            elif text := self.decoder.decode(data):
+            if text := self.decoder.decode(data):
                 yield self._output(text)
-
-    def _line_start(self, start: int) -> int:
-        """
-        Where a scrubbed read from `start` begins: the start of its line, so no token is read from its middle.
-
-        That is the byte after the last newline before `start`; in an overlong line, which the stream cuts at
-        whitespace, the byte after the last whitespace within `MAX_HELD_LINE` before `start` when there is one.
-        Past the file's end it is `start` (an emptied file, which the reader resets).
-        """
-        if start > self.store.size(self.key):
-            return start
-        end, space = start, None
-        while end > 0:
-            begin = max(0, end - CHUNK)
-            data = self.store.read(self.key, begin, end - begin)
-            if (newline := data.rfind(b"\n")) >= 0:
-                return begin + newline + 1
-            if space is None and (found := _last_space(data)) >= 0 and start - (begin + found) <= MAX_HELD_LINE:
-                space = begin + found + 1
-            if space is not None and start - begin >= MAX_HELD_LINE:
-                return space
-            end = begin
-        return 0
 
     def _output(self, text: str) -> ServerSentEvent:
         held, _ = self.decoder.getstate()
         return self._event(text, self.position - len(held))
-
-    async def _scrubbed(self, cut: int) -> ServerSentEvent:
-        """Send the first `cut` held bytes, scrubbed; the offset is the stored file's byte after them."""
-        if self.held_secrets is None:
-            msg = "only a scrubbed stream holds lines back"
-            raise TypeError(msg)
-        lines, self.pending = self.pending[:cut], self.pending[cut:]
-        text = lines.decode("utf-8", errors="replace")
-        scrubbed = await asyncio.to_thread(scrub, text, self.held_secrets)
-        return self._event(scrubbed.text, self.position - len(self.pending))
 
     @staticmethod
     def _event(text: str, resume: int) -> ServerSentEvent:

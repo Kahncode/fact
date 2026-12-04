@@ -2,11 +2,12 @@
 Live step output: while a step runs, its log and transcript reach the artifact store about once a second.
 
 `LiveOutput.run` uploads each local file whole, through a presigned URL (`fact.worker.presigned`), each time it grew:
+its scrubbed copy (`fact.worker.scrubbed_output`), caught up first, never the raw file the agent writes. Like that:
 S3 has no append, and a whole file replaces what an earlier try of a retried activity left, so readers never see
 another try's bytes as a prefix of this one's. Its first upload goes at once, even of an empty file, which empties
 the artifact. A larger file is sent less often (at most `LIVE_RATE` bytes a second on average), so a long transcript
-costs no more bandwidth than a short one. It is best effort: a failed send is tried again on the next tick, and the
-upload at step end stays the final reconcile.
+costs no more bandwidth than a short one. It is best effort: a failed scan or send is tried again on the next tick,
+and the upload at step end stays the final reconcile (`flush(final=True)`, the job log's).
 """
 
 import asyncio
@@ -16,7 +17,9 @@ from pathlib import Path
 
 import httpx
 from fact.core.logging import get_logger
+from fact.core.secrets import SecretsError
 from fact.worker import presigned
+from fact.worker.scrubbed_output import ScrubbedCopy
 
 log = get_logger(__name__)
 
@@ -33,13 +36,13 @@ def _size(path: Path) -> int:
 
 
 class LiveOutput:
-    """Uploads each local file (artifact key to path) whole, each time it grew, every `interval` seconds at most."""
+    """Uploads each file's scrubbed copy (artifact key to copy) whole, each time it grew, every `interval` s at most."""
 
     def __init__(  # noqa: PLR0913
         self,
         http: httpx.AsyncClient,
         api_base: str,
-        files: dict[str, Path],
+        files: dict[str, ScrubbedCopy],
         interval: float,
         *,
         rate: float = LIVE_RATE,
@@ -57,11 +60,16 @@ class LiveOutput:
             await self.flush()
             await asyncio.sleep(self._interval)
 
-    async def flush(self) -> None:
-        """Upload each file that grew since its last upload, once its turn has come."""
-        for key, path in self._files.items():
-            size = _size(path)
-            if size != self._sent[key] and self._clock() >= self._due[key] and await self._put(key, path, size):
+    async def flush(self, *, final: bool = False) -> None:
+        """Upload each file that grew since its last upload, once its turn has come; `final` sends every line now."""
+        for key, copy in self._files.items():
+            try:
+                await asyncio.to_thread(copy.catch_up, final=final)
+            except SecretsError as exc:
+                log.warning("live_output_unscanned", key=key, error=str(exc))
+            path, size = copy.path, _size(copy.path)
+            due = final or self._clock() >= self._due[key]
+            if size != self._sent[key] and due and await self._put(key, path, size):
                 self._sent[key] = size
                 self._due[key] = self._clock() + size / self._rate
 

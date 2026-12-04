@@ -4,7 +4,8 @@ Artifacts (`19-cloud.md`, Credentials stay where they belong).
 A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
 (`fact.api.routers.presigned`). The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are
-the factory's own (the control worker's handoff note), through the API.
+the factory's own (the control worker's handoff note), through the API: `PUT` stores a text scrubbed
+(`fact.core.artifacts`), while a runner's presigned upload and live append hold what it scrubbed itself.
 """
 
 import asyncio

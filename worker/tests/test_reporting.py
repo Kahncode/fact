@@ -10,6 +10,7 @@ from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.types import Usage
 from fact.worker.live_output import LiveOutput
 from fact.worker.reporting import StepReporter
+from fact.worker.scrubbed_output import ScrubbedCopy
 from httpx import AsyncClient
 
 BASE = "http://test"
@@ -182,7 +183,7 @@ async def test_a_retried_attempt_replaces_the_live_bytes_an_earlier_try_left(
     await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n{"type": "ass')
     local = tmp_path / "transcript.jsonl"
     local.write_bytes(b'{"type": "system", "try": 2}\n')
-    await LiveOutput(client, f"{BASE}/api/v1", {key: local}, interval=1).flush()
+    await LiveOutput(client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=1).flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
 
 
@@ -192,7 +193,8 @@ async def test_live_output_empties_the_artifact_before_the_file_exists(
     """A transcript the session has not written yet is sent empty, not failed on, so an earlier try's bytes go."""
     key = f"runs/{run_id}/implement/1/transcript.jsonl"
     await client.put(f"/api/v1/artifacts/{key}", content=b'{"type": "system", "try": 1}\n')
-    await LiveOutput(client, f"{BASE}/api/v1", {key: tmp_path / "transcript.jsonl"}, interval=1).flush()
+    copy = ScrubbedCopy(tmp_path / "transcript.jsonl", dict)
+    await LiveOutput(client, f"{BASE}/api/v1", {key: copy}, interval=1).flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == b""
 
 
@@ -200,10 +202,12 @@ async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, r
     """Each upload is the whole file, so a file of n bytes waits n / rate seconds before its next one."""
     key, now = f"runs/{run_id}/implement/1/output.log", [0.0]
     local = tmp_path / "output.log"
-    local.write_bytes(b"x" * 100)
-    live = LiveOutput(client, f"{BASE}/api/v1", {key: local}, interval=1, rate=10, clock=lambda: now[0])
+    local.write_bytes(b"x" * 99 + b"\n")
+    live = LiveOutput(
+        client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=1, rate=10, clock=lambda: now[0]
+    )
     await live.flush()
-    local.write_bytes(b"x" * 200)
+    local.write_bytes(b"x" * 99 + b"\n" + b"y" * 99 + b"\n")
     now[0] = 9.0  # 100 bytes at 10 a second: not before 10 s
     await live.flush()
     assert len((await client.get(f"/api/v1/artifacts/{key}")).content) == 100  # noqa: PLR2004

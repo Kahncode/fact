@@ -122,7 +122,8 @@ async def test_a_job_that_fails_unexpectedly_exits_1_and_uploads_why_never_print
         f"fact: github_job_ended run_id={RUN} reason=failed exit_code=1",
     ]
     uploaded = uploads[-1].decode()  # the last upload holds why the job failed and how it ended
-    assert all(text in uploaded for text in ("Traceback", f"docker info said {TOKEN}", "github_job_ended"))
+    assert all(text in uploaded for text in ("Traceback", "docker info said [scrubbed]", "github_job_ended"))
+    assert TOKEN not in uploaded  # the job's log is scrubbed before it is uploaded
 
 
 def _statuses(answers: list[httpx.Response], seen: list[str]) -> Callable[[httpx.Request], httpx.Response]:

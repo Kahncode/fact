@@ -94,6 +94,9 @@ class FakeApp:
     async def identity(self) -> tuple[str, str]:
         return "fact[bot]", "1+fact[bot]@users.noreply.github.com"
 
+    def held(self) -> dict[str, str]:
+        return {"GitHub token": TOKEN}
+
     async def revoke(self, token: str) -> None:
         pass
 
