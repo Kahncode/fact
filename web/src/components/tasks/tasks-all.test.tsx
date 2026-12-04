@@ -137,11 +137,11 @@ test("the Status filter picks one state; Done lists the closed tasks", async () 
   serve([]);
   renderWithRouter(<Page />);
 
-  const status = await screen.findByRole("group", { name: "Status" });
+  const status = await screen.findByRole("combobox", { name: "Status" });
   expect(
     within(status)
-      .getAllByRole("button")
-      .map((chip) => chip.textContent),
+      .getAllByRole("option")
+      .map((option) => option.textContent),
   ).toEqual([
     "All",
     "Idea",
@@ -155,10 +155,10 @@ test("the Status filter picks one state; Done lists the closed tasks", async () 
     "Closed",
   ]);
   await screen.findByText("A bug");
-  fireEvent.click(within(status).getByRole("button", { name: "Planned" }));
+  fireEvent.change(status, { target: { value: "planned" } });
   expect(keys()).toEqual([BUG.key]);
 
-  fireEvent.click(within(status).getByRole("button", { name: "Done" }));
+  fireEvent.change(status, { target: { value: "done" } });
   expect(await screen.findByRole("table", { name: "Closed tasks" })).toBeInTheDocument();
   expect(keys()).toEqual([DONE.key]);
 });
