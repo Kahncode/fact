@@ -1,6 +1,6 @@
 ---
 title: Built by Kahncode
-license: fact · open source
+license: fact
 links:
   - { label: GitHub, link: github }
   - { label: Discord, link: discord }
