@@ -96,6 +96,17 @@ async def test_a_saved_session_resumes_in_a_fresh_workspace(run: Run) -> None:
     assert run.recorded()["argv"][:2] == ["exec", "resume"]
 
 
+async def test_a_resumed_session_counts_only_its_own_model_calls_and_tokens(run: Run) -> None:
+    first = await run(isolation="container")
+    put_back_alone(first.session_files[0], run.cwd)
+
+    resumed = await run(isolation="container", resume_session_id=SESSION)
+
+    # the file and Codex's totals hold the first invocation's too: not counted again
+    assert resumed.usage == first.usage
+    assert (resumed.usage.turns, resumed.usage.peak_context_tokens, resumed.usage.tokens_in) == (2, 14763, 24763)
+
+
 async def test_a_resume_without_its_session_file_is_an_error(run: Run) -> None:
     result = await run(isolation="container", resume_session_id=SESSION)
     assert result.end == "error"

@@ -188,6 +188,11 @@ async def run_codex(
     home.mkdir(parents=True, exist_ok=True)  # Codex refuses a home that does not exist
     if schema_path is not None and request.answer_schema is not None:
         schema_path.write_text(json.dumps(strict_schema(request.answer_schema)), encoding="utf-8")
+    earlier = (
+        sessions.earlier_of(sessions.session_file(home, request.resume_session_id))
+        if request.resume_session_id
+        else None
+    )
     events.write(MessageEvent(role="user", text=request.prompt))
     collector = Collector()
     translator = EventTranslator()
@@ -206,7 +211,7 @@ async def run_codex(
     except BaseException:
         child.kill()
         raise
-    return protocol_result(collector, request, home, code, child.stderr_tail)
+    return protocol_result(collector, request, home, code, child.stderr_tail, earlier=earlier)
 
 
 def session_end(collector: Collector, answer: dict | None, exit_code: int, stderr: str) -> SessionEnd:
@@ -223,15 +228,25 @@ def session_end(collector: Collector, answer: dict | None, exit_code: int, stder
     return "error"
 
 
-def protocol_result(
-    collector: Collector, request: HarnessRequest, home: Path, exit_code: int, stderr: str = ""
+def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
+    collector: Collector,
+    request: HarnessRequest,
+    home: Path,
+    exit_code: int,
+    stderr: str = "",
+    *,
+    earlier: sessions.Earlier | None = None,
 ) -> HarnessResult:
-    """Return the protocol's result: usage from the last completed turn, turns and peak context from the session file."""
+    """
+    Return the protocol's result: usage from the last completed turn, turns and peak context from the session file.
+
+    `earlier` is what a resumed session's file held before this invocation: only what came after it counts.
+    """
     session_id = collector.session_id
     path = sessions.session_file(home, session_id) if session_id else None
-    recorded = sessions.rollout_usage(path)
+    recorded = sessions.rollout_usage(path, earlier)
     if collector.usage is not None:
-        usage = sessions.tokens(collector.usage)
+        usage = sessions.tokens(sessions.since(collector.usage, earlier))
     elif recorded is not None and recorded.turns:
         usage = recorded.model_copy(update={"partial": True})  # cut short: what its calls recorded
     else:

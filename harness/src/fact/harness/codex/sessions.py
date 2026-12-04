@@ -8,6 +8,7 @@ reads another run's or this machine's own Codex state, and the result names the 
 """
 
 import json
+from dataclasses import dataclass
 from pathlib import Path
 
 from fact.core.types import Usage
@@ -26,28 +27,64 @@ def session_file(home: Path, session_id: str) -> Path | None:
     return found[-1] if found else None
 
 
-def files_of(home: Path, session_id: str | None) -> list[str]:
-    """Return the paths that hold the session, for the result: its file when it exists."""
-    path = session_file(home, session_id) if session_id else None
-    return [str(path)] if path is not None else []
+@dataclass(frozen=True)
+class Earlier:
+    """What a resumed session's file held before this invocation: its line count and its last token totals."""
+
+    lines: int = 0
+    total: dict | None = None
 
 
-def rollout_usage(path: Path | None) -> Usage | None:
+def _lines(path: Path) -> list[str] | None:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return None
+
+
+def earlier_of(path: Path | None) -> Earlier | None:
     """
-    Return the session's model calls (`turns`), its peak context and its tokens, from its file; None without one.
+    Return what the file of a session about to resume already holds, None without one.
 
-    Codex records a `token_count` event after each model call, its `last_token_usage` that call's and its
-    `total_token_usage` the session's so far. The `exec` events carry only the totals, so the file is the only source
-    of turns and peak context. A count repeated unchanged (a rate-limit update) is no new call.
+    `codex exec resume` appends to the session's file, and its `turn.completed` usage is the thread's whole, so a
+    resumed invocation counts only what comes after this and subtracts these totals.
+    """
+    lines = _lines(path) if path is not None else None
+    if lines is None:
+        return None
+    total = None
+    for line in lines:
+        if (info := _token_info(line)) is not None:
+            total = info.get("total_token_usage")
+    return Earlier(lines=len(lines), total=total if isinstance(total, dict) else None)
+
+
+def since(usage: dict, earlier: Earlier | None) -> dict:
+    """Return Codex's token totals `usage` less the earlier invocations' (`earlier`), each count at least zero."""
+    before = earlier.total if earlier is not None and earlier.total else {}
+    return {
+        key: max(value - before[key], 0) if isinstance(value, int) and isinstance(before.get(key), int) else value
+        for key, value in usage.items()
+    }
+
+
+def rollout_usage(path: Path | None, earlier: Earlier | None = None) -> Usage | None:
+    """
+    Return this invocation's model calls (`turns`), its peak context and its tokens, from the session's file.
+
+    None without one. Codex records a `token_count` event after each model call, its `last_token_usage` that call's
+    and its `total_token_usage` the session's so far. The `exec` events carry only the totals, so the file is the only
+    source of turns and peak context. A count repeated unchanged (a rate-limit update) is no new call. On a resume,
+    the lines `earlier` counted are the earlier invocations' and its totals are subtracted.
     """
     if path is None:
         return None
-    turns, peak, total = 0, None, None
-    try:
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    except OSError:
+    lines = _lines(path)
+    if lines is None:
         return None
-    for line in lines:
+    turns, peak = 0, None
+    total = earlier.total if earlier is not None else None
+    for line in lines[earlier.lines if earlier is not None else 0 :]:
         info = _token_info(line)
         if info is None or info.get("total_token_usage") == total:
             continue
@@ -56,7 +93,7 @@ def rollout_usage(path: Path | None) -> Usage | None:
         last = info.get("last_token_usage")
         if isinstance(last, dict) and isinstance(context := last.get("input_tokens"), int):
             peak = max(peak or 0, context)
-    usage = tokens(total) if isinstance(total, dict) else Usage()
+    usage = tokens(since(total, earlier)) if turns and isinstance(total, dict) else Usage()
     return usage.model_copy(update={"turns": turns, "peak_context_tokens": peak})
 
 
