@@ -11,14 +11,20 @@ import asyncio
 from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 
+from fact.api.mirror.store import find
+from fact.api.project_home import HomeError
+from fact.api.project_schedules import read_prompt
 from fact.api.projects import registered_ref
 from fact.api.task_schemas import TaskSchedule
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.api.tracker_links import GITHUB
+from fact.core.github import GitHubAppConfigError
+from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, next_fire, temporal_schedule_id
+from fact.core.settings import Settings, project_path
 from fact.core.tasks import is_internal, parse_key
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -97,3 +103,24 @@ async def project_schedules(
     rows = list(await session.scalars(query))
     await session.commit()  # no transaction stays open while Temporal answers
     return await schedules_of(connection, ref.home, project, rows)
+
+
+async def with_prompt_text(settings: Settings, session: AsyncSession, project: str, key: str, body: str) -> str:
+    """
+    Return the text a scheduled task's page shows as its description.
+
+    A task whose file names a prompt (`.fact/prompts/<name>.md`) has no inline body: the prompt's text is read now, from
+    the checkout or the home, the same text a run gets. Any other task, or a prompt that cannot be read, keeps `body`.
+    """
+    row = await find(session, key) if is_internal(key) else None
+    if row is None or row.prompt is None:
+        return body
+    ref = await registered_ref(session, project)
+    if ref is None:
+        return body
+    try:
+        app = None if project_path(ref) is not None else github_app.shared_app(settings)
+        return await read_prompt(ref, app, row.prompt)
+    except (HomeError, GitHubAppConfigError) as exc:
+        log.warning("task_prompt_unreadable", task_key=key, prompt=row.prompt, error=str(exc))
+        return body
