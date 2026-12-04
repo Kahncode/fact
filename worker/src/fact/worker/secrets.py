@@ -21,6 +21,7 @@ from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import SECRET, WorkflowLoadError
 
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the name `claude_code()` references
+CODEX_KEY = "CODEX_API_KEY"  # the name `codex()` references
 JOB_SECRETS_VAR = "FACT_SECRETS"  # pragma: allowlist secret
 
 
@@ -72,10 +73,11 @@ def fill(harness: Harness, secrets: Mapping[str, str]) -> tuple[dict[str, str], 
 def missing_problem(who: str, lacking: Iterable[str]) -> str:
     """Say which secrets `who` (a project's harnesses, a step's) references that the runner lacks, and where to add them."""
     lacking = list(lacking)
-    claude = " (Claude Code's: `claude setup-token`)" if CLAUDE_CODE_TOKEN in lacking else ""
+    hints = {CLAUDE_CODE_TOKEN: "Claude Code's: `claude setup-token`", CODEX_KEY: "Codex's: an OpenAI API key"}
+    hint = "".join(f" ({hints[n]})" for n in lacking if n in hints)
     return (
         f"{who} reference secret(s) {', '.join(lacking)}, which this runner's environment does not set: add each to "
-        f"the runner's .env{claude}, or, on GitHub runners, to the repository's Actions secrets"
+        f"the runner's .env{hint}, or, on GitHub runners, to the repository's Actions secrets"
     )
 
 

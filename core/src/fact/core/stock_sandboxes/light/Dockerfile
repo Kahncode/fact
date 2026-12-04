@@ -1,8 +1,8 @@
 # fact's stock light image: the sandbox of every light workspace on a `docker` pool (`FactWorkflow.light_workspace`:
 # planning, onboarding), one container per run, whatever the project's own sandboxes are (fact.core.sandboxes).
 # git and git-lfs for the clones of the runner's repository cache (mounted read-only at /repos; fact fills it in a
-# container of its own from this image, which gives the volume /repos' owner the first time), Node and the Claude Code CLI
-# for the agent sessions, Python 3.15 and uv for onboarding's scripts (`uvx ... fact-scaffold`, `fact-check`), which
+# container of its own from this image, which gives the volume /repos' owner the first time), Node, the Claude Code
+# and Codex CLIs for the agent sessions, Python 3.15 and uv for onboarding's scripts (`uvx ... fact-scaffold`, `fact-check`), which
 # install fact's SDK at run time. Nothing of the repositories runs here but an onboarded `.fact/`, imported by the
 # check. The worker runs everything as `fact` (uid 1000) in /workspace, a Docker volume.
 ARG UV_VERSION=0.13.9
@@ -20,7 +20,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install --global @anthropic-ai/claude-code && npm cache clean --force
+RUN npm install --global @anthropic-ai/claude-code @openai/codex && npm cache clean --force
 
 COPY --from=uv /uv /uvx /usr/local/bin/
 

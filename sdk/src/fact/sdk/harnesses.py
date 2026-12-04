@@ -28,6 +28,7 @@ from fact.core.harness_spec import FACT_HARNESS, RESUME, Harness, Secret
 
 CLAUDE_CODE_MODEL = "sonnet"  # `claude_code()`'s model when it names none
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the secret's name: its login (`claude setup-token`)
+CODEX_KEY = "CODEX_API_KEY"  # the secret's name: the OpenAI API key `codex exec` signs in with
 
 
 def secret(name: str) -> Secret:
@@ -79,6 +80,32 @@ def claude_code(
     return harness(
         command=(FACT_HARNESS, "claude-code"),
         env={CLAUDE_CODE_TOKEN: secret(CLAUDE_CODE_TOKEN), **(env or {})},
+        args=args,
+        model=model,
+        tools=tools,
+        capabilities=(RESUME,),
+    )
+
+
+def codex(
+    *,
+    model: str | None = None,
+    tools: Iterable[str] = (),
+    args: Iterable[str] = (),
+    env: Mapping[str, str | Secret] | None = None,
+) -> Harness:
+    """
+    Return Codex, the harness fact ships as `fact-harness codex` (`codex exec`), on `model` (None: Codex's default).
+
+    Codex takes no list of tools: a value listing `tools` runs in Codex's `read-only` sandbox, `workspace-write` when
+    they include `apply_patch`, with web search only when they include `web_search`; empty, its sandbox is off in a
+    container and `workspace-write` on the runner's own machine. `args` are added to `codex exec`'s own (a sandbox of
+    your own: `["-c", 'sandbox_mode="workspace-write"']`). `env` is added to its own, which signs in with
+    `secret("CODEX_API_KEY")`. A session it saved resumes in a fresh workspace, so it declares `resume`.
+    """
+    return harness(
+        command=(FACT_HARNESS, "codex"),
+        env={CODEX_KEY: secret(CODEX_KEY), **(env or {})},
         args=args,
         model=model,
         tools=tools,
