@@ -35,6 +35,8 @@ A runner pool decides where a run's sandbox lives and a harness decides which co
 | Host and container | A machine fact controls | One container per run, through `docker exec` (the `docker` runner) | Your PC, a GitHub Actions VM, any VM or SSH box |
 | Remote sandbox | A pool worker the factory hosts | A provider's sandbox, through its exec API | Daytona, E2B, Modal |
 
+A pool worker the factory hosts serves one project and holds no fact secret, outside the factory's own processes, and on-demand compute cannot host a project's workflows yet (revised 4 Dec 2026, `19-cloud.md`, On-demand compute and managed compute).
+
 A platform where fact's process is itself the only container, with no exec API and no nested containers (Cloud Run), would put the worker beside the agent, so it is not a candidate.
 
 |  | GitHub runners | Daytona |

@@ -53,6 +53,8 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 
 Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: secret redaction #699–#703, edge protection and the Cloudflare pass (go-live #423), anonymous reads that reach GitHub #525, the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar.
 
+**Project isolation is a blocker for external users** (`16-decisions.md`, Project isolation): no project's code in a factory process (its workflows and control activities on its own runners), a Temporal namespace per project, run-scoped GitHub tokens for confirmed repositories only, pools in project config, and the inference proxy for the factory's own sessions (onboarding) before onboarding anyone else's project. Its epic is planned; the proxy is not designed yet.
+
 ### fact public, read only
 
 fact's own project public on production (public projects exist); what an anonymous viewer reads is scrubbed (secret redaction) and rate-limited (edge protection).
