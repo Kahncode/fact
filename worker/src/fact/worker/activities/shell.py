@@ -12,17 +12,16 @@ from collections import deque
 
 from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP, FactDirChangedInput, ShellStepInput
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.fact_check import FACT_CHECK, FACTORY_ROLE, check_command
+from fact.core.fact_check import FACT_CHECK, check_command
 from fact.core.project_config import (
     FACT_DIR,
-    PROJECT_FILE,
     REPO_FILE,
     ConfigError,
     RepoConfig,
-    parse_project_repositories,
     parse_repo_config,
 )
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
+from fact.worker.factory_clone import is_factory_clone
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.workspace_git import WorkspaceGit
@@ -93,20 +92,9 @@ class ShellActivities:
     async def _commands(self, spec: ShellStepInput, worktree: str) -> list[list[str]]:
         """Return the check's commands: `.fact/repo.yaml`'s, or for `fact_check` the one running `fact.sdk.check`."""
         if spec.check == FACT_CHECK:
-            return [check_command(factory=await self._is_factory(spec, worktree))]
+            return [check_command(factory=await is_factory_clone(self._runner, spec.handle, spec.repo, worktree))]
         commands: list[list[str]] = getattr(await self._load_config(spec, worktree), spec.check)
         return commands
-
-    async def _is_factory(self, spec: ShellStepInput, worktree: str) -> bool:
-        """Whether the clone is fact's own repository: its `.fact/project.yaml` gives it the role `factory`."""
-        relative = f"{FACT_DIR}/{PROJECT_FILE}"
-        try:
-            text = await read_text(self._runner, spec.handle, worktree, relative)
-            # only `repositories`: a branch that changes another key of its project.yaml stays checked by its own SDK
-            repos = [] if text is None else parse_project_repositories(text, f"{spec.repo}:{relative}")
-        except ConfigError, RunnerError, UnicodeDecodeError:
-            return False  # the check itself reports a project.yaml it cannot read
-        return any(r.full_name == spec.repo and r.role == FACTORY_ROLE for r in repos)
 
     async def _run_check(self, spec: ShellStepInput, step: StepContext) -> None:
         worktree = self._worktree(spec)

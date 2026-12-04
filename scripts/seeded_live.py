@@ -1,7 +1,7 @@
 """
 The seeded API's live step, for the Playwright scenario that follows a step's output.
 
-`task:seed-live` is running its `implement` agent step, with a log and a transcript started, so a scenario can
+`task:seed-live` is running its `implement` agent step, with a log and a transcript (fact's events) started, so a scenario can
 append to them (`PATCH /api/v1/artifacts/<key>?offset=N`, as the worker does) and see the output follow without a
 reload.
 """
@@ -20,14 +20,11 @@ LIVE_MANIFEST = [
     {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
 SESSION = "seed-live-session"
-TRANSCRIPT = [
-    {"type": "system", "subtype": "init", "session_id": SESSION, "model": "claude-opus-5-5"},
-    {
-        "type": "assistant",
-        "parent_tool_use_id": None,
-        "session_id": SESSION,
-        "message": {"id": "msg_1", "role": "assistant", "content": [{"type": "text", "text": "Reading the widget."}]},
-    },
+# fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows
+EVENTS = [
+    {"event": "message", "role": "user", "text": "Fix the widget."},
+    {"event": "session", "session_id": SESSION},
+    {"event": "message", "role": "assistant", "text": "Reading the widget."},
 ]
 LOG = "$ claude -p --output-format stream-json\nsession started\n"
 
@@ -49,6 +46,6 @@ async def seed_live(client: httpx.AsyncClient, project: str) -> None:
     step = {"stage_id": "implement", "executor": "agent", "started_at": now, "harness": "claude-code", "model": "opus"}
     _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=step))
     folder = f"/api/v1/artifacts/runs/{run['id']}/implement/1"
-    transcript = "".join(json.dumps(message) + "\n" for message in TRANSCRIPT)
-    _ok(await client.patch(f"{folder}/transcript.jsonl", params={"offset": 0}, content=transcript.encode()))
+    events = "".join(json.dumps(event) + "\n" for event in EVENTS)
+    _ok(await client.patch(f"{folder}/events.jsonl", params={"offset": 0}, content=events.encode()))
     _ok(await client.patch(f"{folder}/output.log", params={"offset": 0}, content=LOG.encode()))

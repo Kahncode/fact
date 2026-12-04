@@ -1,0 +1,186 @@
+"""
+The harness protocol: how the runner runs one agent session in the run's sandbox (`worker/README.md`, Harnesses).
+
+A harness is a program: fact starts it through `Runner.exec` in the sandbox and knows nothing else of it. The program
+reads its request from the JSON file `FACT_HARNESS_REQUEST` names, appends fact's transcript events to the JSON-lines
+file `FACT_HARNESS_EVENTS` names, prints the agent's native output on stdout (kept as the raw transcript, for
+debugging) and writes its result to the JSON file `FACT_HARNESS_RESULT` names. How the session ended is a field of the
+result from a fixed set (`SessionEnd`), never guessed by the runner from text.
+
+Part of fact's version: `fact.sdk.api_snapshot` holds `contract()`, so changing it moves the version like the SDK.
+The harnesses fact ships implement it in `fact.harness` (`fact-harness <name>`); the worker runs them by it
+(`fact.worker.activities.agent`).
+"""
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from fact.core.claude_usage import ClaudeUsage
+from fact.core.types import Usage
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+
+REQUEST_ENV = "FACT_HARNESS_REQUEST"  # a JSON file holding the `HarnessRequest`
+EVENTS_ENV = "FACT_HARNESS_EVENTS"  # an append-only JSON-lines file of `HarnessEvent`s
+RESULT_ENV = "FACT_HARNESS_RESULT"  # where the harness writes its `HarnessResult`
+
+# How a session ended. `answered`: it gave its structured answer, judged by the step; `no_answer`: it ended without
+# one (`turn_limit_reached` when its turn limit cut it short); `credential_error`: the harness's credential is missing
+# or refused; `rate_limited`: a usage or rate limit refused it (`limit_resets_at` when known); `interrupted`: it was
+# cut short by something other than the agent (the harness stopping), resumed on the next attempt; `error`: anything
+# else.
+SessionEnd = Literal["answered", "no_answer", "credential_error", "rate_limited", "interrupted", "error"]
+SESSION_ENDS: tuple[SessionEnd, ...] = (
+    "answered",
+    "no_answer",
+    "credential_error",
+    "rate_limited",
+    "interrupted",
+    "error",
+)
+# The output key an agent step whose session ended `credential_error` carries (its value that end): a factory error,
+# which `fact.sdk.sessions` does not try again
+SESSION_END_OUTPUT = "session_end"
+# How the sandbox isolates the session: `none` on the runner's own machine (`local`), `container` on `docker`. A
+# harness may pick its defaults from it (Claude Code skips its permission checks only in a container).
+Isolation = Literal["none", "container"]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class HarnessRequest(_Model):
+    """
+    One session to run, in the file `FACT_HARNESS_REQUEST` names. The harness runs in the workspace root.
+
+    `answer_schema` is the JSON Schema the session's final answer must match. `tools` are the session's tools in the
+    harness's own names and rules (Claude Code's `Read`, `Bash(git:*)`): it has these and nothing else; empty, every
+    tool. `arguments` are added to the agent CLI's own. `resume_session_id` resumes that session (its files are back
+    where the result that named them said) rather than starting one. `permission_mode` is the harness's own mode
+    name, None for its default.
+    """
+
+    prompt: str
+    answer_schema: dict[str, Any] | None = None
+    model: str | None = None  # None: the harness's default
+    tools: list[str] = Field(default_factory=list)
+    arguments: list[str] = Field(default_factory=list)
+    max_turns: int | None = None  # None: the harness's own limit
+    resume_session_id: str | None = None
+    permission_mode: str | None = None
+    isolation: Isolation = "none"
+
+
+class _Event(_Model):
+    at: datetime | None = None  # when the harness saw it
+
+
+class MessageEvent(_Event):
+    """A message of the conversation: the prompt (`user`) or the agent's text (`assistant`)."""
+
+    event: Literal["message"] = "message"
+    role: Literal["user", "assistant"]
+    text: str
+
+
+class ToolCallEvent(_Event):
+    event: Literal["tool_call"] = "tool_call"
+    id: str
+    name: str
+    input: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolResultEvent(_Event):
+    event: Literal["tool_result"] = "tool_result"
+    id: str  # the call's
+    output: str = ""
+    is_error: bool = False
+
+
+class UsageEvent(_Event):
+    """The session's usage so far, as its messages reported it (`partial`): what a step cut short records."""
+
+    event: Literal["usage"] = "usage"
+    usage: Usage
+
+
+class SessionEvent(_Event):
+    """The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it."""
+
+    event: Literal["session"] = "session"
+    session_id: str
+
+
+class ProgressEvent(_Event):
+    """A line for the step's log."""
+
+    event: Literal["progress"] = "progress"
+    text: str
+
+
+HarnessEvent = Annotated[
+    MessageEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
+    Field(discriminator="event"),
+]
+EVENT_ADAPTER: TypeAdapter[HarnessEvent] = TypeAdapter(HarnessEvent)
+EVENT_MODELS: dict[str, type[_Event]] = {
+    "message": MessageEvent,
+    "tool_call": ToolCallEvent,
+    "tool_result": ToolResultEvent,
+    "usage": UsageEvent,
+    "session": SessionEvent,
+    "progress": ProgressEvent,
+}
+
+
+class ToolDenial(_Model):
+    """A tool call the harness refused, as nothing could approve it."""
+
+    tool_name: str
+    tool_input: dict[str, Any] = Field(default_factory=dict)
+
+
+class HarnessResult(_Model):
+    """
+    How the session went, in the file `FACT_HARNESS_RESULT` names.
+
+    `answer` is the structured answer matching the request's schema (validated again by the runner). `session_files`
+    are the sandbox paths that hold the session: fact saves them over a long wait and puts them back at the same paths
+    before a resume. `usage` covers the whole session, its cost None when the harness reported none. `detail` is the
+    harness's own word for how the session stopped, for the step's log. `usage_windows` are the subscription usage
+    windows the agent reported (Claude Code's), for the runner's usage watch.
+    """
+
+    end: SessionEnd
+    answer: dict[str, Any] | None = None
+    final_message: str = ""
+    session_id: str | None = None
+    session_files: list[str] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+    turn_limit_reached: bool = False
+    limit_resets_at: datetime | None = None
+    denied_tools: list[ToolDenial] = Field(default_factory=list)
+    model_time_ms: float | None = None  # the model's own time over the session, when the harness reports it
+    detail: str = ""
+    usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
+
+
+def parse_event(line: str) -> HarnessEvent:
+    """Parse one line of the events file; `ValueError` (a `ValidationError`) when it is no event."""
+    return EVENT_ADAPTER.validate_json(line)
+
+
+def event_line(event: BaseModel) -> str:
+    """Render an event as its line of the events file, without the newline."""
+    return event.model_dump_json(exclude_none=True)
+
+
+def contract() -> dict[str, Any]:
+    """Return the protocol as data, for the SDK API snapshot."""
+    return {
+        "env": [REQUEST_ENV, EVENTS_ENV, RESULT_ENV],
+        "request": HarnessRequest.model_json_schema(),
+        "events": {name: model.model_json_schema() for name, model in EVENT_MODELS.items()},
+        "result": HarnessResult.model_json_schema(),
+        "session_ends": list(SESSION_ENDS),
+    }

@@ -2,14 +2,15 @@
 How long a person waits on an interactive turn, logged on its agent step.
 
 `docs/spec/16-decisions.md`, Interactive sessions resume fast, sets the targets. Measured from the person's message (`AgentStepInput.message_at`, the workflow's time when the step took it), so a cold
-resume counts the slot, the fresh workspace and the restored session: the first answer is the first `assistant`
-message of the harness's stream. A turn's overhead is its whole time, message to result, less the model's time as the
-harness reports it (Claude Code's `duration_api_ms`, summed over the session's `result` messages).
+resume counts the slot, the fresh workspace and the restored session: the first answer is the harness's first
+`assistant` message event (its time as the harness saw it). A turn's overhead is its whole time, message to result,
+less the model's time as the harness reports it (`HarnessResult.model_time_ms`).
 """
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from typing import Any
+
+from fact.core.harness_protocol import HarnessEvent, MessageEvent
 
 
 class TurnTiming:
@@ -21,12 +22,9 @@ class TurnTiming:
         self.first_answer: datetime | None = None
         self.model_ms: float | None = None
 
-    def on_message(self, message: dict[str, Any]) -> None:
-        message_type = message.get("type")
-        if message_type == "assistant" and self.first_answer is None:
-            self.first_answer = self._clock()
-        elif message_type == "result" and isinstance(api := message.get("duration_api_ms"), int | float):
-            self.model_ms = (self.model_ms or 0.0) + float(api)
+    def on_event(self, event: HarnessEvent) -> None:
+        if isinstance(event, MessageEvent) and event.role == "assistant" and self.first_answer is None:
+            self.first_answer = event.at or self._clock()
 
     def lines(self) -> list[str]:
         """Return what the step logs once the harness is done; nothing for a step without a person's message."""

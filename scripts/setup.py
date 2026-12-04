@@ -18,6 +18,9 @@ STEPS: list[tuple[list[str], Path]] = [
     (["uv", "sync"], ROOT),
     (["uv", "run", "pre-commit", "install", "--install-hooks"], ROOT),
     (["pnpm", "install", "--frozen-lockfile"], ROOT / "web"),
+    # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py), as CI does:
+    # a test never downloads it; once installed, it is reused
+    (["uv", "run", "--no-project", "python", "-I", "core/src/fact/core/betterleaks.py", ".tools"], ROOT),
 ]
 HINTS = {"uv": "install uv", "pnpm": "corepack enable"}
 

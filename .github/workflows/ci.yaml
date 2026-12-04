@@ -130,6 +130,9 @@ jobs:
       - run: uv run python -m fact.sdk.check .fact
       # the factory project's, which ships here and is loaded from the factory's pin
       - run: uv run python -m fact.sdk.check factory/.fact
+      # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
+      # never downloads it
+      - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml); this caps anything it misses,
       # which otherwise runs until GitHub's 6 h job limit. The full suite takes about 5 min.
       - run: uv run pytest
@@ -160,6 +163,9 @@ jobs:
         with:
           python-version: "3.15"
       - run: uv sync --locked
+      # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
+      # never downloads it
+      - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
       - run: uv run pytest core/tests api/tests
         timeout-minutes: 15
 

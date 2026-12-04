@@ -24,13 +24,13 @@ from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow, Step
-from fact.core.scrub import MARKER
+from fact.core.secrets import MARKER
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update
 from sse_stream import SseStream, open_stream
 
-SECRET = "ghp_" + "a1B2" * 9  # a GitHub token an agent echoed into its log
+SECRET = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7"  # a token in an agent's log
 LOG = f"cloning\nexport GITHUB_TOKEN={SECRET}\ndone, no newline at the end {SECRET}"
 NOT_PUBLIC = ["priv", "inner", "nope"]  # private, internal (public on paper: internal wins), unknown
 PUBLIC_PATHS = {"/health", "/api/v1/version", "/api/v1/temporal/jwks"}
@@ -104,7 +104,7 @@ async def seeded(app: FastAPI) -> FastAPI:
                     dedupe_key=f"{run_id}:gate:needs_human-1",
                 )
             )
-            for file in ["output.log", "transcript.jsonl"]:
+            for file in ["output.log", "events.jsonl", "transcript.jsonl"]:
                 app.state.artifacts.put_bytes(step_key(run_id, "implement", 1, file), LOG.encode())
     return app
 
@@ -186,7 +186,7 @@ async def _output(app: FastAPI, path: str, headers: dict[str, str] | None) -> st
     return text
 
 
-@pytest.mark.parametrize("name", ["log", "transcript"])
+@pytest.mark.parametrize("name", ["log", "transcript", "raw_transcript"])
 async def test_an_anonymous_output_read_is_scrubbed_and_a_signed_in_one_is_not(seeded: FastAPI, name: str) -> None:
     path = f"/api/v1/runs/r-pub/stages/implement/attempts/1/output/{name}/stream"
     scrubbed = await _output(seeded, path, {})

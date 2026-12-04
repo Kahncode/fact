@@ -1,0 +1,124 @@
+"""agent_step's prompt and answer schema: where they come from and what the harness's request carries."""
+
+# ruff: noqa: F811 - fixtures imported from agent_env by name
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from agent_env import (
+    DONE,
+    HOME,
+    Env,
+    FakeHarness,
+    env,  # noqa: F401 - fixture
+    handle,  # noqa: F401 - fixture
+    result,
+)
+from fact.core.types import RouteOverride
+from fact.core.version import VERSION
+from fact.worker.activities import agent_prompt
+from temporalio.exceptions import ApplicationError
+
+
+async def test_prompt_schema_adds_fields_to_the_answer(env: Env) -> None:
+    prompts = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
+    extra = {"properties": {"title": {"type": "string"}}, "required": ["title"]}
+    (prompts / "implement.schema.json").write_text(json.dumps(extra), encoding="utf-8")
+    harness = FakeHarness()
+    await env.run(harness)
+    schema = harness.requests[0].answer_schema
+    assert schema is not None
+    assert set(schema["properties"]) == {"status", "summary", "blocker", "question", "retryable", "title"}
+    assert schema["required"] == ["status", "summary", "title"]
+
+
+async def test_invalid_prompt_schema_is_non_retryable(env: Env) -> None:
+    prompts = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
+    (prompts / "implement.schema.json").write_text("[1]", encoding="utf-8")
+    with pytest.raises(ApplicationError, match="properties") as info:
+        await env.run(FakeHarness())
+    assert info.value.non_retryable
+
+
+async def test_missing_prompt_is_non_retryable(env: Env) -> None:
+    with pytest.raises(ApplicationError, match="not found") as info:
+        await env.run(FakeHarness(), prompt_name="absent")
+    assert info.value.non_retryable
+    assert (await env.step())["outcome"] == "failed_error"
+
+
+@pytest.mark.parametrize(
+    ("extra", "error"),
+    [
+        ({"override": RouteOverride(harness="nope")}, "not available"),
+        ({"home_repo": "acme/missing"}, "home repository"),
+    ],
+)
+async def test_bad_setup_is_non_retryable(env: Env, extra: dict[str, Any], error: str) -> None:
+    with pytest.raises(ApplicationError, match=error) as info:
+        await env.run(FakeHarness(), **extra)
+    assert info.value.non_retryable
+
+
+async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
+    other = Path(env.handle.root) / "other"
+    (other / ".fact" / "prompts").mkdir(parents=True)
+    (other / ".fact" / "prompts" / "implement.md").write_text("from other", encoding="utf-8")
+    env.handle = env.handle.model_copy(update={"repos": {HOME: env.handle.repos[HOME], "acme/other": str(other)}})
+    harness = FakeHarness()
+    await env.run(harness, home_repo="acme/other")
+    assert harness.requests[0].prompt == "from other"
+
+
+async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
+    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    factory = tmp_path / "factory"
+    (factory / ".fact" / "prompts").mkdir(parents=True)
+    (factory / ".fact" / "prompts" / "repair.md").write_text("Repair $context against\n$sdk_api", encoding="utf-8")
+    (factory / ".fact" / "prompts" / "repair.schema.json").write_text(
+        json.dumps({"properties": {"notes": {"type": "string"}}}), encoding="utf-8"
+    )
+    monkeypatch.setattr(agent_prompt, "FACTORY_HOME", factory)
+    harness = FakeHarness()
+
+    await env.run(harness, prompt_name="repair", factory_prompts=True, allowed_tools=["Read", "Bash(git:*)"])
+
+    [request] = harness.requests
+    assert request.prompt.startswith("Repair ctx here against\n{")
+    assert f'"version": "{VERSION}"' in request.prompt  # the SDK API snapshot
+    assert request.answer_schema is not None
+    assert "notes" in request.answer_schema["properties"]
+    assert request.tools == ["Read", "Bash(git:*)"]
+    inputs = (await env.step())["inputs"]
+    assert inputs["template"] == "factory/.fact/prompts/repair.md"
+    assert inputs["context"]["sdk_api"].startswith("(fact's SDK API snapshot")  # the row keeps a note, not the text
+
+
+async def test_resume_sends_the_resume_prompt_and_keeps_the_schema(env: Env) -> None:
+    prompts = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
+    (prompts / "implement.schema.json").write_text('{"properties": {"title": {"type": "string"}}}', encoding="utf-8")
+    harness = FakeHarness()
+    await env.run(harness, resume_session_id="s-0", context="the fact worker running it stopped.")
+    (request,) = harness.requests
+    assert request.resume_session_id == "s-0"
+    assert "the fact worker running it stopped." in request.prompt  # the cause reaches the session
+    assert request.answer_schema is not None
+    assert "title" in request.answer_schema["properties"]
+
+
+async def test_a_persons_message_is_the_resumed_prompt_and_the_step_adds_to_the_schema(env: Env) -> None:
+    extra = {
+        "properties": {"reply": {"type": "string"}, "output": {"$ref": "#/$defs/Plan"}},
+        "required": ["reply"],
+        "$defs": {"Plan": {"type": "object"}},
+    }
+    harness = FakeHarness(result(answer={**DONE, "reply": "ok"}))
+    await env.run(harness, resume_session_id="s-0", context="Split it in two", message=True, output_schema=extra)
+    (request,) = harness.requests
+    assert (request.resume_session_id, request.prompt) == ("s-0", "Split it in two")
+    schema = request.answer_schema
+    assert schema is not None
+    assert {"reply", "output", "status"} <= set(schema["properties"])
+    assert (schema["required"], schema["$defs"]) == (["status", "summary", "reply"], extra["$defs"])

@@ -19,6 +19,7 @@ from fact.core.repository_setup import (
     branch_rules,
     checklist,
     merge,
+    secret_scanning,
 )
 
 HOME = "acme/app"
@@ -30,6 +31,10 @@ FULL_REPO = {
     "allow_rebase_merge": True,
     "allow_auto_merge": True,
     "delete_branch_on_merge": True,
+    "security_and_analysis": {
+        "secret_scanning": {"status": "enabled"},
+        "secret_scanning_push_protection": {"status": "enabled"},
+    },
 }
 GRANTED = {"contents": "write", "pull_requests": "write", "issues": "write", "metadata": "read"}
 RECOMMENDED = [  # a PR and the required CI check: nothing fact[bot] cannot satisfy
@@ -99,6 +104,22 @@ def test_a_required_approval_is_advice_only_with_auto_merge_on() -> None:
     rules = Read(value=[{"type": "pull_request", "parameters": {"required_approving_review_count": 1}}])
     assert branch_rules(_reads(rules=rules), MergePolicy()).status is SetupStatus.ADVICE
     assert branch_rules(_reads(rules=rules), MergePolicy(auto_merge=False)).status is SetupStatus.PASSED
+
+
+@pytest.mark.parametrize(
+    ("analysis", "status"),
+    [
+        (FULL_REPO["security_and_analysis"] | {"secret_scanning_push_protection": {"status": "disabled"}}, "advice"),
+        ({"secret_scanning": {"status": "disabled"}}, "advice"),
+        (None, "unknown"),
+    ],
+)
+def test_secret_scanning_without_push_protection_is_advice_and_unread_is_unknown(
+    analysis: dict | None, status: str
+) -> None:
+    check = secret_scanning(_reads(repo=Read(value=FULL_REPO | {"security_and_analysis": analysis})), MergePolicy())
+    assert check.status == status
+    assert check.link == f"https://github.com/{HOME}/settings/security_analysis"
 
 
 def test_what_the_app_cannot_read_is_unknown_never_failed() -> None:

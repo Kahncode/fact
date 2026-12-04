@@ -17,6 +17,7 @@ from pathlib import Path
 import asyncpg
 import boto3
 import pytest
+from fact.core import betterleaks, secrets
 from fact.core.db import render
 from fact.core.migrate import upgrade
 from fact.core.settings import S3Settings
@@ -135,3 +136,34 @@ def local_s3(_s3_server: str) -> S3Settings:
         Bucket=s3.bucket
     )
     return s3
+
+
+# Where the tests find betterleaks when no image installed it: CI installs it here before the tests
+# (`python -I core/src/fact/core/betterleaks.py .tools`), and so can a developer, once.
+TEST_TOOLS = Path(__file__).parent / ".tools"
+
+
+def _preinstalled_betterleaks() -> Path:
+    platform = betterleaks.host_platform()
+    executable = "betterleaks.exe" if platform.startswith("windows") else "betterleaks"
+    for root in (betterleaks.PREINSTALLED, TEST_TOOLS):
+        path = betterleaks.install_dir(root, platform) / executable
+        if path.is_file():
+            return path
+    msg = (
+        f"betterleaks {betterleaks.VERSION} is not installed for the tests, which never download it:"
+        " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
+    )
+    raise betterleaks.BetterleaksError(msg)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _preinstalled_betterleaks_only() -> Iterator[None]:
+    """
+    Scan with the betterleaks an image installed (`/opt/fact/tools`, fact's sandbox) or CI did (`.tools`), never a download.
+
+    Network is localhost fakes only (the testing skill): a scan without either fails, saying how to install it.
+    """
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(secrets, "_binary", _preinstalled_betterleaks)
+        yield

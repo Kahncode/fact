@@ -238,3 +238,6 @@ CLAUDE.local.md
 .claude/agents
 .claude/agents.*
 .claude/worktrees/
+
+# betterleaks for the tests (conftest.py)
+.tools/

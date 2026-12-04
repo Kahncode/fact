@@ -48,7 +48,7 @@ export interface paths {
         head: operations["artifact_size_api_v1_artifacts__key__head"];
         /**
          * Append Artifact
-         * @description Append the body to a running step's `output.log` or `transcript.jsonl` at byte `offset`; return the new size.
+         * @description Append the body to a running step's `output.log`, `transcript.jsonl` or `events.jsonl` at `offset`; return the size.
          *
          *     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
          *     (409, with the current size to resend from).
@@ -1613,7 +1613,9 @@ export interface paths {
         };
         /**
          * Attempt Output Stream
-         * @description Stream a step attempt's `log` or `transcript` from byte `offset`, then each appended chunk, as the step route does.
+         * @description Stream a step attempt's output from byte `offset`, then each appended chunk, as the step route does.
+         *
+         *     The output is its `log`, its `transcript` (fact's transcript events) or its `raw_transcript` (the harness's own).
          *
          *     The step is the run's attempt `attempt` of stage `stage_id` (404 when the run has none). Signed in, the text is
          *     as stored; an anonymous visitor of a public project gets whole lines only, each scrubbed of the API's own secrets
@@ -3040,10 +3042,13 @@ export interface components {
         };
         /**
          * OutputName
-         * @description A step's output files: its log, and an agent step's transcript.
+         * @description A step's output files: its log and, for an agent step, its transcript and its raw transcript.
+         *
+         *     The transcript is fact's transcript events (`fact.core.harness_protocol`), the same for every harness, which the
+         *     UI renders; the raw transcript is the harness's native output, kept for debugging.
          * @enum {string}
          */
-        OutputName: "log" | "transcript";
+        OutputName: "log" | "transcript" | "raw_transcript";
         /** OutputOut */
         OutputOut: {
             /**
@@ -4388,7 +4393,7 @@ export interface components {
          * SetupCheckId
          * @enum {string}
          */
-        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules";
+        SetupCheckId: "access" | "merge" | "delete_branch" | "labels" | "fact_check" | "branch_rules" | "secret_scanning";
         /**
          * SetupStatus
          * @enum {string}

@@ -80,16 +80,11 @@ Rewrites itself per minor release #422 · go live: Cloudflare Pages, Resend, Dis
 
 Order between 1 and 2 is open: harnesses are mostly adapter work, the pool is a bigger spec. Both come after security and the site.
 
-### 1. Harnesses: OpenCode / Pi with OpenRouter or any API key
+### 1. Harnesses behind a protocol: Claude Code and Pi (designed 3 Dec 2026)
 
-Today only Claude Code runs (`ClaudeCodeHarness`, arguments fixed in the adapter). The selection layer already exists: harness and model resolve per stage from the step override, the workflow's `stages`, then the project's `defaults` (`fact.worker.routing.choose`), so a second harness is mostly an adapter plus credentials. Specced in `09-runners-and-harnesses.md`; nothing filed yet.
+A harness becomes a program in the sandbox behind the harness protocol, set per agent step in project code; fact ships Claude Code and Pi as `fact-harness`, and a project may bring its own (`09-runners-and-harnesses.md`, Harnesses; `16-decisions.md`). Secrets come from the runner pool's environment; fact stores none. Filed as an epic on GitHub.
 
-- Adapter for OpenCode and for Pi (subprocess, same contract: transcript lines, structured answer, usage, session resume)
-- Provider credentials: OpenRouter and other API-key providers. Per-project harness accounts, stored by fact and chosen in project config (decided 1 Dec 2026), handed to a runner only for its own active runs, never a Claude subscription. This is the first slice of M8.5's account store
-- Required-inputs check per harness (CLI present, credential present): refuse the version at load, fail a step as a factory error and notify (planned, 28 Nov)
-- Per-step harness arguments (`step_defaults`, planned)
-- Cost: usage stays what the harness reported; OpenRouter reports cost, others may not (NULL, never estimated)
-- Compare models per stage with the existing step-level harness/model records; the benchmark side is v0.2
+Follow-ups, filed beside it: the Codex harness, built as the others; usage windows for harnesses other than Claude Code, in the runner; fact's own `Standard` moving some steps to Pi (started by a person).
 
 ### 2. A cloud runner pool on Daytona (big ticket)
 
@@ -149,11 +144,10 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 
 | Milestone | What |
 |---|---|
-| **M8.5** | Organization config: pools, accounts, defaults as files in an org config repo; the account store grown from the harness milestone to cloud credentials; budgets per account (`16-decisions.md`). Includes several Claude accounts with fallback (evaluate a proxy such as dario) and how a person enrolls their own runner without the factory touching the credential |
+| **M8.5** | Organization config: pools and defaults as files in an org config repo (secrets stay the pools'; fact stores none, decided 3 Dec 2026); budgets (`16-decisions.md`). Includes several Claude accounts with fallback (evaluate a proxy such as dario) and how a person enrolls their own runner without the factory touching the credential |
 | **M10** | Billing for third-party users and for clients' projects run inside sofact |
 | **M11** | `@fact` comment trigger; multi-repo change sets |
 | **M12** | Hardening: budgets that pause runs |
-| **Codex harness** | After the OpenCode / Pi milestone proves the adapter contract; its own milestone |
 | **v0.2** | Scoring and benchmarks: LLM-judge scorers on every run; past issues replayed against a new fact version. Self-improvement runs that open PRs on fact's own workflows and prompts |
 | Linear task source | In the spec, not scheduled |
 | Workflow routing | Works today, small (below). A real design waits until projects run several workflows whose outputs differ (`17-future-ideas.md`) |

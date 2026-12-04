@@ -33,7 +33,8 @@ log = get_logger(__name__)
 
 API_PREFIX = "/api/v1"
 LOG_NAME = "output.log"
-TRANSCRIPT_NAME = "transcript.jsonl"
+TRANSCRIPT_NAME = "transcript.jsonl"  # the agent's raw output, as its harness printed it
+EVENTS_NAME = "events.jsonl"  # fact's transcript events of an agent step (`fact.core.harness_protocol`)
 SERVER_ERROR = 500
 RETRIES = 1  # one retry after the first failed call
 DEFAULT_LOG_DIR = Path(tempfile.gettempdir()) / "fact-steps"
@@ -167,6 +168,7 @@ class StepReporter:
         log_path.parent.mkdir(parents=True, exist_ok=True)
         log_path.unlink(missing_ok=True)  # a fresh attempt never appends to an old file
         log_path.with_name(TRANSCRIPT_NAME).unlink(missing_ok=True)
+        log_path.with_name(EVENTS_NAME).unlink(missing_ok=True)
         ctx = StepContext(self, run_id, stage_id, attempt, log_path)
         started = started_at or _now()
         log.info("step_started", run_id=run_id, stage_id=stage_id, executor=executor, attempt=attempt)
@@ -203,7 +205,7 @@ class StepReporter:
         await self._create_step(run_id, stage_id, executor, attempt, None, None, started_at)
 
     def _live(self, ctx: StepContext) -> LiveOutput:
-        names = (LOG_NAME, TRANSCRIPT_NAME)
+        names = (LOG_NAME, TRANSCRIPT_NAME, EVENTS_NAME)
         files = {step_key(ctx.run_id, ctx.stage_id, ctx.attempt, n): ctx.log_path.with_name(n) for n in names}
         return LiveOutput(self._http, self._base, files, self._live_interval)
 

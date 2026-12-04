@@ -57,7 +57,7 @@ def test_only_docs_runs_nothing(paths: list[str]) -> None:
         (["worker/src/fact/worker/slots.py"], ["uv run pytest worker/tests"]),
         (
             ["core/src/fact/core/settings.py"],
-            ["uv run pytest core/tests api/tests worker/tests sdk/tests cli/tests"],
+            ["uv run pytest core/tests api/tests worker/tests sdk/tests cli/tests harness/tests"],
         ),
         (["sdk/src/fact/sdk/checks.py"], ["uv run pytest worker/tests sdk/tests"]),
         (["api/openapi.json"], ["uv run pytest api/tests"]),

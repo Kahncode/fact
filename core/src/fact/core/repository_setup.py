@@ -45,6 +45,7 @@ class SetupCheckId(StrEnum):
     LABELS = "labels"
     FACT_CHECK = "fact_check"
     BRANCH_RULES = "branch_rules"
+    SECRET_SCANNING = "secret_scanning"  # noqa: S105  # pragma: allowlist secret (a check id)
 
 
 class SetupCheck(BaseModel):
@@ -264,6 +265,34 @@ def branch_rules(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:
     )
 
 
+def secret_scanning(reads: RepositoryReads, policy: MergePolicy) -> SetupCheck:  # noqa: ARG001 - every check's shape
+    """
+    Check secret scanning and its push protection are on (`security_and_analysis`).
+
+    GitHub then refuses a push carrying a known token: a second guard behind fact's own check of each push.
+    """
+    out = _check(SetupCheckId.SECRET_SCANNING, "Secret scanning", reads.page("/settings/security_analysis"))
+    if reads.repo.error:
+        return out(SetupStatus.UNKNOWN, _unreadable(reads.repo))
+    analysis: Mapping[str, Any] | None = (reads.repo.value or {}).get("security_and_analysis")
+    if not analysis:
+        message = "GitHub did not tell the App whether secret scanning and push protection are on: check them."
+        return out(SetupStatus.UNKNOWN, message)
+    switches = {  # GitHub's names in `security_and_analysis`, and on the settings page
+        "secret_scanning": "Secret scanning",  # pragma: allowlist secret (a setting's name)
+        "secret_scanning_push_protection": "Push protection",  # pragma: allowlist secret (a setting's name)
+    }
+    if off := [name for key, name in switches.items() if (analysis.get(key) or {}).get("status") != "enabled"]:
+        message = (
+            f"Turn on {' and '.join(off)}: GitHub then refuses a push carrying a known token,"
+            " a second guard behind fact's own check of each push."
+        )
+        return out(SetupStatus.ADVICE, message)
+    return out(
+        SetupStatus.PASSED, "Secret scanning and push protection are on: GitHub refuses a push carrying a token."
+    )
+
+
 CHECKS: tuple[Callable[[RepositoryReads, MergePolicy], SetupCheck], ...] = (
     access,
     merge,
@@ -271,6 +300,7 @@ CHECKS: tuple[Callable[[RepositoryReads, MergePolicy], SetupCheck], ...] = (
     labels,
     fact_check,
     branch_rules,
+    secret_scanning,
 )
 
 
