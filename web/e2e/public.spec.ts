@@ -47,7 +47,7 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page).toHaveURL(/\/projects\/demo$/);
 });
 
-test("signed out, a public project's Inbox opens read only: its items, every answer off", async ({
+test("signed out, a public project's Inbox opens read only: a review's card writes nothing", async ({
   page,
 }) => {
   await page.goto("/projects/demo/inbox");
@@ -55,25 +55,13 @@ test("signed out, a public project's Inbox opens read only: its items, every ans
   await expect(
     page.getByRole("status").filter({ hasText: "Public view, read only." }),
   ).toBeVisible();
-  // the task a run filed, which no scenario triages (the gate may be answered by now: `inbox.spec.ts` approves it)
-  await page.getByRole("button", { name: /Filed · a run filed it/ }).click();
-  const pane = page.getByRole("complementary", { name: "Inbox item" });
-  await expect(pane.getByRole("heading", { name: "Pick a form library" }).first()).toBeVisible();
-  const plan = pane.getByRole("button", { name: "Plan" });
-  await expect(plan).toBeDisabled();
-  // every answer of its card is off (Mark ready too, once the task's state is read)
-  await expect(
-    pane.getByRole("region", { name: "Needs you" }).getByRole("button", { disabled: false }),
-  ).toHaveCount(0);
-  await expect(async () => {
-    await page.mouse.move(0, 0);
-    await plan.locator("..").hover();
-    await expect(page.getByRole("tooltip").first()).toHaveText(READ_ONLY, { timeout: 1000 });
-  }).toPass();
-
-  // a review's: the link to its PR is no answer, so it stays; the failed run's only informs
+  // a review's card: the link to its PR is no answer, so it stays, and nothing in it writes (the answers a viewer sees
+  // off, with their tooltip, are `roles.spec.ts`'s); the failed run's and the filed task's only inform
   await page.getByRole("button", { name: /Review · / }).click();
-  await expect(pane.getByRole("link", { name: /Review PR #7/ })).toBeVisible();
+  const pane = page.getByRole("complementary", { name: "Inbox item" });
+  const card = pane.getByRole("region", { name: "Needs you" });
+  await expect(card.getByRole("link", { name: /Review PR #7/ })).toBeVisible();
+  await expect(card.getByRole("button", { disabled: false })).toHaveCount(0);
 });
 
 test("signed out, a private project goes to the login page", async ({ page }) => {
