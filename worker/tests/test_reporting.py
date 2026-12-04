@@ -216,7 +216,7 @@ async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, r
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
 
 
-GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up  # pragma: allowlist secret
+GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up
 
 
 async def test_a_secret_scrubbed_from_a_post_warns_on_the_step_and_notifies_once(

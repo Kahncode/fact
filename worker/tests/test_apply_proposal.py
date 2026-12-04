@@ -182,7 +182,7 @@ async def test_a_persons_apply_or_an_empty_proposal_files_none(
     assert await _apply(tmp_path, monkeypatch, spec) == []
 
 
-GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up  # pragma: allowlist secret
+GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up
 
 
 class PostingWriter(NumberingWriter):

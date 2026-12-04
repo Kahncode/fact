@@ -70,7 +70,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   draft_saved: "Draft saved",
   run_finished: "Run finished",
   step_notice: "Notice",
-  secret_scrubbed: "Secret scrubbed", // pragma: allowlist secret
+  secret_scrubbed: "Secret scrubbed",
 };
 
 /**
