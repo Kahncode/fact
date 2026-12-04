@@ -1,4 +1,4 @@
-"""The framework's `follow_ups` step: what a run's agents left for later, filed once at its end, never ready."""
+"""The framework's `follow_ups` step: what a run's agents left for later, filed once at its end as one idea."""
 
 import asyncio
 
@@ -24,9 +24,10 @@ from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError
 
 FOLLOW_UPS = [
-    {"title": "refactor(sdk): the proper fix", "body": "Replace `x()`.", "status": "planned", "labels": ["type:chore"]},
-    {"title": "Ship it now", "body": "Start at once.", "status": "ready"},  # refused, never downgraded
-    *({"title": f"Idea {i}", "body": "Maybe."} for i in range(1, 6)),  # status left out: an idea
+    {"title": "refactor(sdk): the proper fix", "body": "Replace `x()`."},
+    {"title": "Ship it now", "body": "Start at once.", "status": "planned"},  # refused, never downgraded
+    {"title": "Label it", "body": "Typed.", "labels": ["type:chore"]},  # refused too
+    *({"title": f"Idea {i}", "body": f"Maybe {i}."} for i in range(1, 3)),
     {"title": "refactor(sdk):  the PROPER fix", "body": "Again."},  # the same title: kept once
 ]
 
@@ -43,7 +44,8 @@ class Filer:
         self.calls.append(spec)
         if self.fail is not None:
             raise self.fail
-        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(spec.proposal.create)})
+        tasks = spec.proposal.create if spec.proposal is not None else []
+        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)})
 
 
 class SecondSessionWorks(FakeActivities):
@@ -64,8 +66,8 @@ class SecondSessionWorks(FakeActivities):
             await asyncio.sleep(POLL_S)
 
 
-async def _run(filer: Filer) -> tuple[RunResult, FakeActivities]:
-    answer = {"status": "done", "summary": "done", "follow_ups": FOLLOW_UPS}
+async def _run(filer: Filer, follow_ups: list[dict[str, object]] = FOLLOW_UPS) -> tuple[RunResult, FakeActivities]:
+    answer = {"status": "done", "summary": "done", "follow_ups": follow_ups}
     fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)])
     env = await time_skipping_env()
     async with workers(env.client, fakes, LeavesFollowUps, real=[filer.file_follow_ups]):
@@ -75,28 +77,34 @@ async def _run(filer: Filer) -> tuple[RunResult, FakeActivities]:
     return result, fakes
 
 
-async def test_a_run_that_only_left_follow_ups_files_five_never_ready_and_succeeds() -> None:
+async def test_a_run_that_only_left_follow_ups_files_them_as_one_idea_and_succeeds() -> None:
     filer = Filer()
 
     result, fakes = await _run(filer)
 
     assert result.outcome == RunOutcome.SUCCEEDED  # its follow-ups are its `tasks` output
     *_, ended = fakes.of(REPORT_STATUS)  # its work is done: the task closes, naming what it filed
-    assert (ended.event, ended.detail) == ("completed", ", ".join(f"gh:acme/widget#{i}" for i in range(5)))
+    assert (ended.event, ended.detail) == ("completed", "gh:acme/widget#0")
     [tasks] = result.outputs
-    assert tasks.data["created"] == {f"follow-up-{i}": f"gh:acme/widget#{i - 1}" for i in range(1, 6)}
+    assert tasks.data["created"] == {"follow-ups": "gh:acme/widget#0"}
     [spec] = filer.calls  # once per run
-    created = spec.proposal.create
-    assert [(t.title, t.ready, t.idea) for t in created] == [
-        ("refactor(sdk): the proper fix", False, False),  # planned
-        *((f"Idea {i}", False, True) for i in range(1, 5)),
-    ]
-    assert created[0].labels == ["type:chore"]
-    assert created[0].body.startswith("Replace `x()`.")
-    assert RUN_URL in created[0].body
-    assert spec.not_created == ["Idea 5"]
-    [rejected] = spec.rejected
-    assert rejected.startswith("Ship it now")
+    assert spec.proposal is not None
+    [idea] = spec.proposal.create
+    assert (idea.idea, idea.ready, idea.labels) == (True, False, [])
+    assert idea.title.startswith("Follow-ups from ")
+    assert RUN_URL in idea.body
+    sections = idea.body.split("\n\n## ")[1:]
+    assert sections == ["refactor(sdk): the proper fix\n\nReplace `x()`.", "Idea 1\n\nMaybe 1.", "Idea 2\n\nMaybe 2."]
+    assert [r.split(" (")[0] for r in spec.rejected] == ["Ship it now", "Label it"]
+
+
+async def test_a_run_that_left_no_follow_up_files_nothing() -> None:
+    filer = Filer()
+
+    result, _ = await _run(filer, [])
+
+    assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+    assert filer.calls == []
 
 
 async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
@@ -135,7 +143,9 @@ async def test_a_failed_run_still_files_its_follow_ups(failure: StepResult | Exc
             assert (await handle.result()).outcome == RunOutcome.FAILED
 
     [spec] = filer.calls
-    assert [t.title for t in spec.proposal.create] == ["refactor(sdk): the proper fix"]
+    assert spec.proposal is not None
+    [idea] = spec.proposal.create
+    assert "## refactor(sdk): the proper fix" in idea.body
     assert finished(fakes) == RunOutcome.FAILED
 
 
