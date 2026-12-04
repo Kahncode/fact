@@ -355,8 +355,8 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 /* A pencil image (PencilImage): two masks filled with ink and sage; drawn by the script at the end of this page */
 .fx-pencil { display: inline-block; aspect-ratio: 1; flex: none; user-select: none; }
 .fx-pencil svg { display: block; width: 100%; height: 100%; }
-.fx-sketch { width: 120px; height: 80px; display: flex; justify-content: center; flex: none; }
-.fx-sketch .fx-pencil { height: 100%; }
+.fx-sketch { width: 120px; height: 80px; display: flex; flex: none; }
+.fx-sketch .fx-pencil { width: 100%; height: 100%; }
 .fx-sketch.lg { width: 576px; height: 384px; max-width: 100%; }
 .fx-sketches { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; }
 .fx-sketches figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -995,15 +995,16 @@ uv run pytest core/tests</pre></div>
 
   // A pencil image (PencilImage in the app): its accent mask filled with sage, its line mask over it with ink. The app
   // uses CSS mask-image; a page opened from the disk cannot (the browser refuses a CSS mask from file://), so here each
-  // is an SVG mask of the same files, made once the panels exist so every mask id is unique.
+  // is an SVG mask of the same files, made once the panels exist so every mask id is unique. The masks are framed to the
+  // drawing, so each is fitted whole in its box and centred, as the app's `contain`.
   var pencils = 0;
   document.querySelectorAll(".fx-pencil[data-name]").forEach(function (el) {
     var layers = [["accent", "sage"], ["line", "ink"]].map(function (layer) {
       var id = "pencil-" + (++pencils);
-      return '<mask id="' + id + '" mask-type="alpha"><image href="../public/brand/pencil/' + el.dataset.name + "-" + layer[0] + '.webp" width="100" height="100" preserveAspectRatio="none"/></mask>' +
-        '<rect width="100" height="100" style="fill:var(--' + layer[1] + ')" mask="url(#' + id + ')"/>';
+      return '<mask id="' + id + '" mask-type="alpha"><image href="../public/brand/pencil/' + el.dataset.name + "-" + layer[0] + '.webp" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"/></mask>' +
+        '<rect width="100%" height="100%" style="fill:var(--' + layer[1] + ')" mask="url(#' + id + ')"/>';
     }).join("");
-    el.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' + layers + "</svg>";
+    el.innerHTML = '<svg aria-hidden="true">' + layers + "</svg>";
   });
   document.querySelectorAll("pre.fx-log").forEach(function (pre) { var theme = pre.closest(".panel").dataset.theme; pre.innerHTML = logHtml(theme); });
 

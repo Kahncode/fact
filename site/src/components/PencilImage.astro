@@ -1,8 +1,8 @@
 ---
 // A generated pencil image from its two masks (site/DESIGN.md, Illustration): the accent filled with `--sage`, the
 // pencil over it with `--ink`, so the page's tokens colour it and no square shows on the paper. In its masks'
-// proportions (an illustration's are framed to the drawing), sized by `class`; with `alt` an image of that name,
-// without it decorative.
+// proportions (framed to the drawing), sized by `class`; a class that sets both sides fits the drawing whole in that box,
+// centred. With `alt` an image of that name, without it decorative.
 import type { PencilMasks } from "../lib/pencil";
 
 interface Props {
@@ -29,7 +29,7 @@ const layers = [
     <span
       data-pencil-layer={layer.name}
       class="absolute inset-0"
-      style={`background-color:${layer.fill};mask:url("${layer.url}") 0 0 / 100% 100% no-repeat`}
+      style={`background-color:${layer.fill};mask:url("${layer.url}") center / contain no-repeat`}
     />
   ))}
 </span>
