@@ -27,8 +27,8 @@ from mirror_github import REPO, FakeApp, MirrorGitHub
 from scheduler_env import FakeTemporal, connect_runner
 from sqlalchemy import select
 
-SECRET = "webhook-secret-for-tests"  # noqa: S105  # pragma: allowlist secret
-FORGED = "not-the-secret"  # pragma: allowlist secret
+SECRET = "webhook-secret-for-tests"  # noqa: S105
+FORGED = "not-the-secret"
 READY = "fact:ready"
 URL = "/api/v1/github/webhook"
 REPOSITORY = {"full_name": REPO}

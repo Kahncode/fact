@@ -31,7 +31,7 @@ from sqlalchemy import select, update
 from supabase_env import github_account, hosted_api, prod, token
 
 HOME = "acme/app"
-WEBHOOK_SECRET = "access-webhook-secret"  # noqa: S105  # pragma: allowlist secret
+WEBHOOK_SECRET = "access-webhook-secret"  # noqa: S105
 ADA = {"sub": "ada-supabase-id", "app_metadata": {"provider": "github", "providers": ["github"]}}
 MALLORY = {"sub": "mallory-supabase-id", "app_metadata": {"provider": "github", "providers": ["github"]}}
 BOB = {"sub": "bob-supabase-id", "app_metadata": {"provider": "github"}}

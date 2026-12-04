@@ -7,7 +7,7 @@ import type { Contacts, Mail } from "./resend.ts";
 import { confirm, subscribe, type SignupDeps } from "./signup.ts";
 import { TOKEN_LIFETIME } from "./token.ts";
 
-const SECRET = "test-secret-not-real"; // pragma: allowlist secret
+const SECRET = "test-secret-not-real";
 const SITE = "https://sofact.dev";
 
 function setup() {

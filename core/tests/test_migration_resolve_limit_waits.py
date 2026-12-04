@@ -8,8 +8,8 @@ from fact.core.migrate import upgrade
 from fact.core.settings import Settings
 from renamed_columns import NOTIFICATION_TYPE
 
-BEFORE = "c7e9a1b3d5f8"  # pragma: allowlist secret
-RESOLVE = "b7d9f1a3c5e8"  # pragma: allowlist secret
+BEFORE = "c7e9a1b3d5f8"
+RESOLVE = "b7d9f1a3c5e8"
 
 
 REMOVED = "usage_wait"  # the notification type the migration no longer has
