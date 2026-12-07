@@ -1,12 +1,14 @@
 """
-The pull requests phase: the change sets a finished run left open, read again so their `prs_ready` resolves.
+The pull requests phase: the change sets a finished run left open, read again so their end is recorded.
 
-A run that ends `succeeded` with its change set open sends `prs_ready` and stops: no workflow records that change set
-again, and the API gets no PR webhook. So each pass reads, through `GET /repos/{repo}/pulls/{number}`, the PRs of
-every finished run whose change set is still `open` and whose `prs_ready` is not resolved yet. Once they all merged
-or closed, it records the change set's end (`merged`, else `closed`) as the workflow would have, which resolves the
-notification (`fact.api.notification_resolve.output_recorded`). A change set recorded ended is not read again, so an
-Undo stays. A repository under the rate floor, or a PR the token cannot read, is left for a later pass.
+Once a run's workflow has closed, no workflow records its change set again, and the API gets no PR webhook for it:
+a run that ends `succeeded` with its change set open sends `prs_ready` and stops, and one that ends `failed`,
+`needs_human` or `stopped` with a PR open leaves it for a person to merge or close by hand. So each pass reads,
+through `GET /repos/{repo}/pulls/{number}`, the PRs of every finished run whose change set is still `open`, whatever
+the run's outcome. Once they all merged or closed, it records the change set's end (`merged`, else `closed`) as the
+workflow would have, which resolves the run's `prs_ready` if it sent one
+(`fact.api.notification_resolve.output_recorded`). A change set recorded ended is not read again, so an Undo stays. A
+repository under the rate floor, or a PR the token cannot read, is left for a later pass.
 """
 
 from dataclasses import dataclass, field
@@ -15,11 +17,11 @@ import httpx
 from fact.api.notification_resolve import output_recorded
 from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
-from fact.core.enums import ChangeSetState, NotificationType, OutputType, RunStatus
+from fact.core.enums import ChangeSetState, OutputType, RunStatus
 from fact.core.github import GitHubError
 from fact.core.github.app import split_full_name
 from fact.core.logging import get_logger
-from fact.core.models import Notification, Run, RunOutputRow, utcnow
+from fact.core.models import Run, RunOutputRow, utcnow
 from fact.core.types import CHANGE_SET_KEY
 from sqlalchemy import select
 
@@ -34,9 +36,6 @@ class PullRequests:
 
 
 async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
-    waiting = select(Notification.run_id).where(
-        Notification.notification_type == NotificationType.PRS_READY, Notification.resolved_at.is_(None)
-    )
     query = (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
@@ -45,7 +44,6 @@ async def _open_change_sets(ctx: SyncContext) -> list[RunOutputRow]:
             RunOutputRow.key == CHANGE_SET_KEY,
             RunOutputRow.output_type == OutputType.CHANGE_SET,
             RunOutputRow.state == ChangeSetState.OPEN,
-            RunOutputRow.run_id.in_(waiting),
         )
         .order_by(RunOutputRow.updated_at)  # the longest unread first, should a time box cut the phase
     )
