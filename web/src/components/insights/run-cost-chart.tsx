@@ -35,6 +35,7 @@ export function RunCostChart({
       days={days.map((day) => ({
         day: day.day,
         spread: day.cost_usd,
+        runs: day.cost_runs,
         unknown: day.cost_unknown_runs,
       }))}
       versions={versions}

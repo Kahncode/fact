@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 import { InsightsPage } from "@/routes/insights";
 import { renderWithRouter } from "@/test/render";
@@ -91,6 +91,39 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
     // the window's tokens; no step's cost is counted as $0
     "Total71.5K900K120K45K$12.402 steps",
   ]);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Hover day `index` of the chart drawn as the image named `name`; returns its tooltip's text. */
+function hover(name: RegExp, index: number): string | null {
+  const image = screen.getByRole("img", { name });
+  const column = image.querySelectorAll('rect[fill="transparent"]')[index];
+  const section = image.closest("section");
+  if (!column || !section) throw new Error(`no column ${String(index)}`);
+  fireEvent.mouseEnter(column);
+  return within(section).getByRole("tooltip").textContent;
+}
+
+test("each day's tooltip says how many runs or PRs it counts, and the current UTC day reads so far", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-29T08:00:00Z"));
+  serve();
+  renderWithRouter(<InsightsPage project="acme" search={{}} onSearchChange={() => undefined} />);
+  await screen.findByRole("group", { name: "Runs" });
+
+  // a row without a swatch is a total, in the chart's unit
+  expect(hover(/^PRs merged per day:/, 0)).toMatch(
+    /^Nov 27No human action2Human action0Total2 PRs/,
+  );
+  expect(hover(/^Runs per day:/, 1)).toMatch(
+    /^Nov 28Auto merged0Human review1Other0Failed2Total3 runs/,
+  );
+  expect(hover(/^Runs per day:/, 2)).toMatch(/^Nov 29, so farAuto merged0.*Total1 run(?!s)/);
+  expect(hover(/^Cost per day:/, 1)).toMatch(/^Nov 28Cost\$4\.00.*Runs2No cost reported2 steps/);
+  expect(hover(/^Cost per day:/, 2)).toMatch(/^Nov 29, so farCost\$0\.00.*Runs0/);
 });
 
 test("the range switch changes the search", async () => {

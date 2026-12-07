@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 
 import { Tooltip } from "@/components/ui/tooltip";
-import { dayLabel } from "@/lib/day-chart";
+import { dayTitle } from "@/lib/day-chart";
 import { cn } from "@/lib/utils";
 
 // A stage table's sparkline (docs/spec/11-ui-and-notifications.md, Workflow dashboard, Stages): a daily median over the
@@ -30,7 +30,7 @@ function dayTip(day: SparkDay, format: (value: number) => string): ReactNode {
   const unknown = day.unknown ? `, ${String(day.unknown)} of unknown cost` : "";
   return (
     <span className="flex flex-col gap-0.5">
-      <span className="font-medium">{dayLabel(day.day)}</span>
+      <span className="font-medium">{dayTitle(day.day)}</span>
       {day.median === null ? (
         <span className="text-muted-foreground">
           {day.runs > 0 ? `${runs(day.runs)}${unknown}` : "No run reached the stage"}

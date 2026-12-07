@@ -14,6 +14,12 @@ export function dayLabel(day: string): string {
   return dayFormat.format(new Date(`${day}T00:00:00Z`));
 }
 
+/** A per-day tooltip's title: the day, and `, so far` on the current UTC day, whose figures are not complete yet. */
+export function dayTitle(day: string, now: Date = new Date()): string {
+  const today = now.toISOString().slice(0, 10);
+  return day === today ? `${dayLabel(day)}, so far` : dayLabel(day);
+}
+
 export function topRounded(x: number, y: number, width: number, height: number): string {
   const r = Math.min(RADIUS, width / 2, height);
   return [

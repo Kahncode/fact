@@ -56,6 +56,7 @@ class DayCost(BaseModel):
     day: date
     cost_usd: Decimal = Decimal(0)  # known costs only
     cost_unknown_steps: int = 0  # steps that ran an agent and reported no cost: unknown, never 0
+    runs: int = 0  # distinct runs with a step counted above (a known or an unknown cost)
 
 
 class DayActions(BaseModel):
@@ -205,6 +206,7 @@ class TimeDay(BaseModel):
     waiting_seconds: Spread | None
     cost_usd: Spread | None  # the finished runs whose every agent step reported a cost; None without one
     cost_unknown_runs: int  # finished runs with a step that reported no cost: unknown, never 0
+    cost_runs: int  # the finished runs of known cost `cost_usd` spreads (not `runs - cost_unknown_runs`)
 
 
 class WorkflowInsights(InsightsWindow):
