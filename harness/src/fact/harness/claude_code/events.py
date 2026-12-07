@@ -1,9 +1,10 @@
 """
 Claude Code's stream-json messages as fact's transcript events (`fact.core.harness_protocol`).
 
-The session id once known; the agent's text and tool calls from `assistant` messages, tool results from `user` ones;
-the usage so far each time it changes (what a step cut short records); a progress line per `result` (a session Claude
-Code woke again sends one per part).
+The session id once known; the agent's text as it is written from the main session's partial messages
+(`stream_event` text deltas, `--include-partial-messages`), then its text and tool calls whole from `assistant`
+messages, tool results from `user` ones; the usage so far each time it changes (what a step cut short records); a
+progress line per `result` (a session Claude Code woke again sends one per part).
 """
 
 import json
@@ -13,6 +14,7 @@ from fact.core.harness_protocol import (
     MessageEvent,
     ProgressEvent,
     SessionEvent,
+    TextDeltaEvent,
     ToolCallEvent,
     ToolResultEvent,
     UsageEvent,
@@ -43,6 +45,9 @@ class EventTranslator:
             if (usage := self._collector.stream.usage()) != self._usage:
                 self._usage = usage
                 out.append(UsageEvent(usage=usage))
+        elif message_type == "stream_event":
+            if (delta := _text_delta(message)) is not None:
+                out.append(TextDeltaEvent(text=delta))
         elif message_type == "user":
             out += [e for block in content if (e := _tool_result(block)) is not None]
         elif message_type == "result":
@@ -52,6 +57,23 @@ class EventTranslator:
             text = f"result {self._results}: {p.stop_reason}, {p.num_turns} turns, session cost {cost}"
             out.append(ProgressEvent(text=text))
         return out
+
+
+def is_partial(message: dict[str, Any] | None) -> bool:
+    """Whether a stream-json message is a partial one (`stream_event`), which the whole message follows."""
+    return message is not None and message.get("type") == "stream_event"
+
+
+def _text_delta(message: dict[str, Any]) -> str | None:
+    """Return the text a main-session `content_block_delta` adds; None for any other partial message."""
+    event = message.get("event")
+    if message.get("parent_tool_use_id") or not isinstance(event, dict) or event.get("type") != "content_block_delta":
+        return None
+    delta = event.get("delta")
+    if not isinstance(delta, dict) or delta.get("type") != "text_delta":
+        return None
+    text = delta.get("text")
+    return text if isinstance(text, str) and text else None
 
 
 def _content(message: dict[str, Any]) -> list[dict[str, Any]]:

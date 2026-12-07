@@ -33,6 +33,13 @@ class ScrubbedCopy:
             self.path.unlink(missing_ok=True)
             self._read = 0
 
+    def replace(self, data: bytes) -> None:
+        """Write `raw` again as `data` and start the copy over: the next call scrubs it whole (a compacted file)."""
+        with self._lock:
+            self.raw.write_bytes(data)
+            self.path.unlink(missing_ok=True)
+            self._read = 0
+
     def catch_up(self, *, final: bool = False) -> int:
         """Append what `raw` gained, scrubbed, up to its last newline (all of it when `final`); return the copy's size."""
         with self._lock:

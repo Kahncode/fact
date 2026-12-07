@@ -1,6 +1,10 @@
 """
 Claude Code's stream-json, read into what its session did, and that into the protocol's result.
 
+The final message of a session that gave its structured answer is its reply: the main session's text written after its
+last other tool call and before the `StructuredOutput` call that gave the answer (Claude Code's `--json-schema` makes
+the answer that tool's input, so the text comes first); without such text, the `result`'s own.
+
 A session can send several `result` messages: Claude Code wakes a stopped session when a background task it started
 finishes, and each wake ends with its own `result`. The outcome comes from the last part that gave a structured
 answer, else the last: a wakeup after the answer, which ends without one, must not undo it.
@@ -17,6 +21,7 @@ from fact.harness.claude_code.usage import StreamUsage, session_tokens, usage_fr
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # `result` subtypes meaning the turn limit was hit
+ANSWER_TOOL = "StructuredOutput"  # the tool `--json-schema` gives the session, its input the structured answer
 
 
 class _Model(BaseModel):
@@ -53,8 +58,9 @@ class Collector:
     """
     Keeps what the result needs from the message stream.
 
-    That is the session id, every `result` message, the main session's usage and peak context and the usage windows
-    of every `rate_limit_event` (one with `status: rejected` means the usage limit refused the run).
+    That is the session id, every `result` message, the main session's usage and peak context, its reply (the text
+    before its answer) and the usage windows of every `rate_limit_event` (one with `status: rejected` means the usage
+    limit refused the run).
     """
 
     def __init__(self) -> None:
@@ -63,16 +69,33 @@ class Collector:
         self.windows = ClaudeUsage()
         self.rejected = False
         self.stream = StreamUsage()
+        self.reply = ""  # the text before the last answer
+        self._texts: list[str] = []  # the main session's text since its last tool call
 
     def add(self, message: dict[str, Any]) -> None:
         if isinstance(sid := message.get("session_id"), str):
             self.session_id = sid
         self.stream.add(message)
+        if message.get("type") == "assistant" and not message.get("parent_tool_use_id"):
+            self._take_text(message)
         if message.get("type") == "result":
             self.results.append(message)
         elif message.get("type") == "rate_limit_event" and isinstance(info := message.get("rate_limit_info"), dict):
             self.windows = self.windows.merge(parse_rate_limit_info(info))
             self.rejected = self.rejected or info.get("status") == "rejected"
+
+    def _take_text(self, message: dict[str, Any]) -> None:
+        inner = message.get("message")
+        blocks = inner.get("content") if isinstance(inner, dict) else None
+        for block in blocks if isinstance(blocks, list) else []:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text" and isinstance(text := block.get("text"), str) and text.strip():
+                self._texts.append(text)
+            elif block.get("type") == "tool_use":
+                if block.get("name") == ANSWER_TOOL and self._texts:
+                    self.reply = "\n\n".join(self._texts)
+                self._texts = []
 
     def build(self, exit_code: int, stderr: str = "") -> ClaudeResult:
         result = self._build(exit_code, stderr)
@@ -99,6 +122,8 @@ class Collector:
         turns = sum(p.num_turns for p in parts)
         text = r.get("result")
         final = text if isinstance(text, str) else "\n".join(str(e) for e in r.get("errors") or [])
+        if _structured(r) is not None and self.reply:
+            final = self.reply
         return ClaudeResult(
             session_id=last.get("session_id") or self.session_id,
             final_message=final,

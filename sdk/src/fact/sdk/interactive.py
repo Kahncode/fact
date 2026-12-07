@@ -13,8 +13,9 @@ The call runs the opening turn (the prompt, with the call's `context` as `$conte
 acts through the `send_message` update (`fact.core.gates.SessionAction`):
 
 - **Send**: the message joins the task's conversation and the agent's next turn answers it, resuming the same harness
-  session (`AgentSteps.turn`). A reply is text (`reply`) and an optional `output`, validated against the step's
-  `output` model; the last valid one is the step's current output.
+  session (`AgentSteps.turn`). A reply is the agent's final text (`StepResult.final_message`, streamed to the person
+  as it is written) and its structured answer's optional `output`, validated against the step's `output` model; the
+  last valid one is the step's current output.
 - **Edit**: the person's whole new output (validated against the step's `output` model) replaces the current one; the
   agent hears of it with the next message, as it heard of its own.
 - **Pause**: a planning session's run ends at once, as after `idle_stop` (below), with the reason `paused`; any other
@@ -245,7 +246,7 @@ class InteractiveSteps(Component):
             await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
             return
         outputs = result.outputs
-        reply = str(outputs.get("reply") or outputs.get("question") or result.summary)
+        reply = result.final_message or str(outputs.get("question") or result.summary)
         session.reply = reply
         session.plan_complete = outputs.get("plan_complete") is True
         await self._message(session, AuthorType.AGENT, session.step.label, reply)

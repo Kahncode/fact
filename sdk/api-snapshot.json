@@ -98,6 +98,34 @@
         ],
         "type": "object"
       },
+      "text_delta": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "text_delta",
+            "default": "text_delta",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
       "tool_call": {
         "properties": {
           "at": {
@@ -1727,5 +1755,5 @@
       "passed": 0
     }
   },
-  "version": "0.13.2"
+  "version": "0.13.3"
 }

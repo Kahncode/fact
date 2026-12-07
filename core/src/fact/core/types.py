@@ -176,6 +176,7 @@ class StepResult(_Model):
     transcript_ref: ArtifactRef | None = None
     usage: Usage = Field(default_factory=Usage)
     session_id: str | None = None  # agent steps: the harness session, to resume it
+    final_message: str = ""  # agent steps that answered: the agent's final text, an interactive turn's reply
 
     @field_validator("summary")
     @classmethod

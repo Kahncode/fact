@@ -8,7 +8,8 @@ writes the request, starts the command through `Runner.exec` (`fact-harness <nam
 secret it references filled from the pool's environment (`fact.worker.secrets`: to that command alone, and scrubbed
 from the step's log, transcripts and result), heartbeats with the progress its events give, kills it on cancel, stores both transcripts, records the session files
 its result names (for `save_session`), validates its structured answer and maps how the session ended to the step's
-outcome (`fact.worker.activities.agent_outcome`).
+outcome (`fact.worker.activities.agent_outcome`); a session that answered also returns the agent's final text
+(`StepResult.final_message`), an interactive turn's reply.
 """
 
 import asyncio
@@ -25,7 +26,7 @@ from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessRequest, Harne
 from fact.core.harness_spec import FACT_HARNESS
 from fact.core.types import StepResult
 from fact.worker import harness_files
-from fact.worker.activities.agent_outcome import denied, judge
+from fact.worker.activities.agent_outcome import denied, final_text, judge
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import HarnessRun, Progress
@@ -226,3 +227,5 @@ class AgentActivities:
             step.log(line)
         outcome, summary, outputs = judge(result, request.answer_schema)
         step.finish(outcome, summary, outputs, result.usage)
+        if result.end == "answered" and step.result is not None:  # an interactive turn's reply
+            step.result = step.result.model_copy(update={"final_message": final_text(step.scrub(result.final_message))})
