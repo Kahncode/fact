@@ -55,6 +55,17 @@ def test_an_answered_session_gives_its_answer_and_usage_with_no_cost() -> None:
     assert result.denied_tools == [ToolDenial(tool_name="shell", tool_input={"command": "/bin/bash -lc 'rm -rf /'"})]
 
 
+def test_an_answered_session_s_final_message_is_the_text_before_its_answer_else_the_answer() -> None:
+    collector = collect("codex_stream_ok.jsonl")
+    answer = collector.last_message
+    request = HarnessRequest(prompt="x", answer_schema=SCHEMA)
+    assert protocol_result(collector, request, Path(), 0).final_message == answer  # no text before it
+
+    collector.add({"type": "item.completed", "item": {"type": "agent_message", "text": "**Round 1**: which store?"}})
+    collector.add({"type": "item.completed", "item": {"type": "agent_message", "text": answer}})
+    assert protocol_result(collector, request, Path(), 0).final_message == "**Round 1**: which store?"
+
+
 def test_events_name_the_session_and_each_tool_call_once_with_its_result() -> None:
     translator = EventTranslator()
     events = [e for message in stream("codex_stream_ok.jsonl") for e in translator.events(message)]

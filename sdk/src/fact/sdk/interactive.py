@@ -246,7 +246,7 @@ class InteractiveSteps(Component):
             await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
             return
         outputs = result.outputs
-        reply = result.final_message or str(outputs.get("question") or result.summary)
+        reply = turns.turn_reply(result.final_message, outputs)
         session.reply = reply
         session.plan_complete = outputs.get("plan_complete") is True
         await self._message(session, AuthorType.AGENT, session.step.label, reply)

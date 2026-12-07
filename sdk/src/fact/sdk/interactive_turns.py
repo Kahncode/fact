@@ -1,5 +1,6 @@
 """The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
+import json
 from datetime import timedelta
 from typing import Any
 
@@ -26,6 +27,25 @@ def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
             extra["$defs"] = defs
         properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
     return extra
+
+
+NO_REPLY = "(No reply this turn: the agent gave only its structured answer.)"
+
+
+def turn_reply(final_message: str, outputs: dict[str, Any]) -> str:
+    """
+    Return a turn's reply: the agent's final text, unless that text is the structured answer itself.
+
+    A harness whose answer is the agent's last message (Codex's `--output-schema`) gives the answer as its final
+    message when the agent wrote no text before it: never a reply to show.
+    """
+    try:
+        parsed = json.loads(final_message)
+    except ValueError:
+        parsed = None
+    if final_message.strip() and not isinstance(parsed, dict):
+        return final_message
+    return str(outputs.get("question") or NO_REPLY)
 
 
 def applied_text(result: object) -> str:

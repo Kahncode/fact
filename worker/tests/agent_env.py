@@ -140,15 +140,25 @@ class Env:
     pool_env: Mapping[str, str] = field(default_factory=lambda: POOL_ENV)  # what the runner's pool supplies
 
     def activities(
-        self, harness: FakeHarness, client: AsyncClient | None = None, *, own_command: bool = False, **reporter: float
+        self,
+        harness: FakeHarness,
+        client: AsyncClient | None = None,
+        *,
+        own_command: bool = False,
+        follow_interval: float = 0.02,
+        **reporter: float,
     ) -> AgentActivities:
-        """Return the activities running `harness`; with `own_command`, the step's harness value names its command."""
+        """
+        Return the activities running `harness`; with `own_command`, the step's harness value names its command.
+
+        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll.
+        """
         harness.folder = harness.folder or self.tmp_path
         logs = StepReporter("http://test", client or self.client, log_dir=self.tmp_path / "logs", **reporter)
         command = None if own_command else harness.command
         pool = dict(self.pool_env)
         return AgentActivities(
-            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=0.02
+            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=follow_interval
         )
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401
