@@ -1,4 +1,4 @@
-"""The task sync's pull requests phase: a finished run's open change set is read again, so its `prs_ready` resolves."""
+"""The task sync's pull requests phase: a finished run's open change set is read again, so its end is recorded."""
 
 from collections.abc import Iterator
 from http import HTTPStatus
@@ -26,20 +26,20 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-async def _ended_with_prs_open(client: AsyncClient, *numbers: int) -> str:
-    """Record a run that ended `succeeded` with its change set open, and its `prs_ready`."""
+async def _ended_with_prs_open(client: AsyncClient, *numbers: int, outcome: str = "succeeded") -> str:
+    """Record a run that ended with its change set open; one that `succeeded` sent its `prs_ready`, any other not."""
     run_id = (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
     prs = [{"repo": "acme/app", "number": n, "url": f"https://github.test/pr/{n}", "head_sha": "abc"} for n in numbers]
     output = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
     note = {
         "run_id": run_id,
-        "notification_type": "prs_ready",
-        "title": "PRs ready",
-        "dedupe_key": f"{run_id}:prs_ready",
+        "notification_type": "prs_ready" if outcome == "succeeded" else "run_failed",
+        "title": "PRs ready" if outcome == "succeeded" else "Run failed",
+        "dedupe_key": f"{run_id}:{'prs_ready' if outcome == 'succeeded' else outcome}",
     }
     assert (await client.post("/api/v1/notifications", json=note)).status_code == HTTPStatus.CREATED
-    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
+    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": outcome})
     return run_id
 
 
@@ -84,3 +84,25 @@ async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_s
 
     assert await _state(client, run_id) == ("merged", 0)  # the sweep reads the state: a reopened one does not stay
     assert not github.paths("GET", "/repos/acme/app/pulls/5")  # not read again
+
+
+@pytest.mark.parametrize("outcome", ["needs_human", "failed"])
+@pytest.mark.parametrize("ended", ["merged", "closed"])
+async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_recorded(
+    app: FastAPI, client: AsyncClient, *, outcome: str, ended: str
+) -> None:
+    github = MirrorGitHub(pulls={5: "open"})
+    run_id = await _ended_with_prs_open(client, 5, outcome=outcome)
+
+    await _sync(app, github)
+    assert await _state(client, run_id) == ("open", 1)  # still open: read again next pass
+
+    github.pulls[5] = ended
+    github.requests.clear()
+    await _sync(app, github)
+    assert github.paths("GET", "/repos/acme/app/pulls/5")
+    assert await _state(client, run_id) == (ended, 1)  # its `run_failed` is not the change set's to resolve
+
+    github.requests.clear()
+    await _sync(app, github)
+    assert not github.paths("GET", "/repos/acme/app/pulls/5")  # recorded ended: not read again

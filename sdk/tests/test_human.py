@@ -1,7 +1,11 @@
 """`HumanSteps` state outside a workflow: steering and the status query, through the workflow's handlers."""
 
+import logging
+
+import pytest
 from fact.sdk.base import FactWorkflow
 from fact.sdk.human import STEER_MAX_CHARS, STEERING_HEADING
+from temporalio import workflow
 
 
 def test_steering_is_appended_once_then_cleared() -> None:
@@ -24,12 +28,23 @@ def test_steering_alone_is_the_whole_context() -> None:
     assert flow.fact_run.human.with_steering("") == f"{STEERING_HEADING}\n\nuse the fixture"
 
 
-def test_steering_is_capped_to_the_newest_text() -> None:
+def test_every_instruction_at_the_limit_reaches_the_context_whole() -> None:
     flow = FactWorkflow()
-    for i in range(5):
-        flow.steer(f"{i}" * STEER_MAX_CHARS)
-    extra = flow.fact_run.human.with_steering("").removeprefix(f"{STEERING_HEADING}\n\n")
-    assert extra == "4" * STEER_MAX_CHARS
+    texts = [f"{i}" * STEER_MAX_CHARS for i in range(5)]
+    for text in texts:
+        flow.steer(text)
+    assert flow.fact_run.human.with_steering("") == f"{STEERING_HEADING}\n\n" + "\n\n".join(texts)
+
+
+def test_an_instruction_over_the_limit_is_dropped_never_cut(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(workflow, "logger", logging.getLogger("workflow"))  # Temporal's needs a workflow
+    flow = FactWorkflow()
+    with caplog.at_level(logging.WARNING):
+        flow.steer("x" * (STEER_MAX_CHARS + 1))
+    assert flow.status().instructions == []
+    assert f"{STEER_MAX_CHARS + 1} characters" in caplog.text
 
 
 def test_status_says_why_the_run_waits() -> None:
