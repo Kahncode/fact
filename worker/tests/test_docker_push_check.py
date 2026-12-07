@@ -16,6 +16,7 @@ import pytest
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core import betterleaks
 from fact.core.activity_contract import PUSH_SECRET_REFUSED, PushBranchInput
+from fact.core.factory_sha import UNKNOWN
 from fact.core.github.run_access import Access
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
@@ -108,7 +109,12 @@ async def test_on_docker_the_pinned_read_only_betterleaks_refuses_a_held_secret_
     pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
     github = RunGitHub()
     runner = DockerRunner(
-        settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=github
+        settings,
+        {"tiny": image},
+        pool,
+        remote_url=lambda _n: "file:///srv/remote.git",
+        github=github,
+        harness_sha=UNKNOWN,
     )
     repo = RepoCheckout(full_name=FULL_NAME, default_branch="main", branch=BRANCH)
     handle = await runner.prepare(

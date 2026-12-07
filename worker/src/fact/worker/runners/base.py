@@ -135,4 +135,12 @@ class Runner(Protocol):
         """Remove the workspace. Safe to call twice."""
         ...
 
+    async def fact_harness(self, handle: WorkspaceHandle, sha: str) -> str | None:
+        """
+        Return the path of `fact-harness` installed at factory SHA `sha` for the workspace; None: run it with `uvx`.
+
+        A `docker` runner's read-only harness volume (`sandbox_harness`); a `local` runner has none.
+        """
+        ...
+
     def capabilities(self) -> RunnerCapabilities: ...

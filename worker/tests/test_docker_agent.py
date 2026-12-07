@@ -17,6 +17,7 @@ from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import AgentStepInput, SessionFileInput, ShellStepInput
 from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
+from fact.core.factory_sha import UNKNOWN
 from fact.core.harness_protocol import HarnessResult
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
@@ -118,7 +119,9 @@ class Sandbox:
 
     def __init__(self, settings: Settings, image: str, client: httpx.AsyncClient, tmp_path: Path) -> None:
         pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
-        self.runner = DockerRunner(settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git")
+        self.runner = DockerRunner(
+            settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", harness_sha=UNKNOWN
+        )
         reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
         secrets = {"CLAUDE_CODE_OAUTH_TOKEN": OAUTH}  # what the pool gives harness commands
         self.agent = AgentActivities(reporter, self.runner, secrets=lambda: secrets, command=_fake, follow_interval=0.1)
