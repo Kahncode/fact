@@ -11,7 +11,9 @@ built `FROM` a sandbox, which inherits every label, so it stays too), a containe
   sandbox. Then every sandbox image that no remaining project version names: a version names the tag of each
   folder under `.fact/sandboxes/` of its pin (`pinned/projects/<project>/<sha>`) that this cleanup keeps. Images are
   listed before the pins are read, and a worker builds an image only once its pin exists, so an image built meanwhile
-  is never taken for an orphan. An image a remaining container still uses is kept. Docker's build cache is not
+  is never taken for an orphan. An image a remaining container still uses is kept. Then every harness volume
+  (`fact-tools-harness-<sha>`, `fact.worker.runners.sandbox_harness`) whose factory SHA neither a remaining factory pin
+  (`pinned/factory/<sha>`) nor this checkout's own SHA is. Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
   fact's.
 - `fact reset` removes every one of them.
@@ -24,9 +26,11 @@ from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 
 from fact.cli.removal import Report
-from fact.core.pins import PROJECTS_SUBDIR
+from fact.core.factory_sha import UNKNOWN, factory_sha
+from fact.core.pins import PROJECTS_SUBDIR, on_disk
 from fact.core.sandboxes import (
     CONTAINER_PREFIX,
+    HARNESS_VOLUME_PREFIX,
     IMAGE_PREFIX,
     LABEL_RUN,
     LABEL_SANDBOX,
@@ -176,6 +180,7 @@ class _Found:
     volumes: list[Volume]
     images: list[Image]
     others: list[Container]  # not fact's: never removed, but an image one uses stays
+    harness: list[Volume]  # `fact-harness` installed at a factory SHA (`fact-tools-harness-<sha>`)
 
 
 def _list(docker: DockerCli, report: Report) -> _Found | None:
@@ -183,11 +188,13 @@ def _list(docker: DockerCli, report: Report) -> _Found | None:
     try:
         docker.check()
         containers = docker.containers()
+        volumes = docker.volumes()
         return _Found(
             [c for c in containers if c.run_id is not None],
-            [v for v in docker.volumes() if v.run_id is not None],
+            [v for v in volumes if v.run_id is not None],
             [i for i in docker.images() if i.is_facts],
             [c for c in containers if c.run_id is None],
+            [v for v in volumes if v.name.startswith(HARNESS_VOLUME_PREFIX)],
         )
     except DockerError as exc:
         report.note(f"{SKIPPED} ({exc})")
@@ -216,6 +223,25 @@ def named_tags(settings: Settings, report: Report) -> set[str] | None:
         report.keep("sandbox images", f"a project pin's sandboxes cannot be read ({exc})")
         return None
     return tags
+
+
+def factory_shas(settings: Settings, report: Report, own: str) -> set[str]:
+    """Return the factory SHAs whose harness volume stays: each factory pin this cleanup keeps, and `own`."""
+    removed = set(report.removed)
+    pins = {pin.sha for pin in on_disk(settings.pinned_dir) if pin.project is None and pin.label not in removed}
+    return pins | ({own} - {UNKNOWN})
+
+
+def _clean_harness(settings: Settings, report: Report, docker: DockerCli, volumes: Iterable[Volume]) -> None:
+    """Remove each harness volume of a factory SHA no remaining factory pin, nor this checkout, is."""
+    keep = factory_shas(settings, report, factory_sha())
+    for volume in volumes:
+        label = f"harness volume {volume.name}"
+        if volume.name.removeprefix(HARNESS_VOLUME_PREFIX) in keep:
+            report.keep(label, "a remaining factory pin, or this checkout, is its version")
+        else:
+            why = "no remaining factory pin is its version"
+            report.remove(label, why, _action(lambda n=volume.name: docker.remove_volume(n)))
 
 
 def _in_use(image: Image, containers: Iterable[Container]) -> str | None:
@@ -271,6 +297,7 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
     if found is None:
         return
     containers = _remove_runs(report, docker, found, ended.get)
+    _clean_harness(settings, report, docker, found.harness)
     tags = named_tags(settings, report)
     if tags is None:
         return

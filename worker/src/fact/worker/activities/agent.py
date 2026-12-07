@@ -110,7 +110,8 @@ class AgentActivities:
 
         It is the home clone's in fact's repository, unless that clone holds unmerged paths (its files carry conflict
         markers, so the clone's own harness may not start, and the `resolve_conflicts` session that would fix them
-        never could); otherwise, and then, the factory SHA's the worker runs.
+        never could); otherwise, and then, the factory SHA's the worker runs: the runner's installed one when it has
+        one (a `docker` runner's harness volume), else through `uvx`.
         """
         command = list(spec.harness.command)
         if command[0] != FACT_HARNESS:
@@ -126,7 +127,10 @@ class AgentActivities:
             ):
                 return harness_command(name, factory_clone=clone) + command[2:]
         sha = factory_sha()
-        return harness_command(name, ref=FACT_REF if sha == UNKNOWN else sha) + command[2:]
+        if sha == UNKNOWN:
+            return harness_command(name, ref=FACT_REF) + command[2:]
+        executable = await self._runner.fact_harness(spec.handle, sha)  # installed ahead (`docker`), else uvx
+        return harness_command(name, executable=executable, ref=sha) + command[2:]
 
     async def _start(self, spec: AgentStepInput, step: StepContext) -> tuple[HarnessRequest, str]:
         """Render the prompt, record the step's inputs and write the request; return it and the attempt's folder."""

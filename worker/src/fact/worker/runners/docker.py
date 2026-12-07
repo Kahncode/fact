@@ -11,7 +11,8 @@ GitHub access inside is a `contents: read` installation token for the run's repo
 to it in its environment as `GITHUB_TOKEN`; the runner holds no App key. An agent's git reads it through a credential
 helper set in the container user's global git config, which holds the helper, never the token; fact's own git never
 reads that config (`sandbox_git.FACT_GIT`, `/usr/bin/git` checked to exist at prepare). The check before a push runs
-fact's own betterleaks from the tools volume, mounted read-only (`sandbox_tools`).
+fact's own betterleaks from the tools volume, mounted read-only (`sandbox_tools`). `fact-harness` at the factory SHA
+runs from the harness volume, filled once per runner and SHA and mounted read-only (`sandbox_harness`).
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
@@ -19,12 +20,13 @@ from datetime import datetime
 from pathlib import Path, PurePath, PurePosixPath
 
 from fact.core.activity_contract import runner_queue
+from fact.core.factory_sha import factory_sha
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cache, docker_cli, sandbox_tools
+from fact.worker.runners import docker_cache, docker_cli, sandbox_harness, sandbox_tools
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError, lfs_hooks
 from fact.worker.runners.docker_cli import SH, WORKSPACE, ExecOptions, container_name
 from fact.worker.runners.local import commit_identity, github_url
@@ -54,7 +56,9 @@ class DockerRunner:
 
     `images` maps each sandbox name of that version to its image tag (`sandboxes.py`); `WorkspaceSpec.sandbox` picks
     one. `remote_url` maps `owner/repo` to the URL cloned inside the container; tests point it at a bare repository
-    inside their image. Without `github` (the runner's GitHub through the API), commands get no token.
+    inside their image. Without `github` (the runner's GitHub through the API), commands get no token. `harness_sha`
+    is the factory SHA whose `fact-harness` its containers mount (default: the one this process runs; tests pass
+    `unknown`, which mounts none).
 
     It keeps no coordination state in memory: a run's `prepare` and `teardown` take turns on the same lock file as
     the local runner's, beside where its folder would be (nothing of the run is written there).
@@ -73,6 +77,7 @@ class DockerRunner:
         github: RunGitHub | None = None,
         task_queue: str | None = None,
         job_started_at: datetime | None = None,
+        harness_sha: str | None = None,
     ) -> None:
         self._settings = settings
         self._images = dict(images)
@@ -81,6 +86,7 @@ class DockerRunner:
         self._github = github
         self.task_queue = task_queue or runner_queue(pool.name)  # its machine's queue on the pool, when given
         self.job_started_at = job_started_at  # a GitHub runners job's start, which its handles carry
+        self._harness_sha = factory_sha() if harness_sha is None else harness_sha
 
     def capabilities(self) -> RunnerCapabilities:
         return RunnerCapabilities(name=PROFILE, isolation="container", runs_as_user=False, supports_resume=True)
@@ -149,7 +155,10 @@ class DockerRunner:
                     spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
                 )
             tools = await sandbox_tools.ensure_volume(self._settings, image)  # the push check's betterleaks
-            run = docker_cli.run_args(spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools)
+            harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
+            run = docker_cli.run_args(
+                spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
+            )
             await docker_cli.docker_ok(run)
             await self._run(spec.run_id, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
             await self._run(spec.run_id, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
@@ -237,6 +246,13 @@ class DockerRunner:
 
     async def _git(self, run_id: str, args: Sequence[str], cwd: PurePosixPath, env: Mapping[str, str]) -> str:
         return (await self._run(run_id, FACT_GIT.argv(args), cwd, {**_GIT_ENV, **env})).strip()
+
+    async def fact_harness(self, handle: WorkspaceHandle, sha: str) -> str | None:
+        """Return the installed `fact-harness` of factory SHA `sha` in the run's container; None when it mounts none."""
+        check_run_id(handle.run_id)
+        if not await sandbox_harness.mounted(container_name(handle.run_id), sha):
+            return None
+        return str(sandbox_harness.EXECUTABLE)
 
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,

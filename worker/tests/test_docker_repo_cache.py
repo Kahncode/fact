@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from docker_env import BASE_IMAGE, needs_docker
+from fact.core.factory_sha import UNKNOWN
 from fact.core.pools import RunnerPoolSettings
 from fact.core.sandboxes import repos_volume
 from fact.core.settings import Settings
@@ -66,7 +67,9 @@ def run_id() -> Iterator[str]:
 
 @pytest.fixture
 def runner(settings: Settings, image: str, pool: RunnerPoolSettings) -> DockerRunner:
-    return DockerRunner(settings, {"tiny": image}, pool, remote_url=lambda _name: "file:///srv/remote.git")
+    return DockerRunner(
+        settings, {"tiny": image}, pool, remote_url=lambda _name: "file:///srv/remote.git", harness_sha=UNKNOWN
+    )
 
 
 def _spec(run_id: str) -> WorkspaceSpec:

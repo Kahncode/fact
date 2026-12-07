@@ -261,6 +261,10 @@ class LocalRunner:
             await self._remove(root)
         log.info("workspace_removed", run_id=handle.run_id)
 
+    async def fact_harness(self, handle: WorkspaceHandle, sha: str) -> str | None:  # noqa: ARG002 - the protocol's
+        """None: a `local` runner runs `fact-harness` through `uvx`, from the host's uv cache."""
+        return None
+
     async def _remove(self, root: Path) -> None:
         """Remove the run folder and its clones; the caller holds the run lock."""
         # the rmtree in a thread: a large tree can take minutes, and activities on this loop must heartbeat

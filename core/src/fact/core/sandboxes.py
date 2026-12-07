@@ -8,7 +8,9 @@ both labeled `fact.run=<run_id>`. Anything in Docker without these names or labe
 fact ships one stock sandbox, `light` (`stock_sandboxes/light/` beside this module): the sandbox of every light
 workspace (planning, onboarding), tagged `fact-sandbox/fact-stock/light:<hash>`. A runner's repository cache on a
 `docker` pool is one volume per set of repositories, `fact-repos-<pool>-<hash>` labeled `fact.repos`, mounted at
-`/repos` in each light container: a run sees no repository it may not read.
+`/repos` in each light container: a run sees no repository it may not read. `fact-harness` at a factory SHA is
+installed once per runner in a volume of its own, `fact-tools-harness-<sha>` labeled `fact.tools=harness`, mounted
+read-only in every run's container (`fact.worker.runners.sandbox_harness`).
 """
 
 import hashlib
@@ -29,6 +31,8 @@ STOCK_PROJECT = "fact-stock"  # the project part of a stock sandbox's tag
 STOCK_SANDBOXES = Path(__file__).parent / "stock_sandboxes"
 REPOS_VOLUME_PREFIX = "fact-repos-"  # a `docker` pool's repository cache: `fact-repos-<pool>-<hash>`
 LABEL_REPOS = "fact.repos"  # `true` on every repository cache volume
+HARNESS_VOLUME_PREFIX = "fact-tools-harness-"  # `fact-harness` installed at a factory SHA: `fact-tools-harness-<sha>`
+LABEL_TOOLS = "fact.tools"  # the tool a tools volume holds: `betterleaks`, `harness`
 
 
 def folder_hash(folder: Path) -> str:
@@ -53,6 +57,11 @@ def container_name(run_id: str) -> str:
 
 def volume_name(run_id: str) -> str:
     return f"{VOLUME_PREFIX}{run_id}"
+
+
+def harness_volume(sha: str) -> str:
+    """Name the volume holding `fact-harness` installed at factory SHA `sha`."""
+    return f"{HARNESS_VOLUME_PREFIX}{sha}"
 
 
 def stock_tag(name: str = LIGHT_SANDBOX) -> str:
