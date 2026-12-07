@@ -34,7 +34,8 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
   not write, `ApplyResult.dropped_labels`) joins the conversation, and the agent hears of it with the next message.
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
-One action at a time: while a turn, an Apply or a commit runs, the update is refused. A turn that fails is said in the
+One action at a time: while a turn (its checkpoint included: the reply is recorded first, then the turn's
+checkpoint pushes, and the state stays `thinking` until it is done), an Apply or a commit runs, the update is refused. A turn that fails is said in the
 conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
 turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
 run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the run's
@@ -210,22 +211,29 @@ class InteractiveSteps(Component):
         return True
 
     async def _turn(self, session: Session, message: str, taken_at: datetime | None = None) -> None:
-        """Run one turn (the opening one without a session) and take its reply and output."""
+        """
+        Run one turn (the opening one without a session), take its reply and output, then checkpoint.
+
+        The reply is recorded before the checkpoint (a commit and a push behind the secret scan), so the person reads
+        it without waiting for git. The state stays `thinking` until the checkpoint is done: no Send or Commit plan
+        runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
+        """
         step, run = session.step, self.run
         session.state, session.notes = SessionState.THINKING, []
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
         try:
-            result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
-        except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
-            run.raise_if_stopped()
-            result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+            try:
+                result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
+            except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
+                run.raise_if_stopped()
+                result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+            session.turns += 1
+            session.session_id = result.session_id or session.session_id
+            await self._take(session, result)
         finally:
             if step.writes:
                 await run.checkpoints.checkpoint()
-        session.turns += 1
-        session.session_id = result.session_id or session.session_id
-        await self._take(session, result)
         if step.writes:
             await self._checkpoint_problem(session)
 

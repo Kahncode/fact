@@ -6,6 +6,7 @@ the spec first, through a PR from the work branch checked from GitHub's list of 
 then writes the tasks, and is retried by committing again after a failure.
 """
 
+import asyncio
 import importlib
 from datetime import timedelta
 
@@ -30,7 +31,10 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
     WRITE_HANDOFF,
     AgentStepInput,
+    CheckpointInput,
+    CheckpointResult,
     CIPoll,
+    HandoffInput,
     LandPlanInput,
     LandPlanResult,
     MergePlanPRInput,
@@ -52,6 +56,7 @@ from standard_harness import FakeActivities, workers
 from standard_inputs import BRANCH, REPO, issue_run_input, run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
+from temporalio.api.enums.v1 import EventType
 from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
 from temporalio.exceptions import ApplicationError
 
@@ -232,6 +237,91 @@ async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_
     assert len(fakes.of(PREPARE_WORKSPACE)) == 1
     assert not [s for s in fakes.of(SHELL_STEP) if s.check == "setup"]  # light: no setup
     assert all(c.planning for c in fakes.of(CHECKPOINT))  # one per turn, to the work branch
+
+
+async def _taken(handle: WorkflowHandle, event_type: EventType) -> None:
+    """Wait until the workflow has handled an event of `event_type`: a workflow task completed after it."""
+    async with asyncio.timeout(10):
+        while True:
+            types = [e.event_type async for e in handle.fetch_history_events()]
+            if event_type in types and EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED in types[types.index(event_type) :]:
+                return
+            await asyncio.sleep(0.05)
+
+
+class HeldCheckpoint(Planner):
+    """Holds each checkpoint until released, noting it in `order` beside the messages and the handoff note."""
+
+    def __init__(self, turns: list[dict]) -> None:
+        super().__init__(turns, [])
+        self.held, self.release = asyncio.Event(), asyncio.Event()
+
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        self.order.append(spec.author_type)
+        self.messages.append(spec)
+
+    @activity.defn(name=CHECKPOINT)
+    async def checkpoint(self, spec: CheckpointInput) -> CheckpointResult:  # noqa: ARG002
+        self.order.append("checkpoint")
+        self.held.set()
+        await self.release.wait()
+        self.order.append("pushed")
+        return CheckpointResult()
+
+    @activity.defn(name=WRITE_HANDOFF)
+    async def write_handoff(self, spec: HandoffInput) -> str:
+        self.order.append("handoff")
+        return f"runs/{spec.run_id}/handoff.md"
+
+    def real(self) -> list:
+        return [*super().real(), self.checkpoint, self.write_handoff]
+
+
+async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_send_or_commit_meanwhile() -> None:
+    planner, fakes = (
+        HeldCheckpoint([{"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True}]),
+        FakeActivities(),
+    )
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-held-checkpoint")
+        try:
+            await asyncio.wait_for(planner.held.wait(), timeout=10)
+            assert planner.order == [AuthorType.AGENT, "checkpoint"]  # the reply first, then the push
+            assert [p["create"][0]["title"] for p in _proposals(fakes)] == [
+                PROPOSAL["create"][0]["title"]
+            ]  # stored too
+            status = await until_status(handle, lambda s: s.session is not None)
+            assert status.session is not None
+            assert (status.session.state, status.session.reply) == (SessionState.THINKING, "Proposed.")
+            for action in (SessionActionType.SEND, SessionActionType.COMMIT):  # not against an unpushed branch
+                with pytest.raises(WorkflowUpdateFailedError):
+                    await _act(handle, action, "More")
+            planner.release.set()
+            assert (await _waiting(handle, 1)).can_commit
+        finally:
+            await terminate_if_running(handle)
+
+    assert len(planner.turns) == 1
+
+
+async def test_a_stop_during_a_turns_checkpoint_waits_for_its_push_before_the_handoff() -> None:
+    planner, fakes = HeldCheckpoint([{"reply": "Proposed.", "output": PROPOSAL}]), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-stop-checkpoint")
+        try:
+            await asyncio.wait_for(planner.held.wait(), timeout=10)
+            await handle.cancel(reason="enough")
+            await _taken(handle, EventType.EVENT_TYPE_WORKFLOW_EXECUTION_CANCEL_REQUESTED)  # while the push is held
+            planner.release.set()
+            result: RunResult = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert result.outcome == RunOutcome.STOPPED
+    assert planner.order.index("pushed") < planner.order.index("handoff")
 
 
 async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the_default_branch() -> None:
