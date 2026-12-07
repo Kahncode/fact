@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 import temporal_server
-from fact.core.gates import ANSWER_GATE, STATUS, STEER, GateAnswer, OpenGate, WorkflowStatus
+from fact.core.gates import ANSWER_GATE, STATUS, STEER, STEER_MAX_CHARS, GateAnswer, OpenGate, WorkflowStatus
 from fastapi import FastAPI
 from httpx import AsyncClient
 from temporalio import workflow
@@ -141,3 +141,5 @@ async def test_unknown_run_and_bad_bodies(client: AsyncClient) -> None:
     run_id = await _run(client, "run-gate-3")
     bad = await client.post(f"/api/v1/runs/{run_id}/gates/g-1", json={"decision": "maybe"})
     assert bad.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+    too_long = await client.post(f"/api/v1/runs/{run_id}/instructions", json={"text": "x" * (STEER_MAX_CHARS + 1)})
+    assert too_long.status_code == HTTPStatus.UNPROCESSABLE_CONTENT  # the workflow drops longer, never cuts it

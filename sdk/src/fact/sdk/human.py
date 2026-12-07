@@ -195,15 +195,28 @@ class HumanSteps(Component):
         )
 
     def steer(self, text: str) -> None:
-        """Queue instructions for the next agent session; a running session is never interrupted."""
-        if text.strip():
-            self._steering.append(text.strip()[:STEER_MAX_CHARS])
+        """
+        Queue instructions for the next agent session; a running session is never interrupted.
+
+        The API refuses a text over `STEER_MAX_CHARS`; one that reaches the workflow some other way is dropped with a
+        warning, never queued in part. A signal handler must not raise into the workflow task.
+        """
+        text = text.strip()
+        if not text:
+            return
+        if len(text) > STEER_MAX_CHARS:
+            run = workflow.info().workflow_id if workflow.in_workflow() else "?"
+            workflow.logger.warning(
+                "run %s: dropped an instruction of %d characters, over the %d allowed", run, len(text), STEER_MAX_CHARS
+            )
+            return
+        self._steering.append(text)
 
     def with_steering(self, context: str) -> str:
-        """Append the queued instructions to an agent session's context and clear them."""
+        """Append every queued instruction, whole and oldest first, to an agent session's context and clear them."""
         if not self._steering:
             return context
-        extra = "\n\n".join(self._steering)[-STEER_MAX_CHARS:]  # the newest, if many were queued
+        extra = "\n\n".join(self._steering)
         self._steering.clear()
         return f"{context}\n\n{STEERING_HEADING}\n\n{extra}".lstrip()
 

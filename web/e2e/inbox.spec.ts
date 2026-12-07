@@ -39,6 +39,12 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
   const pane = page.getByRole("complementary", { name: "Inbox item" });
   // a failed run only informs: the pane shows what failed and links to the run
   await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("Checks failed");
-  const box = await pane.boundingBox();
-  expect(box && box.y + box.height).toBeLessThanOrEqual(720); // never cropped by the window
+  // never cropped by the window. Polled: reading the failed run takes it out of the inbox and the pane opens the next
+  // item, so for a moment there may be no pane to measure (`boundingBox` is null) or one not yet sized to the window.
+  await expect
+    .poll(async () => {
+      const box = await pane.boundingBox();
+      return box ? box.y + box.height : Number.POSITIVE_INFINITY;
+    })
+    .toBeLessThanOrEqual(720);
 });
