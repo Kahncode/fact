@@ -4,7 +4,7 @@ import { ClickHint, MarkLink, type TrendDrill } from "@/components/insights/char
 import { Figures, Legend, type Figure, type LegendEntry } from "@/components/insights/trend-legend";
 import { Heading } from "@/components/ui/heading";
 import { ChartTooltip, type ChartTooltipRow } from "@/components/ui/tooltip";
-import { WIDTH, dayLabel } from "@/lib/day-chart";
+import { WIDTH, dayLabel, dayTitle } from "@/lib/day-chart";
 import { columns, labelEvery, weekTicks, type Columns } from "@/lib/trend-chart";
 import { useElementWidth } from "@/lib/use-element-width";
 import { cn } from "@/lib/utils";
@@ -267,7 +267,7 @@ function Plot<T extends { day: string }>(props: TrendChartProps<T>) {
           at={at}
           index={hovered}
           count={days.length}
-          title={dayLabel(day.day)}
+          title={dayTitle(day.day)}
           content={props.tooltip(day)}
           hint={props.drill?.hint}
         />

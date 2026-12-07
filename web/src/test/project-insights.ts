@@ -76,9 +76,9 @@ export const PROJECT: Schemas["ProjectInsights"] = {
     { day: "2026-11-29", no_person: 0, needed_person: 0 },
   ],
   cost_days: [
-    { day: "2026-11-27", cost_usd: "8.40", cost_unknown_steps: 0 },
-    { day: "2026-11-28", cost_usd: "4.00", cost_unknown_steps: 2 },
-    { day: "2026-11-29", cost_usd: "0", cost_unknown_steps: 0 },
+    { day: "2026-11-27", cost_usd: "8.40", cost_unknown_steps: 0, runs: 3 },
+    { day: "2026-11-28", cost_usd: "4.00", cost_unknown_steps: 2, runs: 2 },
+    { day: "2026-11-29", cost_usd: "0", cost_unknown_steps: 0, runs: 0 },
   ],
   action_days: [
     { day: "2026-11-27", opened: 3, resolved: 1, outstanding: 2 },

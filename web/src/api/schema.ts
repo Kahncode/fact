@@ -2374,6 +2374,11 @@ export interface components {
              * Format: date
              */
             day: string;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
         };
         /** DayMerged */
         DayMerged: {
@@ -4978,6 +4983,8 @@ export interface components {
          * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
+            /** Cost Runs */
+            cost_runs: number;
             /** Cost Unknown Runs */
             cost_unknown_runs: number;
             cost_usd: components["schemas"]["Spread"] | null;
