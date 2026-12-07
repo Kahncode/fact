@@ -60,8 +60,12 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
 
     body = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
 
-    days = [(d["day"], Decimal(d["cost_usd"]), d["cost_unknown_steps"]) for d in body["cost_days"]]
-    assert days == [("2026-01-01", Decimal(2), 0), ("2026-01-02", Decimal(0), 0), ("2026-01-03", Decimal(0), 1)]
+    days = [(d["day"], Decimal(d["cost_usd"]), d["cost_unknown_steps"], d["runs"]) for d in body["cost_days"]]
+    assert days == [  # two steps of one run count it once; a day of only an unknown cost counts its run
+        ("2026-01-01", Decimal(2), 0, 1),
+        ("2026-01-02", Decimal(0), 0, 0),
+        ("2026-01-03", Decimal(0), 1, 1),
+    ]
 
 
 def _notice(

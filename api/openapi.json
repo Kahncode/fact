@@ -439,6 +439,11 @@
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
           }
         },
         "required": [
@@ -7777,6 +7782,10 @@
       "TimeDay": {
         "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
+          "cost_runs": {
+            "title": "Cost Runs",
+            "type": "integer"
+          },
           "cost_unknown_runs": {
             "title": "Cost Unknown Runs",
             "type": "integer"
@@ -7838,7 +7847,8 @@
           "machine_seconds",
           "waiting_seconds",
           "cost_usd",
-          "cost_unknown_runs"
+          "cost_unknown_runs",
+          "cost_runs"
         ],
         "title": "TimeDay",
         "type": "object"
