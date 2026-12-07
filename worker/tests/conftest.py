@@ -20,6 +20,15 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 import temporal_env
+from fact.worker.runners import sandbox_harness
+
+
+@pytest.fixture(autouse=True)
+def _no_failed_harness_fills() -> Iterator[None]:
+    """Each test starts with no harness fill remembered as failed (`sandbox_harness._FAILED`, per worker process)."""
+    sandbox_harness._FAILED.clear()  # noqa: SLF001 - the worker's process-local memory, reset between tests
+    yield
+    sandbox_harness._FAILED.clear()  # noqa: SLF001
 
 
 @pytest.fixture(scope="module", autouse=True)

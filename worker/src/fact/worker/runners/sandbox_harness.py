@@ -15,7 +15,9 @@ fills it before a container is made, once, holding the volume's lock on the host
 
 A fill that fails (no network, a factory SHA not pushed to GitHub, an image without uv) is logged and the container
 is made without the volume: the agent step then runs `uvx` as before (`DockerRunner.fact_harness`), so it is never
-worse than that. fact's own repository runs its clone's harness (`uv run --project`), whatever is mounted.
+worse than that. The failure is remembered for the worker's life (`_FAILED`, per volume and image), so later prepares
+and every Resume planning make their container at once instead of trying the same fill again under the lock; a worker
+restart tries it once more. fact's own repository runs its clone's harness (`uv run --project`), whatever is mounted.
 """
 
 from fact.core.fact_check import PYTHON
@@ -46,6 +48,7 @@ _UV_ENV = {
     "UV_LINK_MODE": "copy",
     "UV_NO_CONFIG": "1",
 }
+_FAILED: set[tuple[str, str]] = set()  # (volume, image) whose fill failed in this worker: not tried again
 
 
 def installs(sha: str) -> bool:
@@ -67,18 +70,21 @@ async def _runs(volume: str, image: str) -> bool:
 
 async def ensure_volume(settings: Settings, image: str, sha: str) -> str | None:
     """Return the harness volume of `sha`, filled first if it is not there yet; None when it cannot be."""
-    if not installs(sha):
-        return None
     volume = harness_volume(sha)
+    if not installs(sha) or (volume, image) in _FAILED:  # a fill failed already: uvx, no new try per container
+        return None
     if await _runs(volume, image):
         return volume
     async with cache_lock(settings.workspaces_dir / volume):  # concurrent fills of one volume take turns
         if await _runs(volume, image):  # another run filled it while this one waited
             return volume
+        if (volume, image) in _FAILED:  # another run's fill failed while this one waited
+            return None
         try:
             return await _fill(image, volume, sha)
         except RunnerError as exc:
             log.warning("harness_volume_not_filled", volume=volume, image=image, error=str(exc))
+            _FAILED.add((volume, image))
             return None
 
 

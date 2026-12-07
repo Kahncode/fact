@@ -85,10 +85,17 @@ async def test_the_first_run_installs_the_harness_and_the_next_one_starts_it_off
     assert check[check.index("--entrypoint") + 1] == "/opt/fact-runner/harness/bin/fact-harness"
 
 
-async def test_a_fill_that_fails_mounts_no_harness(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(docker_cli, "docker", FakeDocker(install_fails=True))
+async def test_a_fill_that_fails_mounts_no_harness_and_is_not_tried_again(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    docker = FakeDocker(install_fails=True)
+    monkeypatch.setattr(docker_cli, "docker", docker)
 
     assert await sandbox_harness.ensure_volume(settings, IMAGE, SHA) is None  # the agent step runs uvx, as before
+    docker.calls.clear()
+
+    assert await sandbox_harness.ensure_volume(settings, IMAGE, SHA) is None  # the next prepare, or Resume planning
+    assert docker.calls == []  # no new fill, no container: the container is made at once
 
 
 async def test_a_source_tree_without_a_sha_installs_nothing(settings: Settings, docker: FakeDocker) -> None:

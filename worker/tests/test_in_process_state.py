@@ -26,6 +26,10 @@ ALLOWED: dict[str, str] = {
         "references to the worker process's own background tasks (the stop-file watch), so they are not garbage"
         " collected while they run; no run's state is in it"
     ),
+    "worker/src/fact/worker/runners/sandbox_harness.py::_FAILED": (
+        "the harness volumes whose fill failed in this worker, so later prepares skip a fill that would fail again;"
+        " losing it costs one more try of the fill, and a run without the volume runs uvx as before"
+    ),
 }
 
 
