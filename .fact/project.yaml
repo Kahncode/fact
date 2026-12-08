@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.13 only: no earlier version reads harnesses from the workflows' code (`claude_code()`, fact.sdk).
-fact: "~0.13"
+# 0.14 only: no earlier version puts the task block above every prompt, so these prompts name no task placeholder.
+fact: "~0.14"
 repositories:
   - full_name: Kahncode/fact
     role: factory

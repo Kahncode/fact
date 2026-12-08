@@ -90,7 +90,7 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     _run("git", "init", "-b", "main", str(seed))
     prompts = seed / ".fact" / "prompts"
     prompts.mkdir(parents=True)
-    (prompts / "implement.md").write_text("Implement $task_id in $workspace\n", encoding="utf-8")
+    (prompts / "implement.md").write_text("Implement it in $workspace\n", encoding="utf-8")
     (seed / ".fact" / "repo.yaml").write_text(REPO_YAML, encoding="utf-8")
     _run("git", "-C", str(seed), "add", ".")
     _run("git", "-C", str(seed), "-c", "user.name=seed", "-c", "user.email=seed@example.com", "commit", "-m", "init")

@@ -1,10 +1,6 @@
-# Learn from $task_id: $task_title
+# Learn from the task above
 
 You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is committed on the run's branch, its lint and tests pass, and it has been reviewed. Your job is to bring each repository's context in line with the change, and to write the pull request's title and summary.
-
-## Task, for reference
-
-$task_body
 
 ## How to work
 

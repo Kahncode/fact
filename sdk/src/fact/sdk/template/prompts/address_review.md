@@ -1,18 +1,10 @@
-# Address the review of $task_id: $task_title
+# Address the review of the task above
 
 You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is already committed on the run's branch; a separate review found what is below.
 
 ## Review
 
 $context
-
-## Task, for reference
-
-$task_body
-
-## Acceptance criteria
-
-$acceptance_criteria
 
 ## How to work
 
