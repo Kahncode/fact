@@ -199,16 +199,18 @@ class _LogReader:
         """
         Read a hunk's line: one column per parent (one for a commit), each `+` (not in that parent), `-` or ` `.
 
-        A line with a `-` is a parent's alone; any other is the result's, added by this commit only when every column
-        is `+` (a merge's line from one parent is that parent's, read in its own commit).
+        A line with a `-` is in the parents whose column is `-` alone (a space there is not in that parent); any other
+        is the result's, in the parents whose column is a space, and added by this commit only when every column is `+`
+        (a merge's line from one parent is that parent's, read in its own commit).
         """
         columns = line[: len(self.old_left)]
         if len(columns) < len(self.old_left) or not set(columns) <= {"+", "-", " "}:
             return  # `\ No newline at end of file`
+        removed = "-" in columns
         for parent, column in enumerate(columns):
-            if column != "+":
-                self.old_left[parent] -= 1
-        if "-" not in columns:
+            if column == ("-" if removed else " "):
+                self.old_left[parent] = max(self.old_left[parent] - 1, 0)
+        if not removed:
             if columns == "+" * len(columns):
                 self._add(line[len(columns) :], self.file, self.new_line)
             self.new_line, self.new_left = self.new_line + 1, self.new_left - 1

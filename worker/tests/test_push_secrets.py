@@ -288,6 +288,26 @@ async def test_a_held_secret_written_while_resolving_a_merge_conflict_refuses_th
     assert _remote_head(remote) == ""
 
 
+async def test_a_held_secret_in_a_commit_before_a_merge_whose_resolution_drops_lines_refuses_the_push(
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
+) -> None:
+    clone = Path(handle.repos[REPO])
+    _git("branch", "side", cwd=clone)
+    early = _commit(clone, {"key.txt": f"key = {OAUTH_TOKEN}\n"}, message="add key")
+    _commit(clone, {"notes.txt": "one\nours\nthree\n"})
+    _git("checkout", "-q", "side", cwd=clone)
+    _commit(clone, {"notes.txt": "one\ntheirs\nthree\n"})
+    _git("checkout", "-q", BRANCH, cwd=clone)
+    assert not _merge(clone, "side")
+    _commit(clone, {"notes.txt": "one\nmerged\nthree\n"}, message="merge side")  # drops each parent's line
+
+    result = await _checkpoint(push, handle, repos)
+
+    assert result.secret is not None
+    assert f"commit {early[:12]}, key.txt, line 1: Claude Code OAuth token" in result.secret
+    assert _remote_head(remote) == ""
+
+
 async def test_a_clean_merge_is_not_flagged_for_what_its_parents_brought(
     push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path, tmp_path: Path
 ) -> None:
