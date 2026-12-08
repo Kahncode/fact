@@ -2,7 +2,8 @@
 `wait_for_review`: one round of polls over a run's open PRs, saying what happened on each PR something happened on.
 
 Each attempt is one round: it reads each PR and its reviews and returns its events (`fact.worker.reviews.review_event`:
-merged, closed, approved on any commit, or a review requesting changes or commenting the run has not handled,
+merged, closed, then `taken_over` when the PR's head is not one of the run's own commits (`own_heads`; its author read,
+`fact.worker.pr_heads`), before any review; approved on any commit, or a review requesting changes or commenting the run has not handled,
 submitted since `reviews_since`), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
 and Temporal retries it after `REVIEW_POLL` (60 s, `POLL_RETRY`) until the run's 30 days are spent: the wait between
 rounds is the server's retry timer, so no activity is held for the wait and the run's history does not grow per poll. Only maintainers'
@@ -25,6 +26,7 @@ from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.outsiders import candidates, reply_once
 from fact.worker.poll_cache import PollCache
+from fact.worker.pr_heads import foreign, pr_head
 from fact.worker.reviews import Maintainers, paged, pr_reviews, review_event
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
@@ -58,7 +60,9 @@ class ReviewWaitActivities:
             for pr in spec.prs:
                 lookup = self._maintainers.get((spec.run_id, pr.repo))
                 if (
-                    event := await self._poll(github, pr, handled, spec.reviews_since, lookup, etags=etags)
+                    event := await self._poll(
+                        github, pr, handled, spec.reviews_since, lookup, etags=etags, own=spec.own_heads
+                    )
                 ) is not None:
                     log.info(
                         "review_event",
@@ -80,6 +84,7 @@ class ReviewWaitActivities:
         lookup: Maintainers,
         *,
         etags: ETagCache,
+        own: list[str],
     ) -> ReviewEvent | None:
         """Return the PR's event, or None while nothing happened or after a transient error."""
         try:
@@ -88,6 +93,10 @@ class ReviewWaitActivities:
                 body = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
                 if body.get("merged") or body.get("state") == "closed":
                     return review_event(pr, body, [], handled, maintainers=(), since=since)
+                head = await pr_head(client, pr, body, own)
+                if foreign(head, own):  # someone else pushed: before any review, the run ends on it
+                    current = pr.model_copy(update={"head_sha": head.sha})
+                    return ReviewEvent(pr=current, review_event_type="taken_over", head=head)
                 reviews = await pr_reviews(client, pr)
                 inline = await paged(client, f"/repos/{pr.repo}/pulls/{pr.number}/comments")
                 conversation = await paged(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")

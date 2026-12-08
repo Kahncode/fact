@@ -4,7 +4,8 @@ Waiting for review, a component of the run, GitHub's review flow (`07-reference-
 `until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval, each
 review requesting changes and each Comment review to the workflow; a PR fact merges is seen merged by the next wait.
 `wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
-`closed`, `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
+`closed`, `taken_over` (the PR's head is a commit the run did not push: the run ends `needs_human` before any review
+event is acted on, `fact.sdk.heads`), `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
 `CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
 comments, answered by a reply-only round; an approval overtakes those submitted before it). `merged`, `approved` and
 `commented` end the wait's step passed, anything else `needs_human`.
@@ -129,6 +130,7 @@ class ReviewWaitSteps(Component):
             prs=list(prs),
             handled_reviews=list(self.handled_reviews),
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
+            own_heads=self.run.heads.owned(),
         )
         await self.run.long_waits.enter()  # a long wait: a review asking for changes asks for a slot and a workspace
         try:
@@ -143,6 +145,9 @@ class ReviewWaitSteps(Component):
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
+        for event in events:  # a PR pushed to by someone else ends the run before any review is acted on
+            if event.review_event_type == "taken_over":
+                self.run.heads.check_pr(event.pr, event.head)
         return events
 
     async def _poll(self, spec: WaitForReviewInput) -> list[ReviewEvent]:

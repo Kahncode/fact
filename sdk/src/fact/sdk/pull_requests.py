@@ -144,8 +144,10 @@ class PullRequestSteps(Component):
         Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended).
 
         One step, polled every `CI_POLL` by a short `wait_for_ci` activity with a workflow timer in between, so no
-        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). A
-        `github_event` on the PR (webhooks on) cuts the timer short (`fact.sdk.wakes`).
+        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). Each poll
+        also reads the PR's head: a commit the run did not push ends the run `needs_human` (`fact.sdk.heads`), the
+        poll's step ended `needs_human` too. A `github_event` on the PR (webhooks on: a push to it, a check suite done)
+        cuts the timer short (`fact.sdk.wakes`).
         """
         run = self.run
         attempt = run.next_attempt(stage_id)
@@ -162,12 +164,16 @@ class PullRequestSteps(Component):
                 waited_s=(workflow.now() - started).total_seconds(),
                 done_before=done,
                 timeout_s=CI_TIMEOUT.total_seconds(),
+                own_heads=run.heads.owned(),
             )
             targets = [wake_target(pr.repo, pr.number)]
             mark = run.wakes.mark(targets)  # before the poll, so a wake during it cuts the sleep short
             polled = await run.activity(WAIT_FOR_CI, spec, CIPoll)
             if polled.result is not None:
                 run.human.note_outcome(stage_id, attempt, polled.result.outcome)
+            if polled.head is not None:  # pushed to by someone else: the run ends, CI green or red
+                run.heads.check(polled.head)
+            if polled.result is not None:
                 return polled.result
             done = polled.done
             await run.wakes.sleep(targets, CI_POLL, since=mark)

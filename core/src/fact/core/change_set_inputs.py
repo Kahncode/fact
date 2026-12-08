@@ -8,7 +8,7 @@ from datetime import datetime
 
 from fact.core.activity_inputs import CheckResult, CriterionResult
 from fact.core.classification import Classification
-from fact.core.types import PRRef, RepoCheckout, StepResult, Task, WorkspaceHandle
+from fact.core.types import BranchHead, PRRef, RepoCheckout, StepResult, Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -79,6 +79,7 @@ class WaitForCIInput(_Input):
     done_before: bool = False  # every check was complete at the previous poll
     timeout_s: float = 3600.0  # give up waiting for checks still running after this long
     no_checks_grace_s: float = 300.0  # no check or status at all after this long: the repository has no CI
+    own_heads: list[str] = Field(default_factory=list)  # the run's own commits: a PR head outside them was taken over
 
 
 class CIPoll(_Input):
@@ -86,3 +87,4 @@ class CIPoll(_Input):
 
     result: StepResult | None = None
     done: bool = False
+    head: BranchHead | None = None  # the PR's head as this poll read it (None: not read), its author if not own

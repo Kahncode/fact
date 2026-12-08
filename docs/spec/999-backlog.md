@@ -82,7 +82,7 @@ Runner enrollment in the UI: create a pool token, copy one command, see the runn
 
 ### Reliability
 
-The open items of Reliability and bugs (below): `report_status` duplicate comments and the 403 rate limit (#793), a foreign push ending the run wherever it is (#794), a handoff note at every run end (#795), runs no worker serves (#374), and orphan control (Runners and recovery).
+The open items of Reliability and bugs (below): `report_status` duplicate comments and the 403 rate limit (#793), a handoff note at every run end (#795), runs no worker serves (#374), and orphan control (Runners and recovery).
 
 ---
 
@@ -127,7 +127,6 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 | Item | Issue |
 |---|---|
 | Task-event comments carry a hidden marker so a retry posts nothing twice, and the 403 secondary rate limit is retried instead of dropping the event | #793 |
-| A commit fact did not push on the task branch ends the run `needs_human` wherever it is (a gate, the CI and review waits), not only when fact next pushes or acts on a review | #794 |
 | A handoff note at every run end, not only a stop | #795 |
 | Remove the unused factory context section (`write_context`), dead since the initial spec | #798 |
 | Detect and recover runs no worker serves | #374 |

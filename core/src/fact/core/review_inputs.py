@@ -7,11 +7,12 @@ Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 from datetime import datetime
 from typing import Any, Literal
 
-from fact.core.types import PRRef
+from fact.core.types import BranchHead, PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
-# what `wait_for_review` saw on a PR: a person merged or closed it, approved it, requested changes, or commented
-ReviewEventType = Literal["merged", "closed", "approved", "changes_requested", "commented"]
+# what `wait_for_review` saw on a PR: a person merged or closed it, pushed a commit the run did not make to it (its
+# branch was taken over), approved it, requested changes, or commented
+ReviewEventType = Literal["merged", "closed", "taken_over", "approved", "changes_requested", "commented"]
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
 CommentType = Literal["review", "review_comment", "comment"]
 
@@ -26,6 +27,7 @@ class WaitForReviewInput(_Input):
     handled_reviews: list[int] = Field(default_factory=list)  # review ids the run acted on: never returned again
     # reviews submitted before this are ignored: on a PR an earlier run opened, earlier runs answered them
     reviews_since: datetime | None = None
+    own_heads: list[str] = Field(default_factory=list)  # the run's own commits: a PR head outside them was taken over
 
 
 class ReviewEvent(_Input):
@@ -39,6 +41,7 @@ class ReviewEvent(_Input):
     older_approvals: list[int] = Field(default_factory=list)  # earlier unhandled approvals this one supersedes
     # unhandled `COMMENTED` reviews submitted before this approval: it overtakes them, and none starts a round
     overtaken_comments: list[int] = Field(default_factory=list)
+    head: BranchHead | None = None  # the PR's head as read, with its author for `taken_over`
 
 
 class Comment(_Input):

@@ -43,7 +43,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
-from fact.core.types import RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import BranchHead, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
@@ -85,6 +85,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     test_failures_after_address: int = 0  # `test` failures once `address_review` has run
     checked_out: str = BRANCH  # the branch `prepare_workspace` reports, as when another workspace holds `BRANCH`
     behind_base: bool = False  # whether `prepare_workspace` reports the resumed branch behind its base
+    remote_heads: list[str] = field(default_factory=list)  # the task branch's remote head at each prepare; then none
     fix_ci_outcome: StepOutcome = StepOutcome.PASSED
     resolve_outcome: StepOutcome = StepOutcome.PASSED  # how each `resolve_conflicts` session ends
     test_failures_after_resolve: int = 0  # `test` failures once a `resolve_conflicts` session has run
@@ -155,8 +156,16 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         repos = {r.full_name: f"{root}/widget" for r in spec.repos}
         branches = dict.fromkeys(repos, self.checked_out)
         behind = list(repos) if self.behind_base else []
+        sha = self.remote_heads.pop(0) if self.remote_heads and spec.repos else ""
+        heads = {r.full_name: BranchHead(repo=r.full_name, branch=r.branch, sha=sha, author="octo") for r in spec.repos}
         return WorkspaceHandle(
-            run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches, behind_base=behind
+            run_id=spec.run_id,
+            root=root,
+            task_queue=RUNNER_QUEUE,
+            repos=repos,
+            branches=branches,
+            behind_base=behind,
+            remote_heads=heads if sha else {},
         )
 
     @activity.defn(name=TEARDOWN_WORKSPACE)
