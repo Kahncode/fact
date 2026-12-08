@@ -51,7 +51,8 @@ test("signed out, a public project's Inbox opens read only: a review's card writ
   page,
 }) => {
   await page.goto("/projects/demo/inbox");
-  await expect(page).toHaveURL(/\/projects\/demo\/inbox/);
+  // the inbox opens its first item once its list loads: wait for it, or it replaces the item clicked below
+  await expect(page).toHaveURL(/\/projects\/demo\/inbox\?item=\d+$/);
   await expect(
     page.getByRole("status").filter({ hasText: "Public view, read only." }),
   ).toBeVisible();
