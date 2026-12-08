@@ -67,7 +67,7 @@ class AgentStepInput(_Input):
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
-    handoff_ref: str | None = None  # artifact key of a stopped run's handoff note, `$handoff` in the prompt
+    handoff_ref: str | None = None  # artifact key of the task's last run's handoff note, `$handoff` in the prompt
     writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
     # with `resume_session_id`: `context` is the resumed session's prompt as is (a person's message in an interactive
     # step), not the resume prompt
@@ -451,7 +451,7 @@ class NotifyInput(_Input):
 
 
 class HandoffStep(_Input):
-    """One agent step of a stopped run, for its handoff note."""
+    """One agent step of a run, for its handoff note."""
 
     stage_id: str
     attempt: int
@@ -460,11 +460,12 @@ class HandoffStep(_Input):
 
 
 class HandoffInput(_Input):
-    """What a stopped run leaves for the next run of its task: written to the artifact store as `handoff_key`."""
+    """What a run leaves for the next run of its task at its end: written to the artifact store as `handoff_key`."""
 
     run_id: str
     task: Task
-    reason: str = ""  # why the run was stopped, from the cancellation
+    outcome: RunOutcome = RunOutcome.STOPPED  # how the run ended
+    summary: str = ""  # why: the `RunResult` summary, or the stop reason from the cancellation
     stage_id: str | None = None  # the last stage reached
     attempt: int | None = None
     steps: list[HandoffStep] = Field(default_factory=list)  # agent steps, in order

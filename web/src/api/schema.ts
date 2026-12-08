@@ -1277,7 +1277,7 @@ export interface paths {
         put?: never;
         /**
          * Start Run
-         * @description Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`).
+         * @description Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
          */
         post: operations["start_run_api_v1_runs_post"];
         delete?: never;

@@ -24,7 +24,7 @@ from fact.api.project_schedules import read_prompt
 from fact.api.repository_admins import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy
+from fact.core.enums import ProjectStatus, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
@@ -89,27 +89,28 @@ async def next_run_number(session: AsyncSession, task_key: str) -> int:
 
 async def latest_handoff(session: AsyncSession, store: ArtifactStore, project_id: int, task_key: str) -> str | None:
     """
-    Key of the newest handoff note left by the task's last runs, if they were stopped; else None.
+    Key of the handoff note the task's latest finished run left, whatever its outcome; else None.
 
     A scheduled task's run gets none (its caller does not ask): each of its runs is new work, on a fresh branch.
 
-    Runs that never started (a failed start) are skipped; the first other run back that was not stopped ends the
-    search, so a merged or failed run in between means the note is stale, and so does a planning run whose draft was
-    discarded (Plan starts afresh). A stopped run with no note (its plan was rejected, or writing the note failed) is
-    passed over for the older stopped run's note.
+    Runs that never started (a failed start) are skipped. Every end the workflow records writes a note
+    (`fact.sdk.lifecycle`), so the latest run's note describes the branch as the next run finds it. That run gives
+    none when it is a planning run whose draft was discarded (Plan starts afresh), or when it left no note: written
+    before every end wrote one, writing it failed, or no workflow code ran at its end (a forced stop, or a run recorded
+    from Temporal, `fact.api.stopped_run` and `fact.api.sync.closed_runs`). An older run's note is never used: it
+    would describe an older state of the branch.
     """
     query = (
-        select(Run.id, Run.outcome)
+        select(Run.id)
         .where(Run.project_id == project_id, Run.task_key == task_key, Run.status == RunStatus.FINISHED)
         .where(Run.started_at.is_not(None))
         .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
     )
-    for run_id, outcome in (await session.execute(query)).all():
-        if outcome != RunOutcome.STOPPED or await proposal_discarded(session, run_id):
-            return None
-        if await asyncio.to_thread(store.exists, key := handoff_key(run_id)):
-            return key
-    return None
+    run_id = await session.scalar(query)
+    if run_id is None or await proposal_discarded(session, run_id):
+        return None
+    return key if await asyncio.to_thread(store.exists, key := handoff_key(run_id)) else None
 
 
 ACTIVE_STATUSES = (RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.WAITING)

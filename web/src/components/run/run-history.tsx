@@ -12,7 +12,7 @@ import { apiDate } from "@/lib/format";
 
 type Run = Schemas["RunDetail"];
 
-// What came before and after: the handoff note a stopped run left for the next run of its task, and the task's
+// What came before and after: the handoff note the run left for the next run of its task, and the task's
 // runs before this one.
 
 /** The note's text with its copy button, full width, as plain text: it is never rendered as markup. */

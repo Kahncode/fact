@@ -80,7 +80,7 @@ Runner enrollment in the UI: create a pool token, copy one command, see the runn
 
 ### Reliability
 
-The open items of Reliability and bugs (below): duplicate comments, `report_status` losing the event on a 403, the foreign push during a review wait, runs no worker serves (#374), orphan control (Runners and recovery), and the handoff note on `failed` and `needs_human` ends.
+The open items of Reliability and bugs (below): duplicate comments, `report_status` losing the event on a 403, the foreign push during a review wait, runs no worker serves (#374), and orphan control (Runners and recovery).
 
 ---
 
@@ -239,6 +239,5 @@ fact's own project has `standard` (serves every type and complexity), `plan` and
 
 ## Resolved from the old "Verify" list
 
-- Handoff note on `failed` and `needs_human` ends: **still open.** The note is written only by the stop path (`sdk/stop.py`) and its text says "was stopped". Candidate issue under Reliability.
 - `fact workspaces prune`: **not needed.** `fact cleanup` already removes ended runs' workspaces, containers and volumes. Dropped.
 - Hosted control worker following the API's version: **done.** Dropped.

@@ -9,6 +9,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     REPORT_STATUS,
     TEARDOWN_WORKSPACE,
+    WRITE_HANDOFF,
 )
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, StartedBy
 from fact.core.types import RunInput, RunResult
@@ -46,6 +47,10 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
     assert names[-1] == POST_COST_COMMENT  # last, so it covers every step
     assert fakes.of(TEARDOWN_WORKSPACE) == []  # failed: the workspace stays for a person
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "prs_opened"]  # the scheduler retries it
+    (note,) = fakes.of(WRITE_HANDOFF)  # for the retry, before the end is recorded
+    assert (note.outcome, note.prs) == (RunOutcome.FAILED, [PR])
+    assert "the harness broke" in note.summary
+    assert names.index(WRITE_HANDOFF) < names.index(RECORD_RUN_FINISHED)
 
 
 async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -> None:
@@ -59,6 +64,7 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -
     assert fakes.of(RECORD_OUTPUT) == []
     assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
+    assert [n.outcome for n in fakes.of(WRITE_HANDOFF)] == [RunOutcome.NOTHING_TO_DO]
     ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
     assert (ended.notification_type, ended.severity) == (NotificationType.RUN_FINISHED, NotificationSeverity.WARNING)
 

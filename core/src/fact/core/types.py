@@ -242,7 +242,7 @@ class RunInput(_Model):
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
-    handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
+    handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it
     proposal: dict[str, Any] | None = None

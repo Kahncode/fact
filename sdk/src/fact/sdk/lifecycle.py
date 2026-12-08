@@ -13,7 +13,8 @@ run, whatever happened:
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
-Every end records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
+Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
+changes the end), so a run shown finished already has it and the task's next run gets it as `$handoff`; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
 state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
 sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
@@ -21,7 +22,7 @@ every output is pushed (any other end leaves it on disk for a person; a `github`
 `fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
-`LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`,
+`LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`, `stops.write_note`,
 `tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `pull_requests.post_cost_comment`, `teardown` and `record`, and the
 workflow's `steps`.
 """
@@ -114,9 +115,10 @@ class LifecycleSteps(Component):
             return end.result
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
-        """Record the end, report it to the task (`detail`, else the summary), notify, tear down, post the cost."""
+        """Write the note, record the end, report it (`detail`, else the summary), notify, tear down, post the cost."""
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
+        await run.stops.write_note(result.outcome, result.summary)  # none if the stop path wrote it already
         finished = RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome, end=result.end)
         await run.record(RECORD_RUN_FINISHED, finished)
         if (event := self._end_event(result)) == "completed":
