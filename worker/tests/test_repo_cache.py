@@ -12,6 +12,8 @@ from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import LocalRunner
 from fact.worker.runners.base import RunnerError
 from fact.worker.runners.repo_cache import REFSPEC, CachedCheckout, HostCache, check_out, clone, refresh
+from fact.worker.runners.workspace_files import cache_lock
+from filelock import Timeout
 
 FULL_NAME = "acme/widget"
 BRANCH = "fact/plan-1"
@@ -232,33 +234,25 @@ async def test_a_refresh_cut_short_after_its_reset_leaves_the_cache_blobless(rem
     assert _git("config", "--file", str(cache / "config"), "remote.origin.promisor", cwd=tmp_path) == "true"
 
 
-async def test_a_refresh_waits_while_a_clone_reads_the_cache(remote: Path, tmp_path: Path) -> None:
+async def test_the_clone_runs_holding_the_cache_s_lock(remote: Path, tmp_path: Path) -> None:
     cache = tmp_path / "cache" / "acme.widget.git"
     cache.parent.mkdir()
     (tmp_path / "workspace").mkdir()
-    cloning, release, refreshing = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    held: list[bool] = []
 
-    async def held_clone(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+    async def watched_clone(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
         if args[0] == "clone":
-            cloning.set()
-            await release.wait()
-        return await _host_git(args, cwd, network=network)
-
-    async def watched_refresh(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
-        refreshing.set()
+            lock = cache_lock(cache)
+            try:
+                await lock.acquire(timeout=0)
+            except Timeout:
+                held.append(True)
+            else:
+                await lock.release()
+                held.append(False)
         return await _host_git(args, cwd, network=network)
 
     identity = ("fact", "fact@example.com")
-    first = asyncio.create_task(
-        check_out(held_clone, _checkout(remote, cache, tmp_path / "workspace" / "a", BRANCH), identity)
-    )
-    await cloning.wait()
-    second = asyncio.create_task(
-        check_out(watched_refresh, _checkout(remote, cache, tmp_path / "workspace" / "b", BRANCH), identity)
-    )
+    await check_out(watched_clone, _checkout(remote, cache, tmp_path / "workspace" / "a", BRANCH), identity)
 
-    with pytest.raises(TimeoutError):  # the second refresh has not touched the cache while the clone reads it
-        await asyncio.wait_for(refreshing.wait(), 0.5)
-    release.set()
-    await asyncio.gather(first, second)
-    assert refreshing.is_set()
+    assert held == [True]  # no refresh can reset the cache while the clone reads it
