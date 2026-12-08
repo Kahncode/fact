@@ -11,27 +11,22 @@ import { SearchNotice, TasksToolbar } from "@/components/tasks/task-filters";
 import { RunTotalsCell } from "@/components/tasks/task-totals";
 import { Button } from "@/components/ui/button";
 import type { Column } from "@/lib/table";
+import { taskStatus } from "@/lib/task-status";
 import { hasFilters, type TasksSearch } from "@/lib/tasks-search";
 import { useSettled } from "@/lib/use-settled";
 
 // Finished (docs/spec/11-ui-and-notifications.md, Home; Tasks, Finished): the tasks their tracker closed, newest closed
-// first, in a table like the Tasks page's: the task, its project across projects, how it closed (merged, completed,
-// not planned), its priority, its runs' totals (machine time, never wall time, and the known cost) and when it closed.
+// first, in a table like the Tasks page's: the task, its project across projects, how it closed (Merged, else its
+// state: Done, Dropped or Closed, `@/lib/task-status`), its priority, its runs' totals (machine time, never wall time, and the known cost) and when it closed.
 // The Tasks page's Finished view searches and filters them in the API and loads the next page as you scroll; Home shows
 // the few closed last (`HomeFinished`).
 
 type Task = Schemas["TaskOut"];
 
-const REASONS: Record<string, string> = {
-  completed: "Completed",
-  not_planned: "Not planned",
-  duplicate: "Duplicate",
-};
-
-/** How the task closed: merged when its last run's PRs were, else its tracker's close reason. */
+/** How the task closed: merged when its last run's PRs were, else its state (Done, Dropped or Closed). */
 function outcome(task: Task): string {
   if (task.last_run?.prs?.some((pr) => pr.state === "merged")) return "Merged";
-  return task.close_reason ? (REASONS[task.close_reason] ?? task.close_reason) : "Closed";
+  return taskStatus(task).label;
 }
 
 export interface Finished {

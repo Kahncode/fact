@@ -31,6 +31,7 @@ from fact.api.routers import (
     project_onboarding,
     project_repositories,
     project_settings,
+    project_task_drop,
     project_task_labels,
     project_task_sync,
     project_tasks,
@@ -137,6 +138,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, planning.router)
     mount(app, planning_drafts.router)
     mount(app, project_task_labels.router)
+    mount(app, project_task_drop.router)
     mount(app, project_task_sync.router)
     mount(app, project_tracker.router)
     mount(app, pool_tokens.router)

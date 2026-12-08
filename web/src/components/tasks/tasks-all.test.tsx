@@ -152,7 +152,7 @@ test("the Status filter picks one state; Done lists the closed tasks", async () 
     "Needs you",
     "In review",
     "Done",
-    "Closed",
+    "Dropped",
   ]);
   await screen.findByText("A bug");
   fireEvent.change(status, { target: { value: "planned" } });

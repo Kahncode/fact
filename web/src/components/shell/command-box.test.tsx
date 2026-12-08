@@ -156,7 +156,14 @@ test("on a task's page the box offers neither Run now nor Mark ready", async () 
 
 /** A task page's actions, with the page's Run now. */
 function PageActions({ task }: { task: Schemas["TaskDetail"] }) {
-  return <TaskPageActions project="acme" task={task} runNow={useRunNow("acme", task)} />;
+  return (
+    <TaskPageActions
+      project="acme"
+      task={task}
+      runNow={useRunNow("acme", task)}
+      onDrop={() => undefined}
+    />
+  );
 }
 
 /** The run page's actions: its buttons over what they open. */

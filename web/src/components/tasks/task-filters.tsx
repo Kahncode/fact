@@ -16,7 +16,7 @@ import {
   withState,
   type TasksSearch,
 } from "@/lib/tasks-search";
-import { CLOSED_STATUSES, STATUS_LABELS, TASK_STATUSES } from "@/lib/task-states";
+import { CLOSED_STATUSES, FILTER_STATUSES, STATUS_LABELS } from "@/lib/task-states";
 import { useSettled } from "@/lib/use-settled";
 
 // All tasks' toolbar, as the Runs page's filters: a search, the Open / Closed toggle and filter fields over fact's own
@@ -146,7 +146,7 @@ export function TasksToolbar({
             label="Status"
             any="All"
             value={search.state}
-            options={TASK_STATUSES}
+            options={FILTER_STATUSES}
             names={STATUS_LABELS}
             onChange={(state) => {
               onChange(withState(search, state));

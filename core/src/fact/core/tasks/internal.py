@@ -16,7 +16,7 @@ from typing import Protocol
 
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.tasks.base import TaskStatus
+from fact.core.tasks.base import DROPPED, TaskStatus
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import PRRef, Task
 
@@ -126,3 +126,8 @@ class InternalTaskSource:
     async def close(self, key: str, reason: str = "completed") -> None:
         """Close a created task's row with `reason`; a scheduled task is never closed (its rows leave it open)."""
         await self._tasks.close(key, reason)
+
+    async def drop(self, key: str, comment: str) -> None:
+        """Close a created task's row `dropped`: it has no comments, so `comment` is only logged."""
+        log.info("task_write_back_skipped", source="internal", action="drop_comment", task_key=key, chars=len(comment))
+        await self._tasks.close(key, DROPPED)

@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
 
 import type { Schemas } from "@/api/client";
-import { canMarkReady, useMarkReady } from "@/api/task-queries";
+import { canDrop, canMarkReady, useMarkReady } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { DiscardButton } from "@/components/plan/session-actions";
+import { DropButton } from "@/components/tasks/drop-task";
 import { usePlan } from "@/components/tasks/use-plan";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
@@ -122,17 +123,20 @@ function GoingRun({
 
 /**
  * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
- * Open in task tracker. Run now stays on a scheduled task switched off.
- * `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself (`RunNowForm`).
+ * Drop (on an idea, a planned or a ready task, `canDrop`), Open in task tracker. Run now stays on a scheduled task
+ * switched off. `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself
+ * (`RunNowForm`), as it does Drop's (`onDrop` opens it, `DropForm`). Drop is not in the command box either.
  */
 export function TaskPageActions({
   project,
   task,
   runNow: pageRunNow,
+  onDrop,
 }: {
   project: string;
   task: TaskDetail;
   runNow: RunNow;
+  onDrop: () => void;
 }) {
   const { runNow, ready, markReady, error } = useTaskPageActions(project, task, pageRunNow);
   const { going } = runNow;
@@ -155,6 +159,7 @@ export function TaskPageActions({
             Mark ready
           </Button>
         )}
+        {canDrop(task) && <DropButton onClick={onDrop} />}
         {task.url && (
           <Button variant="secondary" asChild>
             <a href={task.url} target="_blank" rel="noreferrer">

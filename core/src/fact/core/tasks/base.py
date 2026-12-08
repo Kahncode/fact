@@ -202,6 +202,23 @@ class TaskSource(Protocol):
         """Close the task as done; a source whose task is never closed (a scheduled task) only logs it."""
         ...
 
+    async def drop(self, key: str, comment: str) -> None:
+        """
+        Close the task as not planned, a person's Drop (`drop_comment`); its labels stay as they were.
+
+        A source with comments posts `comment` first; one without (an internal task) closes its row `dropped`.
+        """
+        ...
+
+
+DROPPED = "dropped"  # an internal task's close reason when a person dropped it (an issue's is `not_planned`)
+
+
+def drop_comment(author: str, note: str = "") -> str:
+    """Write the comment a dropped task gets: who dropped it from fact, then the person's note when there is one."""
+    said = f"Dropped by `{author}` from fact."
+    return f"{said}\n\n{note.strip()}" if note.strip() else said
+
 
 def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubApp | None = None) -> TaskSource | None:
     """
