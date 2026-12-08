@@ -84,6 +84,7 @@ async def test_the_sweep_resolves_a_prs_ready_a_finished_review_wait_answered(
     run_id = await _run(client, "gh:o/r#8", outcome=None)
     async with app.state.sessions() as session:  # the step finished before its event resolved anything
         wait = Step(run_id=run_id, stage_id="wait_for_review", executor="gate", attempt=1, status="finished")
+        wait.outputs = {"details": {"review_event_types": ["approved"]}}
         wait.ended_at = NOW
         answered = Notification(
             run_id=run_id, notification_type="prs_ready", title="1", dedupe_key=f"{run_id}:prs_ready"

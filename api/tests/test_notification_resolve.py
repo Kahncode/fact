@@ -3,6 +3,7 @@
 from http import HTTPStatus
 from typing import Any
 
+import pytest
 from fact.core.models import Notification
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -63,18 +64,28 @@ async def test_prs_ready_resolves_once_the_change_set_merged_or_closed(client: A
         assert await _inbox(client) == left
 
 
-async def test_a_finished_review_wait_resolves_the_rounds_prs_ready_and_a_later_round_asks_again(
-    client: AsyncClient,
+@pytest.mark.parametrize(
+    ("event", "outcome", "left"),
+    [
+        ("approved", "passed", set()),
+        ("changes_requested", "needs_human", set()),
+        ("merged", "passed", set()),
+        ("closed", "needs_human", set()),
+        ("commented", "passed", {"prs_ready"}),  # a reply-only round: the PRs still wait for a review
+    ],
+)
+async def test_a_review_wait_resolves_prs_ready_unless_only_a_comment_ended_it(
+    client: AsyncClient, event: str, outcome: str, left: set[str]
 ) -> None:
     run_id = await _run(client)
     await _notify(client, run_id, "prs_ready", "prs_ready")
     step = {"stage_id": "wait_for_review", "executor": "gate", "attempt": 1, "started_at": "2026-11-01T00:00:00Z"}
     step_id = (await client.post(f"/api/v1/runs/{run_id}/steps", json=step)).json()["id"]
 
-    await _patch(client, f"/steps/{step_id}", {"status": "finished", "outcome": "needs_human"})  # changes requested
-    assert await _inbox(client) == set()
-    await _notify(client, run_id, "prs_ready", "prs_ready:2")  # review asked again after the round
-    assert await _inbox(client) == {"prs_ready:2"}
+    outputs = {"gate_id": "wait_for_review-1", "details": {"review_event_types": [event]}}
+    await _patch(client, f"/steps/{step_id}", {"status": "finished", "outcome": outcome, "outputs": outputs})
+
+    assert await _inbox(client) == left
 
 
 async def test_a_stopped_run_resolves_its_gates_and_failures(client: AsyncClient) -> None:

@@ -227,6 +227,8 @@ async def test_a_comment_review_gets_a_reply_only_round_and_the_pr_waits_again()
     assert len(fakes.of(OPEN_CHANGE_SET)) == 2  # the later review's `implement` pushed  # noqa: PLR2004
     waits = [g for g in fakes.of(RECORD_GATE_ANSWERED) if g.stage_id == WAIT_FOR_REVIEW]
     assert [w.outcome for w in waits] == [StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN, StepOutcome.PASSED]
+    events = [w.details["review_event_types"] for w in waits]  # what tells the API a Comment round answers no review
+    assert events == [["commented"], ["changes_requested"], ["merged"]]
 
 
 async def test_a_comment_review_s_session_deciding_implement_is_refused_and_ends_the_run() -> None:
