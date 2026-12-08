@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811 - fixtures imported from agent_env by name; test files
 import json
+from typing import IO
 
 import pytest
 from agent_env import (
@@ -75,6 +76,14 @@ async def test_a_secret_split_across_two_polls_deltas_is_scrubbed_everywhere(
         return batches.pop(0) if batches else []
 
     monkeypatch.setattr(EventsFollower, "poll", scripted)
+    poll = HarnessRun._poll  # noqa: SLF001 - wrapped to run the two polls in turn, not by racing the follow interval
+
+    async def follow_then_final(run: HarnessRun, events: IO[str], *, final: bool = False) -> None:
+        if final:  # the command ended: one follow poll reads the first half, then the last poll the rest
+            await poll(run, events)
+        await poll(run, events, final=final)
+
+    monkeypatch.setattr(HarnessRun, "_poll", follow_then_final)
     live: list[str] = []
     compact = HarnessRun._compact  # noqa: SLF001 - wrapped to read the live upload before the file is compacted
 
@@ -85,9 +94,10 @@ async def test_a_secret_split_across_two_polls_deltas_is_scrubbed_everywhere(
         compact(run)
 
     monkeypatch.setattr(HarnessRun, "_compact", uploaded_then_compact)
-    harness = FakeHarness(result(final_message=reply), delay=0.5)
+    harness = FakeHarness(result(final_message=reply))
+    activities = env.activities(harness, follow_interval=3600)  # no timed poll: only the two above
 
-    got = await ActivityEnvironment().run(env.activities(harness).agent_step, env.input())
+    got = await ActivityEnvironment().run(activities.agent_step, env.input())
 
     assert not batches  # both polls read: the secret was split across them
     (seen,) = live
