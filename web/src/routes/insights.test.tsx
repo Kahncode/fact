@@ -35,14 +35,14 @@ test("the project overview shows the seeded totals, PRs merged, runs, cost and h
   expect(tile("Needed a human").getByText("50%")).toBeInTheDocument();
   expect(tile("Auto merged").getByText("67%")).toBeInTheDocument();
 
-  const merges = screen.getByRole("list", { name: "PRs merged per day legend" });
+  const merges = screen.getByRole("list", { name: "Change sets merged per day legend" });
   expect(
     within(merges)
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual(["No human action3", "Human action1"]);
   expect(
-    screen.getByRole("img", { name: "PRs merged per day: 4 PRs over 3 days" }),
+    screen.getByRole("img", { name: "Change sets merged per day: 4 change sets over 3 days" }),
   ).toBeInTheDocument();
   const legend = screen.getByRole("list", { name: "Runs per day legend" });
   expect(
@@ -107,7 +107,7 @@ function hover(name: RegExp, index: number): string | null {
   return within(section).getByRole("tooltip").textContent;
 }
 
-test("each day's tooltip says how many runs or PRs it counts, and the current UTC day reads so far", async () => {
+test("each day's tooltip says how many runs or change sets it counts, and the current UTC day reads so far", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-11-29T08:00:00Z"));
   serve();
@@ -115,8 +115,8 @@ test("each day's tooltip says how many runs or PRs it counts, and the current UT
   await screen.findByRole("group", { name: "Runs" });
 
   // a row without a swatch is a total, in the chart's unit
-  expect(hover(/^PRs merged per day:/, 0)).toMatch(
-    /^Nov 27No human action2Human action0Total2 PRs/,
+  expect(hover(/^Change sets merged per day:/, 0)).toMatch(
+    /^Nov 27No human action2Human action0Total2 change sets/,
   );
   expect(hover(/^Runs per day:/, 1)).toMatch(
     /^Nov 28Auto merged0Human review1Other0Failed2Total3 runs/,

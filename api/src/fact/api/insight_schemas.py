@@ -18,7 +18,7 @@ class DayRuns(BaseModel):
 
 
 class DayMerges(BaseModel):
-    """The PRs merged on one UTC day, by whether a person acted on their run before the merge."""
+    """The change sets merged on one UTC day, by whether a person acted on their run before the merge."""
 
     day: date
     no_person: int = 0  # no gate answered, no instruction or stop, no wait for a review
@@ -130,7 +130,7 @@ class Insights(InsightsWindow):
 
     runs: int
     days: list[DayRuns]
-    merged_days: list[DayMerges]  # PRs by the day they merged, whenever their run was created
+    merged_days: list[DayMerges]  # change sets by the day they merged, whenever their run was created
     cost_days: list[DayCost]  # cost by the day each step ended, whenever its run was created
     action_days: list[DayActions]  # human actions opened, resolved and outstanding per day
     tasks_done: int  # tasks with a run that succeeded and whose change set, if any, merged

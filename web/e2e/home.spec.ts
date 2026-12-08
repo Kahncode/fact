@@ -18,7 +18,7 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   await expect(page.getByRole("img", { name: /^Runs per day: 6 runs over 7 days/ })).toBeVisible();
   // the seeded change set is still open: nothing merged
   await expect(
-    page.getByRole("img", { name: /^PRs merged per day: 0 PRs over 7 days/ }),
+    page.getByRole("img", { name: /^Change sets merged per day: 0 change sets over 7 days/ }),
   ).toBeVisible();
   const running = page.getByRole("list", { name: "Running" });
   await expect(running).toContainText("seed-live");
