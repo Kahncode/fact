@@ -168,10 +168,15 @@ class Run:
         """Return how many attempts of `stage_id` started so far."""
         return self._attempts.get(stage_id, 0)
 
-    def next_attempt(self, stage_id: str) -> int:
-        """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
+    def next_attempt(self, stage_id: str, *, deadline: bool = True) -> int:
+        """
+        Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt.
+
+        `deadline=False` is for the run's own bookkeeping after its work (filing its follow-ups), which a GitHub runner
+        job's deadline does not stop: it runs no workspace activity.
+        """
         self.raise_if_stopped()
-        if not self.stopping:
+        if deadline and not self.stopping:
             self.github_runner.check_deadline()
         self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
         self.human.note_stage(stage_id, self._attempts[stage_id])

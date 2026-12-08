@@ -4,18 +4,19 @@ The framework's `follow_ups` step, a component of the run: file what its agents 
 A passed session's `follow_ups` answer is kept on the run (`remember`, called by `PullRequestSteps.remember`, as its
 `assumptions` are), deduplicated by title; an answer that is not a valid follow-up (a `status`, `labels`, an unknown
 field) is refused, never downgraded, and listed on the step. At the run's end, however it ended but a stop (a failed or
-`needs_human` end and a Temporal failure escaping `steps()` included), the lifecycle runs `file` once. When the run
-kept at least one follow-up, it first reads the project's open tasks (`read_open_tasks`) and, when there are any, runs
-the read-only `dedupe` session in the stage `follow_ups` (`fact.sdk.follow_up_dedupe`: no setup, no checkpoint, no PR
-text, never asking), which decides per follow-up `new`, `adds_to` an open idea or `covered` by an open task; a failure
-of either, or an answer not used, files every follow-up as new with the reason as the step's warning. Then the new
-follow-ups become one idea (`fact:idea`, no status, no other label), `Follow-ups from <task title>`, whose body names
-the task, the run and its PRs, then holds one section per follow-up, written by the `file_follow_ups` control
-activity (idempotent by the proposal's marker, so a retry creates nothing twice), which also appends each `adds_to`
-to its idea's body (idempotent by the section's marker) and lists the covered ones. So a run files at most one
-follow-up issue, whatever the number of items, none when nothing is new, and a person gets at most one `task_filed`.
-What it created, and each idea it appended to (as edited), joins the run's `tasks` output, so a run that only left
-follow-ups ends `succeeded`. Filing never fails the run: a failure is the step's warning.
+`needs_human` end and a Temporal failure escaping `steps()` included), the lifecycle runs `file` once. When the run kept
+at least one follow-up, it first reads the project's open tasks (`read_open_tasks`) and, when there are any, runs the
+read-only `dedupe` session in the stage `follow_ups` (`fact.sdk.follow_up_dedupe`: no setup, no checkpoint, no PR text,
+never asking), which decides per follow-up `new`, `adds_to` an open idea or `covered` by an open task; a failure of
+either (the session cut at a GitHub runner job's limit included), or an answer not used, files every follow-up as new
+with the reason as the step's warning. Then the new follow-ups become one idea (`fact:idea`, no status, no other label),
+`Follow-ups from <task title>`, whose body names the task, the run and its PRs, then holds one section per follow-up,
+written by the `file_follow_ups` control activity (idempotent by the proposal's marker, so a retry creates nothing
+twice), which also appends each `adds_to` to its idea's body (idempotent by the section's marker) and lists the covered
+ones. So a run files at most one follow-up issue, whatever the number of items, none when nothing is new, and a person
+gets at most one `task_filed`. What it created, and each idea it appended to (as edited), joins the run's `tasks`
+output, so a run that only left follow-ups ends `succeeded`. Filing never fails the run: a failure is the step's
+warning.
 
 `FollowUpSteps` uses the run's `input`, `prs`, `follow_ups`, `rejected_follow_ups`, `next_attempt`, `activity`,
 `agents.session`, `human.note_outcome` and `lifecycle.record_tasks`.
@@ -40,6 +41,7 @@ with workflow.unsafe.imports_passed_through():
         parse_dedupe,
         sort_follow_ups,
     )
+    from fact.sdk.outcomes import RunEnded
     from pydantic import ValidationError
 
 FOLLOW_UPS_STAGE = "follow_ups"
@@ -68,7 +70,7 @@ class FollowUpSteps(Component):
             return
         self.filed = True
         plan = await self._dedupe(list(run.follow_ups)) if run.follow_ups else DedupePlan()
-        attempt = run.next_attempt(FOLLOW_UPS_STAGE)
+        attempt = run.next_attempt(FOLLOW_UPS_STAGE, deadline=False)  # control activities only: no job limit
         spec = FileFollowUpsInput(
             run_id=run.input.run_id,
             project=run.input.project,
@@ -110,6 +112,8 @@ class FollowUpSteps(Component):
             )
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             return all_new(follow_ups, f"the dedupe session failed: {exc.cause or exc}")
+        except RunEnded as end:  # a GitHub runner job's limit (or deadline margin): filing goes on, the run's end stays
+            return all_new(follow_ups, f"the dedupe session ended: {end.result.summary}")
         decisions = parse_dedupe(result, len(follow_ups), open_tasks)
         if isinstance(decisions, str):
             return all_new(follow_ups, decisions)
