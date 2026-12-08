@@ -17,12 +17,24 @@ UPLOAD_CHUNK = 64 * 1024
 URLS_PATH = "/artifact-urls"
 
 
-async def file_chunks(path: Path, size: int) -> AsyncIterator[bytes]:
-    """Yield the first `size` bytes of `path`, as its `Content-Length` announced, even if the file grew since."""
+def _read_at(path: Path, offset: int, size: int) -> bytes:
     with path.open("rb") as f:
-        while size > 0 and (chunk := f.read(min(UPLOAD_CHUNK, size))):
-            size -= len(chunk)
-            yield chunk
+        f.seek(offset)
+        return f.read(size)
+
+
+async def file_chunks(path: Path, size: int) -> AsyncIterator[bytes]:
+    """
+    Yield the first `size` bytes of `path`, as its `Content-Length` announced, even if the file grew since.
+
+    The file is opened for each chunk and closed before it is yielded: a send canceled or failed mid-body (the live
+    upload stopped at a step's end) leaves no handle open until the garbage collector finds the abandoned generator, and
+    Windows refuses to delete or replace an open file (a retried attempt resets its step's files).
+    """
+    offset = 0
+    while offset < size and (chunk := _read_at(path, offset, min(UPLOAD_CHUNK, size - offset))):
+        offset += len(chunk)
+        yield chunk
 
 
 def presign_body(key: str, method: Literal["GET", "PUT"]) -> dict[str, str]:

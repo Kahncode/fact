@@ -3,7 +3,8 @@ Claude Code's stream-json messages as fact's transcript events (`fact.core.harne
 
 The session id once known; the agent's text as it is written from the main session's partial messages
 (`stream_event` text deltas, `--include-partial-messages`), then its text and tool calls whole from `assistant`
-messages, tool results from `user` ones; the usage so far each time it changes (what a step cut short records); a
+messages, tool results from `user` ones, each a subagent's naming the tool call it runs under (`parent_id`, the
+stream's `parent_tool_use_id`); the session's folder (`cwd`, from its `init` message) with its id; the usage so far each time it changes (what a step cut short records); a
 progress line per `result` (a session Claude Code woke again sends one per part).
 """
 
@@ -30,18 +31,23 @@ class EventTranslator:
     def __init__(self, collector: Collector) -> None:
         self._collector = collector
         self._session: str | None = None
+        self._cwd: str | None = None
         self._usage: Usage | None = None
         self._results = 0
 
     def events(self, message: dict[str, Any]) -> list[BaseModel]:
         out: list[BaseModel] = []
+        if isinstance(cwd := message.get("cwd"), str) and cwd:
+            self._cwd = cwd
         if (sid := self._collector.session_id) is not None and sid != self._session:
             self._session = sid
-            out.append(SessionEvent(session_id=sid))
+            out.append(SessionEvent(session_id=sid, cwd=self._cwd))
         message_type = message.get("type")
         content = _content(message)
+        parent = message.get("parent_tool_use_id")
+        parent_id = parent if isinstance(parent, str) and parent else None
         if message_type == "assistant":
-            out += [e for block in content if (e := _assistant_block(block)) is not None]
+            out += [e for block in content if (e := _assistant_block(block, parent_id)) is not None]
             if (usage := self._collector.stream.usage()) != self._usage:
                 self._usage = usage
                 out.append(UsageEvent(usage=usage))
@@ -49,7 +55,7 @@ class EventTranslator:
             if (delta := _text_delta(message)) is not None:
                 out.append(TextDeltaEvent(text=delta))
         elif message_type == "user":
-            out += [e for block in content if (e := _tool_result(block)) is not None]
+            out += [e for block in content if (e := _tool_result(block, parent_id)) is not None]
         elif message_type == "result":
             self._results += 1
             p = part(message)
@@ -82,22 +88,28 @@ def _content(message: dict[str, Any]) -> list[dict[str, Any]]:
     return [b for b in blocks if isinstance(b, dict)] if isinstance(blocks, list) else []
 
 
-def _assistant_block(block: dict[str, Any]) -> BaseModel | None:
+def _assistant_block(block: dict[str, Any], parent_id: str | None) -> BaseModel | None:
     if block.get("type") == "text" and isinstance(text := block.get("text"), str):
-        return MessageEvent(role="assistant", text=text)
+        return MessageEvent(role="assistant", text=text, parent_id=parent_id)
     if block.get("type") == "tool_use" and isinstance(name := block.get("name"), str):
         tool_input = block.get("input")
         return ToolCallEvent(
-            id=str(block.get("id") or ""), name=name, input=tool_input if isinstance(tool_input, dict) else {}
+            id=str(block.get("id") or ""),
+            name=name,
+            input=tool_input if isinstance(tool_input, dict) else {},
+            parent_id=parent_id,
         )
     return None
 
 
-def _tool_result(block: dict[str, Any]) -> BaseModel | None:
+def _tool_result(block: dict[str, Any], parent_id: str | None) -> BaseModel | None:
     if block.get("type") != "tool_result":
         return None
     return ToolResultEvent(
-        id=str(block.get("tool_use_id") or ""), output=_text(block.get("content")), is_error=bool(block.get("is_error"))
+        id=str(block.get("tool_use_id") or ""),
+        output=_text(block.get("content")),
+        is_error=bool(block.get("is_error")),
+        parent_id=parent_id,
     )
 
 

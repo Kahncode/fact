@@ -13,9 +13,8 @@ sandboxes). Each refresh trusts nothing it finds there: it deletes the cache's `
 its `hooks/` (`CacheHost.reset`), makes the repository again (`git init --bare`, which writes a fresh config, or
 makes it the first time), sets `origin`'s URL and refspec from the registered repository (blobless as before when the
 cache was, or with `blobless` the first time), and fetches with hooks off (`core.hooksPath` the emptied `hooks/`),
-retried a few times. Refreshes of one cache take turns on an OS file lock on the host (`workspace_files.cache_lock`),
-since the volume is shared and a refresh deletes the config it reads; whether the cache is blobless is also recorded
-in a file the reset keeps (`BLOBLESS_FILE`), so a refresh cut short never makes a blobless cache full.
+retried a few times. Whether the cache is blobless is also recorded in a file the reset keeps (`BLOBLESS_FILE`), so
+a refresh cut short never makes a blobless cache full.
 
 Then `clone`, in the run's sandbox, reads the cache and writes only the run's own clone: `git clone --shared` (its
 objects borrowed through `objects/info/alternates`, so nothing is copied), `origin` pointed at GitHub, the cache's
@@ -24,6 +23,11 @@ from the default branch, and the commit identity set. The clone registers nothin
 on `docker` share the cache and the same path, `/workspace/<repo>`, in their own containers (#318). A blobless clone
 fetches the blobs its checkout reads from GitHub into its own objects. The cache only grows through fetches, and git
 prunes an unreachable object only after two weeks, far longer than a light workspace lives.
+
+A refresh deletes the config it and a clone read, so each refresh and each clone of one cache holds its OS file lock
+on the host (`workspace_files.cache_lock`; on `docker` the volume's, `docker_cache.lock`), across worker processes:
+they take turns, and a clone never reads a cache halfway through a refresh. On `docker` the runner holds the lock
+while it runs the clone in the sandbox; a clone takes about a second, so the lock is exclusive.
 """
 
 import asyncio
@@ -143,7 +147,12 @@ async def refresh(host: CacheHost, checkout: CachedCheckout) -> bool:
 
 
 async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str], *, blobless: bool) -> bool:
-    """Clone the refreshed cache, sharing its objects, on the task branch; return whether the branch was pushed."""
+    """
+    Clone the refreshed cache, sharing its objects, on the task branch; return whether the branch was pushed.
+
+    The caller holds the cache's lock (`workspace_files.cache_lock`), as for `refresh`: a refresh deletes the config
+    this clone reads.
+    """
     repo, cache, path = checkout.repo, checkout.cache, checkout.worktree
     await git(["clone", "--quiet", "--shared", "--no-checkout", str(cache), str(path)], path.parent)
     await _ok(git, ["config", "--remove-section", "branch.master"], path)  # the empty clone's guess at a branch
@@ -192,6 +201,6 @@ def _reset_on_disk(folder: Path) -> None:
 
 async def check_out(git: Git, checkout: CachedCheckout, identity: tuple[str, str]) -> bool:
     """Refresh the cache on the host, then clone it (the local runner's prepare); return whether the branch was pushed."""
-    async with cache_lock(Path(checkout.cache)):
+    async with cache_lock(Path(checkout.cache)):  # the clone too: no refresh resets the cache while it reads it
         blobless = await refresh(HostCache(git), checkout)
-    return await clone(git, checkout, identity, blobless=blobless)
+        return await clone(git, checkout, identity, blobless=blobless)

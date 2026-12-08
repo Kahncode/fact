@@ -5,7 +5,7 @@ A run files a task on its own (a `report`, a follow-up) and tells a person (`tas
 It only informs (`INFORMATIONAL_NOTIFICATION_TYPES`): reading it resolves it, and so does the task's triage, whoever
 did it, should nobody read it:
 
-- the task's mirror row turns `fact:ready` or `fact:running`, or closed (`task_triaged`, from `fact.api.mirror.store`);
+- the task's mirror row turns `fact:ready`, or closed (`task_triaged`, from `fact.api.mirror.store`);
 - a run of the task is created, Plan's included (`fact.api.notification_resolve.run_created`);
 - the task sync's sweep finds either from state alone (`resolve_triaged`, `fact.api.notification_sweep`).
 """
@@ -13,19 +13,16 @@ did it, should nobody read it:
 from fact.api.notification_resolve import resolve
 from fact.core.enums import NotificationType
 from fact.core.models import MirroredTask, Notification, Run
-from fact.core.tasks.events import RUNNING
 from fact.core.tasks.github_fields import READY_LABEL
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-TRIAGED_LABELS = frozenset({READY_LABEL, RUNNING})
-
 
 def is_triaged(row: MirroredTask) -> bool:
-    """Whether the task no longer waits for triage: closed, or `fact:ready` or running."""
+    """Whether the mirror row says the task no longer waits for triage: closed, or `fact:ready` (a run is read apart)."""
     if row.state is None:  # never read
         return False
-    return row.state != "open" or any(label.lower() in TRIAGED_LABELS for label in row.labels or [])
+    return row.state != "open" or any(label.lower() == READY_LABEL for label in row.labels or [])
 
 
 async def task_triaged(session: AsyncSession, task_key: str) -> int:

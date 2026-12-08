@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.13.4"
+version = "0.13.5"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -31,6 +31,8 @@ dev = [
     "pillow>=13.0.0",
     "actionlint-py>=1.7.12.25",
     "numpy>=2.5.5",
+    "pytest-randomly>=5.1.0",
+    "pytest-repeat>=0.9.4",
 ]
 # The SDK `.railway/railway.py` is written with, pinned while it is in beta (`scripts/railway_config.py`)
 deploy = ["railway-sdk==0.7.0"]
@@ -116,6 +118,8 @@ testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests"
 # importlib: same test file names across packages. -n: one worker per CPU, at most 4 (agents in containers see the
 # host's CPU count and several runs share a machine); `-n0` runs in-process, for a debugger or `-s`.
 addopts = "--import-mode=importlib -n auto --maxprocesses=4"
+# pytest-randomly (installed, so always on) shuffles the order on every run and prints its seed in the header;
+# `--randomly-seed=<seed>` reproduces a run, `-p no:randomly` turns it off.
 asyncio_mode = "auto"
 # One event loop for the run, so a Temporal test server started once can serve a whole module (`temporal_env`).
 asyncio_default_fixture_loop_scope = "session"

@@ -104,7 +104,7 @@ Revisit #496 (maintainers' comments in the agent's context) under the trust rule
 
 #### Secret redaction follow-ups
 
-Secret redaction is built (#699–#703). Left: betterleaks installed ahead, never downloaded at runtime: in the sandbox image #725, then required #726, its tools volumes removed by cleanup #733 · a merge commit's conflict resolution checked before a push #734 · a push checked with the read token the runner holds #735 · a warning when a post with no step of its own scrubbed a secret #729 · a streamed reply split across polls #786 (running).
+Secret redaction is built (#699–#703). Left: betterleaks installed ahead, never downloaded at runtime: in the sandbox image #725, then required #726, its tools volumes removed by cleanup #733 · a warning when a post with no step of its own scrubbed a secret #729 · a streamed reply split across polls #786 (running).
 
 #### Edge protection (Cloudflare) and release gate
 

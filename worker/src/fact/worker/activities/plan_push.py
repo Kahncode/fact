@@ -19,10 +19,12 @@ already, the work adds nothing, so committing again after a later failure pushes
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
 Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
 pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. Every push is checked for
-secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets) and the run's
-GitHub tokens: one of those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a
-betterleaks finding alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation GitHub does not
-confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until it expires.
+secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets), the read
+tokens this process gave the run's commands (never one minted for the check) and the push's own write token: one of
+those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a betterleaks finding
+alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation
+GitHub does not confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until
+it expires.
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -82,11 +84,17 @@ class PlanPushActivities:
         self._reporter = reporter
         self._held = held  # the secrets the runner holds (its settings'), which no push may carry
 
-    async def _run_held(self, run_id: str, full_names: list[str]) -> dict[str, str]:
-        """Return what no push of the run may carry: the runner's secrets and the run's read token (the push adds its own)."""
+    def _run_held(self, run_id: str) -> dict[str, str]:
+        """
+        Return what no push of the run may carry: the runner's secrets and its read tokens (the push adds its own).
+
+        Only the read tokens this process gave the run's commands (`RunGitHub.held_tokens`): one minted now would be
+        one the sandbox never saw, so none is asked for.
+        """
         held = dict(self._held())
-        if self._github is not None and full_names:
-            held["GitHub token (read)"] = await self._github.token(run_id, full_names, "read")
+        tokens = self._github.held_tokens(run_id) if self._github is not None else []
+        for number, token in enumerate(tokens, start=1):
+            held["GitHub token (read)" if number == 1 else f"GitHub token (read, {number})"] = token
         return held
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
@@ -142,7 +150,7 @@ class PlanPushActivities:
         pushed: dict[str, str] = {}
         changes: list[dict[str, str]] = []
         known = set(spec.pushed_heads)
-        held = await self._run_held(spec.run_id, list(spec.handle.repos))
+        held = self._run_held(spec.run_id)
         for clone in clones:
             await commit_pending(clone.git, step.log)
             branch = await self._branch(spec, clone.repo)
@@ -154,6 +162,7 @@ class PlanPushActivities:
                     pushed[branch.repo.full_name] = await push_branch(
                         branch.git,
                         branch.name,
+                        url=self._runner.remote_url(branch.repo.full_name),
                         default_branch=branch.repo.default_branch,
                         token=token,
                         log=step.log,
@@ -200,8 +209,7 @@ class PlanPushActivities:
             step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing: the plan adds nothing'}", outputs=outputs)
         return result
 
-    @staticmethod
-    async def _merge_all(clones: list[Clone], token: str | None, step: StepContext) -> LandPlanResult:
+    async def _merge_all(self, clones: list[Clone], token: str | None, step: StepContext) -> LandPlanResult:
         """Commit, fetch and merge the default branch in every clone; the conflicts, before anything is pushed."""
         conflicts: dict[str, list[str]] = {}
         for clone in clones:
@@ -210,7 +218,7 @@ class PlanPushActivities:
             stopped = await stopped_merge(clone.git)
             if stopped is None:
                 await commit_pending(clone.git, step.log)
-                await fetch_default(clone.git, default, token, step.log)
+                await fetch_default(clone.git, self._runner.remote_url(name), default, token, step.log)
                 stopped = await merge_default(clone.git, default, step.log)
             if stopped is not None:
                 step.log(f"the merge of {default} stopped on a conflict: nothing pushed")
@@ -227,20 +235,30 @@ class PlanPushActivities:
         """Push each work branch that adds something, fast-forward; delete one that adds nothing."""
         pushed: dict[str, str] = {}
         branches: dict[str, str] = {}
-        held = await self._run_held(spec.run_id, list(spec.handle.repos))
+        held = self._run_held(spec.run_id)
         for clone in clones:
             name, default = clone.repo.full_name, clone.repo.default_branch
+            url = self._runner.remote_url(name)
             branch = spec.handle.branches.get(name, clone.repo.branch)
             if await adds_nothing(clone.git, default):
                 step.log(f"## {name}: the work adds nothing to {default}")
-                if branch != default and await delete_remote_branch(clone.git, branch, token=token, log=step.log):
+                if branch != default and await delete_remote_branch(
+                    clone.git, branch, url=url, token=token, log=step.log
+                ):
                     step.log(f"## {name}: deleted {branch}")
                 continue
             step.log(f"## {name}: pushing {branch}")
             found = step.pushed_secrets.extend
             try:
                 pushed[name] = await push_branch(
-                    clone.git, branch, default_branch=default, token=token, log=step.log, held=held, found=found
+                    clone.git,
+                    branch,
+                    url=url,
+                    default_branch=default,
+                    token=token,
+                    log=step.log,
+                    held=held,
+                    found=found,
                 )
             except PushRejectedError as exc:
                 problem = f"{name}: {exc}; the work branch was taken over, nothing was merged"

@@ -95,7 +95,9 @@ def _clone(runner: LocalRunner, worktree: Path) -> WorkspaceGit:
 async def test_push_to_bare_remote(runner: RecordingRunner, worktree: Path, remote: Path) -> None:
     lines: list[str] = []
 
-    sha = await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=lines.append)
+    sha = await push_branch(
+        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=lines.append
+    )
 
     assert sha == _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
     assert any(line.startswith("$ git push --no-verify") for line in lines)
@@ -115,7 +117,9 @@ async def test_push_refuses(  # noqa: PLR0913, PLR0917
     _git("checkout", "-B", checked_out, cwd=worktree)
 
     with pytest.raises(PushRefusedError, match=match):
-        await push_branch(_clone(runner, worktree), branch, default_branch="main", token=None, log=print)
+        await push_branch(
+            _clone(runner, worktree), branch, url=remote.as_uri(), default_branch="main", token=None, log=print
+        )
     assert _git("for-each-ref", cwd=remote) == ""
 
 
@@ -144,7 +148,9 @@ async def test_a_git_on_path_and_hooks_in_the_git_config_are_not_used(
     fake_git.chmod(0o755)
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")  # after the runner started
 
-    await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=TOKEN, log=print)
+    await push_branch(
+        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=print
+    )
     monkeypatch.undo()  # the test's own git
 
     assert not caught.exists()
@@ -171,10 +177,30 @@ async def test_a_setting_of_the_clone_that_could_take_the_push_over_refuses_it(
         _git("config", key, value.format(program=program.as_posix()), cwd=worktree)
 
     with pytest.raises(PushRefusedError, match=settings[0][0].lower().rpartition(".")[2]):
-        await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=TOKEN, log=print)
+        await push_branch(
+            _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=print
+        )
 
     assert not caught.exists()
     assert _git("for-each-ref", cwd=remote) == ""
+    assert not any(s in v for s in SECRETS for _, env in runner.calls for v in env.values())
+
+
+@pytest.mark.parametrize("origin", ["https://github.com/a/other.git", "{other}", "git@github.com:a/b.git"])
+async def test_a_clone_whose_origin_is_not_the_runs_repository_is_not_pushed(
+    runner: RecordingRunner, worktree: Path, remote: Path, tmp_path: Path, origin: str
+) -> None:
+    other = tmp_path / "other.git"
+    _git("init", "--bare", "-b", "main", str(other), cwd=tmp_path)
+    found = origin.format(other=other.as_posix())
+    _git("remote", "set-url", "origin", found, cwd=worktree)
+
+    with pytest.raises(PushRefusedError, match=f"remote.origin.url is '{found}', not the run's repository"):
+        await push_branch(
+            _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=print
+        )
+
+    assert _git("for-each-ref", cwd=remote) == _git("for-each-ref", cwd=other) == ""
     assert not any(s in v for s in SECRETS for _, env in runner.calls for v in env.values())
 
 
@@ -189,6 +215,9 @@ async def test_a_setting_of_the_clone_that_could_take_the_push_over_refuses_it(
         ("remote.origin.url", False),
         ("remote.origin.lfsurl", True),
         ("remote.origin.proxy", True),
+        ("remote.origin.receivepack", True),
+        ("remote.origin.uploadPack", True),
+        ("core.sshCommand", True),
         ("include.path", True),
         ("url.https://evil/.insteadof", True),
         ("push.gpgsign", True),
@@ -209,7 +238,9 @@ async def test_lfs_objects_are_pushed(runner: RecordingRunner, worktree: Path, r
     _git("commit", "-m", "add a model", cwd=worktree)
     oid = _git("lfs", "ls-files", "--long", cwd=worktree).split()[0]
 
-    await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+    await push_branch(
+        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print
+    )
 
     assert (remote / "lfs" / "objects" / oid[:2] / oid[2:4] / oid).is_file()
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
@@ -220,7 +251,9 @@ async def test_the_token_is_only_in_the_push_commands_env(
 ) -> None:
     lines: list[str] = []
 
-    await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=TOKEN, log=lines.append)
+    await push_branch(
+        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=lines.append
+    )
 
     start = len(runner.fact_git.argv([]))  # the subcommand follows git's path and fact's `-c` settings
     with_token = [
@@ -240,13 +273,17 @@ async def test_failed_push_raises(runner: RecordingRunner, worktree: Path, remot
     shutil.rmtree(remote)
 
     with pytest.raises(PushError, match="failed"):
-        await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+        await push_branch(
+            _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print
+        )
 
 
 async def test_a_push_that_is_not_a_fast_forward_names_the_remote_head(
     runner: RecordingRunner, worktree: Path, remote: Path, tmp_path: Path
 ) -> None:
-    await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+    await push_branch(
+        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print
+    )
     other = tmp_path / "other"
     _git("clone", "-b", BRANCH, remote.as_uri(), str(other), cwd=tmp_path)
     (other / "b.txt").write_text("b\n", encoding="utf-8")
@@ -259,7 +296,9 @@ async def test_a_push_that_is_not_a_fast_forward_names_the_remote_head(
     _git("commit", "-m", "ours", cwd=worktree)
 
     with pytest.raises(PushRejectedError) as rejected:
-        await push_branch(_clone(runner, worktree), BRANCH, default_branch="main", token=None, log=print)
+        await push_branch(
+            _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=None, log=print
+        )
 
     assert rejected.value.remote_head == theirs
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == theirs

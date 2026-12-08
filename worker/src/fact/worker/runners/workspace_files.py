@@ -71,7 +71,7 @@ def cache_lock(path: Path) -> AsyncFileLock:
     """
     Return the lock of the repository cache `path` (a folder, or a `docker` volume named under a folder), beside it.
 
-    One refresh of a cache at a time, across worker processes: a refresh deletes the config it reads first.
+    One refresh or clone of a cache at a time, across worker processes: a refresh deletes the config both read.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
     return AsyncFileLock(path.with_name(f".{path.name}.lock"))

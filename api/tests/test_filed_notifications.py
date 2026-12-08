@@ -60,7 +60,7 @@ def _issue(state: str, *labels: str) -> Issue:
 
 @pytest.mark.parametrize(
     ("state", "labels"),
-    [("open", ["fact:ready"]), ("open", ["fact:planned", "fact:running"]), ("closed", ["fact:planned"])],
+    [("open", ["fact:ready"]), ("closed", ["fact:planned"])],
 )
 async def test_it_resolves_once_the_mirror_sees_its_task_triaged(
     client: AsyncClient, app: FastAPI, state: str, labels: list[str]
@@ -68,8 +68,8 @@ async def test_it_resolves_once_the_mirror_sees_its_task_triaged(
     await _file(client)
     async with app.state.sessions() as session:
         await upsert(session, _issue("open", "fact:planned"), "fact", NOW)  # as filed: still waits
-        await upsert(session, _issue("open", "fact:planned", "type:fix"), "fact", NOW)
-        await session.commit()
+        await upsert(session, _issue("open", "fact:idea", "type:fix"), "fact", NOW)
+        await session.commit()  # no label but `fact:ready` triages it
     assert await _open(client) == [FILED]
 
     async with app.state.sessions() as session:

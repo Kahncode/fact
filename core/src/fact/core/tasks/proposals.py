@@ -23,7 +23,7 @@ from fact.core.tasks.base import TaskStatus, is_internal
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
-# the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:running`):
+# the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:needs-human`):
 # a proposal's edit never adds or removes one of their labels by name
 _OWN_NAMESPACES = ("fact:", "priority:")
 # the labels of fact's namespaces a proposal may give a task; any other `fact:*`, `type:*`, `complexity:*` or

@@ -7,7 +7,7 @@ a cache, so the write-backs that do anything are its labels (`fact:needs-human`,
 `InternalTasks` writes on the row: in the API on the database, in the worker through the API. There is no tracker to
 comment on, no status and no PR links. A scheduled task is never closed: `InternalTasks.close`
 leaves its row open (a `merged` end leaves it free for its next fire), and it is closed only once its row is gone. A
-created task's `close` closes its row with the reason. `fact:running` is retired and never written here.
+created task's `close` closes its row with the reason.
 """
 
 from collections.abc import Collection
@@ -21,8 +21,6 @@ from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import PRRef, Task
 
 log = get_logger(__name__)
-
-RUNNING = "fact:running"  # `fact.core.tasks.events.RUNNING`, which imports this package
 
 
 @dataclass(frozen=True)
@@ -108,10 +106,8 @@ class InternalTaskSource:
         log.info("task_write_back_skipped", source="internal", action="comment", task_key=key)
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
-        kept = [n for n in add if n.lower() != RUNNING]
-        dropped = [n for n in remove if n.lower() != RUNNING]
-        if kept or dropped:
-            await self._tasks.set_labels(key, kept, dropped)
+        if add or remove:
+            await self._tasks.set_labels(key, add, remove)
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         log.info("task_write_back_skipped", source="internal", action="advance_status", task_key=key, status=status)

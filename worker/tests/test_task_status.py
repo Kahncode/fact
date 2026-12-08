@@ -10,7 +10,7 @@ from fact.core.activity_contract import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import TaskStatus
-from fact.core.tasks.events import NEEDS_HUMAN, RUNNING, report
+from fact.core.tasks.events import NEEDS_HUMAN, report
 from fact.core.types import PRRef
 from fact.worker.activities import task_status
 from fact.worker.activities.task_status import TaskStatusActivities
@@ -61,8 +61,8 @@ async def _report(event: TaskEvent, **kw: object) -> list[tuple[str, Any]]:
     return source.calls
 
 
-ENDED = ("set_labels", (KEY, [], [RUNNING, NEEDS_HUMAN]))
-HELD = ("set_labels", (KEY, [NEEDS_HUMAN], [RUNNING]))
+ENDED = ("set_labels", (KEY, [], [NEEDS_HUMAN]))
+HELD = ("set_labels", (KEY, [NEEDS_HUMAN], []))
 
 
 @pytest.mark.parametrize(
@@ -72,7 +72,6 @@ HELD = ("set_labels", (KEY, [NEEDS_HUMAN], [RUNNING]))
             "run_started",
             {"run_url": "http://ui/runs/r1"},
             [
-                ("set_labels", (KEY, [RUNNING], [])),
                 ("comment", (KEY, "http://ui/runs/r1")),
                 ("advance_status", (KEY, TaskStatus.in_progress)),
             ],
