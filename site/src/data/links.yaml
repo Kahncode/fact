@@ -6,6 +6,11 @@ see_it: https://github.com/Kahncode/fact
 discord: ""
 docs: /docs/
 privacy: /privacy
+# The donation pages, each set by a person once it is live. While both are empty the Sponsor button, the footer's
+# Sponsor link and the /sponsor page are left out of the site; each card of /sponsor shows only once its link is set.
+github_sponsors: ""
+kofi: ""
+sponsor: /sponsor
 # the footer's credit line
 credit: https://kahncode.com
 # For the privacy page (the signup task): who controls the list, and how to reach them.
