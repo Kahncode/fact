@@ -1,16 +1,8 @@
-# Classify $task_id: $task_title
+# Classify the task above
 
 You are classifying a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The change is committed on the run's branch, reviewed, and its PR's CI is green. You did not write it: judge whether it can be merged without a person's review.
 
 **Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. Don't run the tests or the linters: CI is green, and this session judges the change, it doesn't check it again.
-
-## Task
-
-$task_body
-
-## Acceptance criteria
-
-$acceptance_criteria
 
 $context
 

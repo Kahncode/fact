@@ -1,16 +1,8 @@
-# Review $task_id: $task_title
+# Review the task above
 
 You are reviewing a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is already committed on the run's branch. Its lint and tests pass, and fact runs them again after you. You did not write the change: judge it as a reviewer.
 
 **Never change code.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`).
-
-## Task
-
-$task_body
-
-## Acceptance criteria
-
-$acceptance_criteria
 
 ## How to work
 

@@ -6,7 +6,7 @@ remote branch; then it writes a handoff note to the artifact store (the last sta
 the PR links, the last commit pushed in each repository) and tears its workspace down so the task branch is free; then it ends like any run
 (`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
 notifies, and comments the run's cost on its PRs last. The remote branch and the PRs stay: the next run of the task
-starts from that branch, reuses the open PRs and gets the note as `$handoff` in its prompts.
+starts from that branch, reuses the open PRs and gets the note in its sessions' task block.
 
 `StopSteps` uses the run's `input`, `prs`, `pushed`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
 """
