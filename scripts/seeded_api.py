@@ -18,7 +18,7 @@ and resets it before every scenario (`web/e2e/fixtures.ts`). The data folder is 
 on as in `fact dev`: the seeding calls send the local provider's token, which `--token-file` copies out for the
 Playwright scenarios to sign in with (`web/e2e/fixtures.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
-with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
+with a PR to review (`prs_ready`), a running one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
 run in `_factory` waiting at `configure` (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
@@ -72,6 +72,7 @@ from starlette.types import Receive, Scope, Send
 PROJECT = "demo"
 GATE_ID = "needs_human-1"
 PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
+GATE_TASK = f"gh:example/{PROJECT}#2"
 
 # Each sample run: its create body, then the update the worker would send, if any.
 SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
@@ -81,7 +82,8 @@ SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
         {"status": "finished", "outcome": "failed"},
     ),
     ({"workflow_id": "seed-passed", "task_key": "task:seed-passed"}, {"status": "finished", "outcome": "succeeded"}),
-    ({"workflow_id": "seed-running", "task_key": "task:seed-running"}, {"status": "running"}),
+    # the run waiting at the gate is of a real task, the fake GitHub's #2, held for a person: the inbox pane reads it
+    ({"workflow_id": "seed-running", "task_key": GATE_TASK}, {"status": "running"}),
 ]
 
 
@@ -186,7 +188,7 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": {"summary": "Approve to go on."}}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
-    title = f"task:seed-running waits for you at gate {GATE_ID} (needs_human)"
+    title = f"{GATE_TASK} waits for you at gate {GATE_ID} (needs_human)"
     fields = {"notification_type": "gate_waiting", "title": title, "body": "Approve to go on."}
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
