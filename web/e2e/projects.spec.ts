@@ -3,7 +3,7 @@ import { expect, test } from "./fixtures";
 // Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
 // is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.
 // The API registers the factory project, `_factory`, itself; `vault` is listed only to its own people (`roles.spec.ts`).
-// Creating a project is in `new-project.spec.ts`, as it starts a run.
+// Creating a project is in `new-project.spec.ts`.
 
 test("the projects list shows each project's state and numbers of the last 7 days", async ({
   page,
