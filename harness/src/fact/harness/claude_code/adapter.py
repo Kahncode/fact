@@ -7,6 +7,9 @@ the run's volume; on the runner's own machine with your own login and config dir
 stdout as it comes (the raw transcript), translated into fact's events, and read into the result; the partial messages
 (`--include-partial-messages`, the text as it is written) become `text_delta` events and stay out of the raw transcript,
 which gets each message whole.
+
+A request with `keep_alive_s` (an interactive turn) goes to the session's live `claude` instead, started when there is
+none (`fact.harness.claude_code.live`); its result, events and raw transcript are the same.
 """
 
 import json
@@ -27,6 +30,7 @@ from fact.core.harness_protocol import (
 from fact.harness.claude_code import sessions
 from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
 from fact.harness.claude_code.events import EventTranslator, is_partial
+from fact.harness.claude_code.live import run_live_turn
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
 from fact.harness.protocol_io import Events
 
@@ -150,7 +154,12 @@ def _write_raw(line: str) -> None:
 async def run_claude_code(
     request: HarnessRequest, events: Events, command: Sequence[str] | None = None, cwd: Path | None = None
 ) -> HarnessResult:
-    """Run one session to its end and return its result; canceling it kills `claude`."""
+    """
+    Run one session to its end and return its result; canceling it kills `claude`.
+
+    With `keep_alive_s`, run the turn through the session's live `claude`, which stays for the next turn (canceling it
+    ends that `claude` too).
+    """
     cwd = cwd or Path.cwd()
     try:
         argv = build_argv(request, command)
@@ -160,9 +169,24 @@ async def run_claude_code(
     except HarnessError as exc:
         return HarnessResult(end="error", final_message=str(exc))
     config = sessions.config_dir(cwd, in_container=_in_container(request))
+    events.write(MessageEvent(role="user", text=request.prompt))
+    if request.keep_alive_s:
+        return await run_live_turn(request, events, argv, env, cwd=cwd, config=config)
+    return await _run_batch(request, events, argv, env, cwd=cwd, config=config)
+
+
+async def _run_batch(  # noqa: PLR0913 - the session's parts
+    request: HarnessRequest,
+    events: Events,
+    argv: list[str],
+    env: dict[str, str],
+    *,
+    cwd: Path,
+    config: Path,
+) -> HarnessResult:
+    """Run a batch `claude -p` to its end: the prompt on stdin, its stdout read whole."""
     if request.resume_session_id:
         sessions.put_in_place(config, cwd, request.resume_session_id)
-    events.write(MessageEvent(role="user", text=request.prompt))
     collector = Collector()
     translator = EventTranslator(collector)
     try:

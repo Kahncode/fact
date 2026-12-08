@@ -1,8 +1,12 @@
-"""Workflows with an `Interactive` step whose Apply says what it would create; `LightPlanning`'s workspace is light."""
+"""
+Workflows with an `Interactive` step whose Apply says what it would create; `LightPlanning`'s workspace is light.
+
+`OwnHarnessPlanning`'s harness resumes but does not keep a session alive (no `live_session`).
+"""
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
-from fact.sdk import Interactive, Workflow, workflow
+from fact.sdk import Interactive, Workflow, harness, workflow
 from pydantic import BaseModel
 
 
@@ -30,3 +34,10 @@ class LightPlanning(Workflow):
 
     async def steps(self) -> None:
         await self.plan("an idea")
+
+
+@workflow("own-harness-planning")
+class OwnHarnessPlanning(Planning):
+    plan = Interactive(
+        "Plan", prompt="plan", output=Proposal, harness=harness(command=["my-agent"], capabilities=["resume"])
+    )

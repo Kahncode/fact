@@ -161,6 +161,14 @@ def _written(path: Path, script: dict[str, Any]) -> Path:
     return path
 
 
+async def test_an_interactive_turns_keep_alive_reaches_the_harness_request(env: Env) -> None:
+    fake = FakeHarness()
+    await env.run(fake, keep_alive_s=1800.0)
+    await env.run(fake, attempt=2)  # any other step: a batch session
+
+    assert [r.keep_alive_s for r in fake.requests] == [1800.0, None]
+
+
 async def test_step_is_named_after_its_prompt(env: Env) -> None:
     await env.run(FakeHarness(), stage_id="checks")
     assert (await env.step())["name"] == "implement"

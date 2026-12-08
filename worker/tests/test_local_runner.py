@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import pytest
+from fact.core.live_sessions import LiveRecord, relay_record, write_record
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import ExecExit, ExecLine, LocalRunner, RunnerError
@@ -165,6 +166,30 @@ async def test_teardown_removes_the_workspace(runner: LocalRunner) -> None:
     await runner.teardown(handle)  # safe twice
 
     assert not Path(handle.root).exists()  # noqa: ASYNC240
+
+
+_LIVE = """
+import pathlib, sys, time
+while True:
+    pathlib.Path(sys.argv[1]).write_text(str(time.time()))
+    time.sleep(0.05)
+"""
+
+
+async def test_teardown_ends_the_live_sessions_the_workspace_records(runner: LocalRunner, tmp_path: Path) -> None:
+    handle = await runner.prepare(_spec())
+    beat = tmp_path / "live-beat"  # outside the workspace, which teardown removes
+    live = subprocess.Popen([sys.executable, "-c", _LIVE, str(beat)], start_new_session=True)  # noqa: S603, ASYNC220
+    root = Path(handle.root)
+    record = LiveRecord(pid=live.pid, port=1, token="t", fingerprint="f", started_at=time.time())  # noqa: S106
+    write_record(relay_record(root, live.pid), record)
+    while not beat.exists():  # noqa: ASYNC110 - a test's wait for its child
+        await asyncio.sleep(0.05)
+
+    await runner.teardown(handle)
+
+    assert live.wait(timeout=10) != 0  # killed, a live session's harness long gone
+    assert not root.exists()  # noqa: ASYNC240
 
 
 async def test_env_is_inherited(runner: LocalRunner, monkeypatch: pytest.MonkeyPatch) -> None:
