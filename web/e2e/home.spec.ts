@@ -2,7 +2,7 @@ import { expect, test } from "./fixtures";
 
 // Home against the seeded API (`scripts/seeded_api.py`): `demo` is paused and has six runs, two failed. Running leaves
 // out what waits for you, so it shows `task:seed-live` (`scripts/seeded_live.py`), whose agent step runs throughout,
-// and not `task:seed-running`, which waits at a gate.
+// and not `gh:example/demo#2`, which waits at a gate.
 
 test("a project's Home shows its banner, what needs you, its queue and its numbers", async ({
   page,
@@ -22,7 +22,7 @@ test("a project's Home shows its banner, what needs you, its queue and its numbe
   ).toBeVisible();
   const running = page.getByRole("list", { name: "Running" });
   await expect(running).toContainText("seed-live");
-  await expect(running).not.toContainText("seed-running");
+  await expect(running).not.toContainText("Wire the settings form");
   await expect(page.getByRole("heading", { name: /^Queue/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Next up/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /^Recently finished/ })).toBeVisible();

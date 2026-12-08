@@ -128,11 +128,8 @@ for (const theme of THEMES) {
       expect(await background(page, "body")).toBe(PAPER[theme]);
       // only for `pnpm e2e:screens`: `pnpm e2e` asserts and moves on
       if (SCREENS) {
-        // the heading shows before the data: give every "Loading the …" state time to go, then take the page as it
-        // is (a section that never loads is what a reviewer should see)
-        await expect(page.getByText(/^Loading\b/))
-          .toHaveCount(0)
-          .catch(() => undefined);
+        // the heading shows before the data: every "Loading the …" state goes before the shot, or the page is broken
+        await expect(page.getByText(/^Loading\b/)).toHaveCount(0);
         await screenshot(name, theme, await page.screenshot({ fullPage: true }));
       }
     }
@@ -173,6 +170,7 @@ for (const theme of THEMES) {
     await page.goto("/projects/demo/inbox");
     const pane = page.getByRole("complementary", { name: "Inbox item" });
     await expect(pane.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(pane.getByText(/^Loading\b/)).toHaveCount(0); // its Task section included
     await screenshot("inbox-item", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });

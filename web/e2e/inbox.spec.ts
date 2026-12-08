@@ -43,3 +43,15 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
     })
     .toBeLessThanOrEqual(720);
 });
+
+test("the gate's item shows its task in the pane", async ({ page }) => {
+  await page.goto("/projects/demo/inbox");
+  await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
+
+  const task = page
+    .getByRole("complementary", { name: "Inbox item" })
+    .getByRole("region", { name: "Task" });
+  // the run waiting at the gate is of `gh:example/demo#2`, which the mirror holds
+  await expect(task.getByRole("heading", { name: "Wire the settings form" })).toBeVisible();
+  await expect(task.getByText(/^Loading\b/)).toHaveCount(0);
+});

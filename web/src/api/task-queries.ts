@@ -60,15 +60,26 @@ export function taskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["tasks", project, "one", key],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/tasks/{key}", {
+      const { data, error, response } = await api.GET("/api/v1/projects/{project}/tasks/{key}", {
         params: { path: { project, key } },
       });
       if (error) {
-        throw new Error(`could not load task ${key}`, { cause: error });
+        throw new TaskReadError(key, response.status, error);
       }
       return data;
     },
+    // a refusal (an unknown or malformed key, no access) answers the same again: shown at once, not after the backoff
+    retry: (failures, error) => !(error instanceof TaskReadError && error.refused) && failures < 3,
   });
+}
+
+/** A task the API would not give: `refused` when it answered 4xx, which asking again will not change. */
+export class TaskReadError extends Error {
+  readonly refused: boolean;
+  constructor(key: string, status: number, cause: unknown) {
+    super(`could not load task ${key}`, { cause });
+    this.refused = status >= 400 && status < 500;
+  }
 }
 
 /** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
