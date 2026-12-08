@@ -3,14 +3,14 @@ How long a person waits on an interactive turn, logged on its agent step.
 
 `docs/spec/16-decisions.md`, Interactive sessions resume fast, sets the targets. Measured from the person's message (`AgentStepInput.message_at`, the workflow's time when the step took it), so a cold
 resume counts the slot, the fresh workspace and the restored session: the first answer is the harness's first
-`assistant` message event (its time as the harness saw it). A turn's overhead is its whole time, message to result,
+`assistant` message or text delta event (its time as the harness saw it). A turn's overhead is its whole time, message to result,
 less the model's time as the harness reports it (`HarnessResult.model_time_ms`).
 """
 
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
-from fact.core.harness_protocol import HarnessEvent, MessageEvent
+from fact.core.harness_protocol import HarnessEvent, MessageEvent, TextDeltaEvent
 
 
 class TurnTiming:
@@ -23,7 +23,8 @@ class TurnTiming:
         self.model_ms: float | None = None
 
     def on_event(self, event: HarnessEvent) -> None:
-        if isinstance(event, MessageEvent) and event.role == "assistant" and self.first_answer is None:
+        answer = isinstance(event, TextDeltaEvent) or (isinstance(event, MessageEvent) and event.role == "assistant")
+        if answer and self.first_answer is None:
             self.first_answer = event.at or self._clock()
 
     def lines(self) -> list[str]:

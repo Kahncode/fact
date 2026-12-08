@@ -4,7 +4,9 @@
 It runs in the run's sandbox, in the workspace root: in the run's container on `docker`, where it signs in with
 `CLAUDE_CODE_OAUTH_TOKEN` (given to this command alone by the runner) and keeps its sessions in `CLAUDE_CONFIG_DIR` on
 the run's volume; on the runner's own machine with your own login and config dir. Every stream-json line is printed on
-stdout as it comes (the raw transcript), translated into fact's events, and read into the result.
+stdout as it comes (the raw transcript), translated into fact's events, and read into the result; the partial messages
+(`--include-partial-messages`, the text as it is written) become `text_delta` events and stay out of the raw transcript,
+which gets each message whole.
 """
 
 import json
@@ -24,7 +26,7 @@ from fact.core.harness_protocol import (
 )
 from fact.harness.claude_code import sessions
 from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
-from fact.harness.claude_code.events import EventTranslator
+from fact.harness.claude_code.events import EventTranslator, is_partial
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
 from fact.harness.protocol_io import Events
 
@@ -96,6 +98,7 @@ def build_argv(request: HarnessRequest, command: Sequence[str] | None = None) ->
         "-p",
         "--output-format",
         "stream-json",
+        "--include-partial-messages",  # the text as it is written: `text_delta` events
         "--verbose",
         "--permission-prompts",
         "none",
@@ -168,8 +171,10 @@ async def run_claude_code(
         return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
     try:
         async for line in child.stdout():
-            _write_raw(line)
-            if (message := parse_line(line)) is not None:
+            message = parse_line(line)
+            if not is_partial(message):  # the deltas stay out of the raw transcript: the whole message follows
+                _write_raw(line)
+            if message is not None:
                 collector.add(message)
                 for event in translator.events(message):
                     events.write(event)

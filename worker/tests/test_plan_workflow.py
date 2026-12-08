@@ -91,9 +91,13 @@ class Planner:
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
-        outputs = {"status": "done", "summary": "turn", **self.answers[len(self.turns)]}
+        answer = dict(self.answers[len(self.turns)])
+        reply = answer.pop("reply", "")  # the final text, never a field of the answer
+        outputs = {"status": "done", "summary": "turn", **answer}
         self.turns.append(spec)
-        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
+        return StepResult(
+            outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1", final_message=reply
+        )
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
@@ -166,6 +170,15 @@ async def _start(env: object, run: RunInput, run_id: str) -> WorkflowHandle:
     return await env.client.start_workflow(  # type: ignore[attr-defined]
         Plan.run, run, id=run_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
     )
+
+
+def _assert_replies_are_final_texts(planner: Planner, turns: list[dict]) -> None:
+    """Each turn's recorded reply is its final text; `output` and `plan_complete` came from the structured answer."""
+    replies = [m.body for m in planner.messages if m.author_type == AuthorType.AGENT]
+    assert replies == [t["reply"] for t in turns]
+    schema = planner.turns[0].output_schema or {}
+    assert "reply" not in schema["properties"]
+    assert "reply" not in schema.get("required", [])
 
 
 async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_lands_then_writes_the_tasks() -> None:
@@ -338,6 +351,7 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
             await terminate_if_running(handle)
 
     assert result.outcome == RunOutcome.SUCCEEDED
+    _assert_replies_are_final_texts(planner, turns)  # committed: plan_complete and output came from the answer
     assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply"]  # checked and merged before the tasks
     (opened,) = planner.opened
     assert (opened.repo, opened.branch, opened.head_sha) == (REPO, BRANCH, "work1")  # the work branch fact pushed

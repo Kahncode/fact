@@ -18,7 +18,8 @@ import { questionIds } from "@/lib/proposal";
 
 // The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
-// live, and the planner's numbered questions as one-click answers. It scrolls; the composer is docked under it.
+// live (its reply growing as it is written, in the place its recorded message then takes), and the planner's
+// numbered questions as one-click answers. It scrolls; the composer is docked under it.
 
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
@@ -165,7 +166,9 @@ export function Conversation({
             <Note key={item.message.id}>{item.message.body}</Note>
           ),
         )}
-        {session?.state === "thinking" && run && <LiveTurn run={run} stageId={session.stage_id} />}
+        {session?.state === "thinking" && run && (
+          <LiveTurn run={run} stageId={session.stage_id} since={last?.at} project={project} />
+        )}
         {session?.state === "committing" && <Note>Committing the plan…</Note>}
         {ids.length > 0 && (
           <Choices

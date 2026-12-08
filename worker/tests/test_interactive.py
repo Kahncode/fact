@@ -52,9 +52,13 @@ class Turns:
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
-        outputs = {"status": "done", "summary": "turn", **TURNS[len(self.specs)]}
+        answer = dict(TURNS[len(self.specs)])
+        reply = answer.pop("reply", "")  # the final text, never a field of the answer
+        outputs = {"status": "done", "summary": "turn", **answer}
         self.specs.append(spec)
-        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
+        return StepResult(
+            outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1", final_message=reply
+        )
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:

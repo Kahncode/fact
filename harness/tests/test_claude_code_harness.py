@@ -95,7 +95,8 @@ def test_argv_has_flags_and_never_the_prompt() -> None:
         resume_session_id="abc",
         tools=["Read", "Bash(git status:*)"],
     )
-    assert argv[:7] == ["claude", "-p", "--output-format", "stream-json", "--verbose", "--permission-prompts", "none"]
+    assert argv[:5] == ["claude", "-p", "--output-format", "stream-json", "--include-partial-messages"]
+    assert argv[5:8] == ["--verbose", "--permission-prompts", "none"]
     assert argv[argv.index("--model") + 1] == "sonnet"
     assert argv[argv.index("--max-turns") + 1] == "7"
     assert argv[argv.index("--resume") + 1] == "abc"
