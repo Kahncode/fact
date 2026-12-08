@@ -1,9 +1,16 @@
 """
 Push a run's branch from its clone through `Runner.exec`: on the host (`LocalRunner`) or in its container (`docker`).
 
-The push runs `git lfs push origin <branch>` first, then `git push --no-verify origin <branch>`: LFS objects upload
+The push runs `git lfs push <url> <branch>` first, then `git push --no-verify <url> <branch>`: LFS objects upload
 explicitly, so the repository's pre-push hooks (where `git lfs` would otherwise upload) never run. A project's checks
 belong in `pre-commit` hooks or check steps.
+
+`<url>` is the URL fact cloned the repository from, `https://github.com/<owner>/<repo>.git` (the runner's
+`remote_url`), never a remote's name: an agent can repoint `remote.origin.url` at another repository the write token
+covers, or at a local path or an ssh URL whose transport starts a program it chose. So every command that gets the
+token names that URL, and first checks that the clone's `remote.origin.url` is exactly it, refusing the clone
+otherwise: the `refs/remotes/origin/*` fact reads afterwards (`fetch_default` writes `origin/<default branch>`,
+`push_branch` updates `origin/<branch>` once pushed) then stand for the run's own repository.
 
 The write token reaches the two commands only through their environment: as `GITHUB_TOKEN` (which the credential helper
 fact passes on the `docker` pool reads, and which keeps the runner from adding its read token) and as an
@@ -14,8 +21,10 @@ revokes it once its pushes end (`fact.worker.activities.plan_push`).
 
 `-c` cannot take back every setting of the clone's `.git/config` (a URL-specific `http.<url>.sslVerify`, any
 `lfs.customtransfer.<name>.path`), so before the token reaches git every command that gets it (`push_branch`, and the land step's
-`plan_land.fetch_default` and `plan_land.delete_remote_branch`) refuses a clone whose own config holds one that starts
-a program, redirects the transport or weakens TLS while git or `git lfs` holds the token (`refuse_unsafe_clone`).
+`plan_land.fetch_default` and `plan_land.delete_remote_branch`) refuses a clone whose `origin` is not the expected URL,
+or whose own config holds a setting that starts a program (`remote.<name>.receivepack`/`uploadpack`,
+`core.sshCommand`, even though the URL is https), redirects the transport or weakens TLS while git or `git lfs` holds
+the token (`refuse_unsafe_clone`).
 
 A planning session's work branch is pushed with `push_branch` too, fast-forward only; its commit lands through
 `fact.worker.plan_land`. fact never forces a push.
@@ -45,8 +54,13 @@ REJECTED = "\t[rejected]"
 # helpers (`credential`), other files (`include`, `includeif`), signing programs (`gpg`), and git-lfs's transfer
 # agents and endpoints (`lfs`, but for what git-lfs writes there itself: `LFS_OWN`)
 UNSAFE_SECTIONS = frozenset({"http", "url", "credential", "include", "includeif", "gpg", "lfs"})
-UNSAFE_KEYS = frozenset({"core.gitproxy", "core.askpass", "push.gpgsign"})  # a program, or the signing one
-UNSAFE_REMOTE_KEYS = frozenset({"proxy", "proxyauthmethod", "pushurl", "lfsurl", "lfspushurl", "vcs"})
+UNSAFE_KEYS = frozenset(
+    {"core.gitproxy", "core.askpass", "core.sshcommand", "push.gpgsign"}
+)  # a program, or the signing one
+# `receivepack`/`uploadpack` name the program a local or ssh transport starts
+UNSAFE_REMOTE_KEYS = frozenset(
+    {"proxy", "proxyauthmethod", "pushurl", "lfsurl", "lfspushurl", "vcs", "receivepack", "uploadpack"}
+)
 LFS_OWN = frozenset({"access", "locksverify"})  # `lfs.<url>.access`, `lfs.<url>.locksverify`, written by git-lfs
 CLONE_SCOPES = frozenset({"local", "worktree"})  # the clone's `.git/config` and what it includes, `config.worktree`
 
@@ -187,8 +201,29 @@ async def unsafe_settings(git: WorkspaceGit) -> list[str]:
     return sorted({name for scope, _, name in keys if scope in CLONE_SCOPES and unsafe_setting(name)})
 
 
-async def refuse_unsafe_clone(git: WorkspaceGit, action: str) -> None:
-    """Raise `PushRefusedError` before `action` hands git the token when the clone's config could take it over."""
+async def origin_urls(git: WorkspaceGit) -> list[str]:
+    """Return every `remote.origin.url` git reads in the clone (none when unset)."""
+    code, lines = await git("config", "--get-all", "remote.origin.url")
+    if code not in {0, 1}:  # 1: unset
+        msg = f"git config remote.origin.url failed ({code}): {' '.join(lines)[-1000:]}"
+        raise PushError(msg)
+    return [line.strip() for line in lines if line.strip()] if code == 0 else []
+
+
+async def refuse_unsafe_clone(git: WorkspaceGit, url: str, action: str) -> None:
+    """
+    Raise `PushRefusedError` before `action` hands git the token when the clone could send it elsewhere.
+
+    That is when `remote.origin.url` is not exactly `url`, the repository fact cloned (an agent could have pointed it
+    at another repository, a local path or an ssh URL), or when the clone's config could take the push over.
+    """
+    if (found := await origin_urls(git)) != [url]:
+        named = ", ".join(repr(u) for u in found) or "nothing"
+        msg = (
+            f"refusing to {action}: the clone's remote.origin.url is {named}, not the run's repository {url!r};"
+            " set it back with `git remote set-url origin` to that URL"
+        )
+        raise PushRefusedError(msg)
     if unsafe := await unsafe_settings(git):
         msg = (
             f"refusing to {action}: the clone's git config sets {', '.join(unsafe)}, which could take the push"
@@ -213,6 +248,7 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     git: WorkspaceGit,
     branch: str,
     *,
+    url: str,
     default_branch: str,
     token: str | None,
     log: Callable[[str], None],
@@ -220,9 +256,11 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     found: Callable[[Sequence[PushFinding]], None] | None = None,
 ) -> str:
     """
-    Push `branch` to the clone's `origin`, LFS objects first, without pre-push hooks; return the commit pushed.
+    Push `branch` to `url`, LFS objects first, without pre-push hooks; return the commit pushed.
 
-    Refuses the default branch and a branch not checked out in the clone, and never forces: a push the remote refuses
+    `url` is the run's repository, which the clone's `origin` must be (`refuse_unsafe_clone`); once pushed,
+    `origin/<branch>` is set to the commit pushed. Refuses the default branch and a branch not checked out in the
+    clone, and never forces: a push the remote refuses
     as not a fast-forward raises `PushRejectedError`, naming the remote's head; any other failure `PushError`. Output
     lines go to `log`, redacted. First the commits it would send are checked for secrets (`check_secrets`): one of
     `held` (by name to value; the write `token` is added) raises `PushSecretError`, betterleaks' findings alone go to
@@ -238,24 +276,29 @@ async def push_branch(  # noqa: PLR0913 - the options are keyword-only
     if checked_out != branch:
         msg = f"the clone is on {checked_out!r}, not the run's branch {branch!r}"
         raise PushRefusedError(msg)
-    await refuse_unsafe_clone(git, f"push {branch!r}")
+    await refuse_unsafe_clone(git, url, f"push {branch!r}")
     await check_secrets(git, branch, {**held, "GitHub token (push)": token} if token else held, log, found)
     env, redact = push_env(token), redactor(token)
     if await has_lfs(git):
-        await run_logged(git, ["lfs", "push", "origin", branch], env, log, redact)
+        await run_logged(git, ["lfs", "push", url, branch], env, log, redact)
     else:
         log("git-lfs is not installed here: no LFS object to push")
-    args = ["push", "--no-verify", "--porcelain", "origin", f"refs/heads/{branch}:refs/heads/{branch}"]
+    args = ["push", "--no-verify", "--porcelain", url, f"refs/heads/{branch}:refs/heads/{branch}"]
     log(f"$ git {' '.join(args)}")
     code, lines = await git(*args, env=env, redact=redact)
     for line in lines:
         log(line)
     if code != 0 and any(line.startswith("!") and REJECTED in line for line in lines):
-        raise PushRejectedError(branch, await _remote_head(git, branch, env, redact))
+        raise PushRejectedError(branch, await _remote_head(git, url, branch, env, redact))
     if code != 0:
         msg = f"git push failed ({code}): {' '.join(lines)[-1000:]}"
         raise PushError(msg)
-    return await git.value("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+    sha = await git.value("rev-parse", "--verify", "--quiet", f"refs/heads/{branch}^{{commit}}")
+    try:  # a push to a URL leaves the remote-tracking ref alone, which the next checkpoint compares with
+        await git.lines("update-ref", f"refs/remotes/origin/{branch}", sha)
+    except RunnerError as exc:
+        raise PushError(str(exc)) from exc
+    return sha
 
 
 async def check_secrets(
@@ -282,9 +325,11 @@ async def check_secrets(
         found(check.rules)
 
 
-async def _remote_head(git: WorkspaceGit, branch: str, env: dict[str, str], redact: Callable[[str], str]) -> str | None:
-    """Return the commit `origin`'s `branch` is at, or None if it cannot be read."""
-    code, lines = await git("ls-remote", "origin", f"refs/heads/{branch}", env=env, redact=redact)
+async def _remote_head(
+    git: WorkspaceGit, url: str, branch: str, env: dict[str, str], redact: Callable[[str], str]
+) -> str | None:
+    """Return the commit `branch` is at on `url`, or None if it cannot be read."""
+    code, lines = await git("ls-remote", url, f"refs/heads/{branch}", env=env, redact=redact)
     fields = lines[0].split() if code == 0 and lines else []
     return fields[0] if fields else None
 
