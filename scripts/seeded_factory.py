@@ -2,10 +2,10 @@
 Open a seeded factory by hand, to review every UI state: the seeded API and its own Vite dev server, one command.
 
 `uv run python scripts/seeded_factory.py` starts `scripts/seeded_api.py` on port 8766 (its token written to a temporary
-file) and the web UI's Vite dev server on 5175 against it (`FACT_API_URL`), so it runs beside `fact dev` (8000/5173),
-the Playwright scenarios (8765/5174) and the site. Once both answer it prints and opens the admin's one-time sign-in
-link on the Vite origin (`/auth/local?code=...`, as `fact dev` gets one); a private window shows `demo`'s public, read
-only view. `--bare` passes through: a factory with no project but `_factory`. Ctrl-C stops Vite and the API (SIGTERM,
+file) and the web UI's Vite dev server on 5175 against it (`FACT_API_URL`), so it runs beside `fact dev`
+(8000/5173), the Playwright scenarios (5174, each worker's API on a free port) and the site. Once both answer it prints
+and opens the admin's one-time sign-in link on the Vite origin (`/auth/local?code=...`, as `fact dev` gets one); a
+private window shows `demo`'s public, read only view. `--bare` passes through: a factory with no project but `_factory`. Ctrl-C stops Vite and the API (SIGTERM,
 or CTRL_BREAK on Windows), so the API removes its temporary data folder. Nothing writes in the background: live states
 stay as seeded. It never reads or writes the running factory's `data_dir`.
 """

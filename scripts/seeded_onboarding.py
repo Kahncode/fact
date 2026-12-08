@@ -127,3 +127,10 @@ async def _started(client: Callable[[], httpx.AsyncClient], run_id: str) -> None
                 f"/api/v1/runs/{run_id}/steps", json={"stage_id": "detect", "executor": "github", "started_at": now}
             )
         )
+
+
+async def stop() -> None:
+    """Cancel the starts still being recorded, before the seeded API resets (`seeded_api.SeededServer`)."""
+    for task in STARTING:
+        task.cancel()
+    await asyncio.gather(*STARTING, return_exceptions=True)

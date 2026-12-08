@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The public view against the seeded API (`scripts/seeded_api.py`): `demo` is public, so a visitor who is not signed
 // in reads it, read only, with every call to action shown but off, its Inbox included; `widgets` (onboarding) is
@@ -26,7 +26,7 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("button", { name: "New task" })).toBeDisabled();
   await page.goto("/projects/demo/runs");
 
-  // a run going: its actions are there, and off (its gate may be answered by now: `inbox.spec.ts` approves it)
+  // a run going, waiting at its gate: its actions are there, and off
   const row = page
     .getByRole("table", { name: "Runs" })
     .getByRole("row")

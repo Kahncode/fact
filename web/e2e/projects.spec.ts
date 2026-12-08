@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
 // is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.

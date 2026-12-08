@@ -201,3 +201,11 @@ async def _commit(api: httpx.AsyncClient, workflow_id: str, session: _Session) -
     _ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/tasks", json=tasks))
     SESSIONS.pop(workflow_id)
     _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+
+
+async def stop() -> None:
+    """Cancel the starts still being recorded and forget every session, before the seeded API resets."""
+    for task in STARTING:
+        task.cancel()
+    await asyncio.gather(*STARTING, return_exceptions=True)
+    SESSIONS.clear()

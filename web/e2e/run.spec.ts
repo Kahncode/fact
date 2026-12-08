@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The run page against the seeded API (`scripts/seeded_api.py`): `task:seed-loop` ran implement and checks twice
 // (its first checks failed), then waited two days for a review. A click on its row in the runs list opens it.

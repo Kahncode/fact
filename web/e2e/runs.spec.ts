@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The Runs page against the seeded API (`scripts/seeded_api.py`): two failed runs, two succeeded, two running, and
 // nine finished runs of the workflow's history (`scripts/seeded_history.py`), none failed.
