@@ -557,6 +557,19 @@
         "title": "DraftDiscarded",
         "type": "object"
       },
+      "DropIn": {
+        "description": "Why the person drops the task, if they say.",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "DropIn",
+        "type": "object"
+      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -11208,6 +11221,72 @@
           }
         },
         "summary": "Discard Draft"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/drop": {
+      "post": {
+        "description": "Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).\n\nRefused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and\nneither a scheduled task nor a planning session task. The mirror holds it closed when this answers.",
+        "operationId": "drop_task_api_v1_projects__project__tasks__key__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DropIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Task"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/labels": {

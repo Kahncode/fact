@@ -26,7 +26,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
-from fact.core.tasks import SESSION_TASK_PREFIX, internal_key, is_session_task, session_task_number
+from fact.core.tasks import DROPPED, SESSION_TASK_PREFIX, internal_key, is_session_task, session_task_number
 from fact.core.types import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY, SavedSession
 from fastapi import HTTPException, status
 from pydantic import ValidationError
@@ -37,7 +37,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 log = get_logger(__name__)
 
 COMPLETED = "completed"  # its session committed
-DROPPED = "dropped"  # its session's draft was discarded (or, before drafts, its run ended uncommitted)
 CREATE_ATTEMPTS = 3
 DEFAULT_TITLE = "Planning session"
 

@@ -13,6 +13,7 @@ test("each state has its word and tone: Idea queued, Planning running", () => {
     "Needs you",
     "In review",
     "Done",
+    "Dropped",
     "Closed",
   ]);
   expect([STATUS_TONES.idea, STATUS_TONES.planning]).toEqual(["queued", "running"]);
