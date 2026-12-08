@@ -154,20 +154,28 @@ async def test_totals_after_two_finished_steps(client: AsyncClient) -> None:
     assert detail["tokens_out"] == 20  # noqa: PLR2004
 
 
-async def _wait_for_a_lock_wait(app: FastAPI) -> None:
-    waiting = text(
-        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-    )
+async def _wait_until_blocked(app: FastAPI, holder: int, writer: asyncio.Task[None]) -> None:
+    """
+    Return once a backend waits on a lock the backend `holder` holds; fail at once if `writer` ends first.
+
+    Postgres sends no signal when a backend starts to wait, so this polls, as its own isolation tester does. A writer
+    that ended without waiting (an error, a lock it never took) fails with its own exception, not a timeout.
+    """
+    blocked = text("SELECT count(*) FROM pg_stat_activity WHERE CAST(:holder AS integer) = ANY(pg_blocking_pids(pid))")
     # pg_stat_activity is read once per transaction: each poll ends its own to see the second writer arrive. A slow
     # runner can take seconds to get the second request to its lock, hence a deadline, not a count of polls.
     deadline = asyncio.get_running_loop().time() + 15
     async with app.state.sessions() as session:
         while asyncio.get_running_loop().time() < deadline:
-            found = await session.scalar(waiting)
+            if writer.done():
+                await writer  # raises the writer's own failure
+                pytest.fail("the second writer finished without waiting on the run")
+            found = await session.scalar(blocked, {"holder": holder})
             await session.rollback()
             if found:
                 return
             await asyncio.sleep(0.01)
+    writer.cancel()
     pytest.fail("the second writer never waited on the run")
 
 
@@ -178,6 +186,7 @@ async def test_totals_of_two_steps_finishing_at_once_count_both(app: FastAPI, cl
     two = await _make_step(client, run["id"], stage="review")
     async with app.state.sessions() as first:  # a writer finishing `one`, holding the run until it commits
         assert await lock_run(first, run["id"])
+        holder = await first.scalar(text("SELECT pg_backend_pid()"))
         step = await first.get(Step, one["id"])
         assert step is not None
         step.status, step.outcome, step.ended_at = StepStatus.FINISHED, StepOutcome.PASSED, T0 + timedelta(seconds=11)
@@ -185,7 +194,7 @@ async def test_totals_of_two_steps_finishing_at_once_count_both(app: FastAPI, cl
         await first.flush()
         await recompute_totals(first, await first.get(Run, run["id"]))  # type: ignore[arg-type]
         second = asyncio.create_task(_finish(client, two["id"], 20, "0.25"))
-        await _wait_for_a_lock_wait(app)
+        await _wait_until_blocked(app, holder, second)  # the second writer is parked on the run's lock
         await first.commit()
     await second
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
