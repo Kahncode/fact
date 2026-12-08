@@ -16,6 +16,7 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
+from fact.worker import presigned
 from fact.worker.reporting import StepReporter
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -81,3 +82,36 @@ async def test_a_runner_uploads_its_transcript_to_s3_with_a_presigned_url_and_no
     assert (await client.get(f"/api/v1/artifacts/{ref}")).content == TRANSCRIPT  # the UI reads through the API
     log = (await client.get(f"/api/v1/artifacts/{s.result.log_ref}")).text if s.result and s.result.log_ref else None
     assert log == "working\n"
+
+
+def _open_handles(path: Path) -> list[str]:
+    """Return the descriptors this process holds open on `path`, where the OS lists them (Linux); [] elsewhere."""
+    fds = Path("/proc/self/fd")
+    if not fds.is_dir():
+        return []
+    links = []
+    for fd in fds.iterdir():
+        try:
+            links.append(str(fd.readlink()))
+        except OSError:  # closed since the listing
+            continue
+    return [link for link in links if link.startswith(str(path))]
+
+
+async def test_an_upload_stopped_mid_body_holds_no_handle_on_its_file(tmp_path: Path) -> None:
+    """
+    Regression: a retried checkpoint failed on Windows (WinError 32) resetting its log's scrubbed copy.
+
+    The live upload, canceled at the first attempt's end mid-body, left its body's generator suspended with the file
+    open until the garbage collector found it.
+    """
+    path = tmp_path / "output.log.scrubbed"
+    size = presigned.UPLOAD_CHUNK * 2
+    path.write_bytes(b"x" * size)
+    async with httpx.AsyncClient() as http:
+        request = presigned.storage_request(http, "PUT", "http://store/key", path, size)
+    body = aiter(request.stream)
+    assert len(await anext(body)) == presigned.UPLOAD_CHUNK  # the send stops here; nothing closes the generator
+
+    assert _open_handles(path) == []
+    path.unlink()  # Windows refuses to delete a file still open

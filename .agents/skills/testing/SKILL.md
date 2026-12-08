@@ -47,6 +47,7 @@ These cost more to keep than they catch; the diff shows them:
 - Order is never a fix. No `dependencies` between Playwright projects to sequence scenarios, no file naming to order them, no "runs last".
 - Work out what a test asserts from the setup it owns, never from counts or lists another test can change.
 - A test that passes only after another test has run, or fails only beside one, is broken: fix its isolation, never its position.
+- Tests run in random order (`pytest-randomly`); a failure prints its seed, and `--randomly-seed=<seed>` reproduces it.
 
 ## Deterministic
 
