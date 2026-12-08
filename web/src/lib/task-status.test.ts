@@ -12,7 +12,7 @@ const PR = {
   repo: "acme/app",
   number: 252,
   url: "https://github.com/acme/app/pull/252",
-  label: null,
+  merge_review: null,
 };
 
 function run(fields: Partial<Run>): Run {

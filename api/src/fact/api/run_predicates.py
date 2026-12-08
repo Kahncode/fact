@@ -6,12 +6,16 @@ bucket, failed stage and whether it needed a person) or in its `where` (the Runs
 `fact.api.run_rows`). An Insights count and the Runs list filtered the same way cannot drift apart: they read the same
 expression (`docs/spec/11-ui-and-notifications.md`, Insights navigation, drill-down and numbers).
 
-- A run's classification is the `route` the latest labeling step (a `github` step with a `classification` output)
-  gave its change set, `auto_merge` or `human_review`; none without a change set.
-- Its bucket: its change set merged with `auto_merge` (`auto_merged`), merged otherwise (`human_review`), outcome
+- How a run's change set merged is what its change set output records (`MergeReview`, the data's
+  `MERGE_REVIEW_FIELD`): `auto_merged` (fact merged it with no person's review) or `human_review` (a maintainer
+  approved it before fact merged it, or a person merged it); none unless it merged. A merged change set that records
+  nothing counts as a human review: only what fact recorded merging alone is auto merged. A workflow's own steps (a
+  classify step's route, the PR labels) are never read.
+- Its bucket: its change set merged auto merged (`auto_merged`), merged with a human review (`human_review`), outcome
   `failed` or `needs_human` (`failed`), anything else (`other`, runs still going included).
 - A finished run needed a person when it has a finished `gate` step (a person answered it), someone touched it (an
-  instruction, a stop: `human_touches`), it ended `stopped`, or its change set was classified `human_review`.
+  instruction, a stop: `human_touches`), it ended `stopped`, it waited for a review (a `wait_for_review` step), or its
+  change set merged with a human review.
 - A failed run (`failed` or `needs_human`) failed at the stage of its last step that ended any way but `passed`, else
   at its last step.
 - A run's attempts at a stage are its step rows of that stage; it reached the stage with one or more.
@@ -27,15 +31,24 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus, StepExecutor, StepOutcome, StepStatus
+from fact.core.enums import (
+    ChangeSetState,
+    MergeReview,
+    OutputType,
+    RunOutcome,
+    RunStatus,
+    StepExecutor,
+    StepOutcome,
+    StepStatus,
+)
 from fact.core.models import Run, RunOutputRow, Step
+from fact.core.types import MERGE_REVIEW_FIELD
 from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 FAILED = (RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN)
 REVIEW_STAGE = "wait_for_review"  # `ChangeSet`'s stage waiting for a person's review (`fact.sdk.review_wait`)
-ROUTES = ("auto_merge", "human_review")  # the routes classify chooses
 
 
 class Bucket(StrEnum):
@@ -48,10 +61,10 @@ class Bucket(StrEnum):
 
 
 class Merge(StrEnum):
-    """A change set's classification: the label classify put on its PRs."""
+    """How a merged change set merged, the Runs filter Insights links to: `MergeReview`'s values."""
 
-    AUTO_MERGED = "auto_merged"  # `fact:auto-merge`
-    HUMAN_REVIEW = "human_review"  # `fact:needs-review`
+    AUTO_MERGED = MergeReview.AUTO_MERGED.value
+    HUMAN_REVIEW = MergeReview.HUMAN_REVIEW.value
 
 
 class MergedBy(StrEnum):
@@ -61,17 +74,15 @@ class MergedBy(StrEnum):
     NO_PERSON = "no_person"
 
 
-MERGE_ROUTES = {Merge.AUTO_MERGED: "auto_merge", Merge.HUMAN_REVIEW: "human_review"}
+def merge_review() -> ColumnElement[Any]:
+    """
+    Return how the run's change set (its first `change_set` output) merged, a `MergeReview` value; NULL unless merged.
 
-
-def _has_change_set() -> ColumnElement[bool]:
-    return exists().where(RunOutputRow.run_id == Run.id, RunOutputRow.output_type == OutputType.CHANGE_SET)
-
-
-def change_set_state() -> ColumnElement[Any]:
-    """Return the state of the run's change set (its first `change_set` output); NULL without one."""
+    A merged change set that records nothing is a human review.
+    """
+    recorded = func.coalesce(RunOutputRow.data[MERGE_REVIEW_FIELD].as_string(), MergeReview.HUMAN_REVIEW.value)
     found = (
-        select(RunOutputRow.state)
+        select(case((RunOutputRow.state == ChangeSetState.MERGED, recorded), else_=None))
         .where(RunOutputRow.run_id == Run.id, RunOutputRow.output_type == OutputType.CHANGE_SET)
         .order_by(RunOutputRow.id)
         .limit(1)
@@ -79,29 +90,12 @@ def change_set_state() -> ColumnElement[Any]:
     return found.scalar_subquery()
 
 
-def classification() -> ColumnElement[Any]:
-    """Return the route classify last gave the run's change set (`ROUTES`); NULL without a change set or a classification."""
-    route = Step.outputs[("classification", "route")].as_string()
-    latest = (
-        select(route)
-        .where(
-            Step.run_id == Run.id,
-            Step.executor == StepExecutor.GITHUB,
-            Step.outputs.is_not(None),
-            route.in_(ROUTES),
-        )
-        .order_by(Step.ended_at.desc(), Step.attempt.desc(), Step.id.desc())
-        .limit(1)
-        .scalar_subquery()
-    )
-    return case((_has_change_set(), latest), else_=None)
-
-
 def bucket() -> ColumnElement[Any]:
     """Return the run's `Bucket`."""
-    merged = change_set_state() == ChangeSetState.MERGED
+    merged = merge_review()
     return case(
-        (merged, case((classification() == "auto_merge", Bucket.AUTO_MERGED.value), else_=Bucket.HUMAN_REVIEW.value)),
+        (merged == MergeReview.AUTO_MERGED.value, Bucket.AUTO_MERGED.value),
+        (merged == MergeReview.HUMAN_REVIEW.value, Bucket.HUMAN_REVIEW.value),
         (Run.outcome.in_(FAILED), Bucket.FAILED.value),
         else_=Bucket.OTHER.value,
     )
@@ -112,16 +106,17 @@ def in_bucket(value: Bucket) -> ColumnElement[bool]:
 
 
 def merged_as(value: Merge) -> ColumnElement[bool]:
-    """Match a run whose change set was classified `value`, merged or not."""
-    return classification() == MERGE_ROUTES[value]
+    """Match a run whose change set merged as `value`: the runs Insights counts in the bucket of the same name."""
+    return merge_review() == value.value
 
 
 def _touched_by_person() -> ColumnElement[bool]:
     answered = exists().where(
         Step.run_id == Run.id, Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED
     )
-    reviewed = func.coalesce(classification() == "human_review", False)
-    return or_(answered, Run.human_touches > 0, Run.outcome == RunOutcome.STOPPED, reviewed)
+    waited = exists().where(Step.run_id == Run.id, Step.stage_id == REVIEW_STAGE)
+    reviewed = func.coalesce(merge_review() == MergeReview.HUMAN_REVIEW.value, False)
+    return or_(answered, Run.human_touches > 0, Run.outcome == RunOutcome.STOPPED, waited, reviewed)
 
 
 def needed_person() -> ColumnElement[bool]:

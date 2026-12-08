@@ -111,6 +111,10 @@ class Run:
         )  # every commit fact pushed (PR pushes, checkpoints); a PR head not in it is foreign
         self.pushed: dict[str, str] = {}  # full name -> the last commit pushed there, for the handoff note
         self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
+        self.fact_merged: set[tuple[str, int]] = set()  # the PRs (repo, number) `merge_change_set` merged
+        # a maintainer's approval was acted on (`merge_approved`), or a person merged a PR: the merged change set had a
+        # human review; else fact merged it with no one's review, auto merged (`MergeReview`)
+        self.human_review = False
         self.pushed_at: datetime | None = None  # workflow time of the last push
         self.change_set: OpenChangeSetInput | None = None  # the last `open_change_set` input, to push again
         self.outputs: dict[str, RunOutput] = {}  # what the run produced, by key, as its steps last recorded it

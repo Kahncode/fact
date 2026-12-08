@@ -7,7 +7,7 @@ left. Why it waits and the instructions still queued come from the workflow itse
 
 import asyncio
 
-from fact.api.run_rows import classification_labels, prs_of
+from fact.api.run_rows import merge_reviews, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
 from fact.api.tracker_links import task_url
@@ -33,12 +33,12 @@ async def run_extras(
     title = None
     if run.task_id is not None:
         title = await session.scalar(select(MirroredTask.title).where(MirroredTask.id == run.task_id))
-    label = (await classification_labels(session, [run.id])).get(run.id)
+    review = (await merge_reviews(session, [run.id])).get(run.id)
     note = handoff_key(run.id)
     return RunExtras(
         task_title=title,
         task_url=task_url(run.task_key),
         temporal_url=temporal_link(settings, run.workflow_id),
-        prs=prs_of(outputs, label),
+        prs=prs_of(outputs, review),
         handoff_ref=note if await asyncio.to_thread(store.exists, note) else None,
     )

@@ -2281,16 +2281,6 @@ export interface components {
              */
             auto_merge: boolean | null;
             /**
-             * @default {
-             *       "always_review_paths": [],
-             *       "api_paths": [],
-             *       "review_before_merge_paths": [],
-             *       "review_spec_ambiguous": true,
-             *       "schema_paths": []
-             *     }
-             */
-            classify: components["schemas"]["ClassifyRules"] | null;
-            /**
              * Merge Method
              * @default squash
              */
@@ -2303,29 +2293,6 @@ export interface components {
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
-        /**
-         * ClassifyRules
-         * @description A `ChangeSet`'s classify rules.
-         *
-         *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-         *     ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
-         *     it, whatever the step's `on_green`.
-         */
-        ClassifyRules: {
-            /** Always Review Paths */
-            always_review_paths?: string[];
-            /** Api Paths */
-            api_paths?: string[];
-            /** Review Before Merge Paths */
-            review_before_merge_paths?: string[];
-            /**
-             * Review Spec Ambiguous
-             * @default true
-             */
-            review_spec_ambiguous: boolean;
-            /** Schema Paths */
-            schema_paths?: string[];
-        };
         /** Closing */
         Closing: {
             /**
@@ -2817,7 +2784,7 @@ export interface components {
         };
         /**
          * Merge
-         * @description A change set's classification: the label classify put on its PRs.
+         * @description How a merged change set merged, the Runs filter Insights links to: `MergeReview`'s values.
          * @enum {string}
          */
         Merge: "auto_merged" | "human_review";
@@ -4001,11 +3968,10 @@ export interface components {
         RunOutcome: "succeeded" | "nothing_to_do" | "failed" | "needs_human" | "stopped";
         /**
          * RunPR
-         * @description One PR of the run's change set, with the change set's state and the classification label on it.
+         * @description One PR of the run's change set, with the change set's state and, once it merged, how it merged.
          */
         RunPR: {
-            /** Label */
-            label: string | null;
+            merge_review: components["schemas"]["Merge"] | null;
             /** Number */
             number: number;
             /** Repo */

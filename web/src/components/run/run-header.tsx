@@ -7,6 +7,7 @@ import { Icon } from "@/components/icons";
 import { PullRequestLink, TaskLink } from "@/components/links";
 import { StatusChip } from "@/components/ui/chip";
 import { elapsedSeconds, formatDuration, formatUsd } from "@/lib/format";
+import { MERGE_REVIEW_LABELS, mergeReviewOf } from "@/lib/merge-review";
 import { runState, runStatus } from "@/lib/run-status";
 import { waitReason } from "@/lib/run-wait";
 import { CARD } from "@/components/ui/surface";
@@ -17,7 +18,8 @@ type Live = Schemas["WorkflowStatus"];
 
 // The top of the run page (`DetailHeader`, as a task's page), outcome and outputs first: the task (`TaskLink`), how
 // the run ended or where it is and why it waits, its duration and cost, and what it produced (a change set's PRs, a
-// deployment's URL); its actions at the right, what they open under it. Its link to Temporal is in its details.
+// deployment's URL, and beside a merged change set's PRs whether it was auto merged or had a human review); its actions
+// at the right, what they open under it. Its link to Temporal is in its details.
 
 function Deployments({ outputs }: { outputs: Run["outputs"] }) {
   const deployed = (outputs ?? []).filter(
@@ -77,6 +79,7 @@ export function RunHeader({
   const total = elapsedSeconds(run.started_at, run.ended_at, now);
   const prs = run.prs ?? [];
   const repos = new Set(prs.map((pr) => pr.repo));
+  const review = mergeReviewOf(prs);
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={run.task_key} url={run.task_url} />}
@@ -100,6 +103,11 @@ export function RunHeader({
                   <PullRequestLink pr={pr} withRepo={repos.size > 1} />
                 </li>
               ))}
+              {review && (
+                <li aria-label="How it merged" className="text-sm text-ink-muted">
+                  {MERGE_REVIEW_LABELS[review]}
+                </li>
+              )}
             </ul>
           )}
           <Deployments outputs={run.outputs} />

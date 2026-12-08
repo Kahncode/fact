@@ -267,7 +267,7 @@ test("a run waiting for review asks for the review on its page and in its step's
     number: 7,
     url: "https://github.com/o/r/pull/7",
     state: "open",
-    label: null,
+    merge_review: null,
   };
   const needs = {
     notification_id: 9,
@@ -300,6 +300,37 @@ test("a run waiting for review asks for the review on its page and in its step's
   }
   expect(screen.queryByRole("button", { name: /Approve|Reject/ })).toBeNull(); // GitHub ends a review, not fact
   expect(screen.queryByRole("link", { name: "Open the run" })).toBeNull(); // this is the run's page
+});
+
+test("a merged change set says beside its PRs how it merged; assumptions show, and no classification", async () => {
+  serve();
+  const pr = { repo: "o/r", number: 7, url: "https://github.com/o/r/pull/7", state: "merged" };
+  const classify = step({
+    id: "s4",
+    stage_id: "label_prs",
+    executor: "github",
+    outputs: { classification: { route: "human_review", reasons: ["api change"] } },
+  });
+  const assumed = step({ id: "s5", outputs: { assumptions: ["The default is squash"] } });
+  const merged = {
+    ...RUN,
+    status: "finished" as const,
+    outcome: "succeeded" as const,
+    steps: [...RUN.steps, classify, assumed],
+    prs: [{ ...pr, merge_review: "auto_merged" as const }],
+  };
+  server.use(http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(merged)));
+  renderWithRouter(<Harness />);
+
+  const prs = await screen.findByRole("list", { name: "Pull requests" });
+  // what happened (merged with no one's review), not what classify predicted
+  expect(within(prs).getByRole("listitem", { name: "How it merged" })).toHaveTextContent(
+    "Auto merged",
+  );
+  expect(screen.getByRole("group", { name: "Assumptions" })).toHaveTextContent(
+    "The default is squash",
+  );
+  expect(screen.queryByText(/Classification/)).not.toBeInTheDocument();
 });
 
 test("the task's newest run, failed, starts the task again with Run now", async () => {

@@ -252,23 +252,6 @@
             "default": true,
             "title": "Auto Merge"
           },
-          "classify": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClassifyRules"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": {
-              "always_review_paths": [],
-              "api_paths": [],
-              "review_before_merge_paths": [],
-              "review_spec_ambiguous": true,
-              "schema_paths": []
-            }
-          },
           "merge_method": {
             "anyOf": [
               {
@@ -301,47 +284,6 @@
         ],
         "title": "ChangeType",
         "type": "string"
-      },
-      "ClassifyRules": {
-        "additionalProperties": false,
-        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews\nit, whatever the step's `on_green`.",
-        "properties": {
-          "always_review_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Always Review Paths",
-            "type": "array"
-          },
-          "api_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Api Paths",
-            "type": "array"
-          },
-          "review_before_merge_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Review Before Merge Paths",
-            "type": "array"
-          },
-          "review_spec_ambiguous": {
-            "default": true,
-            "title": "Review Spec Ambiguous",
-            "type": "boolean"
-          },
-          "schema_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Schema Paths",
-            "type": "array"
-          }
-        },
-        "title": "ClassifyRules",
-        "type": "object"
       },
       "Closing": {
         "properties": {
@@ -1460,7 +1402,7 @@
         "type": "object"
       },
       "Merge": {
-        "description": "A change set's classification: the label classify put on its PRs.",
+        "description": "How a merged change set merged, the Runs filter Insights links to: `MergeReview`'s values.",
         "enum": [
           "auto_merged",
           "human_review"
@@ -4725,18 +4667,17 @@
         "type": "string"
       },
       "RunPR": {
-        "description": "One PR of the run's change set, with the change set's state and the classification label on it.",
+        "description": "One PR of the run's change set, with the change set's state and, once it merged, how it merged.",
         "properties": {
-          "label": {
+          "merge_review": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Merge"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Label"
+            ]
           },
           "number": {
             "title": "Number",
@@ -4767,7 +4708,7 @@
           "number",
           "url",
           "state",
-          "label"
+          "merge_review"
         ],
         "title": "RunPR",
         "type": "object"

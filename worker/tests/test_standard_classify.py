@@ -43,6 +43,7 @@ async def test_merge_all_merges_a_change_set_routed_to_review_and_mentions_the_o
     result, _ = await run_standard(fakes, "run-merge-all")
 
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    assert result.outputs[0].data["merge_review"] == "auto_merged"  # what happened: no one reviewed it first
     assert not fakes.of(WAIT_FOR_REVIEW)
     (comment,) = fakes.of(POST_COMMENT)
     assert comment.body.startswith(f"@{REPO.split('/')[0]} ")
@@ -67,6 +68,7 @@ async def test_merge_all_waits_for_a_person_on_a_deploy_path(path: str) -> None:
     result, _ = await run_standard(fakes, "run-merge-all-deploy")
 
     assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")  # by the person
+    assert result.outputs[0].data["merge_review"] == "human_review"
     assert not fakes.of(MERGE_CHANGE_SET)  # fact never merged it
     assert fakes.of(WAIT_FOR_REVIEW)
     (labeled,) = fakes.of(LABEL_CHANGE_SET)

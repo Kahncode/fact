@@ -142,7 +142,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_list.test_each_filter_narrows_the_list",
         "test_run_list.test_active_runs_come_first_then_the_newest",
         "test_run_list.test_paging_walks_every_run_once_in_order",
-        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_labelled_prs",
+        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged",
     ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",

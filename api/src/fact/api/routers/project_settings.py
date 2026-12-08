@@ -5,7 +5,7 @@ A project's Settings page beyond its project-wide settings: its workflow files, 
 `GET /projects/{project}` reads `.fact/project.yaml`: a file that cannot be read is said in `error`, not as an HTTP error.
 An answer read from GitHub is kept in the process for `WORKFLOWS_TTL` seconds, per project and home, so repeated reads
 (anonymous ones on a public project included) cost no GitHub calls; losing it only costs speed.
-Each workflow also carries its `ChangeSet` steps' merge and classify settings, read from its code's declarations
+Each workflow also carries its `ChangeSet` steps' merge settings, read from its code's declarations
 (`fact.api.workflow_steps`); code that cannot be read leaves them out. A workflow its code declares with no file beside
 it is listed too, with its code's path and no stages.
 `POST /projects/{project}/github/check` mints an installation token for each of the project's repositories and says

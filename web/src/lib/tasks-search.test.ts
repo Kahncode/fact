@@ -50,7 +50,12 @@ test("the Status filter is read from ?state= on its states (Closed is not one), 
   expect(parseTasksSearch({ state: "needs_human" })).toEqual({});
 });
 
-const PR = { repo: "acme/app", number: 9, url: "https://github.com/acme/app/pull/9", label: null };
+const PR = {
+  repo: "acme/app",
+  number: 9,
+  url: "https://github.com/acme/app/pull/9",
+  merge_review: null,
+};
 const run = { id: "r1", outcome: null, created_at: "2026-12-01T09:00:00Z" };
 
 // one task in each state, as the Tasks list holds them

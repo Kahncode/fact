@@ -270,7 +270,7 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: 
 
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     assert detail["handoff_ref"] == note
-    assert detail["prs"] == [{**pr, "state": "open", "label": None}]
+    assert detail["prs"] == [{**pr, "state": "open", "merge_review": None}]
 
 
 async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncClient) -> None:

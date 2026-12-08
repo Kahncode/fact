@@ -66,6 +66,8 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     github.pulls[6] = second
     await _sync(app, github)
     assert await _state(client, run_id) == (ended, 0)
+    merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
+    assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
 
 
 async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_stays_resolved(

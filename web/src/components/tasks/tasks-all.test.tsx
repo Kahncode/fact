@@ -25,7 +25,7 @@ const READY = task({
     status: "finished",
     outcome: "failed",
     created_at: "2026-11-29T09:00:00Z",
-    prs: [{ ...PR, state: "open", label: null }],
+    prs: [{ ...PR, state: "open", merge_review: null }],
   },
 });
 const BUG = task({
@@ -51,7 +51,7 @@ const DONE = task({
     status: "finished",
     outcome: "succeeded",
     created_at: "2026-11-29T09:00:00Z",
-    prs: [{ ...PR, number: 13, state: "merged", label: null }],
+    prs: [{ ...PR, number: 13, state: "merged", merge_review: null }],
   },
 });
 

@@ -73,6 +73,19 @@ class ChangeSetState(StrEnum):
     CLOSED = "closed"  # every PR merged or closed, at least one closed without merging
 
 
+class MergeReview(StrEnum):
+    """
+    How a merged change set merged: what happened, recorded on the change set output (`MERGE_REVIEW_FIELD`).
+
+    `auto_merged`: fact merged every PR with no maintainer approval counted before the merge, whatever a workflow's own
+    step predicted (a change set classify routed to review that `merge_all` merged unreviewed included).
+    `human_review`: a maintainer approved a PR before fact merged it, or a person merged one themselves.
+    """
+
+    AUTO_MERGED = "auto_merged"
+    HUMAN_REVIEW = "human_review"
+
+
 class RunTrigger(StrEnum):
     MANUAL = "manual"  # Run now (`POST /runs`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)

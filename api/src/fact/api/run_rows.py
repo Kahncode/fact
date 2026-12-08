@@ -4,7 +4,7 @@ The runs list (`GET /api/v1/runs`): its filters, its order and what each row sho
 Active runs (any status but `finished`) come first, then the newest, unless `sort` asks for the most expensive or the
 slowest first; a page is `limit` runs after `offset`, and `count_rows` counts every run the filters match. A row adds
 its task's title (from the task mirror), the stage it is at while active, and its change set's PRs, each with the
-change set's state and the classification label classify put on it.
+change set's state and, once merged, how it merged (auto merged or human review, from its change set output).
 
 The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`, and
 `merged_since`, `merged_until` and `merged_by` for the PRs merged per day) are the
@@ -24,9 +24,9 @@ from fact.api.run_predicates import (
     Merge,
     MergedBy,
     attempts_between,
-    classification,
     failed_at,
     in_bucket,
+    merge_review,
     merged_as,
     merged_between,
     merged_by,
@@ -37,7 +37,6 @@ from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
 from fact.api.tracker_links import task_url
 from fact.core.enums import OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
-from fact.core.github.labels import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.models import MirroredTask, Project, Run, Step
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import ColumnElement, Select, case, false, func, select
@@ -45,7 +44,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 LIST_DEFAULT = 50
 LIST_MAX = 200
-ROUTE_LABELS = {"auto_merge": AUTO_MERGE_LABEL, "human_review": NEEDS_REVIEW_LABEL}
 
 
 class RunSort(StrEnum):
@@ -74,7 +72,7 @@ class ProjectRunFilter(BaseModel):
     max_attempts: Annotated[int, Field(ge=1)] | None = None
     failed_stage: str | None = None  # runs that failed at the stage
     needed_person: bool | None = None  # finished runs a person had to act on (false: finished runs none did)
-    merge: Merge | None = None  # the change set's classification
+    merge: Merge | None = None  # how the change set merged (its change set output): auto merged or human review
     bucket: Bucket | None = None  # how the run ended, as Insights' runs per day stacks it
     merged_since: datetime | None = None  # a change set of the run merged at or after
     merged_until: datetime | None = None  # a change set of the run merged before
@@ -207,7 +205,7 @@ async def list_rows(
     outputs = await outputs_by_run(session, [r.id for r in runs])
     stages = await _current_stages(session, [r for r in runs if r.status != RunStatus.FINISHED])
     with_prs = [r.id for r in runs if any(o.output_type == OutputType.CHANGE_SET for o in outputs.get(r.id, []))]
-    labels = await classification_labels(session, with_prs)
+    reviews = await merge_reviews(session, with_prs)
     return [
         RunRow(
             **RunOut.model_validate(run).model_dump(exclude={"outputs"}),
@@ -215,7 +213,7 @@ async def list_rows(
             task_title=title,
             task_url=task_url(run.task_key),
             current_stage=stages.get(run.id),
-            prs=prs_of(outputs.get(run.id, []), labels.get(run.id)),
+            prs=prs_of(outputs.get(run.id, []), reviews.get(run.id)),
         )
         for run, title in found
     ]
@@ -243,12 +241,12 @@ async def _current_stages(session: AsyncSession, runs: Sequence[Run]) -> dict[st
     return found
 
 
-async def classification_labels(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, str]:
-    """Return the label classify last put on each run's PRs (`fact.api.run_predicates.classification`)."""
+async def merge_reviews(session: AsyncSession, run_ids: Sequence[str]) -> dict[str, Merge]:
+    """Return how each run's change set merged, for those that merged (`fact.api.run_predicates.merge_review`)."""
     if not run_ids:
         return {}
-    query = select(Run.id, classification()).where(Run.id.in_(run_ids))
-    return {run_id: ROUTE_LABELS[route] for run_id, route in (await session.execute(query)).all() if route}
+    query = select(Run.id, merge_review()).where(Run.id.in_(run_ids))
+    return {run_id: Merge(found) for run_id, found in (await session.execute(query)).all() if found in set(Merge)}
 
 
 class _PR(BaseModel):
@@ -269,10 +267,10 @@ def _change_set_prs(data: object) -> list[_PR]:
         return []
 
 
-def prs_of(outputs: Sequence[OutputOut], label: str | None) -> list[RunPR]:
-    """Return the PRs of the run's change set, each with its state and the classification label."""
+def prs_of(outputs: Sequence[OutputOut], review: Merge | None) -> list[RunPR]:
+    """Return the PRs of the run's change set, each with its state and how the change set merged."""
     return [
-        RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, label=label)
+        RunPR(repo=pr.repo, number=pr.number, url=pr.url, state=out.state, merge_review=review)
         for out in outputs
         if out.output_type == OutputType.CHANGE_SET
         for pr in _change_set_prs(out.data)
