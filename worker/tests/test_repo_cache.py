@@ -230,3 +230,35 @@ async def test_a_refresh_cut_short_after_its_reset_leaves_the_cache_blobless(rem
 
     assert await refresh(HostCache(_host_git), _full(onboarding, tmp_path / "unused"))
     assert _git("config", "--file", str(cache / "config"), "remote.origin.promisor", cwd=tmp_path) == "true"
+
+
+async def test_a_refresh_waits_while_a_clone_reads_the_cache(remote: Path, tmp_path: Path) -> None:
+    cache = tmp_path / "cache" / "acme.widget.git"
+    cache.parent.mkdir()
+    (tmp_path / "workspace").mkdir()
+    cloning, release, refreshing = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+    async def held_clone(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+        if args[0] == "clone":
+            cloning.set()
+            await release.wait()
+        return await _host_git(args, cwd, network=network)
+
+    async def watched_refresh(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
+        refreshing.set()
+        return await _host_git(args, cwd, network=network)
+
+    identity = ("fact", "fact@example.com")
+    first = asyncio.create_task(
+        check_out(held_clone, _checkout(remote, cache, tmp_path / "workspace" / "a", BRANCH), identity)
+    )
+    await cloning.wait()
+    second = asyncio.create_task(
+        check_out(watched_refresh, _checkout(remote, cache, tmp_path / "workspace" / "b", BRANCH), identity)
+    )
+
+    with pytest.raises(TimeoutError):  # the second refresh has not touched the cache while the clone reads it
+        await asyncio.wait_for(refreshing.wait(), 0.5)
+    release.set()
+    await asyncio.gather(first, second)
+    assert refreshing.is_set()
