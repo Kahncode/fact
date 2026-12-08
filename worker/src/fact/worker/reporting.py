@@ -85,6 +85,10 @@ class StepContext:
     def scrub(self, text: str) -> str:
         return scrub_held(text, self.held)
 
+    def held_now(self) -> Held:
+        """Return every exact secret scrubbed from the step's outputs: the runner's now, and its command's."""
+        return {**self._reporter.held(), **self.held}
+
     def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
         """Return JSON data with every string in it scrubbed."""
         if isinstance(value, str):

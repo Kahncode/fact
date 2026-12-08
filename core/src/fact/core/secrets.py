@@ -11,7 +11,7 @@ encoded and JSON-escaped, longest first; one under `MIN_SECRET_LENGTH` is skippe
 finding's line its own text's; `find_held` is the held layer alone, a push's check), naming the rule or held secret and
 the line, never the value; a failure raises `SecretsError`. `process_held()`: what this process holds, read once.
 `scrub_held(text, held)` is the held layer's scrub, for a runner's hot path: each line a harness command writes,
-scrubbed of the secrets the command was given.
+scrubbed of the secrets the command was given; `scrub_held_head` its piece of a text more pieces follow (a streamed reply).
 """
 
 import base64
@@ -127,6 +127,36 @@ def scrub_held(text: str, held: Held) -> str:
         cursor = end
     out += data[cursor:]
     return bytes(out).decode("utf-8", errors="surrogatepass")
+
+
+def scrub_held_head(text: str, held: Held) -> tuple[str, str]:
+    """
+    Split `text`, which more text will follow, into its head scrubbed as `scrub_held` would and its raw tail.
+
+    The tail is the shortest end that could still run into a held secret (each encoded form) once more text comes: the
+    longest end that begins one, or the whole secret it ends in. Write the head, keep the tail in front of what follows:
+    a secret written over several pieces is whole when scrubbed. The last piece goes through `scrub_held` whole.
+    """
+    if not held:
+        return text, ""
+    data = _encode(text)
+    forms = {form.encode() for value in held.values() for form in _forms(value)}
+    if not forms:
+        return text, ""
+    cut = len(data)
+    for start in range(max(0, len(data) - max(map(len, forms)) + 1), len(data)):
+        if any(form.startswith(data[start:]) for form in forms):
+            cut = start
+            break
+    for start, end in _merged(_held_hits(data, held)):
+        if start < cut < end:  # a whole secret the cut runs through: kept whole in the tail
+            cut = start
+            break
+    head, tail = (
+        data[:cut].decode("utf-8", errors="surrogatepass"),
+        data[cut:].decode("utf-8", errors="surrogatepass"),
+    )
+    return scrub_held(head, held), tail
 
 
 def _encode(text: str) -> bytes:

@@ -8,8 +8,11 @@ given (`StepContext.held`). While it runs, its events file is read every
 `FOLLOW_INTERVAL_S` and mirrored to the step's `events.jsonl` (both sent live with the log), and the events give the
 heartbeats their progress: the turns so far and the session id, which a worker that dies hands to the next attempt
 (`fact.sdk.sessions`). The text deltas of a poll (`text_delta`, the agent's text as it is written) go as one line, so
-the live file grows by a line per poll and not per token; each complete `message` repeats its text whole, so the
-stored `events.jsonl` keeps none of them: once the command ended, the file is written again without its deltas (a
+the live file grows by a line per poll and not per token. That line is scrubbed as part of the text written so far,
+not alone: an end of it that could begin a held secret (the step's or the runner's) waits for the next deltas, up to
+the `message` or `tool_call` that ends the text or the command's end, so a secret written across two polls is scrubbed
+whole (`fact.core.secrets.scrub_held_head`). Each complete `message` repeats its text whole, so the stored
+`events.jsonl` keeps none of the deltas: once the command ended, the file is written again without them (a
 reader following it live sees it shrink and reads it again from its start).
 """
 
@@ -20,13 +23,16 @@ from typing import IO
 
 from fact.core.harness_protocol import (
     HarnessEvent,
+    MessageEvent,
     ProgressEvent,
     SessionEvent,
     TextDeltaEvent,
+    ToolCallEvent,
     UsageEvent,
     event_line,
     parse_event,
 )
+from fact.core.secrets import scrub_held, scrub_held_head
 from fact.core.types import Usage, WorkspaceHandle
 from fact.worker.harness_files import EventsFollower
 from fact.worker.heartbeats import report
@@ -86,6 +92,7 @@ class HarnessRun:
         self.stderr_tail = ""
         self._bad_lines = 0
         self._deltas = False  # a text delta was written: the stored file is compacted
+        self._unwritten = ""  # the deltas' text held back: it could begin a secret the next deltas complete
 
     async def run(self, argv: Sequence[str], env: Mapping[str, str]) -> int:
         """Run the command to its end and return its exit code; `OSError` when it cannot start."""
@@ -112,7 +119,7 @@ class HarnessRun:
                 with contextlib.suppress(asyncio.CancelledError):
                     await follow
             with contextlib.suppress(RunnerError):
-                await self._poll(events)  # what the harness wrote last
+                await self._poll(events, final=True)  # what the harness wrote last
         return code
 
     async def _follow(self, events: IO[str]) -> None:
@@ -121,7 +128,7 @@ class HarnessRun:
             with contextlib.suppress(RunnerError):  # the next poll tries again; the last one runs after the exit
                 await self._poll(events)
 
-    async def _poll(self, events: IO[str]) -> None:
+    async def _poll(self, events: IO[str], *, final: bool = False) -> None:
         delta: TextDeltaEvent | None = None  # this poll's deltas so far, as one
         for raw in await self._follower.poll():
             line = self._step.scrub(raw)
@@ -135,7 +142,8 @@ class HarnessRun:
             if isinstance(event, TextDeltaEvent):
                 delta = event if delta is None else delta.model_copy(update={"text": delta.text + event.text})
                 continue
-            self._write_delta(events, delta)
+            # a message or a tool call ends the text the deltas write: nothing more could complete a secret in it
+            self._write_delta(events, delta, whole=isinstance(event, MessageEvent | ToolCallEvent))
             delta = None
             events.write(line + "\n")
             if event is None:
@@ -143,14 +151,25 @@ class HarnessRun:
             if isinstance(event, ProgressEvent):
                 self._step.log(event.text)
             self._progress.on_event(event)
-        self._write_delta(events, delta)
+        self._write_delta(events, delta, whole=final)
         events.flush()
 
-    def _write_delta(self, events: IO[str], delta: TextDeltaEvent | None) -> None:
+    def _write_delta(self, events: IO[str], delta: TextDeltaEvent | None, *, whole: bool) -> None:
+        """Write the text held back and `delta`'s, scrubbed together; unless `whole`, keep back an end a secret may begin."""
         if delta is not None:
-            events.write(event_line(delta) + "\n")
-            self._deltas = True
             self._progress.on_event(delta)
+            self._unwritten += delta.text
+        if not self._unwritten:
+            return
+        held = self._step.held_now()
+        if whole:
+            text, self._unwritten = scrub_held(self._unwritten, held), ""
+        else:
+            text, self._unwritten = scrub_held_head(self._unwritten, held)
+        if text:
+            written = TextDeltaEvent(text=text) if delta is None else delta.model_copy(update={"text": text})
+            events.write(event_line(written) + "\n")
+            self._deltas = True
 
     def _compact(self) -> None:
         """Write `events.jsonl` again without its text deltas, which the complete messages repeat."""
