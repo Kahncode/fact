@@ -75,7 +75,7 @@ Skills and subagents are edited only under `.agents/`. There is no cross-tool st
 | Settings       | pydantic-settings + `fact.yaml`                | Layered config, `FACT_*` env overrides                                     |
 | Lint / format  | ruff (`select = ALL`), black (line length 120) | Enforced by pre-commit                                                     |
 | Boundaries     | import-linter (`[tool.importlinter]`)          | Package dependencies checked by pre-commit and CI                          |
-| Tests          | pytest, pytest-asyncio (auto mode), pytest-timeout (60 s) | Per-package `tests/`; a deadlocked test fails with its stack       |
+| Tests          | pytest, pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly | Per-package `tests/`; a deadlocked test fails with its stack; the order is shuffled each run (seed in the header) |
 
 See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 
