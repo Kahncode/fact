@@ -2405,7 +2405,7 @@ export interface components {
         };
         /**
          * DayMerges
-         * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
+         * @description The change sets merged on one UTC day, by whether a person acted on their run before the merge.
          */
         DayMerges: {
             /**
@@ -2810,7 +2810,7 @@ export interface components {
         Merge: "auto_merged" | "human_review";
         /**
          * MergedBy
-         * @description Whether a person acted on a run before its change set merged, as PRs merged per day splits it.
+         * @description Whether a person acted on a run before its change set merged, as Insights' change sets merged per day splits it.
          * @enum {string}
          */
         MergedBy: "person" | "no_person";

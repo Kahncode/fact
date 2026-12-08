@@ -4,7 +4,7 @@ The Insights numbers (`docs/spec/11-ui-and-notifications.md`, Insights): cost, t
 Both views (a workflow's in `fact.api.insight_workflow`) read the runs created in a window [`from`, `to`) (default:
 the 30 days to now) and their steps:
 
-- PRs merged per day count the change sets merged in the window instead, by their merge day
+- Change sets merged per day counts the change sets merged in the window instead, by their merge day
   (`fact.api.insight_merges`); cost per day counts the steps that ended in the window, and human actions the
   notifications asking a person that were open during it (`fact.api.insight_days`).
 - A run's bucket, whether it needed a person and the stage it failed at are its `RunFacts`

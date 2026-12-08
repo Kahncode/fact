@@ -55,7 +55,7 @@ test("the dashboard shows, in order, the version bar, the numbers, the charts, t
     runs,
     screen.getByRole("heading", { name: "How long a run takes" }),
     screen.getByRole("heading", { name: "What a run costs" }),
-    screen.getByRole("heading", { name: "PRs merged per day" }),
+    screen.getByRole("heading", { name: "Change sets merged per day" }),
     screen.getByRole("heading", { name: "Runs per day" }),
     screen.getByRole("region", { name: "Workflow graph" }),
     screen.getByRole("table", { name: "Stages" }),
