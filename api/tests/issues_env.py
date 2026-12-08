@@ -110,6 +110,8 @@ class FakeIssues:
             return self._graphql(request)
         if parts[3:4] == ["collaborators"]:
             return self._permission(parts[4])
+        if request.method == "GET" and parts[-1] == "comments":  # the write-backs' marker check: no comment yet
+            return httpx.Response(200, json=[])
         return self._rest(request, parts)
 
     def _rest(self, request: httpx.Request, parts: list[str]) -> httpx.Response:

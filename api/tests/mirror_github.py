@@ -126,6 +126,9 @@ class MirrorGitHub:
             return self._found(parent)
         if rest == ["sub_issues"]:
             return httpx.Response(200, json=[self._rest(c, self.issues[c]) for c in children])
+        if rest == ["comments"]:  # what fact posted, by the App's bot user
+            bot = {"login": f"{BOT}[bot]", "type": "Bot"}
+            return httpx.Response(200, json=[{"body": body, "user": bot} for c, body in self.comments if c == n])
         if rest == ["dependencies", "blocked_by"]:
             blockers = [b for b in self.issues[n].blocked_by if b in self.issues]
             return httpx.Response(200, json=[self._rest(b, self.issues[b]) for b in blockers])
