@@ -56,6 +56,15 @@ def test_a_tree_that_is_no_repository_counts_every_file(tmp_path: Path) -> None:
     assert list(detect(tmp_path).files) == ["main.py"]
 
 
+def test_a_one_letter_module_folder_keeps_its_files_beside_a_root_module(tmp_path: Path) -> None:
+    write(tmp_path, {"pyproject.toml": "[project]\n", "x/package.json": "{}\n", "x/a.py": "x = 1\n"})
+
+    layout = detect(tmp_path)
+
+    assert layout.files["x/a.py"].module == "x"
+    assert set(layout.as_dict()["modules"]) == {".", "x"}
+
+
 def test_the_config_regroups_modules_and_adds_tests_and_generated_files(repo: Path) -> None:
     config = parse({"modules": {"frontend": ["web/"]}, "tests": ["app/sample/core.py"], "generated": ["guide/"]})
 

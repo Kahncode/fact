@@ -2,7 +2,7 @@
 The measuring tools tare runs as programs: scc (line counts) and jscpd (duplication).
 
 They are installed ahead, never by tare: a missing one fails `tare collect` naming its install command. The Python
-libraries (lizard, complexipy, vulture, mccabe) are tare's own dependencies.
+libraries (lizard here, each plugin's own through its `versions()`) are tare's own dependencies.
 """
 
 from __future__ import annotations
@@ -13,13 +13,13 @@ import subprocess
 from importlib.metadata import version
 from pathlib import Path
 
-from tare import gitutil
+from tare import gitutil, plugins
 
 INSTALL = {
     "scc": "a release of https://github.com/boyter/scc/releases on PATH",
     "jscpd": "`npm install -g jscpd`",
 }
-LIBRARIES = ("lizard", "complexipy", "vulture", "mccabe")
+LIBRARIES = ("lizard",)
 VERSION = re.compile(r"\d+(?:\.\d+)+")
 
 
@@ -62,8 +62,10 @@ def _program_version(name: str) -> str:
 
 
 def versions() -> dict[str, str]:
-    """Every tool's version, recorded in each snapshot: the programs, the libraries and git."""
+    """Every tool's version, recorded in each snapshot: the programs, the core libraries, every plugin's and git."""
     found = {name: _program_version(name) for name in INSTALL}
     found |= {name: version(name) for name in LIBRARIES}
+    for plugin in plugins.PLUGINS:
+        found |= plugin.versions()
     found["git"] = gitutil.version()
     return dict(sorted(found.items()))

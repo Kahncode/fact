@@ -82,13 +82,14 @@ def _modules(files: list[str], config: Config) -> dict[str, dict[str, Any]]:
 
 def _module_finder(modules: dict[str, dict[str, Any]], config: Config):  # noqa: ANN202
     regrouped = [(name, spec(patterns)) for name, patterns in config.modules.items()]
-    folders = sorted((name for name in modules if name not in config.modules), key=len, reverse=True)
+    named = (name for name in modules if name not in config.modules and name != ROOT_MODULE)
+    folders = sorted(named, key=len, reverse=True)
 
     def module_of(path: str) -> str:
         for name, matcher in regrouped:
             if matcher.match_file(path):
                 return name
-        return next((name for name in folders if name == ROOT_MODULE or path.startswith(f"{name}/")), ROOT_MODULE)
+        return next((name for name in folders if path.startswith(f"{name}/")), ROOT_MODULE)
 
     return module_of
 
