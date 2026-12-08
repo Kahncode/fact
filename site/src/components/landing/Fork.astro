@@ -1,8 +1,9 @@
 ---
-// "Not happy? Fork it." (approved: the explanation and the single GitHub button): the copy, "Fork it." marked by
-// the pencil, one button to the repository and nothing else; the fork illustration beside it.
+// "Not happy? Fork it." (approved: the explanation and the GitHub button): the copy, "Fork it." marked by the pencil,
+// the primary button to the repository and a quiet secondary Sponsor, hidden while no donation link is set (`hidden`);
+// the fork illustration beside it.
 import { z } from "astro/zod";
-import { Cta, Doodle, IllustrationSlot, landing, links, resolve } from "../../lib/copy";
+import { Cta, Doodle, IllustrationSlot, hidden, landing, links, resolve } from "../../lib/copy";
 import Button from "../Button.astro";
 import Illustration from "../Illustration.astro";
 import Section from "../Section.astro";
@@ -12,11 +13,12 @@ const Fork = z.object({
   title: z.string(),
   mark: z.string(),
   doodle: Doodle.optional(),
-  ctas: z.array(Cta).length(1),
+  ctas: z.array(Cta).min(1).max(2),
   illustration: IllustrationSlot,
 });
 const { data, Content } = await landing("fork", Fork);
 const all = await links();
+const ctas = data.ctas.filter((cta) => !hidden(cta.link, all));
 ---
 
 <Section id="fork">
@@ -27,8 +29,8 @@ const all = await links();
         <Content />
       </div>
       <div class="flex flex-wrap items-center gap-3">
-        {data.ctas.map((cta) => (
-          <Button href={resolve(cta.link, all)} variant="primary">
+        {ctas.map((cta) => (
+          <Button href={resolve(cta.link, all)} variant={cta.primary ? "primary" : "secondary"}>
             {cta.label}
           </Button>
         ))}
