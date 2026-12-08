@@ -116,7 +116,6 @@ Secret redaction is built (#699–#703). Left: betterleaks installed ahead, neve
 | Item | Issue |
 |---|---|
 | Filed filter in the inbox | #535 |
-| `$task_labels` in the other agent prompts | #528 |
 
 ### Insights and Runs UI
 
