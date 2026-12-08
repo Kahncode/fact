@@ -39,6 +39,15 @@ These cost more to keep than they catch; the diff shows them:
 - **Assert what matters**: as many assertions as the behavior needs, often one. Each assertion is one a wrong implementation would fail.
 - **Adjust before adding**: when a change alters behavior, update or delete the tests that pinned the old behavior before writing new ones. A test that no longer earns its place by the list above is deleted.
 
+## Independent
+
+**Hard rule.** Every test passes when run alone, in any order and in parallel with any other test. pytest, Vitest and Playwright are all covered.
+
+- A test never reads state that another test writes. Shared setup (a seeded API, a template database, a Temporal server) is either read-only or reset to its seed for each test, and a test that writes works on data it created itself.
+- Order is never a fix. No `dependencies` between Playwright projects to sequence scenarios, no file naming to order them, no "runs last".
+- Work out what a test asserts from the setup it owns, never from counts or lists another test can change.
+- A test that passes only after another test has run, or fails only beside one, is broken: fix its isolation, never its position.
+
 ## Deterministic
 
 A test gives the same answer on every run, on every OS, under load:
@@ -59,5 +68,5 @@ A test gives the same answer on every run, on every OS, under load:
 The suite runs on every check loop and every CI push. Guidelines, not limits:
 
 - A unit test runs well under 100 ms. One over about 1 s is a golden path, a regression or a safety test, and earns its time.
-- Expensive setup (a Temporal environment, a template git repo, a migrated database) is built once per module and copied or reset per test, as long as tests stay independent. A Temporal test server is shared per module, never per run.
+- Expensive setup (a Temporal environment, a template git repo, a migrated database) is built once per module and copied or reset per test, so tests stay independent (above). A Temporal test server is shared per module, never per run.
 - A test of a real timeout or kill uses the shortest duration that still proves it.
