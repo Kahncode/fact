@@ -28,7 +28,6 @@ with workflow.unsafe.imports_passed_through():
         PostCostCommentInput,
         RecordMessageInput,
         RecordOutputInput,
-        Retry,
         RunFinishedInput,
         RunStartedInput,
         StepOutcomeInput,
@@ -281,7 +280,6 @@ class Run:
         result_type: type[T],
         *,
         max_duration: timedelta | None = None,
-        retry: Retry | None = None,
     ) -> T:
         """
         Run activity `name` as its spec says (`fact.sdk.activities`), unless the run was stopped; compute needs a slot.
@@ -299,7 +297,6 @@ class Run:
             handle=self.handle,
             pool=self.input.runner_pool,
             max_duration=max_duration,
-            retry=retry,
             run_queue=self.github_runner.queue,
         )
         return await self.github_runner.within_limit(name, call)

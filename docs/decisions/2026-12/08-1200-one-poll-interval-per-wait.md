@@ -1,0 +1,5 @@
+# One poll interval per wait; a webhook only wakes it sooner
+
+**What:** `wait_for_ci` polls every 30 s (`CI_POLL`), `wait_for_review` and `wait_for_answer` every 60 s (`POLL_RETRY`, the worker's default), whether GitHub webhooks are on or off. `RunInput.webhooks`, `CI_FALLBACK_POLL`, `FALLBACK_POLL` and `FALLBACK_POLL_RETRY` are gone, with the overrides they needed: the `retry` argument of `call_activity` and `Run.activity`, and `WaitForAnswerInput.poll_s`. A `github_event` still cuts a wait's timer or retry backoff short (`fact.sdk.wakes`). The `github_webhooks` setting still decides whether the API accepts deliveries. This replaces the slower fallback polls of the 2026-11-30 GitHub webhooks decision (`docs/decisions-3.md`).
+
+**Why:** the 10-minute fallback was chosen to cut load, not measured, and it made a lost delivery cost up to 10 minutes. A review or answer wait has already given its slot and workspace back, so each poll is one short control activity plus conditional GitHub reads (mostly `304`, free of rate limit), polled through Temporal's retry timer so the history does not grow per poll. One interval per wait is also one code path instead of two.

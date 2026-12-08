@@ -3,8 +3,8 @@ Asking on the task, a component of the run: a blocked agent's question goes to a
 
 An agent session that answers `blocked` with a `question` (or, without one, a `blocker`, asked as it stands) opens a `needs_human` gate: the question is posted on the
 issue (`gate_opened`, which adds `fact:needs-human`), saying to answer by mentioning the App (`@<slug>`). While the
-gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating; with webhooks on every 10 minutes, and at
-once when a `github_event` on the issue wakes it, `fact.sdk.wakes`) for maintainers' comments mentioning the App
+gate is open, `wait_for_answer` polls the issue (every 60 s, heartbeating, and at once when a `github_event` on the
+issue wakes it, `fact.sdk.wakes`) for maintainers' comments mentioning the App
 since the question; each time new ones arrive, an `answer` session (`converse`, prompt `answer`) reads the question and
 every such comment since and decides: `continue` answers the gate (approve, `fact:needs-human` removed) and the blocked
 session is resumed with its `instructions` and the thread; `ask` posts its `reply` and waits again; `stop` answers the
@@ -27,7 +27,6 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         APP_SLUG,
-        FALLBACK_POLL,
         WAIT_FOR_ANSWER,
         AppSlugInput,
         Comment,
@@ -140,7 +139,6 @@ class AskSteps(Component):
                 number=number,
                 since=gate.opened_at,
                 handled=handled,
-                poll_s=FALLBACK_POLL.total_seconds() if self.run.input.webhooks else None,
             )
             new = await self._wait_or_answered(gate.gate_id, spec)
             if new is None:  # answered through `answer_gate`, or the issue cannot be watched

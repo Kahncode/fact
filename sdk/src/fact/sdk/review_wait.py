@@ -12,7 +12,7 @@ Every review it returns (and every `COMMENTED` review an approval overtakes) is 
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
 waits between rounds (`POLL_RETRY`), so no activity is held for the wait. With webhooks on, a `github_event` signal on
-one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`), and the timer is the 10-minute fallback.
+one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`); the timer stays 60 s either way.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
 `reply` for a Comment review; `request_review` asks the reviewer to look again;
@@ -32,7 +32,6 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
-        FALLBACK_POLL_RETRY,
         POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
@@ -150,13 +149,12 @@ class ReviewWaitSteps(Component):
         """
         Poll until something happened, within what is left of the run's 30 days: the `wait_for_review` activity.
 
-        Its retry timer polls every 60 s, or with webhooks on every 10 minutes (`FALLBACK_POLL_RETRY`): a webhook
-        delivery wakes the wait first (`fact.sdk.wakes`), which cancels this and polls again at once.
+        Its retry timer polls every 60 s (`POLL_RETRY`); a webhook delivery may wake the wait sooner
+        (`fact.sdk.wakes`), which cancels this and polls again at once.
         """
         assert self._review_deadline is not None  # noqa: S101 - set by `wait_for_review` before it polls
         left = max(self._review_deadline - workflow.now(), MIN_WAIT)
-        retry = FALLBACK_POLL_RETRY if self.run.input.webhooks else None
-        return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left, retry=retry)
+        return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
 
     async def review_reply(
         self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"
