@@ -53,6 +53,8 @@ class LiveOutput:
         self._sent = dict.fromkeys(files, -1)  # bytes the artifact holds; -1 until the first upload emptied it
         self._due = dict.fromkeys(files, 0.0)  # when the next upload of each file may go
         self._urls: dict[str, tuple[str, float]] = {}  # key -> (presigned PUT, when it was issued)
+        self._sending = asyncio.Lock()  # held by each live upload, so `retire` waits for the one in flight
+        self._retired: set[str] = set()  # keys whose final upload went elsewhere: never sent again
 
     async def run(self) -> None:
         """Send until canceled; the first send goes at once."""
@@ -69,9 +71,21 @@ class LiveOutput:
                 log.warning("live_output_unscanned", key=key, error=str(exc))
             path, size = copy.path, _size(copy.path)
             due = final or self._clock() >= self._due[key]
-            if size != self._sent[key] and due and await self._put(key, path, size):
-                self._sent[key] = size
-                self._due[key] = self._clock() + size / self._rate
+            if size == self._sent[key] or not due:
+                continue
+            async with self._sending:
+                if key not in self._retired and await self._put(key, path, size):
+                    self._sent[key] = size
+                    self._due[key] = self._clock() + size / self._rate
+
+    async def retire(self, key: str) -> None:
+        """
+        Stop sending `key`, once its live upload in flight (if any) has landed: its final upload follows.
+
+        Without it, a live upload sent before the final one could land after it and replace it with fewer bytes.
+        """
+        async with self._sending:
+            self._retired.add(key)
 
     async def _put(self, key: str, path: Path, size: int) -> bool:
         try:
