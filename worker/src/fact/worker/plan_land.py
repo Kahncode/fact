@@ -4,7 +4,8 @@ The git of a planning session's commit (`docs/spec/08-planning.md`, The planner)
 `commit_pending` commits what the clone holds, `fetch_default` brings `origin/<default branch>` up to date and
 `merge_default` merges it into the work branch (a conflict stays in progress for the agent: `stopped_merge`).
 `adds_nothing` says whether the work branch, merged, still changes anything against the default branch, and
-`delete_remote_branch` removes a work branch with nothing to land. The work branch itself is pushed fast-forward
+`delete_remote_branch` removes a work branch with nothing to land. The commands that get the write token name the run's
+repository by its URL, never `origin` (`git_push`, module docstring). The work branch itself is pushed fast-forward
 (`git_push.push_branch`), never rewritten and never forced; it reaches the default branch only through a PR whose files
 fact reads from GitHub (`fact.worker.activities.plan_pr`): nothing here pushes a default branch.
 """
@@ -52,11 +53,17 @@ async def commit_pending(git: WorkspaceGit, log: Callable[[str], None]) -> bool:
     return True
 
 
-async def fetch_default(git: WorkspaceGit, default_branch: str, token: str | None, log: Callable[[str], None]) -> None:
-    """Bring `origin/<default branch>` up to date; refuses a clone whose config could take the token over."""
-    await refuse_unsafe_clone(git, f"fetch {default_branch!r}")
+async def fetch_default(
+    git: WorkspaceGit, url: str, default_branch: str, token: str | None, log: Callable[[str], None]
+) -> None:
+    """
+    Bring `origin/<default branch>` up to date from `url`, the run's repository.
+
+    Refuses a clone whose `origin` is not `url` or whose config could take the token over (`refuse_unsafe_clone`).
+    """
+    await refuse_unsafe_clone(git, url, f"fetch {default_branch!r}")
     ref = f"+refs/heads/{default_branch}:refs/remotes/origin/{default_branch}"
-    await run_logged(git, ["fetch", "--no-tags", "origin", ref], push_env(token), log, redactor(token))
+    await run_logged(git, ["fetch", "--no-tags", url, ref], push_env(token), log, redactor(token))
 
 
 async def adds_nothing(git: WorkspaceGit, default_branch: str) -> bool:
@@ -88,16 +95,22 @@ async def merge_default(git: WorkspaceGit, default_branch: str, log: Callable[[s
 
 
 async def delete_remote_branch(
-    git: WorkspaceGit, branch: str, *, token: str | None, log: Callable[[str], None]
+    git: WorkspaceGit, branch: str, *, url: str, token: str | None, log: Callable[[str], None]
 ) -> bool:
-    """Delete `branch` on `origin` when it is there (never the default branch: the caller names a work branch); whether it was."""
-    await refuse_unsafe_clone(git, f"delete {branch!r}")
+    """
+    Delete `branch` on `url`, the run's repository, when it is there; whether it was.
+
+    Never the default branch: the caller names a work branch. Refuses a clone whose `origin` is not `url` or whose
+    config could take the token over (`refuse_unsafe_clone`).
+    """
+    await refuse_unsafe_clone(git, url, f"delete {branch!r}")
     env, redact = push_env(token), redactor(token)
-    code, lines = await git("ls-remote", "--heads", "origin", f"refs/heads/{branch}", env=env, redact=redact)
+    code, lines = await git("ls-remote", "--heads", url, f"refs/heads/{branch}", env=env, redact=redact)
     if code != 0:
         msg = f"git ls-remote failed ({code}): {' '.join(lines)[-1000:]}"
         raise PushError(msg)
     if not any(line.strip() for line in lines):
         return False
-    await run_logged(git, ["push", "--no-verify", "origin", "--delete", f"refs/heads/{branch}"], env, log, redact)
+    await run_logged(git, ["push", "--no-verify", url, "--delete", f"refs/heads/{branch}"], env, log, redact)
+    await git("update-ref", "-d", f"refs/remotes/origin/{branch}")  # as a push to `origin` would; none is fine
     return True

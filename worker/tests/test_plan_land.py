@@ -200,6 +200,45 @@ async def test_a_setting_of_the_clone_that_could_take_the_token_over_refuses_a_b
     git("config", "http.proxy", "http://127.0.0.1:9", cwd=clone)
 
     with pytest.raises(PushRefusedError, match="proxy"):
-        await delete_remote_branch(WorkspaceGit(runner, handle, str(clone)), BRANCH, token=TOKEN, log=print)
+        await delete_remote_branch(
+            WorkspaceGit(runner, handle, str(clone)), BRANCH, url=remote.as_uri(), token=TOKEN, log=print
+        )
 
     assert head_of(remote, BRANCH) is not None
+
+
+@pytest.mark.parametrize(
+    "origin", ["https://github.com/acme/two.git", "{elsewhere}", "ssh://git@github.com/acme/one.git"]
+)
+async def test_a_clone_whose_origin_is_not_the_runs_repository_is_not_fetched_landed_or_deleted(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remote: Path,
+    other: Path,
+    tmp_path: Path,
+    origin: str,
+) -> None:
+    elsewhere = tmp_path / "elsewhere.git"
+    git("clone", "-q", "--bare", str(remote), str(elsewhere), cwd=tmp_path)
+    found = origin.format(elsewhere=elsewhere.as_posix())
+    clone = Path(handle.repos[REPO])
+    commit(clone, "docs/spec/plan.md", "first\nours\n")
+    git("push", "-q", "origin", f"HEAD:refs/heads/{BRANCH}", cwd=clone)
+    commit(other, "README.md")
+    git("push", "origin", "HEAD:main", cwd=other)
+    fetched = git("rev-parse", "refs/remotes/origin/main", cwd=clone)
+    git("remote", "set-url", "origin", found, cwd=clone)
+    refused = f"remote.origin.url is '{found}', not the run's repository"
+
+    with pytest.raises(PushRefusedError, match=refused):
+        await _land(PushActivities(runner, None, reporter), handle, repos)
+    with pytest.raises(PushRefusedError, match=refused):
+        await delete_remote_branch(
+            WorkspaceGit(runner, handle, str(clone)), BRANCH, url=remote.as_uri(), token=TOKEN, log=print
+        )
+
+    assert git("rev-parse", "refs/remotes/origin/main", cwd=clone) == fetched  # no fetch ran
+    assert head_of(remote, BRANCH) is not None
+    assert head_of(elsewhere, BRANCH) is None

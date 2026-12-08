@@ -89,6 +89,7 @@ class PushActivities(PlanPushActivities):
                 sha = await push_branch(
                     git,
                     spec.branch,
+                    url=self._runner.remote_url(spec.repo),
                     default_branch=spec.default_branch,
                     token=token,
                     log=step.log,
@@ -158,9 +159,8 @@ class PushActivities(PlanPushActivities):
                 branches, step, token, await self._run_held(spec.run_id, list(spec.handle.repos))
             )
 
-    @staticmethod
     async def _push_each(
-        branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]
+        self, branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]
     ) -> CheckpointResult:
         pushed: dict[str, str] = {}
         for branch in branches:
@@ -169,6 +169,7 @@ class PushActivities(PlanPushActivities):
                 pushed[branch.repo.full_name] = await push_branch(
                     branch.git,
                     branch.name,
+                    url=self._runner.remote_url(branch.repo.full_name),
                     default_branch=branch.repo.default_branch,
                     token=token,
                     log=step.log,
