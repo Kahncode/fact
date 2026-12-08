@@ -128,7 +128,6 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 |---|---|
 | Task-event comments carry a hidden marker so a retry posts nothing twice, and the 403 secondary rate limit is retried instead of dropping the event | #793 |
 | A handoff note at every run end, not only a stop | #795 |
-| Remove the unused factory context section (`write_context`), dead since the initial spec | #798 |
 | Detect and recover runs no worker serves | #374 |
 | Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
