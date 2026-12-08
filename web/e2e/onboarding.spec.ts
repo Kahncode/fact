@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The onboarding view against the seeded API (`scripts/seeded_api.py`): `widgets` is onboarding, its run in `_factory`
 // waiting at `configure`. The stand-in for Temporal answers the gate as the workflow would and starts the next stage.

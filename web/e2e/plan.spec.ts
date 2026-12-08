@@ -1,11 +1,11 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
 
 // The planning page against the seeded API (`scripts/seeded_api.py`): `demo` names `plan` as its planning workflow, and
 // `seeded_planning` stands in for its interactive step: an opening reply with numbered questions, then a reply carrying a
 // proposal (a parent and one sub-issue) that says the plan is complete, with a spec file changed; Commit plan says what
-// it created, Pause ends the run keeping its draft, Resume planning starts it again and Discard deletes the draft. It
-// adds session tasks and runs, so it runs after
-// every other scenario (`playwright.config.ts`).
+// it created, Pause ends the run keeping its draft, Resume planning starts it again and Discard deletes the draft.
 
 /** New task's empty page; the first Send creates the session task and opens its page. */
 async function startSession(page: Page, message: string) {

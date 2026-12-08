@@ -1,24 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // New project against the seeded API (`scripts/seeded_api.py`), whose fake GitHub App reaches `example/shop`. Creating a
-// project starts its onboarding run in `_factory` (accepted, as no worker runs here, and recorded started at `detect`),
-// which the runs lists and Home would show, so this file runs after the others (`playwright.config.ts`).
+// project starts its onboarding run in `_factory` (accepted, as no worker runs here, and recorded started at `detect`).
 
 test("a new project is created onboarding and opens on its onboarding view", async ({ page }) => {
   await page.goto("/projects");
   await page.getByRole("link", { name: "New project" }).click();
   await expect(page).toHaveURL(/\/new\/project$/);
 
-  // A seeded API still running from an earlier `pnpm e2e` (`reuseExistingServer`) has shop registered already.
-  const shop = page.getByRole("radio", { name: "example/shop" });
-  await expect(shop).toBeVisible();
-  if (await shop.isDisabled()) {
-    await page.goto("/projects/shop");
-  } else {
-    await shop.check();
-    await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("shop");
-    await page.getByRole("button", { name: "Create and onboard" }).click();
-  }
+  await page.getByRole("radio", { name: "example/shop" }).check();
+  await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("shop");
+  await page.getByRole("button", { name: "Create and onboard" }).click();
 
   await expect(page).toHaveURL(/\/projects\/shop\/onboarding$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Onboarding shop");

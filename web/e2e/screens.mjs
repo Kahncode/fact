@@ -1,4 +1,4 @@
-// `pnpm e2e:screens`: runs `themes.spec.ts` (and the `sign-in` setup it depends on) with FACT_SCREENS set, so each page's
+// `pnpm e2e:screens`: runs `themes.spec.ts` with FACT_SCREENS set, so each page's
 // screenshot in both themes lands in `e2e/.screens/`. Setting the variable here keeps the script free of shell syntax.
 import { spawnSync } from "node:child_process";
 import { rmSync } from "node:fs";
