@@ -83,7 +83,7 @@ class PushActivities(PlanPushActivities):
             self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
         ):
             git = WorkspaceGit(self._runner, spec.handle, worktree)
-            held = await self._run_held(spec.run_id, list(spec.handle.repos))
+            held = self._run_held(spec.run_id)
             found = step.pushed_secrets.extend
             try:
                 sha = await push_branch(
@@ -155,9 +155,7 @@ class PushActivities(PlanPushActivities):
 
     async def _push_all(self, spec: CheckpointInput, branches: list[Branch], step: StepContext) -> CheckpointResult:
         async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
-            return await self._push_each(
-                branches, step, token, await self._run_held(spec.run_id, list(spec.handle.repos))
-            )
+            return await self._push_each(branches, step, token, self._run_held(spec.run_id))
 
     async def _push_each(
         self, branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]

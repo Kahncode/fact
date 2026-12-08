@@ -98,6 +98,9 @@ class FakeApp:
     def held(self) -> dict[str, str]:
         return {"GitHub token": TOKEN}
 
+    def held_tokens(self, run_id: str) -> list[str]:
+        return [TOKEN] if (run_id, "read") in {(run, access) for run, _, access in self.asked} else []
+
     async def revoke(self, token: str) -> None:
         pass
 

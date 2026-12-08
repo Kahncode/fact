@@ -10,6 +10,7 @@ import json
 import random
 import string
 import subprocess
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
@@ -21,6 +22,7 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.reporting import StepReporter
+from fact.worker.run_github import ApiGitHub
 from fact.worker.runners import LocalRunner
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
@@ -39,6 +41,7 @@ READ_TOKEN = _token("ghs_", 36)  # the run's other commands'
 OAUTH_TOKEN = _token("sk-ant-oat01-", 60)  # the harness credential
 UNKNOWN_TOKEN = _token("ghp_", 36)  # a token shape betterleaks knows, held by no one here
 HELD = {"Claude Code OAuth token": OAUTH_TOKEN}
+HOUR = timedelta(hours=1)
 
 
 def _b64(value: str) -> str:
@@ -46,10 +49,13 @@ def _b64(value: str) -> str:
 
 
 class RunGitHub:
-    """The runner's GitHub: the run's read token, and a write token for each push."""
+    """The runner's GitHub: the run's read token, which its commands held, and a write token for each push."""
 
     async def token(self, run_id: str, repositories: list[str], access: Access) -> str:  # noqa: ARG002
         return WRITE_TOKEN if access == "write" else READ_TOKEN
+
+    def held_tokens(self, run_id: str) -> list[str]:  # noqa: ARG002
+        return [READ_TOKEN]
 
     async def identity(self) -> tuple[str, str]:
         return "fact[bot]", "1+fact[bot]@users.noreply.github.com"
@@ -62,6 +68,12 @@ def _git(*args: str, cwd: Path) -> str:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)  # noqa: S603, S607
     assert result.returncode == 0, result.stderr
     return result.stdout.strip()
+
+
+def _merge(clone: Path, branch: str) -> bool:
+    """Merge `branch` into the checked-out one; False when it stopped on a conflict."""
+    argv = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "merge", "--no-edit", branch]
+    return subprocess.run(argv, cwd=clone, capture_output=True, check=False).returncode == 0  # noqa: S603
 
 
 def _commit(clone: Path, files: dict[str, str], message: str = "add files") -> str:
@@ -254,3 +266,62 @@ async def test_the_pr_push_of_a_secret_fails_for_good_and_its_step_needs_a_perso
     assert _remote_head(remote) == ""
     step, _ = await _step(client, handle.run_id, "push")
     assert step["outcome"] == "needs_human"
+
+
+async def test_a_held_secret_written_while_resolving_a_merge_conflict_refuses_the_push(
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
+) -> None:
+    clone = Path(handle.repos[REPO])
+    _git("branch", "side", cwd=clone)
+    _commit(clone, {"notes.txt": "one\nours\nthree\n"})
+    _git("checkout", "-q", "side", cwd=clone)
+    _commit(clone, {"notes.txt": "one\ntheirs\nthree\n"})
+    _git("checkout", "-q", BRANCH, cwd=clone)
+    assert not _merge(clone, "side")
+    merge = _commit(clone, {"notes.txt": f"one\nours\ntheirs\nkey = {OAUTH_TOKEN}\nthree\n"}, message="merge side")
+
+    result = await _checkpoint(push, handle, repos)
+
+    assert result.secret is not None
+    assert f"commit {merge[:12]}, notes.txt, line 4: Claude Code OAuth token" in result.secret
+    assert "line 2" not in result.secret  # and not line 3: each parent's own line is not the merge's
+    assert _remote_head(remote) == ""
+
+
+async def test_a_clean_merge_is_not_flagged_for_what_its_parents_brought(
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path, tmp_path: Path
+) -> None:
+    seed = tmp_path / "seed"  # the default branch gains a line holding a held value, already on the remote
+    _commit(seed, {"README.md": f"hello\n{OAUTH_TOKEN}\n"})
+    _git("push", "-q", "origin", "HEAD:main", cwd=seed)
+    clone = Path(handle.repos[REPO])
+    _git("fetch", "-q", "origin", "main", cwd=clone)
+    _commit(clone, {"a.txt": "a\n"})
+    assert _merge(clone, "origin/main")
+    head = _git("rev-parse", "HEAD", cwd=clone)
+
+    result = await _checkpoint(push, handle, repos)
+
+    assert (result.pushed, result.secret) == ({REPO: head}, None)
+    assert _remote_head(remote) == head
+
+
+async def test_checking_a_push_checks_the_read_tokens_given_and_never_mints_one(
+    runner: LocalRunner, reporter: StepReporter
+) -> None:
+    asked: list[str] = []
+
+    def api(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content)["access"])
+        return httpx.Response(200, json={"token": READ_TOKEN, "expires_at": (datetime.now(UTC) + HOUR).isoformat()})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api)) as http:
+        github = ApiGitHub(http, "http://api.test")
+        push = PushActivities(runner, github, reporter, held=lambda: HELD)
+
+        assert push._run_held("run-1") == HELD  # noqa: SLF001 - an empty cache: no read token to check, none minted
+        assert asked == []
+        await github.token("run-1", [REPO], "read")  # a command of the run got one
+        assert push._run_held("run-1") == {**HELD, "GitHub token (read)": READ_TOKEN}  # noqa: SLF001
+        assert push._run_held("run-2") == HELD  # noqa: SLF001 - another run's is not this one's
+        assert asked == ["read"]

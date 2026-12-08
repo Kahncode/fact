@@ -19,10 +19,12 @@ already, the work adds nothing, so committing again after a later failure pushes
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
 Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
 pushed or not (`_push_token`): a token caught in the sandbox is worth nothing afterwards. Every push is checked for
-secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets) and the run's
-GitHub tokens: one of those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a
-betterleaks finding alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation GitHub does not
-confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until it expires.
+secrets first (`git_push.check_secrets`) against what the runner holds (`held`, its settings' secrets), the read
+tokens this process gave the run's commands (never one minted for the check) and the push's own write token: one of
+those refuses it like a foreign push (`secret_refused`; for `land_plan`, its `problem`), and a betterleaks finding
+alone is pushed with a warning and a `secret_scrubbed` on the step (`StepContext.pushed_secrets`). A revocation
+GitHub does not confirm is a warning on the step (`outputs.warning`), never a failed push: the token then lasts until
+it expires.
 """
 
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -82,11 +84,17 @@ class PlanPushActivities:
         self._reporter = reporter
         self._held = held  # the secrets the runner holds (its settings'), which no push may carry
 
-    async def _run_held(self, run_id: str, full_names: list[str]) -> dict[str, str]:
-        """Return what no push of the run may carry: the runner's secrets and the run's read token (the push adds its own)."""
+    def _run_held(self, run_id: str) -> dict[str, str]:
+        """
+        Return what no push of the run may carry: the runner's secrets and its read tokens (the push adds its own).
+
+        Only the read tokens this process gave the run's commands (`RunGitHub.held_tokens`): one minted now would be
+        one the sandbox never saw, so none is asked for.
+        """
         held = dict(self._held())
-        if self._github is not None and full_names:
-            held["GitHub token (read)"] = await self._github.token(run_id, full_names, "read")
+        tokens = self._github.held_tokens(run_id) if self._github is not None else []
+        for number, token in enumerate(tokens, start=1):
+            held["GitHub token (read)" if number == 1 else f"GitHub token (read, {number})"] = token
         return held
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
@@ -142,7 +150,7 @@ class PlanPushActivities:
         pushed: dict[str, str] = {}
         changes: list[dict[str, str]] = []
         known = set(spec.pushed_heads)
-        held = await self._run_held(spec.run_id, list(spec.handle.repos))
+        held = self._run_held(spec.run_id)
         for clone in clones:
             await commit_pending(clone.git, step.log)
             branch = await self._branch(spec, clone.repo)
@@ -227,7 +235,7 @@ class PlanPushActivities:
         """Push each work branch that adds something, fast-forward; delete one that adds nothing."""
         pushed: dict[str, str] = {}
         branches: dict[str, str] = {}
-        held = await self._run_held(spec.run_id, list(spec.handle.repos))
+        held = self._run_held(spec.run_id)
         for clone in clones:
             name, default = clone.repo.full_name, clone.repo.default_branch
             url = self._runner.remote_url(name)

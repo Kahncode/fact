@@ -12,8 +12,11 @@ remote for a new branch), in two ways, through `Runner.exec` like every git comm
   or `betterleaks:allow` comment, all the agent's to write, change nothing. A finding is a rule's
   (`PushFinding.held` false): the push goes on with a warning (`fact.worker.reporting`).
 - **The exact values** in `held` (the secrets the runner holds for the run, by name), each in its encoded forms
-  (`fact.core.secrets.find_held`), in the lines the commits add (`git log -p -U0`; a merge's own diff is not read) and
-  in their messages. A finding refuses the push (`fact.worker.git_push.PushSecretError`).
+  (`fact.core.secrets.find_held`), in the lines the commits add (`git log -p -U0`) and in their messages. A merge's
+  own changes are read as its combined diff (`--cc`: one column per parent), and only a line new to every parent counts,
+  such as one written while resolving a conflict: a merge without conflicts adds nothing of its own, and what its
+  parents brought is never its finding. (`--diff-merges=remerge` would read the same, but needs git 2.36, newer than
+  some sandbox images ship.) A finding refuses the push (`fact.worker.git_push.PushSecretError`).
 
 Each finding names the commit, the file and line (or the message's line) and the rule or the held secret, never the
 value. A check that cannot run raises `PushCheckError`: nothing is pushed unchecked.
@@ -36,11 +39,14 @@ COMMIT_PREFIX = "fact-commit "
 # every message line indented by one space (`%w`), so no line of a message reads as the next commit's header
 LOG_ARGS = (
     "-c", "core.quotePath=false", "log", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-    "--unified=0", f"--format={COMMIT_PREFIX}%H%n%w(0,1,1)%B", "-p",
+    "--unified=0", f"--format={COMMIT_PREFIX}%H%n%w(0,1,1)%B", "-p", "--cc",
 )  # fmt: skip
 CONFIG_ENV = "BETTERLEAKS_CONFIG_TOML"  # fact's config, as text
 OTHER_CONFIG_ENV = ("BETTERLEAKS_CONFIG", "GITLEAKS_CONFIG", "GITLEAKS_CONFIG_TOML")  # emptied: each would win over it
-_HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+# `@@ -a,b +c,d @@`, or a merge's combined `@@@ -a,b -c,d +e,f @@@` (one `@` and one `-` range more per parent)
+_HUNK = re.compile(r"^(@@+) ((?:-\d+(?:,\d+)? )+)\+(\d+)(?:,(\d+))? \1")
+_RANGE = re.compile(r"-\d+(?:,(\d+))?")
+_DIFF = ("diff --git ", "diff --cc ", "diff --combined ")
 
 
 class PushCheckError(RuntimeError):
@@ -172,11 +178,11 @@ class _LogReader:
     in_diff: bool = False
     message_line: int = 0
     new_line: int = 0
-    old_left: int = 0  # lines of the hunk being read still to come
-    new_left: int = 0
+    new_left: int = 0  # lines of the hunk being read still to come: of the result, and of each parent
+    old_left: list[int] = field(default_factory=list)
 
     def feed(self, line: str) -> None:
-        if self.old_left or self.new_left:  # in a hunk: `-` and `+` lines only (no context at -U0), `\ No newline`
+        if self.new_left or any(self.old_left):  # in a hunk (no context at -U0, a merge's aside), `\ No newline`
             self._hunk_line(line)
         elif line.startswith(COMMIT_PREFIX):
             self.commit, self.file, self.in_diff = line.removeprefix(COMMIT_PREFIX).strip(), None, False
@@ -184,25 +190,36 @@ class _LogReader:
         elif not self.in_diff and line.startswith(" "):
             self.message_line += 1
             self._add(line[1:], None, self.message_line)
-        elif line.startswith("diff --git "):
+        elif line.startswith(_DIFF):
             self.in_diff, self.file = True, None
         elif self.in_diff:
             self._header_line(line)
 
     def _hunk_line(self, line: str) -> None:
-        if line.startswith("+"):
-            self._add(line[1:], self.file, self.new_line)
+        """
+        Read a hunk's line: one column per parent (one for a commit), each `+` (not in that parent), `-` or ` `.
+
+        A line with a `-` is a parent's alone; any other is the result's, added by this commit only when every column
+        is `+` (a merge's line from one parent is that parent's, read in its own commit).
+        """
+        columns = line[: len(self.old_left)]
+        if len(columns) < len(self.old_left) or not set(columns) <= {"+", "-", " "}:
+            return  # `\ No newline at end of file`
+        for parent, column in enumerate(columns):
+            if column != "+":
+                self.old_left[parent] -= 1
+        if "-" not in columns:
+            if columns == "+" * len(columns):
+                self._add(line[len(columns) :], self.file, self.new_line)
             self.new_line, self.new_left = self.new_line + 1, self.new_left - 1
-        elif line.startswith("-"):
-            self.old_left -= 1
 
     def _header_line(self, line: str) -> None:
         if line.startswith("+++ "):
             path = line[4:].rstrip("\t")
             self.file = path.removeprefix("b/") if path != "/dev/null" else None
         elif hunk := _HUNK.match(line):
-            self.old_left = int(hunk.group(1) or "1")
-            self.new_line, self.new_left = int(hunk.group(2)), int(hunk.group(3) or "1")
+            self.old_left = [int(old.group(1) or "1") for old in _RANGE.finditer(hunk.group(2))]
+            self.new_line, self.new_left = int(hunk.group(3)), int(hunk.group(4) or "1")
 
     def _add(self, text: str, file: str | None, line: int) -> None:
         self.texts.append(text)
