@@ -20,6 +20,7 @@ from temporalio.testing import ActivityEnvironment
 
 REPO = "acme/widget"
 SHA = "0123456789abcdef0123456789abcdef01234567"  # a fake commit SHA
+FOREIGN = "f" * 40  # a commit someone else pushed to the PR
 PR = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha=SHA)
 TOKEN = "ghs_ci_secret_42"  # noqa: S105 - fake
 CHECK_RUNS = f"/repos/{REPO}/commits/{SHA}/check-runs"
@@ -75,7 +76,7 @@ class FakeGitHub:
     pull_reads: int = 0
     seen: list[str] = field(default_factory=list)
 
-    async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911
+    async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911, PLR0912
         path = request.url.path
         if path == f"/repos/{REPO}/installation":
             return httpx.Response(200, json={"id": 7, "account": {"login": "acme"}})
@@ -92,6 +93,8 @@ class FakeGitHub:
             return httpx.Response(200, json={"total_count": len(runs), "check_runs": runs})
         if path in {PULL, STATUS}:
             return self._fixed(path)
+        if path == f"/repos/{REPO}/commits/{FOREIGN}":
+            return httpx.Response(200, json={"sha": FOREIGN, "author": {"login": "maintainer"}})
         if path == REPOSITORY:
             return httpx.Response(200, json={"full_name": REPO, "default_branch": "trunk"})
         if path == RULES:
@@ -125,7 +128,7 @@ class FakeGitHub:
             body = {
                 "mergeable": self.mergeable_state != "dirty",
                 "mergeable_state": self.mergeable_state,
-                "head": {"sha": self.pull_head},
+                "head": {"sha": self.pull_head, "ref": "fact/gh-7"},
             }
             return httpx.Response(200, json=body)
         return httpx.Response(200, json={"state": "pending", "statuses": self.statuses})
@@ -149,7 +152,7 @@ def _activities(fake: FakeGitHub, private_key: str, reporter: StepReporter) -> C
     return CIActivities(github, reporter)
 
 
-async def _wait(activities: CIActivities, run_id: str, *, poll_s: float = 30.0, **kw: float) -> StepResult:
+async def _wait(activities: CIActivities, run_id: str, *, poll_s: float = 30.0, **kw: object) -> StepResult:
     """Poll as the workflow does, one activity per poll `poll_s` apart (without sleeping), until one ends the wait."""
     done, wait = False, {"run_id": run_id, "stage_id": "wait_for_ci", "attempt": 1, "started_at": datetime.now(UTC)}
     for poll in itertools.count(1):  # pytest-timeout ends a wait that never ends
@@ -395,3 +398,32 @@ async def test_unchanged_checks_are_polled_with_their_etag(
 
     assert result.outcome == StepOutcome.PASSED
     assert len(not_modified) == UNCHANGED_POLLS
+
+
+@pytest.mark.parametrize("conclusion", ["success", "failure"])
+async def test_a_head_the_run_did_not_push_ends_the_wait_needs_human_green_or_red(
+    private_key: str, reporter: StepReporter, client: httpx.AsyncClient, run_id: str, conclusion: str
+) -> None:
+    fake = FakeGitHub(polls=[[_run("test", "completed", conclusion)]], pull_head=FOREIGN)
+    spec = WaitForCIInput(
+        run_id=run_id, stage_id="wait_for_ci", attempt=1, pr=PR, started_at=datetime.now(UTC), own_heads=[SHA]
+    )
+
+    polled = await ActivityEnvironment().run(_activities(fake, private_key, reporter).wait_for_ci, spec)
+
+    assert polled.head is not None
+    assert (polled.head.sha, polled.head.branch, polled.head.author) == (FOREIGN, "fact/gh-7", "maintainer")
+    assert polled.result is not None
+    assert polled.result.outcome == StepOutcome.NEEDS_HUMAN
+    assert "taken over" in polled.result.summary
+    assert f"gh.test{CHECK_RUNS}" not in fake.seen  # CI on a commit fact did not push is not read
+    (step,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
+    assert step["outcome"] == "needs_human"
+
+
+async def test_a_head_the_run_pushed_reads_ci_as_before(private_key: str, reporter: StepReporter, run_id: str) -> None:
+    fake = FakeGitHub(polls=[[_run("test", "completed", "success")]])
+    result = await _wait(_activities(fake, private_key, reporter), run_id, own_heads=[SHA])
+
+    assert result.outcome == StepOutcome.PASSED
+    assert f"gh.test/repos/{REPO}/commits/{SHA}" not in fake.seen  # an own head's author is never read

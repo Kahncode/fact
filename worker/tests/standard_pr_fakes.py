@@ -48,7 +48,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
-from fact.core.types import PRRef, StepResult
+from fact.core.types import BranchHead, PRRef, StepResult
 from fact.worker.activities.classify import PATH_SIGNALS, matches
 from standard_inputs import PR, REPO
 from temporalio import activity
@@ -74,7 +74,8 @@ class FakePRSteps:
     ci_failures_after_approval: int = 0  # `wait_for_ci` failures once `wait_for_review` returned an approval
     ci_conflicts_after_approval: int = 0  # likewise, `wait_for_ci` steps that find the PR conflicting
     read_head: str | None = None  # the head `open_change_set` reads instead of the pushed one (a push in between)
-    foreign_head: bool = False  # `wait_for_review` sees a head fact did not push (someone took the branch over)
+    foreign_head: bool = False  # `wait_for_review` sees the head `theirs` (someone took the branch over)
+    ci_head: str | None = None  # the PR head each `wait_for_ci` poll reads; one outside `own_heads` ends the wait
     merges: bool = True  # whether `merge_change_set` merges; False: GitHub refuses, so the run waits for a person
     merge_script: list[MergeResult] = field(default_factory=list)  # first `merge_change_set` results, before `merges`
     sync_script: list[SyncScript] = field(default_factory=list)  # first `sync_base` results, then `up_to_date`
@@ -131,6 +132,10 @@ class FakePRSteps:
     async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:
         """One poll: still running for the first `ci_pending_polls` of each wait, then the scripted end."""
         self._call(WAIT_FOR_CI, spec)
+        if self.ci_head is not None and self.ci_head not in spec.own_heads:  # as the activity: the push ends the wait
+            head = BranchHead(repo=REPO, branch="fact/gh-7", sha=self.ci_head, author="octo")
+            result = StepResult(outcome=StepOutcome.NEEDS_HUMAN, summary="the branch was taken over")
+            return CIPoll(result=result, done=True, head=head)
         if spec.poll <= self.ci_pending_polls:
             return CIPoll(done=False)
         return CIPoll(result=self._ci_result(), done=True)
@@ -168,7 +173,11 @@ class FakePRSteps:
         if review_event_type == "approved":
             self.ci_failures += self.ci_failures_after_approval
             self.ci_conflicts += self.ci_conflicts_after_approval
-        prs = [pr.model_copy(update={"head_sha": "theirs"}) if self.foreign_head else pr for pr in spec.prs]
+        if self.foreign_head and "theirs" not in spec.own_heads:  # as the activity: before any review
+            head = BranchHead(repo=REPO, branch="fact/gh-7", sha="theirs", author="octo")
+            pr = spec.prs[0].model_copy(update={"head_sha": "theirs"})
+            return [ReviewEvent(pr=pr, review_event_type="taken_over", head=head)]
+        prs = list(spec.prs)
         return [
             ReviewEvent(
                 pr=pr, review_event_type=review_event_type, review_id=review_id, reviewer="octo", commit_id=pr.head_sha
