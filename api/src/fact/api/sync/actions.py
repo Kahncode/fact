@@ -8,7 +8,7 @@ What a sync pass does on GitHub once the mirror is current; both are written thr
 - A `fact:ready` issue whose text is untrusted (`fact.core.tasks.issue_trust`) is held through the task hold
   (`fact.core.tasks.events.hold`, keeping `fact:ready`), with a comment naming who made it untrusted, how, and how a
   maintainer releases it; once per `<how>:<login>` (`trust_held_for`, cleared once it is trusted again), and never
-  while a run of it is going (`fact:running`).
+  while a run of it is in progress (`fact.api.run_counts.running_tasks`, from the runs in the database).
 
 Each action is committed on its own once its GitHub calls are done, so the sync never holds the database's write lock
 while it waits on GitHub.
@@ -19,13 +19,14 @@ from fact.api.mirror.compute import Rows, ancestors, dependencies, has_label, is
 from fact.api.mirror.issue import UNTRUSTED
 from fact.api.mirror.repos import SyncedRepos
 from fact.api.mirror.trust import distrust_of
+from fact.api.run_counts import running_tasks
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
-from fact.core.tasks.events import RUNNING, hold
+from fact.core.tasks.events import hold
 from fact.core.tasks.github_fields import READY_LABEL
 from fact.core.tasks.issue_trust import untrusted_text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -119,11 +120,15 @@ async def hold_unreadable(session: AsyncSession, app: GitHubApp, rows: Rows, syn
     return held
 
 
-def _untrusted_hold(row: MirroredTask) -> str | None:
-    """Return the `<how>:<login>` to hold an untrusted ready issue for; None if it is not one, or is held for it."""
+def _untrusted_hold(row: MirroredTask, running: set[str]) -> str | None:
+    """
+    Return the `<how>:<login>` to hold an untrusted ready issue for; None if it is not one, or is held for it.
+
+    `running` holds the lowercased keys of the tasks with a run in progress, which is never held.
+    """
     if not (is_issue(row.key) and row.state == "open" and row.trust == UNTRUSTED and has_label(row, READY_LABEL)):
         return None
-    if has_label(row, NEEDS_HUMAN) or has_label(row, RUNNING):
+    if has_label(row, NEEDS_HUMAN) or row.key.lower() in running:
         return None
     marker = f"{row.untrusted_how}:{row.untrusted_by or ''}"
     return None if (row.trust_held_for or "").lower() == marker.lower() else marker
@@ -132,8 +137,9 @@ def _untrusted_hold(row: MirroredTask) -> str | None:
 async def hold_untrusted(session: AsyncSession, app: GitHubApp, rows: Rows) -> list[str]:
     """Hold each untrusted ready issue once for who and how made it untrusted; return their keys."""
     held: list[str] = []
+    running = await running_tasks(session)
     for row in rows.values():
-        if (marker := _untrusted_hold(row)) is None:
+        if (marker := _untrusted_hold(row, running)) is None:
             continue
         distrust = distrust_of(row)
         if distrust is None:

@@ -2,6 +2,8 @@
 What each run event does to the task in its source: labels, comments, PR links, status and closing.
 
 The `report_status` activity calls `report`; a source without a place for a write only logs it.
+A run labels nothing while it goes: `run_started` comments the run link, and whether a run is in progress is read
+from the runs in the database, never from a label.
 A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds `fact:needs-human`, keeps
 `fact:ready`, and comments why and how to release it. No event removes `fact:needs-human` but a gate's answer.
 A run that succeeded with no change set, only the tasks it filed (`completed`: a design or an investigation whose
@@ -13,9 +15,7 @@ from fact.core.activity_contract import ReportStatusInput
 from fact.core.holds import HELD_ENDS, NEEDS_HUMAN, held_text
 from fact.core.tasks.base import TaskSource, TaskStatus
 
-__all__ = ["NEEDS_HUMAN", "RUNNING", "hold", "report"]
-
-RUNNING = "fact:running"
+__all__ = ["NEEDS_HUMAN", "hold", "report"]
 
 
 def _run_link(spec: ReportStatusInput) -> str:
@@ -24,7 +24,7 @@ def _run_link(spec: ReportStatusInput) -> str:
 
 async def hold(source: TaskSource, key: str, comment: str) -> None:
     """Hold the task for a person: add `fact:needs-human` (never removing `fact:ready`) and comment why."""
-    await source.set_labels(key, add=[NEEDS_HUMAN], remove=[RUNNING])
+    await source.set_labels(key, add=[NEEDS_HUMAN], remove=[])
     await source.comment(key, comment)
 
 
@@ -33,7 +33,6 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
     key = spec.task_key
     match spec.event:
         case "run_started":
-            await source.set_labels(key, add=[RUNNING], remove=[])
             await source.comment(key, f"fact started run {_run_link(spec)}.")
             await source.advance_status(key, TaskStatus.in_progress)
         case "gate_opened":
@@ -46,12 +45,12 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
             await source.advance_status(key, TaskStatus.in_review)
         case "merged":
             await source.close(key)
-            await source.set_labels(key, add=[], remove=[RUNNING, NEEDS_HUMAN])
+            await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         case "completed":
             filed = spec.detail or "no task"
             await source.comment(key, f"Run {_run_link(spec)} succeeded with no change set; it filed {filed}.")
             await source.close(key)
-            await source.set_labels(key, add=[], remove=[RUNNING, NEEDS_HUMAN])
+            await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         case "stopped" | "needs_human" | "pr_opened" | "closed" | "nothing_to_do":
             reason = f": {spec.detail}" if spec.detail else ""
             ended = f"Run {_run_link(spec)} ended {spec.event}{reason}."

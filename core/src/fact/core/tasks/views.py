@@ -3,9 +3,9 @@ A task as the Tasks page shows it (`11-ui-and-notifications.md`, Tasks): the tas
 
 `open_state` is the one rule that decides a task's state, whatever its source: closed, then held for a person (the
 `fact:needs-human` label), then running (a run of fact's is queued, running or waiting: the caller passes those keys
-in, as the `fact:running` label is retired), then idea (labeled `fact:idea`: it needs a planning session, and fact
-never runs it), then planned (not marked ready), then blocked (an ancestor not marked ready, or a dependency not done),
-else ready. `blocked` stays in the published API; the UI shows it as a ready task with what holds it.
+in, from the runs in the database; no label says it), then idea (labeled `fact:idea`: it needs a planning session,
+and fact never runs it), then planned (not marked ready), then blocked (an ancestor not marked ready, or a dependency
+not done), else ready. `blocked` stays in the published API; the UI shows it as a ready task with what holds it.
 """
 
 from collections.abc import Collection

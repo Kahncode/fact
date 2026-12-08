@@ -9,7 +9,7 @@ from fact.core.activity_contract import ReportStatusInput, TaskEvent
 from fact.core.github import github_client
 from fact.core.holds import HELD_ENDS
 from fact.core.tasks import GitHubIssuesSource, TaskStatus
-from fact.core.tasks.events import NEEDS_HUMAN, RUNNING, report
+from fact.core.tasks.events import NEEDS_HUMAN, report
 from fact.core.tasks.github_fields import READY_LABEL
 from fact.core.types import PRRef
 
@@ -105,23 +105,24 @@ async def _report(github: FakeGitHub, event: TaskEvent, **kw: object) -> list[tu
     return github.writes
 
 
-async def test_run_started_labels_running_and_links_the_run() -> None:
-    github = FakeGitHub()
+async def test_run_started_links_the_run_and_adds_no_label() -> None:
+    github = FakeGitHub(labels={READY_LABEL})
     writes = await _report(github, "run_started", run_url="http://ui/runs/r1")
-    assert writes[0] == ("POST", f"{ISSUE}/labels", {"labels": [RUNNING]})
-    assert writes[1][:2] == ("POST", f"{ISSUE}/comments")
-    assert "http://ui/runs/r1" in writes[1][2]["body"]  # type: ignore[index]
+    ((method, path, payload),) = writes  # the run's state is in the database, never a label
+    assert (method, path) == ("POST", f"{ISSUE}/comments")
+    assert "http://ui/runs/r1" in payload["body"]  # type: ignore[index]
+    assert github.labels == {READY_LABEL}
 
 
 async def test_gate_opened_asks_for_a_person_and_gate_answered_clears_it() -> None:
-    github = FakeGitHub(labels={RUNNING})
+    github = FakeGitHub(labels={READY_LABEL})
     opened = await _report(github, "gate_opened", detail="approve the plan")
     assert opened[0] == ("POST", f"{ISSUE}/labels", {"labels": [NEEDS_HUMAN]})
     assert opened[1][:2] == ("POST", f"{ISSUE}/comments")
     assert "approve the plan" in opened[1][2]["body"]  # type: ignore[index]
     github.writes.clear()
     assert await _report(github, "gate_answered") == [("DELETE", f"{ISSUE}/labels/fact:needs-human", None)]
-    assert github.labels == {RUNNING}
+    assert github.labels == {READY_LABEL}
 
 
 async def test_prs_opened_comments_the_links() -> None:
@@ -136,22 +137,22 @@ async def test_no_prs_posts_nothing() -> None:
     assert await _report(FakeGitHub(), "prs_opened") == []
 
 
-async def test_merged_closes_as_completed_and_clears_running() -> None:
-    github = FakeGitHub(labels={RUNNING})
+async def test_merged_closes_as_completed() -> None:
+    github = FakeGitHub(labels={READY_LABEL})
     writes = await _report(github, "merged")
     assert writes[0] == ("PATCH", ISSUE, {"state": "closed", "state_reason": "completed"})
-    assert github.labels == set()  # `fact:needs-human` was not there: its 404 is not an error
+    assert github.labels == {READY_LABEL}  # `fact:needs-human` was not there: its 404 is not an error
 
 
-async def test_merged_on_an_issue_its_pr_already_closed_still_clears_running() -> None:
-    github = FakeGitHub(labels={RUNNING}, closed=True)
+async def test_merged_on_an_issue_its_pr_already_closed_still_clears_needs_human() -> None:
+    github = FakeGitHub(labels={NEEDS_HUMAN}, closed=True)
     await _report(github, "merged")
     assert github.labels == set()
 
 
 @pytest.mark.parametrize("event", ["stopped", "needs_human", "pr_opened", "closed"])
 async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(event: TaskEvent) -> None:
-    github = FakeGitHub(labels={READY_LABEL, RUNNING})
+    github = FakeGitHub(labels={READY_LABEL})
     writes = await _report(github, event, detail="no longer wanted")
     assert github.labels == {READY_LABEL, NEEDS_HUMAN}
     assert writes[-1][:2] == ("POST", f"{ISSUE}/comments")
@@ -199,7 +200,7 @@ async def test_other_events_leave_the_status(event: TaskEvent) -> None:
 async def test_a_repository_without_statuses_is_skipped() -> None:
     github = FakeGitHub()  # the issue has no `status` field
     writes = await _report(github, "run_started")
-    assert [w[:2] for w in writes] == [("POST", f"{ISSUE}/labels"), ("POST", f"{ISSUE}/comments")]
+    assert [w[:2] for w in writes] == [("POST", f"{ISSUE}/comments")]
 
 
 @pytest.mark.parametrize(
@@ -228,7 +229,7 @@ async def test_writes_use_the_key_repository_token_and_skip_other_keys() -> None
     assert github.writes == [("POST", "/repos/acme/other/issues/3/comments", {"body": "hi"})]
     github.writes.clear()
     await source.comment("fact:app/nightly", "hi")  # not an issue: nothing to write
-    await source.set_labels("fact:app/nightly", [RUNNING], [])
+    await source.set_labels("fact:app/nightly", [NEEDS_HUMAN], [])
     await source.close("fact:app/nightly")
     await source.advance_status("fact:app/nightly", TaskStatus.in_progress)
     assert github.writes == []
