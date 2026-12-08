@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -168,28 +169,45 @@ async def test_teardown_removes_the_workspace(runner: LocalRunner) -> None:
     assert not Path(handle.root).exists()  # noqa: ASYNC240
 
 
-_LIVE = """
-import pathlib, sys, time
-while True:
-    pathlib.Path(sys.argv[1]).write_text(str(time.time()))
-    time.sleep(0.05)
+_RELAY = """
+import json, socket, sys
+from fact.core.live_sessions import stopped_line
+with socket.create_server(("127.0.0.1", 0)) as server:
+    print(server.getsockname()[1], flush=True)
+    while True:
+        conn, _ = server.accept()
+        with conn:
+            request = json.loads(conn.makefile().readline())
+            if request == {"token": sys.argv[1], "stop": True}:
+                conn.sendall(stopped_line())
+                break
 """
 
 
-async def test_teardown_ends_the_live_sessions_the_workspace_records(runner: LocalRunner, tmp_path: Path) -> None:
+async def test_teardown_stops_the_live_sessions_the_workspace_records(runner: LocalRunner) -> None:
     handle = await runner.prepare(_spec())
-    beat = tmp_path / "live-beat"  # outside the workspace, which teardown removes
-    live = subprocess.Popen([sys.executable, "-c", _LIVE, str(beat)], start_new_session=True)  # noqa: S603, ASYNC220
     root = Path(handle.root)
-    record = LiveRecord(pid=live.pid, port=1, token="t", fingerprint="f", started_at=time.time())  # noqa: S106
-    write_record(relay_record(root, live.pid), record)
-    while not beat.exists():  # noqa: ASYNC110 - a test's wait for its child
-        await asyncio.sleep(0.05)
+    relay = await asyncio.create_subprocess_exec(sys.executable, "-c", _RELAY, "tok", stdout=asyncio.subprocess.PIPE)
+    assert relay.stdout is not None
+    port = int(await asyncio.wait_for(relay.stdout.readline(), 10))
+    record = LiveRecord(pid=relay.pid, port=port, token="tok", fingerprint="f", started_at=time.time())  # noqa: S106
+    write_record(relay_record(root, relay.pid), record)
+    # a record that outlived its relay (a reboot, the OOM killer), its pid now another process's
+    bystander = subprocess.Popen([sys.executable, "-c", "input()"], stdin=subprocess.PIPE)  # noqa: ASYNC220
+    with socket.socket() as refusing:
+        refusing.bind(("127.0.0.1", 0))  # bound, never listening: a connection is refused
+        stale = record.model_copy(update={"pid": bystander.pid, "port": refusing.getsockname()[1]})
+        write_record(relay_record(root, bystander.pid), stale)
 
-    await runner.teardown(handle)
+        await runner.teardown(handle)
 
-    assert live.wait(timeout=10) != 0  # killed, a live session's harness long gone
-    assert not root.exists()  # noqa: ASYNC240
+    try:
+        assert await asyncio.wait_for(relay.wait(), 10) == 0  # it was asked, and stopped
+        assert bystander.poll() is None  # never killed by the pid a record names
+        assert not root.exists()  # noqa: ASYNC240
+    finally:
+        bystander.kill()
+        bystander.wait()
 
 
 async def test_env_is_inherited(runner: LocalRunner, monkeypatch: pytest.MonkeyPatch) -> None:

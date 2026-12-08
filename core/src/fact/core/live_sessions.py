@@ -7,14 +7,20 @@ session. Each such process records itself in `<workspace root>/.fact-harness/liv
 and `<session id>.json` once the session is known, both a `LiveRecord`. The process is only a speed cache: nothing a
 run needs lives only in it, and a turn that finds no record, or a dead process, resumes the saved session.
 
-The runner ends every recorded process when it removes a workspace that outlives its own processes (`end_all`, from
-`LocalRunner.teardown`); a container's removal ends them with it. A process also ends itself once its `relay-<pid>.json`
-is gone, and after its keep-alive without a turn.
+A process is ended by asking it (`request_stop`: a `stop` line with its token, on its port), never by the pid its
+record names: a record outlives a process that died uncleanly (a reboot, the OOM killer, a container restarted) and its
+pid may name another process by then. A process that answers ends itself and its agent (its own process group) before
+it replies; one that does not answer is gone, or not ours, and only its records are removed. The runner asks every
+recorded process when it removes a workspace that outlives its own processes (`end_all`, from `LocalRunner.teardown`);
+a container's removal ends them with it. A process also ends itself once its `relay-<pid>.json` is gone, and after its
+keep-alive without a turn.
 """
 
 import contextlib
+import json
 import os
 import signal
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -23,6 +29,9 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 LIVE_DIR = (".fact-harness", "live")  # under the workspace root, outside every clone
 RELAY_PREFIX = "relay-"
+CONTROL = "fact_live"  # the key of a live process's own lines (no stream-json line has it)
+STOP_CONNECT_TIMEOUT_S = 2.0
+STOP_REPLY_TIMEOUT_S = 10.0  # for the process to reply and end (its end closes the connection)
 
 
 class LiveRecord(BaseModel):
@@ -74,7 +83,11 @@ def write_record(path: Path, record: LiveRecord) -> None:
 
 
 def end_process(pid: int) -> None:
-    """Kill a live process and its agent (its process group; its tree on Windows). Nothing when it is gone."""
+    """
+    Kill a process and its agent (its process group; its tree on Windows). Nothing when it is gone.
+
+    Only for a live process ending itself (`os.getpid()`): a recorded pid may name another process by now.
+    """
     if sys.platform == "win32":
         subprocess.run(  # noqa: S603 - a fixed command, the pid an int
             ["taskkill", "/PID", str(pid), "/T", "/F"],  # noqa: S607 - Windows' own
@@ -88,16 +101,45 @@ def end_process(pid: int) -> None:
         os.killpg(pid, signal.SIGKILL)
 
 
+def stop_line(token: str) -> bytes:
+    return (json.dumps({"token": token, "stop": True}) + "\n").encode("utf-8")
+
+
+def stopped_line() -> bytes:
+    return (json.dumps({CONTROL: {"stopped": True}}) + "\n").encode("utf-8")
+
+
+def request_stop(record: LiveRecord) -> bool:
+    """
+    Ask the live process `record` names to end, and wait for it to; whether it did.
+
+    It ends only when it holds the record's token: a refused connection, a wrong process on the port or no reply
+    ends nothing. It replies, then ends itself with its agent, which closes the connection: the wait.
+    """
+    received = b""
+    with (
+        contextlib.suppress(OSError),  # refused, reset or timed out: gone, or not ours
+        socket.create_connection(("127.0.0.1", record.port), timeout=STOP_CONNECT_TIMEOUT_S) as conn,
+    ):
+        conn.settimeout(STOP_REPLY_TIMEOUT_S)
+        conn.sendall(stop_line(record.token))
+        while chunk := conn.recv(4096):
+            received += chunk
+    return stopped_line() in received
+
+
 def end_all(root: Path) -> list[int]:
-    """End every live process recorded under the workspace `root` and remove the records; return their pids."""
+    """Stop every live process recorded under the workspace `root` and remove the records; return the stopped pids."""
     folder = live_dir(root)
     if not folder.is_dir():
         return []
-    pids: list[int] = []
+    asked: set[tuple[int, int]] = set()
+    stopped: list[int] = []
     for path in sorted(folder.glob("*.json")):
         record = read_record(path)
-        if record is not None and record.pid not in pids:
-            pids.append(record.pid)
-            end_process(record.pid)
+        if record is not None and (record.pid, record.port) not in asked:
+            asked.add((record.pid, record.port))
+            if request_stop(record):
+                stopped.append(record.pid)
         path.unlink(missing_ok=True)
-    return pids
+    return stopped

@@ -4,8 +4,9 @@ A live Claude Code session: one `claude` kept alive between an interactive step'
 A request with `keep_alive_s` (`fact.core.harness_protocol.HarnessRequest`) runs its turn here instead of in a batch
 `claude -p`. The harness looks for the session's live process (`fact.core.live_sessions`: its record names a pid, a
 port on `127.0.0.1` and a token) and, when it is there, of the same launch (`fingerprint`) and younger than
-`MAX_AGE_S`, sends it the turn; otherwise it ends whatever the record names and starts a new one, `--resume`-ing the
-saved session as a batch turn would: the live process is only a speed cache.
+`MAX_AGE_S`, sends it the turn; otherwise it asks the process the record names to stop (`request_stop`, which ends
+nothing that does not hold the record's token), removes the record and starts a new one, `--resume`-ing the saved
+session as a batch turn would: the live process is only a speed cache.
 
 The live process is this module run as a relay (`python -m fact.harness.claude_code.live serve`, detached by a
 `launch` step so the runner's kill of the harness does not reach it). It holds `claude -p --input-format stream-json
@@ -13,7 +14,9 @@ The live process is this module run as a relay (`python -m fact.harness.claude_c
 `message`, `keep_alive_s`), gets a `hello` line (`api_ms`, the running `duration_api_ms` before the turn), then every
 line `claude` writes, as it writes it, until it disconnects. Control lines carry the key `fact_live`; no stream-json
 line has it. The relay ends `claude` and itself after `keep_alive_s` without a turn, when its record file is removed,
-when a client leaves before its turn's `result` (a canceled turn), on a `stop` line and when `claude` exits.
+when a client leaves before its turn's `result` (a canceled turn: at once, its own process group killed, `claude` and
+its tools with it), on a `stop` line (`token`, `stop`: it replies `stopped`, then ends the same way) and when
+`claude` exits.
 
 The harness reads the relayed lines exactly as a batch `claude`'s stdout (raw transcript, events, `Collector`), from
 the echo of its own message (`isReplay`, same uuid) to the first `result` after it.
@@ -36,11 +39,14 @@ from typing import Any
 
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, ProgressEvent
 from fact.core.live_sessions import (
+    CONTROL,
     LiveRecord,
     end_process,
     read_record,
     relay_record,
+    request_stop,
     session_record,
+    stopped_line,
     write_record,
 )
 from fact.harness.claude_code import sessions
@@ -50,7 +56,6 @@ from fact.harness.process import lines
 from fact.harness.protocol_io import Events
 
 MODULE = "fact.harness.claude_code.live"
-CONTROL = "fact_live"  # the key of the relay's own lines
 # A live `claude` keeps the environment of the turn that started it, a `docker` runner's GitHub read token included,
 # which lasts an hour: an older process is ended and the turn starts a new one.
 MAX_AGE_S = 40 * 60
@@ -60,7 +65,7 @@ RELAY_FLAGS = ("--input-format", "stream-json", "--replay-user-messages")
 START_TIMEOUT_S = 60.0  # for the relay to start `claude` and listen
 CONNECT_TIMEOUT_S = 10.0
 REQUEST_TIMEOUT_S = 30.0  # for a connection's first line
-WATCH_INTERVAL_S = 1.0
+WATCH_INTERVAL_S = 1.0  # how often the relay checks its keep-alive and its record; passed in its config
 STOP_GRACE_S = 5.0  # between closing `claude`'s stdin and killing it
 BUFFERED_LINES = 1000  # what `claude` writes between turns, for the next turn's raw transcript
 STDERR_TAIL = 4096
@@ -129,6 +134,7 @@ async def _open_turn(record: LiveRecord, request: HarnessRequest, message_id: st
         "uuid": message_id,
         "message": json.dumps(message),
         "keep_alive_s": request.keep_alive_s,
+        "watch_interval_s": WATCH_INTERVAL_S,
     }
     try:
         writer.write((json.dumps(turn) + "\n").encode("utf-8"))
@@ -145,8 +151,8 @@ async def _open_turn(record: LiveRecord, request: HarnessRequest, message_id: st
 
 
 def _forget(root: Path, record: LiveRecord) -> None:
-    """End a live process that cannot take the turn, and remove its records."""
-    end_process(record.pid)
+    """Stop a live process that cannot take the turn, if it is still the one recorded, and remove its records."""
+    request_stop(record)
     relay_record(root, record.pid).unlink(missing_ok=True)
     if record.session_id:
         session_record(root, record.session_id).unlink(missing_ok=True)
@@ -184,6 +190,7 @@ async def _start(
         "token": token,
         "fingerprint": print_,
         "keep_alive_s": request.keep_alive_s,
+        "watch_interval_s": WATCH_INTERVAL_S,
     }
     try:
         ready = await asyncio.wait_for(
@@ -298,6 +305,7 @@ class Relay:
         self.token: str = config["token"]
         self.fingerprint: str = config["fingerprint"]
         self.keep_alive_s = float(config["keep_alive_s"])
+        self.watch_interval_s = float(config.get("watch_interval_s", WATCH_INTERVAL_S))
         self.started_at = time.time()
         self.pid = os.getpid()
         self.port = 0
@@ -377,7 +385,7 @@ class Relay:
     async def _watch(self) -> None:
         """End on the keep-alive passing without a turn, or the relay's record removed (a teardown)."""
         while True:
-            await asyncio.sleep(WATCH_INTERVAL_S)
+            await asyncio.sleep(self.watch_interval_s)
             idle = self.client is None and time.monotonic() > self.deadline
             if idle or not relay_record(self.root, self.pid).is_file():
                 self.stopping.set()
@@ -436,8 +444,7 @@ class Relay:
             writer.close()
             return
         if request.get("stop"):
-            writer.close()
-            self.stopping.set()
+            await self._stop(writer)
             return
         if self.client is not None or not self.turn_done:
             writer.write(_control_line(busy=True))
@@ -446,6 +453,19 @@ class Relay:
             writer.close()
             return
         await self._turn(request, reader, writer)
+
+    async def _stop(self, writer: asyncio.StreamWriter) -> None:
+        """Reply `stopped`, then end with `claude` and its tools: the process group this relay leads."""
+        with contextlib.suppress(OSError, RuntimeError):
+            writer.write(stopped_line())
+            await writer.drain()
+        self._end_now()
+
+    def _end_now(self) -> None:
+        """Remove the records and kill the process group this relay leads, `claude` and its tools with it."""
+        self._remove_records()
+        end_process(self.pid)  # its own pid: its connections close as it dies, which an asking side waits for
+        self.stopping.set()  # not the group's leader (never, once launched): end as on an idle stop
 
     async def _turn(self, request: dict[str, Any], reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         stdin = self.stdin
@@ -472,7 +492,7 @@ class Relay:
             writer.close()
             self.deadline = time.monotonic() + self.keep_alive_s
             if not self.turn_done:  # canceled mid-turn: never answer it to a later turn, which resumes instead
-                self.stopping.set()
+                self._end_now()
 
 
 def _ready(fields: dict[str, Any]) -> None:
