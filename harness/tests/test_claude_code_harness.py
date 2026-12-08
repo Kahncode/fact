@@ -7,9 +7,17 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.harness_protocol import HarnessRequest, ToolDenial
+from fact.core.harness_protocol import (
+    HarnessRequest,
+    MessageEvent,
+    SessionEvent,
+    ToolCallEvent,
+    ToolDenial,
+    ToolResultEvent,
+)
 from fact.harness.claude_code.adapter import CredentialError, HarnessError, build_argv, build_env
-from fact.harness.claude_code.collector import parse_line, protocol_result, result_from_messages
+from fact.harness.claude_code.collector import Collector, parse_line, protocol_result, result_from_messages
+from fact.harness.claude_code.events import EventTranslator
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"
@@ -256,3 +264,43 @@ def test_batch_wrapper_rejects_cmd_special_characters(tmp_path: Path, tools: lis
 def test_native_binary_allows_any_argument(tmp_path: Path) -> None:
     argv = build_argv(HarnessRequest(prompt="x", tools=["Bash(a&b)"]), [str(tmp_path / "claude.exe")])
     assert argv[-1] == "Bash(a&b)"
+
+
+def test_a_subagents_events_name_the_call_they_run_under_and_the_session_its_folder() -> None:
+    stream = [
+        {"type": "system", "subtype": "init", "cwd": "/workspace", "session_id": "s1"},
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "agent_1", "name": "Agent"}]}},
+        {
+            "type": "assistant",
+            "parent_tool_use_id": "agent_1",
+            "message": {
+                "content": [{"type": "text", "text": "Looking."}, {"type": "tool_use", "id": "r1", "name": "Read"}]
+            },
+        },
+        {
+            "type": "user",
+            "parent_tool_use_id": "agent_1",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "r1", "content": "x"}]},
+        },
+        {
+            "type": "user",
+            "message": {"content": [{"type": "tool_result", "tool_use_id": "agent_1", "content": "done"}]},
+        },
+    ]
+    collector = Collector()
+    translator = EventTranslator(collector)
+    events = []
+    for message in stream:
+        collector.add(message)
+        events += translator.events(message)
+
+    session = next(e for e in events if isinstance(e, SessionEvent))
+    assert session.cwd == "/workspace"
+    parents = [(e.event, e.parent_id) for e in events if isinstance(e, MessageEvent | ToolCallEvent | ToolResultEvent)]
+    assert parents == [
+        ("tool_call", None),
+        ("message", "agent_1"),
+        ("tool_call", "agent_1"),
+        ("tool_result", "agent_1"),
+        ("tool_result", None),
+    ]

@@ -25,6 +25,17 @@
             "default": "message",
             "type": "string"
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "role": {
             "enum": [
               "user",
@@ -76,6 +87,17 @@
             "anyOf": [
               {
                 "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "cwd": {
+            "anyOf": [
+              {
                 "type": "string"
               },
               {
@@ -154,6 +176,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -191,6 +224,17 @@
           "output": {
             "default": "",
             "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -1767,5 +1811,5 @@
       "passed": 0
     }
   },
-  "version": "0.13.4"
+  "version": "0.13.5"
 }

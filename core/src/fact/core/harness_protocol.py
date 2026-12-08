@@ -85,6 +85,7 @@ class MessageEvent(_Event):
     event: Literal["message"] = "message"
     role: Literal["user", "assistant"]
     text: str
+    parent_id: str | None = None  # the tool call a subagent writing it runs under; None: the session's own
 
 
 class TextDeltaEvent(_Event):
@@ -104,6 +105,7 @@ class ToolCallEvent(_Event):
     id: str
     name: str
     input: dict[str, Any] = Field(default_factory=dict)
+    parent_id: str | None = None  # the tool call a subagent making it runs under; None: the session's own
 
 
 class ToolResultEvent(_Event):
@@ -111,6 +113,7 @@ class ToolResultEvent(_Event):
     id: str  # the call's
     output: str = ""
     is_error: bool = False
+    parent_id: str | None = None  # the tool call the subagent that made the call runs under; None: the session's own
 
 
 class UsageEvent(_Event):
@@ -121,10 +124,15 @@ class UsageEvent(_Event):
 
 
 class SessionEvent(_Event):
-    """The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it."""
+    """
+    The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it.
+
+    `cwd` is the folder it runs in, the workspace root, when the harness knows it: tool paths under it show relative.
+    """
 
     event: Literal["session"] = "session"
     session_id: str
+    cwd: str | None = None
 
 
 class ProgressEvent(_Event):
