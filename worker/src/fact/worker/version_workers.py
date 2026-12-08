@@ -135,6 +135,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     change_set = ChangeSetActivities(github, reporter)
     control = _control_activities(settings, http, project)
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
+    follow_ups = FollowUpActivities(reporter, settings, http, checkouts=checkouts)
     gates = GateActivities(settings.api_url, http)
     conversation = ConversationActivities(github, settings.api_url, http)
     shell = ShellActivities(runner, reporter)
@@ -182,7 +183,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
         control.record_step_outcome,
         TaskStatusActivities(settings, http, checkouts=checkouts).report_status,
         ApplyProposalActivities(settings, http, checkouts=checkouts).apply_proposal,
-        FollowUpActivities(reporter, settings, http, checkouts=checkouts).file_follow_ups,
+        follow_ups.file_follow_ups,
+        follow_ups.read_open_tasks,
         ClassifyActivities(github, settings, registry, checkouts).classify_signals,
         gates.record_gate_opened,
         gates.record_gate_answered,

@@ -61,7 +61,7 @@ from fact.core.change_set_inputs import (
     WaitForCIInput,
 )
 from fact.core.conversation import RecordMessageInput
-from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTasks, OpenTasksInput
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
@@ -123,6 +123,7 @@ __all__ = [
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
+    "READ_OPEN_TASKS",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
     "RECORD_MESSAGE",
@@ -191,6 +192,8 @@ __all__ = [
     "OpenChangeSetInput",
     "OpenPlanPRInput",
     "OpenPlanPRResult",
+    "OpenTasks",
+    "OpenTasksInput",
     "PRDescription",
     "PostCommentInput",
     "PostCostCommentInput",
@@ -280,6 +283,8 @@ REPORT_STATUS = "report_status"
 APPLY_PROPOSAL = "apply_proposal"
 # file the follow-ups a run's agents left as one idea task, at its end (`fact.core.follow_ups`)
 FILE_FOLLOW_UPS = "file_follow_ups"
+# read the project's open tasks from the API's mirror, for the `dedupe` session that checks the follow-ups against them
+READ_OPEN_TASKS = "read_open_tasks"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"
@@ -404,6 +409,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     REPORT_STATUS: _CONTROL,
     APPLY_PROPOSAL: _CONTROL,  # idempotent: a retry finds what an earlier attempt created
     FILE_FOLLOW_UPS: _CONTROL,  # idempotent, like `apply_proposal`
+    READ_OPEN_TASKS: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _CONTROL,
     POST_COMMENT: _CONTROL,

@@ -1,30 +1,50 @@
 """
 `file_follow_ups`: the framework's `follow_ups` step, filing what a run's agents left for later (`fact.core.follow_ups`).
 
-It writes the run's follow-ups, one idea holding them all (`FileFollowUpsInput` refuses anything else), through the
-project's task source as `apply_proposal` does (`fact.core.tasks.proposals.apply`), idempotent by the proposal's
-marker, then hydrates it. It is reported as the `follow_ups` step with what it created (by ref, and its key as
-`tasks.created`, which the step panel lists) and the answers that were not valid follow-ups (`rejected`) in its
-outputs; with no proposal (every answer was refused) it only lists those.
+It writes what the `dedupe` session decided (`fact.sdk.follow_up_dedupe`): the new follow-ups as one idea holding them
+all (`FileFollowUpsInput` refuses anything else), through the project's task source as `apply_proposal` does
+(`fact.core.tasks.proposals.apply`), idempotent by the proposal's marker; then each `adds_to` as a section appended to
+that idea's body, idempotent by the section's marker (a body already holding it is left alone, so a retry appends
+nothing twice); then hydrates what it wrote. It is reported as the `follow_ups` step with what it created (by ref, and
+its key as `tasks.created`, which the step panel lists), the ideas it appended to (`appended`, and `tasks.edited`), the
+follow-ups an open task covers (`covered`: title to the task's key and why) and the answers that were not valid
+follow-ups (`rejected`) in its outputs; with nothing to write it only lists them. The `dedupe` session's problem
+(`dedupe_warning`: it failed, or some of its decisions were refused) is part of the step's warning.
 Once created, the idea sends one `task_filed` notification, as an unattended Apply does (`apply_proposal`'s
 `_notify_filed`: same title, body, link and dedupe key `<run id>:task_filed:<task key>`, so a retry sends no second
 one), always, since no person files a follow-up; best effort, a failure logs and never changes the step.
-Filing is bookkeeping: a failure to create is the step's `warning`, never an error, so it never fails the run.
+An append sends nothing. Filing is bookkeeping: a failure to create or append is the step's `warning`, never an
+error, so it never fails the run.
+
+`read_open_tasks` reads the project's open ideas, planned and ready tasks from the API's mirror
+(`GET /api/v1/projects/{project}/open-tasks`) for the `dedupe` session; a failure fails the activity, and the step
+then files every follow-up as new.
 """
 
 from collections.abc import Mapping
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import FILE_FOLLOW_UPS, FileFollowUpsInput, FileFollowUpsResult
+from fact.core.activity_contract import (
+    FILE_FOLLOW_UPS,
+    READ_OPEN_TASKS,
+    FileFollowUpsInput,
+    FileFollowUpsResult,
+    OpenTasks,
+    OpenTasksInput,
+)
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.follow_ups import FollowUpAppend
 from fact.core.logging import bind_run, get_logger
-from fact.core.settings import Settings
-from fact.core.tasks.proposals import apply
+from fact.core.settings import Settings, get_settings
+from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
+from fact.worker.activities.task_status import API_PREFIX
 from fact.worker.registry import Registry
 from fact.worker.reporting import StepReporter
 from temporalio import activity
+from temporalio.exceptions import ApplicationError
 
 log = get_logger(__name__)
 
@@ -43,29 +63,43 @@ class FollowUpActivities(ApplyProposalActivities):
         super().__init__(settings, http_client, registry, checkouts)
         self._reporter = reporter
 
+    @activity.defn(name=READ_OPEN_TASKS)
+    async def read_open_tasks(self, spec: OpenTasksInput) -> OpenTasks:
+        """Return the project's open ideas, planned and ready tasks from the API's mirror."""
+        with bind_run(spec.run_id):
+            if self._http is None:
+                msg = "no API client: the open tasks cannot be read"
+                raise ApplicationError(msg, non_retryable=True)
+            base = (self._settings or get_settings()).api_url.rstrip("/")
+            response = await self._http.get(f"{base}{API_PREFIX}/projects/{quote(spec.project, safe='')}/open-tasks")
+            response.raise_for_status()
+            return OpenTasks.model_validate(response.json())
+
     @activity.defn(name=FILE_FOLLOW_UPS)
     async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
         with bind_run(spec.run_id):
             tasks = spec.proposal.create if spec.proposal is not None else []
-            inputs = {"follow_ups": [task.title for task in tasks], "rejected": spec.rejected}
+            inputs = {
+                "follow_ups": [task.title for task in tasks],
+                "adds_to": {a.title: a.key for a in spec.appends},
+                "covered": [c.title for c in spec.covered],
+                "rejected": spec.rejected,
+            }
             reporting = self._reporter.step(
                 spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, inputs=inputs
             )
             async with reporting as step:
                 created, problem = await self._create(spec)
                 await self._notify_filed(spec.run_id, spec.project, tasks, created)
-                problems = _problems(spec, problem)
+                appended, not_appended = await self._append(spec)
+                problems = _problems(spec, [p for p in (problem, not_appended) if p])
                 for line in problems:
                     step.log(line)
                 warning = "; ".join(problems) or None
-                outputs: dict[str, object] = {"created": created, "rejected": spec.rejected}
-                if created:  # as an Apply records them on its step: the step panel's Tasks
-                    outputs["tasks"] = {"created": list(created.values()), "edited": []}
-                if warning is not None:
-                    outputs["warning"] = warning
-                step.finish(StepOutcome.PASSED, _summary(created), outputs=outputs)
-            log.info("follow_ups_filed", created=len(created), warning=warning)
-            return FileFollowUpsResult(created=created, warning=warning)
+                outputs = _outputs(spec, created, appended, warning)
+                step.finish(StepOutcome.PASSED, _summary(created, appended, len(spec.covered)), outputs=outputs)
+            log.info("follow_ups_filed", created=len(created), appended=len(appended), warning=warning)
+            return FileFollowUpsResult(created=created, appended=appended, warning=warning)
 
     async def _create(self, spec: FileFollowUpsInput) -> tuple[dict[str, str], str | None]:
         """Write the follow-up idea; return its key by ref and what went wrong: why it was not created."""
@@ -81,15 +115,68 @@ class FollowUpActivities(ApplyProposalActivities):
             await self._hydrate(key)
         return result.created, result.dropped_text()
 
+    async def _append(self, spec: FileFollowUpsInput) -> tuple[list[str], str | None]:
+        """Append each section to its idea's body, once; return the ideas appended to and what could not be."""
+        if not spec.appends:
+            return [], None
+        appended: list[str] = []
+        failed: list[str] = []
+        try:
+            writer = await self._writer(spec.project)
+        except Exception as exc:  # noqa: BLE001 - bookkeeping: whatever failed is the step's warning
+            return [], f"the follow-ups could not be appended to their ideas: {exc}"
+        for append in spec.appends:
+            try:
+                await _append_section(writer, append)
+            except Exception as exc:  # noqa: BLE001 - one idea that cannot be written leaves the others
+                log.warning("follow_up_not_appended", task_key=append.key, error=str(exc))
+                failed.append(f"{append.title} to {append.key} ({exc})")
+                continue
+            if append.key not in appended:
+                appended.append(append.key)
+        for key in appended:
+            await self._hydrate(key)
+        problem = f"{len(failed)} follow-ups could not be appended: " + "; ".join(failed) if failed else None
+        return appended, problem
 
-def _problems(spec: FileFollowUpsInput, problem: str | None) -> list[str]:
-    problems = [problem] if problem else []
+
+async def _append_section(writer: TaskWriter, append: FollowUpAppend) -> None:
+    """Append the section to the idea's body unless it holds the section's marker already (an earlier attempt's)."""
+    body = await writer.read_body(append.key)
+    if append.marker in body:
+        return
+    await writer.edit(append.key, body=f"{body.rstrip()}\n\n{append.section.strip()}\n")
+
+
+def _outputs(
+    spec: FileFollowUpsInput, created: dict[str, str], appended: list[str], warning: str | None
+) -> dict[str, object]:
+    covered = {c.title: {"key": c.key, "why": c.why} for c in spec.covered}
+    outputs: dict[str, object] = {
+        "created": created,
+        "appended": appended,
+        "covered": covered,
+        "rejected": spec.rejected,
+    }
+    if created or appended:  # as an Apply records them on its step: the step panel's Tasks
+        outputs["tasks"] = {"created": list(created.values()), "edited": appended}
+    if warning is not None:
+        outputs["warning"] = warning
+    return outputs
+
+
+def _problems(spec: FileFollowUpsInput, found: list[str]) -> list[str]:
+    problems = [spec.dedupe_warning] if spec.dedupe_warning else []
+    problems += found
     if spec.rejected:
         problems.append(f"{len(spec.rejected)} answers were not valid follow-ups: " + "; ".join(spec.rejected))
     return problems
 
 
-def _summary(created: dict[str, str]) -> str:
-    if not created:
-        return "No follow-up filed."
-    return f"Filed the follow-ups as {', '.join(created.values())}."
+def _summary(created: dict[str, str], appended: list[str], covered: int) -> str:
+    parts = [f"Filed the follow-ups as {', '.join(created.values())}."] if created else []
+    if appended:
+        parts.append(f"Added to {', '.join(appended)}.")
+    if covered:
+        parts.append(f"{covered} already covered by open tasks.")
+    return " ".join(parts) or "No follow-up filed."

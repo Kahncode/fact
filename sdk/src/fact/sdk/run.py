@@ -219,6 +219,22 @@ class Run:
             await self._set_up(self.handle)
         return self.handle
 
+    async def checkout(self) -> WorkspaceHandle:
+        """
+        Return the run's default workspace with its checkout, preparing it if needed but running no `setup`.
+
+        For a framework session that only reads its context and the prompts (the follow-ups' `dedupe`): the workspace
+        as it is when a step set it up, else a fresh checkout, which a later `workspace()` still sets up.
+        """
+        if not self.checked_out:
+            self.handle = await self._prepare(checkout=True)
+            self.checked_out = True
+            await self.long_waits.restore()
+        if self.handle is None:  # `_prepare` with a checkout keeps it
+            msg = "the workspace was prepared without a handle"
+            raise RuntimeError(msg)
+        return self.handle
+
     async def _set_up(self, handle: WorkspaceHandle) -> None:
         """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
         for repo in handle.repos:

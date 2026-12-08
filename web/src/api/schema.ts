@@ -570,6 +570,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/open-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Open Tasks
+         * @description List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.
+         */
+        get: operations["list_open_tasks_api_v1_projects__project__open_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/pause": {
         parameters: {
             query?: never;
@@ -3024,6 +3044,46 @@ export interface components {
             stage: string;
             /** Stage Id */
             stage_id: string;
+        };
+        /**
+         * OpenTask
+         * @description One open task of the project, from the API's mirror, as the `dedupe` session reads it.
+         *
+         *     `state` comes from its `fact:*` label; `body_start` is the start of its body, `body_cut` whether the body goes on.
+         */
+        OpenTask: {
+            /**
+             * Body Cut
+             * @default false
+             */
+            body_cut: boolean;
+            /**
+             * Body Start
+             * @default
+             */
+            body_start: string;
+            /** Key */
+            key: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idea" | "planned" | "ready";
+            /** Title */
+            title: string;
+        };
+        /**
+         * OpenTasks
+         * @description The open tasks, most recently updated first; `omitted` counts those left out past the API's limit.
+         */
+        OpenTasks: {
+            /**
+             * Omitted
+             * @default 0
+             */
+            omitted: number;
+            /** Tasks */
+            tasks?: components["schemas"]["OpenTask"][];
         };
         /**
          * OpenVersionOut
@@ -6363,6 +6423,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_open_tasks_api_v1_projects__project__open_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTasks"];
                 };
             };
             /** @description Validation Error */
