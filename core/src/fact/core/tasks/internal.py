@@ -5,7 +5,7 @@ A scheduled task (`.fact/schedules/<name>.yaml`) is one, and so is a task fact c
 such as a project's onboarding), which has a body and may have a subject. Its row in the task mirror is its truth, not
 a cache, so the write-backs that do anything are its labels (`fact:needs-human`, the hold) and its closing, which
 `InternalTasks` writes on the row: in the API on the database, in the worker through the API. There is no tracker to
-comment on, no status, no context section and no PR links. A scheduled task is never closed: `InternalTasks.close`
+comment on, no status and no PR links. A scheduled task is never closed: `InternalTasks.close`
 leaves its row open (a `merged` end leaves it free for its next fire), and it is closed only once its row is gone. A
 created task's `close` closes its row with the reason.
 """
@@ -108,10 +108,6 @@ class InternalTaskSource:
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
         if add or remove:
             await self._tasks.set_labels(key, add, remove)
-
-    async def write_context(self, key: str, section: str) -> None:
-        del section
-        log.info("task_write_back_skipped", source="internal", action="write_context", task_key=key)
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         log.info("task_write_back_skipped", source="internal", action="advance_status", task_key=key, status=status)

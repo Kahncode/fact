@@ -101,7 +101,7 @@ async def test_an_edit_before_the_issue_was_marked_ready_counts_for_nothing(
 async def test_issues_the_apps_bot_wrote_and_labeled_are_trusted(
     app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
-    github.add(1, READY, BUG, author=BOT, labeled_by=BOT, edits=[(BOT, 5)])  # its context section, say
+    github.add(1, READY, BUG, author=BOT, labeled_by=BOT, edits=[(BOT, 5)])  # a planning edit, say
 
     assert await _pass(app, github) == temporal.started == ["run-gh-acme-app-1-1"]
     assert await _trust(app) == ("trusted", None, None)

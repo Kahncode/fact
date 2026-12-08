@@ -184,10 +184,6 @@ class TaskSource(Protocol):
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None: ...
 
-    async def write_context(self, key: str, section: str) -> None:
-        """Replace the factory's own section of the task (never the person's text) with `section`."""
-        ...
-
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         """
         Move the task's status forward to `status`, never back nor over one further on; best effort, never raises.
