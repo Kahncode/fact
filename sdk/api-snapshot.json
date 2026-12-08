@@ -1708,8 +1708,69 @@
     }
   },
   "step_protocol": {
+    "context": {
+      "$defs": {
+        "TaskContext": {
+          "properties": {
+            "acceptance_criteria": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "body": {
+              "default": "",
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "title"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/TaskContext"
+        }
+      },
+      "required": [
+        "run_id",
+        "stage_id",
+        "attempt",
+        "project",
+        "task"
+      ],
+      "type": "object"
+    },
     "env": [
       "FACT_INPUT",
+      "FACT_CONTEXT",
       "FACT_RESULT",
       "FACT_EVENTS"
     ],
@@ -1811,5 +1872,5 @@
       "passed": 0
     }
   },
-  "version": "0.14.0"
+  "version": "0.14.1"
 }

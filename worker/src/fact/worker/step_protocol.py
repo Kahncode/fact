@@ -2,9 +2,9 @@
 The step protocol's files, wherever the runner keeps them (`worker/README.md`, Step protocol).
 
 Each `Script` step attempt gets its own folder of the workspace, `<root>/.fact-steps/<stage>-<attempt>/`, outside every
-clone so nothing of it is committed: `input.json` (`FACT_INPUT`), `result.json` (`FACT_RESULT`) and `events.jsonl`
-(`FACT_EVENTS`). On `local` it is a folder of this machine; on `docker` it is in the container, written and read
-through the runner like the clone's other files (`fact.worker.workspace_read`).
+clone so nothing of it is committed: `input.json` (`FACT_INPUT`), `context.json` (`FACT_CONTEXT`), `result.json`
+(`FACT_RESULT`) and `events.jsonl` (`FACT_EVENTS`). On `local` it is a folder of this machine; on `docker` it is in
+the container, written and read through the runner like the clone's other files (`fact.worker.workspace_read`).
 """
 
 import asyncio
@@ -15,7 +15,15 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from fact.core.activity_contract import StepNotice
-from fact.core.step_protocol import EVENTS_ENV, INPUT_ENV, NOTIFY_EVENT, OUTPUT_EVENT, PROGRESS_EVENT, RESULT_ENV
+from fact.core.step_protocol import (
+    CONTEXT_ENV,
+    EVENTS_ENV,
+    INPUT_ENV,
+    NOTIFY_EVENT,
+    OUTPUT_EVENT,
+    PROGRESS_EVENT,
+    RESULT_ENV,
+)
 from fact.core.types import RunOutput, WorkspaceHandle
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.runners.workspace_files import make_writable_and_retry
@@ -23,12 +31,14 @@ from pydantic import ValidationError
 
 STEPS_DIR = ".fact-steps"
 INPUT_FILE = "input.json"
+CONTEXT_FILE = "context.json"
 RESULT_FILE = "result.json"
 EVENTS_FILE = "events.jsonl"
 WRITE_TIMEOUT_S = 60.0
 # `$0` is the step's folder: made afresh (a retry never reads an earlier attempt's result), the input from stdin into
 # the file `$1`, an empty events file `$2`
 _FRESH = 'rm -rf "$0" && mkdir -p "$0" && cat > "$0/$1" && : > "$0/$2"'
+_WRITE = 'cat > "$0"'  # stdin into the file `$0`
 
 
 def local(runner: Runner) -> bool:
@@ -49,9 +59,14 @@ def root_path(runner: Runner, handle: WorkspaceHandle, *parts: str) -> str:
 
 
 def protocol_env(runner: Runner, folder: str) -> dict[str, str]:
-    """Return the protocol's variables: the paths of the attempt's three files."""
+    """Return the protocol's variables: the paths of the attempt's four files."""
     join = (lambda name: str(Path(folder) / name)) if local(runner) else (lambda name: str(PurePosixPath(folder, name)))
-    return {INPUT_ENV: join(INPUT_FILE), RESULT_ENV: join(RESULT_FILE), EVENTS_ENV: join(EVENTS_FILE)}
+    return {
+        INPUT_ENV: join(INPUT_FILE),
+        CONTEXT_ENV: join(CONTEXT_FILE),
+        RESULT_ENV: join(RESULT_FILE),
+        EVENTS_ENV: join(EVENTS_FILE),
+    }
 
 
 async def prepare_folder(  # noqa: PLR0913 - the file names are keyword-only
@@ -67,17 +82,37 @@ async def prepare_folder(  # noqa: PLR0913 - the file names are keyword-only
     if local(runner):
         await asyncio.to_thread(_fresh_local, Path(folder), input_json, input_file, events_file)
         return
+    await _sh(runner, handle, ["sh", "-c", _FRESH, folder, input_file, events_file], input_json, folder)
+
+
+async def write_file(runner: Runner, handle: WorkspaceHandle, folder: str, name: str, text: str) -> None:
+    """Write `text` to the file `name` of a prepared attempt folder; `RunnerError` if it cannot."""
+    if local(runner):
+        await asyncio.to_thread(_write_local, Path(folder) / name, text)
+        return
+    path = str(PurePosixPath(folder, name))
+    await _sh(runner, handle, ["sh", "-c", _WRITE, path], text, path)
+
+
+async def _sh(runner: Runner, handle: WorkspaceHandle, argv: list[str], stdin: str, target: str) -> None:
     code, out = -1, []
-    argv = ["sh", "-c", _FRESH, folder, input_file, events_file]
-    stream = runner.exec(handle, argv, timeout=WRITE_TIMEOUT_S, stdin=input_json.encode())
+    stream = runner.exec(handle, argv, timeout=WRITE_TIMEOUT_S, stdin=stdin.encode())
     async for item in stream:
         if isinstance(item, ExecLine):
             out.append(item.text)
         elif isinstance(item, ExecExit):
             code = item.exit_code
     if code != 0:
-        msg = f"cannot write {folder} ({code}): {' '.join(out)[-500:]}"
+        msg = f"cannot write {target} ({code}): {' '.join(out)[-500:]}"
         raise RunnerError(msg)
+
+
+def _write_local(path: Path, text: str) -> None:
+    try:
+        path.write_text(text, encoding="utf-8")
+    except OSError as exc:
+        msg = f"cannot write {path}: {exc}"
+        raise RunnerError(msg) from exc
 
 
 def _fresh_local(folder: Path, input_json: str, input_file: str, events_file: str) -> None:

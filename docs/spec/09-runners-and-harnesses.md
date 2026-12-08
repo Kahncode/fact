@@ -176,6 +176,7 @@ Agents commit locally and never push; a framework step pushes and the control zo
 
 **Step protocol (project `Script` steps).** The generic step activity runs the declared command in the runner, in the workspace unless the step is `workspace=False`, with these environment variables:
 - `FACT_INPUT`: a JSON file holding the step's input.
+- `FACT_CONTEXT`: a JSON file holding the run context, given by the framework (the workflow passes nothing for it): `run_id`, `stage_id`, `attempt`, `project` and the `task` (`key`, `title`, `labels`, `body`, `acceptance_criteria`).
 - `FACT_RESULT`: the path where the script writes its JSON result. The framework validates the result against the declared output model.
 - `FACT_EVENTS`: an append-only JSON-lines file the script may write to, to record outputs (`{"output": {"output_type": "deployment", "url": "..."}}`), notifications and progress.
 
