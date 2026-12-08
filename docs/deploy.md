@@ -239,8 +239,9 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
 5. Check the App is installed on every repository the projects use.
 
 Hosted, the deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`, Webhooks); GitHub
-stays the state, and the task sync and the runs' polls stay as slow fallbacks. `github_webhooks` is on in
-`fact.production.yaml`: the API accepts deliveries, and runs started poll at the fallback intervals. A delivery whose
+stays the state, and the task sync and the runs' polls recover a lost delivery. `github_webhooks` is on in
+`fact.production.yaml`: the API accepts deliveries; a run's waits poll at the same intervals either way (CI every
+30 s, reviews and answers every 60 s), and a delivery only wakes them sooner. A delivery whose
 signature does not match is refused (401). GitHub does not redeliver a failed delivery by itself: **Advanced > Recent
 Deliveries** redelivers one with the same delivery id. A delivery the API never received, or one whose handling failed
 (GitHub or Temporal was down: the API forgets its id, `webhook_failed` in its log), is handled again; one already handled
