@@ -11,6 +11,7 @@ import structlog
 from change_set_github import READ_TOKEN, AppRunGitHub, FakeGitHub, private_key
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.activity_contract import OpenChangeSetInput, PushBranchInput
+from fact.core.factory_sha import UNKNOWN
 from fact.core.github.run_access import Access
 from fact.core.pools import RunnerPoolSettings
 from fact.core.settings import Settings
@@ -123,6 +124,7 @@ def runner(settings: Settings, image: str, fake_app: FakeApp) -> DockerRunner:
         pool,
         remote_url=lambda _name: "file:///srv/remote.git",
         github=fake_app,
+        harness_sha=UNKNOWN,  # installs no harness: these tests never run one
     )
 
 
@@ -251,7 +253,12 @@ async def test_a_commit_is_pushed_from_the_container_out_of_the_agents_reach_and
     github = fake.app(private_key())
     pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
     runner = DockerRunner(
-        settings, {"tiny": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", github=AppRunGitHub(github)
+        settings,
+        {"tiny": image},
+        pool,
+        remote_url=lambda _n: "file:///srv/remote.git",
+        github=AppRunGitHub(github),
+        harness_sha=UNKNOWN,
     )
     reporter = StepReporter("http://test", client, log_dir=tmp_path / "logs")
     handle = await runner.prepare(_spec(api_run_id))

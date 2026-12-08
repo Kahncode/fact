@@ -1,4 +1,5 @@
 import {
+  Ban,
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
@@ -105,6 +106,7 @@ export const Icons = {
   sync: RefreshCw,
   add: Plus, // creates something: New task
   delete: Trash, // every discard or delete (Discard a planning draft)
+  drop: Ban, // Drop: a task closed as not planned, nothing deleted
   send: SendHorizontal, // sends a message (the planning composer's Send)
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private

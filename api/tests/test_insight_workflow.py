@@ -182,13 +182,40 @@ async def test_time_per_day_counts_each_run_on_the_day_it_ended(client: AsyncCli
 
 @pytest.mark.usefixtures("seeded")
 async def test_cost_per_day_leaves_an_unknown_cost_out_of_the_spread_and_counts_it(client: AsyncClient) -> None:
-    days = [(d["day"], _spread(d["cost_usd"]), d["cost_unknown_runs"]) for d in (await _get(client))["time_days"]]
+    days = [
+        (d["day"], _spread(d["cost_usd"]), d["cost_runs"], d["cost_unknown_runs"])
+        for d in (await _get(client))["time_days"]
+    ]
 
     assert days == [
-        ("2026-01-10", (1.25, 1.5, 1.75), 0),  # p and w1
-        ("2026-01-11", (3.0, 3.0, 3.0), 1),  # w2; w3's cost is unknown, never 0
-        ("2026-01-12", (2.0, 2.0, 2.0), 0),  # w5; w4 still runs
+        ("2026-01-10", (1.25, 1.5, 1.75), 2, 0),  # p and w1
+        ("2026-01-11", (3.0, 3.0, 3.0), 1, 1),  # w2; w3's cost is unknown, never 0
+        ("2026-01-12", (2.0, 2.0, 2.0), 1, 0),  # w5; w4 still runs
     ]
+
+
+async def test_cost_runs_counts_only_the_finished_runs_of_known_cost(app: FastAPI, client: AsyncClient) -> None:
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        runs = [
+            _run("known", 10, V1, 1, cost="1"),
+            _run("unknown", 10, V1, 2, cost="4", cost_unknown_steps=1),
+            _run("unfinished", 10, V1, 3, cost="2", status="waiting", outcome=None),  # an end, but not finished
+            _run("running", 10, V1),
+        ]
+        for run in runs:
+            run.project_id = project
+        session.add_all(runs)
+        await session.commit()
+
+    day = (await _get(client))["time_days"][0]
+
+    assert (day["runs"], day["cost_runs"], day["cost_unknown_runs"], _spread(day["cost_usd"])) == (
+        3,
+        1,
+        1,
+        (1.0, 1.0, 1.0),
+    )
 
 
 def _costly(run: str, day: int, *costs: str | None) -> list[Step]:

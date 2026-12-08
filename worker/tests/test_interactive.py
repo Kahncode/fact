@@ -11,6 +11,7 @@ from datetime import timedelta
 import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
+    CHECKPOINT,
     PREPARE_WORKSPACE,
     RECORD_MESSAGE,
     RECORD_RUN_SLOT,
@@ -18,6 +19,7 @@ from fact.core.activity_contract import (
     SAVE_SESSION,
     TEARDOWN_WORKSPACE,
     AgentStepInput,
+    CheckpointResult,
     RecordMessageInput,
 )
 from fact.core.conversation import AuthorType, MessageSource
@@ -32,6 +34,7 @@ from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
 from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
+from temporalio.exceptions import ApplicationError
 
 # what each turn answers, in order: the opening turn, then one per message
 TURNS = [
@@ -261,3 +264,62 @@ async def test_pause_releases_the_slot_and_workspace_at_once_and_a_message_resum
     assert first.light
     assert fresh.light
     assert (turns.specs[1].resume_session_id, turns.specs[1].message) == ("s-1", True)
+
+
+class FailingOpening(Turns):
+    """The opening turn's activity fails; the turns after it answer."""
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        if not self.specs:
+            self.specs.append(spec)
+            msg = "the harness crashed"
+            raise ApplicationError(msg, non_retryable=True)
+        return await super().agent_step(spec)
+
+
+async def test_a_failed_turn_is_said_then_checkpointed_and_the_person_may_try_again() -> None:
+    turns, fakes = FailingOpening(), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Planning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive-failed", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            assert len(fakes.of(CHECKPOINT)) == 1  # the failed turn's work is pushed all the same
+            await _act(handle, SessionActionType.SEND, "Try again")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionType.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    failed = turns.messages[0]
+    assert failed.author_type == AuthorType.FACT
+    assert "the harness crashed" in failed.body
+    assert len(fakes.of(CHECKPOINT)) == len(turns.specs)  # one per turn, the failed one included
+
+
+async def test_a_checkpoints_merge_conflict_is_said_after_the_reply_and_to_the_agent_with_the_next_message() -> None:
+    turns, fakes = Turns(), FakeActivities()
+    fakes.checkpoints = [CheckpointResult(conflict="docs/spec.md conflicts")]
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Planning, real=[turns.agent_step, turns.record_message]):
+        handle = await env.client.start_workflow(
+            Planning.run, run_input(), id="run-interactive-conflict", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            opened = await _waiting(handle, 1)
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionType.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert opened.conflict == "docs/spec.md conflicts"
+    reply, note, *_ = turns.messages
+    assert (reply.author_type, note.author_type) == (AuthorType.AGENT, AuthorType.FACT)
+    assert "docs/spec.md conflicts" in note.body
+    assert "docs/spec.md conflicts" in turns.specs[1].context

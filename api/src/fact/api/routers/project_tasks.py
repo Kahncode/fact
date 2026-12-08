@@ -290,6 +290,10 @@ async def get_task(
         await _hydrated(request, session, background, task_key)
         queue = await project_queue(state, session, project, await _running(session, project))
         out = TaskOut.of(view).placed(next((v for v in queue if v.key.lower() == task_key.lower()), None))
+        if view.state == TaskState.closed and is_internal(task_key):  # why it closed is on its row: done or dropped
+            closing = await mirror_store.find(session, task_key)
+            if closing is not None:
+                out = out.model_copy(update={"close_reason": closing.close_reason, "closed_at": closing.closed_at})
     query = (
         select(Run)
         .join(Project, Project.id == Run.project_id)

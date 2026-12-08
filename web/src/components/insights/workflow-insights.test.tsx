@@ -146,6 +146,13 @@ test("the run time chart switches between its three views and marks where v2 fir
       .getAllByRole("listitem")
       .map((item) => item.textContent),
   ).toEqual(["Median", "Half of the runs (25th to 75th percentile)", "No cost reported"]);
+  // its Runs row counts only the finished runs of known cost, the one of unknown cost apart
+  const nov29 = screen
+    .getByRole("img", { name: /^What a run costs:/ })
+    .querySelectorAll('rect[fill="transparent"]')[2];
+  if (!nov29) throw new Error("no column for Nov 29");
+  fireEvent.mouseEnter(nov29);
+  expect(screen.getByRole("tooltip")).toHaveTextContent(/Runs1No cost reported1 run/);
   scroll.mockRestore();
 });
 

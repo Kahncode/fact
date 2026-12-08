@@ -25,6 +25,7 @@ export interface Chart<K extends string> {
   title: string;
   id: string;
   unit: string; // what a bar counts, plural: "runs", "PRs"
+  one: string; // the same, singular: "run", "PR"
   buckets: readonly Bucket<K>[];
   /** The Runs filter of a bucket's runs, on one day or (without it) over the window. */
   filter: (bucket: K, day?: string) => DrillFilter;

@@ -439,6 +439,11 @@
             "format": "date",
             "title": "Day",
             "type": "string"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
           }
         },
         "required": [
@@ -550,6 +555,19 @@
           "deleted_branches"
         ],
         "title": "DraftDiscarded",
+        "type": "object"
+      },
+      "DropIn": {
+        "description": "Why the person drops the task, if they say.",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "DropIn",
         "type": "object"
       },
       "Figures": {
@@ -7777,6 +7795,10 @@
       "TimeDay": {
         "description": "The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.",
         "properties": {
+          "cost_runs": {
+            "title": "Cost Runs",
+            "type": "integer"
+          },
           "cost_unknown_runs": {
             "title": "Cost Unknown Runs",
             "type": "integer"
@@ -7838,7 +7860,8 @@
           "machine_seconds",
           "waiting_seconds",
           "cost_usd",
-          "cost_unknown_runs"
+          "cost_unknown_runs",
+          "cost_runs"
         ],
         "title": "TimeDay",
         "type": "object"
@@ -11198,6 +11221,72 @@
           }
         },
         "summary": "Discard Draft"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/drop": {
+      "post": {
+        "description": "Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).\n\nRefused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and\nneither a scheduled task nor a planning session task. The mirror holds it closed when this answers.",
+        "operationId": "drop_task_api_v1_projects__project__tasks__key__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DropIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Task"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/labels": {

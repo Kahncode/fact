@@ -7,7 +7,7 @@ import { Bars, Gridlines, SegmentLinks, YAxis, type Chart } from "@/components/i
 import { DayMarks, type Highlight } from "@/components/insights/day-marks";
 import { Heading } from "@/components/ui/heading";
 import { ChartTooltip } from "@/components/ui/tooltip";
-import { HEIGHT, WIDTH, dayLabel } from "@/lib/day-chart";
+import { HEIGHT, WIDTH, dayLabel, dayTitle } from "@/lib/day-chart";
 import { drillTo, type DrillScope } from "@/lib/drill";
 import { BUCKETS, MERGE_BUCKETS, axisTop, dayTotal, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,11 @@ import { cn } from "@/lib/utils";
 // following the dataviz rules: the buckets' colors differ in lightness (`--chart-*`), a legend naming every bucket with
 // its total, and a tooltip with each day's numbers. With a scope, each segment opens that day's runs of its bucket and each
 // legend entry the window's (`chart-links.tsx`).
+
+/** A count in the chart's unit: `1 run`, `12 runs`. */
+function counted<K extends string>(count: number, chart: Chart<K>): string {
+  return `${String(count)} ${count === 1 ? chart.one : chart.unit}`;
+}
 
 /** Beside the hovered day's column, on the side with more room, so it never covers the bar it describes. */
 function Tooltip<K extends string>({
@@ -36,13 +41,16 @@ function Tooltip<K extends string>({
   const edge = `${String(((right ? index + 1 : index) / count) * 100)}%`;
   return (
     <ChartTooltip
-      title={dayLabel(day.day)}
-      rows={chart.buckets.map((bucket) => ({
-        key: bucket.key,
-        label: bucket.label,
-        value: day[bucket.key],
-        swatch: bucket.swatch,
-      }))}
+      title={dayTitle(day.day)}
+      rows={[
+        ...chart.buckets.map((bucket) => ({
+          key: bucket.key,
+          label: bucket.label,
+          value: day[bucket.key],
+          swatch: bucket.swatch,
+        })),
+        { key: "total", label: "Total", value: counted(dayTotal(day, chart.buckets), chart) },
+      ]}
       footer={linked && <ClickHint>Click: open these runs</ClickHint>}
       style={right ? { left: edge } : { right: `calc(100% - ${edge})` }}
       className="top-0 mx-1"
@@ -173,6 +181,7 @@ const RUNS: Chart<keyof typeof RUN_BUCKET> = {
   title: "Runs per day",
   id: "runs-per-day",
   unit: "runs",
+  one: "run",
   buckets: BUCKETS,
   filter: (bucket, day) => ({ day, bucket: RUN_BUCKET[bucket] }),
 };
@@ -180,6 +189,7 @@ const MERGES: Chart<(typeof MERGE_BUCKETS)[number]["key"]> = {
   title: "PRs merged per day",
   id: "prs-merged-per-day",
   unit: "PRs",
+  one: "PR",
   buckets: MERGE_BUCKETS,
   // the runs whose change set merged that day (or in the window), after a person acted or with no one acting
   filter: (bucket, day) => ({ day, merged: bucket === "needed_person" ? "person" : "no_person" }),

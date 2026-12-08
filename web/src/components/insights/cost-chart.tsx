@@ -187,6 +187,7 @@ function tip(day: DayCost): TipContent {
         label: "7-day average",
         value: formatUsd(day.average),
       },
+      { key: "runs", label: "Runs", value: day.runs },
       ...(day.cost_unknown_steps > 0
         ? [
             {

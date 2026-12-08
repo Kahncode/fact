@@ -166,3 +166,20 @@ def test_a_pin_without_sandboxes_names_no_image(settings: Settings) -> None:
     clean_sandboxes(settings, _report()[0], docker, ended={})
 
     assert docker.images_ == []
+
+
+def test_cleanup_removes_the_harness_volume_no_factory_pin_names_and_keeps_the_pinned_one(settings: Settings) -> None:
+    for sha in (OLD, NEW):
+        (settings.pinned_dir / "factory" / sha).mkdir(parents=True)
+    harness = [Volume(f"fact-tools-harness-{sha}", "") for sha in (OLD, NEW, "3" * 40)]
+    docker = FakeDocker([], [], [*harness, Volume("pgdata", "")])
+    report, lines = _report(dry_run=True, removed=[f"pinned/factory/{OLD}"])  # the pin cleanup removed just before
+
+    clean_sandboxes(settings, report, docker, ended={})
+
+    assert f"would remove harness volume fact-tools-harness-{OLD}: no remaining factory pin is its version" in lines
+    assert [v.name for v in docker.volumes_] == [*(v.name for v in harness), "pgdata"]  # a dry run removes nothing
+
+    clean_sandboxes(settings, _report(removed=[f"pinned/factory/{OLD}"])[0], docker, ended={})
+
+    assert [v.name for v in docker.volumes_] == [f"fact-tools-harness-{NEW}", "pgdata"]

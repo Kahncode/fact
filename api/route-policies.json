@@ -276,6 +276,12 @@
     "policy": "project(write, by_task(key))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/tasks/{key:path}/drop",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
     "method": "PATCH",
     "path": "/api/v1/projects/{project}/tasks/{key:path}/labels",
     "class": "user",

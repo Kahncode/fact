@@ -123,6 +123,7 @@ export const WORKFLOW: Schemas["WorkflowInsights"] = {
     waiting_seconds: index === 1 ? null : spread(1200),
     cost_usd: index === 1 ? null : spread(2.5),
     cost_unknown_runs: index === 2 ? 1 : 0, // Nov 29: one of its two runs reported no cost
+    cost_runs: [2, 0, 1][index] ?? 0,
   })),
   versions: VERSIONS,
   manifest: [

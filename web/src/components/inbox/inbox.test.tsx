@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { useState } from "react";
 import { expect, test } from "vitest";
@@ -516,4 +516,58 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
   expect(posted).toEqual([]);
   expect(reads).toEqual([]);
   expect(across).toEqual([]);
+});
+
+// A task a run filed on its own: an idea nobody asked for, or one a person already triaged.
+function serveFiled(fields: Partial<Schemas["TaskDetail"]>) {
+  const filed = notification({
+    id: 4,
+    notification_type: "task_filed",
+    severity: "info",
+    title: "Plan the login",
+    body: "Filed by a run.",
+    dedupe_key: "r1:task_filed:gh:Kahncode/fact#30",
+    created_at: new Date().toISOString(),
+  });
+  serve([filed]);
+  const dropped: unknown[] = [];
+  const detail = { ...TASK, body: "", acceptance_criteria: [], runs: [], needs: null, ...fields };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([detail])),
+    http.get("/api/v1/projects/{project}/tasks/{key}", ({ response }) =>
+      response(200).json(detail),
+    ),
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/drop",
+      async ({ params, request, response }) => {
+        dropped.push([params.key, await request.json()]);
+        return response(200).json({ ...detail, state: "closed", close_reason: "not_planned" });
+      },
+    ),
+  );
+  return dropped;
+}
+
+test("a filed idea's item has Drop, whose form drops the task with no note", async () => {
+  const dropped = serveFiled({ state: "idea", labels: ["fact:idea"], queue: "not_ready" });
+  renderWithRouter(<OpenInbox item={4} />);
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  fireEvent.click(await within(pane).findByRole("button", { name: "Drop" }));
+  const form = within(pane).getByRole("form", { name: "Drop task" });
+  fireEvent.click(within(form).getByRole("button", { name: "Drop" }));
+
+  await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "" }]]);
+});
+
+test("a filed task no longer an idea offers no Drop", async () => {
+  serveFiled({ state: "planned", labels: ["fact:planned"], queue: "not_ready" });
+  renderWithRouter(<OpenInbox item={4} />);
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  await within(pane).findByRole("region", { name: "Description" });
+  await waitFor(() => {
+    expect(within(pane).queryByText("Reading its runs…")).toBeNull(); // the task as its tracker has it now
+  });
+  expect(within(pane).queryByRole("button", { name: "Drop" })).toBeNull();
 });

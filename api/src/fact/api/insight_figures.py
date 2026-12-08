@@ -108,6 +108,7 @@ def time_days(days: Sequence[date], ended: Sequence[Run]) -> list[TimeDay]:
             waiting_seconds=of(runs, lambda r: r.human_wait_seconds),
             cost_usd=of(runs, _known_cost),
             cost_unknown_runs=sum(1 for r in runs if r.status == RunStatus.FINISHED and r.cost_unknown_steps),
+            cost_runs=sum(1 for r in runs if _known_cost(r) is not None),
         )
         for day in days
     ]

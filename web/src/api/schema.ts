@@ -778,6 +778,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/tasks/{key}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Task
+         * @description Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).
+         *
+         *     Refused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and
+         *     neither a scheduled task nor a planning session task. The mirror holds it closed when this answers.
+         */
+        post: operations["drop_task_api_v1_projects__project__tasks__key__drop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/tasks/{key}/labels": {
         parameters: {
             query?: never;
@@ -2374,6 +2397,11 @@ export interface components {
              * Format: date
              */
             day: string;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
         };
         /** DayMerged */
         DayMerged: {
@@ -2448,6 +2476,17 @@ export interface components {
             deleted_branches: string[];
             /** Run Id */
             run_id: string;
+        };
+        /**
+         * DropIn
+         * @description Why the person drops the task, if they say.
+         */
+        DropIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
         };
         /**
          * Figures
@@ -4978,6 +5017,8 @@ export interface components {
          * @description The runs that ended on one UTC day: their total time, machine time, time waiting for a person and cost.
          */
         TimeDay: {
+            /** Cost Runs */
+            cost_runs: number;
             /** Cost Unknown Runs */
             cost_unknown_runs: number;
             cost_usd: components["schemas"]["Spread"] | null;
@@ -6719,6 +6760,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_task_api_v1_projects__project__tasks__key__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DropIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */

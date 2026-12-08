@@ -30,6 +30,7 @@ log = get_logger(__name__)
 DOCKER = "docker"  # the CLI, found on PATH
 REPOS = PurePosixPath("/repos")  # a light container's repository cache (`repo_cache`)
 TOOLS = PurePosixPath("/opt/fact-runner/tools")  # the tools volume, read-only: fact's own betterleaks (`sandbox_tools`)
+HARNESS = PurePosixPath("/opt/fact-runner/harness")  # the harness volume, read-only: `fact-harness` (`sandbox_harness`)
 WORKSPACE = PurePosixPath("/workspace")
 USER = "fact"
 SH = "/bin/sh"
@@ -71,12 +72,14 @@ def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow'
     repos_volume: str | None = None,
     *,
     tools_volume: str | None = None,
+    harness_volume: str | None = None,
 ) -> list[str]:
     """
     `docker run` arguments: fact's hardening, then the pool's `run_args`, then the workflow's, so the most specific wins.
 
     The only mounts are the run's named volume, the tools volume read-only (`sandbox_tools`: the push check's
-    betterleaks) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
+    betterleaks), the harness volume read-only (`sandbox_harness`: `fact-harness` at the factory SHA, which a later run
+    executes too) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
     bind mount, no Docker socket.
     """
     own = [
@@ -89,6 +92,8 @@ def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow'
     ]  # fmt: skip
     if tools_volume is not None:
         own += ["--mount", f"type=volume,source={tools_volume},target={TOOLS},readonly"]
+    if harness_volume is not None:
+        own += ["--mount", f"type=volume,source={harness_volume},target={HARNESS},readonly"]
     if repos_volume is not None:
         own += ["--mount", f"type=volume,source={repos_volume},target={REPOS},readonly"]
     return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]

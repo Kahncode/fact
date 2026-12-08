@@ -33,9 +33,9 @@ HUMAN_ACTION_NOTIFICATION_TYPES = (
 
 
 async def cost_days(session: AsyncSession, window: Window, *, project_id: int | None) -> list[DayCost]:
-    """Sum the known cost of the steps that ended on each day of the window, and count those that reported none."""
+    """Sum the known cost of the steps that ended on each day of the window, count those that reported none and their runs."""
     query = (
-        select(Step.ended_at, Step.cost_usd)
+        select(Step.ended_at, Step.cost_usd, Step.run_id)
         .where(
             Step.status == StepStatus.FINISHED,
             Step.ended_at >= window.start,
@@ -48,13 +48,18 @@ async def cost_days(session: AsyncSession, window: Window, *, project_id: int | 
         query = query.where(Run.project_id == project_id)
     cost: dict[date, Decimal] = defaultdict(Decimal)
     unknown: dict[date, int] = defaultdict(int)
-    for ended_at, usd in (await session.execute(query)).all():
+    runs: dict[date, set[str]] = defaultdict(set)
+    for ended_at, usd, run_id in (await session.execute(query)).all():
         day = ended_at.date()
+        runs[day].add(run_id)
         if usd is None:
             unknown[day] += 1
         else:
             cost[day] += usd
-    return [DayCost(day=day, cost_usd=cost[day], cost_unknown_steps=unknown[day]) for day in window.days()]
+    return [
+        DayCost(day=day, cost_usd=cost[day], cost_unknown_steps=unknown[day], runs=len(runs[day]))
+        for day in window.days()
+    ]
 
 
 def _day_end(day: date, window: Window) -> datetime:
