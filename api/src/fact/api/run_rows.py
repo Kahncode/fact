@@ -7,7 +7,7 @@ its task's title (from the task mirror), the stage it is at while active, and it
 change set's state and, once merged, how it merged (auto merged or human review, from its change set output).
 
 The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`, and
-`merged_since`, `merged_until` and `merged_by` for the PRs merged per day) are the
+`merged_since`, `merged_until` and `merged_by` for the change sets merged per day) are the
 expressions Insights counts with (`fact.api.run_predicates`); a version is a workflow version as Insights numbers it
 (`fact.api.insight_versions`).
 """

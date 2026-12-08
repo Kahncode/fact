@@ -1,13 +1,14 @@
 """
-PRs merged per day (`docs/spec/11-ui-and-notifications.md`, Insights): each PR on the UTC day its change set merged.
+Change sets merged per day (`docs/spec/11-ui-and-notifications.md`, Insights): each on the UTC day it merged.
 
 A change set's merge time is its output row's `updated_at`: the row is written last when it is recorded `merged` (by
 the run when fact merges, by the task sync when a person does, within one pass), and nothing writes it after. The
-window holds the change sets merged in [`from`, `to`), whenever their run was created. A change set counts each of its
-PRs. Its PRs needed a person when, before the merge, someone acted on its run: a gate answered (`gate` step finished),
-an instruction or a stop (`human_touches`), or the run waited for a review (a `wait_for_review` step, which only runs
-when a person has to approve or merge); a change set `merge_all` merged before review needed no one. The Runs list
-filters the same runs with `merged_since`, `merged_until` and `merged_by` (`fact.api.run_predicates`).
+window holds the change sets merged in [`from`, `to`), whenever their run was created. A change set counts once, however
+many PRs it holds, as the Runs list counts its run once. It needed a person when, before the merge, someone acted on its
+run: a gate answered (`gate` step finished), an instruction or a stop (`human_touches`), or the run waited for a review
+(a `wait_for_review` step, which only runs when a person has to approve or merge); a change set `merge_all` merged
+before review needed no one. The Runs list filters the same runs with `merged_since`, `merged_until` and `merged_by`
+(`fact.api.run_predicates`).
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
 async def merged_days(
     session: AsyncSession, window: Window, *, project_id: int | None, workflow_type: str | None
 ) -> list[DayMerges]:
-    """Count the PRs merged on each of `days`, of one project (or every one) and one workflow (or every one)."""
+    """Count the change sets merged on each of `days`, of one project (or every one) and one workflow (or every one)."""
     query = (
         select(RunOutputRow, Run.id, acted_before_merge())
         .join(Run, Run.id == RunOutputRow.run_id)
@@ -49,5 +50,5 @@ async def merged_days(
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for output, _, acted in (await session.execute(query)).all():
         bucket = "needed_person" if acted else "no_person"
-        counts[output.updated_at.date()][bucket] += max(1, len(output.data.get("prs", [])))
+        counts[output.updated_at.date()][bucket] += 1
     return [DayMerges(day=day, **counts.get(day, {})) for day in window.days()]

@@ -414,7 +414,7 @@
         "type": "object"
       },
       "DayMerges": {
-        "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
+        "description": "The change sets merged on one UTC day, by whether a person acted on their run before the merge.",
         "properties": {
           "day": {
             "format": "date",
@@ -1411,7 +1411,7 @@
         "type": "string"
       },
       "MergedBy": {
-        "description": "Whether a person acted on a run before its change set merged, as PRs merged per day splits it.",
+        "description": "Whether a person acted on a run before its change set merged, as Insights' change sets merged per day splits it.",
         "enum": [
           "person",
           "no_person"

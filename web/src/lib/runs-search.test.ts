@@ -90,7 +90,7 @@ test("range and day are UTC days and narrow each other; the Insights filters pas
   });
 });
 
-test("with merged, range and day count the merge's day: PRs merged per day's runs", () => {
+test("with merged, range and day count the merge's day: change sets merged per day's runs", () => {
   const now = new Date("2026-12-02T15:00:00Z");
   expect(parseRunsSearch({ merged: "person", day: "2026-11-28" })).toEqual({
     merged: "person",

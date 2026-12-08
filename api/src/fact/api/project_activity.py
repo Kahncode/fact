@@ -7,7 +7,8 @@ New project).
 - `running` and `next_up` are the scheduler's own answer (`fact.api.scheduler.preview`): its active runs, and the ready
   tasks it would start in order (waiting only for a slot or a runner, or not at all).
 - `merged_days` counts the PRs merged on each of the last 7 UTC days (today included), by the day their change set
-  merged, as Insights' PRs merged per day does (`fact.api.insight_merges`); `last_merged_at` is the latest merge, ever.
+  merged, the change sets Insights' change sets merged per day finds (`fact.api.insight_merges`), counting each PR;
+  `last_merged_at` is the latest merge, ever.
 - `failed_runs` and `cost_usd` count the runs created in the same 7 days, as Insights does: failed is outcome `failed`
   or `needs_human`, and cost adds the known costs, `cost_unknown_steps` counting the steps that reported none.
 
