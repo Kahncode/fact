@@ -10,6 +10,9 @@ from fact.core.settings import Settings
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/api/v1/projects/{project}/open-tasks", "GET"): [
+        "test_open_tasks.test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first"
+    ],
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],

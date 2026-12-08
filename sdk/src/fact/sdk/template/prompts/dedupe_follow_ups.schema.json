@@ -1,0 +1,25 @@
+{
+  "properties": {
+    "decisions": {
+      "type": "array",
+      "description": "One decision per follow-up, each follow-up once.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "follow_up": { "type": "integer", "description": "The follow-up's number, from 1." },
+          "decision": {
+            "type": "string",
+            "enum": ["new", "adds_to", "covered"],
+            "description": "new: no open task is about it; adds_to: an open idea is, and this adds to it; covered: an open task covers it whole."
+          },
+          "key": { "type": "string", "description": "adds_to: the idea's key; covered: the covering task's key; new: empty." },
+          "text": { "type": "string", "description": "adds_to: the text to add to the idea; else empty." },
+          "why": { "type": "string", "description": "covered: why that task covers it, in one sentence; else empty." }
+        },
+        "required": ["follow_up", "decision", "key", "text", "why"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["decisions"]
+}

@@ -216,6 +216,12 @@
     "policy": "project(read, by_project(project))"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/open-tasks",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/pause",
     "class": "user",

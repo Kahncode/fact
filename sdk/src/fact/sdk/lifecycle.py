@@ -241,9 +241,9 @@ class LifecycleSteps(Component):
 
 
 def _filed(result: RunResult) -> str:
-    """Name the tasks the run created (its `tasks` output), for the comment that closes its task; "" for none."""
+    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
     tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
-    return ", ".join(tasks.get("created", {}).values())
+    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
 
 
 def _failure(exc: FailureError) -> str:

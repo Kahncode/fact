@@ -2161,6 +2161,64 @@
         "title": "OpenGate",
         "type": "object"
       },
+      "OpenTask": {
+        "description": "One open task of the project, from the API's mirror, as the `dedupe` session reads it.\n\n`state` comes from its `fact:*` label; `body_start` is the start of its body, `body_cut` whether the body goes on.",
+        "properties": {
+          "body_cut": {
+            "default": false,
+            "title": "Body Cut",
+            "type": "boolean"
+          },
+          "body_start": {
+            "default": "",
+            "title": "Body Start",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idea",
+              "planned",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "state"
+        ],
+        "title": "OpenTask",
+        "type": "object"
+      },
+      "OpenTasks": {
+        "description": "The open tasks, most recently updated first; `omitted` counts those left out past the API's limit.",
+        "properties": {
+          "omitted": {
+            "default": 0,
+            "title": "Omitted",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/OpenTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "OpenTasks",
+        "type": "object"
+      },
       "OpenVersionOut": {
         "description": "A factory version with open runs.",
         "properties": {
@@ -10166,6 +10224,46 @@
           }
         },
         "summary": "Get Onboarding"
+      }
+    },
+    "/api/v1/projects/{project}/open-tasks": {
+      "get": {
+        "description": "List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.",
+        "operationId": "list_open_tasks_api_v1_projects__project__open_tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Open Tasks"
       }
     },
     "/api/v1/projects/{project}/pause": {

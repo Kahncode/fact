@@ -6,12 +6,14 @@ import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     FILE_FOLLOW_UPS,
+    READ_OPEN_TASKS,
     REPORT_STATUS,
     AgentStepInput,
     FileFollowUpsInput,
     FileFollowUpsResult,
 )
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.follow_ups import OpenTask, OpenTasks
 from fact.core.types import RunResult, StepResult
 from gate_harness import POLL_S, WAIT_S
 from lifecycle_workflows import LeavesFollowUps, LeavesFollowUpsThenFails, LeavesFollowUpsThenStops
@@ -45,7 +47,8 @@ class Filer:
         if self.fail is not None:
             raise self.fail
         tasks = spec.proposal.create if spec.proposal is not None else []
-        return FileFollowUpsResult(created={t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)})
+        created = {t.ref: f"gh:acme/widget#{i}" for i, t in enumerate(tasks)}
+        return FileFollowUpsResult(created=created, appended=list(dict.fromkeys(a.key for a in spec.appends)))
 
 
 class SecondSessionWorks(FakeActivities):
@@ -66,9 +69,11 @@ class SecondSessionWorks(FakeActivities):
             await asyncio.sleep(POLL_S)
 
 
-async def _run(filer: Filer, follow_ups: list[dict[str, object]] = FOLLOW_UPS) -> tuple[RunResult, FakeActivities]:
+async def _run(
+    filer: Filer, follow_ups: list[dict[str, object]] = FOLLOW_UPS, **fake: object
+) -> tuple[RunResult, FakeActivities]:
     answer = {"status": "done", "summary": "done", "follow_ups": follow_ups}
-    fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)])
+    fakes = FakeActivities(implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)], **fake)
     env = await time_skipping_env()
     async with workers(env.client, fakes, LeavesFollowUps, real=[filer.file_follow_ups]):
         result = await env.client.execute_workflow(
@@ -101,10 +106,12 @@ async def test_a_run_that_only_left_follow_ups_files_them_as_one_idea_and_succee
 async def test_a_run_that_left_no_follow_up_files_nothing() -> None:
     filer = Filer()
 
-    result, _ = await _run(filer, [])
+    result, fakes = await _run(filer, [])
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
     assert filer.calls == []
+    assert fakes.of(READ_OPEN_TASKS) == []  # nothing to check: no dedupe session either
+    assert [s.prompt_name for s in fakes.of(AGENT_STEP)] == ["implement"]
 
 
 async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
@@ -188,3 +195,73 @@ async def test_a_run_whose_steps_end_it_stopped_files_none_of_its_follow_ups() -
     assert result.outcome == RunOutcome.STOPPED
     assert filer.calls == []
     assert finished(fakes) == RunOutcome.STOPPED
+
+
+IDEA_KEY = "gh:acme/widget#5"
+OPEN = OpenTasks(
+    tasks=[
+        OpenTask(key=IDEA_KEY, title="Split the module", state="idea"),
+        OpenTask(key="gh:acme/widget#6", title="Fix the formatter", state="ready"),
+    ]
+)
+THREE = [{"title": f"Idea {i}", "body": f"Maybe {i}."} for i in range(1, 4)]
+
+
+def _decided(*decisions: dict[str, object]) -> StepResult:
+    return StepResult(outcome=StepOutcome.PASSED, summary="decided", outputs={"decisions": list(decisions)})
+
+
+async def test_follow_ups_all_added_to_open_ideas_end_the_run_succeeded_as_edited() -> None:
+    adds = [
+        {"follow_up": n, "decision": "adds_to", "key": IDEA_KEY, "text": f"More {n}.", "why": ""} for n in (1, 2, 3)
+    ]
+    filer = Filer()
+
+    result, fakes = await _run(filer, THREE, open_tasks=OPEN, dedupe=_decided(*adds))
+
+    [dedupe] = [s for s in fakes.of(AGENT_STEP) if s.prompt_name == "dedupe_follow_ups"]
+    assert dedupe.stage_id == "follow_ups"
+    assert "Fix the formatter" in dedupe.context
+    [spec] = filer.calls
+    assert spec.proposal is None  # nothing new: no idea filed
+    assert [a.marker for a in spec.appends] == [f"<!-- fact:follow-up run-1/{n} -->" for n in (1, 2, 3)]
+    assert spec.dedupe_warning is None
+    assert result.outcome == RunOutcome.SUCCEEDED
+    [tasks] = result.outputs
+    assert tasks.data == {"created": {}, "edited": [IDEA_KEY]}
+    *_, ended = fakes.of(REPORT_STATUS)
+    assert (ended.event, ended.detail) == ("completed", IDEA_KEY)
+
+
+async def test_follow_ups_all_covered_file_nothing() -> None:
+    covered = [
+        {"follow_up": n, "decision": "covered", "key": "gh:acme/widget#6", "text": "", "why": "#6 does it."}
+        for n in (1, 2, 3)
+    ]
+    filer = Filer()
+
+    result, _ = await _run(filer, THREE, open_tasks=OPEN, dedupe=_decided(*covered))
+
+    [spec] = filer.calls
+    assert (spec.proposal, spec.appends) == (None, [])
+    assert [(c.title, c.key) for c in spec.covered] == [(f"Idea {i}", "gh:acme/widget#6") for i in (1, 2, 3)]
+    assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
+
+
+async def test_a_failed_dedupe_session_files_every_follow_up_as_new_with_a_warning() -> None:
+    filer = Filer()
+    crash = ApplicationError("the session crashed", non_retryable=True)
+
+    result, _ = await _run(filer, THREE, open_tasks=OPEN, dedupe=crash)
+
+    [spec] = filer.calls
+    assert spec.proposal is not None
+    assert [s.split("\n")[0] for s in spec.proposal.create[0].body.split("\n\n## ")[1:]] == [
+        "Idea 1",
+        "Idea 2",
+        "Idea 3",
+    ]
+    assert spec.appends == []
+    assert spec.dedupe_warning is not None
+    assert "the dedupe session failed" in spec.dedupe_warning
+    assert result.outcome == RunOutcome.SUCCEEDED

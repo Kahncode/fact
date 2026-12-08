@@ -22,6 +22,7 @@ from fact.api.routers import (
     interactive,
     notifications,
     onboarding,
+    open_tasks,
     planning,
     planning_drafts,
     pool_pauses,
@@ -134,6 +135,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
     mount(app, tasks.router)
+    mount(app, open_tasks.router)
     mount(app, project_tasks.router)
     mount(app, planning.router)
     mount(app, planning_drafts.router)
