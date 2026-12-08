@@ -7,15 +7,19 @@ the key names, with that repository's installation token; a key of another sourc
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import httpx
 from fact.core.github.app import split_full_name
+from fact.core.github.authorship import app_bodies
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.tasks.base import TaskStatus, parse_key
 from fact.core.types import PRRef
+
+if TYPE_CHECKING:
+    from fact.core.github.app import GitHubApp
 
 log = get_logger(__name__)
 
@@ -98,6 +102,7 @@ def pr_list(prs: list[PRRef]) -> str:
 
 
 class GitHubIssueWrites:
+    app: GitHubApp
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
 
     @asynccontextmanager
@@ -126,11 +131,23 @@ class GitHubIssueWrites:
             next_url = response.links.get("next", {}).get("url")
         return items
 
-    async def comment(self, key: str, text: str) -> None:
+    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+        """
+        Comment `text` on the issue; with `marker`, end it with the marker and post nothing when it is there already.
+
+        The marker counts only in a comment of the App's bot user (`app_bodies`), so a person typing it suppresses
+        nothing.
+        """
         async with self._issue_client(key, "comment") as issue:
             if issue is None:
                 return
             client, path = issue
+            if marker:
+                slug = (await self.app.app_info()).slug
+                if marker in app_bodies(await self._pages(client, f"{path}/comments?per_page=100"), slug):
+                    log.info("task_comment_already_posted", task_key=key, marker=marker)
+                    return
+                text = f"{text}\n\n{marker}"
             await client.post(f"{path}/comments", json={"body": text})
         log.info("task_commented", task_key=key, chars=len(text))
 
@@ -201,9 +218,9 @@ class GitHubIssueWrites:
         await _graphql(client, _SET_STATUS, {"issueId": str(found["node_id"]), "statusId": status_id})
         log.info("task_status_advanced", task_key=key, status=status, previous=current)
 
-    async def link_prs(self, key: str, prs: list[PRRef]) -> None:
+    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
         if prs:
-            await self.comment(key, pr_list(prs))
+            await self.comment(key, pr_list(prs), marker)
 
     async def close(self, key: str) -> None:
         """Close the issue as completed, so tasks that depend on it count it done."""

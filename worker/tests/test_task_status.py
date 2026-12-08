@@ -1,6 +1,7 @@
 """`report_status`: each run event reaches the task's source as labels, comments, PR links or closing."""
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -8,6 +9,7 @@ import httpx
 import pytest
 from fact.core.activity_contract import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
+from fact.core.github.client import error_for
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import TaskStatus
 from fact.core.tasks.events import NEEDS_HUMAN, RUNNING, report
@@ -35,13 +37,15 @@ class FakeSource:
     def __init__(self) -> None:
         self.calls: list[tuple[str, Any]] = []
 
-    async def comment(self, key: str, text: str) -> None:
+    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+        del marker
         self.calls.append(("comment", (key, text)))
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
         self.calls.append(("set_labels", (key, add, remove)))
 
-    async def link_prs(self, key: str, prs: list[PRRef]) -> None:
+    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
+        del marker
         self.calls.append(("link_prs", (key, prs)))
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
@@ -145,6 +149,42 @@ async def test_a_project_registered_without_a_path_reports_through_the_served_ch
 
 
 PERMANENT = {404}
+
+
+def _github_error(status: int, message: str = "", **headers: str) -> GitHubError:
+    request = httpx.Request("PATCH", "https://api.github.com/repos/acme/widget/issues/199")
+    response = httpx.Response(status, json={"message": message} if message else {}, headers=headers, request=request)
+    return error_for(response)
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (_github_error(403, "Resource not accessible by integration"), True),
+        (_github_error(404, "Not Found"), True),
+        (_github_error(403, "", **{"Retry-After": "60"}), False),
+        (_github_error(403, "", **{"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1"}), False),
+        (_github_error(403, "You have exceeded a secondary rate limit. Please wait a few minutes."), False),
+        (_github_error(429, ""), False),
+        (_github_error(502, ""), False),
+    ],
+)
+def test_only_a_refusal_for_good_is_permanent(error: GitHubError, expected: bool) -> None:  # noqa: FBT001
+    assert task_status.permanent(error) is expected
+
+
+async def test_a_rate_limited_attempt_waits_at_least_retry_after(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def limited(*_: object) -> None:
+        raise _github_error(403, "secondary rate limit", **{"Retry-After": "90"})
+
+    monkeypatch.setattr(task_status, "report", limited)
+    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
+    with pytest.raises(ApplicationError) as err:
+        await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
+    assert not err.value.non_retryable
+    assert err.value.next_retry_delay == timedelta(seconds=90)
 
 
 @pytest.mark.parametrize("status", [404, 502])

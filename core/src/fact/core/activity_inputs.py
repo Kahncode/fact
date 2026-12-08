@@ -482,6 +482,8 @@ class ReportStatusInput(_Input):
     run_url: str = ""
     detail: str = ""  # what a gate needs from a person, or why the run ended
     prs: list[PRRef] = Field(default_factory=list)  # for `prs_opened`
+    # what tells this event apart from another of the same event in the run (a gate's id), for its comment's marker
+    event_key: str = ""
 
 
 class ClassifySignalsInput(_Input):

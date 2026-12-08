@@ -4,6 +4,10 @@ Thin `httpx.AsyncClient` factory for the GitHub REST API, with readable errors f
 Every write it sends is scrubbed of secrets first (`fact.core.github.scrubbing`).
 """
 
+import re
+import time
+from datetime import timedelta
+
 import httpx
 from fact.core.github.scrubbing import ScrubbingClient
 
@@ -12,12 +16,65 @@ DEFAULT_TIMEOUT_S = 30.0
 _MESSAGE_LIMIT = 300
 
 
-class GitHubError(Exception):
-    """A GitHub API call failed. `status_code` is the HTTP status; the message never carries credentials."""
+_RATE_LIMIT_STATUSES = (403, 429)
+_RATE_LIMIT_MESSAGE = re.compile(r"rate limit", re.IGNORECASE)
 
-    def __init__(self, message: str, status_code: int | None = None) -> None:
+
+class GitHubError(Exception):
+    """
+    A GitHub API call failed. `status_code` is the HTTP status; the message never carries credentials.
+
+    An error built from a response (`error_for`) also keeps what tells a rate limit: GitHub's `Retry-After` (seconds),
+    `X-RateLimit-Remaining` and `X-RateLimit-Reset` (epoch seconds), and its own message. A secondary rate limit is a
+    403 (sometimes a 429) with `Retry-After` or a message naming it; a primary one has `X-RateLimit-Remaining: 0`.
+    """
+
+    def __init__(  # noqa: PLR0913 - the headers a rate limit is told by
+        self,
+        message: str,
+        status_code: int | None = None,
+        *,
+        github_message: str = "",
+        retry_after: str | None = None,
+        rate_limit_remaining: str | None = None,
+        rate_limit_reset: str | None = None,
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.github_message = github_message
+        self.retry_after = retry_after
+        self.rate_limit_remaining = rate_limit_remaining
+        self.rate_limit_reset = rate_limit_reset
+
+    @property
+    def rate_limited(self) -> bool:
+        """Whether GitHub refused for a rate limit, primary or secondary, rather than for good (a plain 403)."""
+        if self.status_code not in _RATE_LIMIT_STATUSES:
+            return False
+        return (
+            self.retry_after is not None
+            or (self.rate_limit_remaining or "").strip() == "0"
+            or bool(_RATE_LIMIT_MESSAGE.search(self.github_message))
+        )
+
+    def retry_delay(self, now: float | None = None) -> timedelta | None:
+        """
+        How long GitHub asks to wait before trying again: `Retry-After`, else the reset of a spent primary limit.
+
+        None when it says neither; `now` (epoch seconds) defaults to the clock.
+        """
+        if self.retry_after is not None:
+            try:
+                return timedelta(seconds=max(0.0, float(self.retry_after)))
+            except ValueError:
+                pass  # an HTTP date: GitHub sends seconds, so fall back to the reset time
+        if (self.rate_limit_remaining or "").strip() == "0" and self.rate_limit_reset:
+            try:
+                reset = float(self.rate_limit_reset)
+            except ValueError:
+                return None
+            return timedelta(seconds=max(0.0, reset - (time.time() if now is None else now)))
+        return None
 
 
 class GitHubAuthError(GitHubError):
@@ -49,14 +106,26 @@ def _github_message(response: httpx.Response) -> str:
 
 
 def error_for(response: httpx.Response) -> GitHubError:
-    """Build the exception for an error response. Uses the method, URL and GitHub's message, never headers."""
+    """
+    Build the exception for an error response. Its message uses the method, URL and GitHub's message, never headers.
+
+    It keeps the rate limit headers apart (`GitHubError.rate_limited`), none of which is a credential.
+    """
     request = response.request
     cls, hint = _HINTS.get(response.status_code, (GitHubError, "GitHub request failed"))
     detail = _github_message(response)
     message = f"{hint} ({response.status_code} on {request.method} {request.url.path})"
     if detail:
         message += f": {detail}"
-    return cls(message, response.status_code)
+    headers = response.headers
+    return cls(
+        message,
+        response.status_code,
+        github_message=detail,
+        retry_after=headers.get("retry-after"),
+        rate_limit_remaining=headers.get("x-ratelimit-remaining"),
+        rate_limit_reset=headers.get("x-ratelimit-reset"),
+    )
 
 
 async def _raise_on_error(response: httpx.Response) -> None:

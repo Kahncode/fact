@@ -180,7 +180,14 @@ class TaskSource(Protocol):
         """Whether the task was closed in its source (done or dropped); an unknown task is closed too."""
         ...
 
-    async def comment(self, key: str, text: str) -> None: ...
+    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+        """
+        Comment `text` on the task.
+
+        With `marker` (a hidden `<!-- fact:... -->`), the comment ends with it and is posted only when no comment of
+        the App's bot user already holds it, so a retried write never posts twice (`fact.core.github.authorship`).
+        """
+        ...
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None: ...
 
@@ -196,7 +203,9 @@ class TaskSource(Protocol):
         """
         ...
 
-    async def link_prs(self, key: str, prs: list[PRRef]) -> None: ...
+    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
+        """Comment the list of the run's PRs on the task; `marker` makes it idempotent, as for `comment`."""
+        ...
 
     async def close(self, key: str) -> None:
         """Close the task as done; a source whose task is never closed (a scheduled task) only logs it."""
