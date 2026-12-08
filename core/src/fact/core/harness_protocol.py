@@ -83,6 +83,18 @@ class MessageEvent(_Event):
     text: str
 
 
+class TextDeltaEvent(_Event):
+    """
+    Text the agent is writing, as it comes: appended to the assistant message it grows until that `message` arrives.
+
+    The complete `message` replaces the deltas before it (a reader shows the growing text meanwhile); a harness that
+    sends none is read the same way, its messages arriving whole.
+    """
+
+    event: Literal["text_delta"] = "text_delta"
+    text: str
+
+
 class ToolCallEvent(_Event):
     event: Literal["tool_call"] = "tool_call"
     id: str
@@ -119,12 +131,13 @@ class ProgressEvent(_Event):
 
 
 HarnessEvent = Annotated[
-    MessageEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
+    MessageEvent | TextDeltaEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
     Field(discriminator="event"),
 ]
 EVENT_ADAPTER: TypeAdapter[HarnessEvent] = TypeAdapter(HarnessEvent)
 EVENT_MODELS: dict[str, type[_Event]] = {
     "message": MessageEvent,
+    "text_delta": TextDeltaEvent,
     "tool_call": ToolCallEvent,
     "tool_result": ToolResultEvent,
     "usage": UsageEvent,

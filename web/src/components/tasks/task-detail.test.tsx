@@ -410,3 +410,73 @@ test("a task holding a planning draft reads Resume planning and offers Discard d
   fireEvent.click(within(confirm).getByRole("button", { name: "Discard draft" }));
   await expect.poll(() => discarded).toEqual([drafted.key]);
 });
+
+// An idea nobody asked for: the task Drop is for.
+const IDEA: Schemas["TaskDetail"] = {
+  ...HELD,
+  state: "idea",
+  labels: ["fact:idea"],
+  blocked_by: [],
+  depends_on: [],
+  queue: "not_ready",
+  hold: null,
+  task_hold: null,
+};
+
+test("Drop opens a form under the header, and Enter drops the task with the note, without a dialog", async () => {
+  const sent: unknown[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/drop",
+      async ({ params, request, response }) => {
+        sent.push([params.key, await request.json()]);
+        return response(200).json({ ...IDEA, state: "closed", close_reason: "not_planned" });
+      },
+    ),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={IDEA} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+  const form = screen.getByRole("form", { name: "Drop task" });
+  const note = within(form).getByRole("textbox", { name: "Why drop it" });
+  fireEvent.change(note, { target: { value: "Not worth it" } });
+  fireEvent.keyDown(note, { key: "Enter" });
+
+  await expect.poll(() => sent).toEqual([["gh:acme/app#1", { note: "Not worth it" }]]);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await waitFor(() => {
+    expect(screen.queryByRole("form", { name: "Drop task" })).toBeNull();
+  });
+});
+
+test.each<[string, Schemas["TaskDetail"], boolean]>([
+  ["an idea", IDEA, true],
+  ["a planned task", { ...IDEA, state: "planned", labels: ["fact:planned"] }, true],
+  [
+    "a ready task",
+    { ...IDEA, state: "ready", labels: ["fact:ready"], queue: "next", position: 1 },
+    true,
+  ],
+  ["a task held for a person", HELD, false],
+  ["a closed task", { ...IDEA, state: "closed", queue: null, close_reason: "completed" }, false],
+  ["a scheduled task", SCHEDULED, false],
+  ["a planning session task", { ...IDEA, key: "fact:acme/plan-1", url: null, labels: [] }, false],
+])("Drop on %s: %s", async (_case, task, offered) => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={task} />);
+
+  await screen.findByRole("heading", { name: task.title });
+  expect(screen.queryByRole("button", { name: "Drop" }) !== null).toBe(offered);
+});
+
+test("a viewer sees Drop off with why", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asSignedIn("read", <TaskDetail project="acme" task={IDEA} />));
+
+  await expectReadOnly(await screen.findByRole("button", { name: "Drop" }), VIEWER_HINT);
+});

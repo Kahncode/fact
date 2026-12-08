@@ -1,9 +1,11 @@
 // An agent step's transcript (fact's transcript events, one per line of `events.jsonl`: the harness protocol's
-// `message`, `tool_call`, `tool_result`, `usage`, `session` and `progress`; docs/spec/09-runners-and-harnesses.md,
+// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session` and `progress`; docs/spec/09-runners-and-harnesses.md,
 // Harnesses) as what the Step output view shows (docs/spec/11-ui-and-notifications.md, Pages, refined: Step output):
 // the session's messages in full, the tool activity between two messages folded into one work row, and the usage it
 // reported last. Every harness writes the same events, so every session shows the same way; the harness's own output
 // is the raw transcript, a download for debugging. `session` and `progress` show nothing here (progress is the log's).
+// A `text_delta` grows the agent's message being written until that `message` arrives and replaces it in
+// place, under the same key; the stored file keeps no deltas, only a step followed live sends them.
 
 export type TranscriptEvent = Record<string, unknown>;
 
@@ -100,12 +102,16 @@ class Builder {
   readonly main: Agent = { id: "", name: "Main", task: "", call: undefined, items: [] };
   private readonly calls = new Map<string, ToolCall>();
   private open: ToolCall[] | undefined; // the work row still taking calls
+  private growing: (Item & { itemType: "text" }) | undefined; // the agent's message its deltas are writing
   private keys = 0;
 
   add(event: TranscriptEvent) {
     switch (event.event) {
       case "message":
         this.text(event.role === "user" ? "user" : "agent", str(event.text) ?? "");
+        break;
+      case "text_delta":
+        this.delta(str(event.text) ?? "");
         break;
       case "tool_call":
         this.toolCall(event);
@@ -126,12 +132,35 @@ class Builder {
   }
 
   private text(role: "agent" | "user", text: string) {
+    const growing = this.growing;
+    this.growing = undefined;
+    if (growing && role === "agent") {
+      // the whole message replaces its deltas, in place
+      const index = this.main.items.indexOf(growing);
+      if (text.trim()) this.main.items[index] = { itemType: "text", key: growing.key, role, text };
+      else this.main.items.splice(index, 1);
+      return;
+    }
     if (!text.trim()) return;
     this.open = undefined;
     this.main.items.push({ itemType: "text", key: this.key(), role, text });
   }
 
+  private delta(text: string) {
+    if (this.growing) {
+      const grown = { ...this.growing, text: this.growing.text + text };
+      this.main.items[this.main.items.indexOf(this.growing)] = grown;
+      this.growing = grown;
+      return;
+    }
+    if (!text) return;
+    this.open = undefined;
+    this.growing = { itemType: "text", key: this.key(), role: "agent", text };
+    this.main.items.push(this.growing);
+  }
+
   private toolCall(event: TranscriptEvent) {
+    this.growing = undefined; // a session cut short in its text keeps what it wrote
     const id = str(event.id);
     const call: ToolCall = {
       id: id === undefined || id === "" ? this.key() : id,

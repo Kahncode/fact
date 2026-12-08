@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 FIXTURES = Path(__file__).parent / "fixtures"
 OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"
+PARTIAL_STREAM = FIXTURES / "claude_stream_partial.jsonl"  # partial messages: a reply, then the structured answer
 FAKE = [sys.executable, str(FIXTURES / "fake_claude.py")]
 SESSION = "80ea6d1c-fe93-46a2-866a-e0872757af8d"  # the session id of claude_stream_ok.jsonl
 
@@ -94,9 +95,37 @@ async def test_a_session_prints_the_raw_stream_writes_events_and_names_its_sessi
     assert run.events()[0].text == prompt
     recorded = run.recorded()
     assert recorded["prompt"] == prompt
-    assert recorded["argv"][:4] == ["-p", "--output-format", "stream-json", "--verbose"]
+    assert recorded["argv"][:5] == ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose"]
     assert recorded["disable_auto_memory"] == "1"
     assert recorded["entrypoint"] is None  # never inherited: Claude Code reports its own
+
+
+async def test_partial_messages_stream_as_text_deltas_and_the_reply_is_the_text_before_the_answer(
+    run: Run, monkeypatch: pytest.MonkeyPatch, capsysbinary: pytest.CaptureFixture[bytes]
+) -> None:
+    monkeypatch.setenv("FAKE_STREAM", str(PARTIAL_STREAM))
+
+    result = await run(HarnessRequest(prompt="plan", answer_schema={"type": "object"}))
+
+    reply = "**Round 1**\n\n1.1 Which storage? Recommended: Postgres."
+    assert (result.end, result.final_message) == ("answered", reply)  # never the "Done." after the answer
+    assert result.answer == {"status": "done", "summary": "asked round 1", "plan_complete": False}
+    texts = [(e.event, e.text) for e in run.events() if e.event in {"text_delta", "message"}][1:]  # past the prompt
+    assert texts == [
+        ("text_delta", "Let me look"),
+        ("text_delta", " at the spec."),
+        ("message", "Let me look at the spec."),
+        ("text_delta", "**Round 1**\n\n"),
+        ("text_delta", "1.1 Which storage?"),
+        ("text_delta", " Recommended: Postgres."),
+        ("message", reply),
+        ("text_delta", "Done."),
+        ("message", "Done."),
+    ]
+    raw = capsysbinary.readouterr().out.decode().splitlines()
+    assert [json.loads(line)["type"] for line in raw] == [  # the raw transcript gets each message whole
+        "system", "assistant", "assistant", "user", "assistant", "assistant", "user", "assistant", "result"
+    ]  # fmt: skip
 
 
 async def test_a_container_session_keeps_its_store_on_the_volume_and_resumes_from_another_workspace(

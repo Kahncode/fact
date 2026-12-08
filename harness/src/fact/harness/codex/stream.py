@@ -39,6 +39,7 @@ class Collector:
     def __init__(self) -> None:
         self.session_id: str | None = None
         self.last_message: str | None = None
+        self.previous_message: str | None = None  # the one before it: the reply, when the last is the answer
         self.usage: dict[str, Any] | None = None  # the last `turn.completed`'s: the session's whole
         self.turns_completed = 0
         self.failure: str | None = None  # what stopped the session: `turn.failed`'s message, else the last `error`'s
@@ -60,7 +61,7 @@ class Collector:
         elif kind == "error":
             self.failure = str(event.get("message") or "")
         elif kind == "item.completed" and item.get("type") == "agent_message" and isinstance(item.get("text"), str):
-            self.last_message = item["text"]
+            self.previous_message, self.last_message = self.last_message, item["text"]
         elif kind == "item.completed" and item.get("type") == "command_execution" and item.get("status") == "declined":
             self.denials.append(ToolDenial(tool_name=SHELL, tool_input={"command": str(item.get("command") or "")}))
 

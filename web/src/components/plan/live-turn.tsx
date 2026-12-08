@@ -6,22 +6,28 @@ import { Markdown } from "@/components/markdown";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
 import { buildTranscript, parseEvent, type Item } from "@/lib/transcript";
 
-// The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as what it says and
-// the tools it uses, until the turn records its reply in the conversation.
+// The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as the tools it
+// uses and, once it writes, its reply growing as its text deltas arrive, laid out as the conversation's agent message
+// that replaces it once the turn records the reply, so the text stays where it is.
 
 type Run = Schemas["RunDetail"];
 
 const SHOWN = 4; // the last few things it did
 
-function Streamed({ step }: { step: StepAttempt }) {
+/** What to show: the text it is writing once it writes after its last tool call, else the last few things it did. */
+function shown(items: readonly Item[]): Item[] {
+  const last = items.at(-1);
+  return last?.itemType === "text" && last.role === "agent" ? [last] : items.slice(-SHOWN);
+}
+
+function Streamed({ step, project }: { step: StepAttempt; project: string | undefined }) {
   const output = useOutputStream(step, "transcript", parseEvent);
   const agent = useMemo(() => buildTranscript(output.items, output.count), [output]);
-  const items: Item[] = agent.items.slice(-SHOWN);
   return (
     <>
-      {items.map((item) =>
+      {shown(agent.items).map((item) =>
         item.itemType === "text" && item.role === "agent" ? (
-          <Markdown key={item.key} text={item.text} reading={false} />
+          <Markdown key={item.key} text={item.text} reading={false} project={project} />
         ) : item.itemType === "work" ? (
           <p key={item.key} className="font-mono text-xs text-muted-foreground">
             {item.calls.map((call) => call.name).join(" · ")}
@@ -32,18 +38,40 @@ function Streamed({ step }: { step: StepAttempt }) {
   );
 }
 
-export function LiveTurn({ run, stageId }: { run: Run; stageId: string }) {
-  const step = run.steps.findLast((each) => each.stage_id === stageId && each.status === "running");
+/** The turn's step: the stage's last one started after the conversation's last message (none once it replied). */
+function turnStep(run: Run, stageId: string, since: string | undefined) {
+  const after = since === undefined ? -Infinity : Date.parse(since);
+  return run.steps.findLast(
+    (each) =>
+      each.stage_id === stageId &&
+      each.started_at !== null &&
+      (each.status === "running" || Date.parse(each.started_at) > after),
+  );
+}
+
+export function LiveTurn({
+  run,
+  stageId,
+  since,
+  project,
+}: {
+  run: Run;
+  stageId: string;
+  /** When the conversation's last message was recorded: a step started before it is an earlier turn's. */
+  since?: string | undefined;
+  project?: string | undefined;
+}) {
+  const step = turnStep(run, stageId, since);
   return (
-    <li
-      aria-live="polite"
-      className="flex flex-col gap-1 rounded-md border border-dashed px-3 py-2"
-    >
-      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <Icon name="agent" />
-        Thinking…
+    <li aria-live="polite" className="flex max-w-[72ch] flex-col gap-1">
+      <span className="flex items-baseline gap-2 text-sm">
+        <b className="font-medium">Planner</b>
+        <span className="inline-flex items-center gap-1 self-center text-xs text-muted-foreground">
+          <Icon name="agent" />
+          Thinking…
+        </span>
       </span>
-      {step && <Streamed step={step} />}
+      {step && <Streamed step={step} project={project} />}
     </li>
   );
 }

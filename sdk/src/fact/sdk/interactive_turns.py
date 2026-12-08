@@ -1,5 +1,6 @@
 """The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
+import json
 from datetime import timedelta
 from typing import Any
 
@@ -8,23 +9,43 @@ from fact.core.proposal import ApplyResult, Proposal, subject_refusal
 from fact.core.types import PROPOSAL_KEY, RunOutput
 from pydantic import BaseModel, ValidationError
 
-REPLY_PROPERTY = {
-    "type": "string",
-    "description": "Your reply to the person, in markdown: what you found, did or propose, and your questions.",
-}
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
 
 
 def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
-    """Return what a turn's answer adds to the prompt's schema: `reply`, and `output` as the step's model."""
-    properties: dict[str, Any] = {"reply": REPLY_PROPERTY}
-    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
+    """
+    Return what a turn's answer adds to the prompt's schema: `output` as the step's model, none without one.
+
+    The reply is no field of the answer: it is the agent's final text, written before the answer (`StepResult.final_message`),
+    so the person reads it as it is written.
+    """
+    properties: dict[str, Any] = {}
+    extra: dict[str, Any] = {"properties": properties}
     if output is not None:
         schema = output.model_json_schema()
         if defs := schema.pop("$defs", None):
             extra["$defs"] = defs
         properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
     return extra
+
+
+NO_REPLY = "(No reply this turn: the agent gave only its structured answer.)"
+
+
+def turn_reply(final_message: str, outputs: dict[str, Any]) -> str:
+    """
+    Return a turn's reply: the agent's final text, unless that text is the structured answer itself.
+
+    A harness whose answer is the agent's last message (Codex's `--output-schema`) gives the answer as its final
+    message when the agent wrote no text before it: never a reply to show.
+    """
+    try:
+        parsed = json.loads(final_message)
+    except ValueError:
+        parsed = None
+    if final_message.strip() and not isinstance(parsed, dict):
+        return final_message
+    return str(outputs.get("question") or NO_REPLY)
 
 
 def applied_text(result: object) -> str:

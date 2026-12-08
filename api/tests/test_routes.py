@@ -219,6 +219,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/drop", "POST"): [
+        "test_project_task_drop.test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept",
+        "test_project_task_drop.test_a_planned_task_drops_without_a_note",
+        "test_project_task_drop.test_a_task_drop_is_not_offered_on_is_refused_and_nothing_closes",
+        "test_project_task_drop.test_a_created_internal_task_closes_dropped_and_a_scheduled_or_session_task_is_refused",
+    ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",

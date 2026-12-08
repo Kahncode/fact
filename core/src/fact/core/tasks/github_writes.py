@@ -1,5 +1,5 @@
 """
-The write-back half of the GitHub Issues task source: comments, labels, status, the factory's context section, closing.
+The write-back half of the GitHub Issues task source: comments, labels, status, the factory's context section, closing (done or dropped).
 
 `GitHubIssueWrites` is a mixin of `GitHubIssuesSource`, which provides `_client`; it also holds `_pages`, which both use. Each write goes to the repository
 the key names, with that repository's installation token; a key of another source is only logged.
@@ -220,3 +220,13 @@ class GitHubIssueWrites:
                 log.info("task_already_closed", task_key=key)
                 return
         log.info("task_closed", task_key=key)
+
+    async def drop(self, key: str, comment: str) -> None:
+        """Comment who dropped the issue from fact (and why), then close it as not planned; its labels stay."""
+        async with self._issue_client(key, "drop") as issue:
+            if issue is None:
+                return
+            client, path = issue
+            await client.post(f"{path}/comments", json={"body": comment})
+            await client.patch(path, json={"state": "closed", "state_reason": "not_planned"})
+        log.info("task_dropped", task_key=key)

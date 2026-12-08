@@ -7,14 +7,14 @@ import {
   withState,
   type TasksSearch,
 } from "@/lib/tasks-search";
-import { TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
+import { FILTER_STATUSES, TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { task } from "@/test/fixtures";
 
 test("the planning phase filter is gone: ideas are a state, session tasks plain tasks", () => {
   expect(parseTasksSearch({ planning_phase: "draft" })).toEqual({});
 });
 
-test("a closed session task shows only under Done or Closed, an open one everywhere", () => {
+test("a closed session task shows only under Done or Dropped, an open one everywhere", () => {
   const committed = task({
     key: "fact:acme/plan-3",
     state: "closed",
@@ -28,23 +28,24 @@ test("a closed session task shows only under Done or Closed, an open one everywh
     close_reason: "dropped",
   });
   const going = task({ key: "fact:acme/plan-5", labels: [] });
-  const closedTask = task({
+  const dropped = task({
     key: "gh:acme/app#9",
     state: "closed",
     queue: null,
     close_reason: "not_planned",
   });
-  const all = [committed, abandoned, going, closedTask];
-  expect(all.filter((each) => matchesSearch(each, {}))).toEqual([going, closedTask]);
+  const all = [committed, abandoned, going, dropped];
+  expect(all.filter((each) => matchesSearch(each, {}))).toEqual([going, dropped]);
   expect(all.filter((each) => matchesSearch(each, { state: "done" }))).toEqual([committed]);
-  expect(all.filter((each) => matchesSearch(each, { state: "closed" }))).toEqual([
+  expect(all.filter((each) => matchesSearch(each, { state: "dropped" }))).toEqual([
     abandoned,
-    closedTask,
+    dropped,
   ]);
 });
 
-test("the Status filter is read from ?state= on the nine states, and nothing else", () => {
-  for (const state of TASK_STATUSES) expect(parseTasksSearch({ state })).toEqual({ state });
+test("the Status filter is read from ?state= on its states (Closed is not one), and nothing else", () => {
+  for (const state of FILTER_STATUSES) expect(parseTasksSearch({ state })).toEqual({ state });
+  expect(parseTasksSearch({ state: "closed" })).toEqual({});
   expect(parseTasksSearch({ state: "blocked" })).toEqual({});
   expect(parseTasksSearch({ state: "needs_human" })).toEqual({});
 });
@@ -94,7 +95,13 @@ const EACH: Record<TaskStatusName, ReturnType<typeof task>> = {
     last_run: { ...run, status: "waiting", waiting_for: "review", prs: [{ ...PR, state: "open" }] },
   }),
   done: task({ key: "gh:acme/app#8", state: "closed", queue: null, close_reason: "completed" }),
-  closed: task({ key: "gh:acme/app#9", state: "closed", queue: null, close_reason: "not_planned" }),
+  dropped: task({
+    key: "gh:acme/app#9",
+    state: "closed",
+    queue: null,
+    close_reason: "not_planned",
+  }),
+  closed: task({ key: "gh:acme/app#10", state: "closed", queue: null, close_reason: "deleted" }),
 };
 
 test.each(TASK_STATUSES)("the Status filter %s keeps the tasks in that state alone", (state) => {
@@ -102,9 +109,9 @@ test.each(TASK_STATUSES)("the Status filter %s keeps the tasks in that state alo
   expect(kept).toEqual([EACH[state]]);
 });
 
-test("Done and Closed list the closed tasks, every other state the open ones", () => {
-  const closedOnes = TASK_STATUSES.filter((state) => showsClosed(withState({}, state)));
-  expect(closedOnes).toEqual(["done", "closed"]);
+test("Done and Dropped list the closed tasks, every other state the open ones", () => {
+  const closedOnes = FILTER_STATUSES.filter((state) => showsClosed(withState({}, state)));
+  expect(closedOnes).toEqual(["done", "dropped"]);
   const back: TasksSearch = withState({ view: "all", closed: true, state: "done" }, "idea");
   expect(back).toEqual({ view: "all", state: "idea" });
   expect(showsClosed(withState({ closed: true }, undefined))).toBe(true); // All keeps the toggle

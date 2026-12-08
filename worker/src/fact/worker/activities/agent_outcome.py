@@ -18,8 +18,14 @@ from typing import Any
 import jsonschema
 from fact.core.enums import StepOutcome
 from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessResult
+from fact.core.types import cut_text
 
 OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact
+
+
+def final_text(text: str) -> str:
+    """Return the agent's final text as the step returns it: cut to `OUTPUTS_MAX_BYTES`, saying so, as it travels too."""
+    return cut_text(text, OUTPUTS_MAX_BYTES, whole="in the step's transcript")
 
 
 def denied(result: HarnessResult) -> str:

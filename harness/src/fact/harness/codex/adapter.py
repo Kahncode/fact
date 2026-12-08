@@ -262,6 +262,8 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
     )
     end = session_end(collector, answer, exit_code, stderr)
     final = collector.last_message if end in {"answered", "no_answer"} else None
+    if end == "answered":  # with `--output-schema` the last message is the answer: the text before it is the reply
+        final = collector.previous_message or final
     final = final or collector.failure or stderr.strip() or f"codex exited with code {exit_code} without an answer"
     return HarnessResult(
         end=end,
