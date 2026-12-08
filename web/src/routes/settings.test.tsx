@@ -73,13 +73,6 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
           step: "ship",
           merge_method: "rebase",
           auto_merge: false,
-          classify: {
-            schema_paths: ["core/migrations/**"],
-            api_paths: [],
-            always_review_paths: [],
-            review_spec_ambiguous: true,
-            review_before_merge_paths: [".railway/**"],
-          },
         },
       ],
       lines: { start: 1, end: 9 },
@@ -296,7 +289,7 @@ test("the factory project's settings are read-only: no edit action and no danger
   expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
-test("merging and classify rules show under the workflow's change set, not the project", async () => {
+test("merging shows under the workflow's change set, not the project, and no classify rules", async () => {
   serve({ paused: false, calls: [] });
   renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
@@ -304,7 +297,7 @@ test("merging and classify rules show under the workflow's change set, not the p
   expect(within(screen.getByRole("article", { name: "standard" })).getByRole("region")).toBe(step);
   expect(within(step).getByLabelText("Merge method")).toHaveTextContent("rebase");
   expect(within(step).getByLabelText("Auto-merge")).toHaveTextContent("Off");
-  expect(within(step).getByLabelText("Schema paths")).toHaveTextContent("core/migrations/**");
+  expect(within(step).queryByLabelText("Schema paths")).not.toBeInTheDocument(); // the project's own code
   const general = screen.getByRole("region", { name: "General" });
   expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
 });

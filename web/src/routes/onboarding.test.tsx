@@ -12,7 +12,7 @@ const PR = {
   number: 3,
   url: "https://github.com/example/widgets/pull/3",
   state: "open",
-  label: null,
+  merge_review: null,
 };
 
 // The onboarding run, stopped at `detect` with its onboarding PR open.

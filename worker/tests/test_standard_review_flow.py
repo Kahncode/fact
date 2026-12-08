@@ -58,6 +58,7 @@ async def test_an_approval_waits_for_ci_on_its_head_and_merges_with_the_steps_me
     assert (result.outcome, finished(fakes)) == (RunOutcome.SUCCEEDED, RunOutcome.SUCCEEDED)
     (merged,) = fakes.of(MERGE_CHANGE_SET)
     assert (merged.prs, merged.method) == ([PR], "rebase")
+    assert result.outputs[0].data["merge_review"] == "human_review"  # fact merged it, after a maintainer approved
     names = _names(fakes)
     first_wait = names.index(WAIT_FOR_REVIEW)
     assert WAIT_FOR_CI in names[first_wait : names.index(MERGE_CHANGE_SET)]  # CI read again on the approved head

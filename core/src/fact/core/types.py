@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
 from fact.core.conversation import RunInstruction
-from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
+from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.run_end import RunEnd
@@ -284,20 +284,28 @@ class RunOutput(_Model):
 
 
 CHANGE_SET_KEY = "change_set"
+MERGE_REVIEW_FIELD = "merge_review"  # a merged change set output's data: how it merged (`MergeReview`)
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
 DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
 SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 
-def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
-    """Return the run's change set as an output: its PRs, at their latest pushed head, and its state."""
+def change_set_output(prs: list[PRRef], state: ChangeSetState, *, merge_review: MergeReview | None = None) -> RunOutput:
+    """
+    Return the run's change set as an output: its PRs, at their latest pushed head, and its state.
+
+    A merged change set also says how it merged (`merge_review`, in its data's `MERGE_REVIEW_FIELD`).
+    """
+    data: dict[str, Any] = {"prs": [pr.model_dump() for pr in prs]}
+    if merge_review is not None:
+        data[MERGE_REVIEW_FIELD] = merge_review.value
     return RunOutput(
         output_type=OutputType.CHANGE_SET,
         key=CHANGE_SET_KEY,
         state=state,
         url=prs[0].url if prs else None,
-        data={"prs": [pr.model_dump() for pr in prs]},
+        data=data,
     )
 
 

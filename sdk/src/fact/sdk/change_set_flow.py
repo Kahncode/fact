@@ -240,9 +240,11 @@ class ChangeSetFlow:
         """
         Merge an approved PR once CI is green on its head; the approval holds through every push fact makes on the way.
 
-        A merge refused as out of date, or a conflict CI sees, takes the base: at most `max_approved_syncs` base merges
+        The change set it completes is recorded `human_review` (`Run.human_review`). A merge refused as out of date, or
+        a conflict CI sees, takes the base: at most `max_approved_syncs` base merges
         in all, then the run ends `needs_human`. Any other refusal tells a person and waits.
         """
+        self.run.human_review = True  # a maintainer approved before fact merges: whatever merges now had a review
         key = (event.pr.repo, event.pr.number)
         left = self.step.max_approved_syncs  # every base merge after the approval counts, a conflict CI saw too
         while True:

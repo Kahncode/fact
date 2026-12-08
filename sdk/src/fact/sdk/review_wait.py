@@ -76,7 +76,8 @@ class ReviewWaitSteps(Component):
         """
         Wait for review until every PR of `prs` is merged or closed; then record the change set and return None.
 
-        The change set is recorded `merged` if all were merged, else `closed`. `on_review` acts on an `approved`,
+        The change set is recorded `merged` if all were merged, else `closed`; a PR merged by someone other than fact
+        (not in `Run.fact_merged`) makes it a human review (`Run.human_review`). `on_review` acts on an `approved`,
         `changes_requested` or `commented` event: None to wait again, or the run's end, which
         this returns. The PRs are waited for at their latest pushed head (`prs`); with no PR there is nothing to wait
         for.
@@ -88,6 +89,11 @@ class ReviewWaitSteps(Component):
             for event in await self.wait_for_review(waiting):
                 if event.review_event_type in {"merged", "closed"}:
                     ended[event.pr.repo, event.pr.number] = event.review_event_type
+                    if (
+                        event.review_event_type == "merged"
+                        and (event.pr.repo, event.pr.number) not in self.run.fact_merged
+                    ):
+                        self.run.human_review = True  # a person merged it themselves
                 elif (end := await on_review(event)) is not None:
                     return end
             waiting = [pr for pr in self.run.prs if (pr.repo, pr.number) in keys - ended.keys()]

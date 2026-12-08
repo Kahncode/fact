@@ -5,8 +5,8 @@ import { RANGE_LABELS, RANGES, rangeStart, type Range } from "@/lib/insights";
 // The Runs page's filters and page, kept in the URL (docs/spec/11-ui-and-notifications.md, Pages, refined: Runs):
 // `?status=running&outcome=failed&started_by=person&workflow=["standard"]&from=2026-11-01&to=2026-11-30&page=2`.
 // Insights links add what it counted (Insights navigation, drill-down and numbers): its range or a UTC day, the
-// workflow version, a stage reached and the attempts there, the failed stage, needed a person, the merge
-// classification, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`. PRs
+// workflow version, a stage reached and the attempts there, the failed stage, needed a person, how the change set
+// merged, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`. PRs
 // merged per day links with `merged` (whether a person acted first), and then its range or day is the merge's.
 
 export const RUN_STATUSES = ["queued", "running", "waiting", "finished"] as const;

@@ -134,13 +134,6 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         "step": "ship",
                         "merge_method": "rebase",
                         "auto_merge": False,
-                        "classify": {
-                            "schema_paths": [],
-                            "api_paths": ["api/openapi.json"],
-                            "always_review_paths": [],
-                            "review_spec_ambiguous": True,
-                            "review_before_merge_paths": [],
-                        },
                     }
                 ],
                 "lines": {"start": 1, "end": 6},  # the whole file, for its link on GitHub
@@ -156,13 +149,6 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         "step": "ship",
                         "merge_method": "rebase",
                         "auto_merge": False,
-                        "classify": {
-                            "schema_paths": [],
-                            "api_paths": ["api/openapi.json"],
-                            "always_review_paths": [],
-                            "review_spec_ambiguous": True,
-                            "review_before_merge_paths": [],
-                        },
                     }
                 ],
                 "lines": None,

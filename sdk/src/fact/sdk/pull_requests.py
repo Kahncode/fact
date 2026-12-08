@@ -6,7 +6,8 @@ run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome
 `lifecycle.record_output`, `follow_up_steps.remember`, and the `pr_title`, `pr_summary`, `pr_fallback`, `assumptions`, `spec_ambiguous`, `prs`,
 `pushed_heads`, `pushed_at` and `change_set` it holds. A push fact refused because its commits hold a secret the runner
 holds (`PUSH_SECRET_REFUSED`) ends the run `needs_human`. Every push records the change set as the run's output (`record_output`),
-`open`; a merge of all its PRs records it `merged`. Waiting for review is in `fact.sdk.review_wait`.
+`open`; a merge of all its PRs records it `merged`, saying how it merged (`MergeReview`: `human_review` once the
+run acted on a maintainer's approval or a person merged a PR, `Run.human_review`; else `auto_merged`). Waiting for review is in `fact.sdk.review_wait`.
 """
 
 import itertools
@@ -32,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
         PRDescription,
         WaitForCIInput,
     )
-    from fact.core.enums import ChangeSetState, StepOutcome
+    from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.types import PRRef, StepResult, change_set_output
     from fact.sdk.change_set import (
@@ -122,8 +123,17 @@ class PullRequestSteps(Component):
         return run.prs
 
     async def record_change_set(self, state: ChangeSetState) -> None:
-        """Record the change set as the run's output: its PRs at their latest pushed head, and `state`."""
-        await self.run.lifecycle.record_output(change_set_output(list(self.run.prs), state))
+        """
+        Record the change set as the run's output: its PRs at their latest pushed head, and `state`.
+
+        A merged one says how it merged: `human_review` when the run acted on a maintainer's approval or a person
+        merged a PR (`Run.human_review`), else `auto_merged` (fact merged it with no one's review).
+        """
+        run = self.run
+        review = None
+        if state == ChangeSetState.MERGED:
+            review = MergeReview.HUMAN_REVIEW if run.human_review else MergeReview.AUTO_MERGED
+        await run.lifecycle.record_output(change_set_output(list(run.prs), state, merge_review=review))
 
     async def post_cost_comment(self, prs: Sequence[PRRef]) -> None:
         """Comment the run's time and cost per step and per model on each PR, or update it; best effort."""
@@ -179,6 +189,8 @@ class PullRequestSteps(Component):
         spec = MergeChangeSetInput(run_id=run.input.run_id, prs=list(prs), method=method)
         merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # type: ignore[assignment]
         run.merged_by_fact = run.merged_by_fact or merged == "merged"
+        if merged == "merged":
+            run.fact_merged |= {(pr.repo, pr.number) for pr in prs}
         if merged == "merged" and {(pr.repo, pr.number) for pr in run.prs} <= {(pr.repo, pr.number) for pr in prs}:
             await self.record_change_set(ChangeSetState.MERGED)
         return merged

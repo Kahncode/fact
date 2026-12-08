@@ -1,12 +1,12 @@
 """
 What a project's workflow code declares for its `ChangeSet` steps, read from the source for the Settings page.
 
-How a change set merges and how it is classified are arguments of the workflow's `ChangeSet` step
-(`merge_method`, `auto_merge`, `classify`; `docs/spec/06-workflow-authoring.md`). The API never imports a project's
+How a change set merges is arguments of the workflow's `ChangeSet` step (`merge_method`, `auto_merge`;
+`docs/spec/06-workflow-authoring.md`); how its workflow decides to ask for a review (`classify`) is the project's own
+code, not shown. The API never imports a project's
 code, so this reads each `.fact/workflows/*.py` file's syntax tree: a class decorated `@workflow("<name>")` and each of
 its class attributes assigned a `ChangeSet(...)` call, those it inherits from a class of these files included. An argument left out is the step's default; one whose value is
-not a literal (nor a module-level name bound to one, nor `ClassifyRules(...)` of literals) is None, set by code this
-cannot read.
+not a literal (nor a module-level name bound to one) is None, set by code this cannot read.
 """
 
 import ast
@@ -14,11 +14,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from fact.core.classification import ClassifyRules
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 CHANGE_SET = "ChangeSet"
-CLASSIFY_RULES = "ClassifyRules"
 WORKFLOW_DECORATOR = "workflow"
 SOURCE_SUFFIX = ".py"
 DEFAULT_MERGE_METHOD = "squash"  # `ChangeSet`'s defaults (`fact.sdk.change_set_step`)
@@ -32,7 +30,6 @@ class ChangeSetSettings(BaseModel):
     step: str  # the class attribute, the step's name
     merge_method: str | None = DEFAULT_MERGE_METHOD
     auto_merge: bool | None = DEFAULT_AUTO_MERGE
-    classify: ClassifyRules | None = ClassifyRules()
 
 
 def _name(node: ast.expr) -> str | None:
@@ -70,18 +67,6 @@ def _literal(node: ast.expr, constants: Mapping[str, Any]) -> Any:  # noqa: ANN4
         return UNREADABLE
 
 
-def _classify(node: ast.expr, constants: Mapping[str, Any]) -> ClassifyRules | None:
-    if not isinstance(node, ast.Call) or _name(node.func) != CLASSIFY_RULES or node.args:
-        return None
-    values = {k.arg: _literal(k.value, constants) for k in node.keywords if k.arg is not None}
-    if len(values) != len(node.keywords) or UNREADABLE in values.values():
-        return None
-    try:
-        return ClassifyRules.model_validate(values)
-    except ValidationError:
-        return None
-
-
 def _typed[T](value: Any, expected: type[T]) -> T | None:  # noqa: ANN401 - any literal
     return value if isinstance(value, expected) else None
 
@@ -93,10 +78,8 @@ def _change_set(step: str, call: ast.Call, constants: Mapping[str, Any]) -> Chan
             found.merge_method = _typed(_literal(keyword.value, constants), str)
         elif keyword.arg == "auto_merge":
             found.auto_merge = _typed(_literal(keyword.value, constants), bool)
-        elif keyword.arg == "classify":
-            found.classify = _classify(keyword.value, constants)
         elif keyword.arg is None:  # `**options`: any of them may be in there
-            found = ChangeSetSettings(step=step, merge_method=None, auto_merge=None, classify=None)
+            found = ChangeSetSettings(step=step, merge_method=None, auto_merge=None)
     return found
 
 
@@ -171,7 +154,7 @@ def _resolved(
     for base in reversed(cls.bases):
         steps.update(_resolved(base, classes, seen | {name}))
     for attribute in cls.attributes & steps.keys() - cls.steps.keys():
-        steps[attribute] = ChangeSetSettings(step=attribute, merge_method=None, auto_merge=None, classify=None)
+        steps[attribute] = ChangeSetSettings(step=attribute, merge_method=None, auto_merge=None)
     steps.update(cls.steps)
     return steps
 
