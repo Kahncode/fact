@@ -5,7 +5,17 @@ from urllib.parse import quote
 
 import pytest
 from fact.core import secrets
-from fact.core.secrets import MARKER, Finding, SecretsError, held_from_settings, scan, scrub, scrub_texts
+from fact.core.secrets import (
+    MARKER,
+    Finding,
+    SecretsError,
+    held_from_settings,
+    scan,
+    scrub,
+    scrub_held,
+    scrub_held_head,
+    scrub_texts,
+)
 from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
 from pydantic import SecretStr
 
@@ -85,6 +95,22 @@ def test_several_texts_are_scrubbed_in_one_scan_each_finding_on_its_own_line() -
     assert [len(s.findings) for s in scrubbed] == [0, 1, 0, 2]
     assert scrubbed[1].findings[0].line == 2  # noqa: PLR2004 - its own text's second line
     assert Finding(line=1, held="pool token") in scrubbed[3].findings
+
+
+def test_a_text_written_in_pieces_holds_back_what_could_begin_a_secret_until_the_next_piece() -> None:
+    held = {"one": "abcdefgh12", "two": "gh12345678"}  # the second begins where the first ends
+
+    assert scrub_held_head("so: abcd", held) == ("so: ", "abcd")  # may begin `one`
+    assert scrub_held_head("so: abcdefgh12", held) == ("so: ", "abcdefgh12")  # whole, but may run into `two`
+    assert scrub_held_head("so: abcdefgh1x", held) == ("so: abcdefgh1x", "")  # can begin nothing any more
+    assert scrub_held_head("so: abcd", {}) == ("so: abcd", "")
+
+    written, unwritten = [], ""
+    for piece in ["so: ab", "cdefgh1", "2 and gh1", "2345678 done"]:
+        head, unwritten = scrub_held_head(unwritten + piece, held)
+        written.append(head)
+    written.append(scrub_held(unwritten, held))  # the last piece, whole
+    assert "".join(written) == f"so: {MARKER} and {MARKER} done"
 
 
 def test_allow_comments_ignore_files_and_configs_change_nothing(

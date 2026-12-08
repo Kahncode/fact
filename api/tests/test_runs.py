@@ -158,9 +158,14 @@ async def _wait_for_a_lock_wait(app: FastAPI) -> None:
     waiting = text(
         "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
     )
+    # pg_stat_activity is read once per transaction: each poll ends its own to see the second writer arrive. A slow
+    # runner can take seconds to get the second request to its lock, hence a deadline, not a count of polls.
+    deadline = asyncio.get_running_loop().time() + 15
     async with app.state.sessions() as session:
-        for _ in range(200):
-            if await session.scalar(waiting):
+        while asyncio.get_running_loop().time() < deadline:
+            found = await session.scalar(waiting)
+            await session.rollback()
+            if found:
                 return
             await asyncio.sleep(0.01)
     pytest.fail("the second writer never waited on the run")
