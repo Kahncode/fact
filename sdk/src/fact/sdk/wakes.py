@@ -7,7 +7,7 @@ wait, which reads GitHub again now. Each wait names its targets (`fact.core.gate
 `sleep` is a timer a wake cuts short (`wait_for_ci`), `race` runs a poll activity and, on a wake, cancels it (its
 running attempt, or the retry backoff between two) and schedules it again at once (`wait_for_review`,
 `wait_for_answer`). A wake while nothing waits on the target changes nothing: each wait only counts the wakes that
-arrive during it. Without webhooks nothing signals, and the waits poll as they always did.
+arrive during it. A wake never changes how often a wait polls; without webhooks nothing signals, and the waits only poll.
 """
 
 import asyncio

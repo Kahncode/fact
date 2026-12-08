@@ -272,14 +272,13 @@ def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
     return assign(found.config.experiments, run_id)
 
 
-def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a keyword
+def run_input(  # noqa: PLR0913 - the task and the run's own facts
     found: FoundTask,
     run_id: str,
     run_url: str = "",
     handoff_ref: str | None = None,
     started_by: StartedBy = StartedBy.PERSON,
     *,
-    webhooks: bool = False,
     number: int | None = None,
     idle_stop: timedelta | None = None,
     runner_workflow: str | None = None,
@@ -319,7 +318,6 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts; `webhooks` a
         runner_pool=found.config.runner_pool,
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
-        webhooks=webhooks,
         proposal=proposal,
         resumed_session=resumed_session,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),

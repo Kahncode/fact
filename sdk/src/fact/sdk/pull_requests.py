@@ -52,8 +52,7 @@ OPEN_PR_STAGE = "open_pr"
 CI_STAGE = "wait_for_ci"
 FIX_CI_STAGE = "fix_ci"
 CI_TIMEOUT = timedelta(minutes=60)  # give up on checks still running after this long
-CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer
-CI_FALLBACK_POLL = timedelta(seconds=60)  # with webhooks on: a check suite's completion wakes the wait first
+CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer a webhook cuts short
 
 
 class PullRequestSteps(Component):
@@ -145,11 +144,10 @@ class PullRequestSteps(Component):
         Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended).
 
         One step, polled every `CI_POLL` by a short `wait_for_ci` activity with a workflow timer in between, so no
-        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). With
-        webhooks on, the timer is `CI_FALLBACK_POLL`, and a `github_event` on the PR cuts it short (`fact.sdk.wakes`).
+        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). A
+        `github_event` on the PR (webhooks on) cuts the timer short (`fact.sdk.wakes`).
         """
         run = self.run
-        interval = CI_FALLBACK_POLL if run.input.webhooks else CI_POLL
         attempt = run.next_attempt(stage_id)
         started = workflow.now()
         done = False
@@ -172,7 +170,7 @@ class PullRequestSteps(Component):
                 run.human.note_outcome(stage_id, attempt, polled.result.outcome)
                 return polled.result
             done = polled.done
-            await run.wakes.sleep(targets, interval, since=mark)
+            await run.wakes.sleep(targets, CI_POLL, since=mark)
         raise AssertionError  # unreachable: `itertools.count` never ends
 
     async def merge_change_set(self, prs: Sequence[PRRef], method: MergeMethod = "squash") -> MergeResult:

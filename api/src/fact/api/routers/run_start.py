@@ -320,7 +320,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             link,
             handoff,
             started_by,
-            webhooks=settings.github_webhooks,
             number=number,
             idle_stop=settings.interactive.idle_stop,
             runner_workflow=pool.runner_workflow if pool else None,

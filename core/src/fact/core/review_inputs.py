@@ -93,7 +93,6 @@ class WaitForAnswerInput(_Input):
     number: int  # the issue's
     since: datetime  # when the question was asked
     handled: list[int] = Field(default_factory=list)  # comment ids an `answer` session already read
-    poll_s: float | None = None  # between two polls; None: the worker's default (60 s)
 
 
 class AppSlugInput(_Input):

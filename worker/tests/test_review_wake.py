@@ -1,15 +1,14 @@
 """
 A webhook wake: a `github_event` signal cuts `wait_for_review`'s retry backoff short, and it reads GitHub at once.
 
-On the time-skipping server, with webhooks on: the poll's backoff is 10 minutes, so a review read within seconds of
-the signal was read because of it; without a signal (a lost delivery) the fallback poll still finds it.
+On the time-skipping server: the poll's backoff is 60 s, so a review read within seconds of the signal was read
+because of it; without a signal (a lost delivery) the next 60 s poll still finds it.
 """
 
 import asyncio
 from datetime import datetime
 
 from fact.core.activity_contract import (
-    FALLBACK_POLL,
     NOTHING_YET,
     RECORD_GATE_ANSWERED,
     REVIEW_POLL,
@@ -73,7 +72,7 @@ async def _review(*, signal: bool) -> tuple[GitHubReviews, FakeActivities]:
     fakes = FakeActivities()
     env = await time_skipping_env()
     github = GitHubReviews(env)
-    run = run_input().model_copy(update={"webhooks": True})
+    run = run_input()
     async with workers(env.client, fakes, WaitsForReview, real=[github.wait_for_review]):
         handle = await env.client.start_workflow(
             WaitsForReview.run, run, id=f"run-wake-{signal}", task_queue=WORKFLOW_QUEUE, result_type=RunResult
@@ -92,14 +91,14 @@ async def _review(*, signal: bool) -> tuple[GitHubReviews, FakeActivities]:
 async def test_a_review_event_wakes_the_wait_in_its_backoff_and_it_reads_the_review_at_once() -> None:
     github, fakes = await _review(signal=True)
 
-    assert github.polls[-1] - github.polls[0] < REVIEW_POLL  # neither the 10-minute fallback, nor the 60 s poll
+    assert github.polls[-1] - github.polls[0] < REVIEW_POLL  # not the 60 s poll
     (answered,) = fakes.of(RECORD_GATE_ANSWERED)
     assert "approved" in answered.note
 
 
-async def test_a_lost_delivery_is_read_by_the_fallback_poll() -> None:
+async def test_a_lost_delivery_is_read_by_the_next_poll() -> None:
     github, fakes = await _review(signal=False)
 
-    assert github.polls[-1] - github.polls[0] >= FALLBACK_POLL
+    assert REVIEW_POLL <= github.polls[-1] - github.polls[0] < 2 * REVIEW_POLL  # one 60 s backoff, never longer
     (answered,) = fakes.of(RECORD_GATE_ANSWERED)
     assert "approved" in answered.note
