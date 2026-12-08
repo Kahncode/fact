@@ -11,7 +11,9 @@ reported as failures, else the step says `timed_out`. A failed GitHub Actions jo
 last `TAIL_BYTES` go in the step's `outputs["failures"]` (and as much as fits in its summary), for the fix session.
 While no check has appeared, each poll also reads the PR: one that conflicts with its base (`mergeable_state` `dirty`)
 gets no `pull_request` workflow from GitHub, so the step fails at once with `outputs.conflict`; no check at all after
-`no_checks_grace_s` on a PR that does not conflict passes. Unchanged checks are read with their ETag across polls
+`no_checks_grace_s` on a PR that does not conflict passes. Every poll first reads the PR's head: one outside the run's
+own commits (`own_heads`, `fact.worker.pr_heads`) ends the wait `needs_human` at once, CI green or red, and the poll
+returns that head, for the workflow to end the run (`fact.sdk.heads`). Unchanged checks are read with their ETag across polls
 (`fact.worker.poll_cache`).
 """
 
@@ -22,9 +24,10 @@ import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubApp, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, PRRef, cut_text, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, cut_text, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks, required_checks, trusted
 from fact.worker.poll_cache import PollCache
+from fact.worker.pr_heads import foreign, pr_head
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext, StepReporter
 from temporalio import activity
@@ -75,6 +78,20 @@ async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], 
     return kept
 
 
+def _taken_over(head: BranchHead) -> Ending:
+    """End the wait `needs_human`: the PR's head is a commit the run did not push, so its CI is not fact's to read."""
+    by = f" by {head.author}" if head.author else ""
+    summary = (
+        f"{head.repo}: {head.branch} has a commit fact did not push, {head.sha[:12]}{by}: the branch was taken over"
+    )
+
+    async def end(step: StepContext) -> None:
+        step.log(summary)
+        step.finish(StepOutcome.NEEDS_HUMAN, summary, {"taken_over": head.sha, "author": head.author})
+
+    return end
+
+
 class CIActivities:
     """Control zone: reads CI with the GitHub App and reports the wait as a step."""
 
@@ -102,7 +119,11 @@ class CIActivities:
                 spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, spec.started_at
             )
         notes: list[str] = []  # for the step's log, if this poll ends the wait
-        checks = await self._poll(github, pr, notes, self._etags.get((spec.run_id, pr.repo, pr.head_sha)))
+        etags = self._etags.get((spec.run_id, pr.repo, pr.head_sha))
+        head = await self._head(github, spec, notes, etags)
+        if head is not None and foreign(head, spec.own_heads):
+            return (await self._end(spec, notes, _taken_over(head))).model_copy(update={"head": head})
+        checks = await self._poll(github, pr, notes, etags)
         done = spec.done_before
         if checks is not None:
             done = bool(checks) and all(c.done for c in checks)
@@ -112,7 +133,7 @@ class CIActivities:
                 return await self._end(spec, notes, ending)
         if spec.waited_s >= spec.timeout_s:
             return await self._end(spec, notes, lambda step: self._finish(github, spec, step, checks, timed_out=True))
-        return CIPoll(done=done)
+        return CIPoll(done=done, head=head)
 
     async def _end(self, spec: WaitForCIInput, notes: list[str], ending: Ending) -> CIPoll:
         """Report the wait's step, from its start, and return its result."""
@@ -127,6 +148,25 @@ class CIActivities:
                 step.log(note)
             await ending(step)
         return CIPoll(result=step.result, done=True)
+
+    @staticmethod
+    async def _head(github: GitHubApp, spec: WaitForCIInput, notes: list[str], etags: ETagCache) -> BranchHead | None:
+        """Read the PR's head (`fact.worker.pr_heads`); None without `own_heads` to check it against, or after a transient error."""
+        pr = spec.pr
+        if not spec.own_heads:
+            return None
+        try:
+            token = await github.installation_token(pr.repo)
+            async with github.api_client(token.token, etags) as client:
+                body = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
+                return await pr_head(client, pr, body, spec.own_heads)
+        except GitHubError as exc:
+            if exc.status_code in PERMANENT_STATUSES:
+                raise
+            notes.append(f"reading the PR's head failed, polling again: {exc}")
+        except httpx.HTTPError as exc:
+            notes.append(f"reading the PR's head failed, polling again: {type(exc).__name__}: {exc}")
+        return None
 
     @staticmethod
     async def _no_checks(github: GitHubApp, spec: WaitForCIInput, notes: list[str]) -> Ending | None:

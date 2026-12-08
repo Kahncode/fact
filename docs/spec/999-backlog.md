@@ -80,7 +80,7 @@ Runner enrollment in the UI: create a pool token, copy one command, see the runn
 
 ### Reliability
 
-The open items of Reliability and bugs (below): duplicate comments, `report_status` losing the event on a 403, the foreign push during a review wait, runs no worker serves (#374), orphan control (Runners and recovery), and the handoff note on `failed` and `needs_human` ends.
+The open items of Reliability and bugs (below): duplicate comments, `report_status` losing the event on a 403, runs no worker serves (#374), orphan control (Runners and recovery), and the handoff note on `failed` and `needs_human` ends.
 
 ---
 
@@ -126,7 +126,6 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 |---|---|
 | Duplicate comments after a retry or resume: tag each with a hidden `<!-- fact:run:<id>:<event> -->` marker (no marker exists in code) | confirmed, no issue |
 | `report_status` loses the event on a 403 secondary rate limit: `permanent()` treats every 4xx but 429 as final (`worker/activities/task_status.py:39`) | confirmed, no issue |
-| Foreign push during a review wait ends the run only when fact acts on a review (`ChangeSetFlow.own_head`): report it as the wait's own event | confirmed, no issue |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
 | `worker/tests/test_agent_step.py` is 541 lines (limit 300): split | confirmed, no issue |
 | `write_context` is defined (`core/tasks/base.py:177`) and called by nothing: decide or delete | confirmed, no issue |

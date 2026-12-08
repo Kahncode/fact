@@ -6,7 +6,7 @@ from fact.core.tasks.github_fields import issue_key, unique_keys
 
 # GitHub's issue events (issue-dependencies is `issue_dependencies`, sent since August 2025)
 ISSUE_EVENTS = frozenset({"issues", "label", "sub_issues", "issue_dependencies"})
-# the events a waiting run is woken by: reviews, comments, a check suite done, a PR merged or closed
+# the events a waiting run is woken by: reviews, comments, a check suite done, a PR pushed to, merged or closed
 WAKE_EVENTS = frozenset(
     {
         "pull_request_review",
@@ -71,7 +71,7 @@ def wake_targets(event: str, payload: Payload) -> list[int]:
             return []
         prs = (payload.get("check_suite") or {}).get("pull_requests") or []
         return [int(pr["number"]) for pr in prs if isinstance(pr, dict) and isinstance(pr.get("number"), int)]
-    if event == "pull_request" and action != "closed":
+    if event == "pull_request" and action not in {"closed", "synchronize"}:  # `synchronize`: a push to the PR's branch
         return []
     found = payload.get("issue") if event == "issue_comment" else payload.get("pull_request")
     number = found.get("number") if isinstance(found, dict) else None

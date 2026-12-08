@@ -9,11 +9,12 @@ during the step pushes its commits before the handoff note and the teardown. On 
 job's time limit like any workspace activity (`GitHubRunnerSteps.within_limit`): one still running at the limit is
 cancelled and counts as not pushed.
 
-A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the foreign-head guard accepts it) and
+A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the run owns it, `fact.sdk.heads`) and
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
 It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
-remote branch holding a commit this run did not push, ends the run `needs_human`, as does one fact refused because its
+remote branch holding a commit this run did not push, ends the run `needs_human`, as any taken-over branch does
+(`fact.sdk.heads`), as does one fact refused because its
 commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
 
 A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):

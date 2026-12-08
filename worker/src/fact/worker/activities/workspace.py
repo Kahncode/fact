@@ -1,7 +1,8 @@
 """
 Workspace activities.
 
-`prepare_workspace`: create the run's workspace on a runner, reported as a `shell` step in stage `prepare`. Like every
+`prepare_workspace`: create the run's workspace on a runner, reported as a `shell` step in stage `prepare`. Its handle
+names each task branch's remote head (`remote_heads`), which the run checks against its own commits (`fact.sdk.heads`). Like every
 activity it heartbeats (the worker's wrapper), so a retry starts only once Temporal has given up on (and canceled) a
 stale attempt. On a runner with slots (`fact.worker.slots`) it first claims the run's slot, failing retryably
 (`SLOTS_FULL`) when none is free, unless it is a light workspace, which a person waits on: it comes on the pool's
@@ -17,7 +18,7 @@ reported as a `shell` step; it names what the merge changed of what `setup` read
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE, SyncBaseInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.project_config import FACT_DIR, REPO_FILE, Command, ConfigError, parse_repo_config
-from fact.core.types import StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner
@@ -76,6 +77,7 @@ class WorkspaceActivities:
             for repo in spec.repos:
                 step.log(f"{repo.full_name} -> {handle.repos[repo.full_name]} on {handle.branches[repo.full_name]}")
             handle = await self._behind_base(spec, handle, step)
+            handle = await self._remote_heads(spec, handle)
             outputs = {"root": handle.root, "branches": handle.branches, "behind_base": handle.behind_base}
             step.finish(StepOutcome.PASSED, outputs=outputs)
         return handle
@@ -94,6 +96,21 @@ class WorkspaceActivities:
                 step.log(f"{repo.full_name}: {handle.branches[repo.full_name]} is behind origin/{repo.default_branch}")
                 behind.append(repo.full_name)
         return handle.model_copy(update={"behind_base": behind})
+
+    async def _remote_heads(self, spec: WorkspaceSpec, handle: WorkspaceHandle) -> WorkspaceHandle:
+        """
+        Name each remote task branch's head (`origin/<branch>`) and its git author, for the run's own-commits check.
+
+        A branch not pushed yet has none (`fact.sdk.heads`).
+        """
+        heads: dict[str, BranchHead] = {}
+        for repo in spec.repos:
+            git = WorkspaceGit(self._runner, handle, handle.repos[repo.full_name])
+            code, lines = await git("log", "-1", "--format=%H%x09%an", f"refs/remotes/origin/{repo.branch}", "--")
+            if code == 0 and lines and "\t" in lines[0]:
+                sha, author = lines[0].strip().split("\t", 1)
+                heads[repo.full_name] = BranchHead(repo=repo.full_name, branch=repo.branch, sha=sha, author=author)
+        return handle.model_copy(update={"remote_heads": heads})
 
     @activity.defn(name=SYNC_BASE)
     async def sync_base(self, spec: SyncBaseInput) -> StepResult:
