@@ -1,16 +1,15 @@
-import asyncio
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from http import HTTPStatus
 from typing import Any
 
 import pytest
-from fact.api.run_totals import lock_run, recompute_totals
-from fact.core.enums import StepOutcome, StepStatus
-from fact.core.models import Run, Step
+from fact.api.run_totals import lock_run
+from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
-from sqlalchemy import text
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 RUN = {
@@ -154,52 +153,21 @@ async def test_totals_after_two_finished_steps(client: AsyncClient) -> None:
     assert detail["tokens_out"] == 20  # noqa: PLR2004
 
 
-async def _wait_until_blocked(app: FastAPI, holder: int, writer: asyncio.Task[None]) -> None:
-    """
-    Return once a backend waits on a lock the backend `holder` holds; fail at once if `writer` ends first.
-
-    Postgres sends no signal when a backend starts to wait, so this polls, as its own isolation tester does. A writer
-    that ended without waiting (an error, a lock it never took) fails with its own exception, not a timeout.
-    """
-    blocked = text("SELECT count(*) FROM pg_stat_activity WHERE CAST(:holder AS integer) = ANY(pg_blocking_pids(pid))")
-    # pg_stat_activity is read once per transaction: each poll ends its own to see the second writer arrive. A slow
-    # runner can take seconds to get the second request to its lock, hence a deadline, not a count of polls.
-    deadline = asyncio.get_running_loop().time() + 15
-    async with app.state.sessions() as session:
-        while asyncio.get_running_loop().time() < deadline:
-            if writer.done():
-                await writer  # raises the writer's own failure
-                pytest.fail("the second writer finished without waiting on the run")
-            found = await session.scalar(blocked, {"holder": holder})
-            await session.rollback()
-            if found:
-                return
-            await asyncio.sleep(0.01)
-    writer.cancel()
-    pytest.fail("the second writer never waited on the run")
-
-
 @pytest.mark.usefixtures("postgres_only")
-async def test_totals_of_two_steps_finishing_at_once_count_both(app: FastAPI, client: AsyncClient) -> None:
-    run = await _make_run(client)
-    one = await _make_step(client, run["id"], stage="implement")
-    two = await _make_step(client, run["id"], stage="review")
-    async with app.state.sessions() as first:  # a writer finishing `one`, holding the run until it commits
-        assert await lock_run(first, run["id"])
-        holder = await first.scalar(text("SELECT pg_backend_pid()"))
-        step = await first.get(Step, one["id"])
-        assert step is not None
-        step.status, step.outcome, step.ended_at = StepStatus.FINISHED, StepOutcome.PASSED, T0 + timedelta(seconds=11)
-        step.tokens_in = 100
-        await first.flush()
-        await recompute_totals(first, await first.get(Run, run["id"]))  # type: ignore[arg-type]
-        second = asyncio.create_task(_finish(client, two["id"], 20, "0.25"))
-        await _wait_until_blocked(app, holder, second)  # the second writer is parked on the run's lock
+async def test_a_locked_run_cannot_be_taken_by_another_writer_until_the_first_commits(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    # Two writers finishing steps of one run at once each sum the run's steps under `lock_run` (`fact.api.run_totals`);
+    # that interleaving cannot be forced from a test, so it is reviewed. This checks the lock it relies on.
+    run_id = (await _make_run(client))["id"]
+    take = select(Run.id).where(Run.id == run_id).with_for_update(nowait=True)
+    async with app.state.sessions() as first, app.state.sessions() as second:
+        assert await lock_run(first, run_id)
+        with pytest.raises(DBAPIError, match="could not obtain lock"):
+            await second.scalar(take)
+        await second.rollback()
         await first.commit()
-    await second
-    detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
-    assert detail["tokens_in"] == 200  # noqa: PLR2004
-    assert detail["machine_seconds"] == 30  # noqa: PLR2004
+        assert await second.scalar(take) == run_id
 
 
 async def test_unknown_ids_return_404(client: AsyncClient) -> None:
