@@ -77,6 +77,9 @@ class AgentStepInput(_Input):
     output_schema: dict[str, Any] | None = None
     # when the person's message was taken (workflow time): the step logs how long it took to its first answer
     message_at: datetime | None = None
+    # an interactive turn on a harness declaring `live_session`: keep the agent alive this long after the turn (the
+    # step's `idle_stop`), for the next turn to reach (`HarnessRequest.keep_alive_s`); None: a batch session
+    keep_alive_s: float | None = None
     # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
     # from the workspace: a run of the factory project works on another project's repository
     factory_prompts: bool = False

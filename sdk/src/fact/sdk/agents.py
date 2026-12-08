@@ -21,7 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
-    from fact.core.harness_spec import RESUME, Harness
+    from fact.core.harness_spec import LIVE_SESSION, RESUME, Harness
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
@@ -163,6 +163,9 @@ class AgentSteps(Component):
         run = self.run.input
         handle = await self.run.workspace()
         limits = resolve(run.step_defaults).agent
+        harness = self.run.harness(options.harness)
+        # an interactive turn keeps its agent alive for the step's idle window, where the harness can
+        live = options.turn is not None and harness.can(LIVE_SESSION)
         spec = AgentStepInput(
             run_id=run.run_id,
             stage_id=stage_id,
@@ -173,7 +176,7 @@ class AgentSteps(Component):
             context=self.run.human.with_steering(
                 context if resume else with_run_instructions(context, run.instructions)
             ),
-            harness=self.run.harness(options.harness),
+            harness=harness,
             max_turns=limits.max_turns,
             permission_mode=limits.permission_mode,
             home_repo=run.home_repo,
@@ -184,6 +187,7 @@ class AgentSteps(Component):
             output_schema=options.turn.output_schema if options.turn else None,
             message_at=options.turn.message_at if options.turn and options.message else None,
             factory_prompts=is_factory(run.project),
+            keep_alive_s=run.idle_stop.total_seconds() if live else None,
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

@@ -57,7 +57,10 @@ class HarnessRequest(_Model):
     harness's own names and rules (Claude Code's `Read`, `Bash(git:*)`): it has these and nothing else; empty, every
     tool. `arguments` are added to the agent CLI's own. `resume_session_id` resumes that session (its files are back
     where the result that named them said) rather than starting one. `permission_mode` is the harness's own mode
-    name, None for its default.
+    name, None for its default. `keep_alive_s` (an interactive turn, on a harness declaring `live_session`) asks the
+    harness to keep the session's agent alive this long after the turn, for the next turn to reach instead of resuming
+    it (`fact.core.live_sessions`); None runs the session as a batch, as every other step does. Either way the result,
+    events and session files are the same.
     """
 
     prompt: str
@@ -69,6 +72,7 @@ class HarnessRequest(_Model):
     resume_session_id: str | None = None
     permission_mode: str | None = None
     isolation: Isolation = "none"
+    keep_alive_s: float | None = Field(default=None, gt=0)
 
 
 class _Event(_Model):

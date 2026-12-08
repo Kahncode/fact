@@ -14,6 +14,7 @@ from pathlib import Path, PurePath
 
 import httpx
 from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.live_sessions import end_all
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
 from fact.core.settings import REPO_ROOT, Settings
@@ -258,6 +259,9 @@ class LocalRunner:
     async def teardown(self, handle: WorkspaceHandle) -> None:
         root = self._root(handle.run_id)
         async with run_lock(root):
+            # a live session's agent outlives the harness that left it (`fact.core.live_sessions`): end it first
+            if ended := await asyncio.to_thread(end_all, root):
+                log.info("live_sessions_ended", run_id=handle.run_id, pids=ended)
             await self._remove(root)
         log.info("workspace_removed", run_id=handle.run_id)
 

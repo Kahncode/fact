@@ -148,6 +148,7 @@ class AgentActivities:
             resume_session_id=spec.resume_session_id,
             permission_mode=spec.permission_mode,
             isolation=isolation,
+            keep_alive_s=spec.keep_alive_s,
         )
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
