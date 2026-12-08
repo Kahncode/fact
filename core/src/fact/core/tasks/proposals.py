@@ -21,7 +21,6 @@ from typing import Protocol, runtime_checkable
 from fact.core.proposal import ApplyResult, Proposal, ProposedTask, SubjectFate, TaskEdit, subject_refusal
 from fact.core.tasks.base import TaskStatus, is_internal
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
-from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START, with_context
 from fact.core.types import COMPLEXITIES, EPIC_TYPE, PRIORITIES, WORK_TYPES, Priority
 
 # the namespaces only fact writes, from a proposal's fields (`ready`, `idea`, `priority`) or on its own (`fact:running`):
@@ -78,7 +77,7 @@ def with_criteria(body: str, criteria: list[str]) -> str:
     """
     Return `body` with its `Acceptance criteria` section holding `criteria`, else appended.
 
-    The section runs to the next heading or HTML comment line (the factory's context section, a proposal's marker), so
+    The section runs to the next heading or HTML comment line (a proposal's marker), so
     what follows it is kept.
     """
     checklist = "\n".join(f"- [ ] {c}" for c in criteria)
@@ -145,19 +144,10 @@ def _created_body(task: ProposedTask, run_id: str) -> str:
     return f"{body.rstrip()}\n\n{marker(run_id, task.ref)}\n"
 
 
-def _context(body: str) -> str | None:
-    """Return the factory's context section of `body` (between its markers), None when it has none."""
-    start = body.rfind(CONTEXT_START)
-    end = body.find(CONTEXT_END, start) if start >= 0 else -1
-    return body[start + len(CONTEXT_START) : end] if end >= 0 else None
-
-
 async def _update_found(writer: TaskWriter, key: str, task: ProposedTask, run_id: str) -> list[str]:
-    """Bring a task an earlier Apply created in line with the proposal: title, body (context kept), labels."""
+    """Bring a task an earlier Apply created in line with the proposal: title, body, labels."""
     current = await writer.read_body(key)
     body = _created_body(task, run_id)
-    if (context := _context(current)) is not None:
-        body = with_context(body, context)
     await writer.edit(key, title=task.title, body=body if body != current else None)
     add, remove = _created_labels(task)
     if task.priority is not None:
@@ -196,15 +186,13 @@ async def _create(
 
 
 async def _edited_body(writer: TaskWriter, edit: TaskEdit) -> str | None:
-    """Return the body an edit writes, the factory's context section kept; None when it leaves the body."""
+    """Return the body an edit writes, the new body as given; None when it leaves the body."""
     if edit.body is None and edit.acceptance_criteria is None:
         return None
     current = await writer.read_body(edit.key)
     body = current if edit.body is None else edit.body
     if edit.acceptance_criteria is not None:
         body = with_criteria(body, edit.acceptance_criteria)
-    if edit.body is not None and (context := _context(current)) is not None:
-        body = with_context(body, context)
     return body if body != current else None
 
 

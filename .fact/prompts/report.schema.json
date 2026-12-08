@@ -94,7 +94,7 @@
       "type": "object"
     },
     "TaskEdit": {
-      "description": "Changes to an existing task: only the fields set change.\n\n`body` replaces the person's text (the factory's context section stays); `acceptance_criteria` replaces the body's\n`Acceptance criteria` section; `parent` and `depends_on` add a parent link and blocked-by links, never remove one.",
+      "description": "Changes to an existing task: only the fields set change.\n\n`body` replaces the person's text; `acceptance_criteria` replaces the body's `Acceptance criteria` section; `parent`\nand `depends_on` add a parent link and blocked-by links, never remove one.",
       "properties": {
         "key": {
           "title": "Key",
