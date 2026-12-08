@@ -34,9 +34,11 @@ test("a project with nothing in it shows each tab's empty state", async ({ page 
   await expect(idle.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Items" })).toHaveCount(0);
 
-  // Insights has no empty state of its own: its overview loads, every figure at nothing
+  // no run in the range: Insights' overview shows its empty state in place of the charts
   await page.goto("/projects/empty/insights");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Insights/);
-  await expect(page.getByText("Loading the insights…")).toHaveCount(0);
-  await expect(page.getByText("Could not load the insights.")).toHaveCount(0);
+  await expect(page.getByText("No runs in this range")).toBeVisible();
+  await expect(page.getByText("Runs will show here.")).toBeVisible();
+  await expect(page.getByText("Total cost")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("img")).toHaveCount(0);
 });
