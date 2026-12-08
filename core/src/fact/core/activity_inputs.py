@@ -101,11 +101,15 @@ class ScriptStepInput(_Input):
 
     `repo` is the clone it runs in (a key of `handle.repos`); None runs it without a checkout, in the step's own
     folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.
+    `project` and `task` are the run's, filled by the SDK and never by the workflow: with the run, stage and attempt
+    they make the run context the worker writes to the file `FACT_CONTEXT` names (`fact.core.step_protocol`).
     """
 
     run_id: str
     stage_id: str
     attempt: int
+    project: str
+    task: Task
     handle: WorkspaceHandle
     argv: list[str] = Field(min_length=1)
     input: dict[str, Any] = Field(default_factory=dict)

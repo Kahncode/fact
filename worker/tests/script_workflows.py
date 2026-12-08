@@ -1,4 +1,6 @@
-"""Workflows with project `Script` steps: alone, without a checkout, and in `ChangeSet`'s `describe` slot."""
+"""Workflows with project `Script` steps: alone, without a checkout, reading the run context, and in `ChangeSet`'s `describe` slot."""
+
+import json
 
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
@@ -67,3 +69,25 @@ class RunnerOnly(Workflow):
     async def steps(self) -> RunResult:
         where = await self.where()
         return RunResult(outcome=RunOutcome.SUCCEEDED, summary=where.cwd)
+
+
+# the run context, as the script read it from `FACT_CONTEXT`
+CONTEXT = (
+    'import json, os; context = json.load(open(os.environ["FACT_CONTEXT"]));'
+    ' json.dump({"context": context}, open(os.environ["FACT_RESULT"], "w"))'
+)
+
+
+class Context(BaseModel):
+    context: dict
+
+
+@workflow("script_context")
+class ScriptContext(Workflow):
+    """A `Script` with no input: the run context still reaches it, from the framework."""
+
+    context = Script("Context", run=["python", "-c", CONTEXT], output=Context, workspace=False)
+
+    async def steps(self) -> RunResult:
+        result = await self.context()
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=json.dumps(result.context))

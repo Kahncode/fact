@@ -90,7 +90,7 @@ deploy = Script("Deploy preview", run=["uv", "run", ".fact/steps/deploy.py"],
 result = await self.deploy(DeployIn(env="dev"))   # a DeployOut
 ```
 
-A Script step runs in the run's runner, through one generic framework activity, never inside a factory process. It uses the project's own environment, can be in any language and gets only the runner's secrets. The step protocol (`09-runners-and-harnesses.md`) is how it talks to fact.
+A Script step runs in the run's runner, through one generic framework activity, never inside a factory process. It uses the project's own environment, can be in any language and gets only the runner's secrets. The step protocol (`09-runners-and-harnesses.md`) is how it talks to fact. Its typed input is in the file `FACT_INPUT` names; the run context, given by the framework whatever the workflow passes, is in the file `FACT_CONTEXT` names: the run id, the stage, the attempt, the project, and the task's key, title, labels, body and acceptance criteria (the same task fields every agent session's task block shows). The rule for every step type: the run context comes from the framework, and a step's input holds only its own parameters, never the run or the task copied in by the workflow.
 
 **Checkpoints (decided 29 Nov 2026).** A run's commits live on the remote task branch, never only in its workspace.
 - **A step declares whether it writes.** `Agent` and `Script` take `writes` (default `True`); a `Script` with `workspace=False` never writes. A step that is not meant to change the workspace declares `writes=False` (`Standard`'s `review`); the framework's read-only sessions (`classify`, `answer`, `review_reply`) never checkpoint. A `writes=False` step that moved a branch gets a warning on its step and no checkpoint.
