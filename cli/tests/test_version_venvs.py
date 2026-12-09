@@ -3,8 +3,8 @@
 import json
 import sys
 import textwrap
-import time
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +12,7 @@ import httpx
 import pytest
 from fact.cli import generations as cli_generations
 from fact.cli import relaunch, runner, version_venvs
+from fact.cli.api_follow import ApiFollower
 from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes, Restarter
 from fact.cli.use import PinError
@@ -129,11 +130,13 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
     monkeypatch.setattr(runner.drainage, "versions_in_use", lambda _s, versions: {v for v in versions if v in in_use})
     monkeypatch.setattr(cli_generations, "CHECK_INTERVAL_S", 0.0)
     monkeypatch.setattr(relaunch, "CHECK_INTERVAL_S", 0.0)
+    now = [0.0]
+    monkeypatch.setattr(runner, "ApiFollower", partial(ApiFollower, clock=lambda: now[0]))
     supervised: dict[str, Any] = {}
 
     def run_all(specs: list[ChildSpec], _run_dir: object, chained: Restarter, _on_exit: object) -> int:
         def restarter() -> Changes | None:
-            time.sleep(0.01)  # past the follower's poll interval
+            now[0] += 1.0  # past the follower's poll interval
             return chained()
 
         supervised["first"] = specs
