@@ -76,7 +76,27 @@ Dockerfiles and the Railway project (`.railway/railway.py`, Railway's Infrastruc
 
 These rules are the hosted factory's. Local `fact dev --follow`, per commit or per version, stays as built (`14-dogfooding-and-safety.md`): there, runs finish on their own generation however long they wait.
 
-**Temporal's database is operational state, not the record.** It holds every open workflow (histories, timers, signals, gates), so losing it loses every run in flight: it is backed up. A closed workflow is kept for the namespace retention (14 days) and then deleted. fact's own database holds what is kept about runs (runs, steps, costs, outputs); nothing reads Temporal for history or reporting. A waiting workflow holds no worker: its state is in that database, and any worker on its queue resumes it by replaying its history.
+**Temporal's database is operational state, not the record.** It holds every open workflow (histories, timers, signals, gates), so losing it loses every run in flight, which recovery restarts (Backup and recovery, below). A closed workflow is kept for the namespace retention (14 days) and then deleted. fact's own database holds what is kept about runs (runs, steps, costs, outputs); nothing reads Temporal for history or reporting. A waiting workflow holds no worker: its state is in that database, and any worker on its queue resumes it by replaying its history.
+
+**Backup and recovery (decided 9 Dec 2026).** The factory database is the record and the one store that is backed up for recovery; everything else is rebuilt from it, from GitHub and from the repositories:
+
+| Store | Holds | Backup | Losing it |
+| --- | --- | --- | --- |
+| Factory database (Supabase) | The registry, access roles, pool tokens, pending instructions, planning drafts, the audit log, runs, steps, costs and outputs | Supabase Pro's daily backups, kept 7 days; no point-in-time recovery, no copy elsewhere | Up to 24 h: what changed since the backup. Tasks come back from GitHub (the task sync's crawl and hydrate), PR states from the task sync; notifications and costs since then are lost; a project registered or a pool token created since is redone by hand |
+| Temporal's database (`temporal-db`) | Open runs' histories, closed workflows for 14 days, the scheduled tasks' Temporal Schedules (the task sync recreates them), worker deployment versions (workers register them again) | Railway's daily backups only, kept about a week; recovery never depends on them (a restore minutes old, after a disk fault, may use one) | The runs in flight, which restart (below) |
+| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, handoff notes | None: Storage is durable, and nothing in it is needed to go on | History; a run whose saved session is missing opens a new one, its work being on its task branch |
+| The `api` volume | Caches and tools only once the artifact store is S3 | None | Nothing |
+
+Secrets live in Railway and in the operator's password manager; `docs/deploy.md` lists each and where it comes from. The Railway project is code (`.railway/railway.py`).
+
+Recovery targets are lenient before external users: up to 24 h of the factory database, no restore-time target. Revisit both (point-in-time recovery, a copy on a second provider) once the factory holds other people's data.
+
+**Runs reconcile between the two databases, in every task sync pass.** Temporal is derived from the factory database, so either can be restored or lost alone and the next pass puts them back in step, both directions, each acting only on a run or workflow over 5 minutes old and only on Temporal's definite *not found*, never while Temporal is out of reach:
+
+- **A run open in the database whose workflow Temporal does not have** (Temporal lost or restored older, or a workflow past retention) is recorded `stopped` with reason `lost`, its slot freed, and its task started again as an upgrade restarts one: a manual start with its dependencies overridden, no failure counted, the new run told its previous run was lost. Not restarted: a planning run (it ends as an idle stop does, its draft kept for Resume planning), a task closed or dropped meanwhile, and a run that was itself a restart of a lost run (at most one restart, so nothing loops).
+- **An open workflow with no run row** (the database restored older) is terminated, except the factory's own `fire_schedule`; its task, if still ready, is the scheduler's again.
+
+So a recovery is: restore what was lost (Supabase from its daily backup, or Temporal empty with its namespace), bring the services up, and wait one task sync pass. The steps, and what to redo by hand, are the runbook in `docs/deploy.md`, Backup and recovery. A drill is done with a person present, never by a run alone.
 
 ## Control and runners
 
