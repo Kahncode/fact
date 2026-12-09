@@ -28,7 +28,7 @@ Items below link the sections further down rather than repeat them. The road is 
 | Item | Issue |
 |---|---|
 | Three environments: development, staging, production; every version bump to staging, which runs a canary project; production on a release a person cuts by tag (`16-decisions.md`, Three environments) | no issue |
-| **Backup and recovery** (first, decided 9 Dec 2026, `19-cloud.md`, Backup and recovery): runs reconciled between the factory database and Temporal in the task sync, the runbook in `docs/deploy.md`, then one drill with a person, another on staging once it exists | no issue |
+| **Backup and recovery** (first, decided 9 Dec 2026, `19-cloud.md`, Backup and recovery): runs reconciled between the factory database and Temporal in the task sync, the runbook in `docs/deploy.md`, then one drill with a person, another on staging once it exists | #837, #838 (needs you) |
 | Alerting: errors and health of `api`, `control-worker`, `sync`, `temporal` and the runners reach a person without the UI open | no issue |
 | Observability of the app: errors and traces from the UI (uncaught errors, failed API calls) and from `api`, `control-worker`, `sync` and the runners, grouped and searchable in one place, each carrying its `run_id` and request id; the source alerting reads. Tool to choose (PostHog's error tracking, Sentry, or OpenTelemetry to a hosted backend) | no issue |
 | Product analytics in the app (PostHog): which pages and actions people use, where they stop (onboarding, planning, the Inbox), with no task or code text captured, IP capture off, EU or self-hosted; the app's privacy notice says what is collected. The site stays without analytics unless decided (its privacy page promises none) | no issue, needs you |
