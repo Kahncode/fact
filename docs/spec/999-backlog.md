@@ -65,9 +65,8 @@ fact's own project public on production (public projects exist); what an anonymo
 
 | Item | Issue |
 |---|---|
-| Review and list what is committed at 1.0 (`fact.sdk`, the step and harness protocols, the `.fact/project.yaml` and schedule schemas, prompt variables, the runner API) and what stays internal (routes only the UI calls) | no issue |
-| Deprecation policy for the committed surfaces; semver from 1.0 | no issue |
-| Tagged releases; a project's CI checks against a release, not fact `main` (`.github/actions/check`, the `uvx` command) | no issue |
+| Committed surfaces and deprecation, built once 1.0 is feature complete (`16-decisions.md`, Committed surfaces and deprecation): snapshots for the surfaces not covered yet (prompt variables, the answer schema, `workflows/*.yaml`, `repo.yaml`, the `pr_body.md` variables), the 30-day removal check in the SDK and OpenAPI snapshot tests, `fact-check`'s deprecation warnings, the action-required notice and Settings banner opening AI edit | no issue |
+| Tagged releases; a project's CI checks against a release, not fact `main` (`.github/actions/check`, the `uvx` command); with Three environments | no issue |
 
 ### Bring your own compute and key
 
@@ -79,6 +78,7 @@ Runner enrollment in the UI: create a pool token, copy one command, see the runn
 |---|---|
 | Code quality monitoring, analysis and dashboards (Peter's dashboards): tare, the codebase metrics collector, its public dashboard and Action, and its move to its own repository | #777, #778, #779, #780, #784, #781 (needs you) |
 | Docs website: SDK reference, `.fact/` authoring, runner setup | no issue |
+| AI edit: change a project's `.fact/` with an agent, a PR a person merges (`16-decisions.md`, AI edit); then Fix with AI #366 | no issue |
 
 ### Reliability
 
