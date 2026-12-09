@@ -30,8 +30,8 @@ export function sessionQuery(runId: string, active: boolean) {
   });
 }
 
-/** The task's whole conversation, across its runs, oldest first. */
-export function conversationQuery(runId: string, busy: boolean) {
+/** The task's whole conversation, across its runs, oldest first; read again every `poll` ms besides, when given. */
+export function conversationQuery(runId: string, busy: boolean, poll?: number) {
   return queryOptions({
     queryKey: ["runs", "conversation", runId],
     queryFn: async () => {
@@ -41,7 +41,7 @@ export function conversationQuery(runId: string, busy: boolean) {
       if (!response.ok || !data) throw refusal(error, response);
       return data;
     },
-    refetchInterval: busy ? BUSY_MS : false,
+    refetchInterval: busy ? BUSY_MS : (poll ?? false),
   });
 }
 

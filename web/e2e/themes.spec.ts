@@ -7,7 +7,7 @@ import { expect, test } from "./fixtures";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log, a step's
+// in both themes: every page the scenarios visit, the login page, AI edit's page, an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
 // compare before and after a UI change.
@@ -161,6 +161,18 @@ for (const theme of THEMES) {
       await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
     ).toBe(PAPER[theme]);
     await screenshot("logomark", theme, await home.screenshot());
+    expect(errors).toEqual([]);
+  });
+
+  test(`the AI edit page renders in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // Settings' AI edit starts `demo`'s edit (`scripts/seeded_edit.py`): the agent speaks first
+    await page.goto("/projects/demo/settings");
+    await page.getByRole("button", { name: "AI edit" }).click();
+    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await expect(page.getByText(/What would you like to change/)).toBeVisible();
+    expect(await background(page, "body")).toBe(PAPER[theme]);
+    await screenshot("demo-edit", theme, await page.screenshot({ fullPage: true }));
     expect(errors).toEqual([]);
   });
 

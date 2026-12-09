@@ -1,0 +1,227 @@
+import type { ReactNode } from "react";
+
+import { Composer } from "@/components/plan/composer";
+import { Conversation } from "@/components/plan/conversation";
+import { PlanHeader } from "@/components/plan/plan-header";
+import { PlanLayout } from "@/components/plan/plan-panel";
+import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
+import type { SessionModel } from "@/components/plan/use-session";
+import { Callout } from "@/components/ui/callout";
+import { PAGE_CLASSES } from "@/lib/page";
+import { SessionVariantContext, useSessionCopy, type SessionVariant } from "@/lib/session-variant";
+import { cn } from "@/lib/utils";
+
+// The session page (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): a full-page conversation beside a
+// live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
+// header holding none. Planning and AI edit are its two variants (`SessionVariantContext`): each gives its panel, its
+// commit and its words, the rest is this. Once the run ended, the variant's next actions take the composer's place.
+
+/** The page itself, its variant given to every component in it. */
+export function SessionMain({
+  variant = "planning",
+  children,
+}: {
+  variant?: SessionVariant;
+  children: ReactNode;
+}) {
+  return (
+    <SessionVariantContext value={variant}>
+      <main className={cn("flex flex-col gap-4 py-6 sm:py-8", PAGE_CLASSES.wide)}>{children}</main>
+    </SessionVariantContext>
+  );
+}
+
+interface Frame {
+  project: string;
+  title: string;
+  /** Where the page is (`TaskCrumbs` on planning's). */
+  crumbs: ReactNode;
+  /** The side panel: planning's Spec and Tasks, AI edit's `.fact/` changes. */
+  panel: ReactNode;
+  /** The commit beside Send: Commit plan, Open PR. */
+  commit: ReactNode;
+}
+
+/** A session that has a run: its conversation and, while the run goes, the composer, else `ended`. */
+export function SessionView({
+  project,
+  title,
+  crumbs,
+  panel,
+  commit,
+  model,
+  opening,
+  guide,
+  placeholder,
+  sendPrimary,
+  discardKey,
+  ended,
+  empty,
+  onPaused,
+}: Frame & {
+  model: SessionModel;
+  /** A session task's first message, its body: the conversation starts with it. */
+  opening?: string | undefined;
+  guide: ReactNode;
+  placeholder: string;
+  /** Send is the bar's main action, until the session may commit. */
+  sendPrimary: boolean;
+  /** The task whose draft Discard deletes (on AI edit's page, the project's edit is). */
+  discardKey: string;
+  ended: ReactNode;
+  /** What a conversation without a message says. */
+  empty?: ReactNode;
+  onPaused?: () => void;
+}) {
+  const copy = useSessionCopy();
+  const { live, waiting, pause, actionError } = model;
+  const working = `The ${copy.agent.toLowerCase()} is working: pause once it answers`;
+  return (
+    <>
+      <PlanHeader project={project} title={title} crumbs={crumbs} run={model.run} session={live} />
+      <PlanLayout
+        conversation={
+          <Conversation
+            project={project}
+            run={model.run}
+            session={live}
+            messages={model.messages}
+            opening={opening}
+            sending={model.send.isPending}
+            onPick={model.append}
+            onSend={model.onSend}
+            empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
+          />
+        }
+        composer={
+          model.going ? (
+            <Composer
+              guide={guide}
+              value={model.composing}
+              onChange={model.setComposing}
+              onSend={model.onSend}
+              canSend={waiting}
+              sending={model.send.isPending}
+              sendPrimary={sendPrimary}
+              placeholder={placeholder}
+              fieldRef={model.field}
+              error={
+                actionError && (
+                  <Callout tone="error" role="alert">
+                    {actionError.message}
+                  </Callout>
+                )
+              }
+              before={
+                <>
+                  <DiscardButton
+                    project={project}
+                    taskKey={discardKey}
+                    disabled={live?.state === "committing"}
+                    why={`${copy.committing}…`}
+                  />
+                  <PauseButton
+                    disabled={!waiting}
+                    why={working}
+                    pending={pause.isPending}
+                    onPause={() => {
+                      pause.mutate(undefined, { onSuccess: () => onPaused?.() });
+                    }}
+                  />
+                </>
+              }
+              after={commit}
+            />
+          ) : (
+            ended
+          )
+        }
+        panel={panel}
+      />
+    </>
+  );
+}
+
+/**
+ * A session before its first message (New task; AI edit opened with a message to send): an empty conversation and a
+ * composer whose Send starts the session; Discard, Pause and the commit are off until then.
+ */
+export function FirstMessage({
+  project,
+  title,
+  crumbs,
+  panel,
+  commit,
+  value,
+  onChange,
+  onSend,
+  pending,
+  error,
+  empty,
+  guide,
+  placeholder,
+}: Frame & {
+  value: string;
+  onChange: (text: string) => void;
+  onSend: (text: string) => void;
+  pending: boolean;
+  error: Error | null;
+  /** What the empty conversation says. */
+  empty: ReactNode;
+  guide: ReactNode;
+  placeholder: string;
+}) {
+  const before = "Nothing exists before your first message";
+  return (
+    <>
+      <PlanHeader
+        project={project}
+        title={title}
+        crumbs={crumbs}
+        run={undefined}
+        session={undefined}
+      />
+      <PlanLayout
+        conversation={
+          <Conversation
+            project={project}
+            run={undefined}
+            session={undefined}
+            messages={[]}
+            sending={pending}
+            onPick={onChange}
+            onSend={onChange}
+            empty={<li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
+          />
+        }
+        composer={
+          <Composer
+            guide={guide}
+            value={value}
+            onChange={onChange}
+            onSend={onSend}
+            canSend
+            sending={pending}
+            sendPrimary
+            placeholder={placeholder}
+            error={
+              error && (
+                <Callout tone="error" role="alert">
+                  Could not start the session: {error.message}
+                </Callout>
+              )
+            }
+            before={
+              <>
+                <DiscardButton project={project} taskKey="" disabled why={before} />
+                <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
+              </>
+            }
+            after={commit}
+          />
+        }
+        panel={panel}
+      />
+    </>
+  );
+}
