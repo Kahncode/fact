@@ -70,7 +70,7 @@ fact's own project public on production (public projects exist); what an anonymo
 
 ### Bring your own compute and key
 
-Runner enrollment in the UI: create a pool token, copy one command, see the runner connect (#444) · pools owned by an organization or project (#651) · sign-ups.
+Connecting a runner from onboarding and Settings' Runners section, with the runner installed as packages and run as a user service (#444, planned 9 Dec 2026) · pools owned by an organization or project (#651) · sign-ups.
 
 ### Quality and visibility
 
@@ -129,7 +129,7 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 
 ### Runners and operations
 
-A pool belongs to one organization or project, never shared; the factory has its own (#651, ready) · runners and slots page with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
+A pool belongs to one organization or project, never shared; the factory has its own (#651, ready) · Settings' Runners section and `/admin/pools`, with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
 
 ### Site and launch (big ticket)
 
@@ -169,7 +169,6 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 
 ### Runners and recovery
 
-- `fact runner` as an OS service (Windows service, launchd, systemd) for personal machines
 - Orphan control: agent or shell processes outliving a hard-killed worker can start a second `claude --resume` in one worktree. `cli/job_object.py` is used by `web_dev.py` only, not the worker: confirmed open
 - Docker build cache from sandbox builds is not pruned by `fact cleanup`: use a fact-only `buildx` builder, prune in `cleanup`, remove in `reset` (confirmed open: `cli/sandbox_cleanup.py` leaves Docker's build cache, which carries no label)
 - Workspace recovery and `refs/fact/<run>/wip` pushes for distributed runs (no match in code: open); several named workspaces in one run
