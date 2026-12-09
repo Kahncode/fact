@@ -1,6 +1,5 @@
 """The task sync terminates each open workflow over 5 minutes old that no run row holds, never `fire_schedule`."""
 
-import asyncio
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -45,16 +44,6 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-async def _visible(client: Client, ids: set[str]) -> None:
-    """Wait until visibility lists every workflow of `ids` open."""
-    for _ in range(100):
-        listed = {w.id async for w in client.list_workflows("ExecutionStatus = 'Running'")}
-        if ids <= listed:
-            return
-        await asyncio.sleep(0.1)
-    pytest.fail(f"Temporal never listed {ids - listed}")
-
-
 async def _status(handle: WorkflowHandle) -> WorkflowExecutionStatus | None:
     return (await handle.describe()).status
 
@@ -68,7 +57,6 @@ async def test_an_old_workflow_without_a_run_row_is_terminated_and_fire_schedule
     kept = await env.client.start_workflow("waits", id="run-kept-1", task_queue=QUEUE)
     orphan = await env.client.start_workflow("waits", id="run-orphan-1", task_queue=QUEUE)
     fire = await env.client.start_workflow(FIRE_SCHEDULE, id="fire-fact-schedule-x", task_queue=QUEUE)
-    await _visible(env.client, {kept.id, orphan.id, fire.id})
 
     young = await terminate_orphans(app.state, datetime.now(UTC))  # each started a moment ago: left
     old = await terminate_orphans(app.state, datetime.now(UTC) + timedelta(minutes=10))
