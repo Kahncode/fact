@@ -34,7 +34,7 @@ from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
 sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
 Edit = importlib.import_module("edit").Edit
 
-PR_TEXT = {"title": "fix(fact): move the range to ~0.14", "body": "Moves `fact` in project.yaml."}
+PR_TEXT = {"title": "fix(fact): move the range to ~0.15", "body": "Moves `fact` in project.yaml."}
 OUTSIDE = {REPO: ["src/app.py"]}
 
 

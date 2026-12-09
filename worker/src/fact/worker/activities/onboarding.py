@@ -10,7 +10,7 @@ The control activities of the factory's `onboard` workflow (`docs/spec/12-integr
   cannot read or load (422) fails the step for good; one listing a repository none of the project's admins
   administers (409) ends the step `needs_human`, the project left `onboarding` (`Activated.refused`); GitHub not
   answering (503) is retried. Both calls are idempotent, so a retry is harmless.
-- `repository_setup`: the setup checklist of the home and the repositories chosen for it
+- `repository_setup`: the setup checklist of the home (and the task repository chosen for it)
   (`fact.core.repository_setup`), reported as the `setup` step with the checklist in its outputs; it reads GitHub and
   always passes, as the checklist is advice only.
 
@@ -131,7 +131,7 @@ class OnboardingActivities:
     @activity.defn(name=REPOSITORY_SETUP)
     async def repository_setup(self, spec: RepositorySetupInput) -> RepositorySetupResult:
         with bind_run(spec.run_id):
-            names = list(dict.fromkeys([spec.home, *spec.repositories]))
+            names = [spec.home]
             inputs = {"repositories": names, "task_repository": spec.task_repository}
             reporting = self._reporter.step(
                 spec.run_id, spec.stage_id, StepExecutor.GITHUB, spec.attempt, inputs=inputs

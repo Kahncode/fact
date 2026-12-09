@@ -7,7 +7,7 @@ class Onboard(Workflow):
     activate = Activate("Activate the project")
 
     async def steps(self) -> RunResult | None:
-        home = await self.detect()  # a `Home`: its state, why, the open PR and the prefilled choices
+        home = await self.detect()  # a `Home`: its state, why, the open PR
         ...
         await self.activate()
 ```
@@ -16,11 +16,12 @@ Both are control activities on the run's subject, the project being onboarded, a
 
 - `Detect` (`detect_home`) reads GitHub and the project registry and returns the home's `HomeState`; it never runs
   anything of the repository. Its step passes, or ends `needs_human` with the reason when the state ends the run.
-- `SetupChecklist` (`repository_setup`) reads the repository setup checklist of the home and the repositories chosen
-  for it (`docs/spec/12-integrations.md`, Repository setup) and records it on its step for the onboarding view. It is
+- `SetupChecklist` (`repository_setup`) reads the repository setup checklist of the home and its task repository
+  (`docs/spec/12-integrations.md`, Repository setup) and records it on its step for the onboarding view. It is
   advice only: its step always passes, and a failed activity is logged and the run goes on.
 - `Activate` (`activate_project`) asks the API to make the project `active` with the repositories its merged
-  `.fact/project.yaml` names, closes the onboarding task as completed, and records the run's `project` output. When
+  `.fact/project.yaml` names (and to create fact's labels on its task repository when its tasks are GitHub issues),
+  closes the onboarding task as completed, and records the run's `project` output. When
   the API refuses it (a repository none of the project's admins administers: `Activated.refused`), the project stays
   `onboarding`, its step is `needs_human` and the run ends `needs_human` saying why.
 
@@ -41,7 +42,6 @@ with workflow.unsafe.imports_passed_through():
         DetectHomeInput,
         Home,
         HomeState,
-        OnboardingChoices,
         RepositorySetupInput,
         RepositorySetupResult,
         SeedHomeInput,
@@ -97,15 +97,14 @@ class SetupChecklist(Step):
     def __init__(self, label: str = "Repository setup") -> None:
         super().__init__(label, StepExecutor.GITHUB)
 
-    async def run_on(self, run: Run, home: Home, choices: OnboardingChoices) -> RepositorySetupResult:
+    async def run_on(self, run: Run, home: Home, task_repository: str | None) -> RepositorySetupResult:
         attempt = run.next_attempt(self.id)
         spec = RepositorySetupInput(
             run_id=run.input.run_id,
             stage_id=self.id,
             attempt=attempt,
             home=home.home,
-            repositories=[r.full_name for r in choices.repositories],
-            task_repository=choices.task_source,
+            task_repository=task_repository,
         )
         try:
             found = await run.activity(REPOSITORY_SETUP, spec, RepositorySetupResult)

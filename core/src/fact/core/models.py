@@ -257,6 +257,9 @@ class MirroredTask(Base):
     # an internal task fact created (no cron): the project it works on when not its own, whose repositories its runs
     # clone; None: its own project
     subject: Mapped[str | None] = mapped_column(String(200))
+    # a project's onboarding task's: New project's choices (`fact.core.onboarding.OnboardingChoices`), which its runs
+    # (Restart's too) take as `RunInput.onboarding_choices`; None on any other task
+    onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class TaskCursor(Base):

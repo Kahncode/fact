@@ -128,6 +128,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/repositories/{owner}/{name}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repository Config
+         * @description Say whether the repository's default branch has `.fact/project.yaml`; 422 when the App cannot read it.
+         */
+        get: operations["repository_config_api_v1_github_repositories__owner___name__config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/webhook": {
         parameters: {
             query?: never;
@@ -611,6 +631,26 @@ export interface paths {
         get: operations["get_onboarding_api_v1_projects__project__onboarding_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/onboarding/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart Onboarding
+         * @description Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.
+         */
+        post: operations["restart_onboarding_api_v1_projects__project__onboarding_restart_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1411,9 +1451,6 @@ export interface paths {
         /**
          * Answer Gate
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
-         *
-         *     An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
-         *     it; `fact.api.repository_admins`), before the workflow sees it.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -3100,6 +3137,38 @@ export interface components {
             status: string;
             task: components["schemas"]["OnboardingTask"];
         };
+        /**
+         * OnboardingChoices
+         * @description New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         *
+         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+         */
+        OnboardingChoices: {
+            /**
+             * Harness
+             * @default claude_code
+             * @enum {string}
+             */
+            harness: "claude_code" | "codex" | "pi";
+            /**
+             * Merging
+             * @default wait
+             * @enum {string}
+             */
+            merging: "wait" | "merge";
+            /**
+             * Runner Pool
+             * @default docker
+             * @enum {string}
+             */
+            runner_pool: "docker" | "local";
+            /**
+             * Task Source
+             * @default github
+             * @enum {string}
+             */
+            task_source: "github" | "internal";
+        };
         /** OnboardingTask */
         OnboardingTask: {
             /** Close Reason */
@@ -3434,6 +3503,7 @@ export interface components {
         };
         /** ProjectCreate */
         ProjectCreate: {
+            choices?: components["schemas"]["OnboardingChoices"];
             /** Home */
             home: string;
             /** Name */
@@ -3831,7 +3901,7 @@ export interface components {
             ok: boolean;
         };
         /** RepositoryConfig */
-        RepositoryConfig: {
+        "RepositoryConfig-Input": {
             /**
              * Default Branch
              * @default main
@@ -5285,9 +5355,14 @@ export interface components {
             open: components["schemas"]["OpenVersionOut"][];
         };
         /** VersionRepositories */
-        VersionRepositories: {
+        "VersionRepositories-Input": {
             /** Repositories */
-            repositories: components["schemas"]["RepositoryConfig"][];
+            repositories: components["schemas"]["RepositoryConfig-Input"][];
+        };
+        /** VersionRepositories */
+        "VersionRepositories-Output": {
+            /** Repositories */
+            repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
         };
         /** VersionStage */
         VersionStage: {
@@ -5428,6 +5503,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** RepositoryConfig */
+        fact__api__routers__onboarding__RepositoryConfig: {
+            /** Full Name */
+            full_name: string;
+            /** Has Config */
+            has_config: boolean;
+        };
         /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
@@ -5447,6 +5529,23 @@ export interface components {
             state?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** RepositoryConfig */
+        fact__core__project_config__RepositoryConfig: {
+            /**
+             * Default Branch
+             * @default main
+             */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Merge Order
+             * @default 0
+             */
+            merge_order: number;
+            /** Role */
+            role: string;
         };
     };
     responses: never;
@@ -5715,6 +5814,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
+    repository_config_api_v1_github_repositories__owner___name__config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["fact__api__routers__onboarding__RepositoryConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6625,6 +6756,37 @@ export interface operations {
             };
         };
     };
+    restart_onboarding_api_v1_projects__project__onboarding_restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_open_tasks_api_v1_projects__project__open_tasks_get: {
         parameters: {
             query?: never;
@@ -6733,7 +6895,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionRepositories"];
+                "application/json": components["schemas"]["VersionRepositories-Input"];
             };
         };
         responses: {
@@ -6743,7 +6905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VersionRepositories"];
+                    "application/json": components["schemas"]["VersionRepositories-Output"];
                 };
             };
             /** @description Validation Error */

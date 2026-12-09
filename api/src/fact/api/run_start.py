@@ -5,7 +5,8 @@ An internal task (`fact:<project>/<name>`) is read from its mirror row instead (
 the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 `serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
-project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read.
+project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
+and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
 A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
 never one a refused version adds on the default branch.
 
@@ -77,6 +78,7 @@ class FoundTask:
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
     subject: Subject | None = None  # an internal task's subject project, when not its own
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
+    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -243,6 +245,7 @@ async def find_internal(
         scheduled=row.cron is not None,
         subject=subject,
         works_for=subject.ref if edit and subject is not None else None,
+        onboarding_choices=row.onboarding_choices,
     )
 
 
@@ -372,6 +375,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         planning_paths=found.config.planning.direct_paths,
         proposal=proposal,
         resumed_session=resumed_session,
+        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

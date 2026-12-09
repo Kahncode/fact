@@ -9,13 +9,15 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api import organizations
 from fact.core.enums import ChangeSetState, OutputType
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow
 from fact.core.settings import Settings, reset_settings
 from fact.core.types import CHANGE_SET_KEY
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 from planning_env import FakeGitHub, FakeTemporal, fake_github, planner_settings, planning_app, task_row
 from run_start_env import finish
 from sqlalchemy import select
@@ -141,3 +143,29 @@ async def test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task(
     assert github.deleted == [f"/repos/acme/home/git/refs/heads/fact/fact-{FACTORY_PROJECT}-edit-1"]
     assert (await task_row(app, KEY))[:2] == ("closed", "dropped")
     assert (await client.get(EDIT)).json()["state"] == "none"
+
+
+@pytest.mark.parametrize(
+    ("role", "status"),
+    [("admin", HTTPStatus.OK), ("member", HTTPStatus.FORBIDDEN), (None, HTTPStatus.NOT_FOUND)],
+)
+async def test_an_edit_sessions_routes_are_its_projects_admins(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, role: str | None, status: HTTPStatus
+) -> None:
+    """The run is the factory's, but its access is its subject's: its admins act, its members only read it."""
+    run_id = (await _start(client))["run"]["run_id"]
+    async with app.state.sessions() as session:  # a project's roles count outside the factory's own organization
+        acme = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert acme is not None
+        acme.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+        await session.commit()
+    cookie = await person(app, "ada", {PROJECT: role} if role else {})
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    headers = cookie_headers(cookie, "http://test")
+    async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as ada:
+        sent = await ada.post(f"/api/v1/runs/{run_id}/session/messages", json={"text": "Rename the stage"})
+        read = await ada.get(f"/api/v1/runs/{run_id}")
+
+    assert sent.status_code == status, sent.text
+    assert len(temporal.updates) == (1 if role == "admin" else 0)
+    assert read.status_code == (HTTPStatus.NOT_FOUND if role is None else HTTPStatus.OK)

@@ -124,12 +124,7 @@ export function OnboardingPage({
       ) : (
         <p className="text-sm text-muted-foreground">The onboarding run did not start.</p>
       )}
-      <OnboardingActions
-        project={project}
-        run={detail}
-        taskKey={onboarding.data.task.key}
-        onAbandoned={onAbandoned}
-      />
+      <OnboardingActions project={project} run={detail} onAbandoned={onAbandoned} />
       {detail && <Wizard run={detail} />}
     </Page>
   );

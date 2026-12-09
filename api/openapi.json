@@ -2183,6 +2183,51 @@
         "title": "Onboarding",
         "type": "object"
       },
+      "OnboardingChoices": {
+        "additionalProperties": false,
+        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "properties": {
+          "harness": {
+            "default": "claude_code",
+            "enum": [
+              "claude_code",
+              "codex",
+              "pi"
+            ],
+            "title": "Harness",
+            "type": "string"
+          },
+          "merging": {
+            "default": "wait",
+            "enum": [
+              "wait",
+              "merge"
+            ],
+            "title": "Merging",
+            "type": "string"
+          },
+          "runner_pool": {
+            "default": "docker",
+            "enum": [
+              "docker",
+              "local"
+            ],
+            "title": "Runner Pool",
+            "type": "string"
+          },
+          "task_source": {
+            "default": "github",
+            "enum": [
+              "github",
+              "internal"
+            ],
+            "title": "Task Source",
+            "type": "string"
+          }
+        },
+        "title": "OnboardingChoices",
+        "type": "object"
+      },
       "OnboardingTask": {
         "properties": {
           "close_reason": {
@@ -2944,6 +2989,9 @@
       },
       "ProjectCreate": {
         "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/OnboardingChoices"
+          },
           "home": {
             "maxLength": 300,
             "title": "Home",
@@ -3999,7 +4047,7 @@
         "title": "RepositoryAccess",
         "type": "object"
       },
-      "RepositoryConfig": {
+      "RepositoryConfig-Input": {
         "additionalProperties": false,
         "properties": {
           "default_branch": {
@@ -8340,11 +8388,28 @@
         "title": "VersionOut",
         "type": "object"
       },
-      "VersionRepositories": {
+      "VersionRepositories-Input": {
         "properties": {
           "repositories": {
             "items": {
-              "$ref": "#/components/schemas/RepositoryConfig"
+              "$ref": "#/components/schemas/RepositoryConfig-Input"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
+        "type": "object"
+      },
+      "VersionRepositories-Output": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
             },
             "maxItems": 50,
             "title": "Repositories",
@@ -8795,6 +8860,24 @@
         "title": "OutputIn",
         "type": "object"
       },
+      "fact__api__routers__onboarding__RepositoryConfig": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "has_config": {
+            "title": "Has Config",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name",
+          "has_config"
+        ],
+        "title": "RepositoryConfig",
+        "type": "object"
+      },
       "fact__api__run_schemas__OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -8839,6 +8922,35 @@
           "output_type"
         ],
         "title": "OutputIn",
+        "type": "object"
+      },
+      "fact__core__project_config__RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
         "type": "object"
       }
     }
@@ -9122,6 +9234,59 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/github/repositories/{owner}/{name}/config": {
+      "get": {
+        "description": "Say whether the repository's default branch has `.fact/project.yaml`; 422 when the App cannot read it.",
+        "operationId": "repository_config_api_v1_github_repositories__owner___name__config_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/fact__api__routers__onboarding__RepositoryConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repository Config"
       }
     },
     "/api/v1/github/webhook": {
@@ -10485,6 +10650,46 @@
         "summary": "Get Onboarding"
       }
     },
+    "/api/v1/projects/{project}/onboarding/restart": {
+      "post": {
+        "description": "Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.",
+        "operationId": "restart_onboarding_api_v1_projects__project__onboarding_restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restart Onboarding"
+      }
+    },
     "/api/v1/projects/{project}/open-tasks": {
       "get": {
         "description": "List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.",
@@ -10634,7 +10839,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionRepositories"
+                "$ref": "#/components/schemas/VersionRepositories-Input"
               }
             }
           },
@@ -10645,7 +10850,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionRepositories"
+                  "$ref": "#/components/schemas/VersionRepositories-Output"
                 }
               }
             },
@@ -13189,7 +13394,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {
