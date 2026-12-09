@@ -135,7 +135,7 @@
   </div>
   <div class="col">
     <span class="tag">AFTER · Settings, Runners section (project admins only)</span>
-    <div class="page" style="max-width:none" data-approved="">
+    <div class="page" style="max-width:none" data-approved="layout, behaviour, copy not final">
       <div class="section">
         <div class="row"><h2 class="grow">Runners</h2></div>
         <p class="small muted">The machines that run this project's tasks. Declared in <code>.fact/project.yaml</code>; connected from here.</p>
@@ -187,7 +187,7 @@
 <!-- 2. EMPTY POOL -->
 <div class="one">
   <span class="tag">AFTER · a pool with no runner connected</span>
-  <div class="page wide" data-approved="">
+  <div class="page wide" data-approved="layout, behaviour, copy not final">
     <div class="card">
       <div class="row wrap">
         <h3 class="mono" style="font-size:15px">default</h3>
@@ -209,7 +209,7 @@
 <!-- 3. CONNECT PANEL -->
 <div class="one">
   <span class="tag">AFTER · Connect a runner (the same panel in Settings and in onboarding)</span>
-  <div class="page wide" data-approved="">
+  <div class="page wide" data-approved="layout, behaviour, copy not final">
     <div class="card">
       <div class="row"><h2 class="grow">Connect a runner to <span class="mono" style="font-size:16px">acme-widgets / default</span></h2><button class="btn ghost">Close</button></div>
       <div class="steps">
@@ -272,7 +272,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
   </div>
   <div class="col">
     <span class="tag">AFTER · onboarding view, Connect a runner beside the agents' stages</span>
-    <div class="page" data-approved="">
+    <div class="page" data-approved="layout, behaviour, copy not final">
       <div class="onb">
         <div class="stack" style="gap:12px">
           <ul class="stages surface" style="padding:8px">
@@ -312,7 +312,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
   </div>
   <div class="col">
     <span class="tag">AFTER · New project, Where its tasks run (always shown)</span>
-    <div class="page" data-approved="">
+    <div class="page" data-approved="layout, behaviour, copy not final">
       <div class="section">
         <h3>Where its tasks run</h3>
         <div class="choices" role="radiogroup">
@@ -328,8 +328,8 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
 <!-- 6. BANNER -->
 <div class="compare">
   <div class="col">
-    <span class="tag">AFTER · Home and Tasks, a member</span>
-    <div class="page" data-approved="">
+    <span class="tag">AFTER · Home and Tasks, a member (one banner at a time: the most severe Project problem; three shown as examples)</span>
+    <div class="page" data-approved="layout, behaviour, copy not final">
       <div class="stack" style="gap:12px">
         <div class="callout attention"><span class="grow">No runner connected: nothing in this project runs until a machine joins its pool.</span></div>
         <div class="callout attention"><span class="grow">Runner <code>studio-mac</code>: Docker is not running. Its slots take no new task until it is.</span></div>
@@ -340,7 +340,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
   </div>
   <div class="col">
     <span class="tag">AFTER · Home and Tasks, an admin</span>
-    <div class="page" data-approved="">
+    <div class="page" data-approved="layout, behaviour, copy not final">
       <div class="stack" style="gap:12px">
         <div class="callout attention"><span class="grow">No runner connected: nothing in this project runs until a machine joins its pool.</span><button class="btn secondary sm">Connect a runner</button></div>
         <div class="callout attention"><span class="grow">Runner <code>studio-mac</code>: Docker is not running. Its slots take no new task until it is.</span><button class="btn secondary sm">Open Runners</button></div>
@@ -368,7 +368,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
   </div>
   <div class="col">
     <span class="tag">AFTER · /admin/pools</span>
-    <div class="page" data-approved="">
+    <div class="page" data-approved="layout, behaviour, copy not final">
       <h1>Admin</h1>
       <div class="shell">
         <nav class="side">

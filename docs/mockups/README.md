@@ -10,5 +10,5 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
-| `runners/` | Settings' Runners section, Connect a runner, onboarding's Connect step, New project's Where its tasks run, the No runner banner, `/admin/pools` (#444) | no |
+| `runners/` | Settings' Runners section, Connect a runner, onboarding's Connect step, New project's Where its tasks run, the No runner banner, `/admin/pools` (#444) | 10 Dec 2026: parts 1 to 4, 6 and 7, layout and behaviour, copy not final (part 5 is `new-project-options/`'s) |
 | `new-project-options/` | New project with the template's options; the onboarding stages without Configure (its Runner pool select is replaced by `runners/`'s part 5, Where its tasks run) | 9 Dec 2026: layout and behaviour, copy not final |
