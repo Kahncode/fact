@@ -42,7 +42,7 @@ from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
 from fact.core.settings import Settings
 from fact.core.version_models import UpgradeRestart
-from sqlalchemy import Delete, delete, func, select
+from sqlalchemy import Delete, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -63,8 +63,9 @@ class DeletedProject:
 
 
 async def open_runs(session: AsyncSession, project_id: int) -> int:
-    """Count the project's runs queued, running or waiting."""
-    query = select(func.count(Run.id)).where(Run.project_id == project_id, Run.status.in_(ACTIVE))
+    """Count the project's runs queued, running or waiting, the factory's working for it (its AI edit) too."""
+    mine = (Run.project_id == project_id) | (Run.for_project_id == project_id)
+    query = select(func.count(Run.id)).where(mine, Run.status.in_(ACTIVE))
     return int(await session.scalar(query) or 0)
 
 
@@ -86,6 +87,8 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
+    # the factory's runs that worked for it (its AI edits) stay the factory's history
+    await session.execute(update(Run).where(Run.for_project_id == project.id).values(for_project_id=None))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))

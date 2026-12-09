@@ -222,6 +222,16 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
     ],
+    ("/api/v1/projects/{project}/edit", "POST"): [
+        "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit", "GET"): [
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit/discard", "POST"): [
+        "test_ai_edit.test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task",
+    ],
     ("/api/v1/projects/{project}/tasks/{key:path}/drop", "POST"): [
         "test_project_task_drop.test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept",
         "test_project_task_drop.test_a_planned_task_drops_without_a_note",

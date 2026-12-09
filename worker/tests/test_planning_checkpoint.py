@@ -63,3 +63,28 @@ async def test_pushes_the_work_branch_with_what_it_changes_and_never_the_default
     assert changes["tasks/backlog.md"]["status"] == "A"
     again = await _checkpoint(push, handle, repos, 2, tuple(result.pushed.values()))
     assert again == CheckpointResult()
+
+
+async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_pushes_nothing(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
+) -> None:
+    clone = Path(handle.repos[REPO])
+    start = git("rev-parse", "HEAD", cwd=clone)
+    commit(clone, ".fact/project.yaml", "fact: '~0.14'\n")
+    (clone / "app.py").write_text("print()\n", encoding="utf-8")  # AI edit's turns may change `.fact/**` only
+    spec = CheckpointInput(
+        run_id=handle.run_id,
+        handle=handle,
+        repos=repos,
+        planning=True,
+        allowed_paths=[".fact/**"],
+        since={REPO: start},
+    )
+
+    result = await ActivityEnvironment().run(PushActivities(runner, None, reporter).checkpoint, spec)
+
+    assert result.outside == {REPO: ["app.py"]}
+    assert result.pushed == {}
+    assert git("rev-parse", "HEAD", cwd=clone) == start  # the turn's `.fact/` commit goes too
+    assert not (clone / "app.py").exists()
+    assert git("ls-remote", "--heads", str(remote), BRANCH, cwd=clone) == ""

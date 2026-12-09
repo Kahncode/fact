@@ -180,6 +180,24 @@
     "policy": "service"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/edit",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/edit",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/edit/discard",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
