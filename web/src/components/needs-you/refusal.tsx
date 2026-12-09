@@ -73,18 +73,20 @@ function refusalCause(key: string | undefined): { cause: string; subject: string
   return { cause: "", subject: "" };
 }
 
-/** Fix with AI: opens the project's AI edit with `message` prefilled; nothing starts before Send. An admin's. */
-function FixWithAi({ project, message }: { project: string; message: string }) {
+/** Fix with AI: opens the project's AI edit with `message` prefilled; nothing starts before Send. An admin's.
+ * Off while `message` is not ready (the factory's version not loaded yet): it never opens without that version. */
+function FixWithAi({ project, message }: { project: string; message: string | undefined }) {
   const { admin } = useAllowed();
   const navigate = useNavigate();
   const button = (
     <Button
       size="sm"
       variant="destructive"
-      disabled={!admin}
-      onClick={() =>
-        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } })
-      }
+      disabled={!admin || message === undefined}
+      onClick={() => {
+        if (message === undefined) return;
+        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } });
+      }}
     >
       <Icon name="ai" />
       Fix with AI
@@ -120,12 +122,11 @@ function ProjectRefusal({
       {fix && (
         <FixWithAi
           project={known.name}
-          message={fixMessage({
-            refusal,
-            error,
-            home: known.home_repo,
-            factVersion: factVersion ?? undefined,
-          })}
+          message={
+            factVersion
+              ? fixMessage({ refusal, error, home: known.home_repo, factVersion })
+              : undefined
+          }
         />
       )}
       {known && (

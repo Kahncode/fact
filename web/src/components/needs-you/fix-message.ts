@@ -13,9 +13,8 @@ export function fixMessage({
   refusal: Schemas["Refusal"];
   error: string;
   home: string;
-  factVersion: string | undefined;
+  factVersion: string;
 }): string {
-  const version = factVersion ?? "the factory's version";
   const sha = refusal.home_sha;
   const at = sha ? ` at ${sha} (https://github.com/${home}/commit/${sha})` : "";
   const where = refusal.file
@@ -30,11 +29,11 @@ export function fixMessage({
     error,
     "",
     `File: ${where}.`,
-    `The factory runs fact ${version}.`,
+    `The factory runs fact ${factVersion}.`,
     "",
     "Fixed means:",
     "- `fact-check` (`python -m fact.sdk.check .fact`) passes;",
     `- ${sandbox} builds;`,
-    `- the \`fact\` range in \`.fact/project.yaml\` includes ${version}, and the workflows pass the check at it.`,
+    `- the \`fact\` range in \`.fact/project.yaml\` includes ${factVersion}, and the workflows pass the check at it.`,
   ].join("\n");
 }

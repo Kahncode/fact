@@ -80,14 +80,16 @@ test("a project refusal leads with Fix with AI: AI edit opens with the whole err
   const fix = await within(card).findByRole("button", { name: "Fix with AI" });
   // the first action, before Open <file>
   expect(within(card).getAllByRole("button")[0]).toBe(fix);
-  // clicked again until the factory's version has loaded into the message
-  const messageOf = () => (router.state.location.search as { message?: string }).message ?? "";
+  // off until the factory's version is known, so the message always holds it
   await waitFor(() => {
-    fireEvent.click(fix);
-    expect(messageOf()).toContain("The factory runs fact 0.4.1.");
+    expect(fix).toBeEnabled();
   });
-  expect(router.state.location.pathname).toBe("/projects/acme/edit");
-  const message = messageOf();
+  fireEvent.click(fix);
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+  });
+  const message = (router.state.location.search as { message?: string }).message ?? "";
+  expect(message).toContain("The factory runs fact 0.4.1.");
   expect(message).toContain(ERROR);
   expect(message).toContain(".fact/workflows/standard.py, line 12");
   expect(message).toContain(`${SHA} (https://github.com/example/acme/commit/${SHA})`);
