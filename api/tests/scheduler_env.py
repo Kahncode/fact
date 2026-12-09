@@ -14,6 +14,7 @@ from httpx import AsyncClient
 from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import WorkflowExecutionStatus
+from temporalio.service import RPCError
 
 BETA = "beta"
 FIRED = datetime(2026, 11, 30, 3, 0, tzinfo=UTC)
@@ -86,6 +87,7 @@ class FakeTemporal:
         self.inputs: dict[str, tuple[str, object]] = {}  # workflow id -> (workflow type, its input)
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
+        self.errors: dict[str, RPCError] = {}  # workflow id -> what describing it raises (not found: a lost workflow)
 
     async def client(self) -> FakeTemporal:
         assert not self.forbid, "the tick touched Temporal"
@@ -104,6 +106,10 @@ class FakeTemporal:
         """No Schedule: the task sync finds nothing of its own to delete."""
         return _nothing()
 
+    def list_workflows(self, query: str | None = None) -> AsyncIterator[object]:  # noqa: ARG002
+        """No open workflow: the task sync finds no orphan."""
+        return _nothing()
+
 
 async def _nothing() -> AsyncIterator[object]:
     for item in ():
@@ -118,6 +124,8 @@ class FakeHandle:
         self.temporal.signals.append((self.workflow_id, name))
 
     async def describe(self) -> Closed:
+        if (error := self.temporal.errors.get(self.workflow_id)) is not None:
+            raise error
         return self.temporal.closed.get(self.workflow_id, Closed(WorkflowExecutionStatus.RUNNING, None))
 
     async def result(self, *, result_type: type[RunResult]) -> RunResult:
