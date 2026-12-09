@@ -153,6 +153,7 @@ EXEMPT: dict[str, str] = {
     "tasks.workflow": _NAME,
     "tasks.source_path": "a file's path in the repository",
     "tasks.subject": _NAME,
+    "tasks.onboarding_choices": "New project's choices: enum values (`OnboardingChoices`)",
     "upgrade_restarts.run_id": _ID,
     "upgrade_restarts.cause": _ENUM,
     "usage_gate.answer": "usage windows: numbers and times",

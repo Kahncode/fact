@@ -9,7 +9,7 @@ written and labeled by `MAINTAINER`; `GET /repos/{repo}/collaborators/{login}/pe
 
 The listing takes `since` (or `state=open`, the Tasks page's), pages and ETags; the REST reads are what a start reads of one issue (it, its parent,
 sub-issues and blockers); GraphQL serves `nodes`, aliased `issueOrPullRequest` and one issue; the write-backs are
-labels, comments and closing.
+labels, comments and closing; the repository's labels list none and create any.
 
 Each write bumps the issue's `updated_at`, as GitHub does; adding a blocked-by link or a sub-issue does not.
 """
@@ -233,6 +233,8 @@ class MirrorGitHub:
             response = self._graphql(request)
         elif "/contents/" in request.url.path:  # no repository serves files: a home without a checkout is unread
             response = httpx.Response(404, json={"message": "Not Found"})
+        elif parts[3:] == ["labels"]:  # the repository's labels: none yet, each created as asked (activation's sync)
+            response = httpx.Response(201, json={}) if request.method == "POST" else httpx.Response(200, json=[])
         else:
             if parts[3:] == ["issues"] and request.method == "GET":
                 response = self._listing(request)
