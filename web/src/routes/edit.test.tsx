@@ -106,6 +106,27 @@ test("once fact-check passed, Open PR opens the PR", async () => {
   });
 });
 
+test("a refused Open PR says why", async () => {
+  serve(
+    { state: "running", key: "k", run_id: "r1" },
+    { ...WAITING, check_passed: true, can_commit: true },
+  );
+  server.use(
+    http.post("/api/v1/runs/{run_id}/session/commit", ({ response }) =>
+      response(422).json({
+        detail: [{ loc: ["path", "run_id"], msg: "not a run", type: "value_error" }],
+      }),
+    ),
+  );
+  renderWithRouter(<EditPage project="acme" message={undefined} onStarted={vi.fn()} />);
+
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Open PR" })).toBeEnabled();
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Open PR" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("The PR was not opened:");
+});
+
 test("once the PR is open the page links it, and Continue starts a new session on it", async () => {
   const done = runDetail({ ...RUN, status: "finished", outcome: "succeeded" });
   const calls = serve({ state: "open_pr", key: "k", run_id: "r1", pr: PR }, WAITING, done);

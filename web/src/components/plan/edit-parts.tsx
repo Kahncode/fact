@@ -51,7 +51,23 @@ export function EditChanges({
 }
 
 /** The callout above the composer: where the session stands and what the person can do. */
-export function EditGuide({ session, ready }: { session: Session | undefined; ready: boolean }) {
+export function EditGuide({
+  session,
+  ready,
+  refused,
+}: {
+  session: Session | undefined;
+  ready: boolean;
+  /** Open PR's request was refused (a 409, a network or server error): the commit never started. */
+  refused?: Error | null;
+}) {
+  if (refused) {
+    return (
+      <Callout tone="error" role="alert">
+        <b>The PR was not opened:</b> {refused.message} Open PR again to retry.
+      </Callout>
+    );
+  }
   if (session?.commit_error) {
     return (
       <Callout tone="error" role="alert">

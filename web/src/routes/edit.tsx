@@ -72,7 +72,7 @@ function Editing({
       title={`Edit .fact/ of ${project}`}
       crumbs={<Crumbs project={project} edit={edit} />}
       model={model}
-      guide={<EditGuide session={live} ready={ready} />}
+      guide={<EditGuide session={live} ready={ready} refused={commit.error} />}
       placeholder={ready ? "Ask for another change…" : "Answer the agent…"}
       sendPrimary={!ready}
       discardKey=""
