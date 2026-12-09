@@ -1,11 +1,13 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Inbox } from "@/components/inbox/inbox";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
+import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { notification } from "@/test/fixtures";
+import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -33,6 +35,9 @@ function serveProjects() {
     http.get("/api/v1/projects", ({ response }) => response(200).json([ACME])),
     // a card reads the project it is about on its own, as a public view's visitor may
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
+    http.get("/api/v1/version", ({ response }) =>
+      response(200).json({ fact_version: "0.4.1", factory_sha: SHA, open: [] }),
+    ),
   );
 }
 
@@ -54,6 +59,53 @@ function show(item: Schemas["NotificationOut"], project?: string) {
   renderWithRouter(<NeedsYou need={needOf(item)} project={project} />);
   return screen.findByRole("region", { name: "Needs you" });
 }
+
+const ERROR = `${"a long traceback line\n".repeat(200)}ImportError: cannot import name 'gate'`;
+
+test("a project refusal leads with Fix with AI: AI edit opens with the whole error, file, SHA and what fixed means", async () => {
+  serveProjects();
+  const item = refused(
+    {
+      class: "project",
+      worker: "control",
+      home_sha: SHA,
+      file: ".fact/workflows/standard.py",
+      line: 12,
+      sandbox: "default",
+    },
+    { body: ERROR },
+  );
+  const { router } = renderWithRouter(<NeedsYou need={needOf(item)} project="acme" />);
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  const fix = await within(card).findByRole("button", { name: "Fix with AI" });
+  // the first action, before Open <file>
+  expect(within(card).getAllByRole("button")[0]).toBe(fix);
+  // clicked again until the factory's version has loaded into the message
+  const messageOf = () => (router.state.location.search as { message?: string }).message ?? "";
+  await waitFor(() => {
+    fireEvent.click(fix);
+    expect(messageOf()).toContain("The factory runs fact 0.4.1.");
+  });
+  expect(router.state.location.pathname).toBe("/projects/acme/edit");
+  const message = messageOf();
+  expect(message).toContain(ERROR);
+  expect(message).toContain(".fact/workflows/standard.py, line 12");
+  expect(message).toContain(`${SHA} (https://github.com/example/acme/commit/${SHA})`);
+  expect(message).toContain("`fact-check` (`python -m fact.sdk.check .fact`) passes");
+  expect(message).toContain("the sandbox `default` builds");
+  expect(message).toContain("includes 0.4.1, and the workflows pass the check at it");
+});
+
+test("a member who is not an admin sees Fix with AI off, saying why", async () => {
+  serveProjects();
+  const item = refused({ class: "project", worker: "control", home_sha: SHA });
+  renderWithRouter(asSignedIn("write", <NeedsYou need={needOf(item)} project="acme" />));
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  await expectReadOnly(
+    await within(card).findByRole("button", { name: "Fix with AI" }),
+    AI_EDIT_ADMINS,
+  );
+});
 
 test("a project refusal leads to its file at its line at the refused SHA, at the refused SHA", async () => {
   const card = await show(
