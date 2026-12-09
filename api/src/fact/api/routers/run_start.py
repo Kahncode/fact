@@ -318,13 +318,15 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     plan: bool = False,
     user: int | None = None,
     author: str = "",
+    opening_context: str = "",
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
 
     With `plan`, the project's planning workflow runs on the task, a session task's only workflow. `user` is the person who
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
-    `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`).
+    `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
+    `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR).
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -369,7 +371,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
             runner_pool=works_pool.name if works_pool else None,
-        ).model_copy(update={"instructions": [each.instruction for each in given]})
+        ).model_copy(update={"instructions": [each.instruction for each in given], "opening_context": opening_context})
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
         except WorkflowAlreadyStartedError:

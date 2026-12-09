@@ -43,7 +43,9 @@ run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's
 `session` output, `SavedSession`), sends one `draft_saved` notification (not on Pause) and ends `stopped` with the
 reason `idle` (or `paused`), keeping its draft: the proposal, the conversation, the work branch and that file. Resume
 planning starts the next run with `RunInput.resumed_session`: the step restores the file and resumes that session
-(else, the file missing, it opens a new one from the stored proposal and the handoff). Any other step takes the long
+(else, the file missing, it opens a new one from the stored proposal and the handoff); the run's instructions
+(`RunInput.instructions`, such as the message a person resumed it with) go into that resumed opening turn, as a new
+session gets them in its context. Any other step takes the long
 wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
 the session. Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
@@ -69,6 +71,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.planning import CommitError
+    from fact.sdk.run_instructions import with_run_instructions
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -90,7 +93,8 @@ class InteractiveSteps(Component):
         if commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
             if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
-                context = turns.RESUMED_SESSION
+                # what people said for this run reaches it here: a resumed session never gets the run's instructions
+                context = with_run_instructions(turns.RESUMED_SESSION, self.run.input.instructions)
         try:
             await self._turn(session, context)
             while True:

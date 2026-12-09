@@ -16,6 +16,8 @@ with fact's SDK from `main` (the factory's version until 1.0, as onboarding's ch
 whether it passed. **Open PR** (`commit_pr`, the session's commit) is refused until the last check passed; it pushes
 the work branch, opens the PR on the home with the agent's title and summary (the step's output) and ends the run
 `succeeded` with its change set `open`. fact never merges it and checks nothing on GitHub: the person reviews it.
+A new session on an edit whose PR is open opens on the API's continuation (`RunInput.opening_context`: the conversation,
+the PR and its review comments), the person's new message its run's instruction.
 """
 
 from fact.sdk import (
@@ -42,6 +44,7 @@ OPENING = (
     " they would like to change. Change nothing before they answer."
 )
 STARTED = "The person's first message is the task's description above: start on it."
+CONTINUED = "{context}\n\nStart on the review comments and on the person's new message, if any (below)."
 
 
 @workflow("edit")
@@ -58,5 +61,8 @@ class Edit(Workflow):
     open_pr = Stage("Open the PR", StepExecutor.GITHUB)  # recorded by `open_change_set`, at Open PR
 
     async def steps(self) -> None:
-        context = STARTED if self.input.task.body.strip() else OPENING
+        if self.input.opening_context:  # a new session on an edit whose PR is open: the API's continuation
+            context = CONTINUED.format(context=self.input.opening_context)
+        else:
+            context = STARTED if self.input.task.body.strip() else OPENING
         await self.edit(context, commit=self.commit_pr)

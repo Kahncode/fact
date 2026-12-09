@@ -97,8 +97,11 @@ async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_
     await finish(client, first["run"]["run_id"], "stopped")  # idle: its draft stays
     assert (await client.get(EDIT)).json()["state"] == "draft"
 
-    resumed = await _start(client)
+    resumed = await _start(client, "Keep the old name")
     assert (resumed["key"], resumed["resumed"]) == (KEY, True)
+    assert [each.text for each in temporal.started[-1][1].instructions] == [
+        "Keep the old name"
+    ]  # told to the resumed session
     await finish(client, resumed["run"]["run_id"], "succeeded")  # Open PR
     await _open_pr(app, resumed["run"]["run_id"])
     assert (await task_row(app, KEY))[0] == "open"  # until its PR merges or closes
@@ -111,8 +114,19 @@ async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_
     assert (continued["key"], continued["resumed"]) == (KEY, True)  # the same task: its branch, its PR
     _, spec = temporal.started[-1]
     assert [r.branch for r in spec.repos] == [temporal.started[0][1].repos[0].branch]
-    for said in ("Move the range", PR["url"], "Keep the old stage name", "Address the review"):
-        assert said in spec.task.body
+    assert spec.task.body == "Move the range"  # the person's first message, never rewritten
+    for said in ("Move the range", PR["url"], "Keep the old stage name"):
+        assert said in spec.opening_context
+    assert [each.text for each in spec.instructions] == ["Address the review"]
+
+    await finish(client, continued["run"]["run_id"], "succeeded")  # a second review round: the history once
+    await _open_pr(app, continued["run"]["run_id"])
+    await _start(client, "And the second one")
+
+    _, spec = temporal.started[-1]
+    assert spec.task.body == "Move the range"
+    assert (spec.opening_context.count("Move the range"), spec.opening_context.count("Address the review")) == (1, 1)
+    assert [each.text for each in spec.instructions] == ["And the second one"]
 
 
 async def test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task(

@@ -122,3 +122,23 @@ async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_pass
     change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
     assert change_set[-1].state == ChangeSetState.OPEN
     assert not [n for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]
+
+
+async def test_an_edit_continuing_its_open_pr_opens_on_the_apis_continuation() -> None:
+    session = Session([StepOutcome.PASSED])
+    continued = _input().model_copy(update={"opening_context": "Continues this AI edit: Keep the old stage name"})
+    env = await time_skipping_env()
+    async with workers(
+        env.client, FakeActivities(), Edit, real=[session.agent_step, session.script_step, session.record_message]
+    ):
+        handle = await env.client.start_workflow(
+            Edit.run, continued, id="run-edit-continued", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+        finally:
+            await terminate_if_running(handle)
+
+    (opening,) = session.turns
+    assert "Keep the old stage name" in opening.context
+    assert "speak first" not in opening.context

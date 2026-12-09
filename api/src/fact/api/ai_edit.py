@@ -129,11 +129,12 @@ async def create_task(session: AsyncSession, project: str, message: str) -> Mirr
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve an edit task number for project {project}")
 
 
-async def continuation(settings: Settings, session: AsyncSession, task: MirroredTask, pr: OpenPR, message: str) -> str:
+async def continuation(settings: Settings, session: AsyncSession, task: MirroredTask, pr: OpenPR) -> str:
     """
     Return the first context of a new session on an edit whose PR is open: the conversation, the PR, its reviews.
 
-    The person's new message, when they gave one, comes last: the agent starts on it.
+    The conversation is the task's body (the person's first message, never rewritten) and its messages; the person's
+    new message is the run's instruction, which the session gets after this context.
     """
     query = (
         select(TaskMessage)
@@ -155,8 +156,6 @@ async def continuation(settings: Settings, session: AsyncSession, task: Mirrored
     for each in messages:
         lines += [f"**{each.author_type}** ({each.author}): {each.body}", ""]
     lines += ["## The PR's review comments", "", await review_comments(settings, pr)]
-    if message.strip():
-        lines += ["", "## The person's new message", "", message.strip()]
     return "\n".join(lines)
 
 

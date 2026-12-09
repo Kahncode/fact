@@ -2,9 +2,10 @@
 A project's AI edit (`docs/spec/16-decisions.md`, AI edit; `fact.api.ai_edit`): start or continue it, read it, discard it.
 
 `POST /projects/{project}/edit` (`{message?}`, the project's admins) starts the project's edit, or continues the one it
-has: a draft resumes (its run gets the message, if any, as an instruction); an edit whose PR is open starts a new
-session on the same task and work branch, its first context the conversation, the PR's link and its review comments
-(the task's body is rewritten to it); otherwise a new edit task of the factory project with the project as its subject
+has: a draft resumes (its run gets the message, if any, as an instruction, which the resumed session is told); an edit
+whose PR is open starts a new session on the same task and work branch, its first context the conversation, the PR's
+link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
+message as an instruction; otherwise a new edit task of the factory project with the project as its subject
 and the message as its body (empty: the agent speaks first). The run is a person's start (`start_task` with `plan`):
 `_factory`'s `edit` workflow, on the project's runner pool, its cost the project's. 409 while an edit runs.
 
@@ -20,10 +21,12 @@ from fact.api.ai_edit import Edit, EditState, continuation, create_task, current
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.planning_sessions import session_not_started
 from fact.api.routers.planning_drafts import DraftDiscarded, discard
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
+from fact.api.run_instructions import INSTRUCTIONS_MAX_CHARS
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.logging import get_logger
@@ -83,9 +86,23 @@ async def _project(session: AsyncSession, name: str) -> Project:
     return row
 
 
-async def _start(request: Request, session: AsyncSession, key: str, instructions: str = "") -> RunStarted:
+async def _start(
+    request: Request, session: AsyncSession, key: str, instructions: str = "", opening_context: str = ""
+) -> RunStarted:
+    if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
+        detail = f"A message continuing an edit is at most {INSTRUCTIONS_MAX_CHARS} characters"
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     body = RunStart(task_key=key, project=FACTORY_PROJECT, override_deps=True, instructions=instructions)
-    return await start_task(request.app.state, body, session, plan=True, user=request.state.viewer.user_id)
+    author = await author_of(request, session)
+    return await start_task(
+        request.app.state,
+        body,
+        session,
+        plan=True,
+        user=request.state.viewer.user_id,
+        author=author,
+        opening_context=opening_context,
+    )
 
 
 @router.post(
@@ -105,9 +122,10 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
             key=edit.task.key, run=await _start(request, session, edit.task.key, body.message), resumed=True
         )
     elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
-        edit.task.body = await continuation(request.app.state.settings, session, edit.task, edit.pr, body.message)
-        await session.commit()
-        started = EditStarted(key=edit.task.key, run=await _start(request, session, edit.task.key), resumed=True)
+        # the task's body stays the person's first message; the new message joins the conversation as an instruction
+        context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
+        run = await _start(request, session, edit.task.key, body.message, opening_context=context)
+        started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
         task = edit.task or await create_task(session, row.name, body.message)
         if edit.task is not None:  # an open edit task that never ran: it takes this message
