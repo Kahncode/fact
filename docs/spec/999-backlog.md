@@ -157,7 +157,7 @@ A `daytona`-type pool (Daytona first; evaluate E2B, Modal, Fly Machines only if 
 - Meta prompts the factory injects into every agent step #497
 - Keep the project template in step with fact's own prompts #499
 - Incremental review and merge #486
-- Planner follow-ups: talk a gate through, onboarding's `configure` on the interactive step, the MCP server, unattended planning, a ruleset for the direct push, the spec out of the repository
+- Planner follow-ups: talk a gate through, the MCP server, unattended planning, a ruleset for the direct push, the spec out of the repository
 - Run queue limit, so open PRs and gates do not outgrow reviewers
 - From the feature research (`docs/research/2026-12-software-factory-feature-gaps.md`; numbers are its items):
   - 1 Event-triggered automations (a GitHub event starts a workflow) with stock templates (dependency bumps, flaky tests, stale PRs, CI auto-fix on `main`); needs the trusted-inputs rule. Long term, same item: an inbound webhook that answers a gate, with a signed per-gate credential, the caller in the audit log, and an outbound webhook when a gate opens

@@ -67,7 +67,7 @@
   <span style="flex:1"></span>
   <button class="btn secondary" onclick="document.body.dataset.theme = document.body.dataset.theme === 'dark' ? 'light' : 'dark'">Toggle theme</button>
 </div>
-<p class="note small">A repository is picked in both columns. The two "after" states are: a home without <code>.fact/</code>, where the options show, and a home that already has a <code>.fact/project.yaml</code>, where they are replaced by a note. The Runner pool select only shows when the factory has more than one pool. Figures and names are placeholders.</p>
+<p class="note small">A repository is picked in both columns. The two "after" states are: a home without <code>.fact/</code>, where the options show, and a home that already has a <code>.fact/project.yaml</code>, where they are replaced by a note. Where its tasks run is the runners mockup's part 5, always shown. Figures and names are placeholders.</p>
 
 <div class="compare">
   <!-- BEFORE -->
@@ -149,10 +149,8 @@
             <label class="choice"><input type="radio" name="agent"><span><span class="t">Pi</span><br><span class="small muted">Through OpenRouter. Your runner needs <code>OPENROUTER_API_KEY</code>.</span></span></label>
           </div>
 
-          <h3>Runner pool</h3>
-          <div><div class="label">The machines that run its tasks</div>
-            <select class="select"><option>docker</option><option>local</option></select>
-          </div>
+          <h3>Where its tasks run</h3>
+          <p class="small muted" style="margin:0">Always asked, also for a home that already has <code>.fact/</code>: see <code>docs/mockups/runners/</code>, part 5.</p>
         </div>
 
         <button class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Create and onboard</button>
