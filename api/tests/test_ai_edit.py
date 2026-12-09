@@ -1,0 +1,129 @@
+"""
+AI edit's routes (`fact.api.routers.ai_edit`): a project's edit runs the factory's `edit` for it, on its pool, one at a time.
+
+The world is planning's (`planning_env`): `acme` on pool `local`, a fake Temporal and a fake GitHub App.
+"""
+
+from collections.abc import AsyncIterator, Iterator
+from http import HTTPStatus
+from pathlib import Path
+
+import pytest
+from fact.core.enums import ChangeSetState, OutputType
+from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.models import Project, Run, RunOutputRow
+from fact.core.settings import Settings, reset_settings
+from fact.core.types import CHANGE_SET_KEY
+from fastapi import FastAPI
+from httpx import AsyncClient
+from planning_env import FakeGitHub, FakeTemporal, fake_github, planner_settings, planning_app, task_row
+from run_start_env import finish
+from sqlalchemy import select
+from task_repo import PROJECT
+
+EDIT = f"/api/v1/projects/{PROJECT}/edit"
+KEY = f"fact:{FACTORY_PROJECT}/edit-1"
+PR = {"repo": "acme/home", "number": 12, "url": "https://github.test/acme/home/pull/12", "head_sha": "abc"}
+REVIEW = {"user": {"login": "bea"}, "state": "CHANGES_REQUESTED", "body": "Keep the old stage name", "path": "x"}
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    yield planner_settings(tmp_path, checkout, monkeypatch)
+    reset_settings()
+
+
+@pytest.fixture
+def temporal() -> FakeTemporal:
+    return FakeTemporal()
+
+
+@pytest.fixture
+def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
+    return fake_github(monkeypatch)
+
+
+@pytest.fixture
+async def app(settings: Settings, temporal: FakeTemporal) -> AsyncIterator[FastAPI]:
+    async with planning_app(settings, temporal) as application:
+        yield application
+
+
+async def _start(client: AsyncClient, message: str = "") -> dict:
+    response = await client.post(EDIT, json={"message": message} if message else {})
+    assert response.status_code == HTTPStatus.CREATED, response.text
+    return response.json()
+
+
+async def _open_pr(app: FastAPI, run_id: str) -> None:
+    async with app.state.sessions() as session:
+        data = {"prs": [PR]}
+        session.add(
+            RunOutputRow(
+                run_id=run_id,
+                key=CHANGE_SET_KEY,
+                output_type=OutputType.CHANGE_SET,
+                state=ChangeSetState.OPEN,
+                data=data,
+            )
+        )
+        await session.commit()
+
+
+async def test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    started = await _start(client)
+
+    assert (started["key"], started["resumed"]) == (KEY, False)
+    workflow_type, spec = temporal.started[-1]
+    assert (workflow_type, spec.project, spec.subject, spec.runner_pool) == ("edit", FACTORY_PROJECT, PROJECT, "local")
+    assert [r.full_name for r in spec.repos] == ["acme/home"]  # the home alone
+    assert spec.task.body == ""  # no first message: the agent speaks first
+    async with app.state.sessions() as session:
+        run = await session.get(Run, started["run"]["run_id"])
+        acme = await session.scalar(select(Project.id).where(Project.name == PROJECT))
+        assert run is not None
+        assert run.for_project_id == acme  # its pool, its Insights, its people
+    current = (await client.get(EDIT)).json()
+    assert (current["state"], current["key"], current["run_id"]) == ("running", KEY, started["run"]["run_id"])
+    assert (await client.post(EDIT, json={})).status_code == HTTPStatus.CONFLICT  # one edit at a time
+
+
+async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal, github: FakeGitHub
+) -> None:
+    first = await _start(client, "Move the range")
+    await finish(client, first["run"]["run_id"], "stopped")  # idle: its draft stays
+    assert (await client.get(EDIT)).json()["state"] == "draft"
+
+    resumed = await _start(client)
+    assert (resumed["key"], resumed["resumed"]) == (KEY, True)
+    await finish(client, resumed["run"]["run_id"], "succeeded")  # Open PR
+    await _open_pr(app, resumed["run"]["run_id"])
+    assert (await task_row(app, KEY))[0] == "open"  # until its PR merges or closes
+    current = (await client.get(EDIT)).json()
+    assert (current["state"], current["pr"]["number"], current["pr"]["url"]) == ("open_pr", 12, PR["url"])
+
+    github.open_prs = [REVIEW]  # every list GitHub answers: the reviews and both kinds of comments
+    continued = await _start(client, "Address the review")
+
+    assert (continued["key"], continued["resumed"]) == (KEY, True)  # the same task: its branch, its PR
+    _, spec = temporal.started[-1]
+    assert [r.branch for r in spec.repos] == [temporal.started[0][1].repos[0].branch]
+    for said in ("Move the range", PR["url"], "Keep the old stage name", "Address the review"):
+        assert said in spec.task.body
+
+
+async def test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task(
+    app: FastAPI, client: AsyncClient, github: FakeGitHub
+) -> None:
+    started = await _start(client)
+    await finish(client, started["run"]["run_id"], "stopped")
+
+    discarded = await client.post(f"{EDIT}/discard")
+
+    assert discarded.status_code == HTTPStatus.OK, discarded.text
+    assert github.deleted == [f"/repos/acme/home/git/refs/heads/fact/fact-{FACTORY_PROJECT}-edit-1"]
+    assert (await task_row(app, KEY))[:2] == ("closed", "dropped")
+    assert (await client.get(EDIT)).json()["state"] == "none"

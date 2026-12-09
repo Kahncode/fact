@@ -6,18 +6,22 @@ runner (`Machine`: its id and its slots per pool) runs the workspace activities 
 serves: a runner for the pool the version names (`local`: the process's `LocalRunner`, `docker`: one with the
 version's images) whose handles name the machine's queue `runner-<pool>-<machine id>`, every workspace activity on
 that queue and `prepare_workspace` on the pool's `runner-<pool>` too, polled while a slot is free
-(`activity_workers.py`). Every worker joins the version's deployment version (`deployments.py`).
+(`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
+not only its own: an AI edit, a factory run, runs on its subject project's pool. Every worker joins the version's
+deployment version (`deployments.py`).
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
 from fact.core.claude_usage import ClaudeUsage
+from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
+from fact.core.pools import RUNNER_POOLS
 from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
@@ -233,12 +237,33 @@ class VersionWorkers:
         if self.machine is None:
             activities = factory_activities(self.settings, self.http, self.local, self.github, project)
             return [*activity_workers(self.client, project, activities), workflow_worker(self.client, project)]
+        if is_factory(project.project):  # AI edit runs on its subject project's pool: the factory serves every one
+            return [w for p in self._pools(project) for w in self._pool_workers(p)]
+        return self._pool_workers(project)
+
+    def _pools(self, project: ProjectWorkflows) -> list[ProjectWorkflows]:
+        """Return the factory project's version on each pool this runner serves (`machine.slots`) that runs a queue."""
+        machine = self.machine
+        if machine is None:
+            return [project]
+        found: list[ProjectWorkflows] = []
+        for name in machine.slots:
+            pool = project.pool if name == project.pool.name else self.settings.pool(name)
+            if pool is None or pool.type not in RUNNER_POOLS:  # a `github` pool's job loads its own version
+                continue
+            found.append(replace(project, pool=pool))
+        return found
+
+    def _pool_workers(self, project: ProjectWorkflows) -> list[Worker]:
+        machine = self.machine
+        if machine is None:
+            return []
         pool = project.pool.name
-        slots = self.machine.slots.get(pool)
+        slots = machine.slots.get(pool)
         if slots is None:
             log.info("pool_not_served", project=project.project, version=project.version, pool=pool)
             return []
-        runner = project_runner(self.settings, project, self.local, self.run_github, self.machine.id)
+        runner = project_runner(self.settings, project, self.local, self.run_github, machine.id)
         activities = factory_activities(
             self.settings,
             self.http,
@@ -246,7 +271,7 @@ class VersionWorkers:
             self.github,
             project,
             slots=slots,
-            on_usage=self.machine.on_usage,
+            on_usage=machine.on_usage,
             run_github=self.run_github,
         )
         return activity_workers(

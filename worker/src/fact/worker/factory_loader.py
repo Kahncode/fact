@@ -5,17 +5,25 @@ Never from a home clone: its `.fact/` is `factory/.fact/` in the worker's own pi
 its config version the git tree hash of `factory/.fact` at that SHA, so its build id is
 `<factory SHA[:12]>+<that tree hash>` and a new version comes only with a new worker generation (the config rounds
 skip it, `config_versions.py`). Its runner pool is the factory setting `factory.runner_pool`; one the settings do not
-define is refused like any project's. With no workflow it loads, and is served by no Temporal worker.
+define is refused like any project's. With no workflow it loads, and is served by no Temporal worker. A runner serves
+it on every pool it serves (AI edit runs on its subject's), so it also builds fact's stock light image when a `docker`
+pool may run it.
 """
 
 import re
+from dataclasses import replace
 from pathlib import Path
 
 from fact.core.factory_project import FACTORY_DIR, FACTORY_PROJECT, factory_home, factory_root
+from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR
+from fact.core.sandboxes import LIGHT_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.worker.git_push import run_git
 from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, load_checkout
+from fact.worker.version_checks import sandbox_images
+
+log = get_logger(__name__)
 
 FACTORY_FACT_DIR = f"{FACTORY_DIR}/{FACT_DIR}"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -46,7 +54,7 @@ async def load_factory_project(
     settings = settings or get_settings()
     try:
         tree = await factory_config_version(factory, root)
-        return await load_checkout(
+        loaded = await load_checkout(
             FACTORY_PROJECT,
             factory_home(settings),
             factory_root(root),
@@ -57,3 +65,24 @@ async def load_factory_project(
     except WorkflowLoadError as exc:
         exc.home_sha = factory if _SHA.match(factory) else None
         raise
+    if build_sandboxes and loaded.workflows:
+        return await _light_image(loaded, settings)
+    return loaded
+
+
+async def _light_image(loaded: ProjectWorkflows, settings: Settings) -> ProjectWorkflows:
+    """
+    Add fact's stock light image to a runner's factory version when a `docker` pool may run it (AI edit's subjects).
+
+    The factory serves every pool (`version_workers.py`), and its workflows' light workspaces take the stock image, so
+    a runner builds it even when the factory's own pool is not `docker`. Without Docker it is left out, logged: an
+    edit on that runner's `docker` pool then fails at its workspace, and nothing else does.
+    """
+    if LIGHT_SANDBOX in loaded.sandbox_images or not any(p.type == "docker" for p in settings.pools):
+        return loaded
+    try:
+        images = await sandbox_images(FACTORY_PROJECT, loaded.checkout, {LIGHT_SANDBOX})
+    except WorkflowLoadError as exc:
+        log.warning("factory_light_image_missing", error=str(exc))
+        return loaded
+    return replace(loaded, sandbox_images={**loaded.sandbox_images, **images})

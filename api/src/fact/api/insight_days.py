@@ -16,6 +16,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayActions, DayCost
+from fact.api.run_predicates import counts_for
 from fact.core.enums import NotificationType, StepStatus
 from fact.core.models import Notification, Run, Step
 from sqlalchemy import or_, select
@@ -45,7 +46,7 @@ async def cost_days(session: AsyncSession, window: Window, *, project_id: int | 
         .join(Run, Run.id == Step.run_id)
     )
     if project_id is not None:
-        query = query.where(Run.project_id == project_id)
+        query = query.where(counts_for(project_id))
     cost: dict[date, Decimal] = defaultdict(Decimal)
     unknown: dict[date, int] = defaultdict(int)
     runs: dict[date, set[str]] = defaultdict(set)

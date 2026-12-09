@@ -194,18 +194,19 @@ class InteractiveSteps(Component):
         if session.commit is None or session.output is None:  # refused by `_refusal`
             return False
         session.state = SessionState.COMMITTING
+        label = session.step.commit_label
         try:
             result = await session.commit(session.output)
         except (CommitError, ActivityError) as exc:
             self.run.raise_if_stopped()
             cause = exc.cause if isinstance(exc, ActivityError) and exc.cause is not None else exc
-            session.commit_error = f"Commit plan failed: {cause}"
+            session.commit_error = f"{label} failed: {cause}"
             session.notes.append(session.commit_error)
             await self._message(session, AuthorType.FACT, "fact", session.commit_error)
             if isinstance(exc, CommitError) and exc.conflict:  # the agent resolves it now, as a checkpoint's
                 await self._turn(session, "\n\n".join(session.notes))
             return False
-        text = f"Committed the plan.\n\n{turns.applied_text(result)}"
+        text = result if isinstance(result, str) else f"Committed the plan.\n\n{turns.applied_text(result)}"
         await self._message(session, AuthorType.FACT, "fact", text)
         if (problem := turns.applied_problem(result)) is not None:
             await self._message(session, AuthorType.FACT, "fact", problem)
@@ -223,7 +224,12 @@ class InteractiveSteps(Component):
         session.state, session.notes = SessionState.THINKING, []
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
+        outside: dict[str, list[str]] = {}
+        limited = False
         try:
+            if step.paths:
+                await run.checkpoints.limit_to(step.paths)
+                limited = True
             try:
                 result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
@@ -233,10 +239,50 @@ class InteractiveSteps(Component):
             session.session_id = result.session_id or session.session_id
             await self._take(session, result)
         finally:
-            if step.writes:
-                await run.checkpoints.checkpoint()
+            try:
+                if step.writes:
+                    await run.checkpoints.checkpoint()
+            finally:
+                if limited:
+                    outside = run.checkpoints.unlimit()
+        if outside:
+            await self._outside(session, outside)
         if step.writes:
             await self._checkpoint_problem(session)
+        if step.check is not None:
+            await self._check(session)
+
+    async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
+        """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""
+        listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
+        allowed = ", ".join(session.step.paths)
+        note = (
+            f"Your turn changed paths outside {allowed}, so its changes were undone and nothing was pushed: {listed}. "
+            f"Change only {allowed}, and make this turn's changes again."
+        )
+        session.notes.append(note)
+        await self._message(session, AuthorType.FACT, "fact", note)
+
+    async def _check(self, session: Session) -> None:
+        """Run the step's check after a turn and record whether it passed; a failure is said to the person and agent."""
+        check, run = session.step.check, self.run
+        if check is None:
+            return
+        try:
+            _, result = await check.step(run, {})
+        except ActivityError as exc:
+            run.raise_if_stopped()
+            result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"{check.label} failed: {exc.cause or exc}")
+        session.check_passed = result.outcome == StepOutcome.PASSED
+        session.check_summary = result.summary
+        if session.check_passed:
+            return
+        note = (
+            f"{check.label} did not pass after your turn, so {session.step.commit_label} stays off until it does:\n\n"
+            f"{result.summary}"
+        )
+        session.notes.append(note)
+        await self._message(session, AuthorType.FACT, "fact", note)
 
     async def _checkpoint_problem(self, session: Session) -> None:
         """Say a planning checkpoint that pushed nothing, to the person and, with the next message, to the agent."""

@@ -1,0 +1,124 @@
+"""The factory's `edit` workflow (`factory/.fact/workflows/edit.py`, AI edit) on fake activities."""
+
+import importlib
+import sys
+
+import pytest
+from fact.core.activity_contract import (
+    AGENT_STEP,
+    CHECKPOINT,
+    NOTIFY,
+    OPEN_CHANGE_SET,
+    RECORD_MESSAGE,
+    RECORD_OUTPUT,
+    SCRIPT_STEP,
+    AgentStepInput,
+    CheckpointResult,
+    RecordMessageInput,
+    ScriptStepInput,
+)
+from fact.core.conversation import AuthorType
+from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
+from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
+from fact.core.settings import REPO_ROOT
+from fact.core.types import CHANGE_SET_KEY, RunInput, RunResult, StepResult, Task
+from gate_harness import until_status
+from standard_env import WORKFLOW_QUEUE
+from standard_harness import FakeActivities, workers
+from standard_inputs import REPO, run_input
+from temporal_env import terminate_if_running, time_skipping_env
+from temporalio import activity
+from temporalio.client import WorkflowHandle, WorkflowUpdateFailedError
+
+sys.path.insert(0, str(REPO_ROOT / "factory" / ".fact" / "workflows"))
+Edit = importlib.import_module("edit").Edit
+
+PR_TEXT = {"title": "fix(fact): move the range to ~0.14", "body": "Moves `fact` in project.yaml."}
+OUTSIDE = {REPO: ["src/app.py"]}
+
+
+class Session:
+    """The agent's turns (each answers `PR_TEXT` from the second on) and the check after each (`checks`, in order)."""
+
+    def __init__(self, checks: list[StepOutcome]) -> None:
+        self.checks = checks
+        self.turns: list[AgentStepInput] = []
+        self.scripts: list[ScriptStepInput] = []
+        self.messages: list[RecordMessageInput] = []
+
+    @activity.defn(name=AGENT_STEP)
+    async def agent_step(self, spec: AgentStepInput) -> StepResult:
+        self.turns.append(spec)
+        outputs = {"status": "done", "summary": "turn", **({"output": PR_TEXT} if len(self.turns) > 1 else {})}
+        return StepResult(outcome=StepOutcome.PASSED, outputs=outputs, session_id="s-1", final_message="reply")
+
+    @activity.defn(name=SCRIPT_STEP)
+    async def script_step(self, spec: ScriptStepInput) -> StepResult:
+        self.scripts.append(spec)
+        outcome = self.checks.pop(0)
+        summary = "passes" if outcome == StepOutcome.PASSED else "standard.py: cannot import name 'Old'"
+        return StepResult(outcome=outcome, summary=summary)
+
+    @activity.defn(name=RECORD_MESSAGE)
+    async def record_message(self, spec: RecordMessageInput) -> None:
+        self.messages.append(spec)
+
+
+def _input() -> RunInput:
+    task = Task(key="fact:_factory/edit-1", id="edit-1", title="Edit .fact/ of widget", body="")
+    return run_input().model_copy(
+        update={"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
+    )
+
+
+async def _waiting(handle: WorkflowHandle, turns: int) -> SessionStatus:
+    def ready(status: object) -> bool:
+        session = getattr(status, "session", None)
+        return session is not None and session.state == SessionState.WAITING and session.turns == turns
+
+    status = await until_status(handle, ready, idle=True, timer=True)
+    assert status.session is not None
+    return status.session
+
+
+async def _act(handle: WorkflowHandle, action: SessionActionType, text: str = "") -> None:
+    await handle.execute_update(SEND_MESSAGE, SessionAction(action=action, text=text, author="Ada"))
+
+
+async def test_an_edit_limits_turns_to_fact_refuses_open_pr_until_the_check_passes_then_opens_the_pr() -> None:
+    session, fakes = Session([StepOutcome.FAILED_CHECKS, StepOutcome.PASSED]), FakeActivities()
+    fakes.checkpoints = [CheckpointResult(recorded=True, refused="outside .fact/**, nothing pushed", outside=OUTSIDE)]
+    env = await time_skipping_env()
+    real = [session.agent_step, session.script_step, session.record_message]
+    async with workers(env.client, fakes, Edit, real=real):
+        handle = await env.client.start_workflow(
+            Edit.run, _input(), id="run-edit", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            opened = await _waiting(handle, 1)
+            with pytest.raises(WorkflowUpdateFailedError) as refused:
+                await _act(handle, SessionActionType.COMMIT)
+            await _act(handle, SessionActionType.SEND, "Move the range")
+            fixed = await _waiting(handle, 2)
+            await _act(handle, SessionActionType.COMMIT)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert "did not pass" in str(refused.value.cause)
+    assert (opened.check_passed, opened.can_commit, fixed.check_passed, fixed.can_commit) == (False, False, True, True)
+    opening, second = session.turns
+    assert "speak first" in opening.context  # no first message: the agent opens
+    # the agent hears of the reset and of the failed check with the next message
+    assert "src/app.py" in second.context
+    assert "cannot import name 'Old'" in second.context
+    assert any(m.author_type == AuthorType.FACT and "src/app.py" in m.body for m in session.messages)
+    turn_checkpoints = fakes.of(CHECKPOINT)[:2]
+    assert all(c.planning and c.allowed_paths == [".fact/**"] for c in turn_checkpoints)
+    assert [s.argv[-2:] for s in session.scripts] == [["fact-check", ".fact"]] * 2
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert fakes.of(OPEN_CHANGE_SET)[0].title == PR_TEXT["title"]
+    change_set = [o.output for o in fakes.of(RECORD_OUTPUT) if o.output.key == CHANGE_SET_KEY]
+    assert change_set[-1].state == ChangeSetState.OPEN
+    assert not [n for n in fakes.of(NOTIFY) if n.notification_type == "prs_ready"]

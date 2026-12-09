@@ -2,7 +2,9 @@
 Resolvers: how a project policy finds the project a request is about (`docs/spec/19-cloud.md`, Auth).
 
 Each reads the path: the project's name, a run id, a task key, a gate (through its run), a step (through its run) or
-an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404. When the path also names a project (`{project}`), a
+an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404. A run is about the project it works
+for when that is not its own (`Run.for_project_id`: an AI edit, the factory's run on a project's `.fact/`), so that
+project's people see and act on it. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -89,8 +91,9 @@ async def _by_name(session: AsyncSession, name: str) -> Project | None:
 
 
 async def _by_run(session: AsyncSession, run_id: str) -> Project | None:
+    """Return the project a run is about: the one it works for (`Run.for_project_id`, an AI edit), else its own."""
     run = await session.get(Run, run_id) if run_id else None
-    return None if run is None else await session.get(Project, run.project_id)
+    return None if run is None else await session.get(Project, run.for_project_id or run.project_id)
 
 
 async def _by_step(session: AsyncSession, step_id: str) -> Project | None:

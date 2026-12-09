@@ -11,6 +11,7 @@ from fact.api.factory_versions import record_current
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
+    ai_edit,
     artifacts,
     auth,
     github_dispatches,
@@ -139,6 +140,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, project_tasks.router)
     mount(app, planning.router)
     mount(app, planning_drafts.router)
+    mount(app, ai_edit.router)
     mount(app, project_task_labels.router)
     mount(app, project_task_drop.router)
     mount(app, project_task_sync.router)

@@ -1,0 +1,155 @@
+"""
+A project's AI edit (`docs/spec/16-decisions.md`, AI edit; `fact.api.ai_edit`): start or continue it, read it, discard it.
+
+`POST /projects/{project}/edit` (`{message?}`, the project's admins) starts the project's edit, or continues the one it
+has: a draft resumes (its run gets the message, if any, as an instruction); an edit whose PR is open starts a new
+session on the same task and work branch, its first context the conversation, the PR's link and its review comments
+(the task's body is rewritten to it); otherwise a new edit task of the factory project with the project as its subject
+and the message as its body (empty: the agent speaks first). The run is a person's start (`start_task` with `plan`):
+`_factory`'s `edit` workflow, on the project's runner pool, its cost the project's. 409 while an edit runs.
+
+`GET /projects/{project}/edit` reads the project's current edit: none, a draft, an open PR (its number and URL), or
+running (its run). `POST /projects/{project}/edit/discard` discards its draft as planning's Discard does
+(`fact.api.routers.planning_drafts.discard`), the work branch deleted from the home. Each write is audited.
+"""
+
+from typing import Annotated
+
+from fact.api import audit
+from fact.api.ai_edit import Edit, EditState, continuation, create_task, current_edit, factory_id
+from fact.api.auth import USER
+from fact.api.auth.policy import project
+from fact.api.auth.resolvers import by_project
+from fact.api.deps import get_session
+from fact.api.planning_sessions import session_not_started
+from fact.api.routers.planning_drafts import DraftDiscarded, discard
+from fact.api.routers.run_start import RunStart, RunStarted, start_task
+from fact.core.conversation import MESSAGE_MAX_CHARS
+from fact.core.factory_project import FACTORY_PROJECT, is_factory
+from fact.core.logging import get_logger
+from fact.core.models import Project
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+class EditIn(BaseModel):
+    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # the first message; empty: the agent speaks first
+
+
+class EditPR(BaseModel):
+    repo: str
+    number: int
+    url: str
+
+
+class CurrentEdit(BaseModel):
+    """A project's current AI edit: its state, its session task, its last run and the PR it opened."""
+
+    state: EditState
+    key: str | None = None  # its session task, `fact:_factory/edit-<n>`
+    run_id: str | None = None  # its last run: the running one, the draft's, the one that opened the PR
+    pr: EditPR | None = None  # its open PR, once a run opened it
+
+
+class EditStarted(BaseModel):
+    key: str  # the edit's session task
+    run: RunStarted  # its new run
+    resumed: bool  # a draft resumed, or a new session on an open PR's branch, rather than a new edit
+
+
+def _current(edit: Edit) -> CurrentEdit:
+    pr = EditPR(repo=edit.pr.repo, number=edit.pr.number, url=edit.pr.url) if edit.pr is not None else None
+    return CurrentEdit(
+        state=edit.state,
+        key=edit.task.key if edit.task is not None else None,
+        run_id=edit.run.id if edit.run is not None else None,
+        pr=pr,
+    )
+
+
+async def _project(session: AsyncSession, name: str) -> Project:
+    row = await session.scalar(select(Project).where(Project.name == name))
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {name}")
+    if is_factory(row.name):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The factory project's .fact/ ships with fact: it has no AI edit")
+    return row
+
+
+async def _start(request: Request, session: AsyncSession, key: str, instructions: str = "") -> RunStarted:
+    body = RunStart(task_key=key, project=FACTORY_PROJECT, override_deps=True, instructions=instructions)
+    return await start_task(request.app.state, body, session, plan=True, user=request.state.viewer.user_id)
+
+
+@router.post(
+    "/projects/{project}/edit",
+    dependencies=[project("admin", by_project())],
+    status_code=status.HTTP_201_CREATED,
+)
+async def start_edit(project: str, body: EditIn, request: Request, session: Session) -> EditStarted:
+    """Start or continue the project's AI edit (module docstring); 409 while it runs."""
+    row = await _project(session, project)
+    edit = await current_edit(session, row.name)
+    if edit.state == "running" and edit.run is not None:
+        detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up, told the new message
+        started = EditStarted(
+            key=edit.task.key, run=await _start(request, session, edit.task.key, body.message), resumed=True
+        )
+    elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
+        edit.task.body = await continuation(request.app.state.settings, session, edit.task, edit.pr, body.message)
+        await session.commit()
+        started = EditStarted(key=edit.task.key, run=await _start(request, session, edit.task.key), resumed=True)
+    else:
+        task = edit.task or await create_task(session, row.name, body.message)
+        if edit.task is not None:  # an open edit task that never ran: it takes this message
+            task.body = body.message
+            await session.commit()
+        key = task.key
+        try:
+            run = await _start(request, session, key)
+        except Exception:  # a refusal, Temporal down or anything else: a new edit task got no run, so it goes
+            await session.rollback()
+            await session_not_started(session, key)
+            raise
+        started = EditStarted(key=key, run=run, resumed=False)
+    detail = {"run_id": started.run.run_id, "resumed": started.resumed, "state": edit.state}
+    await audit.record(session, request, "edit.start", started.key, project=row, detail=detail)
+    await session.commit()
+    log.info("edit_started", project=row.name, task_key=started.key, run_id=started.run.run_id, was=edit.state)
+    return started
+
+
+@router.get("/projects/{project}/edit", dependencies=[project("read", by_project())])
+async def read_edit(project: str, session: Session) -> CurrentEdit:
+    """Read the project's current AI edit: none, a draft, an open PR, or running."""
+    row = await _project(session, project)
+    return _current(await current_edit(session, row.name))
+
+
+@router.post("/projects/{project}/edit/discard", dependencies=[project("admin", by_project())])
+async def discard_edit(project: str, request: Request, session: Session) -> DraftDiscarded:
+    """
+    Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).
+
+    Its run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409
+    with no draft or with its PR open.
+    """
+    row = await _project(session, project)
+    edit = await current_edit(session, row.name)
+    owner = await factory_id(session)
+    if edit.task is None or edit.state not in {"draft", "running"} or owner is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{row.name} has no AI edit draft to discard")
+    discarded = await discard(request, session, owner, edit.task.key, [row.home_repo])
+    detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
+    await audit.record(session, request, "edit.discard", edit.task.key, project=row, detail=detail)
+    await session.commit()
+    return discarded

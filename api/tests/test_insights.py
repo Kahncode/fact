@@ -285,3 +285,21 @@ async def test_unknown_project_and_bad_window_are_refused(
     client: AsyncClient, path: str, params: dict[str, str], expected: HTTPStatus
 ) -> None:
     assert (await client.get(path, params=params)).status_code == expected
+
+
+async def test_an_ai_edit_counts_toward_the_project_it_edits_and_not_the_factory(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        fact = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        factory = await session.scalar(select(Project.id).where(Project.name == "_factory"))
+        session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=factory, for_project_id=fact))
+        session.add(_step("e1", "edit", 60, "0.5", hour=24))
+        await session.commit()
+
+    edited = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    factory_insights = (await client.get("/api/v1/projects/_factory/insights", params=WINDOW)).json()
+
+    assert (edited["runs"], Decimal(edited["cost_usd"])) == (1, Decimal("0.5"))
+    assert [Decimal(d["cost_usd"]) for d in edited["cost_days"]] == [Decimal(0), Decimal("0.5"), Decimal(0)]
+    assert factory_insights["runs"] == 0

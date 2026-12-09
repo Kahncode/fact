@@ -1299,7 +1299,7 @@
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan') -> None"
     },
     "OnboardingChoices": {
       "entry_type": "class",
@@ -1651,6 +1651,7 @@
         "answer_gate": "def (self, answer: GateAnswer) -> None",
         "apply_proposal": "async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult",
         "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult",
+        "commit_pr": "async def (self, description: PRDescription) -> str",
         "experiments": "property -> RunExperiments",
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
@@ -1872,5 +1873,5 @@
       "passed": 0
     }
   },
-  "version": "0.14.1"
+  "version": "0.14.2"
 }

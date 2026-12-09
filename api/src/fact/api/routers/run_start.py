@@ -3,7 +3,9 @@
 
 `start_task` with `plan` starts the project's planning workflow (`workflows.plan`) instead, the run's trigger `plan`:
 Plan, New task and Continue (`fact.api.routers.planning`). A planning session task runs nothing else, so `POST /runs`
-refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`).
+refuses one. A planning run continuing an uncommitted session gets its stored proposal (`RunInput.proposal`). An AI edit's session
+task (the factory's, `fact:_factory/edit-<n>`) runs its own workflow, `edit`, as its planning, on the pool of the project
+it works for (`FoundTask.works_for`, recorded as `Run.for_project_id`).
 
 A scheduled task's start, by the scheduler or Run now, consumes its fire: the transaction that records the run clears
 its due marker (`due_since`), and a start that never reached Temporal gives it back. The scheduler starts one only
@@ -25,7 +27,7 @@ from fact.api.failure_cap import held_runs
 from fact.api.mirror import store as mirror_store
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
-from fact.api.pools import pool_load
+from fact.api.pools import pool_load, read_member
 from fact.api.projects import is_paused, registered
 from fact.api.run_counts import run_histories
 from fact.api.run_start import (
@@ -57,9 +59,10 @@ from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, new_id
+from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
-from fact.core.settings import Settings
+from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import is_internal, is_session_task
 from fact.core.tasks.issue_trust import describe
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -193,12 +196,42 @@ def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
 
 
 def _planning(found: FoundTask) -> FoundTask:
-    """Return the task to run with the project's planning workflow; 422 when the project names none."""
+    """
+    Return the task to run with the project's planning workflow; 422 when the project names none.
+
+    A session task naming its own workflow (an AI edit's, the factory's `edit`) runs that one.
+    """
+    if found.workflow is not None and is_session_task(found.check.task.key):
+        return found
     workflow = found.config.workflows.plan if found.config.workflows is not None else None
     if workflow is None:
         detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
     return replace(found, workflow=workflow)
+
+
+async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings | None:
+    """
+    Return the pool of the project an AI edit works for (`FoundTask.works_for`), None for any other run; 409 without one.
+
+    The pool its `.fact/project.yaml` names, or last named when it cannot be read now (`read_member`): AI edit works on
+    a refused `.fact/`. A `github` pool is refused: its job loads the project's own version, never the factory's.
+    """
+    ref = found.works_for
+    if ref is None:
+        return None
+    settings: Settings = state.settings
+    name = (await read_member(settings, ref)).pool
+    pool = settings.pool(name) if name else None
+    if pool is None:
+        detail = (
+            f"project {ref.name} names no runner pool fact knows ({name or 'its .fact/project.yaml was never read'})"
+        )
+        raise HTTPException(status.HTTP_409_CONFLICT, f"{detail}: AI edit runs on its pool")
+    if pool.type not in RUNNER_POOLS:
+        detail = f"project {ref.name} runs on the `{pool.type}` pool {pool.name}, where AI edit cannot run yet"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    return pool
 
 
 async def _reserve(  # noqa: PLR0913 - the run's fields
@@ -230,6 +263,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             started_by_user=user,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
+            for_project_id=await _project_id(session, found.works_for),
         )
         session.add(run)
         if mirrored is not None and is_internal(task.key):
@@ -241,6 +275,13 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             continue
         return run
     raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve a workflow id for {task.key}")
+
+
+async def _project_id(session: AsyncSession, ref: ProjectRef | None) -> int | None:
+    """Return the id of the project a run works for (`Run.for_project_id`), None for none."""
+    if ref is None:
+        return None
+    return await session.scalar(select(Project.id).where(Project.name == ref.name))
 
 
 async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) -> None:
@@ -293,6 +334,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     elif is_session_task(found.check.task.key):
         detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    works_pool = await _works_for_pool(state, found)
     client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
@@ -313,7 +355,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
-        pool = settings.pool(found.config.runner_pool)
+        pool = works_pool or settings.pool(found.config.runner_pool)
         spec = run_input(
             found,
             run.id,
@@ -326,6 +368,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             job_deadline_margin=pool.job_deadline_margin if pool else None,
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
+            runner_pool=works_pool.name if works_pool else None,
         ).model_copy(update={"instructions": [each.instruction for each in given]})
         try:
             await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))

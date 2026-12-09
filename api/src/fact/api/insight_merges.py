@@ -17,7 +17,7 @@ from collections import defaultdict
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayMerges
-from fact.api.run_predicates import acted_before_merge
+from fact.api.run_predicates import acted_before_merge, counts_for
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.models import Run, RunOutputRow
 from sqlalchemy import select
@@ -44,7 +44,7 @@ async def merged_days(
         )
     )
     if project_id is not None:
-        query = query.where(Run.project_id == project_id)
+        query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
     if workflow_type is not None:
         query = query.where(Run.workflow_type == workflow_type)
     counts: dict[date, dict[str, int]] = defaultdict(lambda: defaultdict(int))

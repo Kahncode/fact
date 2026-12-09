@@ -1,0 +1,202 @@
+"""
+AI edit (`docs/spec/16-decisions.md`, AI edit): a project's edit, an interactive session of the factory's `edit` workflow.
+
+A project's edit is its *edit task*: an internal task of the factory project, `fact:_factory/edit-<n>`
+(`fact.core.tasks.is_edit_task`), a session task as planning's whose subject is the project and whose workflow is
+`edit`. Its body is the person's first message (empty: the agent speaks first); its runs work for the project
+(`Run.for_project_id`: on its pool, counted in its Insights, seen and acted on by its people). A project has one edit at
+a time, its newest open edit task (`current_task`), which is in one of these states (`CurrentEdit`):
+
+- `running`: its last run is open (queued, running or waiting for the person);
+- `draft`: its last run is a session that ended without opening its PR (idle, paused, failed), its draft kept
+  (`fact.api.planning_sessions.latest_draft`): starting the edit again resumes it;
+- `open_pr`: a run of it opened its PR (a change set output still `open`): starting the edit again starts a new session on
+  the same task, so the same work branch and PR, its first context the conversation so far, the PR's link and its
+  review comments, read from GitHub (`continuation`);
+- `none`: no open edit task; starting one creates the next.
+
+The task closes `completed` once its PR merges, `dropped` once it is closed unmerged (the task sync,
+`fact.api.planning_sessions.edit_change_set_ended`) or its draft is discarded.
+"""
+
+from dataclasses import dataclass
+from typing import Literal
+
+import httpx
+from fact.api.internal_tasks import InternalTaskExistsError, create_internal_task
+from fact.api.onboarding import OpenPR, open_prs
+from fact.api.planning_sessions import Draft, latest_draft, next_session_name
+from fact.api.run_start import ACTIVE_STATUSES
+from fact.core.conversation_models import TaskMessage
+from fact.core.factory_project import EDIT_WORKFLOW, FACTORY_PROJECT
+from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
+from fact.core.github import app as github_app
+from fact.core.logging import get_logger
+from fact.core.models import MirroredTask, Project, Run
+from fact.core.settings import Settings
+from fact.core.tasks import EDIT_TASK_PREFIX, internal_key, is_edit_task
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+log = get_logger(__name__)
+
+EditState = Literal["none", "draft", "open_pr", "running"]
+CREATE_ATTEMPTS = 3
+COMMENTS_MAX = 100  # review comments read per list: a PR's latest ones
+EDIT_TITLE = "Edit .fact/ of {project}"
+
+
+@dataclass(frozen=True)
+class Edit:
+    """A project's current edit: its task, state, last run and the PR a run of it opened."""
+
+    state: EditState
+    task: MirroredTask | None = None
+    run: Run | None = None  # its last run that started (or is starting): the running one, the draft's
+    pr: OpenPR | None = None  # its open PR, once a run opened it
+
+
+async def factory_id(session: AsyncSession) -> int | None:
+    return await session.scalar(select(Project.id).where(Project.name == FACTORY_PROJECT))
+
+
+async def current_task(session: AsyncSession, project: str) -> MirroredTask | None:
+    """Return the project's newest open edit task, if any."""
+    query = (
+        select(MirroredTask)
+        .where(MirroredTask.project == FACTORY_PROJECT, MirroredTask.state == "open")
+        .where(func.lower(MirroredTask.subject) == project.lower())
+        .where(MirroredTask.key.startswith(internal_key(FACTORY_PROJECT, EDIT_TASK_PREFIX), autoescape=True))
+        .order_by(MirroredTask.id.desc())
+    )
+    return next((row for row in await session.scalars(query) if is_edit_task(row.key)), None)
+
+
+async def _last_run(session: AsyncSession, key: str) -> Run | None:
+    """Return the task's newest run that is open or started (a start that never reached Temporal is skipped)."""
+    query = (
+        select(Run)
+        .where(func.lower(Run.task_key) == key.lower())
+        .where(Run.status.in_(ACTIVE_STATUSES) | Run.started_at.is_not(None))
+        .order_by(Run.created_at.desc(), Run.id.desc())
+        .limit(1)
+    )
+    return await session.scalar(query)
+
+
+async def current_edit(session: AsyncSession, project: str) -> Edit:
+    """Read the project's current edit (module docstring): running, a draft, an open PR, or none."""
+    task = await current_task(session, project)
+    if task is None:
+        return Edit("none")
+    run = await _last_run(session, task.key)
+    prs = await open_prs(session, task.key)
+    pr = prs[0] if prs else None
+    if run is not None and run.status in ACTIVE_STATUSES:
+        return Edit("running", task, run, pr)
+    if await draft_of(session, task.key) is not None:
+        return Edit("draft", task, run, pr)
+    if pr is not None:
+        return Edit("open_pr", task, run, pr)
+    return Edit("none", task, run)  # an open task with neither (a start that never ran): starting again reuses it
+
+
+async def draft_of(session: AsyncSession, key: str) -> Draft | None:
+    """Return the edit task's draft (`latest_draft`, among the factory project's runs)."""
+    owner = await factory_id(session)
+    return await latest_draft(session, owner, key) if owner is not None else None
+
+
+async def create_task(session: AsyncSession, project: str, message: str) -> MirroredTask:
+    """Create the factory's next edit task for `project`, its body `message` (empty: the agent speaks first); commit."""
+    for _ in range(CREATE_ATTEMPTS):
+        name = await next_session_name(session, FACTORY_PROJECT, EDIT_TASK_PREFIX)
+        try:
+            return await create_internal_task(
+                session,
+                FACTORY_PROJECT,
+                name,
+                title=EDIT_TITLE.format(project=project),
+                body=message,
+                work_type="chore",
+                subject=project,
+                workflow=EDIT_WORKFLOW,
+            )
+        except InternalTaskExistsError, IntegrityError:
+            await session.rollback()  # another start took this number: take the next one
+    raise HTTPException(status.HTTP_409_CONFLICT, f"Could not reserve an edit task number for project {project}")
+
+
+async def continuation(settings: Settings, session: AsyncSession, task: MirroredTask, pr: OpenPR, message: str) -> str:
+    """
+    Return the first context of a new session on an edit whose PR is open: the conversation, the PR, its reviews.
+
+    The person's new message, when they gave one, comes last: the agent starts on it.
+    """
+    query = (
+        select(TaskMessage)
+        .where(func.lower(TaskMessage.task_key) == task.key.lower())
+        .order_by(TaskMessage.at, TaskMessage.id)
+    )
+    messages = (await session.scalars(query)).all()
+    opening = (
+        f"Continues this AI edit, whose PR is open: {pr.url} ({pr.repo}#{pr.number}). You are on its work branch:"
+        " what you commit and push now updates that PR. Read its review comments below and answer them in `.fact/`."
+    )
+    lines = [
+        opening,
+        "",
+        "## Its conversation so far",
+        "",
+        *([f"**person**: {task.body}", ""] if (task.body or "").strip() else []),
+    ]
+    for each in messages:
+        lines += [f"**{each.author_type}** ({each.author}): {each.body}", ""]
+    lines += ["## The PR's review comments", "", await review_comments(settings, pr)]
+    if message.strip():
+        lines += ["", "## The person's new message", "", message.strip()]
+    return "\n".join(lines)
+
+
+async def review_comments(settings: Settings, pr: OpenPR) -> str:
+    """Read the PR's reviews and comments from GitHub, oldest first, as markdown; what could not be read, said so."""
+    owner, name = split_full_name(pr.repo)
+    base = f"/repos/{owner}/{name}"
+    params = {"per_page": COMMENTS_MAX}
+    try:
+        app = github_app.shared_app(settings)
+        token = await app.installation_token(pr.repo)
+        async with app.api_client(token.token) as client:
+            reviews = (await client.get(f"{base}/pulls/{pr.number}/reviews", params=params)).json()
+            inline = (await client.get(f"{base}/pulls/{pr.number}/comments", params=params)).json()
+            thread = (await client.get(f"{base}/issues/{pr.number}/comments", params=params)).json()
+    except (GitHubAppConfigError, GitHubError, httpx.HTTPError) as exc:
+        log.warning("edit_reviews_unread", repo=pr.repo, number=pr.number, error=str(exc))
+        return f"(They could not be read from GitHub: {exc}. Read the PR yourself if you can, or ask the person.)"
+    found = [
+        f"- review by {_login(r)} ({str(r.get('state', '')).lower()}): {_body(r) or '(no text)'}"
+        for r in _items(reviews)
+        if _body(r) or r.get("state") == "CHANGES_REQUESTED"
+    ]
+    found += [f"- {_login(c)} on {_where(c)}: {_body(c)}" for c in _items(inline)]
+    found += [f"- {_login(c)}: {_body(c)}" for c in _items(thread)]
+    return "\n".join(found) or "None yet."
+
+
+def _items(listed: object) -> list[dict]:
+    return [item for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
+
+
+def _body(item: dict) -> str:
+    return str(item.get("body") or "").strip()
+
+
+def _where(comment: dict) -> str:
+    return f"`{comment.get('path', '?')}`" + (f" line {comment['line']}" if comment.get("line") else "")
+
+
+def _login(item: dict) -> str:
+    user = item.get("user")
+    return str(user.get("login", "someone")) if isinstance(user, dict) else "someone"
