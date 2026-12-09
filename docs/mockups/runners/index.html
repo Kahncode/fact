@@ -116,10 +116,10 @@
   <span style="flex:1"></span>
   <button class="btn secondary" onclick="document.body.dataset.theme = document.body.dataset.theme === 'dark' ? 'light' : 'dark'">Toggle theme</button>
 </div>
-<p class="note small">Seven parts: (1) Settings' Runners section before and after; (2) a pool with no runner; (3) the Connect a runner panel; (4) the onboarding view with its Connect step; (5) New project's "Where its tasks run"; (6) the No runner banner on a project's Home; (7) Factory admin in the user menu and <code>/admin/pools</code>. Machine ids, figures and SHAs are placeholders; icons are omitted.</p>
+<p class="note small">Seven parts: (1) Settings' Runners section before and after; (2) a pool with no runner; (3) the Connect a runner panel; (4) the onboarding view with its Connect step; (5) New project's "Where its tasks run"; (6) the No runner banner on a project's Home; (7) Admin in the user menu and <code>/admin/pools</code>. Machine ids, figures and SHAs are placeholders; icons are omitted.</p>
 
 <!-- 1. SETTINGS -->
-<div class="compare">
+<div class="compare" style="grid-template-columns:1fr 2fr">
   <div class="col">
     <span class="tag">BEFORE · Settings, Runner pool section today</span>
     <div class="page">
@@ -135,7 +135,7 @@
   </div>
   <div class="col">
     <span class="tag">AFTER · Settings, Runners section (project admins only)</span>
-    <div class="page" data-approved="">
+    <div class="page" style="max-width:none" data-approved="">
       <div class="section">
         <div class="row"><h2 class="grow">Runners</h2></div>
         <p class="small muted">The machines that run this project's tasks. Declared in <code>.fact/project.yaml</code>; connected from here.</p>
@@ -151,35 +151,20 @@
             <button class="btn primary sm">Connect a runner</button>
           </div>
 
-          <div class="section" style="gap:4px">
-            <div class="label">Runners</div>
-            <table>
-              <tr><th>Machine</th><th>Slots</th><th>Free</th><th>Last seen</th><th>Version</th><th></th></tr>
-              <tr><td class="mono">kryopc</td><td>2</td><td>0</td><td>12 s ago</td><td class="mono">0.15.0</td><td><span class="pill ok">Connected</span></td></tr>
-              <tr><td class="mono">studio-mac</td><td>2</td><td>1</td><td>20 s ago</td><td class="mono">0.15.0</td><td><span class="pill warn">Missing <code>CODEX_API_KEY</code></span></td></tr>
-              <tr><td class="mono">old-laptop</td><td>2</td><td>—</td><td>3 h ago</td><td class="mono">0.14.2</td><td><span class="pill">Disconnected</span></td></tr>
-            </table>
-          </div>
-
-          <div class="section" style="gap:4px">
-            <div class="label">Slots</div>
-            <table>
-              <tr><th>Run</th><th>Task</th><th>Holding since</th></tr>
-              <tr><td><a class="link mono" href="#">8f2c41d0</a></td><td>Retry a failed push once before giving up</td><td>14 min</td></tr>
-              <tr><td><a class="link mono" href="#">1a77be93</a></td><td>Show the cost per day on Insights</td><td>3 min</td></tr>
-              <tr><td><a class="link mono" href="#">c90e0f12</a></td><td>Settle the scheduler's lease on Postgres</td><td>1 min</td></tr>
-            </table>
-          </div>
-
-          <div class="section" style="gap:4px">
-            <div class="label">Tokens</div>
-            <table>
-              <tr><th>Name</th><th>Created</th><th>Last used</th><th></th></tr>
-              <tr><td>kryopc</td><td>9 Dec 2026</td><td>12 s ago</td><td style="text-align:right"><button class="btn destructive">Revoke</button></td></tr>
-              <tr><td>studio-mac</td><td>9 Dec 2026</td><td>20 s ago</td><td style="text-align:right"><button class="btn destructive">Revoke</button></td></tr>
-              <tr><td>Runner 3</td><td>2 Dec 2026</td><td>3 h ago</td><td style="text-align:right"><button class="btn destructive">Revoke</button></td></tr>
-            </table>
-          </div>
+          <table>
+            <tr><th>Runner</th><th>Slots</th><th>Runs</th><th>Last seen</th><th>Version</th><th></th><th></th></tr>
+            <tr><td><span class="mono">kryopc</span><br><span class="small muted">Samuel's PC</span></td><td>2 · 0 free</td>
+              <td class="small"><a class="link mono" href="#">8f2c41d0</a> Retry a failed push once<br><a class="link mono" href="#">1a77be93</a> Show the cost per day</td>
+              <td>12 s ago</td><td class="mono">0.15.0</td><td><span class="pill ok">Connected</span></td><td style="text-align:right"><button class="btn destructive">Remove</button></td></tr>
+            <tr><td><span class="mono">studio-mac</span><br><span class="small muted">Studio</span></td><td>2 · 1 free</td>
+              <td class="small"><a class="link mono" href="#">c90e0f12</a> Settle the scheduler's lease</td>
+              <td>20 s ago</td><td class="mono">0.15.0</td><td><span class="pill warn">Missing <code>CODEX_API_KEY</code></span></td><td style="text-align:right"><button class="btn destructive">Remove</button></td></tr>
+            <tr><td><span class="mono">old-laptop</span><br><span class="small muted">Runner 3</span></td><td>2</td><td class="small muted">—</td>
+              <td>3 h ago</td><td class="mono">0.14.2</td><td><span class="pill">Disconnected</span></td><td style="text-align:right"><button class="btn destructive">Remove</button></td></tr>
+            <tr><td><span class="muted">Runner 4</span></td><td class="muted">—</td><td class="small muted">—</td>
+              <td class="muted">—</td><td></td><td><span class="pill">Waiting to connect</span></td><td style="text-align:right"><button class="btn ghost">Cancel</button></td></tr>
+          </table>
+          <p class="small muted" style="margin:0">Remove disconnects that machine from this pool: its token stops working, and the runner drops the pool within a minute.</p>
         </div>
 
         <div class="card">
@@ -248,10 +233,10 @@
 
         <div class="step"><span class="n">3</span><div>
           <h3>Run this on the machine</h3>
-          <div class="row"><div><div class="label">Token name</div><input class="input" value="Runner 1" style="max-width:240px"></div></div>
+          <div class="row"><div><div class="label">Name this runner</div><input class="input" value="Runner 1" style="max-width:240px"></div></div>
           <pre class="cmd"><button class="btn secondary sm copy">Copy</button>uv tool install "fact-cli @ git+https://github.com/Kahncode/fact@3e1f9c2#subdirectory=cli"
 fact runner join --api https://api.sofact.dev --pool acme-widgets/default --token fact_pool_6Qm…k2Zt</pre>
-          <p class="small muted" style="margin:0">The token is shown once. It joins this pool only; revoke it here any time.</p>
+          <p class="small muted" style="margin:0">The token is shown once, joins this pool only and works on one machine. Remove the runner here any time.</p>
           <div class="label" style="margin-top:4px">Secrets this project's agent needs, in the runner's <code>.env</code></div>
           <pre class="cmd">CLAUDE_CODE_OAUTH_TOKEN=   # from: claude setup-token</pre>
           <p class="small muted" style="margin:0">Shared by every project on that runner. For a key only this project uses, put it in <code>pools/acme-widgets.default.env</code> instead. fact never sees the values.</p>
@@ -341,14 +326,27 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
 </div>
 
 <!-- 6. BANNER -->
-<div class="one">
-  <span class="tag">AFTER · a project's Home (and Tasks) with no runner connected</span>
-  <div class="page wide" data-approved="">
-    <div class="callout attention">
-      <span class="grow">No runner connected: nothing in this project runs until a machine joins its pool.</span>
-      <button class="btn secondary sm">Connect a runner</button>
+<div class="compare">
+  <div class="col">
+    <span class="tag">AFTER · Home and Tasks, a member</span>
+    <div class="page" data-approved="">
+      <div class="stack" style="gap:12px">
+        <div class="callout attention"><span class="grow">No runner connected: nothing in this project runs until a machine joins its pool.</span></div>
+        <div class="callout attention"><span class="grow">Runner <code>studio-mac</code>: Docker is not running. Its slots take no new task until it is.</span></div>
+        <div class="callout attention"><span class="grow">Runner pool paused by Samuel: "Holding nightly runs during the release."</span></div>
+      </div>
+      <p class="small muted">Shown while the cause lasts, gone as soon as it is fixed. A runner problem that lasts is also a card in the project's Inbox.</p>
     </div>
-    <p class="small muted">An admin sees Connect a runner, opening Settings' Runners section; a member sees the line alone. Paused reads "Runner pool paused by Samuel: Holding nightly runs during the release." with Resume for an admin.</p>
+  </div>
+  <div class="col">
+    <span class="tag">AFTER · Home and Tasks, an admin</span>
+    <div class="page" data-approved="">
+      <div class="stack" style="gap:12px">
+        <div class="callout attention"><span class="grow">No runner connected: nothing in this project runs until a machine joins its pool.</span><button class="btn secondary sm">Connect a runner</button></div>
+        <div class="callout attention"><span class="grow">Runner <code>studio-mac</code>: Docker is not running. Its slots take no new task until it is.</span><button class="btn secondary sm">Open Runners</button></div>
+        <div class="callout attention"><span class="grow">Runner pool paused by Samuel: "Holding nightly runs during the release."</span><button class="btn secondary sm">Resume</button></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -360,7 +358,8 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
       <div class="menu">
         <div class="small muted">Signed in as <strong>Kahncode</strong> with GitHub</div>
         <hr>
-        <div>Factory admin</div>
+        <div>Admin</div>
+        <hr>
         <div>Keyboard shortcuts <span class="small muted">?</span></div>
         <hr>
         <div>Sign out</div>
@@ -370,7 +369,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
   <div class="col">
     <span class="tag">AFTER · /admin/pools</span>
     <div class="page" data-approved="">
-      <h1>Factory admin</h1>
+      <h1>Admin</h1>
       <div class="shell">
         <nav class="side">
           <a class="on" href="#">Pools</a>
@@ -378,7 +377,7 @@ fact runner join --api https://api.sofact.dev --pool acme-widgets/default --toke
         <div class="section">
           <h2>Pools</h2>
           <p class="small muted" style="margin:0">The factory's own pools: they run onboarding and the factory's other work. No project runs on them.</p>
-          <div class="card small"><span>(One card per pool, as in Settings' Runners section: <code>factory</code>, docker, its runners, slots, tokens, Pause, Connect a runner.)</span></div>
+          <div class="card small"><span>(One card per pool, as in Settings' Runners section: <code>factory</code>, docker, its runners and their runs, Pause, Connect a runner.)</span></div>
         </div>
       </div>
     </div>
