@@ -65,7 +65,7 @@ fact's own project public on production (public projects exist); what an anonymo
 
 | Item | Issue |
 |---|---|
-| Committed surfaces and deprecation, built once 1.0 is feature complete (`16-decisions.md`, Committed surfaces and deprecation): snapshots for the surfaces not covered yet (prompt variables, the answer schema, `workflows/*.yaml`, `repo.yaml`, the `pr_body.md` variables), the 30-day removal check in the SDK and OpenAPI snapshot tests, `fact-check`'s deprecation warnings, the action-required notice and Settings banner opening AI edit | no issue |
+| Committed surfaces and deprecation, built once 1.0 is feature complete (`16-decisions.md`, Committed surfaces and deprecation): snapshots for the surfaces not covered yet (prompt variables, the answer schema, `workflows/*.yaml`, `repo.yaml`, the `pr_body.md` variables), the 30-day removal check in the SDK and OpenAPI snapshot tests, `fact-check`'s deprecation warnings, the action-required notice and Settings banner opening AI edit | #842, #843, #844 (planned) |
 | Tagged releases; a project's CI checks against a release, not fact `main` (`.github/actions/check`, the `uvx` command); with Three environments | no issue |
 
 ### Bring your own compute and key
