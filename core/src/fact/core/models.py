@@ -28,6 +28,7 @@ from fact.core.enums import (
     StartedBy,
     StepStatus,
 )
+from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
     PoolPause,
