@@ -2,7 +2,7 @@
 
 The map of what is not done yet. Work that is specced and tracked is a GitHub issue: this file links it and never repeats it. An item with no issue is here only until someone files it (`fact:idea` if unplanned).
 
-**Organized by horizon, then by theme.** Last checked against `main` and the tracker: 2026-12-08. Done work is not listed. Filed work is linked by its open issue (planned, ready or running), so an item without a number is not filed yet.
+**Organized by horizon, then by theme.** Last checked against `main` and the tracker: 2026-12-09. Done work is not listed. Filed work is linked by its open issue (planned, ready or running), so an item without a number is not filed yet.
 
 **The road to 1.0 (below) is the gate.** Inside it, the big tickets are operating the hosted factory (environments, backups, alerts) and committing the SDK and API; security and the site gate going public. The Daytona pool comes after 1.0: compute is the user's own at first.
 
@@ -53,7 +53,7 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 
 **Model screening of untrusted content (#273) is a major blocker: 1.0 does not ship without it.** Every piece of untrusted content that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, measured on fact's own inputs (layer 4, `14-dogfooding-and-safety.md`, Security strategy).
 
-Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: edge protection and the Cloudflare pass (go-live #423), the egress allowlist, dependency and secret scanning on fact's repository, a commit fact did not push ending the run (#794), and the trust rule revisited at 1.0. The checklist of these is the bar. Done: secret redaction (#699–#703) and anonymous reads that never reach GitHub (#525).
+Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: edge protection and the Cloudflare pass (go-live #423), the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar. Done: secret redaction (#699–#703), anonymous reads that never reach GitHub (#525) and a commit fact did not push ending the run (#794).
 
 **Project isolation is a blocker for external users** (`16-decisions.md`, Project isolation): no project's code in a factory process (its workflows and control activities on its own runners), a Temporal namespace per project, run-scoped GitHub tokens for confirmed repositories only, pools in project config, and the inference proxy for the factory's own sessions (onboarding) before onboarding anyone else's project. Its epic is #749 (planned), with #651, #750, #751, #752 and #753 ready; the run-token and repository-admission bugs #672 and #673 belong to it. The proxy is not designed yet.
 
@@ -104,18 +104,12 @@ Revisit #496 (maintainers' comments in the agent's context) under the trust rule
 
 #### Secret redaction follow-ups
 
-Secret redaction is built (#699–#703). Left: betterleaks installed ahead, never downloaded at runtime: in the sandbox image #725, then required #726, its tools volumes removed by cleanup #733 · a warning when a post with no step of its own scrubbed a secret #729 · a streamed reply split across polls #786 (running).
+Secret redaction is built (#699–#703). Left: betterleaks installed ahead, never downloaded at runtime: in the sandbox image #725, then required #726, its tools volumes removed by cleanup #733 · a warning when a post with no step of its own scrubbed a secret #729.
 
 #### Edge protection (Cloudflare) and release gate
 
 - Rate-limit anonymous traffic and detect bots and crawlers at the edge: Cloudflare rate limiting rules, bot management (Bot Fight Mode or Super Bot Fight Mode, per plan), WAF managed rules, Turnstile on the signup form, caching for anonymous reads of public projects. Best practices to research, then spec. Anonymous reads already never call GitHub (#525)
 - Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. Make it a checklist item of the go-live issue #423
-
-### Follow-ups and agent context
-
-| Item | Issue |
-|---|---|
-| Filed filter in the inbox | #535 |
 
 ### Insights and Runs UI
 
@@ -130,7 +124,7 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 | Detect and recover runs no worker serves | #374 |
 | Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
-| `worker/tests/test_agent_step.py` is 303 lines (limit 300): split | confirmed, no issue |
+| `worker/tests/test_agent_step.py` is 311 lines (limit 300): split | confirmed, no issue |
 | `type:incident` is aliased to `bug` (`github_fields.py:16`): own type only if incidents need their own workflow | confirmed, decide |
 
 ### Runners and operations
@@ -139,7 +133,7 @@ A pool belongs to one organization or project, never shared; the factory has its
 
 ### Site and launch (big ticket)
 
-Finish and ship sofact.dev (epic #413): the final copy and the illustrations are done (#426, #425); go-live waits on the security release gate above.
+Finish and ship sofact.dev (epic #413): the final copy and the illustrations are done; go-live waits on the security release gate above.
 
 Go live: Cloudflare Pages, Resend, Discord, privacy #423 needs you · rewrites itself per minor release #422 · "fact is never an admin" copy #473 · generated logos #72.
 
@@ -151,7 +145,7 @@ The harness protocol is built (#706: Claude Code, Codex and Pi as `fact-harness`
 
 ### Harness follow-ups
 
-Usage windows for subscriptions other than Claude's, in the runner #713 · fact's own `Standard` running some steps on Pi #712 · a harness `credential_error` as a factory error #717 · a harness's CLI checked before taking its version #738 · each harness's required inputs checked #743 · Codex: a session resumed from another workspace #744, its sandboxes inside the docker sandbox #745, usage on a resume #746.
+Try Codex #812 and Pi #813 as fact's harness on real tasks (both needs you); the trials also cover usage windows for subscriptions other than Claude's, each harness's required inputs, and Codex's resume from another workspace and its sandboxes inside the docker sandbox · fact's own `Standard` running some steps on Pi #712 · a harness `credential_error` as a factory error #717 · Codex usage on a resume #746. Parked: a harness's CLI checked before taking its version, until a project ships its own harness command.
 
 ### 1. A cloud runner pool on Daytona (after 1.0)
 
