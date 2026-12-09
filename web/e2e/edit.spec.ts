@@ -1,0 +1,65 @@
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
+
+// AI edit's page against the seeded API (`scripts/seeded_api.py`): Settings' AI edit starts `demo`'s edit, the factory's
+// `edit` workflow, for which `seeded_edit` stands in: the agent speaks first, `fact-check` has not run before a
+// message, a message gets a reply, a `.fact/project.yaml` change and a passing `fact-check`; Open PR records a made-up
+// PR and ends the run, Pause ends it keeping its draft.
+
+/** Settings' AI edit: the edit starts and its page opens on the agent's first message. */
+async function startEdit(page: Page) {
+  await page.goto("/projects/demo/settings");
+  await page.getByRole("button", { name: "AI edit" }).click();
+  await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Edit .fact/ of demo");
+  await expect(
+    page.getByRole("region", { name: "Conversation" }).getByText(/What would you like to change/),
+  ).toBeVisible();
+}
+
+test("the agent speaks first, Open PR waits for fact-check, then opens the PR, which Settings shows and AI edit continues", async ({
+  page,
+}) => {
+  await startEdit(page);
+  await expect(page.getByRole("button", { name: "Open PR" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /^Tasks/ })).toHaveCount(0);
+
+  await page.getByRole("textbox", { name: "Message" }).fill("Raise the fact range");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("fact-check passed.")).toBeVisible();
+  await expect(page.getByText('+fact: "~0.9"')).toBeVisible();
+  await page.getByRole("button", { name: "Open PR" }).click();
+
+  await expect(page.getByRole("status").getByText("PR opened")).toBeVisible();
+  await expect(page.getByRole("link", { name: "PR #50" }).first()).toHaveAttribute(
+    "href",
+    "https://github.com/example/demo/pull/50",
+  );
+
+  await page.goto("/projects/demo/settings");
+  await expect(page.getByRole("link", { name: "Edit in review: PR #50" })).toBeVisible();
+  await page.getByRole("button", { name: "AI edit" }).click();
+  await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+  await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
+});
+
+test("Pause keeps a draft edit; a message from the address waits for Send, which resumes it", async ({
+  page,
+}) => {
+  await startEdit(page);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+
+  await page.goto("/projects/demo/settings");
+  await expect(page.getByRole("link", { name: "Draft edit" })).toBeVisible();
+
+  await page.goto("/projects/demo/edit?message=Fix%20the%20import%20error");
+  const field = page.getByRole("textbox", { name: "Message" });
+  await expect(field).toHaveValue("Fix the import error");
+  await expect(page.getByRole("status").getByText("Draft saved")).toBeVisible();
+  await field.fill("Fix the import error in standard.py");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByRole("status").getByText("Waiting for you")).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+});

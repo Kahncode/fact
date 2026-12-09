@@ -5,6 +5,7 @@ import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { Textarea } from "@/components/ui/textarea";
+import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/11-ui-and-notifications.md, Planning view; DESIGN.md, Components:
 // `Composer`): the guide callout saying where the session stands, the message field, and every action on one bar
@@ -33,7 +34,7 @@ export function Composer({
   /** The session takes a message now (it waits for the person). */
   canSend: boolean;
   sending: boolean;
-  /** Send is the bar's main action, unless Commit plan is. */
+  /** Send is the bar's main action, unless the commit (Commit plan, Open PR) is. */
   sendPrimary: boolean;
   placeholder: string;
   error?: ReactNode;
@@ -41,12 +42,13 @@ export function Composer({
   after?: ReactNode;
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
 }) {
+  const copy = useSessionCopy();
   const send = () => {
     if (canSend && value.trim()) onSend(value);
   };
   return (
     <form
-      aria-label="Message the planner"
+      aria-label={copy.composer}
       className="flex flex-col gap-2 border-t pt-3"
       onSubmit={(event) => {
         event.preventDefault();

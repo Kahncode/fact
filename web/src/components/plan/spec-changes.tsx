@@ -2,10 +2,11 @@ import { Empty } from "@/components/states";
 import { Tag } from "@/components/ui/chip";
 import { Surface } from "@/components/ui/surface";
 import { diffRows, diffStat, statLabel, type DiffRow, type FileChange } from "@/lib/plan-changes";
+import { useSessionCopy } from "@/lib/session-variant";
 import { cn } from "@/lib/utils";
 
-// The planning view's Spec tab (docs/spec/11-ui-and-notifications.md, Planning view): every file the session's work
-// branch changes against the default branch, each a card with its path, its count of lines added and removed, and its
+// The session page's changes (docs/spec/11-ui-and-notifications.md, Planning view; AI edit), planning's Spec tab and AI
+// edit's panel: every file the session's work branch changes against the default branch, each a card with its path, its count of lines added and removed, and its
 // diff (DESIGN.md, Components: `DiffBlock`), then the line saying nothing is pushed before the commit.
 
 const ROW_CLASSES: Record<DiffRow["kind"], string> = {
@@ -49,27 +50,24 @@ function FileCard({ change }: { change: FileChange }) {
 }
 
 export function SpecChanges({ changes, committed }: { changes: FileChange[]; committed: boolean }) {
+  const copy = useSessionCopy();
   if (changes.length === 0) {
     return (
-      <Empty title="No spec change yet" sketch="folder">
-        Blank pages, for now.
+      <Empty title={copy.noChange} sketch="folder">
+        {copy.noChangeWords}
       </Empty>
     );
   }
   return (
     <div className="flex flex-col gap-3">
-      <ul aria-label="Spec changes" className="flex flex-col gap-3">
+      <ul aria-label={copy.changes} className="flex flex-col gap-3">
         {changes.map((change) => (
           <li key={`${change.repo}:${change.path}`}>
             <FileCard change={change} />
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        {committed
-          ? "Landed on the default branch with the commit."
-          : "Nothing is pushed until you commit the plan."}
-      </p>
+      <p className="text-xs text-muted-foreground">{committed ? copy.landed : copy.notPushed}</p>
     </div>
   );
 }

@@ -25,7 +25,8 @@ workflow versions on past days, for the workflow dashboard (`seeded_history`). T
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`, a planning run waiting in
-its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would).
+its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would, and an AI edit's run of
+`demo`, whose actions `seeded_edit` takes as the factory's `edit` workflow would).
 """
 
 import argparse
@@ -45,6 +46,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_edit
 import seeded_empty
 import seeded_github
 import seeded_onboarding
@@ -281,7 +283,10 @@ class _SeededHandle:
     async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> None:
         if name == SEND_MESSAGE and isinstance(answer, SessionAction):
             async with _client(self._app) as client:
-                await seeded_planning.act(client, self._workflow_id, answer)
+                if seeded_edit.owns(self._workflow_id):
+                    await seeded_edit.act(client, self._workflow_id, answer)
+                else:
+                    await seeded_planning.act(client, self._workflow_id, answer)
             return
         if name != ANSWER_GATE or not isinstance(answer, GateAnswer):
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
@@ -304,6 +309,7 @@ class _SeededHandle:
         """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
         async with _client(self._app) as client:
             await seeded_planning.cancel(client, self._workflow_id)
+            await seeded_edit.cancel(client, self._workflow_id)
 
     async def result(self, **_: object) -> None:
         """Wait for the workflow to end (Discard after its cancel): `cancel` has already ended the seeded run."""
@@ -312,7 +318,8 @@ class _SeededHandle:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        return WorkflowStatus(session=seeded_planning.status(self._workflow_id))
+        session = seeded_edit.status(self._workflow_id) or seeded_planning.status(self._workflow_id)
+        return WorkflowStatus(session=session)
 
 
 class _SeededClient:
@@ -327,6 +334,7 @@ class _SeededClient:
         if isinstance(arg, RunInput):
             record_start(lambda: _client(self._app), arg)
             seeded_planning.record_start(lambda: _client(self._app), workflow, id, arg)
+            seeded_edit.record_start(lambda: _client(self._app), workflow, id, arg, f"example/{PROJECT}")
 
 
 class SeededTemporal:
@@ -450,6 +458,7 @@ class SeededServer:
         self._ready.clear()
         await seeded_onboarding.stop()
         await seeded_planning.stop()
+        seeded_edit.stop()
         if self._lifespan is not None:
             await self._lifespan.__aexit__(None, None, None)
         self._app, self._lifespan = None, None
