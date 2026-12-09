@@ -8,6 +8,9 @@ and waits for it; that one supervises. When the pin moves to one whose CLI diffe
 and the workers are not restarted. A pin older than this module cannot be run so: the launcher supervises itself, and
 restarts the same way once a pin that can is current. A supervising `fact dev` whose launcher is gone exits too,
 its processes left running, as killing `fact dev` always did.
+
+`fact runner` launches the same way from its versions' venvs (`fact.cli.version_venvs`): the installed `fact` runs
+`fact runner --in-version` from the current version's venv, which restarts from each version it follows.
 """
 
 import subprocess
@@ -31,16 +34,24 @@ def runs_in_pin(checkout: Path) -> bool:
     return (checkout / MARKER).is_file()
 
 
-def launch(
+def launch(  # noqa: PLR0913
     settings: Settings,
     child_argv: Callable[[Path], list[str]],
     env: Mapping[str, str],
     supervise: Callable[[], int],
+    *,
+    current: Callable[[], Path | None] | None = None,
+    runs: Callable[[Path], bool] = runs_in_pin,
 ) -> int:
-    """Run `fact dev` from the current pin (`child_argv`), or `supervise` here for an older pin, until no `RESTART`."""
+    """
+    Run the CLI from the current pin (`child_argv`), or `supervise` here for an older pin, until no `RESTART`.
+
+    `current` and `runs` default to `fact dev`'s pins; `fact runner` passes its versions (`fact.cli.version_venvs`),
+    where `current` is None while none is installed yet: it supervises here, and installs one.
+    """
     while True:
-        checkout = current_pin(settings)
-        if runs_in_pin(checkout):
+        checkout = current_pin(settings) if current is None else current()
+        if checkout is not None and runs(checkout):
             with ignore_stop_signals():  # the child shares the console: it handles Ctrl-C and exits
                 code = subprocess.run(child_argv(checkout), env=dict(env), check=False).returncode  # noqa: S603
         else:
@@ -70,8 +81,15 @@ class SelfRestart:
         log: Callable[[str], None],
         launcher: int | None = None,
         clock: Callable[[], float] = time.monotonic,
+        current: Callable[[], Path] | None = None,
+        runs: Callable[[Path], bool] = runs_in_pin,
+        differs: Callable[[str, str], bool] | None = None,
     ) -> None:
         self._settings, self._repo, self._log, self._clock = settings, repo, log, clock
+        # `fact dev`'s pins by default; `fact runner` passes its versions, whose CLI it cannot diff: any one differs
+        self._current = current or (lambda: current_pin(settings))
+        self._runs = runs
+        self._differs = differs or (lambda old, new: changed(repo, old, new, CLI_PATHS))
         self._running = running  # the pin this CLI runs from; None from the source tree
         self._checked = running  # the last pin compared with it
         self._watch = launcher is not None
@@ -84,19 +102,19 @@ class SelfRestart:
             return None
         self._next = now + CHECK_INTERVAL_S
         if self._watch and (self._launcher is None or not self._launcher.is_running()):
-            msg = "the fact dev that launched this one is gone: exiting"
+            msg = "the fact command that launched this one is gone: exiting"
             raise DetachError(msg, 0)
         try:
-            checkout = current_pin(self._settings)
+            checkout = self._current()
         except PinError:
             return None
         pin = checkout.name
         if pin == self._checked:
             return None
         self._checked = pin
-        if self._running is None and not runs_in_pin(checkout):
+        if self._running is None and not self._runs(checkout):
             return None  # from the source tree: only a pin that can run `--in-pin` is worth restarting for
-        if self._running is not None and not changed(self._repo, self._running, pin, CLI_PATHS):
+        if self._running is not None and not self._differs(self._running, pin):
             return None
-        msg = f"pinned {pin[:12]} runs another CLI: restarting fact dev from it"
+        msg = f"pinned {pin[:12]} runs another CLI: restarting from it"
         raise DetachError(msg, RESTART)

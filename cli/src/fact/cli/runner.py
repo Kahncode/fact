@@ -6,10 +6,19 @@ control worker the workflows and the control activities (`--role control`, what 
 with this checkout's settings (`settings.api_url` and `temporal.address`) until Ctrl-C (`docs/spec/19-cloud.md`,
 Control and runners). `fact dev` starts both itself, so in development you never type them.
 
-Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, run from its own pin
-(`fact.cli.worker_pins`), the API's version newest and each older one with open runs until Temporal reports it
+Both follow the API's version (`fact.cli.api_follow`): each version is its own worker generation, the API's version newest and each older one with open runs until Temporal reports it
 drained (`fact.cli.generations`); the control worker also stops the runs an older version keeps in a long wait, and
 those past the drain limit, and starts their tasks again on the current one (`fact.cli.cloud_upgrade`).
+
+An installed runner (`fact-cli` installed with uv, no checkout of fact) needs no checkout: each version it follows is a
+venv of its own holding `fact-cli`, `fact-worker`, `fact-sdk` and `fact-core` at that SHA (`fact.cli.version_venvs`),
+removed once drained. Its `fact` is a thin launcher: it runs `fact runner --in-version` from the current version's venv, which supervises and exits for its
+launcher to start it again from each new version, adopting the workers (`fact.cli.relaunch`); before any version is
+installed (or for one older than this) the launcher supervises itself. Every process it starts reads the launcher's
+settings (`FACT_CONFIG`). Such a runner cannot load the factory project (`_factory`), which the worker reads from
+`factory/.fact` of a checkout. A `fact runner` run from a checkout of fact runs each version from a pin of that
+checkout (`fact.cli.worker_pins`), as before, and never clones; the control worker too, from a clone of
+`upgrade.repository` where its image has no checkout.
 `fact runner --no-follow` runs this checkout's runner instead, as one process. `fact runner --github-run <run id>` is a
 GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkout's runner serving that run alone until
 it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
@@ -33,23 +42,24 @@ from typing import Annotated
 
 import httpx
 import typer
-from fact.cli import drainage
+from fact.cli import drainage, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
 from fact.cli.console import emit
-from fact.cli.dev_commands import worker_command
+from fact.cli.dev_commands import plain_env, worker_command
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
-from fact.cli.supervisor import INTERRUPTED, chain, run_all
+from fact.cli.relaunch import SelfRestart, launch
+from fact.cli.supervisor import INTERRUPTED, Restarter, chain, run_all
 from fact.cli.use import PinError, venv_python
 from fact.cli.worker_pins import factory_repo, prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
 from fact.core.runner_auth import API_URL_VAR, runner_env, runner_headers
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, get_settings
 from pydantic import SecretStr
 
 
@@ -83,6 +93,8 @@ def runner(  # noqa: PLR0913 - its command-line options
         tuple[str, str] | None,
         typer.Option(help="With --github-run: the run's factory SHA and home SHA.", show_default=False),
     ] = None,
+    in_version: Annotated[bool, typer.Option("--in-version", hidden=True)] = False,
+    launcher: Annotated[int | None, typer.Option("--launcher", hidden=True)] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
     if github_run is not None:
@@ -99,7 +111,47 @@ def runner(  # noqa: PLR0913 - its command-line options
     if not follow:
         argv = [sys.executable, "-m", "fact.worker", "--role", "runner", *options]
         raise typer.Exit(run_until_drained(argv, {**os.environ, **runner_env(settings)}))
-    raise typer.Exit(_exit_code(follow_api(settings, "runner", options, machine_id=machine_id)))
+    if in_version:  # run by the launcher from the current version's venv
+        code = follow_api(settings, "runner", options, machine_id=machine_id, launcher=launcher, in_version=True)
+    elif runs_from_checkout():  # each version a pin of this checkout, supervised here
+        code = follow_api(settings, "runner", options, machine_id=machine_id)
+    else:  # installed: a thin launcher
+        code = launch_runner(settings, options, machine_id)
+    raise typer.Exit(_exit_code(code))
+
+
+def launch_runner(settings: Settings, options: list[str], machine_id: str | None) -> int:
+    """Run `fact runner` from the current version's venv each time it asks, or supervise here (`fact.cli.relaunch`)."""
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    lock = DevLock(settings.data_dir / LOCK_NAME)
+    try:  # refuse at once while another one runs, before installing anything
+        lock.acquire()
+    except AlreadyRunningError as exc:
+        typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
+        return 1
+    lock.release()
+    hidden = ["--in-version", "--launcher", str(os.getpid())]
+    # the pool token goes in the environment, never on a command line
+    env = {**plain_env(os.environ), **launched_env(settings)}
+
+    def child_argv(version: Path) -> list[str]:
+        return [str(venv_python(version)), "-m", "fact.cli.main", "runner", *options, *hidden]
+
+    def current() -> Path | None:
+        try:
+            return version_venvs.current_version(settings)
+        except PinError:
+            return None
+
+    def supervise() -> int:
+        return follow_api(settings, "runner", options, machine_id=machine_id)
+
+    return launch(settings, child_argv, env, supervise, current=current, runs=version_venvs.runs_in_version)
+
+
+def launched_env(settings: Settings) -> dict[str, str]:
+    """Return what a process run from a version's venv needs to read this runner's settings, API and credential."""
+    return {**runner_env(settings), CONFIG_VAR: str(config_file().resolve())}
 
 
 def github_job(api: str | None, run_id: str, shas: tuple[str, str] | None) -> int:
@@ -135,8 +187,21 @@ def _exit_code(code: int) -> int:
     return 0 if code == INTERRUPTED else code
 
 
-def follow_api(settings: Settings, role: str, options: list[str], *, machine_id: str | None = None) -> int:
-    """Run `role`'s worker of each version that should run, following the API's version; return the exit code."""
+def follow_api(  # noqa: PLR0913
+    settings: Settings,
+    role: str,
+    options: list[str],
+    *,
+    machine_id: str | None = None,
+    launcher: int | None = None,
+    in_version: bool = False,
+) -> int:
+    """
+    Run `role`'s worker of each version that should run, following the API's version; return the exit code.
+
+    `in_version`: this runner runs from a version's venv, started by `launcher`, and exits with `RESTART` once
+    another version is current.
+    """
     uv = shutil.which("uv")
     if uv is None:
         typer.echo("error: `uv` is not on PATH", err=True)
@@ -149,44 +214,97 @@ def follow_api(settings: Settings, role: str, options: list[str], *, machine_id:
         typer.echo(f"error: {exc}; give it a data folder of its own (`FACT_DATA_DIR`)", err=True)
         return 1
     try:
-        return _supervise(settings, role, options, uv, machine_id)
+        return _supervise(settings, role, options, uv, machine_id, launcher=launcher, in_version=in_version)
     finally:
         lock.release()
 
 
-def pinned_worker(
-    settings: Settings, role: str, options: list[str], checkout: Path, generation: Generation
+def pinned_worker(  # noqa: PLR0913
+    settings: Settings,
+    role: str,
+    options: list[str],
+    checkout: Path,
+    generation: Generation,
+    *,
+    packaged: bool = False,
 ) -> list[ChildSpec]:
-    """Return `role`'s worker of a generation, from its pin; a runner joins with this one's API and credential."""
+    """
+    Return `role`'s worker of a generation, from its version; a runner joins with this one's API and credential.
+
+    A `packaged` version is a venv without a checkout (`fact.cli.version_venvs`): it is told its factory SHA, and
+    reads this runner's settings. A pin is a checkout, which is its own factory SHA (the image's `FACT_FACTORY_SHA`
+    names the image's, not the pin's) and reads its own `fact.yaml`.
+    """
     child = worker_command(settings, role, checkout, generation)
+    argv = [*child.argv, *options]
+    if packaged:
+        env = {**child.env, **launched_env(settings), FACTORY_SHA_VAR: checkout.name}
+        return [replace(child, argv=argv, env=env)]
     env = {**child.env, **(runner_env(settings) if role == "runner" else {})}
-    # a pin is its own factory SHA: the image's `FACT_FACTORY_SHA` names the image's, not the pin's
-    return [replace(child, argv=[*child.argv, *options], env=env, unset=(*child.unset, FACTORY_SHA_VAR))]
+    return [replace(child, argv=argv, env=env, unset=(*child.unset, FACTORY_SHA_VAR))]
 
 
-def _supervise(settings: Settings, role: str, options: list[str], uv: str, machine_id: str | None) -> int:
+def runs_from_checkout() -> bool:
+    """Return whether this CLI runs from a checkout of fact (a clone, or a `fact use` pin), not installed packages."""
+    return (REPO_ROOT / ".git").exists()
+
+
+def _supervise(  # noqa: PLR0913
+    settings: Settings,
+    role: str,
+    options: list[str],
+    uv: str,
+    machine_id: str | None,
+    *,
+    launcher: int | None = None,
+    in_version: bool = False,
+) -> int:
     def log(line: str) -> None:
         emit("fact", len("fact"), line)
 
     runner = role == "runner"
-    workers = Generations(
-        settings,
-        worker_spec=partial(pinned_worker, settings, role, options),
-        api_spec=None,  # the API runs elsewhere, and leads
-        in_use=lambda versions: drainage.versions_in_use(settings, versions),
-        ready=lambda checkout: (checkout / "pyproject.toml").is_file() and venv_python(checkout).exists(),
-        log=log,
-    )
-    try:
-        repo = factory_repo(settings)
-    except PinError as exc:
-        typer.echo(f"error: {exc}", err=True)
-        return 1
-    prepare: Callable[[str], Path] = partial(prepare_version, settings, uv=uv, repo=repo)
+    packaged = runner and (in_version or not runs_from_checkout())
+    run_dir = RunDir(settings.data_dir / "run")
+    if packaged:  # each version a venv of the four packages: no clone of fact
+        prepare: Callable[[str], Path] = partial(version_venvs.install, settings, uv=uv)
+        workers = Generations(
+            settings,
+            worker_spec=partial(pinned_worker, settings, role, options, packaged=True),
+            api_spec=None,  # the API runs elsewhere, and leads
+            in_use=lambda versions: drainage.versions_in_use(settings, versions),
+            ready=version_venvs.ready,
+            log=log,
+            locate=partial(version_venvs.version_dir, settings),
+            current=partial(version_venvs.current_version, settings),
+        )
+        set_current: Callable[[str], None] | None = partial(version_venvs.set_current, settings)
+    else:
+        workers = Generations(
+            settings,
+            worker_spec=partial(pinned_worker, settings, role, options),
+            api_spec=None,
+            in_use=lambda versions: drainage.versions_in_use(settings, versions),
+            ready=lambda checkout: (checkout / "pyproject.toml").is_file() and venv_python(checkout).exists(),
+            log=log,
+        )
+        set_current = None
+        try:  # a runner's checkout is where it runs from, never a clone
+            repo = REPO_ROOT if runner else factory_repo(settings)
+        except PinError as exc:
+            typer.echo(f"error: {exc}", err=True)
+            return 1
+        prepare = partial(prepare_version, settings, uv=uv, repo=repo)
     headers = runner_headers(settings, machine_id) if runner else auth_headers(settings)
     with httpx.Client(base_url=settings.api_url, headers=headers, timeout=HTTP_TIMEOUT_S) as http:
-        follower = ApiFollower(settings, read=reader(http), prepare=prepare, workers=workers, runner=runner, log=log)
-        run_dir = RunDir(settings.data_dir / "run")
+        follower = ApiFollower(
+            settings,
+            read=reader(http),
+            prepare=prepare,
+            workers=workers,
+            runner=runner,
+            log=log,
+            set_current=set_current,
+        )
         try:
             specs = follower.start(run_dir)
         except KeyboardInterrupt:
@@ -194,10 +312,30 @@ def _supervise(settings: Settings, role: str, options: list[str], uv: str, machi
         except PinError as exc:
             typer.echo(f"error: {exc}", err=True)
             return 1
-        restarters = [follower, workers]
-        if role == "control":  # only the control worker stops and restarts the old versions' runs
+        restarters: list[Restarter] = [follower, workers]
+        if packaged:
+            restarters.insert(0, _version_restart(settings, log, launcher=launcher, in_version=in_version))
+            restarters.append(version_venvs.VersionPruner(settings, workers=workers, run_dir=run_dir, log=log))
+        elif not runner:  # only the control worker stops and restarts the old versions' runs
             restarters.append(CloudUpgrade(settings, workers=workers, log=log))
         return run_all(specs, run_dir, chain(*restarters), workers.exited)
+
+
+def _version_restart(
+    settings: Settings, log: Callable[[str], None], *, launcher: int | None, in_version: bool
+) -> SelfRestart:
+    """Exit with `RESTART` once another version is current, for the launcher to run `fact runner` from its venv."""
+    running = Path(sys.prefix).parent.name if in_version else None  # `versions/<sha>/.venv`
+    return SelfRestart(
+        settings,
+        running=running,
+        repo=Path(),
+        log=log,
+        launcher=launcher,
+        current=partial(version_venvs.current_version, settings),
+        runs=version_venvs.runs_in_version,
+        differs=lambda _old, _new: True,  # no checkout to diff the CLI in: any other version restarts
+    )
 
 
 def run_until_drained(argv: list[str], env: dict[str, str] | None = None) -> int:
