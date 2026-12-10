@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -17,9 +17,12 @@ const REACHABLE: Schemas["ReachableRepositories"] = {
   ],
 };
 
-function serve() {
+function serve(hasConfig = false) {
   server.use(
     http.get("/api/v1/github/repositories", ({ response }) => response(200).json(REACHABLE)),
+    http.get("/api/v1/github/repositories/{owner}/{name}/config", ({ params, response }) =>
+      response(200).json({ full_name: `${params.owner}/${params.name}`, has_config: hasConfig }),
+    ),
   );
 }
 
@@ -49,6 +52,7 @@ test("creating shows the API's refusal", async () => {
   fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("home");
+  await screen.findByRole("radiogroup", { name: "Tasks" });
   fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
 
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -62,4 +66,53 @@ test("the suggested name drops the leading underscores system names keep", async
   fireEvent.click(await screen.findByRole("radio", { name: "acme/_tools" }));
 
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("tools");
+});
+
+test("a home without .fact/ asks the template's options, and creating sends the ones chosen", async () => {
+  serve();
+  let sent: unknown;
+  server.use(
+    http.post("/api/v1/projects", async ({ request, response }) => {
+      sent = await request.json();
+      return response(422).json({
+        detail: [{ loc: ["body", "name"], msg: "stop here", type: "value_error" }],
+      });
+    }),
+  );
+  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
+
+  const tasks = await screen.findByRole("radiogroup", { name: "Tasks" });
+  expect(within(tasks).getByRole("radio", { name: /GitHub issues of acme\/home/ })).toBeChecked();
+  const merging = screen.getByRole("radiogroup", { name: "Merging" });
+  expect(within(merging).getByRole("radio", { name: /You review every PR/ })).toBeChecked();
+  const agent = screen.getByRole("radiogroup", { name: "Agent" });
+  expect(within(agent).getByRole("radio", { name: /Claude Code/ })).toBeChecked();
+  const where = screen.getByRole("radiogroup", { name: "Where its tasks run" });
+  expect(within(where).getByRole("radio", { name: /Docker on your machine/ })).toBeChecked();
+
+  fireEvent.click(within(tasks).getByRole("radio", { name: /fact's own tasks/ }));
+  fireEvent.click(within(merging).getByRole("radio", { name: /fact merges low-risk changes/ }));
+  fireEvent.click(within(agent).getByRole("radio", { name: /Codex/ }));
+  fireEvent.click(within(where).getByRole("radio", { name: /without a sandbox/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("stop here");
+  expect(sent).toEqual({
+    name: "home",
+    home: "acme/home",
+    choices: { task_source: "internal", merging: "merge", harness: "codex", runner_pool: "local" },
+  });
+});
+
+test("a home with .fact/ says it is used as it is, and still asks where its tasks run", async () => {
+  serve(true);
+  renderWithQuery(<NewProject onRegistered={() => undefined} />);
+  fireEvent.click(await screen.findByRole("radio", { name: "acme/home" }));
+
+  expect(await screen.findByText(/already has a/)).toHaveTextContent(
+    "acme/home already has a .fact/ folder. fact checks it and uses it as it is.",
+  );
+  expect(screen.queryByRole("radiogroup", { name: "Tasks" })).not.toBeInTheDocument();
+  expect(screen.getByRole("radiogroup", { name: "Where its tasks run" })).toBeInTheDocument();
 });

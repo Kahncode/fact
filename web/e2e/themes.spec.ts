@@ -176,6 +176,24 @@ for (const theme of THEMES) {
     expect(errors).toEqual([]);
   });
 
+  test(`New project's options render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // a home without `.fact/project.yaml` asks Tasks, Merging and Agent as radio cards
+    await page.goto("/new/project");
+    await page.getByRole("radio", { name: "example/no-config" }).check();
+    const agent = page.getByRole("radiogroup", { name: "Agent" });
+    await expect(agent).toBeVisible();
+    // a choice is a card on `paper-raised`
+    expect(
+      await agent
+        .getByRole("radio", { name: /Codex/ })
+        .locator("xpath=ancestor::label[1]")
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).toBe(RAISED[theme]);
+    await screenshot("new-project-options", theme, await page.screenshot({ fullPage: true }));
+    expect(errors).toEqual([]);
+  });
+
   test(`an inbox item renders in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
     // the inbox opens its first item in the pane beside the list (which item depends on what the scenarios resolved)
