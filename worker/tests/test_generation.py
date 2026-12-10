@@ -137,10 +137,10 @@ async def test_an_older_generation_loads_its_recorded_sha_and_is_never_current(
 
     assert not served.current
     assert [p.home_sha for p in served.projects] == [first]
-    client = MagicMock()
-    client.workflow_service.set_worker_deployment_current_version = AsyncMock()
-    await make_current(client, served)
-    client.workflow_service.set_worker_deployment_current_version.assert_not_awaited()
+    clients = MagicMock()
+    clients.of.return_value.workflow_service.set_worker_deployment_current_version = AsyncMock()
+    await make_current(clients, served)
+    clients.of.return_value.workflow_service.set_worker_deployment_current_version.assert_not_awaited()
 
 
 async def test_an_older_generation_skips_a_project_it_never_recorded(

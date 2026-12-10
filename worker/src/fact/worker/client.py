@@ -19,15 +19,17 @@ def tls_config(temporal: TemporalSettings) -> TLSConfig | bool:
     return TLSConfig(server_root_ca_cert=ca, domain=temporal.server_name)
 
 
-async def connect(settings: Settings, api_key: str | None = None) -> Client:
+async def connect(settings: Settings, api_key: str | None = None, namespace: str | None = None) -> Client:
     """
-    Connect using the address, namespace and TLS from settings, with the Pydantic data converter.
+    Connect using the address, TLS and namespace from settings, with the Pydantic data converter.
 
     `api_key`: a Temporal JWT, sent as a Bearer token on every call (a runner's, `fact.worker.temporal_jwt`).
+    `namespace`: the client's namespace, the factory's (`temporal.namespace`) by default; the clients of the other
+    namespaces share its connection (`fact.worker.namespaces.TemporalClients`).
     """
     return await Client.connect(
         settings.temporal.address,
-        namespace=settings.temporal.namespace,
+        namespace=namespace or settings.temporal.namespace,
         data_converter=pydantic_data_converter,
         tls=tls_config(settings.temporal),
         api_key=api_key,

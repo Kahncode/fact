@@ -80,6 +80,7 @@ async def test_a_run_whose_workflow_succeeded_is_recorded_finished_and_its_slot_
         outputs = (await session.scalars(select(RunOutputRow).where(RunOutputRow.run_id == run_id))).all()
     assert [(o.key, o.state, o.url) for o in outputs] == [("change_set", "merged", PR.url)]
     assert report.reconciled == [FIRST]
+    assert temporal.described == [("fact-acme", FIRST)]  # read in its project's namespace
     assert temporal.started == [FIRST, NEXT]  # the freed slot went to the next task within the pass
 
 

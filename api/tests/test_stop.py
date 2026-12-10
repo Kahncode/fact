@@ -44,8 +44,10 @@ class _Connection:
 
     def __init__(self, client: Client) -> None:
         self._client = client
+        self.namespaces: set[str | None] = set()  # each namespace a call asked for: the run's project's
 
-    async def client(self) -> Client:
+    async def client(self, namespace: str | None = None) -> Client:
+        self.namespaces.add(namespace)
         return self._client
 
 
@@ -65,7 +67,7 @@ async def _run(client: AsyncClient, workflow_id: str) -> str:
 async def test_stop_cancels_the_workflow_with_the_reason(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
 ) -> None:
-    app.state.temporal = _Connection(env.client)
+    app.state.temporal = connection = _Connection(env.client)
     run_id = await _run(client, "run-stop-1")
     async with Worker(env.client, task_queue=QUEUE, workflows=[Waits]):
         handle = await env.client.start_workflow(Waits.run, id="run-stop-1", task_queue=QUEUE)
@@ -73,6 +75,7 @@ async def test_stop_cancels_the_workflow_with_the_reason(
         assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
         assert stopped.json() == {"run_id": run_id, "human_touches": 1, "hold_error": ""}
         assert await handle.result() == "stopped: newer workflow"
+    assert connection.namespaces == {"fact-fact"}  # the run's project's namespace
 
 
 async def test_stop_refuses_a_finished_or_unknown_run(

@@ -1,4 +1,8 @@
-"""Temporal JWTs: a pool token gets a short-lived `<namespace>:worker` JWT that the published JWKS verifies."""
+"""
+Temporal JWTs: a pool token gets a short-lived `<namespace>:worker` JWT that the published JWKS verifies.
+
+It reaches the namespaces of its pools' projects and the factory's (AI edit runs on any pool), never another project's.
+"""
 
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -27,7 +31,7 @@ def pem() -> str:
 
 
 async def test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies(app: FastAPI, client: AsyncClient, pem: str) -> None:
-    app.state.temporal_jwt = TemporalJwtSigner(pem, "default", timedelta(minutes=10), clock=lambda: T0)
+    app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10), clock=lambda: T0)
     async with app.state.sessions() as session:
         token = (await pool_tokens.create(session, "fact/docker", "pc")).token
     runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
@@ -41,10 +45,30 @@ async def test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies(app: FastAPI, cl
     claims = jwt.decode(issued.json()["token"], jwt.PyJWK(key).key, algorithms=["RS256"], options={"verify_exp": False})
     assert claims == {
         "sub": "pool:fact/docker",
-        "permissions": ["default:worker"],
+        "permissions": ["default:worker", "fact-fact:worker"],
         "iat": int(T0.timestamp()),
         "exp": int((T0 + timedelta(minutes=10)).timestamp()),
     }
+
+
+def _permissions(issued: dict[str, str]) -> list[str]:
+    return jwt.decode(issued["token"], options={"verify_signature": False})["permissions"]
+
+
+async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespace(
+    app: FastAPI, client: AsyncClient, pem: str
+) -> None:
+    app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10))
+    async with app.state.sessions() as session:
+        remote = (await pool_tokens.create(session, "remote/docker", "pc")).token
+    runner = {"Authorization": f"Bearer {remote}", "X-Fact-Machine-Id": "machine-1"}
+
+    for_remote = await client.post("/api/v1/runner/temporal-token", headers=runner)
+    for_factory = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential: every project
+
+    assert for_remote.status_code == HTTPStatus.OK, for_remote.text
+    assert _permissions(for_remote.json()) == ["default:worker", "fact-remote:worker"]  # never `fact-fact`
+    assert _permissions(for_factory.json()) == ["default:worker", "fact-fact:worker", "fact-remote:worker"]
 
 
 async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient) -> None:
@@ -55,4 +79,4 @@ async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient)
 
 def test_a_key_that_is_not_rsa_is_refused() -> None:
     with pytest.raises(JwtKeyError, match="RSA"):
-        TemporalJwtSigner(_pem(ec.generate_private_key(ec.SECP256R1())), "default", timedelta(minutes=10))
+        TemporalJwtSigner(_pem(ec.generate_private_key(ec.SECP256R1())), timedelta(minutes=10))

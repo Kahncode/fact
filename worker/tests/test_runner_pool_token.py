@@ -97,7 +97,7 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
     assert runner.github_app_private_key_path is None
     headers = runner_headers(runner, MACHINE)
     assert headers == {"Authorization": f"Bearer {_token(runner, 0)}", MACHINE_HEADER: MACHINE}
-    app.state.temporal_jwt = signer = TemporalJwtSigner(private_key(), "default", timedelta(minutes=10))
+    app.state.temporal_jwt = signer = TemporalJwtSigner(private_key(), timedelta(minutes=10))
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url=API, headers=headers) as http:
         issued = await TemporalJwts(http, API).issue()

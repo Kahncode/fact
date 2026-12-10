@@ -94,7 +94,7 @@ class _Client:
 class _Temporal:
     """A Temporal where every workflow takes a cancel and a gate answer."""
 
-    async def client(self) -> _Client:
+    async def client(self, namespace: str | None = None) -> _Client:  # noqa: ARG002 - every namespace alike
         return _Client()
 
 
