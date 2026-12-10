@@ -12,5 +12,5 @@ breaking, and a breaking migration was not allowed. A NOT NULL column with a ser
 future time keeps a worker generation that predates the flag seeing the pool paused, rather than reading a null as no
 pause.
 
-**Choices:** the flag with a sentinel time over a nullable column (breaking) or a sentinel time alone (it would show a
-year 9999 end to people and to the runner's "only later" rule).
+**Choices:** the flag with a sentinel time over a nullable column (breaking) or a sentinel time alone (the reads could not tell a
+person's pause from a runner's time).
