@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from fact.api.run_predicates import Merge
+from fact.core.conversation import StepInstruction
 from fact.core.enums import (
     OutputType,
     RunOutcome,
@@ -82,6 +83,8 @@ class StepUpdate(BaseModel):
     log_ref: str | None = None
     transcript_ref: str | None = None
     inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
+    # an agent step's: every instruction its session received, oldest first; the list replaces the row's
+    instructions: list[StepInstruction] | None = None
     outputs: dict[str, Any] | None = None
 
 
@@ -113,6 +116,8 @@ class StepOut(BaseModel):
     log_ref: str | None
     transcript_ref: str | None
     inputs: dict[str, Any] | None  # what the attempt received; None for steps recorded before inputs were
+    # an agent step's: every instruction a person gave that its session received, oldest first; None when none
+    instructions: list[StepInstruction] | None = None
     outputs: dict[str, Any] | None
 
 

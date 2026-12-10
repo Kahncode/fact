@@ -122,6 +122,7 @@ def _control_activities(c: _Control) -> list[Activity]:
         control.record_output,
         control.record_message,
         control.record_step_outcome,
+        control.record_step_instructions,
         TaskStatusActivities(settings, http, **tasks).report_status,
         ApplyProposalActivities(settings, http, **tasks).apply_proposal,
         follow_ups.file_follow_ups,

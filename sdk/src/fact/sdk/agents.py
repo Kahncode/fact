@@ -5,7 +5,7 @@ When to resume is decided in `fact.sdk.sessions`. A session the account's usage 
 any other (`failed_error`): a run never waits for a usage reset; only the pool pause reacts to usage.
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
-`input`, `workspace`, `next_attempt`, `human` (steering: `with_steering`, `while_running`; notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
+`input`, `workspace`, `next_attempt`, `human` (steering: `take_steering`, `while_running`, `delivered_while_running`; notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
 `activity` and `pull_requests.remember`.
 """
 
@@ -17,7 +17,12 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import AGENT_STEP, AgentStepInput
+    from fact.core.activity_contract import (
+        AGENT_STEP,
+        RECORD_STEP_INSTRUCTIONS,
+        AgentStepInput,
+        StepInstructionsInput,
+    )
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
@@ -25,7 +30,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
-    from fact.sdk.run_instructions import with_run_instructions
+    from fact.sdk.human import steering_context
+    from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.sessions import (
         INTERRUPTED,
         MAX_ERROR_RETRIES,
@@ -174,6 +180,7 @@ class AgentSteps(Component):
         steering = options.turn is None and harness.can(STEER)
         attempt = self.run.next_attempt(stage_id)
         own = context if resume else with_run_instructions(context, run.instructions)
+        steered = await self.run.human.take_steering(stage_id, attempt)
         spec = AgentStepInput(
             run_id=run.run_id,
             stage_id=stage_id,
@@ -181,7 +188,7 @@ class AgentSteps(Component):
             handle=handle,
             task=run.task,
             prompt_name=prompt.removesuffix(".md"),
-            context=await self.run.human.with_steering(own, stage_id),
+            context=steering_context(own, steered),
             harness=harness,
             max_turns=limits.max_turns,
             permission_mode=limits.permission_mode,
@@ -195,11 +202,25 @@ class AgentSteps(Component):
             factory_prompts=is_factory(run.project),
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
             steering=steering,
+            instructions=[*([] if resume else received(run.instructions)), *steered],
         )
         duration = timedelta(seconds=timeout_s(limits))
         call = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
         result = await (self.run.human.while_running(spec, call, duration) if steering else call)
+        await self._record_instructions(spec, result)
         self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
         self.run.stops.note_agent_step(stage_id, spec.attempt, result)
         self.run.last_step = result
         return result
+
+    async def _record_instructions(self, spec: AgentStepInput, result: StepResult) -> None:
+        """Record on the step's row the instructions its session took while it ran, after those of its context."""
+        during = self.run.human.delivered_while_running(spec.stage_id, spec.attempt)
+        step_id = result.outputs.get("step_id")
+        if not during or not isinstance(step_id, str):
+            return
+        instructions = [*spec.instructions, *during]
+        await self.run.record(
+            RECORD_STEP_INSTRUCTIONS,
+            StepInstructionsInput(run_id=spec.run_id, step_id=step_id, instructions=instructions),
+        )

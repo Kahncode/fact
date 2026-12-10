@@ -30,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
         RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,
+        StepInstructionsInput,
         StepOutcomeInput,
     )
     from fact.core.enums import StepOutcome
@@ -81,6 +82,7 @@ BookkeepingInput = (
     | PostCostCommentInput
     | RecordOutputInput
     | StepOutcomeInput
+    | StepInstructionsInput
     | RecordMessageInput
 )
 

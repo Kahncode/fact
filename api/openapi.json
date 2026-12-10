@@ -1425,6 +1425,15 @@
         "title": "Insights",
         "type": "object"
       },
+      "InstructionDelivery": {
+        "description": "How an instruction reached the step's session.",
+        "enum": [
+          "context",
+          "running_session"
+        ],
+        "title": "InstructionDelivery",
+        "type": "string"
+      },
       "InstructionIn": {
         "properties": {
           "text": {
@@ -1439,6 +1448,15 @@
         ],
         "title": "InstructionIn",
         "type": "object"
+      },
+      "InstructionSource": {
+        "description": "Where an instruction an agent step received was given.",
+        "enum": [
+          "next_run",
+          "add_instruction"
+        ],
+        "title": "InstructionSource",
+        "type": "string"
       },
       "IssuedToken": {
         "properties": {
@@ -7114,6 +7132,17 @@
             "title": "At",
             "type": "string"
           },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
+          },
           "author": {
             "default": "",
             "title": "Author",
@@ -7265,6 +7294,39 @@
         "title": "StepExecutor",
         "type": "string"
       },
+      "StepInstruction": {
+        "description": "One instruction an agent step's session received, as recorded on its row (`steps.instructions`).\n\n`text` is the person's text as the session got it, whole, under the heading fact puts above it.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "delivery": {
+            "$ref": "#/components/schemas/InstructionDelivery"
+          },
+          "source": {
+            "$ref": "#/components/schemas/InstructionSource"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "author",
+          "at",
+          "source",
+          "delivery",
+          "text"
+        ],
+        "title": "StepInstruction",
+        "type": "object"
+      },
       "StepOut": {
         "properties": {
           "attempt": {
@@ -7332,6 +7394,20 @@
               }
             ],
             "title": "Inputs"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepInstruction"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
           },
           "log_ref": {
             "anyOf": [
@@ -7593,6 +7669,20 @@
               }
             ],
             "title": "Inputs"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/StepInstruction"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
           },
           "log_ref": {
             "anyOf": [

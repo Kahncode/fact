@@ -241,6 +241,10 @@ noscript { display: block; padding: 24px; }
 .fx-ctabs button:hover { background: var(--accent); color: var(--ink); } .fx-ctabs button[aria-selected="true"] { background: var(--secondary); color: var(--ink); font-weight: 500; }
 .fx-disc { padding: 4px 8px; border-radius: var(--radius); } .fx-disc[open] { background: var(--card); border: 1px solid var(--border); }
 .fx-disc summary { cursor: pointer; font: 12px/18px var(--font-mono); } .fx-disc .body { padding: 6px 0 4px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
+/* an instruction a person gave a run: the queued card (dashed) and a step's Instructions tab; long lines scroll, never wrap */
+.fx-instr { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; }
+.fx-instr.queued { border-style: dashed; } .fx-instr .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; } .fx-instr .meta b { color: var(--foreground); font-weight: 500; }
+.fx-instr .text { overflow-x: auto; white-space: pre; padding-bottom: 4px; }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
@@ -882,7 +886,7 @@ uv run pytest core/tests</pre></div>
 <section id="run">
   <header>
     <h2>Run graph and logs</h2>
-    <p>The graph's lines stay clean (no hand-drawn touch). Taken edges are sage ink, untaken ones dashed; a node's border is its status. Logs and transcripts use a 16-colour ANSI palette that must be lifted in dark, or "black" text vanishes.</p>
+    <p>The graph's lines stay clean (no hand-drawn touch). Taken edges are sage ink, untaken ones dashed; a node's border is its status. Logs and transcripts use a 16-colour ANSI palette that must be lifted in dark, or "black" text vanishes. An instruction a person gave keeps its lines as written: a line wider than its card scrolls sideways inside it.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack">
@@ -892,6 +896,12 @@ uv run pytest core/tests</pre></div>
         <div class="fx-node todo"><span class="n"><i class="fx-dot queued"></i>Review</span><span class="m">not started</span></div>
       </div>
       <pre class="fx-log"></pre>
+      <span class="cap">Instructions: queued on the run page (dashed), received in a step's Instructions tab; a long line scrolls sideways, never breaks mid-token</span>
+      <ul class="stack" style="gap:8px;list-style:none;padding:0;margin:0;max-width:520px">
+        <li class="fx-instr queued"><span class="meta"><b>octo</b><span>2 minutes ago</span></span><div class="text">Keep the public API as it is.</div></li>
+        <li class="fx-instr"><span class="meta"><b>octo</b><span>5 minutes ago</span><span>· Add instruction</span><span>· Sent while it ran</span></span><div class="text">The widget test still fails on main:
+  File "/workspace/demo/src/demo/widgets/rendering/very/deep/module/path/widget_renderer.py", line 128, in render_widget</div></li>
+      </ul>
     </div>
   </div></div>
 </section>

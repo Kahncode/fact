@@ -173,11 +173,13 @@ function Attempt({
   step,
   now,
   project,
+  steering,
 }: {
   run: Run;
   step: Step;
   now: Date;
   project: string | undefined;
+  steering: readonly Schemas["SteeringStatus"][] | undefined;
 }) {
   const output = hasOutput(step);
   return (
@@ -186,7 +188,7 @@ function Attempt({
       <Warnings step={step} />
       <Details step={step} now={now} open={!output} />
       <StepTasks step={step} project={project} />
-      {output && <StepOutput key={step.id} step={step} />}
+      {output && <StepOutput key={step.id} step={step} steering={steering} />}
     </div>
   );
 }
@@ -196,6 +198,7 @@ export function StepPanel({
   step,
   now,
   project,
+  steering,
   onSelect,
   onClose,
 }: {
@@ -204,6 +207,8 @@ export function StepPanel({
   now: Date;
   /** The run's project, when the page knows it. */
   project?: string | undefined;
+  /** Add instruction's instructions as the run's status lists them, live (`WorkflowStatus.steering`). */
+  steering?: readonly Schemas["SteeringStatus"][] | undefined;
   onSelect: (step: Step) => void;
   onClose: () => void;
 }) {
@@ -239,7 +244,7 @@ export function StepPanel({
         aria-labelledby={`tab-${step.id}`}
         className="flex min-h-0 flex-1 flex-col"
       >
-        <Attempt run={run} step={step} now={now} project={project} />
+        <Attempt run={run} step={step} now={now} project={project} steering={steering} />
       </div>
     </aside>
   );
