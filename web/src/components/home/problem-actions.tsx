@@ -2,9 +2,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { api } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { detailOf } from "@/lib/api-errors";
 
 // The actions of a project problem (docs/spec/11-ui-and-notifications.md, Project problems), an admin's, shared by its
 // banner and its Inbox item's card.
@@ -19,7 +19,7 @@ function useResume(project: string, paused: Paused, pool: string | null | undefi
       const key = pool ?? "";
       const owner = key.slice(0, key.lastIndexOf("/"));
       const name = key.slice(key.lastIndexOf("/") + 1);
-      const { error } =
+      const { error, response } =
         paused === "project_paused"
           ? await api.POST("/api/v1/projects/{project}/resume", {
               params: { path: { project } },
@@ -27,7 +27,7 @@ function useResume(project: string, paused: Paused, pool: string | null | undefi
           : await api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
               params: { path: { project: owner, pool: name } },
             });
-      if (error) throw new Error(detailOf(error, "the API refused"));
+      if (error) throw refusal(error, response);
     },
     onSettled: () =>
       Promise.all([
