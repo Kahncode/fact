@@ -156,10 +156,11 @@ async def test_an_instruction_reaches_the_running_session_and_no_later_one() -> 
     assert _with_text(fakes) == []  # no later session's context
     assert _recorded(fakes) == [("steering-i1", "octo", "steering", "implement", TEXT)]
     (shown,) = status.steering
-    assert (shown.state, shown.delivery, shown.stage_id, shown.author, shown.at) == (
+    assert (shown.state, shown.delivery, shown.stage_id, shown.attempt, shown.author, shown.at) == (
         SteeringState.DELIVERED,
         SteeringDelivery.RUNNING_SESSION,
         "implement",
+        implement.attempt,
         "octo",
         AT,
     )

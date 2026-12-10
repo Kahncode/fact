@@ -7087,6 +7087,17 @@
             "title": "At",
             "type": "string"
           },
+          "attempt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempt"
+          },
           "author": {
             "default": "",
             "title": "Author",

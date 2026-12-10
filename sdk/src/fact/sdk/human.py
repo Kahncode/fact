@@ -125,6 +125,7 @@ class _Instruction:
             state=self.state,
             delivery=self.delivery,
             stage_id=self.stage_id,
+            attempt=self.attempt,
             delivered_at=self.delivered_at,
         )
 

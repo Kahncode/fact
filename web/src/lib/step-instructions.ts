@@ -40,7 +40,7 @@ function shown(item: Received, index: number): StepInstruction {
   };
 }
 
-/** Those the running step's session took so far, which its row gets once it ended. */
+/** Those the running step's session (its stage and attempt) took so far, which its row gets once it ended. */
 function takenSoFar(step: Step, steering: readonly Schemas["SteeringStatus"][]): Received[] {
   if (step.status === "finished") return [];
   return steering
@@ -48,7 +48,8 @@ function takenSoFar(step: Step, steering: readonly Schemas["SteeringStatus"][]):
       (item) =>
         item.state === "delivered" &&
         item.delivery === "running_session" &&
-        item.stage_id === step.stage_id,
+        item.stage_id === step.stage_id &&
+        item.attempt === step.attempt,
     )
     .map((item) => ({
       author: item.author || "unknown",

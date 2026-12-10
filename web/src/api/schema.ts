@@ -5139,6 +5139,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Attempt */
+            attempt?: number | null;
             /**
              * Author
              * @default

@@ -305,6 +305,7 @@ test("a running step lists an instruction it took before its row records it", as
       state: "delivered",
       delivery: "running_session",
       stage_id: "implement",
+      attempt: 1,
     },
     { id: "i2", text: "still queued", author: "octo", at: "2026-11-29T10:00:20Z", state: "queued" },
   ];
@@ -316,5 +317,30 @@ test("a running step lists an instruction it took before its row records it", as
   );
   expect(items.map((item) => item.querySelector("[data-instruction-text]")?.textContent)).toEqual([
     "use the fixture",
+  ]);
+});
+
+test("a later attempt of the stage does not list what an earlier attempt took", async () => {
+  const step = { ...STEP, attempt: 2, status: "running", ended_at: null, instructions: null };
+  server.use(serveOutput("transcript", [events]).handler, serveOutput("log", []).handler);
+  const taken = (id: string, text: string, attempt: number): Schemas["SteeringStatus"] => ({
+    id,
+    text,
+    author: "octo",
+    at: "2026-11-29T10:00:10Z",
+    state: "delivered",
+    delivery: "running_session",
+    stage_id: "implement",
+    attempt,
+  });
+  const steering = [taken("i1", "taken by attempt 1", 1), taken("i2", "taken by attempt 2", 2)];
+  renderWithQuery(<StepOutput step={step} steering={steering} />);
+
+  fireEvent.click(await screen.findByRole("tab", { name: "Instructions" }));
+  const items = within(screen.getByRole("list", { name: "Instructions received" })).getAllByRole(
+    "listitem",
+  );
+  expect(items.map((item) => item.querySelector("[data-instruction-text]")?.textContent)).toEqual([
+    "taken by attempt 2",
   ]);
 });
