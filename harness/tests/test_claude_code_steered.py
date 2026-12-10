@@ -46,7 +46,10 @@ def _steer(tmp_path: Path, *messages: SteeringMessage) -> None:
             f.write(message.model_dump_json() + "\n")
 
 
-async def test_an_instruction_reaches_the_running_turn_and_is_acknowledged(ws: Path) -> None:
+async def test_an_instruction_reaches_the_running_turn_and_is_acknowledged(
+    ws: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FAKE_TAKES", "1")
     _steer(ws, SteeringMessage(id="i1", text="## Additional instructions\n\nuse the fixture"))
     result, events = await _run(ws)
 

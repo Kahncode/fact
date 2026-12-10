@@ -66,6 +66,7 @@ class SteeringFakes(FakeActivities):
     running: asyncio.Event = field(default_factory=asyncio.Event)  # the first implement session started
     handed: asyncio.Event = field(default_factory=asyncio.Event)
     taken: list[str] = field(default_factory=list)
+    settled: asyncio.Event = field(default_factory=asyncio.Event)  # the step ended: `steering_delivered` was asked
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
@@ -86,14 +87,15 @@ class SteeringFakes(FakeActivities):
         if self.takes:
             self.taken.append(spec.steering_id)
         self.handed.set()
-        while self.takes is None:  # until the workflow cancels it, heartbeating so the cancellation reaches it
-            activity.heartbeat()
-            await asyncio.sleep(0.05)
+        if self.takes is None:  # until the step ended: the workflow canceled it before `steering_delivered`
+            await self.settled.wait()
+            return False
         return self.takes
 
     @activity.defn(name=STEERING_DELIVERED)
     async def steering_delivered(self, spec: SteeringDeliveredInput) -> list[str]:
         self._call(STEERING_DELIVERED, spec)
+        self.settled.set()
         return [*self.taken, *self.found]
 
     @activity.defn(name=RECORD_MESSAGE)

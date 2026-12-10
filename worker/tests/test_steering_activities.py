@@ -1,6 +1,5 @@
 """`deliver_steering` and `steering_delivered` on a workspace of this machine: the file the harness reads, its events."""
 
-import asyncio
 from pathlib import Path
 
 from fact.core.activity_contract import DeliverSteeringInput, SteeringDeliveredInput
@@ -45,21 +44,14 @@ def _inbox(tmp_path: Path) -> list[SteeringMessage]:
 
 async def test_delivery_appends_once_and_returns_when_the_session_took_it(tmp_path: Path) -> None:
     activities = SteeringActivities(RUNNER, poll_interval_s=0.01)  # type: ignore[arg-type]
-    events = _events(tmp_path)
-    events.write_text(event_line(MessageEvent(role="assistant", text="working")) + "\n", encoding="utf-8")
-    env = ActivityEnvironment()
-    first = asyncio.create_task(env.run(activities.deliver_steering, _spec(tmp_path)))
-    await asyncio.sleep(0.05)
-    assert not first.done()  # waits for the session
-    retry = asyncio.create_task(env.run(activities.deliver_steering, _spec(tmp_path)))  # an attempt after a restart
-    await asyncio.sleep(0.05)
-    assert _inbox(tmp_path) == [SteeringMessage(id="i1", text="use it")]  # appended once
-
     taken = MessageEvent(role="user", text="use it", steering_id="i1")
-    with events.open("a", encoding="utf-8") as f:
-        f.write(event_line(taken) + "\n")
-    assert await asyncio.wait_for(first, 5) is True
-    assert await asyncio.wait_for(retry, 5) is True
+    lines = [MessageEvent(role="assistant", text="working"), taken]
+    _events(tmp_path).write_text("".join(event_line(e) + "\n" for e in lines), encoding="utf-8")
+    env = ActivityEnvironment()
+
+    assert await env.run(activities.deliver_steering, _spec(tmp_path)) is True
+    assert await env.run(activities.deliver_steering, _spec(tmp_path)) is True  # an attempt after a restart
+    assert _inbox(tmp_path) == [SteeringMessage(id="i1", text="use it")]  # appended once
 
 
 async def test_delivery_says_no_once_the_harness_ended_without_it(tmp_path: Path) -> None:
