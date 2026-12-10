@@ -28,8 +28,6 @@ fact: "~0.19"
 repositories:
   - full_name: acme/widget
     role: app
-workflows:
-  default: standard
 """
 
 

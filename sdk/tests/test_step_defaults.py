@@ -10,8 +10,6 @@ fact: "~0.19"
 repositories:
   - full_name: acme/home
     role: backend
-workflows:
-  default: standard
 """
 
 

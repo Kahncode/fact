@@ -61,7 +61,7 @@ def project_yaml(spec: ScaffoldInput) -> str:
     config["repositories"] = [{"full_name": spec.home, "role": HOME_ROLE, "default_branch": spec.default_branch}]
     if (tasks := choices.task_repository(spec.home)) is not None:
         config["task_source"] = {"type": "github", "repo": tasks}
-    config["workflows"] = {"default": "standard", "plan": "plan"}
+    config["workflows"] = {"plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     # the project's own pool, which onboarding's `connect` gets a runner for; how it runs is the choice's
     config["pools"] = [{"name": TEMPLATE_POOL, "type": choices.runner_pool, "max_concurrent_runs": 2}]

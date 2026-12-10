@@ -14,8 +14,6 @@ function workflow(name: string) {
   return {
     name,
     path: `.fact/workflows/${name}.yaml`,
-    types: [],
-    complexities: [],
     stages: [],
     change_sets: [],
   };

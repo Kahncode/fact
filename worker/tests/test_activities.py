@@ -206,7 +206,7 @@ async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PL
     extra: str,
     command: list[str],
 ) -> None:
-    project = f"name: acme\nfact: '~0.19'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\nworkflows: {{default: x}}\n"
+    project = f"name: acme\nfact: '~0.19'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
     project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)

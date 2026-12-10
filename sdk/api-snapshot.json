@@ -896,9 +896,6 @@
       "WorkflowsConfig": {
         "additionalProperties": false,
         "properties": {
-          "default": {
-            "type": "string"
-          },
           "plan": {
             "anyOf": [
               {
@@ -911,9 +908,6 @@
             "default": null
           }
         },
-        "required": [
-          "default"
-        ],
         "type": "object"
       }
     },
@@ -1010,14 +1004,16 @@
         "default": null
       },
       "workflows": {
-        "$ref": "#/$defs/WorkflowsConfig"
+        "$ref": "#/$defs/WorkflowsConfig",
+        "default": {
+          "plan": null
+        }
       }
     },
     "required": [
       "name",
       "fact",
-      "repositories",
-      "workflows"
+      "repositories"
     ],
     "type": "object"
   },

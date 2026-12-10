@@ -25,8 +25,6 @@ repositories:
 task_source:
   type: github
   repo: acme/app
-workflows:
-  default: standard
 """
 _READY = [{"name": "fact:ready"}, {"name": "type:bug"}]
 ISSUES = {

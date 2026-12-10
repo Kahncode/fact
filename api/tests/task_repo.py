@@ -18,8 +18,6 @@ repositories:
 task_source:
   type: github
   repo: {TASK_REPO}
-workflows:
-  default: standard
 runner_pool: local
 experiments:  # every run gets `always`; `rare` (one run in a trillion) leaves it the default
   always:

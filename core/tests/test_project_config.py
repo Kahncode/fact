@@ -28,11 +28,11 @@ def test_committed_config_files_validate() -> None:
     load_repo_config(REPO_ROOT)
 
 
-def test_the_factory_project_needs_no_repository_nor_workflow_and_runs_on_the_factory_pool() -> None:
+def test_the_factory_project_needs_no_repository_and_runs_on_the_factory_pool() -> None:
     config = load_project_config(REPO_ROOT / "factory", factory=True)  # the shipped `factory/.fact/project.yaml`
     settings = Settings()
 
-    assert (config.repositories, config.default_workflow) == ([], None)
+    assert config.repositories == []
     factory = for_project(FACTORY_PROJECT, config, settings)
     assert factory.runner_pool == settings.factory.runner_pool
     assert factory.pools == settings.pools  # the factory's own pools, which no other project has
@@ -72,16 +72,26 @@ def test_a_runner_pool_off_the_projects_own_pools_or_an_unknown_pool_field_is_re
 
 
 @pytest.mark.parametrize("name", ["acme", FACTORY_PROJECT])  # a home naming itself `_factory` is no factory project
-def test_any_other_project_still_needs_its_repositories_and_default_workflow(tmp_path: Path, name: str) -> None:
+def test_any_other_project_still_needs_its_repositories(tmp_path: Path, name: str) -> None:
     _write(tmp_path, "project.yaml", f'name: {name}\nfact: "~0.1"\n')
     with pytest.raises(ConfigError) as exc:
         load_project_config(tmp_path)
     assert "repositories" in str(exc.value)
-    assert "workflows" in str(exc.value)
+
+
+def test_a_default_workflow_is_refused(tmp_path: Path) -> None:
+    """Routing is the `route` hook's code: `workflows.default` is no field."""
+    _write(
+        tmp_path,
+        "project.yaml",
+        'name: p\nfact: "~0.1"\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: standard}\n',
+    )
+    with pytest.raises(ConfigError, match="default"):
+        load_project_config(tmp_path)
 
 
 def test_project_missing_name(tmp_path: Path) -> None:
-    _write(tmp_path, "project.yaml", "repositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n")
+    _write(tmp_path, "project.yaml", "repositories: [{full_name: a/b, role: x}]\n")
     with pytest.raises(ConfigError) as exc:
         load_project_config(tmp_path)
     assert "project.yaml" in str(exc.value)
@@ -100,7 +110,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.19'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.19'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -117,7 +127,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.19'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.19'\nrepositories: [{full_name: a/b, role: x}]\n"
 
 
 @pytest.mark.parametrize(

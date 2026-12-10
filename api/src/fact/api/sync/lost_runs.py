@@ -100,7 +100,7 @@ async def _restart(state: State, session: AsyncSession, run: Run) -> tuple[str |
     project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
     body = RunStart(task_key=run.task_key, project=project, override_deps=True)
     try:
-        started = await start_task(state, body, session)
+        started = await start_task(state, body, session, restart=True)  # routed again, trigger `restart`
     except HTTPException as exc:
         await session.rollback()
         detail = exc.detail.get("message", str(exc.detail)) if isinstance(exc.detail, dict) else str(exc.detail)

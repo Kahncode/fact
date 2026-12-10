@@ -20,7 +20,6 @@ def _config(*, github: bool = True) -> ProjectConfig:
         "name": "p",
         "fact": "~0.19",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
-        "workflows": {"default": "standard"},
     }
     if github:
         fields["task_source"] = {"type": "github", "repo": "acme/tasks"}

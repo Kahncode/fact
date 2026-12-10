@@ -39,7 +39,6 @@ class Plain(Workflow):
 CONFIG = """name: p
 fact: "~0.19"
 repositories: [{full_name: acme/home, role: app}]
-workflows: {default: boxed}
 pools: [{name: docker, type: docker}]
 runner_pool: docker
 default_sandbox: base

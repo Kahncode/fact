@@ -20,6 +20,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
+from routing_env import FakeRoute
 from run_start_env import Connection, finish
 from task_repo import PROJECT_YAML, TASK_REPO
 from test_project_onboarding import HOME, KEY, NAME, FakeHome
@@ -51,10 +52,12 @@ def github(monkeypatch: pytest.MonkeyPatch) -> LabelledHome:
     return fake
 
 
-class FakeTemporal:
-    """Start workflows, take gate answers and cancels, recording each."""
+class FakeTemporal(FakeRoute):
+    """Start workflows, take gate answers and cancels, recording each; route every task to `onboard`."""
 
     def __init__(self) -> None:
+        super().__init__()
+        self.route = lambda _task: "onboard"
         self.started: list[RunInput] = []
         self.answers: list[GateAnswer] = []
         self.cancelled: list[str] = []

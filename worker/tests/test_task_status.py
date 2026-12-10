@@ -26,9 +26,7 @@ fact: "~0.19"
 repositories:
   - full_name: acme/widget
     role: app
-{source}workflows:
-  default: standard
-"""
+{source}"""
 
 
 class FakeSource:

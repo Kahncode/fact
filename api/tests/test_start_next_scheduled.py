@@ -87,6 +87,8 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
     wf_type, spec = temporal.inputs[RUN]
     assert isinstance(spec, RunInput)
     assert (wf_type, spec.task.body, spec.repos[0].branch) == ("maintenance", PROMPT, "fact/fact-acme-nightly-1")
+    assert "fact:acme/nightly" not in [t.key for t in temporal.routed]  # it names its workflow: never routed
+    assert temporal.pins[RUN] is None  # so its run starts on the current version
     run = await _run(app, RUN)
     assert (run.workflow_type, run.started_by) == ("maintenance", "scheduler")
     assert await _due_since(app) is None  # the run consumed the fire
