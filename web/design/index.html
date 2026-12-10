@@ -609,6 +609,23 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
   </div></div>
 </section>
 
+<section id="runner-pools">
+  <header>
+    <h2>Runner pools</h2>
+    <p><code>PoolCard</code> (<code>runners/pool-card</code>): one pool of Settings' <b>Runners</b> section, a project admin's. Its name in mono as a subsection, its status line in small chips (runners connected <code>passed</code>, or <b>No runner connected</b> <code>failed</code>; slots free; a pause <code>waiting</code> with who set it), <b>Pause</b> or <b>Resume</b> (secondary, small, <code>writes</code>; a person's pause has no end) and <b>Connect a runner</b> (primary, small); then a <code>DataTable</code> row per runner (machine id over its name, how it runs the pool, slots, the runs it holds as links, last seen, version, its state chip, <b>Remove</b> destructive) and per token waiting to connect (<b>Cancel</b>, secondary). With none, the empty state with the <code>factory</code> sketch. <code>ConnectRunner</code> (<code>runners/connect-runner</code>) is one card of four numbered steps (a mono number in a bordered square, a subsection title): Where (<code>RadioCards</code>), Requirements (<code>ContentTabs</code> per OS), the command and the secrets in sunken copy boxes, then a spinner line that turns into a success <code>Callout</code>.</p>
+  </header>
+  <div class="pair"><div class="specimen">
+    <div class="fx-surface stack" style="gap:12px">
+      <div class="row"><b style="font-family:var(--font-mono);font-size:16px">default</b><span class="fx-chip sm"><i class="fx-dot passed"></i>2 runners connected</span><span class="fx-chip sm"><i class="fx-dot passed"></i>1 of 4 slots free</span><span style="flex:1"></span><button class="fx-btn secondary sm">Pause</button><button class="fx-btn default sm">Connect a runner</button></div>
+      <table class="fx-table"><thead><tr><th>Runner</th><th>Runs as</th><th>Slots</th><th>Version</th><th>State</th><th></th></tr></thead><tbody>
+        <tr><td><span style="font-family:var(--font-mono)">kryopc</span></td><td>Docker</td><td>2 · 0 free</td><td style="font-family:var(--font-mono)">0.15.0</td><td><span class="fx-chip sm"><i class="fx-dot passed"></i>Connected</span></td><td style="text-align:right"><button class="fx-btn destructive sm">Remove</button></td></tr>
+        <tr><td><span style="font-family:var(--font-mono)">studio-mac</span></td><td>Local</td><td>2 · 1 free</td><td style="font-family:var(--font-mono)">0.15.0</td><td><span class="fx-chip sm"><i class="fx-dot waiting"></i>Missing CODEX_API_KEY</span></td><td style="text-align:right"><button class="fx-btn destructive sm">Remove</button></td></tr>
+        <tr><td><span style="color:var(--muted-foreground)">Runner 3</span></td><td>—</td><td>—</td><td>—</td><td><span class="fx-chip sm"><i class="fx-dot queued"></i>Waiting to connect</span></td><td style="text-align:right"><button class="fx-btn secondary sm">Cancel</button></td></tr>
+      </tbody></table>
+    </div>
+  </div></div>
+</section>
+
 <section id="forms">
   <header>
     <h2>Forms</h2>

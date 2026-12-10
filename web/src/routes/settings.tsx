@@ -11,6 +11,7 @@ import {
   RunnerPoolSection,
 } from "@/components/settings/project-section";
 import { RepositoryConfirmations } from "@/components/settings/repository-confirmations";
+import { RunnersSection } from "@/components/runners/runners-section";
 import { RepositorySetupSections } from "@/components/settings/repository-setup";
 import { WorkflowsSection } from "@/components/settings/workflows-section";
 import { ErrorState, LiveQuery } from "@/components/states";
@@ -20,7 +21,8 @@ import { isFactory } from "@/lib/factory";
  * A project's Settings tab (docs/spec/11-ui-and-notifications.md, Project settings): its config is code in its
  * home's `.fact/`, shown read-only. The header edits `.fact/project.yaml` on GitHub or opens AI edit (an admin's);
  * each section's pencil shows its file on GitHub at the section's lines. Sections: General, Repositories, Repositories
- * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runner pool, Experiments (when there are some), and last the
+ * to confirm (only while one waits), Repository setup (one per repository, advice only), Workflows, Runners (its
+ * admins', `RunnersSection`; the factory project's Runner pool instead), Experiments (when there are some), and last the
  * Danger zone (pause and resume, delete); once deleted, `onDeleted` leaves the project's pages.
  *
  * The factory project's config ships with fact (`factory/.fact/`), so its tab only shows it: no edit action, no
@@ -70,7 +72,7 @@ export function SettingsPage({
             {!factory && <RepositoryConfirmations project={project} />}
             {!factory && <RepositorySetupSections project={project} />}
             <WorkflowsSection project={loaded} />
-            <RunnerPoolSection project={loaded} />
+            {factory ? <RunnerPoolSection project={loaded} /> : <RunnersSection project={loaded} />}
             <ExperimentsSection project={loaded} />
             {!factory && <DangerZone project={loaded} onDeleted={onDeleted} />}
           </>

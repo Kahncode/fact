@@ -6,8 +6,9 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   (`fact.api.capacity`) with why they take no new run, if they do not (`hold`), and the pause that holds it now, with
   who set it and until when, or none for a person's (`pause`). What Settings' Runners section and `/admin/pools` show
   is in it too: its cap and the slots its runs hold, its runners (`connections`: one per token a heartbeat bound to
-  its machine, connected or not, with the token's name, its slots and free ones, last seen, fact version, hold, the
-  secret names it lacks, never a value, and the runs it holds with their task titles; plus a runner connected with the
+  its machine, connected or not, with the token's name, how it runs the pool (`type`, `docker` or `local`), its slots
+  and free ones, last seen, fact version, hold, the secret names it lacks, never a value, and the runs it holds with
+  their task titles; plus a runner connected with the
   factory's own credential, with no token) and its tokens no runner used yet (`waiting`, "Waiting to connect").
 - `GET /api/v1/pools/{project}` (an admin of the project; a factory admin for `_factory`): the same for the project's
   own pools.
@@ -39,7 +40,7 @@ from fact.core.auth_models import PoolToken
 from fact.core.capacity import GONE_AFTER, RunnerSeen
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
+from fact.core.pools import PoolType, RunnerPoolSettings, find_pool, pool_key, pool_owner
 from fact.core.scheduler import PoolLoad
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -76,6 +77,7 @@ class RunnerOut(BaseModel):
     name: str | None  # the token's name
     machine_id: str
     connected: bool  # seen within the last two minutes; else it shows Disconnected
+    type: PoolType | None = None  # how it runs the pool, as its heartbeat said: `docker` or `local`
     slots: int = 0
     free: int = 0
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept

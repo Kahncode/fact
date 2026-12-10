@@ -3320,6 +3320,9 @@ export interface components {
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
          */
         Onboarding: {
+            choices?: components["schemas"]["OnboardingChoices"] | null;
+            /** Connect Pool */
+            connect_pool?: string | null;
             /** Project */
             project: string;
             run?: components["schemas"]["RunOut"] | null;
@@ -3971,6 +3974,11 @@ export interface components {
         ProjectWorkflows: {
             /** Error */
             error?: string | null;
+            /**
+             * Secrets
+             * @default []
+             */
+            secrets: string[];
             /**
              * Workflows
              * @default []
@@ -4653,6 +4661,8 @@ export interface components {
             slots: number;
             /** Token Id */
             token_id: number | null;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
             /** Version */
             version?: string | null;
         };
