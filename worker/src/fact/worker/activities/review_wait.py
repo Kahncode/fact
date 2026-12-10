@@ -21,7 +21,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import NOTHING_YET, WAIT_FOR_REVIEW, ReviewEvent, WaitForReviewInput
-from fact.core.github import ETagCache, GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.outsiders import candidates, reply_once
@@ -42,7 +42,7 @@ NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_
 class ReviewWaitActivities:
     """Control zone: reads PRs and their reviews with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None) -> None:
+    def __init__(self, github: GitHubAccess | None) -> None:
         self._github = github
         self._maintainers: PollCache[tuple[str, str], Maintainers] = PollCache(lambda key: Maintainers(key[1]))
         self._etags: PollCache[str, ETagCache] = PollCache(lambda _: ETagCache())  # by run
@@ -77,7 +77,7 @@ class ReviewWaitActivities:
 
     @staticmethod
     async def _poll(  # noqa: PLR0913 - the PR, what the run handled, and the call's lookups and ETags
-        github: GitHubApp,
+        github: GitHubAccess,
         pr: PRRef,
         handled: frozenset[int],
         since: datetime | None,

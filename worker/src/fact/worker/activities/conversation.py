@@ -37,7 +37,7 @@ from fact.core.activity_contract import (
     Reply,
     RequestReviewInput,
 )
-from fact.core.github import GitHubApp, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
+from fact.core.github import GitHubAccess, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
 from fact.core.logging import bind_run, get_logger
 from fact.worker.reviews import collect, paged
 from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
@@ -72,12 +72,12 @@ class ConversationActivities:
     """Control zone: reads and writes comments with the GitHub App."""
 
     def __init__(
-        self, github: GitHubApp | None, api_url: str | None = None, http: httpx.AsyncClient | None = None
+        self, github: GitHubAccess | None, api_url: str | None = None, http: httpx.AsyncClient | None = None
     ) -> None:
         self._github = github
         self._api_url, self._http = api_url, http  # the API, where a scrubbed reply's warning and notification go
 
-    def _app(self) -> GitHubApp:
+    def _app(self) -> GitHubAccess:
         if self._github is None:
             raise ApplicationError(NO_APP, non_retryable=True)
         return self._github

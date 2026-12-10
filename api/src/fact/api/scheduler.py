@@ -1,8 +1,9 @@
 """
 `start_next(pool)`: start the pool's next task from the task mirror. Nothing ticks: it runs on events.
 
-A pool is a runner pool of the factory settings (`Settings.pools`), shared by every project naming it
-(`fact.api.pools`); its `max_concurrent_runs` counts the active runs of all of them. `start_next`:
+A pool is keyed `<project>/<pool>`: one project's own, declared in its `.fact/project.yaml`, or the factory's, which
+serves the factory project alone (`fact.api.pools`); its `max_concurrent_runs` counts its project's runs holding a slot,
+on every machine of the pool. `start_next`:
 
 1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
@@ -26,7 +27,7 @@ A pool is a runner pool of the factory settings (`Settings.pools`), shared by ev
 It grants or starts at most one; `start_ready` calls it until it does neither. Callers (`start_ready`): a run ending
 (`run_ended`, which first holds an issue that reached the failure cap), a hydrate that changed a task, a runner whose
 heartbeat brought its pool's capacity back (`PUT /runner/heartbeat`), a person clearing a pool's pause (`DELETE
-/pools/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
+/pools/{project}/{pool}/pause`), the end of each task sync pass (`start_all`, which also catches a pause that ended),
 `fact scheduler on`, and `fact scheduler run-next` (one `start_next` per pool). A caller
 that knows a project calls `start_project_pool`, which fills the pool that project names.
 
@@ -37,23 +38,22 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity, pool_pauses
+from fact.api import capacity
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import Lease, pool_lease
-from fact.api.pools import Member, counted, in_pool, members, read_member
+from fact.api.pools import Member, all_pools, catalog, counted, every_pool, in_pool, members, pool_held, read_member
 from fact.api.projects import lookup, registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project, held_by_project, slot_requests
 from fact.api.scheduler_switch import is_on
 from fact.api.slots import grant
-from fact.core.capacity import capacity_hold
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.scheduler import (
     Hold,
     PlannedRequest,
@@ -69,7 +69,6 @@ from fact.core.tasks import is_issue
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 log = get_logger(__name__)
@@ -106,10 +105,11 @@ class SchedulerPreview(BaseModel):
 
 
 async def start_next(state: State, pool: str, *, ignore_switch: bool = False) -> NextStart:
-    """Start the pool's next ready task, if its cap, its runners' free slots and a re-read allow one."""
-    defined = state.settings.pool(pool)
+    """Start the next ready task of the pool (by key), if its cap, its runners' free slots and a re-read allow one."""
+    async with state.sessions() as session:
+        defined = find_pool(await all_pools(state.settings, session), pool)
     if defined is None:
-        return NextStart(pool=pool, reason=f"no runner pool {pool} in the factory settings")
+        return NextStart(pool=pool, reason=f"no runner pool {pool}: neither the factory nor its project declares it")
     lease = pool_lease(state.sessions, pool)
     if not await lease.acquire():
         return NextStart(pool=pool, reason=BUSY)
@@ -139,13 +139,14 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         if sum(held.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
         requests = await slot_requests(session, [m.project for m in on])
+        pools = catalog(settings, found_members)
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
         return granted
     if reason := await _no_new_task(state, on, ignore_switch=ignore_switch):
         return NextStart(pool=pool.name, skipped=skipped, reason=reason)
     async with state.sessions() as session:
-        if held_by := await _pool_held(settings, session, pool):
+        if held_by := await pool_held(session, pool, pools):
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:
@@ -155,25 +156,6 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         async with state.sessions() as session:
             await capacity.take(session, pool.name, datetime.now(UTC))
     return started.model_copy(update={"skipped": [*skipped, *started.skipped]})
-
-
-async def _pool_held(
-    settings: Settings, session: AsyncSession, pool: RunnerPoolSettings
-) -> tuple[str, Hold | None] | None:
-    """
-    Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
-
-    A `github` pool has no runners waiting for work: each run dispatches its own job, so only its cap holds it.
-    """
-    pause = (await pool_pauses.effective_pauses(settings, session)).get(pool.name)
-    if pause is not None:
-        return pause.detail(pool.name), Hold.POOL_PAUSED
-    if pool.runner_workflow is not None:
-        return None
-    runners = (await capacity.connected(session, datetime.now(UTC))).get(pool.name, [])
-    if hold := capacity_hold(pool.name, runners):
-        return hold, None
-    return None
 
 
 async def _no_new_task(state: State, on: list[Member], *, ignore_switch: bool) -> str:
@@ -269,11 +251,16 @@ async def start_ready(state: State, pool: str) -> list[NextStart]:
 
 async def start_all(state: State) -> list[NextStart]:
     """`start_ready` for every pool (the end of a sync pass, `fact scheduler on`)."""
-    return [r for pool in state.settings.pools for r in await start_ready(state, pool.name)]
+    try:
+        pools = await every_pool(state.settings, state.sessions)
+    except Exception:
+        log.exception("start_next_failed")
+        return []
+    return [r for pool in pools for r in await start_ready(state, pool)]
 
 
 async def start_project_pool(state: State, project: str) -> list[NextStart]:
-    """`start_ready` for the pool `project` names (a run of it ended, one of its tasks changed, it was resumed)."""
+    """`start_ready` for the pool `project` uses (a run of it ended, one of its tasks changed, it was resumed)."""
     try:
         ref = await lookup(state.sessions, project)
         if ref is None:

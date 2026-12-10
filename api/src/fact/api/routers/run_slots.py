@@ -10,8 +10,9 @@ activity's retry changes nothing more.
 
 from typing import Annotated
 
-from fact.api.auth import SERVICE
-from fact.api.auth.policy import service
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
+from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.run_totals import lock_run
 from fact.api.scheduler import start_project_pool
@@ -38,7 +39,7 @@ class RunSlot(BaseModel):
     wants_slot: bool  # it asks for one: `start_next` grants it with the `slot_granted` signal
 
 
-@router.post("/runs/{run_id}/slot", dependencies=[SERVICE, service()])
+@router.post("/runs/{run_id}/slot", dependencies=[RUNNER, runner(run=True)])
 async def change_slot(
     run_id: str, body: SlotChange, request: Request, session: Session, background: BackgroundTasks
 ) -> RunSlot:
@@ -47,6 +48,7 @@ async def change_slot(
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
     run = await session.get(Run, run_id)
     assert run is not None  # noqa: S101 - locked just above
+    await require_run_pool(request, session, run)
     if run.status != RunStatus.FINISHED:
         if not body.ask:
             run.holds_slot, run.wants_slot_at = False, None

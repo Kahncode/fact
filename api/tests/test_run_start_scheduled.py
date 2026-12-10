@@ -42,16 +42,16 @@ async def test_scheduler_start_refused_once_the_task_has_a_run(app: FastAPI, cli
     assert runs[by_hand.json()["run_id"]] == ("manual", "person")
 
 
-FULL = "runner pool local max_concurrent_runs 1 reached"
+FULL = "runner pool acme/local max_concurrent_runs 1 reached"
 
 
 @pytest.mark.parametrize(
     ("busy", "reason"),
     [
         ([PROJECT], FULL),
-        (["remote"], FULL),
+        (["remote"], None),
         (["broken", "broken"], None),
-    ],  # remote (never read) counts on every pool, broken not
+    ],  # a pool counts its owner's runs alone
 )
 async def test_scheduled_start_refused_only_when_its_pool_is_full(
     app: FastAPI, client: AsyncClient, busy: list[str], reason: str | None

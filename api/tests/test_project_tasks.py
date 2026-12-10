@@ -75,7 +75,7 @@ async def test_each_open_task_gets_its_state_and_place_in_the_queue(
     app: FastAPI, client: AsyncClient, github: MirrorGitHub
 ) -> None:
     await _mirror(app, github)
-    await connect_runner(app.state)
+    await connect_runner(app.state, f"{PROJECT}/local")
     await _add_run(client, 1, "gh:acme/app#6", trigger="plan")  # a planning run: the UI shows the task Planning
     failed = await _add_run(client, 2, "gh:acme/app#1", status="finished", outcome="failed")  # ended: not running
     pr = {"repo": "acme/app", "number": 9, "url": "https://github.test/acme/app/pull/9"}

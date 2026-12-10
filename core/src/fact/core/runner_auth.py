@@ -1,14 +1,16 @@
 """
-A runner's credential: its pool token and its machine id, sent on every call it makes to the API.
+A runner's credential: the pool token of each pool it serves and its machine id, sent on every call it makes to the API.
 
-`fact runner --api <url> --token <pool token>` (or `FACT_API__URL` and `FACT_POOL_TOKEN`, so a `.env` can hold them)
-joins the hosted factory with the pool token alone: no service token and no GitHub App key on that machine
-(`docs/spec/19-cloud.md`, How a runner connects). Each call then carries `Authorization: Bearer <pool token>` and
-`X-Fact-Machine-Id` (`--machine-id`, default the host name), which the API checks (`fact.api.auth`). Without a pool
-token a runner sends the factory's own credential, as every other client does (`fact.core.local_auth.auth_headers`):
-locally `fact dev`'s token. Never log or print the token.
+`fact runner --api <url> --pool <project>/<pool> --token <pool token>` (repeatable, one token per pool; or
+`runner.pools` in its `fact.yaml`, each entry naming the variable holding its token, `FACT_POOL_TOKEN_<n>` in its
+`.env`) joins the hosted factory with its pool tokens alone: no service token and no GitHub App key on that machine
+(`docs/spec/19-cloud.md`, How a runner connects). Each call then carries `Authorization: Bearer <first token>`, the
+others in `X-Fact-Pool-Tokens` (comma-separated), and `X-Fact-Machine-Id` (`--machine-id`, default the host name),
+which the API checks (`fact.api.auth`). Without a pool token a runner sends the factory's own credential, as every
+other client does (`fact.core.local_auth.auth_headers`): locally `fact dev`'s token. Never log or print a token.
 """
 
+import json
 import re
 import socket
 
@@ -16,8 +18,9 @@ from fact.core.local_auth import auth_headers
 from fact.core.settings import Settings
 
 MACHINE_HEADER = "X-Fact-Machine-Id"
+POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
 API_URL_VAR = "FACT_API__URL"
-POOL_TOKEN_VAR = "FACT_POOL_TOKEN"  # noqa: S105 (its variable's name)
+RUNNER_POOLS_VAR = "FACT_RUNNER__POOLS"  # `runner.pools` as JSON, tokens resolved: how a child runner gets them
 
 
 def default_machine_id() -> str:
@@ -26,21 +29,49 @@ def default_machine_id() -> str:
     return name or "machine"
 
 
+def pool_tokens(settings: Settings) -> list[str]:
+    """Return the pool token of each pool the runner serves, in its order (`runner.pools`), those it has."""
+    tokens = [entry.pool_token() for entry in settings.runner.pools]
+    return [token.get_secret_value() for token in tokens if token is not None]
+
+
+def token_problem(settings: Settings) -> str:
+    """Why the runner's pools cannot be served with their credentials ("" when they can): every pool has a token, or none."""
+    missing = [entry.pool for entry in settings.runner.pools if entry.pool_token() is None]
+    if pool_tokens(settings) and missing:
+        return (
+            f"runner pools {', '.join(missing)} have no pool token: a runner joining with pool tokens has one for "
+            "each pool it serves (`--token`, or the variable its `token_env` names)"
+        )
+    return ""
+
+
 def runner_headers(settings: Settings, machine_id: str | None = None) -> dict[str, str]:
-    """Return the headers of a runner's calls: its pool token and machine id, else the factory's credential."""
-    if settings.pool_token is None:
+    """Return the headers of a runner's calls: its pool tokens and machine id, else the factory's credential."""
+    tokens = pool_tokens(settings)
+    if not tokens:
         return auth_headers(settings)
-    token = settings.pool_token.get_secret_value()
-    return {"Authorization": f"Bearer {token}", MACHINE_HEADER: machine_id or default_machine_id()}
+    headers = {"Authorization": f"Bearer {tokens[0]}", MACHINE_HEADER: machine_id or default_machine_id()}
+    if len(tokens) > 1:
+        headers[POOL_TOKENS_HEADER] = ",".join(tokens[1:])
+    return headers
 
 
 def runner_env(settings: Settings) -> dict[str, str]:
     """
-    Return the variables that give a runner process started by this one the same API and credential.
+    Return the variables that give a runner process started by this one the same API, pools and credentials.
 
-    A followed version's runner runs from its own pin, whose `.env` may differ: it gets them from here.
+    A followed version's runner runs from its own pin, whose `fact.yaml` and `.env` may differ: it gets them from
+    here, each pool's token resolved, in the environment only (never on a command line).
     """
     env = {API_URL_VAR: settings.api_url}
-    if settings.pool_token is not None:
-        env[POOL_TOKEN_VAR] = settings.pool_token.get_secret_value()
+    if settings.runner.pools:
+        entries = []
+        for entry in settings.runner.pools:
+            token = entry.pool_token()
+            item: dict[str, object] = {"pool": entry.pool, "slots": entry.slots}
+            if token is not None:
+                item["token"] = token.get_secret_value()
+            entries.append(item)
+        env[RUNNER_POOLS_VAR] = json.dumps(entries)
     return env

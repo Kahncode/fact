@@ -4,7 +4,7 @@ from tare import plugins, tools
 
 
 class FakePlugin:
-    language = "Rust"
+    languages = ("Rust",)
     name = "rust"
 
     def versions(self) -> dict[str, str]:

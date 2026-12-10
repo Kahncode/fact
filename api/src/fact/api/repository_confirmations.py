@@ -32,8 +32,14 @@ async def admitted(
     session: AsyncSession, ref: ProjectRef, repositories: list[RepositoryConfig]
 ) -> list[RepositoryConfig]:
     """Keep the repositories of `repositories` that are confirmed: the project's home and its confirmed rows."""
+    known = await confirmed_names(session, ref)
+    return [r for r in repositories if known is None or r.full_name.lower() in known]
+
+
+async def confirmed_names(session: AsyncSession, ref: ProjectRef) -> set[str] | None:
+    """Return the project's confirmed repositories, lowercased (its home and its confirmed rows); None: every one."""
     if project_path(ref) is not None:
-        return repositories
+        return None
     known = {ref.home.lower()}
     project = await session.scalar(select(Project).where(func.lower(Project.name) == ref.name.lower()))
     if project is not None:
@@ -41,7 +47,7 @@ async def admitted(
             Repository.project_id == project.id, Repository.confirmed_at.is_not(None)
         )
         known |= {name.lower() for name in await session.scalars(query)}
-    return [r for r in repositories if r.full_name.lower() in known]
+    return known
 
 
 async def waiting(session: AsyncSession, project: Project) -> list[Repository]:

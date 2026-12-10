@@ -27,7 +27,7 @@
     "method": "PUT",
     "path": "/api/v1/artifacts/{key:path}",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -86,8 +86,8 @@
   {
     "method": "POST",
     "path": "/api/v1/notifications",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -108,28 +108,34 @@
     "policy": "factory_admin"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/pools/{project}",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
     "method": "DELETE",
-    "path": "/api/v1/pools/{pool}/pause",
+    "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "user",
     "policy": "factory_admin"
   },
   {
     "method": "PUT",
-    "path": "/api/v1/pools/{pool}/pause",
+    "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "pool",
     "policy": "pool_writer"
   },
   {
     "method": "POST",
-    "path": "/api/v1/pools/{pool}/tokens",
+    "path": "/api/v1/pools/{project}/{pool}/tokens",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "DELETE",
-    "path": "/api/v1/pools/{pool}/tokens/{token_id}",
+    "path": "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
@@ -248,8 +254,8 @@
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/open-tasks",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -439,15 +445,33 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/runner/pools",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/runner/projects",
     "class": "runner",
     "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}",
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
     "class": "runner",
     "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/run-token",
+    "class": "runner",
+    "policy": "runner"
   },
   {
     "method": "GET",
@@ -482,8 +506,8 @@
   {
     "method": "PATCH",
     "path": "/api/v1/runs/{run_id}",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -512,8 +536,8 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/messages/{key}",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -530,8 +554,8 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -578,8 +602,8 @@
   {
     "method": "POST",
     "path": "/api/v1/runs/{run_id}/slot",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -674,8 +698,8 @@
   {
     "method": "POST",
     "path": "/api/v1/tasks/{key:path}/close",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
@@ -686,14 +710,14 @@
   {
     "method": "POST",
     "path": "/api/v1/tasks/{key:path}/hydrate",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "POST",
     "path": "/api/v1/tasks/{key:path}/labels",
-    "class": "service",
-    "policy": "service"
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",

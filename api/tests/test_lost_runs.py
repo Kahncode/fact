@@ -27,7 +27,7 @@ from scheduler_env import FakeTemporal, connect_runner, write_config
 from sqlalchemy import select, update
 from temporalio.service import RPCError, RPCStatusCode
 
-POOL = "local"
+POOL = "acme/local"  # acme's own pool
 LOST, RESTART = "run-gh-acme-app-4-1", "run-gh-acme-app-4-2"
 
 

@@ -22,12 +22,17 @@ checkout (`fact.cli.worker_pins`), as before, and never clones; the control work
 `fact runner --no-follow` runs this checkout's runner instead, as one process. `fact runner --github-run <run id>` is a
 GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkout's runner serving that run alone until
 it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
-output (`fact.worker.github_job_role`). A
-runner's slots (`--slots`) default to the pool's `max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
+output (`fact.worker.github_job_role`).
 
-A runner on a machine outside the cloud joins with its pool token alone: `--api <url> --token <pool token>` (or
-`FACT_API__URL` and `FACT_POOL_TOKEN` in its `.env`). Every call it makes, the version follow included, carries the
-token and its machine id (`fact.core.runner_auth`), and each pinned runner it starts gets the same API and token.
+A runner serves one or more pools, each keyed `<project>/<pool>` with its own pool token and slots: `--pool` (repeatable)
+and `runner.pools` in its settings; with none, every pool its credential may serve (`fact dev`'s: the factory's pool and
+every local project's). A pool's slots (`--slots`, for every pool named here) default to the pool's
+`max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
+
+A runner on a machine outside the cloud joins with its pool tokens alone: `--api <url> --pool <project>/<pool> --token
+<pool token>`, one `--token` per `--pool` in the same order (or `FACT_API__URL` and `runner.pools`, each entry naming
+the `.env` variable holding its token). Every call it makes, the version follow included, carries the tokens and its
+machine id (`fact.core.runner_auth`), and each pinned runner it starts gets the same API, pools and tokens.
 """
 
 import os
@@ -58,15 +63,19 @@ from fact.cli.worker_pins import factory_repo, prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
-from fact.core.runner_auth import API_URL_VAR, runner_env, runner_headers
+from fact.core.runner_auth import API_URL_VAR, runner_env, runner_headers, token_problem
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, get_settings
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 
 def runner(  # noqa: PLR0913 - its command-line options
     *,
     pool: Annotated[
-        str | None, typer.Option(help="The runner pool to serve (default: every pool of the settings).")
+        list[str] | None,
+        typer.Option(
+            help="A pool to serve, <project>/<pool> (repeatable; default: `runner.pools`, else every pool it may)."
+        ),
     ] = None,
     slots: Annotated[
         int | None, typer.Option(min=1, help="Workspaces held at once (default: the pool's max_concurrent_runs).")
@@ -81,9 +90,10 @@ def runner(  # noqa: PLR0913 - its command-line options
         str | None, typer.Option(help="The factory API's URL (default: `api.url`, `FACT_API__URL`).")
     ] = None,
     token: Annotated[
-        str | None,
+        list[str] | None,
         typer.Option(
-            help="The pool's token, the runner's only credential (default: `FACT_POOL_TOKEN`).", show_default=False
+            help="Each --pool's token, in the same order: the runner's only credential (default: `runner.pools`).",
+            show_default=False,
         ),
     ] = None,
     github_run: Annotated[
@@ -99,12 +109,9 @@ def runner(  # noqa: PLR0913 - its command-line options
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
     if github_run is not None:
         raise typer.Exit(github_job(api, github_run, job))
-    settings = with_credential(get_settings(), api, token)
-    if settings.pool_token is not None and pool is None:
-        typer.echo("error: a runner joining with a pool token serves that token's pool: name it with --pool", err=True)
-        raise typer.Exit(2)
-    options: list[str] = []
-    for flag, value in (("--pool", pool), ("--slots", slots), ("--machine-id", machine_id)):
+    settings = _runner_settings(api, pool or [], token or [])
+    options: list[str] = []  # its pools and tokens go in the environment (`runner_env`), never on a command line
+    for flag, value in (("--slots", slots), ("--machine-id", machine_id)):
         if value is not None:
             options += [flag, str(value)]
     typer.echo(f"fact runner: API {settings.api_url}, Temporal {settings.temporal.address} (Ctrl-C to stop)")
@@ -118,6 +125,19 @@ def runner(  # noqa: PLR0913 - its command-line options
     else:  # installed: a thin launcher
         code = launch_runner(settings, options, machine_id)
     raise typer.Exit(_exit_code(code))
+
+
+def _runner_settings(api: str | None, pools: list[str], tokens: list[str]) -> Settings:
+    """Return the settings with the command line's API and pools; exit 2 on pools and tokens that do not pair up."""
+    try:
+        settings = with_credential(get_settings(), api, pools, tokens)
+    except ValueError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(2) from None
+    if problem := token_problem(settings):
+        typer.echo(f"error: {problem}", err=True)
+        raise typer.Exit(2)
+    return settings
 
 
 def launch_runner(settings: Settings, options: list[str], machine_id: str | None) -> int:
@@ -166,13 +186,31 @@ def github_job(api: str | None, run_id: str, shas: tuple[str, str] | None) -> in
     return run_until_drained(argv, env)
 
 
-def with_credential(settings: Settings, api: str | None, token: str | None) -> Settings:
-    """Return the settings with `--api` as `api.url` and `--token` as `pool_token`, each when given."""
+def with_credential(settings: Settings, api: str | None, pools: list[str], tokens: list[str]) -> Settings:
+    """
+    Return the settings with `--api` as `api.url` and each `--pool` (with its `--token`) in `runner.pools`.
+
+    `ValueError` for tokens not one per pool, or a pool not `<project>/<pool>`. A pool named here with a token replaces
+    its entry in the settings; without one it keeps its entry's (its `token_env`); the others stay.
+    """
+    if tokens and len(tokens) != len(pools):
+        msg = f"{len(tokens)} --token for {len(pools)} --pool: give one token per pool, in the same order"
+        raise ValueError(msg)
     update: dict[str, object] = {}
     if api is not None:
         update["api"] = settings.api.model_copy(update={"url": api})
-    if token is not None:
-        update["pool_token"] = SecretStr(token)
+    if pools:
+        existing = {e.pool: e for e in settings.runner.pools}
+        try:
+            named = [
+                RunnerPool(pool=p, token=SecretStr(tokens[i])) if tokens else existing.get(p) or RunnerPool(pool=p)
+                for i, p in enumerate(pools)
+            ]
+        except ValidationError as exc:
+            msg = f"--pool names a pool as <project>/<pool>: {', '.join(pools)}"
+            raise ValueError(msg) from exc
+        kept = [e for e in settings.runner.pools if e.pool not in set(pools)]
+        update["runner"] = settings.runner.model_copy(update={"pools": [*kept, *named]})
     return settings.model_copy(update=update) if update else settings
 
 

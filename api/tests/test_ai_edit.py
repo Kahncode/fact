@@ -79,7 +79,12 @@ async def test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_co
 
     assert (started["key"], started["resumed"]) == (KEY, False)
     workflow_type, spec = temporal.started[-1]
-    assert (workflow_type, spec.project, spec.subject, spec.runner_pool) == ("edit", FACTORY_PROJECT, PROJECT, "local")
+    assert (workflow_type, spec.project, spec.subject, spec.runner_pool) == (
+        "edit",
+        FACTORY_PROJECT,
+        PROJECT,
+        f"{PROJECT}/local",
+    )
     assert [r.full_name for r in spec.repos] == ["acme/home"]  # the home alone
     assert spec.task.body == ""  # no first message: the agent speaks first
     async with app.state.sessions() as session:

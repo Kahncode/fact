@@ -16,7 +16,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import MERGE_CHANGE_SET, MergeChangeSetInput, MergeResult
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
 from fact.worker.ci_checks import list_checks
@@ -44,7 +44,7 @@ async def not_green(client: httpx.AsyncClient, pr: PRRef, current: dict[str, Any
 class MergeActivities:
     """Control zone: merges PRs with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None, merge_state_delay_s: float = 2.0) -> None:
+    def __init__(self, github: GitHubAccess | None, merge_state_delay_s: float = 2.0) -> None:
         self._github = github
         self._delay_s = merge_state_delay_s
 
@@ -62,7 +62,7 @@ class MergeActivities:
                     return result
         return "merged"
 
-    async def _merge(self, github: GitHubApp, pr: PRRef, method: str) -> MergeResult:
+    async def _merge(self, github: GitHubAccess, pr: PRRef, method: str) -> MergeResult:
         body = {"merge_method": method, "sha": pr.head_sha}
         try:
             token = await github.installation_token(pr.repo)

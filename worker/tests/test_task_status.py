@@ -22,7 +22,7 @@ from temporalio.exceptions import ApplicationError
 KEY = "gh:acme/widget#199"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.15"
+fact: "~0.16"
 repositories:
   - full_name: acme/widget
     role: app
@@ -138,7 +138,7 @@ async def test_a_project_registered_without_a_path_reports_through_the_served_ch
         reported.append(spec)
 
     monkeypatch.setattr(task_status, "report", record)
-    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     registry = StaticRegistry([ProjectRef(name="acme", home="acme/widget")])
     activities = TaskStatusActivities(Settings(), registry=registry, checkouts={"acme": tmp_path / "widget"})
 
@@ -179,7 +179,7 @@ async def test_a_rate_limited_attempt_waits_at_least_retry_after(
         raise _github_error(403, "secondary rate limit", **{"Retry-After": "90"})
 
     monkeypatch.setattr(task_status, "report", limited)
-    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     with pytest.raises(ApplicationError) as err:
         await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
     assert not err.value.non_retryable
@@ -195,7 +195,7 @@ async def test_activity_does_not_retry_a_refusal(tmp_path: Path, monkeypatch: py
         raise GitHubError(msg, status)
 
     monkeypatch.setattr(task_status, "report", refused)
-    monkeypatch.setattr(task_status, "source_for", lambda *_: object())  # no GitHub App needed
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: object())  # no GitHub App needed
     with pytest.raises((ApplicationError, GitHubError)) as err:
         await TaskStatusActivities(Settings(), registry=_project(tmp_path)).report_status(_spec("run_started"))
     assert isinstance(err.value, ApplicationError) == permanent
@@ -243,7 +243,7 @@ async def test_a_closing_event_hydrates_the_issue_after_closing_it(
         order.append(request.url.raw_path.decode())
         return httpx.Response(200, json={})
 
-    monkeypatch.setattr(task_status, "source_for", lambda *_: source)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: source)
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http:
         activities = TaskStatusActivities(Settings(api_url="http://api"), http_client=http, registry=_project(tmp_path))
         await activities.report_status(_spec("completed", detail="gh:acme/widget#570"))

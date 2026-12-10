@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import POST_COST_COMMENT, PostCostCommentInput
-from fact.core.github import GitHubApp, GitHubError
+from fact.core.github import GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.worker.cost_comment import render_cost_comment, upsert_comment
 from temporalio import activity
@@ -22,9 +22,9 @@ def _non_retryable(message: str) -> ApplicationError:
 
 
 class CostCommentActivities:
-    """Control zone: reads the run from the runs API and writes the comment with the GitHub App."""
+    """Control zone: reads the run from `GET /runner/runs/{id}` and writes the comment with the run's GitHub access."""
 
-    def __init__(self, github: GitHubApp | None, api_base_url: str, http_client: httpx.AsyncClient) -> None:
+    def __init__(self, github: GitHubAccess | None, api_base_url: str, http_client: httpx.AsyncClient) -> None:
         self._github = github
         self._base = api_base_url.rstrip("/") + API_PREFIX
         self._http = http_client
@@ -49,7 +49,7 @@ class CostCommentActivities:
     async def _run(self, run_id: str) -> dict[str, Any]:
         """Fetch the run with its steps; a 4xx will not get better on retry."""
         try:
-            response = await self._http.get(f"{self._base}/runs/{run_id}")
+            response = await self._http.get(f"{self._base}/runner/runs/{run_id}")
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code < SERVER_ERROR:
@@ -59,7 +59,7 @@ class CostCommentActivities:
         return response.json()
 
 
-async def _comment(github: GitHubApp, full_name: str, number: int, body: str) -> bool:
+async def _comment(github: GitHubAccess, full_name: str, number: int, body: str) -> bool:
     slug = (await github.app_info()).slug
     token = await github.installation_token(full_name)
     async with github.api_client(token.token) as client:

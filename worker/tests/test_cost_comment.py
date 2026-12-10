@@ -175,7 +175,7 @@ def private_key() -> str:
 
 def _api(run: dict | None) -> httpx.AsyncClient:
     def handle(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/api/v1/runs/run-1"
+        assert request.url.path == "/api/v1/runner/runs/run-1"
         return httpx.Response(200, json=run) if run else httpx.Response(404, json={"detail": "run not found"})
 
     return httpx.AsyncClient(transport=httpx.MockTransport(handle), base_url="http://api.test")

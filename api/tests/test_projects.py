@@ -108,14 +108,14 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
     assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
     assert detail["pool"] == {
-        "pool": "local",
+        "pool": f"{PROJECT}/local",  # its own pool: none declared, one `local`
         "pool_type": "local",
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,
-        "projects": [FACTORY_PROJECT, PROJECT],  # the factory project's pool: `factory.runner_pool`, local here
+        "projects": [PROJECT],  # never the factory project, whose pool is its own
         "runners": [],
-        "hold": "no runner of pool local is connected",
+        "hold": f"no runner of pool {PROJECT}/local is connected",
         "pause": None,
     }
     assert detail["settings"]["task_source"] == {"type": "github", "repo": TASK_REPO}
@@ -131,13 +131,14 @@ async def test_a_project_without_a_checkout_reads_its_settings_from_github(
     client: AsyncClient, github: FakeHomes
 ) -> None:
     await _onboard(client)
-    github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", "runner_pool: gpu")
+    gpu = "pools: [{name: local}, {name: gpu, max_concurrent_runs: 5}]\nrunner_pool: gpu"
+    github.files[HOME] = PROJECT_YAML.replace("runner_pool: local", gpu)
 
     detail = (await client.get(f"/api/v1/projects/{PROJECT}")).json()
 
     assert detail["path"] is None
     assert detail["settings"]["runner_pool"] == "gpu"  # as on GitHub now
-    assert detail["pool"] is None  # the factory settings define no such pool
+    assert (detail["pool"]["pool"], detail["pool"]["max_concurrent_runs"]) == (f"{PROJECT}/gpu", 5)
 
 
 @pytest.mark.usefixtures("github")

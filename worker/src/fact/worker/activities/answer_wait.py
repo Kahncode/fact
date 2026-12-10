@@ -16,7 +16,7 @@ from datetime import datetime
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_ANSWER, Comment, WaitForAnswerInput
-from fact.core.github import ETagCache, GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.worker.outsiders import Action, reply_once
 from fact.worker.poll_cache import PollCache
@@ -46,7 +46,7 @@ def _comment(item: dict) -> Comment:
 class AnswerWaitActivities:
     """Control zone: reads an issue's comments with the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None, poll_interval_s: float = POLL_INTERVAL_S) -> None:
+    def __init__(self, github: GitHubAccess | None, poll_interval_s: float = POLL_INTERVAL_S) -> None:
         self._github = github
         self._poll_s = poll_interval_s
         self._etags: PollCache[str, ETagCache] = PollCache(lambda _: ETagCache())  # by run: a woken wait starts again
@@ -68,7 +68,7 @@ class AnswerWaitActivities:
 
     @staticmethod
     async def _poll(
-        github: GitHubApp, spec: WaitForAnswerInput, lookup: Maintainers, etags: ETagCache
+        github: GitHubAccess, spec: WaitForAnswerInput, lookup: Maintainers, etags: ETagCache
     ) -> list[Comment]:
         try:
             slug = (await github.app_info()).slug

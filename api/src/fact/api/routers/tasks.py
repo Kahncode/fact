@@ -8,7 +8,8 @@ response (`start_project_pool`): a merged run frees its dependents at once.
 
 `POST /tasks/{key}/labels` writes an internal task's labels (`fact:<project>/<name>`) on its row, its truth, and
 `POST /tasks/{key}/close` closes a created internal task's row with its reason (a scheduled task's stays open): the
-worker's `report_status` reports an internal task's events through them.
+worker's `report_status` reports an internal task's events through them. Hydrate, labels and close take a project
+run's run token for a task of its own project alone (`fact.api.auth.scope.require_run_task`), and no pool token.
 
 `POST /tasks/{key}/fire` marks a scheduled task due (`due_since`; one already due stays as it is: fires coalesce) and
 fills its project's pool after the response; a task switched off (`fact:planned` on its row, `fact.api.schedule_switch`)
@@ -20,8 +21,9 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
-from fact.api.auth import SERVICE
-from fact.api.auth.policy import service
+from fact.api.auth import RUNNER, SERVICE
+from fact.api.auth.policy import runner, service
+from fact.api.auth.scope import refuse_pool_token, require_run_task
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.mirror.internal import internal_source
@@ -38,7 +40,12 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request,
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[SERVICE, service()])
+router = APIRouter(prefix="/api/v1")
+RUN_WRITE = [
+    RUNNER,
+    runner(run=True),
+    Depends(refuse_pool_token),
+]  # the worker, or a run token of a run of the task's project
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -75,9 +82,10 @@ def _out(row: MirroredTask | None) -> MirroredTaskOut | None:
     return MirroredTaskOut.model_validate(row) if row is not None else None
 
 
-@router.post("/tasks/{key:path}/hydrate")
+@router.post("/tasks/{key:path}/hydrate", dependencies=RUN_WRITE)
 async def hydrate_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Hydrated:
     """Re-read the task and its relations from GitHub and write it to the mirror (deleted when GitHub has none)."""
+    await require_run_task(request, session, key)
     try:
         parse_key(key)
     except ValueError as exc:
@@ -113,9 +121,10 @@ class LabelsChange(BaseModel):
     remove: list[str] = Field(default_factory=list)
 
 
-@router.post("/tasks/{key:path}/labels")
-async def set_internal_labels(key: str, body: LabelsChange, session: Session) -> MirroredTaskOut:
+@router.post("/tasks/{key:path}/labels", dependencies=RUN_WRITE)
+async def set_internal_labels(key: str, body: LabelsChange, request: Request, session: Session) -> MirroredTaskOut:
     """Add and remove labels on an internal task's row (its source is the factory); 404 when it has no row."""
+    await require_run_task(request, session, key)
     row = await _internal_row(session, key)
     await internal_source(session).set_labels(row.key, body.add, body.remove)
     await session.commit()
@@ -140,9 +149,10 @@ async def _internal_row(session: AsyncSession, key: str) -> MirroredTask:
     return row
 
 
-@router.post("/tasks/{key:path}/close")
-async def close_internal_task(key: str, body: Closing, session: Session) -> MirroredTaskOut:
+@router.post("/tasks/{key:path}/close", dependencies=RUN_WRITE)
+async def close_internal_task(key: str, body: Closing, request: Request, session: Session) -> MirroredTaskOut:
     """Close a created internal task's row with `reason`; a scheduled task's stays open; 404 when it has no row."""
+    await require_run_task(request, session, key)
     row = await _internal_row(session, key)
     await internal_source(session).close(row.key, body.reason)
     await session.commit()
@@ -156,7 +166,7 @@ class Fired(BaseModel):
     ignored: bool = False  # the task is switched off: this fire changed nothing and nothing is due
 
 
-@router.post("/tasks/{key:path}/fire")
+@router.post("/tasks/{key:path}/fire", dependencies=[SERVICE, service()])
 async def fire_scheduled_task(key: str, request: Request, session: Session, background: BackgroundTasks) -> Fired:
     """
     Mark scheduled task `key` due, then fill its project's pool; 404 when the mirror has no such scheduled task.

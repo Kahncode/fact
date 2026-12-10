@@ -25,9 +25,6 @@ from sqlalchemy import select
 from sse_stream import open_stream
 
 ANONYMOUS_READS = {Rule.OPEN, Rule.ANON_READ, Rule.STREAM}
-# Found by this walk, not fixed here as it is no one-line policy change (#456): an anonymous read of a public project names
-# every project of its pool, private and internal ones too (`pool.projects`). Left out of the walk, pinned below.
-POOL_MEMBERS = ("GET", "/api/v1/projects/{project}")
 
 
 @pytest.fixture
@@ -59,22 +56,12 @@ async def test_nothing_of_a_hidden_project_reaches_an_anonymous_visitor(seeded: 
     for method, path in reads:
         for project in projects_of(method, path):
             reply = await request(seeded, Who.ANONYMOUS, method, path, project, whole=path != "/api/v1/stream")
-            if HIDDEN in _without_pool_members(method, path, reply.body):
+            if HIDDEN in reply.body:
                 leaked.append((method, path, project, reply.body))
     assert leaked == []
     assert HIDDEN not in await _stream_hints(seeded)
 
 
-def _without_pool_members(method: str, path: str, body: str) -> str:
-    if (method, path) != POOL_MEMBERS:
-        return body
-    found = json.loads(body)
-    if isinstance(found.get("pool"), dict):
-        found["pool"].pop("projects", None)
-    return json.dumps(found)
-
-
-@pytest.mark.xfail(strict=True, reason="#456: a public project's page names its pool's hidden projects")
 async def test_a_public_projects_pool_names_no_hidden_project(seeded: Seeded) -> None:
     reply = await send(seeded, Who.ANONYMOUS, "GET", f"/api/v1/projects/{PUBLIC}")
     assert HIDDEN not in json.dumps(json.loads(reply.body)["pool"])

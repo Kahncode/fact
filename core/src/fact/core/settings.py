@@ -1,10 +1,11 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-Runner pools (`pools`) are factory resources: a project names the one it runs on (`runner_pool` in its
-`.fact/project.yaml`). How a project's tasks run (default harness and model, step limits, its pool) is project config,
-`fact.core.project_config`, and each workflow's settings are its `.fact/workflows/<name>.yaml`,
-`fact.core.workflow_config`.
+The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory
+project; every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's
+tasks run (default harness and model, step limits, its pools) is project config, `fact.core.project_config`, and each
+workflow's settings are its `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this
+machine serves, with each one's token and slots, is `runner.pools`.
 
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """
@@ -17,8 +18,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import dotenv_values
-from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_blocks
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools
+from fact.core.runner_settings import RunnerSettings
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
     BaseSettings,
     DotEnvSettingsSource,
@@ -130,7 +132,7 @@ class WorkerSettings(_Section):
 class FactorySettings(_Section):
     """The factory project's own settings (`fact.core.factory_project`): it has no `project.yaml` a person edits."""
 
-    runner_pool: str = DEFAULT_POOL  # a pool of `pools` its runs execute on, refused like any project's when undefined
+    runner_pool: str = DEFAULT_POOL  # the pool of `pools` its runs execute on (checked by `Settings`)
 
 
 class UpgradeSettings(_Section):
@@ -284,9 +286,6 @@ class Settings(BaseSettings):
     # The `service` credential of internal callers outside dev (the control worker, the task sync): the API accepts it
     # and every client sends it (`fact.core.local_auth.auth_headers`); `FACT_SERVICE_TOKEN`. Locally the local token is it
     service_token: SecretStr | None = None
-    # A runner's pool token (`fact runner --token`, `FACT_POOL_TOKEN`): only `fact runner` and its runner processes
-    # send it, with their machine id (`fact.core.runner_auth`); a runner holding one needs no service token
-    pool_token: SecretStr | None = None
     # The RSA key (PEM) the API signs runners' Temporal JWTs with and publishes the public half of
     # (`GET /api/v1/temporal/jwks`); a secret, `FACT_TEMPORAL_JWT_KEY`. None: the API issues none
     temporal_jwt_key: SecretStr | None = None
@@ -302,19 +301,26 @@ class Settings(BaseSettings):
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     factory: FactorySettings = Field(default_factory=FactorySettings)
+    runner: RunnerSettings = Field(default_factory=RunnerSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
+    # the factory's own pools, owned by the factory project alone (`factory.runner_pool` names the one it runs on);
+    # every other project declares its own in its `.fact/project.yaml`
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     projects: list[ProjectRef] = Field(default_factory=list)  # deprecated: only imported into the DB registry once
 
     @field_validator("pools")
     @classmethod
     def _unique_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
-        names = [p.name for p in pools]
-        if dupes := sorted({n for n in names if names.count(n) > 1}):
-            msg = f"pool names must be unique: {', '.join(dupes)}"
-            raise ValueError(msg)
-        check_blocks(pools)
+        check_pools(pools)
         return pools
+
+    @model_validator(mode="after")
+    def _factory_pool_defined(self) -> Settings:
+        if self.pool(self.factory.runner_pool) is None:
+            defined = ", ".join(p.name for p in self.pools)
+            msg = f"factory.runner_pool {self.factory.runner_pool!r} is not one of the factory's pools ({defined})"
+            raise ValueError(msg)
+        return self
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -327,7 +333,7 @@ class Settings(BaseSettings):
         return v.expanduser()
 
     def pool(self, name: str) -> RunnerPoolSettings | None:
-        """Return the runner pool named `name`; None when the factory settings define none by that name."""
+        """Return the factory's own pool named `name` (not keyed); None when the factory settings define none by it."""
         return next((p for p in self.pools if p.name == name), None)
 
     def is_dev_environment(self) -> bool:

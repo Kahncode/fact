@@ -16,6 +16,7 @@ watches it, and exits once the run has ended (`finished`, or its run token no lo
 """
 
 from datetime import datetime
+from functools import partial
 from http import HTTPStatus
 from typing import Annotated
 
@@ -25,10 +26,12 @@ from fact.api.auth.policy import github_job, runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.github_jobs import JobRefusedError, job_run, runner_workflows
+from fact.api.pools import run_pools
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
+from fact.core.settings import Settings
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,6 +55,11 @@ class GitHubJobCredentials(BaseModel):
     session: IssuedToken  # a run token: Bearer for `POST /runner/runs/{run_id}/github-token` and `/artifact-urls`
 
 
+async def _workflows(settings: Settings, session: AsyncSession, run: Run) -> frozenset[str]:
+    """Return the runner workflows a job of `run` may run: its project's `github` pools' (`run_pools`)."""
+    return runner_workflows(await run_pools(settings, session, run))
+
+
 @router.post("/runner/github-job/credentials", dependencies=[RUNNER, github_job()])
 async def github_job_credentials(request: Request, session: Session) -> GitHubJobCredentials:
     """Exchange the job's OIDC token for its run's credentials."""
@@ -60,7 +68,7 @@ async def github_job_credentials(request: Request, session: Session) -> GitHubJo
     if job is None:  # `github_job()` refused it already
         raise HTTPException(HTTPStatus.FORBIDDEN, "not a GitHub runners job")
     try:
-        run = await job_run(session, job, runner_workflows(request.app.state.settings))
+        run = await job_run(session, job, partial(_workflows, request.app.state.settings, session))
     except JobRefusedError as exc:
         log.warning("github_job_refused", actions_run_id=job.run_id, repository=job.repository, reason=str(exc))
         raise HTTPException(HTTPStatus.FORBIDDEN, str(exc)) from exc

@@ -16,12 +16,9 @@ github_webhooks: true
 # The hourly Railway cron runs one pass stopping after 55 minutes, so two never overlap
 task_sync:
   max_seconds: 3300
-# Runner pools, served by `fact runner` on the PC (M5). The names match fact.yaml's, so a project's `runner_pool`
-# means the same locally and hosted.
+# The factory's own runner pool (`factory.runner_pool`), serving `_factory` alone, by `fact runner` on the PC with a
+# token of `_factory/docker`; every other project's pools are in its own .fact/project.yaml.
 pools:
-  - name: local # a plain clone on the runner's machine
-    type: local
-    max_concurrent_runs: 2
   - name: docker # one hardened container per run on the runner's machine (Docker Desktop)
     type: docker
     max_concurrent_runs: 3

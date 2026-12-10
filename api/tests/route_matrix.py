@@ -26,6 +26,14 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/api/v1/runs/{run_id}/steps"): ("", STEP),
     ("PATCH", "/api/v1/steps/{step_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): ("", '{"access": "read", "repositories": ["o/{project}"]}'),
+    ("POST", "/api/v1/runner/runs/{run_id}/run-token"): ("", '{"project": "{project}", "workflow_id": "wf-{project}"}'),
+    ("PATCH", "/api/v1/runs/{run_id}"): ("", '{"status": "running"}'),
+    ("POST", "/api/v1/runs/{run_id}/slot"): ("", '{"ask": false}'),
+    ("PUT", "/api/v1/runs/{run_id}/outputs/{key}"): ("", '{"output_type": "change_set", "state": "open"}'),
+    ("PUT", "/api/v1/runs/{run_id}/messages/{key}"): (
+        "",
+        '{"author_type": "agent", "author": "a", "body": "hi", "source": "session", "at": "2026-01-01T00:00:00Z"}',
+    ),
 }
 
 

@@ -264,7 +264,9 @@ class RunInput(_Model):
     proposal: dict[str, Any] | None = None
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
-    runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`, or an AI edit's subject's): its
+    # runners poll `runner-<project>.<pool>` for the workspace
+    runner_pool: str = DEFAULT_POOL
     # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
     # `runner-github-<run_id>`; None: a pool whose runners poll `runner-<pool>`
     runner_workflow: str | None = None

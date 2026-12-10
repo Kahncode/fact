@@ -12,6 +12,7 @@ from fact.api.projects import ref_of
 from fact.core.github import GitHubApp, GitHubError
 from fact.core.github.actions import WORKFLOWS_DIR, workflow_exists
 from fact.core.models import Project, Repository
+from fact.core.project_config import project_pool
 from fact.core.settings import Settings
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -38,8 +39,8 @@ async def runner_check(
         config = await project_settings(settings, ref_of(project), app)
     except HomeError:
         return None  # the Settings tab says why the config cannot be read
-    pool = settings.pool(config.runner_pool)
-    if pool is None or pool.runner_workflow is None:
+    pool = project_pool(project.name, config)
+    if pool.runner_workflow is None:
         return None
     home = project.home_repo
     branch = await session.scalar(

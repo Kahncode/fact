@@ -63,6 +63,7 @@ def project_yaml(spec: ScaffoldInput) -> str:
         config["task_source"] = {"type": "github", "repo": tasks}
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
+    config["pools"] = [{"name": choices.runner_pool, "type": choices.runner_pool}]  # the project's own pool
     config["runner_pool"] = choices.runner_pool
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
     return header + yaml.safe_dump(config, sort_keys=False)

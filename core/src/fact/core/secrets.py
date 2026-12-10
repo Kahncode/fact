@@ -317,13 +317,15 @@ def held_from_settings(settings: Settings) -> dict[str, str]:
     """
     named = {
         "service token": settings.service_token,
-        "pool token": settings.pool_token,
         "session secret": settings.session_secret,
         "Temporal JWT key": settings.temporal_jwt_key,
         "GitHub webhook secret": settings.github_webhook_secret,
         "S3 secret access key": settings.artifact_store.s3.secret_access_key if settings.artifact_store.s3 else None,
     }
     held = {name: secret.get_secret_value() for name, secret in named.items() if secret is not None}
+    for entry in settings.runner.pools:  # each pool token the runner joins with
+        if (token := entry.pool_token()) is not None:
+            held[f"pool token of {entry.pool}"] = token.get_secret_value()
     held["GitHub App key"] = _app_key(settings) or ""
     held["local token"] = read_local_token(settings) or ""
     if settings.database_url is not None:

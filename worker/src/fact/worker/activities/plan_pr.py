@@ -28,7 +28,7 @@ from fact.core.activity_contract import (
     OpenPlanPRResult,
 )
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.github import GitHubApp, GitHubError, GitHubNotFoundError
+from fact.core.github import GitHubAccess, GitHubError, GitHubNotFoundError
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import PRRef
 from fact.worker.activities.merge import REFUSED_STATUSES, not_green
@@ -57,12 +57,12 @@ def _non_retryable(message: str) -> ApplicationError:
 class PlanPRActivities:
     """Control zone only: holds the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None, reporter: StepReporter, head_delay_s: float = 2.0) -> None:
+    def __init__(self, github: GitHubAccess | None, reporter: StepReporter, head_delay_s: float = 2.0) -> None:
         self._github = github
         self._reporter = reporter
         self._delay_s = head_delay_s
 
-    def _app(self) -> GitHubApp:
+    def _app(self) -> GitHubAccess:
         if self._github is None:
             raise _non_retryable(NO_APP)
         return self._github
