@@ -46,27 +46,33 @@ task_sync:
 interactive:
   idle_stop: PT30M
 # The factory's own runner pool: where the factory project's runs (`_factory`, its .fact/ in factory/ here: the work
-# fact does for itself, such as onboarding a project) execute, and how many go at once. It serves `_factory` alone:
-# every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is there). Its runners
-# poll the queue `runner-_factory.<name>`.
+# fact does for itself, such as onboarding a project) execute, and how many go at once: a name and
+# `max_concurrent_runs`, nothing else (how a machine runs it is its runner's, `runner.pools` below). It serves
+# `_factory` alone: every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is
+# there). Its runners poll the queue `runner-_factory.<name>`.
 pools:
-  - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
-    type: docker
+  - name: docker
     max_concurrent_runs: 3
-    memory: 8g
-    cpus: 4
-    pids: 4096
 factory:
   runner_pool: docker # the pool of `pools` above its runs execute on
 # The pools a runner on this machine serves (`fact runner`; runner-local), each `<project>/<pool>` with its own pool
-# token and slots, so one machine serves several projects without their runs sharing slots. Empty: every pool its
-# credential may serve, as the runner `fact dev` starts does (the factory's pool and every local project's). A runner
-# joining another factory names each pool and the variable holding its token in its .env:
-# runner:
-#   pools:
+# token and slots, so one machine serves several projects without their runs sharing slots, and how it runs each:
+# `type` `docker` (one hardened container per run, Docker Desktop; agent steps run with permission checks off; with
+# the limits `memory`, `cpus`, `pids`, `run_args`) or `local`. It serves exactly these, each with its token: the
+# factory's own credential is never a runner credential. `fact dev` makes a token of each factory pool for the runner
+# it starts and gives it these entries for them; a project's pool, fact's own `fact/docker` included, needs a token of
+# it, the variable holding it in .env:
 #     - pool: fact/docker
-#       slots: 2 # default: the pool's max_concurrent_runs (or `fact runner --slots`)
+#       slots: 2 # default 1 (or `fact runner --slots`)
 #       token_env: FACT_POOL_TOKEN_1
+runner:
+  pools:
+    - pool: _factory/docker
+      type: docker
+      slots: 3
+      memory: 8g
+      cpus: 4
+      pids: 4096
 worker:
   keep_awake: true # runner-local (see `claude` above). Windows: no sleep while a run of the runner's pool is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project

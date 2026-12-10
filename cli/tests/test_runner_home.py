@@ -34,8 +34,8 @@ class StandInApi:
         token = request.headers["Authorization"].removeprefix("Bearer ")
         if token not in TOKENS or token in self.revoked:
             return httpx.Response(401)
-        if request.method == "GET" and request.url.path == "/api/v1/runner/pools":
-            return httpx.Response(200, json=[{"key": TOKENS[token], "project": TOKENS[token].split("/")[0]}])
+        if request.method == "GET" and request.url.path == "/api/v1/runner/projects":
+            return httpx.Response(200, json=[{"name": TOKENS[token].split("/")[0]}])
         if request.method == "DELETE" and request.url.path == "/api/v1/runner/token":
             self.revoked.append(token)
             return httpx.Response(204)

@@ -7,7 +7,7 @@ repository's clone (`docs/spec/12-integrations.md`, Onboarding a project), by th
 names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
 It writes `.fact/project.yaml` from the choices (the home its one repository, its issues the tasks or none, one runner
-pool `default` run as chosen; with `workflows.plan: plan` and the default `planning.direct_paths`), `.fact/repo.yaml`, and the stock
+pool `default` with no type, how it runs being its runners' own; with `workflows.plan: plan` and the default `planning.direct_paths`), `.fact/repo.yaml`, and the stock
 `standard` workflow (its `ship`'s `on_green` and its `harness` from the choices too) and `plan` workflow with their settings and prompts, and the
 `route` hook sending every task to `standard` (`template/`, beside this module), each file only where the clone has none (but
 `project.yaml` again when the default branch has none: its choices were answered in this run, while a restarted run
@@ -63,8 +63,9 @@ def project_yaml(spec: ScaffoldInput) -> str:
         config["task_source"] = {"type": "github", "repo": tasks}
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
-    # the project's own pool, which onboarding's `connect` gets a runner for; how it runs is the choice's
-    config["pools"] = [{"name": TEMPLATE_POOL, "type": choices.runner_pool, "max_concurrent_runs": 2}]
+    # the project's own pool, which onboarding's `connect` gets a runner for; how it runs is the runner's own (the
+    # `runner_pool` choice is Connect a runner's `--type`, never the project's)
+    config["pools"] = [{"name": TEMPLATE_POOL, "max_concurrent_runs": 2}]
     config["runner_pool"] = TEMPLATE_POOL
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
     return header + yaml.safe_dump(config, sort_keys=False)

@@ -18,7 +18,7 @@ from fact.core import betterleaks
 from fact.core.activity_contract import PUSH_SECRET_REFUSED, PushBranchInput
 from fact.core.factory_sha import UNKNOWN
 from fact.core.github.run_access import Access
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities
@@ -42,7 +42,7 @@ COPY --chown=fact:fact remote.git /srv/remote.git
 
 
 def test_the_container_mounts_the_tools_volume_read_only_and_fact_starts_its_betterleaks_by_path() -> None:
-    pool = RunnerPoolSettings(name="docker", type="docker")
+    pool = RunnerPool(pool="acme/docker")
     args = run_args("r1", "img:tag", pool, [], tools_volume="fact-tools-betterleaks-1-linux-x64")
 
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]
@@ -109,7 +109,7 @@ async def _out(runner: DockerRunner, handle: WorkspaceHandle, *argv: str) -> tup
 async def test_on_docker_the_pinned_read_only_betterleaks_refuses_a_held_secret_and_passes_a_fixture(
     settings: Settings, image: str, client: httpx.AsyncClient, api_run_id: str, tmp_path: Path
 ) -> None:
-    pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
+    pool = RunnerPool(pool="acme/docker", memory="512m", cpus=1, pids=256)
     github = RunGitHub()
     runner = DockerRunner(
         settings,

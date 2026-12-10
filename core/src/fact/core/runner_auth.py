@@ -6,15 +6,15 @@ A runner's credential: the pool token of each pool it serves and its machine id,
 `.env`) joins the hosted factory with its pool tokens alone: no service token and no GitHub App key on that machine
 (`docs/spec/19-cloud.md`, How a runner connects). Each call then carries `Authorization: Bearer <first token>`, the
 others in `X-Fact-Pool-Tokens` (comma-separated), and `X-Fact-Machine-Id` (`--machine-id`, default the host name),
-which the API checks (`fact.api.auth`). Without a pool token a runner sends the factory's own credential, as every
-other client does (`fact.core.local_auth.auth_headers`): locally `fact dev`'s token. Never log or print a token.
+which the API checks (`fact.api.auth`). A runner always presents its pools' tokens: the factory's own credential (the
+local token, the service token) is never a runner credential, and the runner routes refuse it. Never log or print a
+token.
 """
 
 import json
 import re
 import socket
 
-from fact.core.local_auth import auth_headers
 from fact.core.runner_home import DATA_DIR_VAR
 from fact.core.settings import CONFIG_VAR, Settings, config_file, reads_runner_home
 
@@ -36,23 +36,30 @@ def pool_tokens(settings: Settings) -> list[str]:
     return [token.get_secret_value() for token in tokens if token is not None]
 
 
+NO_POOL = (
+    "this runner serves no pool: enroll it with a pool token of each pool it serves (`fact runner join`, or "
+    "`fact runner --pool <project>/<pool> --token <pool token>`; a token is made in the project's Settings, Runners)"
+)
+
+
 def token_problem(settings: Settings) -> str:
-    """Why the runner's pools cannot be served with their credentials ("" when they can): every pool has a token, or none."""
+    """Why the runner's pools cannot be served with their credentials ("" when they can): each has its pool token."""
     missing = [entry.pool for entry in settings.runner.pools if entry.pool_token() is None]
-    if pool_tokens(settings) and missing:
+    if missing:
         return (
-            f"runner pools {', '.join(missing)} have no pool token: a runner joining with pool tokens has one for "
-            "each pool it serves (`--token`, or the variable its `token_env` names)"
+            f"runner pools {', '.join(missing)} have no pool token: a runner has one for each pool it serves "
+            "(`--token`, or the variable its `token_env` names)"
         )
     return ""
 
 
 def runner_headers(settings: Settings, machine_id: str | None = None) -> dict[str, str]:
-    """Return the headers of a runner's calls: its pool tokens and machine id, else the factory's credential."""
+    """Return the headers of a runner's calls: its pool tokens and machine id (no Authorization without a token)."""
     tokens = pool_tokens(settings)
+    headers = {MACHINE_HEADER: machine_id or default_machine_id()}
     if not tokens:
-        return auth_headers(settings)
-    headers = {"Authorization": f"Bearer {tokens[0]}", MACHINE_HEADER: machine_id or default_machine_id()}
+        return headers
+    headers["Authorization"] = f"Bearer {tokens[0]}"
     if len(tokens) > 1:
         headers[POOL_TOKENS_HEADER] = ",".join(tokens[1:])
     return headers

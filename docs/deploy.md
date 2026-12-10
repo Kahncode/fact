@@ -21,7 +21,7 @@ variables is in `.railway/railway.py`; only secret values live in Railway (step 
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7236`, Temporal's internal frontend, and `api.railway.internal:8000`),
-webhooks on, the runner pools `local` and `docker`, and no project imported from `fact.yaml`. Secrets are
+webhooks on, the factory's own pool `docker` (`_factory/docker`; how a runner runs it is the runner's own), and no project imported from `fact.yaml`. Secrets are
 never in a file: they are the Railway service variables listed in step 6. A real environment variable overrides the
 YAML (`FACT_*`, `__` for nesting, `fact.yaml`'s header).
 
@@ -406,24 +406,28 @@ run" comment) lead nowhere; follow a run on its page in the UI instead.
 ## 9. The first project
 
 **New project** in the UI: pick the project's home repository; fact checks the App reaches it and its
-`.fact/project.yaml` parses. Its `runner_pool` must be a pool of `fact.production.yaml` (`local` or `docker`; on
-`docker` the PC's runner builds its sandbox images, the control worker builds none). Then, in its Settings
+`.fact/project.yaml` parses. Its `runner_pool` names one of the pools it declares (`pools`: a name and a cap; how a
+runner runs it, `docker` or `local`, is that runner's own, step 12; run `docker`, the PC's runner builds its sandbox
+images, the control worker builds none). Then, in its Settings
 tab, **Sync labels** creates fact's labels on its task repository.
 
-## 10. The first pool token
+## 10. The first pool tokens
 
-The PC's runner (step 12) joins with a pool token, its only credential. Create it through the API (there is no page
-for it): its route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from your password
-manager) in the shell for this one command, never in the runner's `.env`. A pool is its project's, keyed
-`<project>/<pool>` (the `docker` pool fact's `.fact/project.yaml` declares is `fact/docker`; the factory's own, from
-`fact.yaml`, is `_factory/docker`), and a token serves that pool alone. For the pool the project runs on, named after
+A runner serves exactly the pools it holds a pool token of: the token is its only credential, and the factory's own
+credential (the service token) serves no pool. The PC's runner (step 12) needs one per pool it serves: the factory's
+own, `_factory/docker` (from `fact.production.yaml`: onboarding and AI edit run there), and the pool each project runs
+on (fact's own is `fact/docker`, the `docker` pool its `.fact/project.yaml` declares). A pool is its project's, keyed
+`<project>/<pool>`, and a token serves that pool alone. A project's admins make one in its Settings, Runners; for the
+first ones use the API: the route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from
+your password manager) in the shell for these commands only, never in the runner's `.env`. For each pool, named after
 the machine (`pc`):
 
 ```
-uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/<project>/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
+uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/_factory/docker/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
+uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/fact/docker/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
 ```
 
-The answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
+Each answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
 tokens (`GET /api/v1/pools/<project>` a project's); if one leaks, `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`
 revokes it. A project's admins may create and revoke its pools' tokens too. Tokens made before pools were keyed by
 project (fact 0.16.0) name a pool no one declares any more: create new ones and revoke those.
@@ -470,24 +474,21 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
-   | `FACT_RUNNER__POOLS` | the pools it serves, each with the variable holding its token: `[{"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_1"}]` (a `slots` too, else 1; how it runs the pool, `type`, `docker` by default or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args`) |
-   | `FACT_POOL_TOKEN_1` | the pool token from step 10, the runner's only credential (or `fact runner --pool <pool> --token <token>`) |
+   | `FACT_RUNNER__POOLS` | the pools it serves, each with the variable holding its token: `[{"pool": "_factory/docker", "token_env": "FACT_POOL_TOKEN_1"}, {"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_2"}]` (a `slots` too, else 1; how it runs the pool, `type`, `docker` by default or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args`). It replaces the clone's `fact.yaml` `runner.pools`, whose `_factory/docker` entry holds no token |
+   | `FACT_POOL_TOKEN_1`, `FACT_POOL_TOKEN_2` | the pool tokens from step 10, the runner's only credentials |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token: the secret `claude_code()` references, given to its agent sessions alone |
    | any other secret a project's harness references | its value, under the name its `secret("NAME")` gives |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
-   It keeps `FACT_ENV` unset (`local`): how it runs each pool of its entries (type, limits) is its own (`FACT_RUNNER__POOLS`), the pool's cap the project's. It
+   It keeps `FACT_ENV` unset (`local`): how it runs each pool of its entries (type, limits) is its own (`FACT_RUNNER__POOLS`), the pool's cap the project's. It serves those pools and no other; with none it says so and exits, and an entry without its token stops it. It
    holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
    id (`--machine-id`, by default the host name) and reaches only its pools' runs; every token its commands need comes
-   from the API, narrowed to the run's repositories. A PC that already ran a runner from before #335 keeps
-   `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
-   and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
+   from the API, narrowed to the run's repositories. The service token is no runner credential: the API refuses it on
+   every route a runner serves a pool through.
    A project version whose harnesses reference a secret this `.env` does not set is refused on this runner (a
    `machine` refusal in the Inbox naming the secret); add it to `.env` and the next config round loads the version.
-4. Start Docker Desktop for the `docker` pool, then `uv run fact runner` (it serves the pools of `FACT_RUNNER__POOLS`;
-   or with the API's URL, the pool and its token as options instead of in `.env`: `--api https://api.sofact.dev --pool
-   fact/docker --token <pool token>`, each `--pool` with its `--token`, in order, to serve several; in VS Code, open the
-   clone and run the launch configuration `fact runner (cloud)`, which runs it for `fact/docker`). It prints the API and
+4. Start Docker Desktop for the `docker` pools, then `uv run fact runner` (it serves the pools of `FACT_RUNNER__POOLS`;
+   in VS Code, open the clone and run the launch configuration `fact runner (cloud)`, which does the same). It prints the API and
    the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
    pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<project>.<pool>`. Once its token is
    revoked the API refuses each of its calls (401): create another (step 10).

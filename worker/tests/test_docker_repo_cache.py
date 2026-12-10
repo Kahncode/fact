@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.factory_sha import UNKNOWN
-from fact.core.pools import RunnerPoolSettings, keyed
+from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import repos_volume
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
@@ -52,11 +52,9 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 
 @pytest.fixture
-def pool() -> Iterator[RunnerPoolSettings]:
+def pool() -> Iterator[RunnerPool]:
     """Make a pool of its own, keyed as runners hold it (`<project>/<pool>`), so the test's cache volume is its own; remove that volume afterwards."""
-    pool = keyed(
-        "proj", RunnerPoolSettings(name=f"t{uuid.uuid4().hex[:8]}", type="docker", memory="512m", cpus=1, pids=256)
-    )
+    pool = RunnerPool(pool=f"proj/t{uuid.uuid4().hex[:8]}", memory="512m", cpus=1, pids=256)
     yield pool
     _run("docker", "volume", "rm", "--force", repos_volume(pool.name, [FULL_NAME]), check=False)
 
@@ -70,7 +68,7 @@ def run_id() -> Iterator[str]:
 
 
 @pytest.fixture
-def runner(settings: Settings, image: str, pool: RunnerPoolSettings) -> DockerRunner:
+def runner(settings: Settings, image: str, pool: RunnerPool) -> DockerRunner:
     return DockerRunner(
         settings, {"tiny": image}, pool, remote_url=lambda _name: "file:///srv/remote.git", harness_sha=UNKNOWN
     )
@@ -130,7 +128,7 @@ async def test_a_second_run_finds_the_cache_fact_filled(runner: DockerRunner, ru
 
 
 async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(
-    runner: DockerRunner, run_id: str, settings: Settings, pool: RunnerPoolSettings, monkeypatch: pytest.MonkeyPatch
+    runner: DockerRunner, run_id: str, settings: Settings, pool: RunnerPool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lock = docker_cache.lock(settings.workspaces_dir, repos_volume(pool.name, [FULL_NAME]))
     real_clone = docker.clone

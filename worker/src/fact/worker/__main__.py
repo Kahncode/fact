@@ -46,9 +46,11 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
         "--pool",
         action="append",
         default=[],
-        help="runner: a pool to serve, <project>/<pool>, beside `runner.pools` (repeatable; default: every pool)",
+        help="runner: a pool to serve, <project>/<pool>, beside `runner.pools` (repeatable; its token in its entry)",
     )
-    parser.add_argument("--slots", type=int, help="runner: workspaces held at once per pool (default: its cap)")
+    parser.add_argument(
+        "--slots", type=int, help="runner: workspaces held at once per pool (default: its entry's, else 1)"
+    )
     parser.add_argument("--machine-id", help="runner: this machine's id in its queue (default: the host name)")
     parser.add_argument("--run-id", help="github-job: the run it serves")
     parser.add_argument("--factory-sha", help="github-job: the run's factory SHA, the fact it runs")

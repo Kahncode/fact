@@ -54,7 +54,6 @@ def _unscoped() -> list[Call]:
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
         ("GET", "/api/v1/runner/projects", None),
-        ("GET", "/api/v1/runner/pools", None),
         ("GET", "/api/v1/runner/active-runs", None),
     ]
 
@@ -120,3 +119,16 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
     assert (await client.post(url, json=foreign_key, headers=own)).status_code == HTTPStatus.BAD_REQUEST
     errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()["items"]
     assert [(n["dedupe_key"], n["body"]) for n in errors] == [(REFUSAL["dedupe_key"], REFUSAL["body"])]
+
+
+async def test_the_factorys_own_credential_serves_no_pool(client: AsyncClient) -> None:
+    """The factory's credential is never a runner credential: each route about the pools a runner serves refuses it."""
+    heartbeat = (
+        "PUT",
+        "/api/v1/runner/heartbeat",
+        {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]},
+    )
+    calls = [c for c in _unscoped() if c[1] != "/api/v1/runner/github-identity"]
+    calls += [heartbeat, ("POST", "/api/v1/runner/notifications", REFUSAL), ("DELETE", "/api/v1/runner/token", None)]
+    answered = {(c[0], c[1]): await _send(client, c, {}) for c in calls}  # the client's own: the factory's token
+    assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)

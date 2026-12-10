@@ -23,6 +23,9 @@ from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 from home_repo import ROUTE, ROUTE_FILE
 
+pytestmark = pytest.mark.usefixtures("runs_local")  # these runners run their pools `local`
+
+
 HELLO = """
 from fact.sdk import Workflow, workflow
 

@@ -70,7 +70,7 @@ async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_p
 ) -> None:
     clone = Path(handle.repos[REPO])
     start = git("rev-parse", "HEAD", cwd=clone)
-    commit(clone, ".fact/project.yaml", "fact: '~0.18'\n")
+    commit(clone, ".fact/project.yaml", "fact: '~0.19'\n")
     (clone / "app.py").write_text("print()\n", encoding="utf-8")  # AI edit's turns may change `.fact/**` only
     spec = CheckpointInput(
         run_id=handle.run_id,

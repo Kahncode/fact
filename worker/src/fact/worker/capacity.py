@@ -24,7 +24,7 @@ import httpx
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.version import VERSION
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import UsageWatch
@@ -46,7 +46,7 @@ class Advertiser:
         watch: UsageWatch | None = None,
         *,
         holds: Mapping[str, str] | None = None,
-        pools: Mapping[str, RunnerPoolSettings] | None = None,
+        pools: Mapping[str, RunnerPool] | None = None,
         missing: Mapping[str, list[str]] | None = None,
         record: Path | None = None,
     ) -> None:

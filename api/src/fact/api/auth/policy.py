@@ -22,6 +22,8 @@ other route it is 401. Every response about a public project is marked `no_store
 
 A credential limited to one run (a run token, `Caller.run_id`: a GitHub runners job's, or a project run's control
 activities') passes only `runner(run=True)`, the routes that check the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
+`runner(pool=True)` is a route only a runner calls about the pools it serves (its projects, heartbeat, notifications,
+Temporal JWT, its own token): only pool tokens pass it, the factory's own credential gets 403.
 
 `mount` refuses a router with a route that declares no policy, or two, as it refuses one with no class, and a `read`
 policy on a method other than GET or HEAD.
@@ -79,6 +81,7 @@ PASSES: dict[PolicyType, frozenset[Principal]] = {
     PolicyType.LISTED: frozenset({Principal.USER, Principal.SERVICE}),
     PolicyType.HOME_ADMIN: frozenset({Principal.USER, Principal.SERVICE}),
 }
+SERVES_NO_POOL = "the factory's own credential serves no pool: a runner presents the pool tokens of the pools it serves"
 NO_STORE = "no_store"  # `request.state` flag: the response is about a public project (`NoStoreMiddleware`)
 STREAM_TOPIC = "topic"  # the change stream's query parameter, `project:<name>` for an anonymous visitor
 PROJECT_TOPIC = "project:"
@@ -99,11 +102,14 @@ class Policy:
     resolver: Resolver | None = None  # a project policy's
     anonymous: bool = False  # a project read an anonymous visitor may make, on a public project
     run: bool = False  # a runner route that checks the run itself, so a run token passes it
+    pool: bool = False  # a runner route only pool tokens pass: the factory's own credential serves no pool
 
     def __str__(self) -> str:
         """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id), anonymous)`."""
         if self.policy_type is PolicyType.RUNNER and self.run:
             return "runner(run)"
+        if self.policy_type is PolicyType.RUNNER and self.pool:
+            return "runner(pool)"
         if self.policy_type is not PolicyType.PROJECT:
             return str(self.policy_type)
         suffix = ", anonymous" if self.anonymous else ""
@@ -136,6 +142,8 @@ class Policy:
             await _pool_writer(request, viewer)
         elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, PolicyType.GITHUB_JOB}:
             _require(self.policy_type, viewer)
+        if self.pool and viewer.pools is None:
+            raise HTTPException(HTTPStatus.FORBIDDEN, SERVES_NO_POOL)
         request.state.viewer = viewer
         return viewer
 
@@ -249,9 +257,14 @@ def presigned() -> DependsParam:
     return Depends(Policy(PolicyType.PRESIGNED))
 
 
-def runner(*, run: bool = False) -> DependsParam:
-    """Declare a runner route; `run=True`: it checks the run itself, so a run token of that run passes it too."""
-    return Depends(Policy(PolicyType.RUNNER, run=run))
+def runner(*, run: bool = False, pool: bool = False) -> DependsParam:
+    """
+    Declare a runner route; `run=True`: it checks the run itself, so a run token of that run passes it too.
+
+    `pool=True`: a route only a runner calls, about the pools it serves, which only pool tokens pass (403 for the
+    factory's own credential, which is never a runner credential and serves no pool).
+    """
+    return Depends(Policy(PolicyType.RUNNER, run=run, pool=pool))
 
 
 def github_job() -> DependsParam:
