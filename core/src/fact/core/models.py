@@ -144,6 +144,10 @@ class Repository(Base):
     role: Mapped[str | None] = mapped_column(String(50))
     default_branch: Mapped[str] = mapped_column(String(200), default="main")
     merge_order: Mapped[int] = mapped_column(Integer, default=0)
+    # who confirmed it (an admin of it on GitHub; None for the home of a project no person registered) and when: only a
+    # confirmed repository gets a run's tokens (`docs/spec/19-cloud.md`, A repository is confirmed once)
+    confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Run(Base):

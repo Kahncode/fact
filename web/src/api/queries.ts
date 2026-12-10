@@ -226,3 +226,18 @@ export function repositorySetupQuery(name: string) {
     },
   });
 }
+
+export function repositoryConfirmationsQuery(name: string) {
+  return queryOptions({
+    queryKey: ["projects", name, "repository-confirmations"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/repository-confirmations", {
+        params: { path: { project: name } },
+      });
+      if (error) {
+        throw new Error(`could not read the repositories waiting for ${name}`, { cause: error });
+      }
+      return data;
+    },
+  });
+}

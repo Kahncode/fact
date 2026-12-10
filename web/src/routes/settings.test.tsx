@@ -151,6 +151,9 @@ function serve(state: State) {
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),
     ),
+    http.get("/api/v1/projects/{project}/repository-confirmations", ({ response }) =>
+      response(200).json({ waiting: [] }),
+    ),
     http.get("/api/v1/projects/{project}/tasks", ({ response }) =>
       response(200).json([task({ key: "gh:acme/home#1" }), task({ key: "gh:acme/home#2" })]),
     ),

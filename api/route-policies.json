@@ -270,6 +270,18 @@
     "policy": "service"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/repository-confirmations",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/repository-setup",
     "class": "user",

@@ -27,7 +27,7 @@ from fact.api.mirror.store import find
 from fact.api.planning_sessions import proposal_discarded
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
-from fact.api.repository_admins import admitted
+from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy

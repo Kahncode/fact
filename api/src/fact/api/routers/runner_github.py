@@ -25,7 +25,7 @@ from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
-from fact.api.repository_admins import admitted
+from fact.api.repository_confirmations import admitted
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
