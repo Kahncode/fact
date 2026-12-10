@@ -181,11 +181,13 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
       </Heading>
       <ul className="flex flex-col gap-1">
         {instructions.map((text, index) => (
-          // the card spans the column, as the page's other cards; its text keeps a reading width
-          <li key={index} className="rounded-md border border-dashed bg-card px-3 py-2">
-            <p className="reading wrap-anywhere whitespace-pre-wrap">
-              <LinkifiedText text={text} />
-            </p>
+          // the card spans the column; long technical text (paths, logs, stack traces) keeps its lines as written
+          // and scrolls sideways, never broken mid-token (#760)
+          <li
+            key={index}
+            className="overflow-x-auto rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre"
+          >
+            <LinkifiedText text={text} />
           </li>
         ))}
       </ul>
