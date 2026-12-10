@@ -413,7 +413,7 @@ class RunSlotInput(_Input):
 
 
 class GateOpenedInput(_Input):
-    """A gate opened: its step (executor `gate`) starts waiting, and so does the run."""
+    """A gate opened: its step (executor `gate`) starts waiting, and so does the run unless it goes on (`waits`)."""
 
     run_id: str
     stage_id: str
@@ -422,10 +422,11 @@ class GateOpenedInput(_Input):
     stage: str  # the gate's stage id, such as `needs_human`
     details: dict[str, Any] = Field(default_factory=dict)
     opened_at: datetime  # workflow time, so the step's wall time is the wait
+    waits: bool = True  # False: a gate opened beside the run's other stages, which go on (the run is not `waiting`)
 
 
 class GateAnsweredInput(_Input):
-    """A gate answered: its step ends with the decision and the wait, and the run runs again."""
+    """A gate answered: its step ends with the decision and the wait, and the run runs again (if it `waits`)."""
 
     run_id: str
     step_id: str | None  # from `record_gate_opened`; None if that could not create the step
@@ -440,6 +441,7 @@ class GateAnsweredInput(_Input):
     opened_at: datetime
     answered_at: datetime
     wait_seconds: float  # human wait time: all of the step's wall time
+    waits: bool = True  # False: the run did not wait on it (a gate beside its other stages), so it stays as it is
 
 
 class NotifyInput(_Input):

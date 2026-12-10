@@ -12,7 +12,10 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
 - `GET /api/v1/pools/{project}` (an admin of the project; a factory admin for `_factory`): the same for the project's
   own pools.
 - `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares (the factory's pool:
-  `_factory`); the response is the only time the token is shown. A project's admin, a factory admin for the factory's.
+  `_factory`), or, for an onboarding project, before any of its config is merged, the pool onboarding connects
+  (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the template's `default`); the response
+  is the only time the token is shown. A project's admin (who answers its onboarding's gates), a factory admin for the
+  factory's.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
 """
 
@@ -26,12 +29,15 @@ from fact.api.auth.policy import factory_admin, project
 from fact.api.auth.resolvers import by_project
 from fact.api.capacity import connected, seen
 from fact.api.deps import get_session
+from fact.api.onboarding_connect import connect_pool
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import all_pools, catalog, loads, members
+from fact.api.project_home import HomeError
+from fact.api.projects import is_onboarding
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import GONE_AFTER, RunnerSeen
-from fact.core.models import MirroredTask, Run
+from fact.core.models import MirroredTask, Project, Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
 from fact.core.scheduler import PoolLoad
@@ -199,6 +205,25 @@ async def declared(request: Request, session: AsyncSession, key: str) -> RunnerP
     return found
 
 
+async def token_pool(request: Request, session: AsyncSession, project: str, pool: str) -> str:
+    """
+    Return the key of the pool a token is made for; 404 for a pool the project does not declare.
+
+    An onboarding project declares none yet: its pool is the one onboarding connects (`connect_pool`), 502 when its
+    home cannot be read.
+    """
+    row = await session.scalar(select(Project).where(Project.name == project))
+    if row is None or not is_onboarding(row):
+        return (await declared(request, session, pool_key(project, pool))).name
+    try:
+        name = await connect_pool(request.app.state.settings, row)
+    except HomeError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
+    if pool != name:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Project {project} onboards with pool {name}, not {pool}")
+    return pool_key(project, name)
+
+
 @router.get("/pools", dependencies=[factory_admin()])
 async def list_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
     return await _listed(request, session, None)
@@ -213,7 +238,7 @@ async def list_project_pools(project: str, request: Request, session: Session) -
 async def create_pool_token(
     project: str, pool: str, body: PoolTokenCreate, request: Request, session: Session
 ) -> PoolTokenCreated:
-    key = (await declared(request, session, pool_key(project, pool))).name
+    key = await token_pool(request, session, project, pool)
     created = await tokens.create(session, key, body.name.strip() or body.name)
     await audit.record(session, request, "pool.token_create", key, detail={"token_id": created.row.id})
     await session.commit()

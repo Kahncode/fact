@@ -1,5 +1,6 @@
 """The factory's `onboard` workflow (`factory/.fact/workflows/onboard.py`) on fake activities."""
 
+import asyncio
 import importlib
 import sys
 from dataclasses import dataclass, field
@@ -76,6 +77,7 @@ class Onboarding:
     calls: list[tuple[str, object]] = field(default_factory=list)
     queues: dict[str, str] = field(default_factory=dict)  # stage -> the task queue its script ran on
     gates: list[GateOpenedInput] = field(default_factory=list)
+    waiting_on_connect: asyncio.Event = field(default_factory=asyncio.Event)  # the run waits on `connect` now
 
     def of(self, name: str) -> list:
         return [spec for n, spec in self.calls if n == name]
@@ -114,6 +116,10 @@ class Onboarding:
 
     @activity.defn(name=RECORD_GATE_OPENED)
     async def record_gate_opened(self, spec: GateOpenedInput) -> str:
+        self.calls.append((RECORD_GATE_OPENED, spec))
+        if spec.stage == "connect" and spec.waits:  # opened beside the stages, now waited on before `activate`
+            self.waiting_on_connect.set()
+            return f"step-{spec.gate_id}"
         self.gates.append(spec)
         decision, note = self.decisions.get(spec.stage), ""
         if spec.stage == "review" and self.review_notes:
@@ -124,7 +130,10 @@ class Onboarding:
         return f"step-{spec.gate_id}"
 
 
-async def _run(onboarding: Onboarding, fakes: FakeActivities | None = None) -> tuple[RunResult, FakeActivities]:
+async def _run(
+    onboarding: Onboarding, fakes: FakeActivities | None = None, *, connect: GateAnswer | None = None
+) -> tuple[RunResult, FakeActivities]:
+    """Run the onboarding; with `connect`, answer that gate once the run waits on it, not before."""
     fakes = fakes or FakeActivities(gate_decisions=None)
     real = [
         onboarding.detect_home,
@@ -140,16 +149,28 @@ async def _run(onboarding: Onboarding, fakes: FakeActivities | None = None) -> t
         handle = await env.client.start_workflow(
             Onboard.run, _input(), id="run-onboard", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
+        ended = asyncio.ensure_future(handle.result())  # awaited all along: the test server skips time meanwhile
         try:
-            result = await handle.result()
+            if connect is not None:
+                await asyncio.wait(
+                    {ended, asyncio.ensure_future(onboarding.waiting_on_connect.wait())}, return_when="FIRST_COMPLETED"
+                )
+                assert not ended.done(), "the run ended without waiting on `connect`"
+                assert onboarding.of(ACTIVATE_PROJECT) == []  # not while `connect` is open, the PR merged or not
+                await handle.execute_update(ANSWER_GATE, connect)
+            result = await ended
         finally:
             await terminate_if_running(handle)
     return result, fakes
 
 
 def _asked(onboarding: Onboarding) -> list[str]:
-    """Return the gates a person answers in fact, without the change set's wait for review on GitHub."""
-    return [g.stage for g in onboarding.gates if g.stage != "wait_for_review"]
+    """Return the gates a person answers in fact, without `connect` and the change set's wait for review on GitHub."""
+    return [g.stage for g in onboarding.gates if g.stage not in {"wait_for_review", "connect"}]
+
+
+def _gate(onboarding: Onboarding, stage: str) -> GateOpenedInput:
+    return next(g for g in onboarding.gates if g.stage == stage)
 
 
 def _home(state: HomeState, **update: object) -> Home:
@@ -157,7 +178,8 @@ def _home(state: HomeState, **update: object) -> Home:
 
 
 APPROVE = GateDecision.APPROVE
-REVIEW = {"review": APPROVE}
+CONNECTED = {"connect": APPROVE}  # a runner connected, or a person chose Connect later, as soon as it opened
+REVIEW = CONNECTED | {"review": APPROVE}
 
 
 @pytest.mark.parametrize("state", [HomeState.NO_FACT, HomeState.EMPTY])
@@ -169,13 +191,13 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _asked(onboarding) == ["review"]  # no `configure`: the choices came with the task
     assert "configure" not in {stage["id"] for stage in Onboard.manifest()}
-    assert onboarding.gates[0].details["diff"] == DIFF
+    assert _gate(onboarding, "review").details["diff"] == DIFF
     [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
     assert scaffold.input["choices"] == CHOICES  # New project's, from the run input
     assert shown.input["diff_only"]  # review shows the diff as the agents left it
     filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
     assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
-    assert onboarding.gates[0].details["notes"] == (NOTES if filled else "")
+    assert _gate(onboarding, "review").details["notes"] == (NOTES if filled else "")
     assert onboarding.queues["check"] == RUNNER_QUEUE  # the check ran in the runner, not in a factory process
     assert len(onboarding.of(SEED_HOME)) == (1 if state == HomeState.EMPTY else 0)
     assert fakes.of(PREPARE_WORKSPACE)[0].shallow
@@ -186,7 +208,7 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
 
 
 async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr() -> None:
-    onboarding = Onboarding(_home(HomeState.FACT), diff="", decisions={"review": APPROVE})
+    onboarding = Onboarding(_home(HomeState.FACT), diff="", decisions=REVIEW)
 
     result, fakes = await _run(onboarding)
 
@@ -197,7 +219,7 @@ async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr(
 
 
 async def test_an_open_onboarding_pr_is_waited_on_again_without_another() -> None:
-    onboarding = Onboarding(_home(HomeState.PR_OPEN, pr=PR))
+    onboarding = Onboarding(_home(HomeState.PR_OPEN, pr=PR), decisions=CONNECTED)
 
     result, fakes = await _run(onboarding)
 
@@ -258,7 +280,7 @@ async def test_a_fact_dir_the_check_refuses_is_repaired_until_it_passes() -> Non
         _home(HomeState.FACT, range_ok=False),
         diff="",
         check_outcomes=[StepOutcome.FAILED_ERROR, StepOutcome.FAILED_ERROR],
-        decisions={"review": APPROVE},
+        decisions=REVIEW,
     )
 
     result, _ = await _run(onboarding)
@@ -280,7 +302,7 @@ async def test_out_of_repairs_the_check_asks_at_the_needs_human_gate() -> None:
 
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert _asked(onboarding) == ["needs_human"]
-    assert "after 3 fix sessions" in onboarding.gates[0].details["summary"]
+    assert "after 3 fix sessions" in _gate(onboarding, "needs_human").details["summary"]
 
 
 async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> None:
@@ -297,3 +319,29 @@ async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> N
         assert "Bash(git:*)" in allowed
         assert "Bash" not in allowed  # git only, no general shell
         assert argv[argv.index("--permission-mode") + 1] == "dontAsk"  # nothing the rules do not allow runs
+
+
+async def test_connect_opens_at_the_start_and_the_other_stages_go_on_meanwhile() -> None:
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": APPROVE})
+    later = GateAnswer(gate_id="connect-1", decision=APPROVE)
+
+    result, _ = await _run(onboarding, connect=later)
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    order = [(n, getattr(spec, "stage_id", "")) for n, spec in onboarding.calls if n != DETECT_HOME]
+    assert order[0] == (RECORD_GATE_OPENED, "connect")  # first, once `detect` found a home to onboard
+    assert (SCRIPT_STEP, "scaffold") in order  # the agents' stages ran while it was open
+    opened = _gate(onboarding, "connect")
+    assert not opened.waits  # the run is not `waiting` on it meanwhile
+    assert "connect" in {stage["id"] for stage in Onboard.manifest()}
+
+
+async def test_activate_waits_for_connect_and_runs_once_connect_later_answers_it() -> None:
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": APPROVE})
+    later = GateAnswer(gate_id="connect-1", decision=APPROVE)  # Connect later, from the onboarding view
+
+    result, fakes = await _run(onboarding, connect=later)  # answered only once the PR merged and the run waits
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert len(fakes.of(OPEN_CHANGE_SET)) == 1
+    assert len(onboarding.of(ACTIVATE_PROJECT)) == 1

@@ -42,7 +42,8 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget"]  # one repository per project
     assert config["task_source"] == {"type": "github", "repo": "acme/widget"}  # the home's issues
-    assert config["runner_pool"] == "docker"
+    assert config["runner_pool"] == "default"  # the pool onboarding's `connect` makes a token for
+    assert config["pools"] == [{"name": "default", "type": "docker", "max_concurrent_runs": 2}]
     assert "defaults" not in config  # harnesses are in the workflows' code
     assert config["workflows"] == {"default": "standard", "plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
@@ -73,7 +74,7 @@ def test_the_chosen_merging_harness_task_source_and_pool_are_written(
     assert "claude_code" not in standard
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert "task_source" not in config  # fact's own tasks
-    assert config["runner_pool"] == "local"
+    assert config["pools"][0]["type"] == "local"
 
 
 def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_path: Path) -> None:
@@ -103,7 +104,7 @@ def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tm
     rewritten = scaffold(clone, SPEC.model_copy(update={"choices": choices}))
 
     assert rewritten.written == [".fact/project.yaml"]  # main has none: the choices are this run's
-    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["runner_pool"] == "local"
+    assert yaml.safe_load((clone / ".fact" / "project.yaml").read_text())["pools"][0]["type"] == "local"
     assert _git(clone, "status", "--porcelain") == ""
 
 
