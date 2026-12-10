@@ -3,6 +3,7 @@ import { expect, test, vi } from "vitest";
 
 import { OnboardingPage } from "@/routes/onboarding";
 import { runDetail, step } from "@/test/fixtures";
+import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -260,4 +261,25 @@ test("a project onboarded to run on the machine without a sandbox joins with `--
   const command = await screen.findByLabelText("The command");
   expect(command.textContent).toContain("--token fact_pool_abc --type local");
   expect(screen.getByRole("list", { name: "Requirements" })).not.toHaveTextContent("Docker");
+});
+
+test("a member sees the Connect step read-only: no token is made and Connect later is not offered", async () => {
+  const made = vi.fn();
+  serveConnecting("docker");
+  server.use(
+    http.post("/api/v1/pools/{project}/{pool}/tokens", ({ response }) => {
+      made();
+      return response(422).json({ detail: [] });
+    }),
+  );
+  renderWithRouter(
+    asSignedIn("write", <OnboardingPage project="widgets" onAbandoned={() => undefined} />),
+  );
+
+  expect(
+    await screen.findByText("A project admin connects the runner from here."),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("The command")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Connect later" })).not.toBeInTheDocument();
+  expect(made).not.toHaveBeenCalled();
 });
