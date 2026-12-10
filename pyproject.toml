@@ -10,8 +10,6 @@ package = false
 
 [tool.uv.workspace]
 members = ["core", "api", "worker", "sdk", "cli", "harness"]
-# tare is a project of its own, on its way to its own repository (tare/README.md)
-exclude = ["tare"]
 
 [dependency-groups]
 dev = [
@@ -51,13 +49,11 @@ fact-harness = { workspace = true }
 line-length = 120
 target-version = ['py315']
 skip-string-normalization = false
-extend-exclude = '^/tare/' # its own project, with its own config
 
 [tool.ruff]
 line-length = 120
 target-version = "py315"
 fix = true
-extend-exclude = ["tare"] # its own project, with its own config
 lint.fixable = ["ALL"]
 lint.select = ["ALL"]
 lint.ignore = ["D100", "D101", "D102", "D103", "D104", "D107", "D200", "D202", "D212", "D203", # Docstring rules for public modules, classes, functions.

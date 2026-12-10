@@ -30,9 +30,7 @@ DEPENDENTS = {"core": ("api", "worker", "sdk", "cli", "harness"), "sdk": ("worke
 DOC_FILES = {"AGENTS.md", "CLAUDE.md"}
 # The web UI and the files it is generated from; site/ has its own CI job and is not set up locally.
 WEB = ("web/", "web/design/", "api/openapi.json")
-# tare/ is a project of its own (tare/README.md), with its own checks run in its folder, as CI's `tare` job does.
-TARE = "tare/"
-NOT_PYTHON = ("web/", "site/", TARE)
+NOT_PYTHON = ("web/", "site/")
 FACT_DIRS = (".fact/", "factory/.fact/", "sdk/")
 # Stands for a change git could not tell: one path of each sort that runs every check.
 EVERYTHING = ("pyproject.toml", "web/package.json", ".fact/project.yaml")
@@ -65,14 +63,6 @@ def is_docs(path: str) -> bool:
 
 def is_web(path: str) -> bool:
     return path.startswith(WEB[0]) or path == WEB[2]
-
-
-def is_tare(path: str) -> bool:
-    return path.startswith(TARE) and not is_docs(path)
-
-
-def tare(*argv: str) -> Command:
-    return Command(("uv", "run", *argv), "tare")
 
 
 def is_python(path: str) -> bool:
@@ -121,8 +111,6 @@ def lint_commands(paths: list[str]) -> list[Command]:
             ]
     if any(is_web(path) for path in paths):
         commands += [pnpm("lint"), pnpm("typecheck")]
-    if any(is_tare(path) for path in paths):
-        commands += [tare("ruff", "check", "."), tare("black", "--check", ".")]
     return commands
 
 
@@ -135,8 +123,6 @@ def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Comma
         commands.append(uv("pytest", *targets))
     if any(is_web(path) for path in paths):
         commands.append(pnpm("test"))
-    if any(is_tare(path) for path in paths):
-        commands.append(tare("pytest"))
     return commands
 
 
