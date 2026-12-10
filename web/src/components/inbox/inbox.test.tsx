@@ -567,7 +567,7 @@ test("a filed task no longer an idea offers no Drop", async () => {
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
   await within(pane).findByRole("region", { name: "Description" });
   await waitFor(() => {
-    expect(within(pane).queryByText("Reading its runs…")).toBeNull(); // the task as its tracker has it now
+    expect(within(pane).queryByText("Loading its runs…")).toBeNull(); // the task as its tracker has it now
   });
   expect(within(pane).queryByRole("button", { name: "Drop" })).toBeNull();
 });
