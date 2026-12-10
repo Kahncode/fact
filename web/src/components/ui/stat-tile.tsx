@@ -11,6 +11,7 @@ export function StatTile({
   note,
   change,
   as = "div",
+  size = "default",
   className,
 }: {
   label: ReactNode;
@@ -20,6 +21,8 @@ export function StatTile({
   change?: "up" | "down" | undefined;
   /** `dl` inside a definition list: the label is its `dt`, the value its `dd`. */
   as?: "div" | "dl";
+  /** `sm`: a smaller value (18 px), for tiles in a narrow panel; label and note keep their size. */
+  size?: "default" | "sm";
   className?: string;
 }) {
   const box = cn("flex flex-col gap-1 rounded-md border bg-card px-3 py-2", className);
@@ -28,11 +31,12 @@ export function StatTile({
     change === "up" && "text-status-passed",
     change === "down" && "text-status-failed",
   );
+  const valueClass = cn("font-mono font-bold", size === "sm" ? "text-lg" : "text-2xl");
   if (as === "dl") {
     return (
       <div className={box}>
         <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-        <dd className="font-mono text-2xl font-bold">{value}</dd>
+        <dd className={valueClass}>{value}</dd>
         {note && <dd className={noteClass}>{note}</dd>}
       </div>
     );
@@ -40,7 +44,7 @@ export function StatTile({
   return (
     <div role="group" aria-label={typeof label === "string" ? label : undefined} className={box}>
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className="font-mono text-2xl font-bold">{value}</span>
+      <span className={valueClass}>{value}</span>
       {note && <span className={noteClass}>{note}</span>}
     </div>
   );

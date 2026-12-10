@@ -53,11 +53,11 @@ function Pairs({
   return (
     <dl aria-label={label} className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
       {pairs.map((pair) => (
-        // the panel is narrow: a smaller value than the Stat style, so four fit a row
         <StatTile
           key={pair.term}
           as="dl"
-          className="[&>dd]:text-lg"
+          // the panel is narrow: a smaller value than the Stat style, so four fit a row
+          size="sm"
           value={pair.value}
           note={pair.note}
           label={
