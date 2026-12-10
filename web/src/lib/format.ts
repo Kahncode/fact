@@ -91,6 +91,17 @@ export function formatExact(date: Date): string {
   return exact.format(date);
 }
 
+const local = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const UTC_STAMP = /\b(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})(:\d{2})? UTC\b/g;
+
+/** Text the API wrote, its `2026-12-10 18:51 UTC` stamps shown in the local time zone and locale. */
+export function localTimes(text: string): string {
+  return text.replace(UTC_STAMP, (stamp, day: string, time: string, seconds: string | undefined) => {
+    const date = new Date(`${day}T${time}${seconds ?? ""}Z`);
+    return Number.isNaN(date.getTime()) ? stamp : local.format(date);
+  });
+}
+
 const ZONED = /(Z|[+-]\d\d:?\d\d)$/;
 
 /** A time from the API. The API's times are UTC; one stored without its zone (SQLite drops it) is UTC too. */

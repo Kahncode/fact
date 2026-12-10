@@ -6,6 +6,7 @@ import {
 import { askOf, INFORMS, type InboxRow } from "@/components/inbox/model";
 import { RelativeTime } from "@/components/relative-time";
 import { Tag } from "@/components/ui/chip";
+import { localTimes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // One row of the inbox (direction A, a quiet list): its newest item's notification type icon, the task's title (bold
@@ -34,7 +35,7 @@ export function InboxRowView({
   const unread = row.items.some((each) => each.read_at === null);
   const quiet = INFORMS.has(item.notification_type);
   const resolved = item.resolved_at !== null;
-  const title = [task?.title, row.taskKey].find(Boolean) ?? item.title; // an untitled task shows its key
+  const title = [task?.title, row.taskKey].find(Boolean) ?? localTimes(item.title); // an untitled task shows its key
   const priority = task && (task.effective_priority ?? task.priority);
   const high = priority === "urgent" || priority === "high";
   return (
