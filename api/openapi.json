@@ -13501,6 +13501,88 @@
         "summary": "Runner Projects"
       }
     },
+    "/api/v1/runner/projects/{project}/repositories": {
+      "put": {
+        "description": "Record the repositories of a new version of a project of its pools; one it adds waits to be confirmed.",
+        "operationId": "runner_version_repositories_api_v1_runner_projects__project__repositories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRepositories-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRepositories-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Version Repositories"
+      }
+    },
+    "/api/v1/runner/refusals/resolve": {
+      "post": {
+        "description": "Resolve the version refusals of a project of its pools: the one keyed so, or every one of the project.",
+        "operationId": "runner_resolve_refusals_api_v1_runner_refusals_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefusalResolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Resolve Refusals"
+      }
+    },
     "/api/v1/runner/runs/{run_id}": {
       "get": {
         "description": "Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.",

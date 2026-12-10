@@ -8,11 +8,18 @@ A runner's credential: the pool token of each pool it serves and its machine id,
 others in `X-Fact-Pool-Tokens` (comma-separated), and `X-Fact-Machine-Id` (`--machine-id`, default the host name),
 which the API checks (`fact.api.auth`). Without a pool token a runner sends the factory's own credential, as every
 other client does (`fact.core.local_auth.auth_headers`): locally `fact dev`'s token. Never log or print a token.
+
+A runner hosts its projects' workflow code, so it holds none of the factory's own secrets (`docs/spec/16-decisions.md`,
+Project isolation): `factory_secrets_held` names those its settings or environment carry, and the runner refuses to
+start with any (`fact.worker.runner_role`); `fact dev` starts its runner without the variables (`FACTORY_SECRET_VARS`).
+The App key's path, which `fact dev`'s runner reads from the checkout's `.env` beside the factory's own processes, is
+dropped from its settings instead (`without_factory_secrets`): it is a path, never read by a runner.
 """
 
 import json
 import re
 import socket
+from collections.abc import Mapping
 
 from fact.core.local_auth import auth_headers
 from fact.core.settings import Settings
@@ -21,6 +28,8 @@ MACHINE_HEADER = "X-Fact-Machine-Id"
 POOL_TOKENS_HEADER = "X-Fact-Pool-Tokens"  # the runner's other pools' tokens, beside its Bearer one
 API_URL_VAR = "FACT_API__URL"
 RUNNER_POOLS_VAR = "FACT_RUNNER__POOLS"  # `runner.pools` as JSON, tokens resolved: how a child runner gets them
+# the factory's own secrets a runner never holds: the GitHub App key (or its path) and the service token
+FACTORY_SECRET_VARS = ("FACT_GITHUB_APP_PRIVATE_KEY", "FACT_GITHUB_APP_PRIVATE_KEY_PATH", "FACT_SERVICE_TOKEN")
 
 
 def default_machine_id() -> str:
@@ -75,3 +84,18 @@ def runner_env(settings: Settings) -> dict[str, str]:
             entries.append(item)
         env[RUNNER_POOLS_VAR] = json.dumps(entries)
     return env
+
+
+def factory_secrets_held(settings: Settings, environ: Mapping[str, str]) -> list[str]:
+    """Return the factory secrets a runner's settings or environment carry, by name (never a value); [] when none."""
+    held = [name for name in FACTORY_SECRET_VARS if environ.get(name, "").strip()]
+    if settings.github_app_private_key is not None:
+        held.append("github_app_private_key")
+    if settings.service_token is not None:
+        held.append("service_token")
+    return held
+
+
+def without_factory_secrets(settings: Settings) -> Settings:
+    """Return the runner's settings without the App key's path (`fact dev`'s runner reads the checkout's `.env`)."""
+    return settings.model_copy(update={"github_app_private_key_path": None})

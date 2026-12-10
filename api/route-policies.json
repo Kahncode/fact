@@ -462,6 +462,18 @@
     "policy": "runner"
   },
   {
+    "method": "PUT",
+    "path": "/api/v1/runner/projects/{project}/repositories",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/refusals/resolve",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/runner/runs/{run_id}",
     "class": "runner",

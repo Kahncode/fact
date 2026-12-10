@@ -115,6 +115,8 @@ func workflowTaskCalls(namespace string) []call {
 		{api: "RespondWorkflowTaskCompleted", request: &workflowservice.RespondWorkflowTaskCompletedRequest{}},
 		{api: "RespondQueryTaskCompleted", request: &workflowservice.RespondQueryTaskCompletedRequest{}},
 		{api: "PollActivityTaskQueue", request: pollIn(namespace, ControlQueue)},
+		{api: "SetWorkerDeploymentCurrentVersion", request: &workflowservice.SetWorkerDeploymentCurrentVersionRequest{}},
+		{api: "DescribeWorkerDeploymentVersion", request: &workflowservice.DescribeWorkerDeploymentVersionRequest{}},
 	}
 }
 

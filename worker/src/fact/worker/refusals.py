@@ -6,8 +6,8 @@ machine and pool, the home SHA, the sandbox, the file and line), titled by whose
 
 - `project` and `access`: addressed to the project, keyed `version_refused:<project>:...`. The worker is the only one
   that knows when the project's next version loads and is made current, so it resolves them then, through the API's
-  service route for refusals (`POST /refusals/resolve` with the project), best effort: a failure only leaves them in
-  the inbox until the next load. They are matched by key, not by the notification's project, so one an older worker
+  service route for refusals (`POST /refusals/resolve` with the project; a runner, which serves its projects' versions,
+  `POST /runner/refusals/resolve`), best effort: a failure only leaves them in the inbox until the next load. They are matched by key, not by the notification's project, so one an older worker
   sent without its project goes too.
 - `factory` and `machine` (factory problems): addressed to the factory, with no project, keyed by where and why
   (`machine_refused:control:<cause>`, `machine_refused:runner:<machine id>:<cause>`, `factory_refused:<cause>:<subject>`),
@@ -153,10 +153,12 @@ async def notify_refused(
 
 
 RESOLVE = "/api/v1/refusals/resolve"  # the control worker's: `error` refusals only, by key or by project
+RUNNER_RESOLVE = "/api/v1/runner/refusals/resolve"  # a runner's: its pools' projects' version refusals only
 
 
-async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str]) -> None:
-    (await http.post(api_url.rstrip("/") + RESOLVE, json=body)).raise_for_status()
+async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str], who: Who = CONTROL_WORKER) -> None:
+    path = RUNNER_RESOLVE if who.runner else RESOLVE
+    (await http.post(api_url.rstrip("/") + path, json=body)).raise_for_status()
 
 
 async def _resolve_matching(http: httpx.AsyncClient, api_url: str, matches: Callable[[str], bool]) -> None:
@@ -171,10 +173,14 @@ async def _resolve_matching(http: httpx.AsyncClient, api_url: str, matches: Call
             await _resolve(http, api_url, {"dedupe_key": key})
 
 
-async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str) -> None:
-    """Resolve every open refusal of `project` (`version_refused:<project>:`): a version of it now loads."""
+async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str, who: Who = CONTROL_WORKER) -> None:
+    """
+    Resolve every open refusal of `project` (`version_refused:<project>:`): a version of it now loads.
+
+    A runner, which serves its pools' projects, through `POST /runner/refusals/resolve`, for those projects only.
+    """
     try:
-        await _resolve(http, api_url, {"project": project})
+        await _resolve(http, api_url, {"project": project}, who)
     except httpx.HTTPError as exc:
         log.warning("refusals_not_resolved", project=project, error=str(exc))
 
@@ -182,11 +188,11 @@ async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str) 
 async def resolve_key(http: httpx.AsyncClient, api_url: str, key: str, who: Who = CONTROL_WORKER) -> None:
     """Resolve the open refusal keyed `key`: what refused it passes now. Best effort: a failure is logged."""
     try:
-        if who.runner:
+        if who.runner and not key.startswith(VERSION_REFUSED):  # its own machine's
             url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()
         else:
-            await _resolve(http, api_url, {"dedupe_key": key})
+            await _resolve(http, api_url, {"dedupe_key": key}, who)
     except httpx.HTTPError as exc:
         log.warning("refusal_not_resolved", key=key, error=str(exc))
 

@@ -115,6 +115,8 @@ def test_build_commands_from_pinned(settings: Settings, tmp_path: Path) -> None:
         for role in ("control", "runner")
     ]
     assert all(w.env == {} and w.build == "abc" for w in workers)  # the checkout reads its own fact.yaml and .env
+    control, runner = workers  # the runner hosts project code: it starts without the factory's secrets
+    assert {"FACT_SERVICE_TOKEN", "FACT_GITHUB_APP_PRIVATE_KEY"} <= set(runner.unset) - set(control.unset)
     assert (api.env, api.build) == ({}, "abc")
     assert temporal.env == {}
 
@@ -203,7 +205,8 @@ def test_children_start_without_the_venv_activation(settings: Settings, tmp_path
     temporal, api, control, runner = dev_commands.build_commands(settings, "temporal", environ=environ)
 
     assert api.env["PATH"] == control.env["PATH"] == runner.env["PATH"] == str(other)
-    assert api.unset == control.unset == runner.unset == dev_commands.VENV_VARS
+    assert api.unset == control.unset == dev_commands.VENV_VARS
+    assert set(dev_commands.VENV_VARS) <= set(runner.unset)
     assert temporal.unset == ()
 
 

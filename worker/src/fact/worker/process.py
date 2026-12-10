@@ -3,16 +3,20 @@ What both worker roles (`control_role.py`, `runner_role.py`) share as a process:
 
 Started by `fact dev`, a worker stops once its stop file appears (`fact.core.stop_file`), or on Windows on Ctrl-Break:
 like Ctrl-C, the main task is canceled and the workers shut down gracefully, so a running agent step ends
-`AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
-roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
-no Docker); only the control worker has the API record its repositories (`version_repositories.admit`), makes it
-current, records the swap in its generation and notifies a refusal; a
-runner notifies only what it alone sees: a sandbox that does not build on its own machine (a version the control worker
-may still have made current, `generation.serve`) and its own machine failing (`machine_refused:runner:<id>:<cause>`),
-which it resolves itself once the cause passes. A project the
-registry no longer lists, or that one of them still keeps pins of (or the control worker's generation record still
-holds) without the registry listing it, is dropped by both: the control worker deletes its Temporal deployment, then
-each removes its own pins, and the control worker forgets it in its generation last, once the rest is gone.
+`AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves. Only a
+runner watches projects: the control worker serves the factory project alone, which no config round watches, so its
+ops only notify and resolve its own refusals and record its generation. A runner loads the new version (building its
+sandbox images), has the API record its repositories (`version_repositories.admit`, through its `runner` route), runs
+its workers, makes it current, records the swap in its generation, and notifies a refusal of its pools' projects
+through its `runner` routes: a version's (`project`, `access`, a sandbox that does not build) and its own machine
+failing (`machine_refused:runner:<id>:<cause>`), which it resolves itself once the cause passes; a `factory` refusal
+(a `fact` range, a shared home) is logged and recorded in its generation, which a runner cannot address to the
+factory. A project the registry no longer lists, or that the runner still keeps pins of (or its generation record
+still holds) without the registry listing it, is dropped: the runner removes its pins and forgets it in its
+generation last, once the rest is gone; its Temporal deployment goes with the project's namespace, which the API
+deletes with the project.
+
+`run_scoped` builds the run-scoped credentials of a project's control activities (`fact.worker.run_scope`).
 """
 
 import asyncio
@@ -20,17 +24,18 @@ import contextlib
 import signal
 import sys
 from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from typing import Any
 
+import httpx
 from fact.core import generations
-from fact.core.activity_contract import workflow_queue
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
-from fact.core.refusals import RefusalClass, RefusalWorker, runner_machine_prefix
+from fact.core.refusals import VERSION_REFUSED, RefusalClass, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
-from fact.worker.deployments import delete_deployment, set_current_version, version_drained
+from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import (
     Refused,
     Served,
@@ -51,6 +56,8 @@ from fact.worker.refusals import (
     sweep_runner,
 )
 from fact.worker.registry import Registry
+from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
+from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_repositories import admit
 from fact.worker.version_workers import Machine, VersionWorkers
 
@@ -100,28 +107,35 @@ async def stop_task(task: asyncio.Task[None]) -> None:
         await task
 
 
-def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
-    """Return the control worker's bookkeeping: make versions current, record swaps, notify every refusal."""
+async def run_scoped(
+    stack: AsyncExitStack, settings: Settings, http: httpx.AsyncClient, *, github: bool
+) -> ControlCredentials:
+    """
+    Return the run-scoped credentials of a project's control activities (`fact.worker.run_scope`).
+
+    Their run tokens are asked with this process's credential (`http`: a runner's pool tokens); `github` False (the
+    API has no GitHub App): no GitHub access either.
+    """
+    scoped = await stack.enter_async_context(run_http(RunTokens(http, settings.api_url), HTTP_TIMEOUT_S))
+    tokens = scoped_github(scoped, settings.api_url, settings.github_api_url)
+    access = RunScopedGitHub(tokens, api_url=settings.github_api_url) if github else None
+    return ControlCredentials(scoped, access, tokens)
+
+
+def _control_ops(workers: VersionWorkers) -> dict[str, Any]:
+    """
+    Return the control worker's: notify and resolve its refusals; it watches no project, so none other is done.
+
+    The factory project it serves is never watched (`config_versions.py`): a new version of it comes with a new
+    generation only, so nothing is ever made current, replaced, drained or dropped by its rounds.
+    """
     settings = workers.settings
 
     async def make_current(loaded: ProjectWorkflows) -> None:
         await set_current_version(workers.clients.of(loaded.project), loaded)
-        await resolve_refusals(workers.http, settings.api_url, loaded.project)  # its version loads now
 
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
-
-    async def drop(project: str) -> None:  # the record forgets it last: until then, a restart finds it to drop again
-        await delete_deployment(workers.clients.of(project), workflow_queue(project))
-        await asyncio.to_thread(remove_project_pins, settings.pinned_dir, project)
-        record_dropped(settings, served.generation, project)
-
-    async def kept() -> set[str]:
-        pinned = await asyncio.to_thread(pinned_projects, settings.pinned_dir)
-        if served.generation is None:
-            return pinned
-        record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
-        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
 
     async def resolve(key: str) -> None:
         await resolve_key(workers.http, settings.api_url, key)
@@ -132,10 +146,8 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     return {
         "make_current": make_current,
         "refused": refused,
-        "drop": drop,
-        "kept": kept,
-        "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
-        "forgot": lambda version: record_drained(settings, served.generation, version),
+        "replaced": lambda *_: None,
+        "forgot": lambda _: None,
         "resolve": resolve,
         "sweep": sweep,
     }
@@ -147,42 +159,61 @@ def runner_who(machine: Machine | None) -> Who:
     return Who(RefusalWorker.RUNNER, machine.id if machine else None, pools[0] if len(pools) == 1 else None)
 
 
-def _runner_ops(workers: VersionWorkers) -> dict[str, Any]:
-    """
-    Return a runner's: none but notifying what only it sees (a sandbox that does not build, its own machine failing).
+def runner_notifies(item: Refused) -> bool:
+    """Whether a runner notifies a refusal: all but a `factory` one, which its `runner` routes cannot address."""
+    return item.refusal_class != RefusalClass.FACTORY
 
-    The control worker notifies every other refusal of the same version.
+
+def _runner_pins(settings: Settings, served: Served) -> dict[str, Any]:
+    """Return what a runner keeps of its projects on disk (`kept`) and how it drops a deleted one (`drop`)."""
+
+    async def drop(project: str) -> None:  # the record forgets it last: until then, a restart finds it to drop again
+        await asyncio.to_thread(remove_project_pins, settings.pinned_dir, project)
+        record_dropped(settings, served.generation, project)
+
+    async def kept() -> set[str]:
+        pinned = await asyncio.to_thread(pinned_projects, settings.pinned_dir)
+        if served.generation is None:
+            return pinned
+        record = generations.read(generations.generations_dir(settings.data_dir), served.generation)
+        return pinned | {*record.projects, *record.configs, *record.draining, *record.incompatible}
+
+    return {"drop": drop, "kept": kept}
+
+
+def _runner_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     """
-    who = runner_who(workers.machine)
+    Return a runner's bookkeeping: make its projects' versions current, record swaps, notify their refusals.
+
+    Through its `runner` routes, which its pool tokens pass for its pools' projects only.
+    """
+    settings, who = workers.settings, runner_who(workers.machine)
 
     async def make_current(loaded: ProjectWorkflows) -> None:
-        pass
+        await set_current_version(workers.clients.of(loaded.project), loaded)
+        await resolve_refusals(workers.http, settings.api_url, loaded.project, who)  # its version loads now
 
     async def refused(item: Refused) -> None:
-        if item.sandbox is not None or item.refusal_class == RefusalClass.MACHINE:
-            await notify_refused(workers.http, workers.settings.api_url, [item], who)
+        if runner_notifies(item):
+            await notify_refused(workers.http, settings.api_url, [item], who)
+        else:
+            get_logger("fact.worker").error("factory_refusal_not_notified", project=item.project, error=item.error)
 
     async def resolve(key: str) -> None:
-        if who.machine_id and key.startswith(runner_machine_prefix(who.machine_id)):  # its own machine's only
-            await resolve_key(workers.http, workers.settings.api_url, key, who)
+        own = who.machine_id is not None and key.startswith(runner_machine_prefix(who.machine_id))
+        if own or key.startswith(VERSION_REFUSED):  # its own machine's, or its projects' versions'
+            await resolve_key(workers.http, settings.api_url, key, who)
 
     async def sweep(failing: set[str]) -> None:
         if who.machine_id:
-            await sweep_runner(workers.http, workers.settings.api_url, who, failing)
-
-    async def drop(project: str) -> None:  # its own pins: the control worker deletes the Temporal deployment
-        await asyncio.to_thread(remove_project_pins, workers.settings.pinned_dir, project)
-
-    async def kept() -> set[str]:
-        return await asyncio.to_thread(pinned_projects, workers.settings.pinned_dir)
+            await sweep_runner(workers.http, settings.api_url, who, failing)
 
     return {
+        **_runner_pins(settings, served),
         "make_current": make_current,
         "refused": refused,
-        "drop": drop,
-        "kept": kept,
-        "replaced": lambda *_: None,
-        "forgot": lambda _: None,
+        "replaced": lambda old, new: record_replaced(settings, served.generation, old, new),
+        "forgot": lambda version: record_drained(settings, served.generation, version),
         "resolve": resolve,
         "sweep": sweep,
         "key": lambda item: refusal_key(item, who),
@@ -211,7 +242,7 @@ def version_ops(
         return await config_tree(local.remote_url(current.home), current.checkout, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
-        # only a runner builds (or finds) its sandbox images: the control worker runs no container
+        # only a runner builds (or finds) its sandbox images: the control worker runs no container (nor watches one)
         try:
             version = await load_project(
                 project,
@@ -229,8 +260,8 @@ def version_ops(
             raise
         if workers.machine is not None:
             workers.machine.missing_secrets.pop(version.pool.name, None)
-        if control:  # the version's repositories, recorded by the API: the one serving it decides
-            await admit(workers.http, settings.api_url, version)
+        # the version's repositories, recorded by the API: the one serving it decides
+        await admit(workers.http, settings.api_url, version, runner=not control)
         return version
 
     async def homes() -> dict[str, str]:
@@ -244,5 +275,5 @@ def version_ops(
         drained=lambda p: version_drained(workers.clients.of(p.project), p),
         homes=homes,
         before_round=before_round,
-        **(_control_ops(workers, served) if control else _runner_ops(workers)),
+        **(_control_ops(workers) if control else _runner_ops(workers, served)),
     )
