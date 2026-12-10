@@ -13553,7 +13553,7 @@
     },
     "/api/v1/runner/refusals/resolve": {
       "post": {
-        "description": "Resolve the version refusals of a project of its pools: the one keyed so, or every one of the project.",
+        "description": "Resolve refusals of a project of its pools: the one keyed so, or every one of the project.\n\nEvery one of the project: its version refusals and the `factory` ones naming it, as a version of it loads now. One\nkeyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.",
         "operationId": "runner_resolve_refusals_api_v1_runner_refusals_resolve_post",
         "requestBody": {
           "content": {

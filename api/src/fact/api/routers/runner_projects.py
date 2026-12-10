@@ -15,7 +15,10 @@ the runner's, else to each project of its pools; the factory's own pools keep th
 pools lists, before the runner serves it (as the service's `PUT /projects/{project}/repositories`; never the factory
 project's for a pool token), and `POST /api/v1/runner/refusals/resolve` resolves the `version_refused:<project>:`
 refusals of a project of its pools, by key or every one of the project, once a version of it loads (the runner serves
-its projects' versions, `fact.worker.process`). `GET /api/v1/runner/pools` lists the pools it may serve, keyed `<project>/<pool>`, with what each is (its type, cap and
+its projects' versions, `fact.worker.process`). A `factory` refusal of a project of its pools (a `fact` range, a shared
+home: the factory's to fix) is recorded through `POST /api/v1/runner/notifications` with no project, keyed
+`factory_refused:<cause>:<subject>` and naming the project in `refusal.project`, as the control worker sent it when it
+loaded projects; the same resolve route resolves it, by key or with the project's others. `GET /api/v1/runner/pools` lists the pools it may serve, keyed `<project>/<pool>`, with what each is (its type, cap and
 sandbox limits, `fact.core.pools`): with pool tokens, those of its tokens; else every pool of the factory and its
 projects. `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`).
@@ -41,10 +44,17 @@ from fact.core.enums import NotificationType
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.models import Notification
 from fact.core.pools import RunnerPoolSettings, pool_owner, unkeyed
-from fact.core.refusals import MACHINE_REFUSED, VERSION_REFUSED, Refusal, RefusalClass, runner_machine_prefix
+from fact.core.refusals import (
+    FACTORY_REFUSED,
+    MACHINE_REFUSED,
+    VERSION_REFUSED,
+    Refusal,
+    RefusalClass,
+    runner_machine_prefix,
+)
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, or_
+from sqlalchemy import ColumnElement, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner()])
@@ -68,7 +78,8 @@ class RunnerServedPool(BaseModel):
 
 
 class RunnerRefusal(BaseModel):
-    project: str | None = Field(default=None, min_length=1)  # None: a `machine` refusal of the runner's own machine
+    # None: a `machine` refusal of the runner's own machine, or a `factory` one naming its project in `refusal.project`
+    project: str | None = Field(default=None, min_length=1)
     title: str = Field(min_length=1, max_length=300)
     body: str = ""
     dedupe_key: str = Field(min_length=1, max_length=300)
@@ -159,9 +170,29 @@ async def _record_machine(body: RunnerRefusal, request: Request, session: AsyncS
         await record_notification(notification, Response(), session)
 
 
+async def _record_factory(body: RunnerRefusal, request: Request, session: AsyncSession) -> None:
+    """
+    Record a `factory` refusal of a project of its pools (a `fact` range, a shared home): the factory's to fix.
+
+    Addressed to the factory with no project, as the control worker sent it when it loaded projects, naming the project
+    in `refusal.project` (`fact.api.project_problems`' `factory_held`); refused (403) for a project not of its pools.
+    """
+    refusal = body.refusal
+    if refusal is None or refusal.refusal_class != RefusalClass.FACTORY or not refusal.project:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "a runner's factory refusal names a project of its pools")
+    await _own_project(request, session, refusal.project)
+    notification = NotificationCreate(
+        notification_type=NotificationType.ERROR, **body.model_dump(exclude={"refusal"}), refusal=refusal
+    )
+    await record_notification(notification, Response(), session)
+
+
 @router.post("/runner/notifications", status_code=status.HTTP_204_NO_CONTENT)
 async def runner_notification(body: RunnerRefusal, request: Request, session: Session) -> Response:
     """Record the `error` notification of a project version, or its own machine, the runner refused; once per key."""
+    if body.project is None and body.dedupe_key.startswith(FACTORY_REFUSED):
+        await _record_factory(body, request, session)
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
     if body.project is None:
         _own_machine_key(request, body.dedupe_key, body.refusal)
         await _record_machine(body, request, session)
@@ -215,17 +246,47 @@ async def runner_version_repositories(
     return body
 
 
+async def _open_factory_refusals(session: AsyncSession, *where: ColumnElement[bool]) -> list[Notification]:
+    query = select(Notification).where(
+        Notification.resolved_at.is_(None),
+        Notification.notification_type == NotificationType.ERROR,
+        Notification.project_id.is_(None),
+        key_prefix(FACTORY_REFUSED),
+        *where,
+    )
+    return list(await session.scalars(query))
+
+
+def _naming(notification: Notification) -> str | None:
+    return (notification.refusal or {}).get("project")
+
+
 @router.post("/runner/refusals/resolve", status_code=status.HTTP_204_NO_CONTENT)
 async def runner_resolve_refusals(body: RefusalResolve, request: Request, session: Session) -> Response:
-    """Resolve the version refusals of a project of its pools: the one keyed so, or every one of the project."""
+    """
+    Resolve refusals of a project of its pools: the one keyed so, or every one of the project.
+
+    Every one of the project: its version refusals and the `factory` ones naming it, as a version of it loads now. One
+    keyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.
+    """
+    key = body.dedupe_key or ""
     if body.project is not None:
-        project, match = body.project, key_prefix(f"{VERSION_REFUSED}{body.project}:")
+        project = body.project
+        await _own_project(request, session, project)
+        naming = [n.id for n in await _open_factory_refusals(session) if _naming(n) == project]
+        match = or_(key_prefix(f"{VERSION_REFUSED}{project}:"), Notification.id.in_(naming))
+    elif key.startswith(FACTORY_REFUSED):
+        found = await _open_factory_refusals(session, Notification.dedupe_key == key)
+        for notification in found:
+            await _own_project(request, session, _naming(notification) or FACTORY_PROJECT)
+        match = Notification.id.in_([n.id for n in found])
+    elif key.startswith(VERSION_REFUSED):
+        await _own_project(request, session, key.removeprefix(VERSION_REFUSED).partition(":")[0])
+        match = Notification.dedupe_key == key
     else:
-        key = body.dedupe_key or ""
-        if not key.startswith(VERSION_REFUSED):
-            raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner resolves here only {VERSION_REFUSED}<project>:...")
-        project, match = key.removeprefix(VERSION_REFUSED).partition(":")[0], Notification.dedupe_key == key
-    await _own_project(request, session, project)
+        raise HTTPException(
+            HTTPStatus.BAD_REQUEST, f"a runner resolves here only {VERSION_REFUSED} and {FACTORY_REFUSED} refusals"
+        )
     await resolve(session, Notification.notification_type == NotificationType.ERROR, match)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

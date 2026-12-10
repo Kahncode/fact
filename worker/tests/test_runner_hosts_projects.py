@@ -2,10 +2,11 @@
 A project's workflows and control activities run on its runners, in its namespace; the control worker keeps `_factory`.
 
 The Temporal test needs the dev server (the `temporal` CLI on PATH, or the sandbox image's): the time-skipping test
-server has no Worker Deployment Versioning.
+server has no Worker Deployment Versioning. It runs a run, the swap a `.fact/` change makes and a run on the new version;
+how the old version then drains and stops is asserted on fakes (`test_config_versions.py`, the generation's record of it
+in `test_generation.py`), never by waiting on Temporal.
 """
 
-import asyncio
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,7 +32,6 @@ from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HOME, HomeRepo
 from temporalio import activity
 from temporalio.contrib.pydantic import pydantic_data_converter
-from test_config_versions_temporal import FAST_DRAINAGE
 from test_pinned_run import TEMPORAL, Build
 
 FACTORY = "d" * 40
@@ -118,7 +118,7 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     clones = Clones(repo.bare)
     first = await load_project(project, HOME, clones.remote_url, settings.pinned_dir, FACTORY, settings=settings)
     env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=DEV_SERVER, dev_server_extra_args=FAST_DRAINAGE
+        data_converter=pydantic_data_converter, dev_server_existing_path=DEV_SERVER
     )
     async with env_cm as env, httpx.AsyncClient(transport=httpx.MockTransport(_api)) as http:
         clients = TemporalClients(env.client, settings.temporal)
@@ -150,11 +150,7 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
             second = versions.current[project]
             assert second.version != first.version
             assert first.version in versions.draining
-            await run("r-2")
-            async with asyncio.timeout(40):  # no run pinned to it: Temporal reports it drained, its workers stop
-                while first.version in versions.draining:
-                    await asyncio.sleep(0.5)
-                    await versions.check()
+            await run("r-2")  # its drainage is `ConfigVersions`' (`test_config_versions.py`), on fakes
         finally:
             await versions.aclose()
 

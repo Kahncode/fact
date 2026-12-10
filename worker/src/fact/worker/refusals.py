@@ -13,10 +13,12 @@ machine and pool, the home SHA, the sandbox, the file and line), titled by whose
   (`machine_refused:control:<cause>`, `machine_refused:runner:<machine id>:<cause>`, `factory_refused:<cause>:<subject>`),
   so a runner without Docker is one notification however many projects it refuses. The worker that sent one
   resolves it (`resolve_key`) at its next check of that cause that passes (`fact.worker.config_versions`): the control
-  worker through `POST /refusals/resolve` with its key, a runner through `POST /runner/notifications/resolve`, for its
-  own machine only. A process's memory of what it sent dies
+  worker through `POST /refusals/resolve` with its key, a runner through `POST /runner/notifications/resolve` for its
+  own machine, and `POST /runner/refusals/resolve` for a `factory` refusal of a project of its pools (also resolved with
+  the project's version refusals once a version of it is made current). A process's memory of what it sent dies
   with it, so after its first config round a worker resolves those a previous one sent that nothing fails on now
-  (`sweep_control`, `sweep_runner`): Docker up after a restart, the upgrade a `fact` range only newer versions satisfy.
+  (`sweep_control`, which leaves a runner's alone, `sweep_runner`): Docker up after a restart, the upgrade a `fact`
+  range only newer versions satisfy.
 """
 
 import hashlib
@@ -162,14 +164,19 @@ async def _resolve(http: httpx.AsyncClient, api_url: str, body: dict[str, str], 
 
 
 async def _resolve_matching(http: httpx.AsyncClient, api_url: str, matches: Callable[[str], bool]) -> None:
-    """Resolve each open refusal whose key `matches`, listed first: the control worker's sweep."""
+    """
+    Resolve each open refusal of the control worker's whose key `matches`, listed first: its sweep.
+
+    Never a runner's (`refusal.worker`): the `factory` refusals a runner sends of its projects are its to resolve.
+    """
     response = await http.get(
         f"{api_url.rstrip('/')}/api/v1/notifications",
         params={"notification_type": NotificationType.ERROR.value, "limit": PAGE},
     )
     response.raise_for_status()
     for item in response.json()["items"]:
-        if matches(key := str(item.get("dedupe_key", ""))):
+        sender = (item.get("refusal") or {}).get("worker", RefusalWorker.CONTROL)
+        if sender == RefusalWorker.CONTROL and matches(key := str(item.get("dedupe_key", ""))):
             await _resolve(http, api_url, {"dedupe_key": key})
 
 
@@ -188,7 +195,7 @@ async def resolve_refusals(http: httpx.AsyncClient, api_url: str, project: str, 
 async def resolve_key(http: httpx.AsyncClient, api_url: str, key: str, who: Who = CONTROL_WORKER) -> None:
     """Resolve the open refusal keyed `key`: what refused it passes now. Best effort: a failure is logged."""
     try:
-        if who.runner and not key.startswith(VERSION_REFUSED):  # its own machine's
+        if who.runner and not key.startswith((VERSION_REFUSED, FACTORY_REFUSED)):  # its own machine's
             url = api_url.rstrip("/") + "/api/v1/runner/notifications/resolve"
             (await http.post(url, json={"dedupe_key": key})).raise_for_status()
         else:

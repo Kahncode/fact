@@ -8,10 +8,10 @@ runner watches projects: the control worker serves the factory project alone, wh
 ops only notify and resolve its own refusals and record its generation. A runner loads the new version (building its
 sandbox images), has the API record its repositories (`version_repositories.admit`, through its `runner` route), runs
 its workers, makes it current, records the swap in its generation, and notifies a refusal of its pools' projects
-through its `runner` routes: a version's (`project`, `access`, a sandbox that does not build) and its own machine
-failing (`machine_refused:runner:<id>:<cause>`), which it resolves itself once the cause passes; a `factory` refusal
-(a `fact` range, a shared home) is logged and recorded in its generation, which a runner cannot address to the
-factory. A project the registry no longer lists, or that the runner still keeps pins of (or its generation record
+through its `runner` routes: a version's (`project`, `access`, a sandbox that does not build), its own machine
+failing (`machine_refused:runner:<id>:<cause>`), and a `factory` refusal of one of its projects (a `fact` range, a
+shared home: `factory_refused:<cause>:<subject>`, addressed to the factory and naming the project, also recorded in its
+generation), each of which it resolves itself once the cause passes or a version of the project is made current. A project the registry no longer lists, or that the runner still keeps pins of (or its generation record
 still holds) without the registry listing it, is dropped: the runner removes its pins and forgets it in its
 generation last, once the rest is gone; its Temporal deployment goes with the project's namespace, which the API
 deletes with the project.
@@ -31,7 +31,7 @@ import httpx
 from fact.core import generations
 from fact.core.github import GitHubApp, GitHubAppConfigError, shared_app
 from fact.core.logging import get_logger
-from fact.core.refusals import VERSION_REFUSED, RefusalClass, RefusalWorker, runner_machine_prefix
+from fact.core.refusals import FACTORY_REFUSED, VERSION_REFUSED, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
@@ -159,11 +159,6 @@ def runner_who(machine: Machine | None) -> Who:
     return Who(RefusalWorker.RUNNER, machine.id if machine else None, pools[0] if len(pools) == 1 else None)
 
 
-def runner_notifies(item: Refused) -> bool:
-    """Whether a runner notifies a refusal: all but a `factory` one, which its `runner` routes cannot address."""
-    return item.refusal_class != RefusalClass.FACTORY
-
-
 def _runner_pins(settings: Settings, served: Served) -> dict[str, Any]:
     """Return what a runner keeps of its projects on disk (`kept`) and how it drops a deleted one (`drop`)."""
 
@@ -194,14 +189,11 @@ def _runner_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
         await resolve_refusals(workers.http, settings.api_url, loaded.project, who)  # its version loads now
 
     async def refused(item: Refused) -> None:
-        if runner_notifies(item):
-            await notify_refused(workers.http, settings.api_url, [item], who)
-        else:
-            get_logger("fact.worker").error("factory_refusal_not_notified", project=item.project, error=item.error)
+        await notify_refused(workers.http, settings.api_url, [item], who)
 
     async def resolve(key: str) -> None:
         own = who.machine_id is not None and key.startswith(runner_machine_prefix(who.machine_id))
-        if own or key.startswith(VERSION_REFUSED):  # its own machine's, or its projects' versions'
+        if own or key.startswith((VERSION_REFUSED, FACTORY_REFUSED)):  # its machine's, its projects' or theirs to fix
             await resolve_key(workers.http, settings.api_url, key, who)
 
     async def sweep(failing: set[str]) -> None:

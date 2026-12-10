@@ -1429,7 +1429,10 @@ export interface paths {
         put?: never;
         /**
          * Runner Resolve Refusals
-         * @description Resolve the version refusals of a project of its pools: the one keyed so, or every one of the project.
+         * @description Resolve refusals of a project of its pools: the one keyed so, or every one of the project.
+         *
+         *     Every one of the project: its version refusals and the `factory` ones naming it, as a version of it loads now. One
+         *     keyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.
          */
         post: operations["runner_resolve_refusals_api_v1_runner_refusals_resolve_post"];
         delete?: never;
