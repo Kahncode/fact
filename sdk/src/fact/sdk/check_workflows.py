@@ -47,9 +47,9 @@ def workflow_classes(module: ModuleType) -> list[type[FactWorkflow]]:
     ]
 
 
-def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Problem]]:
-    """Import every workflow file under a module name of its own; the workflows found and the files that failed."""
-    found: list[type[FactWorkflow]] = []
+def import_workflow_modules(fact_dir: Path) -> tuple[dict[str, ModuleType], list[Problem]]:
+    """Import every workflow file under a module name of its own; the modules by file stem and the files that failed."""
+    modules: dict[str, ModuleType] = {}
     problems: list[Problem] = []
     for path in workflow_files(fact_dir):
         name = f"fact_check_{re.sub(r'\W', '_', path.stem)}"
@@ -65,8 +65,14 @@ def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Pro
             sys.modules.pop(name, None)
             problems.append(import_problem(fact_dir, path, exc))
             continue
-        found += workflow_classes(module)
-    return found, problems
+        modules[path.stem] = module
+    return modules, problems
+
+
+def import_workflows(fact_dir: Path) -> tuple[list[type[FactWorkflow]], list[Problem]]:
+    """Import every workflow file under a module name of its own; the workflows found and the files that failed."""
+    modules, problems = import_workflow_modules(fact_dir)
+    return [cls for module in modules.values() for cls in workflow_classes(module)], problems
 
 
 def _agents(cls: type[FactWorkflow]) -> list[Agent[Any] | Interactive[Any]]:

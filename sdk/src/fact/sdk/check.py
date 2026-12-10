@@ -17,7 +17,12 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
-  `body`), names a defined workflow and, with `prompt`, a prompt that exists.
+  `body`), names a defined workflow and, with `prompt`, a prompt that exists;
+- `.fact/hooks/route.py` exists (the factory project's too) with exactly one `@route` function; each hook file
+  (`.fact/hooks/*.py`, `_`-prefixed files skipped) follows the workflow import rules (only `fact.sdk` of fact and the
+  project's own `.fact` modules), imports, names a hook fact knows and defines its hook alone; and `route`, called over
+  sample tasks (every work type and complexity, no labels, an idea, a child; the factory's are onboarding tasks),
+  returns a workflow the version defines on each (`fact.sdk.check_hooks`).
 
 The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
 its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
@@ -40,6 +45,7 @@ from fact.core.project_config import (
     load_repo_config,
 )
 from fact.core.version import VERSION
+from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
 from fact.sdk.check_source import (
     WORKFLOWS,
@@ -52,9 +58,10 @@ from fact.sdk.check_source import (
 from fact.sdk.check_workflow_files import workflow_file_problems
 from fact.sdk.check_workflows import (
     config_names_problems,
-    import_workflows,
+    import_workflow_modules,
     workflow_classes,
     workflow_harnesses,
+    workflow_name,
     workflow_problems,
 )
 
@@ -63,6 +70,8 @@ __all__ = [
     "check",
     "config_names_problems",
     "config_problems",
+    "hook_file_problems",
+    "hook_problems",
     "import_problem",
     "is_factory_dir",
     "main",
@@ -76,6 +85,9 @@ __all__ = [
     "workflow_harnesses",
     "workflow_problems",
 ]
+
+
+CHECK_PACKAGE = "fact_check_project"  # the package the check imports a `.fact/`'s hooks under (`check_hooks`)
 
 
 def is_factory_dir(fact_dir: Path) -> bool:
@@ -112,13 +124,19 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     problems += static_problems(fact_dir)
     if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
-    workflows, failed = import_workflows(fact_dir)
+    problems += hook_file_problems(fact_dir)
+    modules, failed = import_workflow_modules(fact_dir)
+    workflows = [cls for module in modules.values() for cls in workflow_classes(module)]
     problems += failed + workflow_problems(workflows, fact_dir)
     if config is not None and not failed:
         problems += config_names_problems(config, workflows)
     if not failed:
         problems += workflow_file_problems(fact_dir, workflows)
     problems += schedule_problems(fact_dir, None if failed else workflows)
+    if not failed:
+        hooks, broken = import_hooks(fact_dir, CHECK_PACKAGE, modules)
+        names = [workflow_name(cls) for cls in workflows]
+        problems += broken or hook_problems(fact_dir, hooks, names, factory=is_factory_dir(fact_dir))
     return problems
 
 

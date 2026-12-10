@@ -25,6 +25,7 @@ from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.gates import GateDecision
 from fact.core.harness_spec import Harness, Secret
+from fact.core.hooks import TaskInfo
 from fact.core.onboarding import Home, HomeState, OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.proposal import ApplyResult, Proposal
 from fact.core.types import RunResult
@@ -33,6 +34,7 @@ from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.checks import Checks
 from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
+from fact.sdk.hooks import route
 from fact.sdk.human import PendingGate
 from fact.sdk.interactive import Interactive
 from fact.sdk.onboarding import Activate, Detect, SetupChecklist, seed_home
@@ -71,12 +73,14 @@ __all__ = [
     "Stage",
     "StageGroup",
     "StepExecutor",
+    "TaskInfo",
     "Workflow",
     "claude_code",
     "codex",
     "harness",
     "pi",
     "review_context",
+    "route",
     "secret",
     "seed_home",
     "workflow",

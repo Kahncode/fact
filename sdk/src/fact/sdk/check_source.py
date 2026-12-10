@@ -1,8 +1,9 @@
 """
-The static half of `fact.sdk.check`: a workflow file's imports and calls, read from its syntax tree before it runs.
+The static half of `fact.sdk.check`: a workflow or hook file's imports and calls, read from its syntax tree before it runs.
 
-A workflow imports only `fact.sdk` of fact (its `__all__`), never `temporalio`, `fact.core` or a `fact.sdk.<module>`,
-and never calls `execute_activity`: steps run activities, workflows never do.
+A workflow (`.fact/workflows/*.py`) or a project hook (`.fact/hooks/*.py`) imports only `fact.sdk` of fact (its
+`__all__`) and the project's own `.fact` modules (relative imports), never `temporalio`, `fact.core` or a
+`fact.sdk.<module>`, and never calls `execute_activity`: steps run activities, workflows and hooks never do.
 """
 
 import ast
@@ -13,6 +14,7 @@ from pathlib import Path
 import fact.sdk
 
 WORKFLOWS = "workflows"
+HOOKS_DIR = "hooks"
 ALLOWED_MODULE = "fact.sdk"  # the one module of fact a project workflow imports
 FORBIDDEN_ROOTS = ("temporalio", "fact")  # of these, only `fact.sdk` itself
 FORBIDDEN_CALLS = frozenset({"execute_activity", "start_activity", "execute_local_activity", "start_local_activity"})
@@ -34,6 +36,11 @@ class Problem:
 def workflow_files(fact_dir: Path) -> list[Path]:
     """Return the workflow files the worker loads: `.fact/workflows/*.py`, sorted, `_`-prefixed ones skipped."""
     return [p for p in sorted((fact_dir / WORKFLOWS).glob("*.py")) if not p.name.startswith("_")]
+
+
+def hook_files(fact_dir: Path) -> list[Path]:
+    """Return the project hook files the worker loads: `.fact/hooks/*.py`, sorted, `_`-prefixed ones skipped."""
+    return [p for p in sorted((fact_dir / HOOKS_DIR).glob("*.py")) if not p.name.startswith("_")]
 
 
 def where_in(fact_dir: Path, path: Path) -> str:
@@ -73,8 +80,8 @@ def _called(node: ast.Call) -> str | None:
     return func.id if isinstance(func, ast.Name) else None
 
 
-def source_problems(source: str, where: str) -> list[Problem]:
-    """Check one workflow file's imports and calls from its syntax tree; a file that does not parse is a problem."""
+def source_problems(source: str, where: str, what: str = "a workflow") -> list[Problem]:
+    """Check one workflow (or hook, `what`) file's imports and calls from its syntax tree; one that does not parse is a problem."""
     try:
         tree = ast.parse(source, filename=where)
     except SyntaxError as exc:
@@ -85,7 +92,7 @@ def source_problems(source: str, where: str) -> list[Problem]:
             problems += [
                 Problem(
                     where,
-                    f"line {node.lineno}: imports {m}; a workflow imports only {ALLOWED_MODULE} of fact",
+                    f"line {node.lineno}: imports {m}; {what} imports only {ALLOWED_MODULE} of fact",
                     node.lineno,
                 )
                 for m in _imported(node)
@@ -102,7 +109,9 @@ def source_problems(source: str, where: str) -> list[Problem]:
         elif isinstance(node, ast.Call) and (name := _called(node)) in FORBIDDEN_CALLS:
             problems.append(
                 Problem(
-                    where, f"line {node.lineno}: calls {name}; steps run activities, workflows never do", node.lineno
+                    where,
+                    f"line {node.lineno}: calls {name}; steps run activities, workflows and hooks never do",
+                    node.lineno,
                 )
             )
     return problems
@@ -137,8 +146,10 @@ def _at(fact_dir: Path, path: Path, file: Path, line: int, message: str) -> Prob
 
 
 def static_problems(fact_dir: Path) -> list[Problem]:
-    """Check every workflow file's imports and calls, without running anything."""
+    """Check every workflow and hook file's imports and calls, without running anything."""
     problems: list[Problem] = []
     for path in workflow_files(fact_dir):
         problems += source_problems(path.read_text(encoding="utf-8"), where_in(fact_dir, path))
+    for path in hook_files(fact_dir):
+        problems += source_problems(path.read_text(encoding="utf-8"), where_in(fact_dir, path), "a hook")
     return problems

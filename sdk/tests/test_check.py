@@ -278,7 +278,7 @@ def test_a_wrong_schedule_fails_naming_its_file(tmp_path: Path, fields: str, fou
     assert found in problem.message
 
 
-def test_the_shipped_factory_project_passes_with_no_workflow_file() -> None:
+def test_the_shipped_factory_project_passes() -> None:
     assert check.check(REPO_ROOT / "factory" / ".fact") == []
 
 

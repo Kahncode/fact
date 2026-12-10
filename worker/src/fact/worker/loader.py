@@ -4,7 +4,9 @@ Load each project's workflows from its home repository, pinned to one SHA.
 For a project: ask the home repository for its default branch's SHA (`git ls-remote`), clone it and check that SHA
 out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already there), and import
 `.fact/workflows/*.py` under module names unique to the project and SHA. The modules are found by a meta path finder,
-so the workflow sandbox can import them again by name. A version's `runner_pool` names one of its own pools (`pools`,
+so the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
+`fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`), so a hook imports
+the very workflow classes its version registers; the `fact.hook` workflow calls them (`hook_workflow.py`). A version's `runner_pool` names one of its own pools (`pools`,
 keyed `<project>/<pool>`; the factory project's are the factory settings'). When its pool is `docker` (on a runner
 with an entry for the pool, `runner.pools`, when the entry says so), build the sandbox images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken
 workflow.
@@ -44,6 +46,9 @@ from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
+from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
+from fact.sdk.check_workflows import workflow_name
+from fact.sdk.hooks import Hook
 from fact.worker.git_push import run_git
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
 from fact.worker.runners.workspace_files import make_writable_and_retry
@@ -77,6 +82,7 @@ class ProjectWorkflows:
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
     default_sandbox: str | None = None  # for a workflow naming no sandbox (`docker` pool)
     repositories: tuple[RepositoryConfig, ...] = ()  # those its `.fact/project.yaml` lists
+    hooks: Mapping[str, Hook] = field(default_factory=dict)  # its project hooks by name (`.fact/hooks/<hook>.py`)
 
     @property
     def task_queue(self) -> str:
@@ -201,6 +207,22 @@ def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWor
     return tuple(found)
 
 
+def package_name(project: str, sha: str) -> str:
+    """Return the package a version's hooks are imported under, beside its workflow modules."""
+    return f"fact_project_{_ident(project)}_{sha[:SHORT_SHA]}"
+
+
+def load_hooks(
+    project: str, checkout: Path, sha: str, workflows: Sequence[type[FactWorkflow]]
+) -> tuple[dict[str, Hook], list[check.Problem]]:
+    """Import every `.fact/hooks/*.py` of the checkout and check them (`fact.sdk.check_hooks`); the hooks and problems."""
+    fact_dir = checkout / FACT_DIR
+    modules = {file.stem: sys.modules[module_name(project, sha, file)] for file in check.workflow_files(fact_dir)}
+    hooks, problems = import_hooks(fact_dir, package_name(project, sha), modules)
+    names = [workflow_name(cls) for cls in workflows]
+    return hooks, problems or hook_problems(fact_dir, hooks, names, factory=is_factory(project))
+
+
 def _refuse(project: str, problems: list[check.Problem]) -> None:
     """Refuse the version when `fact.sdk.check` found problems, naming each one."""
     if problems:
@@ -212,16 +234,23 @@ def _refuse(project: str, problems: list[check.Problem]) -> None:
 
 def checked_workflows(
     project: str, checkout: Path, sha: str, config: ProjectConfig | None
-) -> tuple[type[FactWorkflow], ...]:
-    """Check the workflow files, load them, then check what they declare (`fact.sdk.check`); refuse on a problem."""
+) -> tuple[tuple[type[FactWorkflow], ...], dict[str, Hook]]:
+    """
+    Check the workflow and hook files, load them, then check what they declare (`fact.sdk.check`); refuse on a problem.
+
+    The workflows and the hooks by name.
+    """
     fact_dir = checkout / FACT_DIR
-    _refuse(project, check.repo_config_problems(fact_dir) + check.static_problems(fact_dir))
+    static = check.repo_config_problems(fact_dir) + check.static_problems(fact_dir) + hook_file_problems(fact_dir)
+    _refuse(project, static)
     workflows = load_workflows(project, checkout, sha)
     problems = check.workflow_problems(workflows, fact_dir)
     if config is not None:
         problems += check.config_names_problems(config, workflows)
     _refuse(project, problems)
-    return workflows
+    hooks, problems = load_hooks(project, checkout, sha, workflows)
+    _refuse(project, problems)
+    return workflows, hooks
 
 
 async def load_project(  # noqa: PLR0913
@@ -295,7 +324,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         if build_sandboxes and (entry := settings.runner.entry(pool.name)) is not None:
             pool = entry.run_as(pool)  # a runner runs a pool it has an entry for as the entry says
         default_sandbox = config.default_sandbox if config is not None else None
-        workflows = checked_workflows(project, checkout, sha, config)
+        workflows, hooks = checked_workflows(project, checkout, sha, config)
         if secrets is not None or build_sandboxes:
             check_secrets(project, workflows, runner_secrets(pool.name) if secrets is None else secrets)
         images: Mapping[str, str] = {}
@@ -317,7 +346,18 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     version = version_id(factory, config_version)
     repositories = tuple(config.repositories) if config is not None else ()
     return ProjectWorkflows(
-        project, home, sha, checkout, version, workflows, pool, images, config_version, default_sandbox, repositories
+        project,
+        home,
+        sha,
+        checkout,
+        version,
+        workflows,
+        pool,
+        images,
+        config_version,
+        default_sandbox,
+        repositories,
+        hooks,
     )
 
 
