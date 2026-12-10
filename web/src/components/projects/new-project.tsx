@@ -225,14 +225,19 @@ function Create({
       </Section>
       <Section title="Set up the project">
         <TemplateOptions home={home} choices={choices} onChange={setChoices} />
-        <RadioCards
-          title="Where its tasks run"
-          value={choices.runner_pool}
-          options={WHERE}
-          onChange={(runner_pool) => {
-            setChoices({ ...choices, runner_pool });
-          }}
-        />
+        <div className="flex flex-col gap-2">
+          <RadioCards
+            title="Where its tasks run"
+            value={choices.runner_pool}
+            options={WHERE}
+            onChange={(runner_pool) => {
+              setChoices({ ...choices, runner_pool });
+            }}
+          />
+          <p className="text-sm text-muted-foreground">
+            You connect the machine while fact sets the project up.
+          </p>
+        </div>
       </Section>
       <div className="flex flex-col gap-3">
         <Button

@@ -115,4 +115,7 @@ test("a home with .fact/ says it is used as it is, and still asks where its task
   );
   expect(screen.queryByRole("radiogroup", { name: "Tasks" })).not.toBeInTheDocument();
   expect(screen.getByRole("radiogroup", { name: "Where its tasks run" })).toBeInTheDocument();
+  expect(
+    screen.getByText("You connect the machine while fact sets the project up."),
+  ).toBeInTheDocument();
 });
