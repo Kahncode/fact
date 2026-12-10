@@ -8,6 +8,7 @@ license = "Apache-2.0"
 dependencies = [
     "complexipy>=9.0.0",
     "deptry>=0.24",
+    "grimp>=3.20",
     "lizard>=1.26.1",
     "mccabe>=0.7.0",
     "pathspec>=1.0.0",

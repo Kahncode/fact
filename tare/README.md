@@ -30,7 +30,7 @@ compiler API, which TypeScript 7 does not export. Without them, the plugin recor
 snapshot and measures the rest.
 
 ```
-npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage
+npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser
 ```
 
 ```
@@ -60,7 +60,7 @@ today, and not after `--until`), its 30-day window the same way. A window is wri
 ## What a snapshot holds
 
 - `date`, `commit` (`sha`, `date`), `tare` (its version), `tools` (every tool's version: scc, jscpd, lizard,
-  complexipy, vulture, mccabe, deptry, git, node and the TypeScript plugin's packages, `missing` for one not
+  complexipy, vulture, mccabe, deptry, grimp, git, node and the TypeScript plugin's packages, `missing` for one not
   installed), `schema`
 - `layout`: what detection found, as `tare detect` prints it
 - `lines` (scc): files, lines, code, comment, blank and bytes in total, per category (`app`, `test`, `docs`,
@@ -101,6 +101,13 @@ and a log or linear scale. Its sections:
   rework of each module and the 20 files with the most reworked lines.
 - **Structure**: cyclomatic and cognitive complexity (avg, p95, max) next to function length; the function length and
   file size distributions; the modules count and the size of the largest, median and smallest module.
+- **Dependencies**: the import edges and the cycle breakers of each Python package and TypeScript project over time,
+  and the largest fan-in and fan-out of a module; then, for the last day, the module graph of the package or project
+  picked (the most tangled first), drawn with Cytoscape.js (from jsDelivr, with its integrity hash): zoom with the
+  wheel, pan by dragging, click a module for what it imports and what imports it; cycle breakers are the thick red
+  links, and listed below it, beside every graph's counts. A Python package is drawn between its children (each
+  squashed with its descendants, as import-linter draws it), a TypeScript project between its files. `data.json`
+  holds the graphs of the last day alone, and every day's counts.
 - **Detected layout** of any day, and the tool versions per day.
 
 A metric a day does not hold (an older snapshot, a language without the plugin that measures it) leaves a gap. The
@@ -110,7 +117,9 @@ site depends only on the data and the title: built again from the same data, it 
 
 The composite action `Kahncode/fact/tare` runs the whole daily cycle. It checks the repository out with its full
 history and its data branch (an orphan branch holding only the daily JSON files, `tare-data` unless `data-branch` says
-otherwise, created on the first run), installs this tare with its locked dependencies, scc and jscpd at pinned versions,
+otherwise, created on the first run), installs this tare with its locked dependencies, scc, jscpd and
+dependency-cruiser (with TypeScript) at pinned versions (the TypeScript plugin's other tools are not installed, so
+they are recorded as missing),
 measures every day not stored yet up to yesterday (UTC; so each stored day is whole, and a rerun the same day adds no
 file and deploys the same page), commits the new days to the data branch, builds the page and deploys it with GitHub
 Pages' deploy action. Nothing is committed to the measured branch, so the daily run starts no CI and leaves its history
@@ -193,6 +202,14 @@ names:
 | `complexity_cap` | ruff's C901 cap (mccabe) | the repository's ESLint `complexity` limit, when it sets one |
 | `type_looseness` | annotation coverage, `Any`, `cast(` | type-coverage, `as` casts, non-null `!` assertions |
 | dependencies | deptry (`dependencies`) | knip (`dead_code`: `dependencies`, `unlisted`) |
+| `import_graph` | grimp, per top-level package | dependency-cruiser |
+
+`import_graph` has the same shape in both: `modules`, `edges` (imports between two of its modules, each pair once),
+`fan_in` and `fan_out` (the largest number of modules importing one module, or one module imports, and the first
+module by name with it), `cycle_breakers` (the imports whose removal would leave it acyclic, as grimp's
+`nominate_cycle_breakers` picks them: import-linter's `drawgraph --show-cycle-breakers`; each `[importer, imported]`),
+`cycles` (the groups of nodes that all reach one another, at the level the breakers are picked) and `imports` (each
+importing module and the modules it imports). It needs no import-linter contract.
 
 - **Python** (`python`): cognitive complexity (complexipy: average, p95, max, distribution, functions over 15), dead
   code (vulture at 60% confidence, over the app files: items, lines, by type), suppression comments (`noqa`,
@@ -203,6 +220,14 @@ names:
   the dependencies never imported (`unused`), `transitive`, `misplaced_dev` and `standard_library`. deptry maps
   modules to packages from tare's environment, not the project's, so a package imported under another name (`pyjwt`
   as `jwt`) shows as both missing and unused.
+  The `import_graph` (`packages`, keyed by dotted name) holds each top-level package: an app folder with an
+  `__init__.py` whose parent has none; the folders between it and its source root (a `src` folder, a folder with a
+  `pyproject.toml`, `setup.py` or `setup.cfg`, or the repository's root) are its namespace, so
+  `core/src/fact/core` is `fact.core`. grimp builds each one in a process of its own, with its source root on the
+  path (reading the files, never importing them), over its modules alone: imports of other packages are left out.
+  Its cycle breakers are picked between the package's children, each squashed with its descendants, and each is one
+  real import between two of them; its `cycles` are between children too. A package an installed module of the same
+  name would shadow (one named as a standard library module) is recorded as an error.
 - **TypeScript and JavaScript** (`typescript`), per project: each `package.json` folder, and each `tsconfig.json`
   folder outside any; a file belongs to the deepest one holding it. Over its TypeScript and JavaScript app and test
   files (generated ones left out):
@@ -220,7 +245,12 @@ names:
     enum members, the unused dependencies, the unlisted ones (imported, not declared) and unlisted binaries;
   - `suppressions`: the markers written after `//` or `/*` (a string holding one counts too);
   - `type_looseness.type_coverage` (type-coverage over the project's `tsconfig.json`, or each tsconfig a solution
-    config references): identifiers, typed, `any` and the typed share; skipped without a `tsconfig.json`.
+    config references): identifiers, typed, `any` and the typed share; skipped without a `tsconfig.json`;
+  - `import_graph` (dependency-cruiser, `depcruise` on PATH, no dependency-cruiser config of the repository): the
+    imports between the project's app files (tests left out; type-only imports count, as grimp counts Python's),
+    resolved through its tsconfig's `paths` (its own, or the referenced one setting `paths` or `baseUrl`); packages
+    and files outside the project are left out. Its cycles and cycle breakers are between files, the breakers picked
+    by grimp's same algorithm.
 
 ## Develop
 
