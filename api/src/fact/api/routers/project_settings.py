@@ -185,8 +185,6 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
         WorkflowOut(
             name=n,
             path=f"{FACT_DIR}/{WORKFLOWS_DIR}/{c.file}{SOURCE_SUFFIX}",
-            types=[],
-            complexities=[],
             stages=[],
             change_sets=c.change_sets,
         )

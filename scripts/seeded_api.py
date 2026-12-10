@@ -135,9 +135,7 @@ WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
 class Standard(Workflow):
     ship = ChangeSet(merge_method="rebase")
 """
-WORKFLOW_YAML = """serves:
-  types: [feature, bug]
-stages:
+WORKFLOW_YAML = """stages:
   implement:
     prompt: implement
 """
