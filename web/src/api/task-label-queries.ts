@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { refusal, useRefetchTasks, type TaskDetail } from "@/api/task-queries";
+import { refusal } from "@/api/refusal";
+import { useRefetchTasks, type TaskDetail } from "@/api/task-queries";
 
 // Editing fact's labels on a task from its page (`PATCH .../tasks/{key}/labels`): ready, priority, type, complexity;
 // and syncing a task from its tracker now (`POST .../tasks/{key}/sync`).

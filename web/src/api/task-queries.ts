@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
 import { isScheduleOff, taskStatus } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
@@ -113,15 +114,6 @@ export function useTask(project: string, key: string) {
       return found && fromMirror(found);
     },
   });
-}
-
-/** The API's words for a refusal: its `detail`, a message or `{message, ...}` (unfinished dependencies). */
-export function refusal(error: unknown, response: Response): Error {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  if (typeof detail === "string") return new Error(detail);
-  const message = (detail as { message?: unknown } | undefined)?.message;
-  if (typeof message === "string") return new Error(message);
-  return new Error(`the API answered ${String(response.status)}`);
 }
 
 export function useRefetchTasks() {

@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { detailOf } from "@/lib/api-errors";
+import { refusal } from "@/api/refusal";
 
 // An onboarding project's reads and actions (docs/spec/12-integrations.md, Onboarding a project): its task in the
 // factory project with the task's latest run, Restart and Abandon (both the project's admins': the run is the
@@ -28,11 +28,11 @@ export function useAbandon(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (closePr: boolean) => {
-      const { data, error } = await api.POST("/api/v1/projects/{project}/abandon", {
+      const { data, error, response } = await api.POST("/api/v1/projects/{project}/abandon", {
         params: { path: { project } },
         body: { close_pr: closePr },
       });
-      if (error) throw new Error(detailOf(error, "the API refused"));
+      if (error) throw refusal(error, response);
       return data;
     },
     onSuccess: () =>
@@ -49,10 +49,13 @@ export function useRestart(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/api/v1/projects/{project}/onboarding/restart", {
-        params: { path: { project } },
-      });
-      if (error) throw new Error(detailOf(error, "the API refused"));
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/onboarding/restart",
+        {
+          params: { path: { project } },
+        },
+      );
+      if (error) throw refusal(error, response);
       return data;
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),

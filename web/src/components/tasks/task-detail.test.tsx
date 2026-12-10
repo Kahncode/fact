@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -448,6 +449,36 @@ test("Drop opens a form under the header, and Enter drops the task with the note
   await waitFor(() => {
     expect(screen.queryByRole("form", { name: "Drop task" })).toBeNull();
   });
+});
+
+test("a drop the API refuses as not valid says which field and why", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/drop", ({ response }) =>
+      response.untyped(
+        HttpResponse.json(
+          {
+            detail: [
+              {
+                loc: ["body", "note"],
+                msg: "String should have at most 4000 characters",
+                type: "string_too_long",
+                ctx: { max_length: 4000 },
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    ),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={IDEA} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+  const form = screen.getByRole("form", { name: "Drop task" });
+  fireEvent.keyDown(within(form).getByRole("textbox", { name: /^Reason/ }), { key: "Enter" });
+
+  expect(await within(form).findByText(/note: at most 4000 characters/)).toBeInTheDocument();
 });
 
 test.each<[string, Schemas["TaskDetail"], boolean]>([

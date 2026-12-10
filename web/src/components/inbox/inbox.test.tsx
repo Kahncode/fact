@@ -131,6 +131,37 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
+// FastAPI's answer to a request that does not validate: a list of problems, each with its field and limit.
+const NOTE_TOO_LONG = {
+  detail: [
+    {
+      loc: ["body", "note"],
+      msg: "String should have at most 4000 characters",
+      type: "string_too_long",
+      ctx: { max_length: 4000 },
+    },
+  ],
+};
+
+test("a gate's answer the API refuses as not valid says which field and why", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  server.use(
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", ({ response }) =>
+      // the schema types `ctx` as empty: Pydantic fills it all the same
+      response.untyped(HttpResponse.json(NOTE_TOO_LONG, { status: 422 })),
+    ),
+  );
+  renderWithRouter(<OpenInbox />);
+
+  fireEvent.click(
+    await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
+  );
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  fireEvent.click(within(pane).getByRole("button", { name: /Reject/ }));
+
+  expect(await within(pane).findByText(/note: at most 4000 characters/)).toBeInTheDocument();
+});
+
 test("the keyboard opens the highlighted item and rejects its gate", async () => {
   const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);

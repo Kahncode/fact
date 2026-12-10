@@ -1,15 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { refusal } from "@/api/refusal";
 
 // What a person does to a run from its page: stop it, add an instruction, answer its gate. Each refetches the run.
-
-/** The API's own words for a refusal (`{"detail": "..."}`), such as a run no longer in Temporal. */
-function refusal(error: unknown, response: Response): Error {
-  const detail = (error as { detail?: unknown } | undefined)?.detail;
-  const text = typeof detail === "string" ? detail : `the API answered ${String(response.status)}`;
-  return new Error(text);
-}
 
 /** The run, its live status (the instruction now queued) and the lists showing it. */
 function useRefetchRun() {
