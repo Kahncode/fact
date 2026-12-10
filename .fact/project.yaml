@@ -1,18 +1,16 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.18 only (a range is one minor): no version before 0.14 puts the task block above every prompt, so these prompts name no task placeholder.
-fact: "~0.18"
+# 0.19 only (a range is one minor): no version before 0.14 puts the task block above every prompt, so these prompts name no task placeholder.
+fact: "~0.19"
 repositories:
   - full_name: Kahncode/fact
     role: factory
 task_source:
   type: github
   repo: Kahncode/fact
-# `default`: the workflow of a task no workflow file serves (each file's `serves` picks the tasks it takes).
 # `plan`: the planning workflow Plan and New task start (.fact/workflows/plan.py), named here as a scheduled task names
-# its own; `serves` never routes to it.
+# its own. Which workflow a task's run takes is the `route` hook's code (.fact/hooks/route.py).
 workflows:
-  default: standard
   plan: plan
 # What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
 # folder, `**` across folders); a checkpoint touching anything else pushes nothing.

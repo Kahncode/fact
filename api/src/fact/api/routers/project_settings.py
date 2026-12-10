@@ -68,8 +68,6 @@ class WorkflowOut(BaseModel):
     name: str
     # the file in the home repository, such as `.fact/workflows/standard.yaml`; its code (`standard.py`) when it has none
     path: str
-    types: list[str]  # the task types it serves; empty: any
-    complexities: list[str]  # the complexities it serves; empty: any
     stages: list[WorkflowStageOut]  # as the file orders them
     # its `ChangeSet` steps as its code declares them: how each merges and classifies
     change_sets: list[ChangeSetSettings] = []
@@ -140,8 +138,6 @@ def _workflow_out(name: str, config: WorkflowConfig) -> WorkflowOut:
     return WorkflowOut(
         name=name,
         path=f"{FACT_DIR}/{WORKFLOWS_DIR}/{name}{WORKFLOW_SUFFIX}",
-        types=list(config.serves.types),
-        complexities=list(config.serves.complexities),
         stages=stages,
     )
 
@@ -184,7 +180,7 @@ async def _read_workflows(settings: Settings, row: Project) -> ProjectWorkflows:
         )
         for n, c in configs.items()
     ]
-    # a workflow with no file beside its code is valid (docs/spec/09): listed from its code, with the defaults' serves
+    # a workflow with no file beside its code is valid (docs/spec/09): listed from its code, with no stage settings
     workflows += [
         WorkflowOut(
             name=n,

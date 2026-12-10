@@ -34,6 +34,7 @@ SCRUBBED = frozenset({
     "task_messages.body",  # the conversation
     "tasks.title",  # the tracker's text, a person's
     "tasks.body",
+    "tasks.route_held_for",  # a routing error, from the project's code
     "upgrade_restarts.note",
 })  # fmt: skip
 
@@ -153,6 +154,7 @@ EXEMPT: dict[str, str] = {
     "tasks.untrusted_by": _LOGIN,
     "tasks.untrusted_how": _ENUM,
     "tasks.trust_held_for": "a login and how",
+    "tasks.route_held_build": "a build id: git SHAs",
     "tasks.prompt": "a prompt file's name",
     "tasks.complexity": _ENUM,
     "tasks.cron": "a cron expression",

@@ -854,6 +854,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/route-holds/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release Route Holds
+         * @description Release the project's routing holds another version than `build_id` answered; 404 for an unknown project.
+         *
+         *     The tasks released are offered to the scheduler at once, after the response.
+         */
+        post: operations["release_route_holds_api_v1_projects__project__route_holds_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/runs": {
         parameters: {
             query?: never;
@@ -4243,6 +4265,16 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /** RouteHoldsRelease */
+        RouteHoldsRelease: {
+            /** Build Id */
+            build_id: string;
+        };
+        /** RouteHoldsReleased */
+        RouteHoldsReleased: {
+            /** Released */
+            released: string[];
+        };
         /** RunCreate */
         RunCreate: {
             /** Complexity */
@@ -5923,8 +5955,6 @@ export interface components {
              * @default []
              */
             change_sets: components["schemas"]["ChangeSetSettings"][];
-            /** Complexities */
-            complexities: string[];
             lines?: components["schemas"]["LineRange"] | null;
             /** Name */
             name: string;
@@ -5932,8 +5962,6 @@ export interface components {
             path: string;
             /** Stages */
             stages: components["schemas"]["WorkflowStageOut"][];
-            /** Types */
-            types: string[];
         };
         /** WorkflowStageOut */
         WorkflowStageOut: {
@@ -7563,6 +7591,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_route_holds_api_v1_projects__project__route_holds_release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteHoldsRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteHoldsReleased"];
                 };
             };
             /** @description Validation Error */

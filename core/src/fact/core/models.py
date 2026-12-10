@@ -250,6 +250,10 @@ class MirroredTask(Base):
     untrusted_by: Mapped[str | None] = mapped_column(String(100))  # who made it untrusted; None: fact cannot tell
     untrusted_how: Mapped[str | None] = mapped_column(String(20))  # `author`, `label` or `edit`
     trust_held_for: Mapped[str | None] = mapped_column(String(130))  # the `<how>:<login>` it was held for, once
+    # the routing error a scheduled start held it for, once (`fact.api.routing_holds`), and the build id of the version
+    # that answered it (None: none answered, a timeout); a new config version made current releases it
+    route_held_for: Mapped[str | None] = mapped_column(Text)
+    route_held_build: Mapped[str | None] = mapped_column(String(200))
     # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
     body: Mapped[str | None] = mapped_column(Text)  # the task body inline
     prompt: Mapped[str | None] = mapped_column(String(200))  # else its body's prompt, `.fact/prompts/<prompt>.md`

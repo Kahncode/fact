@@ -2,9 +2,9 @@
 Start a run: find the task's project, read the task from its default branch, and build the workflow input.
 
 An internal task (`fact:<project>/<name>`) is read from its mirror row instead (`find_internal`). A scheduled task runs
-the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body, on a
+the workflow its file names, never routed, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
-`serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
+its project's `route` hook routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
 project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
 and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
 A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
@@ -40,7 +40,7 @@ from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfi
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
-from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
+from fact.core.workflow_config import WorkflowConfig, workflow_stages
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -73,7 +73,9 @@ class FoundTask:
     config: ProjectConfig
     check: TaskCheck
     workflows: dict[str, WorkflowConfig] = field(default_factory=dict)  # the project's workflow files, by name
-    workflow: str | None = None  # the workflow it runs, named by its schedule file; None: `serves` routes it
+    # the workflow it runs: named by its schedule file (or planning, AI edit), else the one `route` chose for this start;
+    # None: not routed yet
+    workflow: str | None = None
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
     subject: Subject | None = None  # an internal task's subject project, when not its own
@@ -387,9 +389,10 @@ def workflow_type(found: FoundTask) -> str:
     """
     Return the workflow the task runs.
 
-    The one it names (a scheduled task), else the one whose file serves its type and complexity, else the default.
+    The one it names (a scheduled task, planning, AI edit), else the one its project's `route` hook chose for this
+    start (`fact.api.routing`, set by `start_task` before the run is built).
     """
-    if found.workflow is not None:
-        return found.workflow
-    task = found.check.task
-    return select_workflow(found.workflows, found.config.default_workflow or "", task.type, task.complexity)
+    if found.workflow is None:
+        msg = f"{found.check.task.key} names no workflow and was not routed"
+        raise ValueError(msg)
+    return found.workflow

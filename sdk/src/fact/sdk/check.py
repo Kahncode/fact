@@ -11,8 +11,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - every prompt they name (`.fact/prompts/<name>.md`: each `Agent`'s, the `Checks` fix prompt, the framework's agent
   stages such as `classify`) and every repository file a `Script` names in its command exists;
 - the step declarations are valid (each harness a `Harness`, one declaring `resume` wherever a step resumes its
-  session: an `Interactive` step, an `Agent` that asks), and `workflows.default` (and `workflows.plan`, when set) in `.fact/project.yaml`
-  names a workflow that exists;
+  session: an `Interactive` step, an `Agent` that asks), and `workflows.plan`, when set, in `.fact/project.yaml` names a
+  workflow that exists;
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;

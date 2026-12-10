@@ -23,9 +23,7 @@ repositories:
     role: app
 task_source:
   type: {source_type}
-{extra}workflows:
-  default: standard
-"""
+{extra}"""
 EDITED = "gh:acme/widget#1"
 SPEC = ApplyProposalInput(
     run_id="r1",

@@ -11,15 +11,13 @@ from pathlib import Path
 PROJECT = "acme"
 TASK_REPO = "acme/app"
 PROJECT_YAML = f"""name: acme
-fact: "~0.18"
+fact: "~0.19"
 repositories:
   - full_name: acme/home
     role: backend
 task_source:
   type: github
   repo: {TASK_REPO}
-workflows:
-  default: standard
 runner_pool: local
 experiments:  # every run gets `always`; `rare` (one run in a trillion) leaves it the default
   always:

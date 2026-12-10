@@ -18,15 +18,13 @@ from task_repo import write
 
 PROJECT = "issues"
 PROJECT_YAML = """name: issues
-fact: "~0.18"
+fact: "~0.19"
 repositories:
   - full_name: acme/app
     role: app
 task_source:
   type: github
   repo: acme/app
-workflows:
-  default: standard
 """
 _READY = [{"name": "fact:ready"}, {"name": "type:bug"}]
 ISSUES = {

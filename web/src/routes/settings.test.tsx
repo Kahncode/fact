@@ -70,8 +70,6 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
     {
       name: "standard",
       path: ".fact/workflows/standard.yaml",
-      types: ["feature"],
-      complexities: [],
       stages: [{ stage: "checks", prompt: "fix_checks", max_fixes: 3 }],
       change_sets: [
         {

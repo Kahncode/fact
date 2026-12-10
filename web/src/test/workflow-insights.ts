@@ -139,8 +139,6 @@ export const WORKFLOWS: Schemas["ProjectWorkflows"] = {
     {
       name: "standard",
       path: ".fact/workflows/standard.yaml",
-      types: [],
-      complexities: [],
       stages: [],
       change_sets: [],
     },

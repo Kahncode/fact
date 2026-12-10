@@ -35,6 +35,7 @@ from fact.worker.namespaces import TemporalClients
 from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
+from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
 from fact.worker.runners import LocalRunner
 from fact.worker.scheduler import delete_leftover_schedule
@@ -86,6 +87,7 @@ async def run_control(generation: str | None = None) -> None:
         if served.current:
             for loaded in projects:
                 await resolve_refusals(http, settings.api_url, loaded.project)
+                await release_route_holds(http, settings.api_url, loaded.project, loaded.version)
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
         await delete_leftover_schedule(clients.factory)
