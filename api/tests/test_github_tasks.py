@@ -72,7 +72,7 @@ async def test_start_refuses_an_issue_under_a_parent_not_ready(
     assert detail["not_ready_ancestor"] == "gh:acme/app#20"
     assert "gh:acme/app#20" in detail["message"]
 
-    async def no_temporal(_connection: object) -> None:
+    async def no_temporal(_connection: object, _namespace: str | None = None) -> None:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, "no Temporal in this test")
 
     monkeypatch.setattr(run_start_router, "connect_temporal", no_temporal)

@@ -34,6 +34,7 @@ from temporalio import activity, workflow
 from temporalio.client import Client, WorkflowExecutionStatus, WorkflowHandle
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.runtime import Runtime, TelemetryConfig
+from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker
 
 POOL = "test"
@@ -141,7 +142,7 @@ async def runners(client: Client, machines: list[Machine], tmp_path: Path, size:
                 data_converter=pydantic_data_converter,
                 runtime=Runtime(telemetry=TelemetryConfig()),
             )
-            m.slots = Slots(POOL, size, tmp_path / f"{m.name}.json", own)
+            m.slots = Slots(POOL, size, tmp_path / f"{m.name}.json", [own])
             for worker in m.workers(own, m.slots):
                 await stack.enter_async_context(worker)
         yield
@@ -248,10 +249,13 @@ class _Temporal:
         self._statuses = statuses
 
     def get_workflow_handle(self, workflow_id: str) -> Any:  # noqa: ANN401 - a stand-in handle
-        status = self._statuses[workflow_id]
+        status = self._statuses.get(workflow_id)
 
         class _Handle:
             async def describe(self) -> _Described:
+                if status is None:  # not in this namespace
+                    msg = "workflow not found"
+                    raise RPCError(msg, RPCStatusCode.NOT_FOUND, b"")
                 return _Described(status)
 
         return _Handle()
@@ -263,9 +267,22 @@ async def test_a_restarted_runner_still_holds_its_workspaces_until_their_runs_cl
     Slots(POOL, 2, path).claim("r2", "wf-2")
     temporal = _Temporal({"wf-1": WorkflowExecutionStatus.FAILED, "wf-2": WorkflowExecutionStatus.RUNNING})
 
-    restarted = Slots(POOL, 2, path, temporal)  # type: ignore[arg-type]
+    restarted = Slots(POOL, 2, path, [temporal])  # type: ignore[list-item]
     assert restarted.free() == 0
     await restarted.reconcile()  # r1 failed without a teardown: its files stay, its slot goes
 
     assert restarted.held == {"r2": "wf-2"}
     assert Slots(POOL, 2, path).free() == 1
+
+
+async def test_a_held_run_is_looked_for_in_each_namespace_its_pools_runs_live_in(tmp_path: Path) -> None:
+    path = tmp_path / "slots.json"
+    for run_id, workflow_id in [("edit", "wf-edit"), ("gone", "wf-gone"), ("own", "wf-own")]:
+        Slots(POOL, 3, path).claim(run_id, workflow_id)
+    project = _Temporal({"wf-own": WorkflowExecutionStatus.RUNNING})
+    factory = _Temporal({"wf-edit": WorkflowExecutionStatus.RUNNING})  # an AI edit on the pool: the factory's
+
+    restarted = Slots(POOL, 3, path, [project, factory])  # type: ignore[list-item]
+    await restarted.reconcile()
+
+    assert restarted.held == {"edit": "wf-edit", "own": "wf-own"}  # only the one no namespace has is freed

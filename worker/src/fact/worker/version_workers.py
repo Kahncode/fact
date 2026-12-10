@@ -9,7 +9,8 @@ activities of the versions on the pools it serves: a runner for the pool the ver
 `runner-<project>.<pool>` too, polled while a slot is free
 (`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
 not only its own: an AI edit, a factory run, runs on its subject project's pool. Every worker joins the version's
-deployment version (`deployments.py`).
+deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the factory's for
+`_factory`), which the control worker registers before it serves the version.
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -28,6 +29,7 @@ from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activity_workers import activity_workers
 from fact.worker.deployments import deployment_config
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
+from fact.worker.namespaces import TemporalClients, register_namespace
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
 from fact.worker.slots import Slots
@@ -70,25 +72,28 @@ class Machine:
 
     `pools`: the settings of each pool it serves, keyed (`fact.core.pools.keyed`), as the API gave them.
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
+    `missing_secrets`: by pool, the secret names its project's harnesses reference that this runner lacks, from the
+    last load of its version (`fact.worker.secrets.check_secrets`), which its heartbeat carries; names only.
     """
 
     id: str
     slots: Mapping[str, Slots]
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
     pools: Mapping[str, RunnerPoolSettings] = field(default_factory=dict)
+    missing_secrets: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
 class VersionWorkers:
     """
-    What every version's workers share in this process: the Temporal client, the API client, GitHub.
+    What every version's workers share in this process: the Temporal clients (one per namespace), the API client, GitHub.
 
     `machine` None: the control worker, with the GitHub App (`github`), which the factory project's control activities
     use, and the run-scoped credentials every project's version's control activities use instead (`control`); else
     the runner it is, which holds no App key and asks the API for its runs' tokens (`run_github`).
     """
 
-    client: Client
+    clients: TemporalClients
     settings: Settings
     http: httpx.AsyncClient
     local: LocalRunner
@@ -101,7 +106,8 @@ class VersionWorkers:
         if self.machine is None:
             control = None if is_factory(project.project) else self.control  # the factory's own code keeps the App
             activities = factory_activities(self.settings, self.http, self.local, self.github, project, control=control)
-            return [*activity_workers(self.client, project, activities), workflow_worker(self.client, project)]
+            client = self.clients.of(project.project)
+            return [*activity_workers(client, project, activities), workflow_worker(client, project)]
         if is_factory(project.project):  # AI edit runs on its subject project's pool: the factory serves every one
             return [w for p in self._pools(project) for w in self._pool_workers(p)]
         return self._pool_workers(project)
@@ -140,7 +146,7 @@ class VersionWorkers:
             run_github=self.run_github,
         )
         return activity_workers(
-            self.client,
+            self.clients.of(project.project),
             project,
             activities,
             control=False,
@@ -153,6 +159,8 @@ class VersionWorkers:
     @asynccontextmanager
     async def run(self, project: ProjectWorkflows) -> AsyncIterator[None]:
         """Run the workers of one project version this process's role runs until the context exits."""
+        if self.machine is None:  # the control worker: a runner's JWT cannot register a namespace
+            await register_namespace(self.clients, self.settings.temporal, project.project)
         async with AsyncExitStack() as stack:
             for worker in self._workers(project):
                 await stack.enter_async_context(worker)

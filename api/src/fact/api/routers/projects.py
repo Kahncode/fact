@@ -29,6 +29,7 @@ from fact.api.project_home import HomeError, project_settings_text
 from fact.api.projects import is_onboarding, ref_of
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
+from fact.api.temporal_namespaces import delete_namespace
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pool
@@ -130,6 +131,7 @@ async def delete_project(
     publish(state.broker, deleted)
     background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
     background.add_task(delete_schedules, state.temporal, state.sessions, project)
+    background.add_task(delete_namespace, state.temporal, state.settings, project)
 
 
 @router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])

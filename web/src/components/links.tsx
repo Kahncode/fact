@@ -75,6 +75,33 @@ export function TaskLink({
   );
 }
 
+/**
+ * A task page's own key, above its title: it opens the task where it comes from (its tracker), with the external icon;
+ * a task with no origin (an internal task) shows its key as plain text.
+ */
+export function TaskOriginKey({
+  taskKey,
+  url,
+}: {
+  taskKey: string;
+  url?: string | null | undefined;
+}) {
+  const origin = url ?? trackerUrl(taskKey);
+  if (!origin) return <code className="truncate text-sm text-ink-muted">{taskKey}</code>;
+  return (
+    <a
+      href={origin}
+      target="_blank"
+      rel="noreferrer"
+      aria-label={`Open ${taskKey} in the task tracker`}
+      className="inline-flex max-w-full min-w-0 items-center gap-1 font-mono text-sm text-sage-ink hover:underline"
+    >
+      <span className="truncate">{taskKey}</span>
+      <Icon name="external" className="size-3.5 shrink-0" />
+    </a>
+  );
+}
+
 type PR = Schemas["RunPR"];
 
 const PR_LOOKS = {

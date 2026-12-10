@@ -23,6 +23,7 @@ from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
+from fact.core.temporal_namespaces import project_namespace
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -59,7 +60,7 @@ async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note
         project=ref.name,
         task_key=run.task_key,
         event="stopped",
-        run_url=temporal_link(settings, run.workflow_id),
+        run_url=temporal_link(settings, project_namespace(settings.temporal, ref.name), run.workflow_id),
         detail=detail,
     )
     try:

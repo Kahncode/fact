@@ -9,4 +9,6 @@ unable to record anything. Such a change adds 1 to `API_COMPAT`: the follower (`
 a breaking migration (`fact.cli.breaking`). Keep it a literal integer.
 """
 
-API_COMPAT = 6
+# 7: each project's runs moved to its own Temporal namespace (`fact.core.temporal_namespaces`): the new API no longer
+# reaches the older generation's runs, still in the factory's namespace, and its task sync would take them for lost
+API_COMPAT = 7

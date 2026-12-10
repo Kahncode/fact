@@ -1219,6 +1219,42 @@
         "title": "Headline",
         "type": "object"
       },
+      "HeldRun": {
+        "description": "A run holding one of a runner's slots, as its heartbeat said.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "task_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "HeldRun",
+        "type": "object"
+      },
       "Hold": {
         "description": "Why a ready task does not start now.",
         "enum": [
@@ -2560,13 +2596,19 @@
             "type": "string"
           },
           "until": {
-            "format": "date-time",
-            "title": "Until",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
           }
         },
         "required": [
-          "until",
           "reason"
         ],
         "title": "PauseIn",
@@ -2819,9 +2861,16 @@
         "description": "A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.",
         "properties": {
           "paused_until": {
-            "format": "date-time",
-            "title": "Paused Until",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
           },
           "pool": {
             "title": "Pool",
@@ -2871,17 +2920,49 @@
             ],
             "title": "Hold"
           },
+          "missing_secrets": {
+            "items": {
+              "maxLength": 200,
+              "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Missing Secrets",
+            "type": "array"
+          },
           "pool": {
             "maxLength": 200,
             "minLength": 1,
             "title": "Pool",
             "type": "string"
           },
+          "runs": {
+            "items": {
+              "maxLength": 32,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Runs",
+            "type": "array"
+          },
           "slots": {
             "maximum": 1000.0,
             "minimum": 0.0,
             "title": "Slots",
             "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -2947,6 +3028,17 @@
               }
             ],
             "title": "Last Used At"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
           },
           "name": {
             "title": "Name",
@@ -5575,12 +5667,131 @@
         "title": "RunnerHeartbeatOut",
         "type": "object"
       },
+      "RunnerOut": {
+        "description": "A runner of the pool: one token and the machine it is bound to, as its last heartbeat said.",
+        "properties": {
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "free": {
+            "default": 0,
+            "title": "Free",
+            "type": "integer"
+          },
+          "hold": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hold"
+          },
+          "last_seen": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen"
+          },
+          "machine_id": {
+            "title": "Machine Id",
+            "type": "string"
+          },
+          "missing_secrets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Secrets",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/HeldRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "slots": {
+            "default": 0,
+            "title": "Slots",
+            "type": "integer"
+          },
+          "token_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "token_id",
+          "name",
+          "machine_id",
+          "connected"
+        ],
+        "title": "RunnerOut",
+        "type": "object"
+      },
       "RunnerPoolOut": {
         "properties": {
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerOut"
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "hold": {
             "default": "",
             "title": "Hold",
             "type": "string"
+          },
+          "max_concurrent_runs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Concurrent Runs"
           },
           "name": {
             "title": "Name",
@@ -5614,11 +5825,23 @@
             "title": "Runners",
             "type": "array"
           },
+          "slots_held": {
+            "default": 0,
+            "title": "Slots Held",
+            "type": "integer"
+          },
           "tokens": {
             "items": {
               "$ref": "#/components/schemas/PoolTokenOut"
             },
             "title": "Tokens",
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/PoolTokenOut"
+            },
+            "title": "Waiting",
             "type": "array"
           }
         },
@@ -5846,9 +6069,34 @@
             "title": "Machine Id",
             "type": "string"
           },
+          "missing_secrets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Secrets",
+            "type": "array"
+          },
+          "runs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
           "slots": {
             "title": "Slots",
             "type": "integer"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
           }
         },
         "required": [
@@ -9988,7 +10236,7 @@
         "summary": "Clear Pool Pause"
       },
       "put": {
-        "description": "Pause the pool until `until`; a runner only moves the end later.",
+        "description": "Pause the pool: a runner until `until`, only ever later; a person with no end.",
         "operationId": "pause_pool_api_v1_pools__project___pool__pause_put",
         "parameters": [
           {
@@ -13298,7 +13546,7 @@
     },
     "/api/v1/runner/temporal-token": {
       "post": {
-        "description": "Issue a `<namespace>:worker` Temporal JWT to the runner asking.",
+        "description": "Issue the runner asking a Temporal JWT: `<namespace>:worker` for each namespace its pools' runs live in.",
         "operationId": "temporal_token_api_v1_runner_temporal_token_post",
         "responses": {
           "200": {
@@ -13313,6 +13561,18 @@
           }
         },
         "summary": "Temporal Token"
+      }
+    },
+    "/api/v1/runner/token": {
+      "delete": {
+        "description": "Revoke the pool token this call came with (its Bearer token), and no other.",
+        "operationId": "revoke_own_token_api_v1_runner_token_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Revoke Own Token"
       }
     },
     "/api/v1/runs": {

@@ -345,7 +345,7 @@ class SeededTemporal:
     def __init__(self, app: FastAPI) -> None:
         self._client = _SeededClient(app)
 
-    async def client(self) -> _SeededClient:
+    async def client(self, namespace: str | None = None) -> _SeededClient:  # noqa: ARG002 - every namespace alike
         return self._client
 
 

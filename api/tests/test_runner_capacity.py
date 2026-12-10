@@ -77,16 +77,19 @@ async def test_starts_never_exceed_the_free_slots_the_runners_advertise(
     assert [(r["machine_id"], r["slots"], r["free"]) for r in runners] == [("m1", 1, 0), ("m2", 1, 0)]
 
 
-async def test_two_machines_join_one_pool_with_its_token_and_its_cap_counts_both(
+async def test_two_machines_join_one_pool_each_with_its_token_and_its_cap_counts_both(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    """One token of the pool, each machine its own id and slots: the pool's `max_concurrent_runs` caps them together."""
-    async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, POOL, "both machines")).token
+    """A token per machine (a token is one runner), each its own slots: the pool's cap counts them together."""
     for machine in ("pc", "laptop"):
+        async with app.state.sessions() as session:
+            token = (await pool_tokens.create(session, POOL, machine)).token
         runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}
         beat = await client.put(HEARTBEAT, json=_heartbeat(free=2, machine=machine), headers=runner)
         assert beat.status_code == HTTPStatus.OK, beat.text
+    shared = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "pc"}  # laptop's token, bound to laptop
+    refused = await client.put(HEARTBEAT, json=_heartbeat(free=2, machine="pc"), headers=shared)
+    assert refused.status_code == HTTPStatus.FORBIDDEN
 
     await start_all(app.state)
 

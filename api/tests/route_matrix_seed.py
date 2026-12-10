@@ -158,7 +158,7 @@ class UnreachableGitHub:
 class FakeTemporal:
     """A Temporal that accepts whatever a route asks of it: an allowed request is answered, not a 500."""
 
-    async def client(self) -> _Client:
+    async def client(self, namespace: str | None = None) -> _Client:  # noqa: ARG002 - every namespace alike
         return _Client()
 
 

@@ -47,7 +47,7 @@ class _Client:
 class _Temporal:
     """A Temporal whose every workflow answers the status query: the run page's live view."""
 
-    async def client(self) -> _Client:
+    async def client(self, namespace: str | None = None) -> _Client:  # noqa: ARG002 - every namespace alike
         return _Client()
 
 

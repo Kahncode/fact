@@ -30,6 +30,7 @@ from fact.core.activity_contract import github_runner_queue
 from fact.core.logging import get_logger
 from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
+from fact.core.temporal_namespaces import project_namespace
 from fact.worker.activity_workers import activity_workers
 from fact.worker.client import api_http, connect
 from fact.worker.github_job import JobCredentials, JobError, JobJwts, RunWatch
@@ -169,7 +170,8 @@ async def _serve_run(  # noqa: PLR0913, PLR0917 - what serving the run needs
     async with AsyncExitStack() as stack:
         stack.push_async_callback(stop_task, asyncio.get_running_loop().create_task(live.run()))
         project = await load_version(settings, credentials, options)
-        client = await connect(settings, api_key=credentials.temporal.token)
+        namespace = project_namespace(settings.temporal, credentials.project)  # the run's: its JWT reaches only it
+        client = await connect(settings, api_key=credentials.temporal.token, namespace=namespace)
         refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, credentials.temporal))
         stack.push_async_callback(stop_task, refreshing)
         github = await api_github(http, settings.api_url, settings.github_api_url)

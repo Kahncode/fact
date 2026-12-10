@@ -44,7 +44,8 @@ def _show_runners(pool: dict[str, Any]) -> None:
     """Show the pool's pause and connected runners, and why they take no new run when they do not."""
     if pause := pool.get("pause"):
         via = "" if pause["pool"] == pool["pool"] else f" (pool {pause['pool']} blocks it)"
-        typer.echo(f"  paused until {_utc(pause['paused_until'])} by {pause['set_by']}{via}: {pause['reason']}")
+        until = f"until {_utc(pause['paused_until'])}" if pause.get("paused_until") else "until resumed"
+        typer.echo(f"  paused {until} by {pause['set_by']}{via}: {pause['reason']}")
     for runner in pool.get("runners", []):
         typer.echo(
             f"  runner {runner['machine_id']}: {runner['free']} of {runner['slots']} slots free, "

@@ -18,7 +18,7 @@ from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.scheduler import run_ended
 from fact.api.stopped_run import FORCED, hold_stopped, record_stopped
-from fact.api.temporal import temporal_client
+from fact.api.temporal import run_client
 from fact.core.enums import RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
@@ -78,8 +78,8 @@ async def run_handle(request: Request, session: AsyncSession, run_id: str) -> tu
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
-    client = await temporal_client(request)
-    return run, client.get_workflow_handle(run.workflow_id)
+    client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+    return run, client.get_workflow_handle(run.workflow_id)  # in its project's namespace
 
 
 def rpc_error(run: Run, exc: RPCError) -> HTTPException:

@@ -121,7 +121,7 @@ export function EditPage({
   const edit = useQuery(editQuery(project));
   return (
     <SessionMain variant="edit">
-      {edit.isPending && <Loading label="Loading the AI edit…" size="page" />}
+      {edit.isPending && <Loading label="Loading the edit session…" size="page" />}
       {edit.isError && (
         <ErrorState
           message={`Could not load ${project}'s AI edit: ${edit.error.message}`}

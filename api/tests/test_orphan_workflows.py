@@ -26,7 +26,7 @@ class _Connection:
     def __init__(self, client: Client) -> None:
         self._client = client
 
-    async def client(self) -> Client:
+    async def client(self, namespace: str | None = None) -> Client:  # noqa: ARG002 - every namespace alike
         return self._client
 
 

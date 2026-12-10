@@ -29,7 +29,7 @@ import itertools
 import json
 import time
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from fact.core.logging import get_logger
@@ -62,12 +62,13 @@ class Slots:
         pool: str,
         size: int,
         path: Path,
-        client: Client | None = None,
+        clients: Sequence[Client] = (),
         *,
         clock: Callable[[], float] = time.monotonic,
         on_hold: Callable[[], bool] = lambda: False,
     ) -> None:
-        self.pool, self.size, self._path, self._client, self._clock = pool, size, path, client, clock
+        self.pool, self.size, self._path, self._clock = pool, size, path, clock
+        self._clients = tuple(clients)  # the namespaces its runs live in: its project's, then the factory's (AI edit)
         self.on_hold = on_hold  # whether the runner holds the pool (Docker unavailable): it takes no new run
         self._next_reconcile = 0.0
         self.held: dict[str, str] = self._read()  # run id -> workflow id
@@ -172,23 +173,26 @@ class Slots:
 
     async def reconcile(self) -> None:
         """Free the slot of every held run whose workflow is closed (or gone); one Temporal cannot tell about stays."""
-        if self._client is None:
+        if not self._clients:
             return
         for run_id, workflow_id in list(self.held.items()):
-            if await self._closed(self._client, workflow_id):
+            if await self._closed(self._clients, workflow_id):
                 log.info("slot_of_closed_run", pool=self.pool, run_id=run_id, workflow_id=workflow_id)
                 self.release(run_id)
 
     @staticmethod
-    async def _closed(client: Client, workflow_id: str) -> bool:
-        try:
-            described = await client.get_workflow_handle(workflow_id).describe()
-        except RPCError as exc:
-            if exc.status == RPCStatusCode.NOT_FOUND:
-                return True
-            log.warning("slot_reconcile_failed", workflow_id=workflow_id, error=str(exc))
-            return False
-        return described.status != WorkflowExecutionStatus.RUNNING
+    async def _closed(clients: Sequence[Client], workflow_id: str) -> bool:
+        """Whether the workflow is closed in the namespace that has it, or gone from every one of `clients`."""
+        for client in clients:
+            try:
+                described = await client.get_workflow_handle(workflow_id).describe()
+            except RPCError as exc:
+                if exc.status == RPCStatusCode.NOT_FOUND:
+                    continue
+                log.warning("slot_reconcile_failed", workflow_id=workflow_id, error=str(exc))
+                return False
+            return described.status != WorkflowExecutionStatus.RUNNING
+        return True
 
 
 class SlotGate(CustomSlotSupplier):

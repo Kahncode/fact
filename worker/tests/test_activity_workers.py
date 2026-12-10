@@ -20,6 +20,7 @@ from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.factory_worker import FactoryActivities
 from fact.worker.loader import ProjectWorkflows
+from fact.worker.namespaces import TemporalClients
 from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.version_workers import Machine, VersionWorkers, factory_activities, project_runner
@@ -27,6 +28,7 @@ from standard_env import POOL_QUEUE, RUNNER_QUEUE
 from standard_harness import FakeActivities, run_standard
 from temporal_env import time_skipping_env
 from temporalio import activity
+from temporalio.client import Client
 
 
 @activity.defn(name="unspecified_step")
@@ -75,11 +77,13 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
     served = RunnerPoolSettings(name="p", type="local")
     machine = Machine("m1", {"p": Slots("p", 1, tmp_path / "slots.json")})
     async with httpx.AsyncClient() as http:
-        workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, machine)
+        workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
 
         def queues(pool: RunnerPoolSettings) -> list[str]:
             project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
-            return sorted(w.task_queue for w in workers._workers(project))  # noqa: SLF001 - what `run` enters
+            made = workers._workers(project)  # noqa: SLF001 - what `run` enters
+            assert {w.client.namespace for w in made} <= {"fact-acme"}  # the project's own namespace
+            return sorted(w.task_queue for w in made)
 
         assert queues(served) == ["past-cap-p", "runner-p", "runner-p-m1"]  # no control queue, no workflow worker
         assert queues(RunnerPoolSettings(name="other", type="local")) == []  # a pool it does not serve
@@ -93,10 +97,16 @@ async def test_a_runner_serves_the_factory_project_on_every_pool_it_serves(tmp_p
     slots = {p.name: Slots(p.name, 1, tmp_path / f"{p.name.replace('/', '.')}.json") for p in pools}
     machine = Machine("m9", slots, pools={p.name: p for p in pools})
     async with httpx.AsyncClient() as http:
-        workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, machine)
+        workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
         factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=pools[0])
 
-        queues = sorted(w.task_queue for w in workers._workers(factory))  # noqa: SLF001 - what `run` enters
+        made = workers._workers(factory)  # noqa: SLF001 - what `run` enters
+        queues = sorted(w.task_queue for w in made)
 
+    assert {w.client.namespace for w in made} == {"default"}  # the factory's runs stay in its own namespace
     # AI edit runs on its subject's pool; a `github` pool's job loads its own version
     assert queues == ["past-cap-a.e", "past-cap-b.f", "runner-a.e", "runner-a.e-m9", "runner-b.f", "runner-b.f-m9"]
+
+
+def clients(client: Client, settings: Settings) -> TemporalClients:
+    return TemporalClients(client, settings.temporal)

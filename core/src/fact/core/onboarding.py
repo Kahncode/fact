@@ -46,6 +46,7 @@ MergingChoice = Literal[
 ]  # `ChangeSet(on_green=...)`: a person reviews every PR, or fact merges low-risk
 HarnessChoice = Literal["claude_code", "codex", "pi"]  # `Standard.harness`: Pi through OpenRouter
 RunnerPoolChoice = Literal["docker", "local"]  # Docker on the person's machine, or on it without a sandbox
+TEMPLATE_POOL = "default"  # the one pool the template declares, which onboarding connects a runner to
 
 
 class OnboardingChoices(_Model):

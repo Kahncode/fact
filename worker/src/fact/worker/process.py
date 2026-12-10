@@ -38,6 +38,7 @@ from fact.worker.generation import (
     record_dropped,
     record_replaced,
 )
+from fact.worker.load_errors import SECRET, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
 from fact.worker.refusals import (
@@ -104,14 +105,14 @@ def _control_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     settings = workers.settings
 
     async def make_current(loaded: ProjectWorkflows) -> None:
-        await set_current_version(workers.client, loaded)
+        await set_current_version(workers.clients.of(loaded.project), loaded)
         await resolve_refusals(workers.http, settings.api_url, loaded.project)  # its version loads now
 
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item])
 
     async def drop(project: str) -> None:  # the record forgets it last: until then, a restart finds it to drop again
-        await delete_deployment(workers.client, workflow_queue(project))
+        await delete_deployment(workers.clients.of(project), workflow_queue(project))
         await asyncio.to_thread(remove_project_pins, settings.pinned_dir, project)
         record_dropped(settings, served.generation, project)
 
@@ -211,16 +212,23 @@ def version_ops(
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         # only a runner builds (or finds) its sandbox images: the control worker runs no container
-        version = await load_project(
-            project,
-            home,
-            local.remote_url,
-            settings.pinned_dir,
-            factory,
-            sha=sha,
-            settings=settings,
-            build_sandboxes=not control,
-        )
+        try:
+            version = await load_project(
+                project,
+                home,
+                local.remote_url,
+                settings.pinned_dir,
+                factory,
+                sha=sha,
+                settings=settings,
+                build_sandboxes=not control,
+            )
+        except WorkflowLoadError as exc:
+            if workers.machine is not None and exc.cause == SECRET and exc.pool:  # its heartbeat names them
+                workers.machine.missing_secrets[exc.pool] = sorted(exc.subject.split(","))
+            raise
+        if workers.machine is not None:
+            workers.machine.missing_secrets.pop(version.pool.name, None)
         if control:  # the version's repositories, recorded by the API: the one serving it decides
             await admit(workers.http, settings.api_url, version)
         return version
@@ -233,7 +241,7 @@ def version_ops(
         head=head,
         tree=tree,
         load=load,
-        drained=lambda p: version_drained(workers.client, p),
+        drained=lambda p: version_drained(workers.clients.of(p.project), p),
         homes=homes,
         before_round=before_round,
         **(_control_ops(workers, served) if control else _runner_ops(workers)),

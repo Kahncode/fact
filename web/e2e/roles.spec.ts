@@ -36,7 +36,7 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
   await expect(newTask).toBeDisabled();
   // the header and the list settle first: a link or the list arriving after the hover moves the button from under the
   // pointer, and the tooltip never opens
-  await expect(page.getByRole("link", { name: "Open in task tracker" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open task tracker" })).toBeVisible();
   await expect(page.getByText("No open tasks")).toBeVisible();
   // A hover that lands while the Tasks page still lays out opens no tooltip (the pointer never moves over the
   // trigger again): leave and hover again until it opens.

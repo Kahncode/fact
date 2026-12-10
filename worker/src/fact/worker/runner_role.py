@@ -44,6 +44,7 @@ from fact.worker.docker_watch import DockerWatch
 from fact.worker.generation import serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.loader import factory_sha
+from fact.worker.namespaces import TemporalClients
 from fact.worker.process import HTTP_TIMEOUT_S, runner_who, stop_task, version_ops
 from fact.worker.registry import ApiRegistry
 from fact.worker.run_github import api_github
@@ -52,7 +53,6 @@ from fact.worker.runners import LocalRunner
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
-from temporalio.client import Client
 
 START_POLL_S = 1.0  # how often a generation's runner looks whether its control worker is through its start
 
@@ -76,7 +76,7 @@ def _held(holds: dict[str, str]) -> Callable[[str], Callable[[], bool]]:
 async def runner_pools(  # noqa: PLR0913 - what a runner's pools are made of
     http: httpx.AsyncClient,
     settings: Settings,
-    client: Client | None,
+    clients: TemporalClients | None,
     options: RunnerOptions,
     *,
     generation: str | None,
@@ -86,7 +86,7 @@ async def runner_pools(  # noqa: PLR0913 - what a runner's pools are made of
     pools = RunnerPools(
         http,
         settings,
-        client,
+        clients,
         named=options.pools,
         slots=options.slots,
         generation=generation,
@@ -106,16 +106,21 @@ async def wait_started(settings: Settings, generation: str) -> None:
         await asyncio.sleep(START_POLL_S)
 
 
-async def _connect(settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack) -> Client:
-    """Connect to Temporal; with `temporal.jwt`, with a JWT from the API, kept fresh until the stack closes."""
+async def _connect(settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack) -> TemporalClients:
+    """
+    Connect to Temporal, a client per namespace on one connection (`namespaces.py`).
+
+    With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects and the factory's, kept
+    fresh until the stack closes: set on the connection, each refresh reaches every namespace's client.
+    """
     if not settings.temporal.jwt:
-        return await connect(settings)
+        return TemporalClients(await connect(settings), settings.temporal)
     jwts = TemporalJwts(http, settings.api_url)
     first = await jwts.issue()
     client = await connect(settings, api_key=first.token)
     refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, first))
     stack.push_async_callback(stop_task, refreshing)
-    return client
+    return TemporalClients(client, settings.temporal)
 
 
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
@@ -130,9 +135,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     machine_id = options.machine_id or default_machine_id()
     headers = runner_headers(settings, machine_id)  # each pool's token, else the factory's credential
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
-        client = await _connect(settings, http, stack)
+        clients = await _connect(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
-        pools = await runner_pools(http, settings, client, options, generation=generation, holds=holds)
+        pools = await runner_pools(http, settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
         local = LocalRunner(settings, github=run_github)
@@ -146,7 +151,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             newest=lambda: False,
             enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
         )
-        advertiser = Advertiser(http, settings.api_url, machine_.id, machine_.slots, usage, holds=holds)
+        advertiser = Advertiser(
+            http, settings.api_url, machine_.id, machine_.slots, usage, holds=holds, missing=machine_.missing_secrets
+        )
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
@@ -156,7 +163,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)
         usage.newest = lambda: still_newest(settings, served)  # a draining generation neither reads nor writes
-        workers = VersionWorkers(client, settings, http, local, None, machine_, run_github=run_github)
+        workers = VersionWorkers(clients, settings, http, local, None, machine_, run_github=run_github)
 
         async def before_round() -> None:
             await pools.refresh()  # every-pool mode: a project registered since is served

@@ -211,7 +211,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
         env_cm as env,
         Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),
     ):
-        app.state.temporal = Connection(env.client)
+        app.state.temporal = connection = Connection(env.client)
         first = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # project found by key
         assert first.status_code == HTTPStatus.CREATED, first.text
         started = first.json()
@@ -222,7 +222,8 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert started["workflow_id"] == "run-gh-acme-app-6-1"
     assert started["workflow_type"] == "standard"
     assert started["project"] == PROJECT
-    assert started["temporal_url"] == "http://ui.test/namespaces/default/workflows/run-gh-acme-app-6-1"
+    assert connection.namespaces == ["fact-acme", "fact-acme"]  # each start in its project's own namespace
+    assert started["temporal_url"] == "http://ui.test/namespaces/fact-acme/workflows/run-gh-acme-app-6-1"
     assert got.run_id == started["run_id"]
     assert got.task.key == "gh:acme/app#6"
     assert got.complexity == "complex"

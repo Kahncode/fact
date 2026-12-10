@@ -242,7 +242,7 @@ noscript { display: block; padding: 24px; }
 .fx-disc { padding: 4px 8px; border-radius: var(--radius); } .fx-disc[open] { background: var(--card); border: 1px solid var(--border); }
 .fx-disc summary { cursor: pointer; font: 12px/18px var(--font-mono); } .fx-disc .body { padding: 6px 0 4px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
-.fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
+.fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
 .fx-kv h5 { margin: 0 0 6px; font: 500 12px/16px var(--font-sans); color: var(--muted-foreground); }
 .fx-kv dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; } .fx-kv dt { color: var(--muted-foreground); } .fx-kv dd { margin: 0; text-align: right; font-family: var(--font-mono); }
@@ -823,6 +823,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <details class="fx-disc" open><summary>Worked 7 s · ran 2 commands · read 3 files</summary><div class="body">uv run pytest core/tests · git status · read core/src/fact/core/runs.py …</div></details>
       <details class="fx-disc"><summary>Worked 2 s · ran 1 command</summary></details>
       <div class="cols c3"><div class="fx-stat"><span class="k">Runs</span><span class="v">48</span><span class="n up">+6 vs last week</span></div><div class="fx-stat"><span class="k">Succeeded</span><span class="v">91%</span><span class="n down">−2 points</span></div><div class="fx-stat"><span class="k">Avg cost per run</span><span class="v">$1.42</span><span class="n">median 38 m</span></div></div>
+      <div class="cols c3"><div class="fx-stat sm"><span class="k">Cost (size sm, a narrow panel)</span><span class="v">$12.40</span><span class="n">$0.62 per run</span></div><div class="fx-stat sm"><span class="k">Machine time</span><span class="v">2 h 14 m</span><span class="n">6 m per run</span></div><div class="fx-stat sm"><span class="k">Attempts</span><span class="v">31</span><span class="n">4 repeats</span></div></div>
       <div class="fx-kv" style="max-width:300px"><div><h5>State</h5><dl><dt>Queue place</dt><dd>#2</dd><dt>Priority</dt><dd>high</dd></dl></div><div><h5>All runs of this task</h5><dl><dt>Runs</dt><dd>4</dd><dt>Machine time</dt><dd>1h 12m</dd><dt>Cost</dt><dd>$3.70</dd></dl></div></div>
       <div class="fx-prose"><p>Run the checks with <code>uv run pytest</code>; a failure opens the <b>needs you</b> gate.</p><pre>uv run ruff check . --fix
 uv run pytest core/tests</pre></div>
@@ -922,7 +923,7 @@ uv run pytest core/tests</pre></div>
       </div>
       <div class="fx-callout attention" style="border-radius:0;border-width:0 0 1px;padding:8px 20px"><svg class="fx-icon"><use href="#i-pause"/></svg><span><b>Paused</b>: the scheduler starts none of widgets' tasks.</span><a href="#pages">Resume in Settings</a></div>
       <div class="fx-page">
-        <div class="fx-pagehead"><h1>Tasks</h1><div class="row"><a class="fx-btn secondary sm" href="#pages" style="text-decoration:none;color:inherit">Open in task tracker <svg class="fx-icon"><use href="#i-ext"/></svg></a><button class="fx-btn default">New task</button></div></div>
+        <div class="fx-pagehead"><h1>Tasks</h1><div class="row"><a class="fx-btn secondary sm" href="#pages" style="text-decoration:none;color:inherit">Open task tracker <svg class="fx-icon"><use href="#i-ext"/></svg></a><button class="fx-btn default">New task</button></div></div>
         <div class="row" style="justify-content:space-between"><div class="fx-seg"><button aria-pressed="true">Queue <b>12</b></button><button aria-pressed="false">All tasks <b>86</b></button><button aria-pressed="false">Scheduled <b>3</b></button></div><input class="fx-field sm" style="width:220px" placeholder="Filter tasks…"></div>
         <div class="fx-wrap"><table class="fx-table">
           <thead><tr><th>Task</th><th>State</th><th>Priority</th><th class="num">Cost</th></tr></thead>

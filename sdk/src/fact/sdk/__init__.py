@@ -33,6 +33,7 @@ from fact.sdk.base import define as workflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.checks import Checks
 from fact.sdk.harnesses import claude_code, codex, harness, pi, secret
+from fact.sdk.human import PendingGate
 from fact.sdk.interactive import Interactive
 from fact.sdk.onboarding import Activate, Detect, SetupChecklist, seed_home
 from fact.sdk.review import Review, review_context
@@ -57,6 +58,7 @@ __all__ = [
     "Interactive",
     "OnboardingChoices",
     "PRDescription",
+    "PendingGate",
     "Proposal",
     "Review",
     "RunOutcome",

@@ -6,8 +6,9 @@ The API resolves them where it records the event, whoever caused it, so a workfl
 - `gate_waiting`: its gate step finished (answered in fact or on the task), or its run ended.
 - `prs_ready`: the run's change set is `merged` or `closed`, recorded by its workflow or, once the run ended, by the
   task sync's pull requests phase (`fact.api.sync.pull_requests`); or a review answered it: a `wait_for_review` gate
-  step of the run finished (approved, changes requested, commented, a PR merged or closed). A round asking for review
-  again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
+  step of the run finished on an approval, a change request, a PR merged or closed (`answers_review`, from the
+  step's `details.review_event_types`). A Comment review's reply-only round leaves it open: the PRs still wait for a
+  review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
 - `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
 - `draft_saved` (a planning run stopped idle, its draft waiting): a later run of the same task was created (Resume
@@ -50,6 +51,7 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.models import Notification, Run, Step, utcnow
+from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -102,15 +104,22 @@ async def notification_created(session: AsyncSession, notification: Notification
         )
 
 
+def answers_review(step: Step) -> bool:
+    """Whether a finished `wait_for_review` step answered the run's review request: not a Comment review alone."""
+    details = (step.outputs or {}).get("details") or {}
+    return any(event in ANSWERING_REVIEW_EVENTS for event in details.get("review_event_types") or ())
+
+
 async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None:
     """
     Resolve what a gate step that just finished answered.
 
-    Its `gate_waiting` (key `<run id>:gate:<gate id>`), and for a `wait_for_review` step the run's `prs_ready`.
+    Its `gate_waiting` (key `<run id>:gate:<gate id>`), and for a `wait_for_review` step a review answered
+    (`answers_review`) the run's `prs_ready`.
     """
     if step.executor != StepExecutor.GATE or step.status != StepStatus.FINISHED or was == StepStatus.FINISHED:
         return
-    if step.stage_id == WAIT_FOR_REVIEW:
+    if step.stage_id == WAIT_FOR_REVIEW and answers_review(step):
         await resolve(
             session, Notification.run_id == step.run_id, Notification.notification_type == NotificationType.PRS_READY
         )
