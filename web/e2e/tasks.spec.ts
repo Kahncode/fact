@@ -38,7 +38,7 @@ test("a seeded task's page shows the issue and starts a run of it", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Show the tasks page");
   const description = page.getByRole("region", { name: "Description" });
   await expect(description.getByRole("strong")).toHaveText("tracker"); // the body's Markdown, rendered
-  await expect(page.getByRole("link", { name: /Open in task tracker/ })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "Open gh:example/demo#1 in the task tracker" })).toHaveAttribute(
     "href",
     "https://github.com/example/demo/issues/1",
   );
