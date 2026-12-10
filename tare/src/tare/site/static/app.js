@@ -79,9 +79,55 @@
     drawn.push(new Chart(canvas, { type: spec.type || "line", data: { labels, datasets }, options: options(spec, lines) }));
   }
 
+  const WINDOWS = ["14", "30"];
+  const TOP_FILES = 20;
+  const percent = (part, whole) => (whole ? `${(Math.round((1000 * part) / whole) / 10).toFixed(1)}%` : "–");
+
+  // Per module and per file, the rework of the days in range, summed per window (only the days it matured for).
+  function drawRework(days) {
+    const modules = {};
+    const files = {};
+    for (const day of days) {
+      for (const window of WINDOWS) {
+        const fate = day.rework?.[window];
+        if (!fate) continue;
+        for (const [name, counts] of Object.entries(fate.modules)) {
+          const entry = (modules[name] ??= { 14: { added: 0, reworked: 0 }, 30: { added: 0, reworked: 0 } });
+          entry[window].added += counts.added;
+          entry[window].reworked += counts.reworked;
+        }
+        for (const [path, reworked] of Object.entries(fate.files)) {
+          const entry = (files[path] ??= { 14: 0, 30: 0 });
+          entry[window] += reworked;
+        }
+      }
+    }
+    const moduleRows = Object.entries(modules)
+      .sort((a, b) => b[1][30].reworked - a[1][30].reworked || b[1][14].reworked - a[1][14].reworked)
+      .map(([name, entry]) => el("tr", {}, [
+        el("td", { textContent: name === "." ? ". (root)" : name }),
+        el("td", { className: "number" }, number(entry[14].added)),
+        el("td", { className: "number" }, percent(entry[14].reworked, entry[14].added)),
+        el("td", { className: "number" }, percent(entry[30].reworked, entry[30].added)),
+      ]));
+    const fileRows = Object.entries(files)
+      .sort((a, b) => b[1][30] - a[1][30] || b[1][14] - a[1][14] || a[0].localeCompare(b[0]))
+      .slice(0, TOP_FILES)
+      .map(([path, entry]) => el("tr", {}, [
+        el("td", { textContent: path }),
+        el("td", { className: "number" }, number(entry[14])),
+        el("td", { className: "number" }, number(entry[30])),
+      ]));
+    document.getElementById("rework-tables").replaceChildren(
+      table("Rework by module", ["module", "lines added", "reworked in 14 days", "in 30 days"], moduleRows),
+      table(`The ${TOP_FILES} most reworked files`, ["file", "lines reworked in 14 days", "in 30 days"], fileRows),
+    );
+  }
+
   function drawCharts() {
     drawn.splice(0).forEach((chart) => chart.destroy());
     const days = daysInRange();
+    drawRework(days);
     document.querySelectorAll(".card[data-chart]").forEach((card) => {
       drawChart(TareCharts.CHARTS[Number(card.dataset.chart)], card, days);
     });

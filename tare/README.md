@@ -52,6 +52,11 @@ day without commits), checked out in a temporary git worktree (LFS objects stay 
 day before's reuses its metrics. Each day is written as soon as it is measured, so a stopped run resumes where it
 stopped; a stored day is never measured again unless `--force` says so.
 
+Each run then fills the rework windows that matured since the last one, over every stored day (so the first run, the
+backfill, computes them over the whole history): a day's 14-day window once the 14th day after it is whole (before
+today, and not after `--until`), its 30-day window the same way. A window is written once and never computed again
+(`--force` rewrites the days it measures, and their windows are filled again).
+
 ## What a snapshot holds
 
 - `date`, `commit` (`sha`, `date`), `tare` (its version), `tools` (every tool's version: scc, jscpd, lizard,
@@ -69,6 +74,15 @@ stopped; a stored day is never measured again unless `--force` says so.
   they are) with its bytes, lines and estimated tokens (bytes / 4)
 - `git`: the day's commits (merges left out), lines added and removed, net growth, files changed, the largest commit
 - `plugins`: the metrics of each language plugin whose language the tree has files of
+- `rework`, per matured window (`"14"`, `"30"` days): what became of the lines the day's commits added (the commits
+  reachable from the day's commit, committed that day, merges left out; on a squash-merging branch, the day's merges),
+  looked for with `git blame -w -M -C` at `end`, the branch's last commit of the window's last day. A line added is one
+  blame attributes to its commit at that commit (code the commit only moved keeps its older author); generated, docs,
+  lockfile and excluded files count none. It is **survived** when still blamed on its commit in the file it was added
+  to, **moved** when blamed on it in another file (relocated unchanged, or its file renamed: refactoring, not rework),
+  else **reworked** (changed or deleted; whitespace changes do not count). Each window holds `added`, `survived`,
+  `moved`, `reworked`, the same per module, and per file with rework (the file each line was added to). Repository
+  level: no split by author.
 
 ## The dashboard
 
@@ -82,6 +96,9 @@ and a log or linear scale. Its sections:
 - **Growth**: code lines of app, test and docs; the test ratio; code lines per module.
 - **Slop signals**: markdown lines; comment share; agent instruction files (tokens); duplication; churn per day; net
   growth per week; suppressions.
+- **Rework**: the weekly rework rate at 14 and 30 days (reworked lines, % of the lines the week added, over its days
+  whose window matured), the survived, moved and reworked shares at 14 and 30 days, and over the range picked, the
+  rework of each module and the 20 files with the most reworked lines.
 - **Structure**: cyclomatic and cognitive complexity (avg, p95, max) next to function length; the function length and
   file size distributions; the modules count and the size of the largest, median and smallest module.
 - **Detected layout** of any day, and the tool versions per day.
