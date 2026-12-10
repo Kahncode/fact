@@ -46,6 +46,8 @@ export const NOTIFICATION_TYPE_FILTERS = {
   task_held: { label: "Needs human", notificationTypes: ["task_held"] },
   gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
   prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
+  draft_saved: { label: "Drafts", notificationTypes: ["draft_saved"] },
+  task_filed: { label: "Ideas", notificationTypes: ["task_filed"] },
   run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
 } as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
 
@@ -72,7 +74,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   run_failed: "Run failed",
   error: "Error",
   task_held: "Needs human",
-  task_filed: "Filed",
+  task_filed: "Idea",
   draft_saved: "Draft saved",
   run_finished: "Run finished",
   step_notice: "Notice",
