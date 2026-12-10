@@ -25,8 +25,9 @@ test("a project runner's problem says the fix is on its machine, with Open Runne
   );
   const card = await screen.findByRole("region", { name: "Needs you" });
   expect(card).toHaveTextContent(
-    "Needs you. Start Docker on `studio-mac`. The fix is on that machine.",
+    "Needs you. Start Docker on studio-mac. The fix is on that machine.",
   );
+  expect(within(card).getByText("studio-mac").tagName).toBe("CODE");
   expect(within(card).getByRole("link", { name: "Open Runners" })).toBeInTheDocument();
   unmount();
 

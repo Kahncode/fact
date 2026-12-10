@@ -1,3 +1,4 @@
+import { CodeSpans } from "@/components/home/banners";
 import { Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
@@ -36,7 +37,11 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
         RUNNER_FIXES[cause]?.(`\`${machine}\``) ?? `fix what the error says on \`${machine}\``;
       return (
         <NeedsYouCard
-          reason={`${fix.charAt(0).toUpperCase()}${fix.slice(1)}. The fix is on that machine.`}
+          reason={
+            <CodeSpans
+              text={`${fix.charAt(0).toUpperCase()}${fix.slice(1)}. The fix is on that machine.`}
+            />
+          }
         >
           {admin && <ToSettings project={project}>Open Runners</ToSettings>}
         </NeedsYouCard>

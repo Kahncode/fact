@@ -25,7 +25,8 @@ const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
 };
 
 /** A line with its `code` spans, as the API writes a machine's or a pool's name. */
-function CodeSpans({ text }: { text: string }) {
+/** Text whose backticked parts are code: `studio-mac` reads as a <code> span. */
+export function CodeSpans({ text }: { text: string }) {
   return (
     <>
       {text.split("`").map((part, index) =>

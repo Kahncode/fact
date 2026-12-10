@@ -133,7 +133,6 @@ const OPTIMISTIC_NOTE =
 const PROJECT_HOLDS: readonly Schemas["Hold"][] = [
   "incompatible",
   "factory",
-  "runners",
   "pool_paused",
   "paused",
 ];
