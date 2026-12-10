@@ -24,6 +24,15 @@ Python 3.12 or later, git, and two measuring programs on PATH, installed ahead (
   `--gen`, which tare adds to its own detection)
 - [jscpd](https://github.com/kucherenko/jscpd) (duplication): `npm install -g jscpd`
 
+The TypeScript and JavaScript plugin runs more of them, from Node.js 22 or later, installed globally (tare finds them
+with `npm root -g`, or in the `node_modules` folder `TARE_NODE_MODULES` names). type-coverage needs TypeScript 6's
+compiler API, which TypeScript 7 does not export. Without them, the plugin records each tool it could not run in the
+snapshot and measures the rest.
+
+```
+npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage
+```
+
 ```
 uv tool install ./tare        # or, inside tare/: uv sync, then uv run tare ...
 ```
@@ -45,7 +54,8 @@ stopped; a stored day is never measured again unless `--force` says so.
 ## What a snapshot holds
 
 - `date`, `commit` (`sha`, `date`), `tare` (its version), `tools` (every tool's version: scc, jscpd, lizard,
-  complexipy, vulture, mccabe, git), `schema`
+  complexipy, vulture, mccabe, deptry, git, node and the TypeScript plugin's packages, `missing` for one not
+  installed), `schema`
 - `layout`: what detection found, as `tare detect` prints it
 - `lines` (scc): files, lines, code, comment, blank and bytes in total, per category (`app`, `test`, `docs`,
   `generated`), per language (with its categories) and per module; excluded files are left out
@@ -87,12 +97,47 @@ modules:                               # regrouped modules: a name and the paths
 ## Language plugins
 
 A plugin (`src/tare/plugins/`) measures what only one language's tools can, beside the core metrics every language
-gets. It has a `language`, a `name`, `versions()` and `collect(layout)`; add a module and list it in `PLUGINS`.
+gets. It has its `languages`, a `name`, `versions()` and `collect(layout)`; add a module and list it in `PLUGINS`. It never fails the collection: a tool that
+cannot run is recorded in its place as `{"error": ...}` (`{"skipped": ...}` where it does not apply), and the rest is
+measured. The two plugins below give Python and TypeScript or JavaScript the same set of metrics, under the same
+names:
+
+| Metric | `python` | `typescript` (per project) |
+| --- | --- | --- |
+| `cognitive_complexity` | complexipy | eslint-plugin-sonarjs's `cognitive-complexity` |
+| `dead_code` | vulture | knip: unused files, exports, types and dependencies |
+| `suppressions` | `noqa`, `type: ignore` | `eslint-disable*`, `@ts-ignore`, `@ts-expect-error`, `@ts-nocheck` |
+| `complexity_cap` | ruff's C901 cap (mccabe) | the repository's ESLint `complexity` limit, when it sets one |
+| `type_looseness` | annotation coverage, `Any`, `cast(` | type-coverage, `as` casts, non-null `!` assertions |
+| dependencies | deptry (`dependencies`) | knip (`dead_code`: `dependencies`, `unlisted`) |
 
 - **Python** (`python`): cognitive complexity (complexipy: average, p95, max, distribution, functions over 15), dead
   code (vulture at 60% confidence, over the app files: items, lines, by type), suppression comments (`noqa`,
-  `type: ignore`), and the functions at and over ruff's C901 cap (mccabe's complexity, the cap read from the
-  repository's ruff config, else 10).
+  `type: ignore`), the functions at and over ruff's C901 cap (mccabe's complexity, the cap read from the
+  repository's ruff config, else 10), type looseness (the share of functions with every parameter but `self` or `cls`
+  and the return annotated, the uses of `Any` and the calls to `cast`), and per project (a `pyproject.toml` folder,
+  its nested projects left to their own run) deptry's findings: the modules imported but not declared (`missing`),
+  the dependencies never imported (`unused`), `transitive`, `misplaced_dev` and `standard_library`. deptry maps
+  modules to packages from tare's environment, not the project's, so a package imported under another name (`pyjwt`
+  as `jwt`) shows as both missing and unused.
+- **TypeScript and JavaScript** (`typescript`), per project: each `package.json` folder, and each `tsconfig.json`
+  folder outside any; a file belongs to the deepest one holding it. Over its TypeScript and JavaScript app and test
+  files (generated ones left out):
+  - `packages`: knip and type-coverage read the project's packages, so when it declares some and has no
+    `node_modules`, tare installs them in the measured worktree with its lockfile's package manager (pnpm, yarn, bun,
+    else npm; lifecycle scripts never run): `present`, `none`, `installed`, or `failed` with the error, the rest
+    measured anyway;
+  - ESLint runs with tare's own config (`src/tare/plugins/eslint_metrics.cjs`), never the repository's, and with its
+    inline `eslint-disable` comments off, so the numbers are the same whatever its ESLint setup: cognitive complexity
+    per function (average, p95, max, distribution, functions over 15, the files the parser could not read), the
+    cyclomatic complexity of the `complexity_cap` (the cap read as text from the nearest ESLint config at or above
+    the project, never run; none when it sets no `complexity` rule), and the `as` casts (`as const` is none) and
+    non-null `!` assertions of `type_looseness`;
+  - `dead_code` (knip, the project's own knip config if any): unused files, the counts of unused exports, types and
+    enum members, the unused dependencies, the unlisted ones (imported, not declared) and unlisted binaries;
+  - `suppressions`: the markers written after `//` or `/*` (a string holding one counts too);
+  - `type_looseness.type_coverage` (type-coverage over the project's `tsconfig.json`, or each tsconfig a solution
+    config references): identifiers, typed, `any` and the typed share; skipped without a `tsconfig.json`.
 
 ## Develop
 
@@ -100,7 +145,7 @@ gets. It has a `language`, a `name`, `versions()` and `collect(layout)`; add a m
 uv sync
 uv run ruff check .
 uv run black --check .
-uv run pytest            # the end-to-end tests skip without scc and jscpd; TARE_REQUIRE_TOOLS=1 fails instead
+uv run pytest            # the tests that run scc, jscpd or the TypeScript tools skip without them; TARE_REQUIRE_TOOLS=1 fails instead
 ```
 
 fact's CI runs these in its `tare` job, only when `tare/**` changes.
