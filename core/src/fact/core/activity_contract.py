@@ -63,6 +63,7 @@ from fact.core.change_set_inputs import (
 from fact.core.conversation import RecordMessageInput
 from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTasks, OpenTasksInput
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
+from fact.core.pools import pool_slug
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
     AppSlugInput,
@@ -232,9 +233,10 @@ __all__ = [
 ]
 
 CONTROL_QUEUE = "control"  # holds the GitHub App and the API; PR, tracker and bookkeeping steps
-RUNNER_QUEUE_PREFIX = "runner-"  # a pool's runners poll `runner-<pool>` (`prepare_workspace`) and their machine's
-# `runner-<pool>-<machine id>`: every other workspace activity of a run its machine prepared
-PAST_CAP_QUEUE_PREFIX = "past-cap-"  # `past-cap-<pool>`: a light workspace prepared past the pool's cap
+# a pool's runners poll `runner-<project>.<pool>` (`prepare_workspace`; the pool's key as `fact.core.pools.pool_slug`)
+# and their machine's `runner-<project>.<pool>-<machine id>`: every other workspace activity of a run it prepared
+RUNNER_QUEUE_PREFIX = "runner-"
+PAST_CAP_QUEUE_PREFIX = "past-cap-"  # `past-cap-<project>.<pool>`: a light workspace prepared past the pool's cap
 WORKFLOW_QUEUE_PREFIX = "wf-"  # each project's workflows run on `wf-<project>`, one worker deployment per project
 # the factory's own workflow (`fire_schedule`) and its activity: served unversioned by the current control worker
 FACTORY_QUEUE = "factory"
@@ -445,8 +447,8 @@ def workflow_queue(project: str) -> str:
 
 
 def runner_queue(pool: str) -> str:
-    """Task queue of a runner pool's workspace activities: every runner serving the pool polls it."""
-    return f"{RUNNER_QUEUE_PREFIX}{pool}"
+    """Task queue of a runner pool's (by its key) workspace activities: every runner serving the pool polls it."""
+    return f"{RUNNER_QUEUE_PREFIX}{pool_slug(pool)}"
 
 
 def past_cap_queue(pool: str) -> str:
@@ -455,7 +457,7 @@ def past_cap_queue(pool: str) -> str:
 
     Every runner serving the pool polls it without waiting for a free slot (`fact.worker.slots`).
     """
-    return f"{PAST_CAP_QUEUE_PREFIX}{pool}"
+    return f"{PAST_CAP_QUEUE_PREFIX}{pool_slug(pool)}"
 
 
 def github_runner_queue(run_id: str) -> str:

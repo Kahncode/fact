@@ -89,7 +89,7 @@ export function taskRunsQuery(taskKey: string, project: string | undefined) {
   });
 }
 
-/** An artifact as text, such as the handoff note of a stopped run. */
+/** An artifact as text, such as a run's handoff note. */
 export function artifactTextQuery(key: string) {
   return queryOptions({
     queryKey: ["runs", "artifact", key],

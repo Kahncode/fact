@@ -1,4 +1,4 @@
-"""Stopping a `Standard` run: it ends `stopped` with a handoff note and no workspace; a restart gets the note."""
+"""Stopping a `Standard` run: it ends `stopped` with a handoff note and no workspace; every other end leaves one too."""
 
 import asyncio
 from dataclasses import dataclass, field
@@ -16,6 +16,7 @@ from fact.core.activity_contract import (
     WRITE_HANDOFF,
     AgentStepInput,
     CheckpointResult,
+    HandoffInput,
     ReviewEvent,
     WaitForReviewInput,
 )
@@ -30,6 +31,7 @@ from standard_question_fakes import blocked
 from temporalio import activity
 from temporalio.client import WorkflowHandle, WorkflowHistory
 from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.exceptions import ApplicationError
 from temporalio.worker import Replayer
 
 HANDOFF = "runs/run-0/handoff.md"
@@ -93,8 +95,9 @@ async def test_stop_at_a_gate_leaves_a_handoff_naming_the_commits_pushed_before_
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # the stop has none to tear down
     (note,) = fakes.of(WRITE_HANDOFF)
     assert note.pushed == {REPO: "c1"}
-    assert (note.run_id, note.reason, note.stage_id, note.attempt) == (
+    assert (note.run_id, note.outcome, note.summary, note.stage_id, note.attempt) == (
         "run-1",
+        RunOutcome.STOPPED,
         "restart on the new prompts",
         "needs_human",
         1,
@@ -122,7 +125,7 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
 
     assert (result.outcome, result.summary, result.prs) == (RunOutcome.STOPPED, "stopped", [PR])
     (note,) = fakes.of(WRITE_HANDOFF)
-    assert (note.stage_id, note.prs, note.reason) == (REVIEW_STAGE, [PR], "")
+    assert (note.stage_id, note.prs, note.summary) == (REVIEW_STAGE, [PR], "")
     assert [s.stage_id for s in note.steps] == ["implement", "review", "learn", "classify"]
     # the review wait tore the workspace down; the cost comment goes on the kept PR last, once the stop is recorded
     assert _before(fakes, TEARDOWN_WORKSPACE, WRITE_HANDOFF)
@@ -144,14 +147,37 @@ async def test_restart_hands_the_note_to_every_agent_session() -> None:
     sessions = fakes.of(AGENT_STEP)
     assert [s.prompt_name for s in sessions] == ["implement", "review", "learn", "classify"]
     assert {s.handoff_ref for s in sessions} == {HANDOFF}
-    assert fakes.of(WRITE_HANDOFF) == []
+    (note,) = fakes.of(WRITE_HANDOFF)  # and leaves its own
+    assert (note.outcome, note.summary) == (RunOutcome.SUCCEEDED, result.summary)
+    assert _before(fakes, WRITE_HANDOFF, RECORD_RUN_FINISHED)  # a run shown finished already has its note
 
 
-async def test_an_ordinary_run_has_no_handoff() -> None:
+async def test_a_run_held_for_a_person_leaves_a_note_naming_its_end() -> None:
     fakes = FakeActivities(implement_outcome=StepOutcome.NEEDS_HUMAN)
-    await run_standard(fakes, "run-no-handoff")
+    result, _ = await run_standard(fakes, "run-held-handoff")
     assert {s.handoff_ref for s in fakes.of(AGENT_STEP)} == {None}
-    assert fakes.of(WRITE_HANDOFF) == []
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    (note,) = fakes.of(WRITE_HANDOFF)
+    assert (note.outcome, note.summary, note.stage_id) == (RunOutcome.NEEDS_HUMAN, result.summary, "implement")
+    assert [s.stage_id for s in note.steps] == ["implement"]
+
+
+class HandoffRefused(FakeActivities):
+    """The artifacts API refuses the note."""
+
+    @activity.defn(name=WRITE_HANDOFF)
+    async def write_handoff(self, spec: HandoffInput) -> str:
+        self._call(WRITE_HANDOFF, spec)
+        msg = "artifacts API refused"
+        raise ApplicationError(msg, non_retryable=True)
+
+
+async def test_a_note_that_fails_to_write_leaves_the_end_unchanged() -> None:
+    fakes = HandoffRefused()
+    result, _ = await run_standard(fakes, "run-handoff-refused")
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert finished(fakes) == RunOutcome.SUCCEEDED
+    assert len(fakes.of(WRITE_HANDOFF)) == 1
 
 
 async def test_stop_during_a_session_checkpoints_then_hands_off_then_tears_down() -> None:

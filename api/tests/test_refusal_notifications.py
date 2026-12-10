@@ -15,7 +15,7 @@ MACHINE = {
     "class": "machine",
     "worker": "runner",
     "machine_id": "pc",
-    "pool": "docker",
+    "pool": "fact/docker",
     "home_sha": None,
     "sandbox": None,
     "file": None,
@@ -28,7 +28,7 @@ PROJECT |= {"file": ".fact/project.yaml", "line": 3}
 
 async def _runner(app: FastAPI, machine_id: str = "pc") -> dict[str, str]:
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "docker", machine_id)).token
+        token = (await pool_tokens.create(session, "fact/docker", machine_id)).token
     return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine_id}
 
 

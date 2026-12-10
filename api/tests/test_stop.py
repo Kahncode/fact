@@ -9,8 +9,9 @@ import pytest
 import temporal_server
 from fact.api.run_start import latest_handoff
 from fact.core.artifacts import LocalArtifactStore, handoff_key
-from fact.core.enums import RunOutcome, RunStatus
-from fact.core.models import Project, Run, new_id
+from fact.core.enums import OutputType, RunOutcome, RunStatus
+from fact.core.models import Project, Run, RunOutputRow, new_id
+from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -120,17 +121,29 @@ def _note(store: LocalArtifactStore, run_id: str) -> str:
 
 
 @pytest.mark.usefixtures("client")
-async def test_latest_handoff_follows_the_stopped_runs(app: FastAPI) -> None:
+async def test_latest_handoff_is_the_latest_finished_runs_whatever_its_outcome(app: FastAPI) -> None:
     store: LocalArtifactStore = app.state.artifacts
     assert await _latest(app) is None
 
-    older = _note(store, await _add_run(app, RunOutcome.STOPPED, 1))
-    assert await _latest(app) == older
-    newer = _note(store, await _add_run(app, RunOutcome.STOPPED, 2))
-    await _add_run(app, RunOutcome.STOPPED, 3)  # rejected at the plan gate: no note, the search goes on
-    await _add_run(app, RunOutcome.FAILED, 4, started=False)  # a failed start is skipped
-    await _add_run(app, None, 5)  # still running: not an ended run
-    assert await _latest(app) == newer
+    stopped = _note(store, await _add_run(app, RunOutcome.STOPPED, 1))
+    assert await _latest(app) == stopped
+    held = _note(store, await _add_run(app, RunOutcome.NEEDS_HUMAN, 2))
+    await _add_run(app, RunOutcome.FAILED, 3, started=False)  # a failed start is skipped
+    await _add_run(app, None, 4)  # still running: not an ended run
+    assert await _latest(app) == held
 
-    await _add_run(app, RunOutcome.SUCCEEDED, 6)
-    assert await _latest(app) is None  # the task moved on: the note is stale
+    await _add_run(app, RunOutcome.STOPPED, 5)  # a forced stop: no note, and an older one would be stale
+    assert await _latest(app) is None
+    failed = _note(store, await _add_run(app, RunOutcome.FAILED, 6))
+    assert await _latest(app) == failed
+
+
+@pytest.mark.usefixtures("client")
+async def test_a_discarded_planning_draft_leaves_no_handoff(app: FastAPI) -> None:
+    run_id = await _add_run(app, RunOutcome.STOPPED, 1)
+    _note(app.state.artifacts, run_id)
+    async with app.state.sessions() as session:
+        proposal = RunOutputRow(run_id=run_id, key=PROPOSAL_KEY, output_type=OutputType.PROPOSAL, state=DISCARDED)
+        session.add(proposal)
+        await session.commit()
+    assert await _latest(app) is None  # Plan starts afresh

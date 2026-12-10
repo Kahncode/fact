@@ -78,17 +78,17 @@ class ReadyTask(_Model):
 
 class ProjectLoad(_Model):
     project: str
-    pool: str  # the runner pool it names
+    pool: str  # the key of the runner pool it uses
     active: int  # runs queued, running or waiting
 
 
 class PoolLoad(_Model):
-    """A runner pool of the factory settings: its cap and the active runs of every project on it."""
+    """A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project."""
 
     pool: str
     pool_type: str
     max_concurrent_runs: int
-    active: int  # runs queued, running or waiting, of every project naming the pool
+    active: int  # runs queued, running or waiting, of the project using the pool
     slots: int = 0  # the runs holding one of its slots: what `max_concurrent_runs` counts
     projects: list[str] = Field(default_factory=list)  # the registered projects naming it
     runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say

@@ -2,7 +2,7 @@
 What a loaded version's config must hold before its workflows run (`loader.load_project`), each failure classified.
 
 Its `fact` range includes this fact version (`project` when the factory moved past it, `factory` when it only allows
-newer ones), the runner pool it names is one of the factory's (`factory`), `.fact/project.yaml` parses (`project`),
+newer ones), `.fact/project.yaml` parses (`project`; its `runner_pool` names one of its own pools),
 and on a `docker` pool each sandbox its workflows name has its folder and builds (`project`), with Docker available
 (`machine`).
 """
@@ -11,7 +11,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
-from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
@@ -24,7 +24,6 @@ from fact.core.project_config import (
 )
 from fact.core.refusals import RefusalClass
 from fact.core.sandboxes import LIGHT_SANDBOX, SANDBOXES_SUBDIR
-from fact.core.settings import Settings
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import DOCKER, IncompatibleProjectError, WorkflowLoadError
 from fact.worker.sandboxes import DockerUnavailableError, SandboxError, build_sandboxes
@@ -47,16 +46,9 @@ def check_range(config: ProjectConfig | None) -> None:
     raise IncompatibleProjectError(mismatch.reason, file=PROJECT_YAML)
 
 
-def pool_of(config: ProjectConfig | None, settings: Settings) -> RunnerPoolSettings:
-    """Return the factory pool the config names (`local` without a config); refuse a pool the settings lack."""
-    if config is None:
-        return settings.pool(DEFAULT_POOL) or RunnerPoolSettings(name=DEFAULT_POOL)
-    try:
-        return project_pool(config, settings)
-    except ConfigError as exc:  # the factory's to provide, or the project's to name another: a factory problem
-        raise IncompatibleProjectError(
-            str(exc), refusal_class=RefusalClass.FACTORY, cause="pool", subject=config.runner_pool, file=PROJECT_YAML
-        ) from exc
+def pool_of(project: str, config: ProjectConfig | None) -> RunnerPoolSettings:
+    """Return the project's own pool its config names, keyed `<project>/<pool>` (its `local` pool without a config)."""
+    return project_pool(project, config)
 
 
 def project_config_of(checkout: Path, *, factory: bool = False) -> ProjectConfig | None:

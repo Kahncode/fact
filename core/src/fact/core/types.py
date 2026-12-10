@@ -258,13 +258,15 @@ class RunInput(_Model):
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
     run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
-    handoff_ref: str | None = None  # artifact key of the handoff note a stopped run of this task left, if any
+    handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it
     proposal: dict[str, Any] | None = None
     experiments: RunExperiments = Field(default_factory=dict)  # the variants the run got (`fact.core.experiments`)
     started_by: StartedBy = StartedBy.PERSON  # only a person's run notifies `run_finished`
-    runner_pool: str = DEFAULT_POOL  # the project's `runner_pool`: its runners poll `runner-<pool>` for the workspace
+    # the key of the pool it runs on (`<project>/<pool>`, its project's `runner_pool`, or an AI edit's subject's): its
+    # runners poll `runner-<project>.<pool>` for the workspace
+    runner_pool: str = DEFAULT_POOL
     # a `github` pool's runner workflow (`.github/workflows/<file>`): the run dispatches it and its job alone polls
     # `runner-github-<run_id>`; None: a pool whose runners poll `runner-<pool>`
     runner_workflow: str | None = None

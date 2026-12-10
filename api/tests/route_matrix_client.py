@@ -18,7 +18,9 @@ from fact.api.auth.resolvers import NOT_FOUND
 from fact.api.auth.session import COOKIE
 from fact.api.auth.webhook import SIGNATURE, signature
 from fact.core.local_auth import auth_headers
-from route_matrix_seed import OTHER_POOL, POOL, WEBHOOK_SECRET, Seeded
+from fact.core.pools import pool_key
+from fact.core.runner_auth import POOL_TOKENS_HEADER
+from route_matrix_seed import OTHER_POOL, POOL, PROJECTS, WEBHOOK_SECRET, Seeded
 
 HOST = "localhost"
 TIMEOUT = 5.0
@@ -28,8 +30,8 @@ EVENT_STREAM = "text/event-stream"
 class Who(StrEnum):
     ANONYMOUS = "anonymous"
     WEBHOOK = "webhook"  # GitHub: a delivery signed with the App's webhook secret
-    RUNNER_OTHER = "runner_other"  # a runner with a token of another pool than the projects' and the path's
-    RUNNER = "runner"  # a runner of the projects' pool
+    RUNNER_OTHER = "runner_other"  # a runner with tokens of other pools than the projects' and the path's
+    RUNNER = "runner"  # a runner of the projects' pools, a token of each
     # people signed in (the session cookie, writes from the API's own origin), each with their role on all three
     # projects (`route_matrix_seed.PEOPLE`; none counts on the internal one)
     USER = "user"  # no role anywhere, not a factory admin
@@ -77,8 +79,10 @@ def headers_of(seeded: Seeded, who: Who, body: bytes) -> dict[str, str]:
     if who is Who.WEBHOOK:
         return {SIGNATURE: signature(WEBHOOK_SECRET, body), "X-GitHub-Event": "ping", "X-GitHub-Delivery": "matrix"}
     if who in {Who.RUNNER, Who.RUNNER_OTHER}:
-        token = seeded.tokens[POOL if who is Who.RUNNER else OTHER_POOL]
-        return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "matrix"}
+        pool = POOL if who is Who.RUNNER else OTHER_POOL
+        first, *more = [seeded.tokens[pool_key(name, pool)] for name in PROJECTS]
+        headers = {"Authorization": f"Bearer {first}", "X-Fact-Machine-Id": "matrix"}
+        return {**headers, POOL_TOKENS_HEADER: ",".join(more)}
     if who in PEOPLE:
         return {"Cookie": f"{COOKIE}={seeded.cookies[who]}", "Origin": f"http://{HOST}"}
     if who is Who.SERVICE:

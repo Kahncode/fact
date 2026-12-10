@@ -4,7 +4,7 @@ A runner's artifacts go straight to storage (`19-cloud.md`, Credentials stay whe
 The API, on the S3 store, presigns; the runner, with its pool token alone, uploads the transcript and log to a local
 S3 itself.
 
-Project `fact` names pool `docker` in its `.fact/project.yaml`.
+Project `fact` runs on its pool `docker` (`fact/docker`), in its `.fact/project.yaml`.
 """
 
 from collections.abc import AsyncIterator
@@ -35,7 +35,7 @@ def settings(settings: Settings, local_s3: S3Settings) -> Settings:
 async def runner(app: FastAPI) -> AsyncIterator[tuple[AsyncClient, list[httpx.Request]]]:
     """Give a runner's client (its pool token for the API, anything else to the network) and every request it sends."""
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "docker", "test")).token
+        token = (await pool_tokens.create(session, "fact/docker", "test")).token
     headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
     sent: list[httpx.Request] = []
 

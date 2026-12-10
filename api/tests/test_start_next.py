@@ -25,7 +25,16 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
-from scheduler_env import BETA, FakeTemporal, beta_tasks, connect_runner, set_due, write_config
+from scheduler_env import (
+    BETA,
+    BETA_POOL,
+    POOL,
+    FakeTemporal,
+    beta_tasks,
+    connect_runner,
+    set_due,
+    write_config,
+)
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
@@ -35,9 +44,6 @@ WAIT_S = 5.0
 IN_ORDER = ["run-gh-acme-app-4-1", "run-gh-acme-app-5-1", "run-gh-acme-app-6-1"]  # by number
 
 
-POOL = "local"  # every project's runner pool
-
-
 @pytest.fixture
 def cap() -> int:
     return 1  # the pool's max_concurrent_runs
@@ -45,7 +51,7 @@ def cap() -> int:
 
 @pytest.fixture
 def with_beta() -> bool:
-    return False  # project `beta`, on the same pool, is registered too
+    return False  # project `beta`, on its own pool, is registered too
 
 
 @pytest.fixture
@@ -85,13 +91,21 @@ async def test_a_run_ending_starts_the_next_candidate_at_once(
     assert temporal.started == IN_ORDER[:2]  # the freed slot went to the next candidate, with no tick
 
 
-@pytest.mark.parametrize(("cap", "with_beta"), [(3, True)])
-async def test_projects_on_one_pool_share_its_cap_and_take_turns(app: FastAPI, temporal: FakeTemporal) -> None:
+@pytest.mark.parametrize(("cap", "with_beta"), [(1, True)])
+async def test_each_project_runs_on_its_own_pool_and_a_full_one_never_holds_another(
+    app: FastAPI, temporal: FakeTemporal
+) -> None:
     await set_due(app, f"fact:{BETA}/a", f"fact:{BETA}/b")
+    await connect_runner(app.state, BETA_POOL)
     await start_all(app.state)
-    # tied at no active run, acme (by name) starts first; then beta has fewer active runs; then acme; the cap holds
-    assert temporal.started == ["run-gh-acme-app-4-1", f"run-fact-{BETA}-a-1", "run-gh-acme-app-5-1"]
-    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 3 reached"
+
+    assert sorted(temporal.started) == sorted(["run-gh-acme-app-4-1", f"run-fact-{BETA}-a-1"])  # a cap of 1 each
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 1 reached"
+    assert (await start_next(app.state, BETA_POOL)).reason == "max_concurrent_runs 1 reached"
+    served = {p.pool: p.projects for p in (await scheduler.preview(app.state)).pools}
+    assert (served[POOL], served[BETA_POOL]) == ([PROJECT], [BETA])  # no pool serves two projects
+    assert served["_factory/local"] == ["_factory"]  # the factory's own pool serves the factory project alone
+    assert all(len(projects) <= 1 for projects in served.values())
 
 
 @pytest.mark.parametrize("cap", [3])

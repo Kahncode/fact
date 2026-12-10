@@ -1,0 +1,127 @@
+"""
+The pools a runner serves, each with its own slots (`docs/spec/19-cloud.md`, Pools and runners).
+
+A pool is keyed `<project>/<pool>` (`fact.core.pools`). The runner serves the pools its settings name
+(`runner.pools`, each with its pool token and slots: `fact runner --pool ... --token ...`, `FACT_RUNNER__POOLS`) and
+those `--pool` names; with none, every pool the API lets its credential serve but `github` ones (the runner `fact dev`
+starts, with the factory's credential: the factory's pool and every local project's), read again each config round
+so a project registered meanwhile is served without a restart. What each pool is (its type, cap, sandbox limits)
+comes from the API (`GET /api/v1/runner/pools`), as its project declares it. The pools never share slots: each has
+its own, at most `slots` (the entry's, else `--slots`, else the pool's `max_concurrent_runs`), held on disk under
+`<data_dir>/run/slots/<generation>-<project>.<pool>.json`.
+"""
+
+from collections.abc import Callable
+from pathlib import Path
+
+import httpx
+from fact.core.logging import get_logger
+from fact.core.pools import RunnerPoolSettings, keyed, pool_slug
+from fact.core.settings import Settings
+from fact.worker.slots import Slots
+from temporalio.client import Client
+
+log = get_logger(__name__)
+
+API_PREFIX = "/api/v1"
+SLOTS_SUBDIR = "run/slots"  # `<data_dir>/run/slots/<generation>-<project>.<pool>.json`: the workspaces each holds
+
+
+async def api_pools(http: httpx.AsyncClient, api_url: str) -> dict[str, RunnerPoolSettings]:
+    """Return the pools the runner's credential may serve, keyed, by key (`GET /api/v1/runner/pools`)."""
+    response = await http.get(f"{api_url.rstrip('/')}{API_PREFIX}/runner/pools")
+    response.raise_for_status()
+    found = {}
+    for entry in response.json():
+        pool = keyed(entry["project"], RunnerPoolSettings.model_validate(entry["settings"]))
+        found[pool.name] = pool
+    return found
+
+
+def wanted(settings: Settings, named: tuple[str, ...]) -> dict[str, int | None] | None:
+    """Return the pools the runner is told to serve, each with its slots (None: the default); None: every pool."""
+    found: dict[str, int | None] = {entry.pool: entry.slots for entry in settings.runner.pools}
+    for key in named:
+        found.setdefault(key, None)
+    return found or None
+
+
+class RunnerPools:
+    """
+    The pools a runner serves: their slots and settings (`slots`, `pools`, by key) and its `docker` ones (`docker`).
+
+    The mappings and lists are the ones the runner's machine, heartbeat, usage watch and Docker watch read, so a pool
+    `refresh` adds is served, advertised, paused and held from then on.
+    """
+
+    def __init__(  # noqa: PLR0913 - what a runner's pools are made of
+        self,
+        http: httpx.AsyncClient,
+        settings: Settings,
+        client: Client | None,
+        *,
+        named: tuple[str, ...] = (),
+        slots: int | None = None,
+        generation: str | None = None,
+        on_hold: Callable[[str], Callable[[], bool]] | None = None,
+    ) -> None:
+        self._http, self._settings, self._client = http, settings, client
+        self._wanted, self._size = wanted(settings, named), slots
+        self._folder: Path = settings.data_dir / SLOTS_SUBDIR
+        self._owner, self._on_hold = generation or "source", on_hold
+        self.slots: dict[str, Slots] = {}
+        self.pools: dict[str, RunnerPoolSettings] = {}
+        self.served: list[str] = []  # the keys of `slots`, in the order served
+        self.docker: list[str] = []  # the `docker` ones, which it holds while Docker is unavailable
+
+    @property
+    def every_pool(self) -> bool:
+        """Whether it serves every pool its credential may (no pool named), so `refresh` takes new ones."""
+        return self._wanted is None
+
+    async def start(self) -> None:
+        """Take the pools to serve; `ValueError` for one named that the API does not let it serve, or none at all."""
+        available = await api_pools(self._http, self._settings.api_url)
+        if self._wanted is not None and (unknown := sorted(set(self._wanted) - set(available))):
+            msg = (
+                f"runner pools {', '.join(unknown)} are unknown to the API or not its token's: name each as "
+                "<project>/<pool>, a pool its project declares in .fact/project.yaml, with a token of that pool"
+            )
+            raise ValueError(msg)
+        self._take(available)
+        if not self.slots:
+            msg = "no runner pool to serve: the API knows none but `github` ones, which each run's job serves"
+            raise ValueError(msg)
+
+    async def refresh(self) -> list[str]:
+        """Serve the pools the API knows now that it did not serve yet (every-pool mode only); return their keys."""
+        if not self.every_pool:
+            return []
+        try:
+            available = await api_pools(self._http, self._settings.api_url)
+        except httpx.HTTPError as exc:
+            log.warning("runner_pools_unread", error=str(exc))
+            return []
+        return self._take(available)
+
+    def _take(self, available: dict[str, RunnerPoolSettings]) -> list[str]:
+        keys = (
+            [k for k, p in available.items() if p.runner_workflow is None]
+            if self._wanted is None
+            else list(self._wanted)
+        )
+        added = [k for k in keys if k not in self.slots]
+        for key in added:
+            pool = available[key]
+            size = (self._wanted or {}).get(key) or self._size or pool.max_concurrent_runs
+            path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
+            slots = Slots(key, size, path, self._client)
+            if self._on_hold is not None:
+                slots.on_hold = self._on_hold(key)
+            self.slots[key], self.pools[key] = slots, pool
+            self.served.append(key)
+            if pool.type == "docker":
+                self.docker.append(key)
+        if added and self.served != added:
+            log.info("runner_pools_added", pools=added)
+        return added

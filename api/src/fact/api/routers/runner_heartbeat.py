@@ -2,10 +2,11 @@
 `PUT /api/v1/runner/heartbeat` (`runner`): a runner advertises its live capacity, every `HEARTBEAT_S`.
 
 The body names its machine and, for each pool it serves, its slots and how many are free: slots only, as usage pauses
-a pool apart (`PUT /pools/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
+a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. A pool
-token reaches only its own pool and names its machine in `X-Fact-Machine-Id`, which must be the body's.
+token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
+which must be the body's.
 """
 
 from http import HTTPStatus
@@ -39,12 +40,13 @@ class RunnerHeartbeatOut(BaseModel):
 
 def _check_caller(request: Request, body: RunnerHeartbeatIn) -> None:
     caller: Caller | None = getattr(request.state, "caller", None)
-    if caller is None or caller.pool is None:
+    if caller is None or caller.pools is None:
         return
     if caller.machine_id != body.machine_id:
         raise HTTPException(HTTPStatus.FORBIDDEN, "a runner advertises only its own machine")
-    if others := sorted({p.pool for p in body.pools} - {caller.pool}):
-        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {caller.pool} cannot advertise {', '.join(others)}")
+    if others := sorted({p.pool for p in body.pools} - caller.pools):
+        held = ", ".join(sorted(caller.pools))
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {held} cannot advertise {', '.join(others)}")
 
 
 @router.put("/runner/heartbeat", dependencies=[RUNNER, runner()])

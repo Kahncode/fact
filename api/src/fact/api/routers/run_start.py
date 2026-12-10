@@ -59,7 +59,7 @@ from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, new_id
-from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings
+from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings, find_pool
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import ProjectRef, Settings
@@ -166,11 +166,8 @@ async def scheduler_refusal(session: AsyncSession, settings: Settings, found: Fo
 
 
 async def _pool_full(session: AsyncSession, settings: Settings, found: FoundTask) -> str:
-    """Why the project's runner pool takes no scheduled start: undefined, or at its cap across its projects."""
-    try:
-        pool = project_pool(found.config, settings)
-    except ConfigError as exc:
-        return str(exc)
+    """Why the project's runner pool takes no scheduled start: at its cap."""
+    pool = project_pool(found.ref.name, found.config)
     if await pool_load(settings, session, pool.name) >= pool.max_concurrent_runs:
         return f"runner pool {pool.name} max_concurrent_runs {pool.max_concurrent_runs} reached"
     return ""
@@ -221,12 +218,10 @@ async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings 
     if ref is None:
         return None
     settings: Settings = state.settings
-    name = (await read_member(settings, ref)).pool
-    pool = settings.pool(name) if name else None
+    member = await read_member(settings, ref)
+    pool = find_pool(member.pools, member.pool)
     if pool is None:
-        detail = (
-            f"project {ref.name} names no runner pool fact knows ({name or 'its .fact/project.yaml was never read'})"
-        )
+        detail = f"project {ref.name} names no runner pool fact knows ({member.pool or 'its .fact/project.yaml was never read'})"
         raise HTTPException(status.HTTP_409_CONFLICT, f"{detail}: AI edit runs on its pool")
     if pool.type not in RUNNER_POOLS:
         detail = f"project {ref.name} runs on the `{pool.type}` pool {pool.name}, where AI edit cannot run yet"
@@ -301,7 +296,7 @@ async def _mark_start_failed(session: AsyncSession, run: Run, found: FoundTask) 
 
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
-    """Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`)."""
+    """Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`)."""
     viewer = request.state.viewer.user_id
     started = await start_task(request.app.state, body, session, user=viewer, author=await author_of(request, session))
     project = await session.scalar(select(Project).where(Project.name == started.project))
@@ -357,7 +352,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
-        pool = works_pool or settings.pool(found.config.runner_pool)
+        pool = works_pool or project_pool(found.ref.name, found.config)
         spec = run_input(
             found,
             run.id,
@@ -366,8 +361,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             started_by,
             number=number,
             idle_stop=settings.interactive.idle_stop,
-            runner_workflow=pool.runner_workflow if pool else None,
-            job_deadline_margin=pool.job_deadline_margin if pool else None,
+            runner_workflow=pool.runner_workflow,
+            job_deadline_margin=pool.job_deadline_margin,
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
             runner_pool=works_pool.name if works_pool else None,

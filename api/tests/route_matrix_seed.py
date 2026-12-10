@@ -6,8 +6,9 @@ and the people who call them (`PEOPLE`): one with no role, a `viewer`, a `member
 on the internal project never counts) and a factory admin with no role, each with their session cookie.
 
 Every hidden name holds `hush`, so a body that mentions one is easy to find (`test_route_leaks`). The internal project
-is public on paper: being the factory's own wins. All three name pool `local` in their `.fact/project.yaml`, so the
-runner of `local` is the projects' and the runner of `docker` is another pool's.
+is public on paper: being the factory's own wins. Each declares pools `local` and `docker` in its `.fact/project.yaml`
+and runs on `local`, so the runner holding the three `local` tokens is the projects' and the one holding the three
+`docker` tokens is another pool's.
 """
 
 import re
@@ -29,6 +30,7 @@ from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.github import GitHubError
 from fact.core.models import MirroredTask, Notification, Project, Run, Step
+from fact.core.pools import pool_key
 from fact.core.settings import Settings
 from fastapi import FastAPI
 from pydantic import SecretStr
@@ -38,7 +40,7 @@ from task_repo import write
 PUBLIC, PRIVATE, INTERNAL = "showcase", "hush-private", "hush-internal"
 PROJECTS = {PUBLIC: ("public", False), PRIVATE: ("private", False), INTERNAL: ("public", True)}
 HIDDEN = "hush"  # in every name, title, body and log line of the private and internal projects
-POOL, OTHER_POOL = "local", "docker"
+POOL, OTHER_POOL = "local", "docker"  # each project's, keyed `<project>/<pool>`
 GATE = "needs_human-1"
 WEBHOOK_SECRET = "matrix-webhook-secret"  # noqa: S105
 PARAM = re.compile(r"{([^}]+)}")
@@ -60,6 +62,11 @@ task_source:
   repo: o/{name}
 workflows:
   default: standard
+pools:
+  - name: local
+    type: local
+  - name: docker
+    type: docker
 runner_pool: local
 """
 
@@ -75,7 +82,7 @@ class Seeded:
     app: FastAPI
     owned: dict[str, dict[str, str]] = field(default_factory=dict)
     shared: dict[str, str] = field(default_factory=dict)
-    tokens: dict[str, str] = field(default_factory=dict)  # pool -> a pool token of it
+    tokens: dict[str, str] = field(default_factory=dict)  # pool key -> a pool token of it
     cookies: dict[str, str] = field(default_factory=dict)  # a person's name (`PEOPLE`) -> their session cookie
 
     def value(self, fixture: str, project: str) -> str:
@@ -226,16 +233,18 @@ def _notification(project_id: int, run_id: str, name: str) -> Notification:
 
 
 async def _seed_shared(seeded: Seeded, now: datetime) -> None:
-    """Fill the fixtures no project owns: the public project's notification, pool `local` and a token of it to revoke."""
+    """Fill the fixtures no project owns: the public project's notification, pool `local`; each project's pool tokens."""
     async with seeded.app.state.sessions() as session:
-        for pool in [POOL, OTHER_POOL]:
-            seeded.tokens[pool] = (await pool_tokens.create(session, pool, "matrix", now=now)).token
-        spare = await pool_tokens.create(session, POOL, "spare", now=now)
+        for name in PROJECTS:
+            for pool in [POOL, OTHER_POOL]:
+                key = pool_key(name, pool)
+                seeded.tokens[key] = (await pool_tokens.create(session, key, "matrix", now=now)).token
+            spare = await pool_tokens.create(session, pool_key(name, POOL), "spare", now=now)
+            seeded.owned[name]["token_id"] = str(spare.row.id)
         notification = await session.scalar(select(Notification.id).where(Notification.run_id == f"r-{PUBLIC}"))
     seeded.shared = {
         "notification_id": str(notification),
         "pool": POOL,
-        "token_id": str(spare.row.id),
         "key": "k",  # an output's or a message's key
         "workflow_type": "standard",
         "stage_id": "implement",

@@ -59,14 +59,14 @@ NO_ROLES: Mapping[int, AccessRole] = MappingProxyType({})
 @dataclass(frozen=True)
 class Viewer:
     """
-    Who a request is, as access sees it: a person carries their `users` id, flag and roles, a runner its pool.
+    Who a request is, as access sees it: a person carries their `users` id, flag and roles, a runner its pools.
 
     `roles` maps a project id to the person's role on it, only the rows that count now and never an internal project;
     `internal` holds the internal projects' ids for a factory admin, who lists them.
     """
 
     principal: Principal
-    pool: str | None = None
+    pools: frozenset[str] | None = None  # a runner's pool tokens' pools (`<project>/<pool>`); None: any
     user_id: int | None = None  # a signed-in person's (`fact.core.access_models.User`)
     factory_admin: bool = False  # a person's `users.factory_admin`
     roles: Mapping[int, AccessRole] = field(default=NO_ROLES, hash=False, compare=False)
@@ -152,7 +152,7 @@ async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta)
     }
     return Viewer(
         viewer.principal,
-        pool=viewer.pool,
+        pools=viewer.pools,
         user_id=viewer.user_id,
         factory_admin=admin,
         roles=MappingProxyType(roles),

@@ -3,7 +3,7 @@ A runner joins with its pool token alone: no service token and no GitHub App key
 
 Every call it makes goes to the real API with `Authorization: Bearer <pool token>` and `X-Fact-Machine-Id`: its
 Temporal JWT, the App's identity, its pool's projects and active runs, its heartbeat, and a run's workspace activities (prepare, a
-check, teardown) with their step reports. Project `fact` names pool `docker`, the token's pool.
+check, teardown) with their step reports. Project `fact` runs on its pool `docker` (`fact/docker`), the token's pool.
 """
 
 import subprocess
@@ -15,9 +15,9 @@ from change_set_github import private_key
 from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
-from fact.core.pools import RunnerPoolSettings
-from fact.core.runner_auth import MACHINE_HEADER, runner_headers
+from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, runner_headers
 from fact.core.runner_models import PoolPause, RunnerHeartbeat
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import ClaudeSettings, Settings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
@@ -39,6 +39,7 @@ from temporalio.testing import ActivityEnvironment
 
 API = "http://test"
 MACHINE = "pc"
+POOL = "fact/docker"  # fact's own pool, in its `.fact/project.yaml`
 REPO = "acme/widget"
 FULL = ClaudeUsage(
     windows=(UsageWindow(name="five_hour", utilization=0.95, resets_at=datetime.now(UTC) + timedelta(hours=1)),)
@@ -61,41 +62,60 @@ def _remote(tmp_path: Path) -> Path:
     return bare
 
 
-async def _runner_settings(app: FastAPI, settings: Settings) -> Settings:
+async def _runner_settings(app: FastAPI, settings: Settings, *pools: str) -> Settings:
+    """Return `settings` with a fresh token of each of `pools` in `runner.pools`, and no service token."""
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "docker", MACHINE)).token
-    return settings.model_copy(update={"pool_token": SecretStr(token), "service_token": None})
+        entries = [
+            RunnerPool(pool=pool, token=SecretStr((await pool_tokens.create(session, pool, MACHINE)).token))
+            for pool in pools
+        ]
+    return settings.model_copy(update={"runner": RunnerSettings(pools=entries), "service_token": None})
+
+
+def _token(settings: Settings, n: int) -> str:
+    token = settings.runner.pools[n].token
+    assert token is not None
+    return token.get_secret_value()
+
+
+async def test_a_runner_of_two_pools_sends_one_token_as_bearer_and_the_other_beside_it(
+    app: FastAPI, settings: Settings
+) -> None:
+    runner = await _runner_settings(app, settings, POOL, "fact/spare")
+    assert runner_headers(runner, MACHINE) == {
+        "Authorization": f"Bearer {_token(runner, 0)}",
+        POOL_TOKENS_HEADER: _token(runner, 1),
+        MACHINE_HEADER: MACHINE,
+    }
 
 
 async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_workspace_activities(
     app: FastAPI, client: AsyncClient, settings: Settings, run_id: str, tmp_path: Path
 ) -> None:
-    runner = await _runner_settings(app, settings)
+    runner = await _runner_settings(app, settings, POOL)
     assert runner.github_app_private_key is None
     assert runner.github_app_private_key_path is None
     headers = runner_headers(runner, MACHINE)
-    assert headers == {"Authorization": f"Bearer {runner.pool_token.get_secret_value()}", MACHINE_HEADER: MACHINE}
+    assert headers == {"Authorization": f"Bearer {_token(runner, 0)}", MACHINE_HEADER: MACHINE}
     app.state.temporal_jwt = signer = TemporalJwtSigner(private_key(), "default", timedelta(minutes=10))
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url=API, headers=headers) as http:
         issued = await TemporalJwts(http, API).issue()
         claims = jwt.decode(issued.token, options={"verify_signature": False})
-        assert (claims["sub"], jwt.get_unverified_header(issued.token)["kid"]) == ("pool:docker", signer.kid)
+        assert (claims["sub"], jwt.get_unverified_header(issued.token)["kid"]) == (f"pool:{POOL}", signer.kid)
         assert await api_github(http, API) is None  # the API has no App here: the runner runs without tokens
         # the factory project too: every pool serves it (AI edit runs on its subject's pool)
         assert [r.name for r in await ApiRegistry(http, API, runner=True).projects()] == ["_factory", "fact"]
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
-        slots = Slots("docker", 1, tmp_path / "slots.json")
-        pools = [*app.state.settings.pools, RunnerPoolSettings(name="docker", type="docker")]
-        app.state.settings = app.state.settings.model_copy(update={"pools": pools})  # the pool it pauses is defined
-        watch = UsageWatch(http, API, MACHINE, ["docker"], ClaudeSettings())
-        await Advertiser(http, API, MACHINE, {"docker": slots}, watch).after_step(FULL)  # pauses its pool, then beats
+        slots = Slots(POOL, 1, tmp_path / "slots.json")
+        watch = UsageWatch(http, API, MACHINE, [POOL], ClaudeSettings())
+        await Advertiser(http, API, MACHINE, {POOL: slots}, watch).after_step(FULL)  # pauses its pool, then beats
         async with app.state.sessions() as session:
             (beat,) = await session.scalars(select(RunnerHeartbeat))
             (pause,) = await session.scalars(select(PoolPause))
-        assert (beat.pool, beat.machine_id, beat.free) == ("docker", MACHINE, 1)
-        assert (pause.pool, pause.set_by) == ("docker", f"runner {MACHINE}")
+        assert (beat.pool, beat.machine_id, beat.free) == (POOL, MACHINE, 1)
+        assert (pause.pool, pause.set_by) == (POOL, f"runner {MACHINE}")
 
         remote = _remote(tmp_path)
         local = LocalRunner(runner, remote_url=lambda _name: remote.as_uri())

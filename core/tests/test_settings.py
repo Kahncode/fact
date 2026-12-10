@@ -52,8 +52,16 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.api_url == "http://api.railway.internal:8000"
     assert s.temporal.address == "temporal.railway.internal:7236"
     assert s.github_webhooks
-    assert {p.name: p.type for p in s.pools} == {"local": "local", "docker": "docker"}
+    assert {p.name: p.type for p in s.pools} == {"docker": "docker"}  # the factory's own pool alone
+    assert s.factory.runner_pool == "docker"
     assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
+
+
+def test_fact_yaml_holds_only_the_factorys_own_pool(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FACT_CONFIG", str(REPO_ROOT / "fact.yaml"))
+    s = Settings()
+    assert [(p.name, p.type) for p in s.pools] == [("docker", "docker")]  # every other pool is its project's
+    assert s.factory.runner_pool == "docker"
 
 
 def test_yaml_loading(tmp_path: Path) -> None:
@@ -139,3 +147,25 @@ def test_override_after_load_fails() -> None:
     get_settings()
     with pytest.raises(RuntimeError):
         override_settings_class(Settings)
+
+
+def test_the_factory_runs_on_one_of_its_own_pools() -> None:
+    with pytest.raises(ValueError, match=r"factory\.runner_pool 'docker' is not one of the factory's pools"):
+        Settings(factory={"runner_pool": "docker"})  # the default pools: `local` alone
+
+
+def test_a_runner_pool_is_named_with_its_project_and_its_token_comes_from_its_variable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "fact.yaml").write_text(
+        "runner:\n  pools:\n    - {pool: fact/docker, slots: 2, token_env: FACT_POOL_TOKEN_1}\n"
+        "    - {pool: _factory/docker}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FACT_POOL_TOKEN_1", "fact_pool_one")
+    first, second = Settings().runner.pools
+
+    assert (first.pool, first.slots, first.pool_token().get_secret_value()) == ("fact/docker", 2, "fact_pool_one")
+    assert second.pool_token() is None  # the factory's own credential
+    with pytest.raises(ValueError, match="pool"):
+        Settings(runner={"pools": [{"pool": "docker"}]})  # no project
