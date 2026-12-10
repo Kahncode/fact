@@ -53,7 +53,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
                 onNote(event.target.value);
               }}
               rows={3}
-              placeholder="Answer, or why you reject"
+              placeholder="Your answer, or why you reject it"
             />
           )}
         </Writes>

@@ -7,6 +7,7 @@ import type { IconName } from "@/lib/icons";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/input";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +26,8 @@ const TERMINATED =
 /** A text the action needs, its error, and its submit and cancel buttons. */
 function ActionForm({
   name,
-  prompt,
+  label,
+  help,
   submitLabel,
   submitIcon,
   destructive = false,
@@ -37,7 +39,9 @@ function ActionForm({
   children,
 }: {
   name: string;
-  prompt: string;
+  label: string;
+  /** What happens with the text, under the field. */
+  help?: string;
   submitLabel: string;
   submitIcon: IconName;
   destructive?: boolean;
@@ -57,8 +61,7 @@ function ActionForm({
   return (
     <form aria-label={name} onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       {!noText && (
-        <label className="flex flex-col gap-1 text-sm">
-          {prompt}
+        <Field label={label} help={help}>
           <Textarea
             required
             autoFocus
@@ -68,7 +71,7 @@ function ActionForm({
             }}
             rows={3}
           />
-        </label>
+        </Field>
       )}
       {children}
       {error && (
@@ -118,7 +121,8 @@ export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) 
   return (
     <ActionForm
       name="Stop run"
-      prompt="Why are you stopping it? The next run gets this in its handoff note."
+      label="Reason"
+      help="The next run reads it in its handoff note."
       noText={force}
       submitLabel="Stop run"
       submitIcon="stop"
@@ -148,7 +152,7 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   return (
     <ActionForm
       name="Add instruction"
-      prompt="Your instruction for the next agent step"
+      label="Your instruction for the next agent step"
       submitLabel="Queue instruction"
       submitIcon="instruct"
       pending={add.isPending}
