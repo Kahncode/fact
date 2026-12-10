@@ -13,6 +13,8 @@ token reaches only its own pool (a runner sending several, theirs) and names its
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403). A heartbeat of an onboarding project's pool answers the open
 `connect` gate of its onboarding run after the response, its data the machine id (`fact.api.onboarding_connect`).
+A machine not connected to a pool before (its first heartbeat there, or back after `GONE_AFTER`) sends a `project` hint
+of the pool's project down `/stream`, so Settings' Runners and Connect a runner see it connect at once.
 
 `DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (`fact runner leave`
 and `uninstall`), so the runner is listed no more.
@@ -26,14 +28,16 @@ from fact.api.auth import RUNNER, pool_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
+from fact.api.event_topics import ChangeEvent, ChangeType
 from fact.api.onboarding_connect import answer_connect, onboarding_owners
 from fact.api.project_problems import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
-from fact.core.models import utcnow
+from fact.core.models import Project, utcnow
 from fact.core.pools import pool_owner
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1")
@@ -49,6 +53,16 @@ class RunnerHeartbeatIn(BaseModel):
 
 class RunnerHeartbeatOut(BaseModel):
     woke: list[str] = Field(default_factory=list)  # the pools whose capacity came back: `start_next` fills them now
+
+
+async def _hint_joined(request: Request, session: AsyncSession, pools: list[str]) -> None:
+    """Send a `project` hint of each project owning one of `pools`, which this machine just connected to."""
+    owners = {pool_owner(p) for p in pools} - {""}
+    if not owners:
+        return
+    broker = request.app.state.broker
+    for project_id, name in await session.execute(select(Project.id, Project.name).where(Project.name.in_(owners))):
+        broker.publish(ChangeEvent(type=ChangeType.PROJECT, id=str(project_id), project=name))
 
 
 async def _check_caller(request: Request, session: AsyncSession, body: RunnerHeartbeatIn) -> None:
@@ -75,6 +89,8 @@ async def runner_heartbeat(
     now = utcnow()
     before = await capacity.connected(session, now)
     woke = await capacity.record(session, body.machine_id, body.pools, now)
+    arrived = [p.pool for p in body.pools if body.machine_id not in {r.machine_id for r in before.get(p.pool, [])}]
+    await _hint_joined(request, session, arrived)
     for pool in woke:
         background.add_task(start_ready, request.app.state, pool)
     if joined := [p.pool for p in body.pools if not before.get(p.pool)]:

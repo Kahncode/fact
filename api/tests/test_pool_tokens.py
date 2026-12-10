@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 from fact.api.auth import pool_tokens
+from fact.api.event_topics import Topic
 from fact.core.auth_models import PoolToken
 from fact.core.models import MirroredTask, Run
 from fastapi import FastAPI
@@ -221,17 +222,18 @@ async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_n
     waiting = (await client.post("/api/v1/pools/fact/docker/tokens", json={"name": "Runner 2"})).json()["record"]
     value = "sk-secret-value"  # pragma: allowlist secret
     assert await _beat(client, token, missing_secrets=[f"CODEX_API_KEY={value}"]) == HTTPStatus.UNPROCESSABLE_CONTENT
-    beat = {"runs": [run_id], "version": "0.9.0", "missing_secrets": ["CODEX_API_KEY"]}
+    beat = {"runs": [run_id], "version": "0.9.0", "missing_secrets": ["CODEX_API_KEY"], "type": "local"}
     assert await _beat(client, token, **beat) == HTTPStatus.OK
 
     listed = await client.get("/api/v1/pools/fact")
 
     pool = next(p for p in listed.json() if p["name"] == FACT_POOL)
     (runner,) = pool["connections"]
-    assert {k: runner[k] for k in ("name", "machine_id", "connected", "slots", "free", "version")} == {
+    assert {k: runner[k] for k in ("name", "machine_id", "connected", "type", "slots", "free", "version")} == {
         "name": "test",
         "machine_id": "machine-1",
         "connected": True,
+        "type": "local",
         "slots": 2,
         "free": 1,
         "version": "0.9.0",
@@ -266,3 +268,18 @@ async def test_a_runner_revokes_the_token_it_calls_with_and_nothing_else(app: Fa
     pool = next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == FACT_POOL)
     assert pool["connections"] == []  # the runner it was is listed no more
     assert (await client.delete("/api/v1/runner/token")).status_code == HTTPStatus.BAD_REQUEST  # no pool token
+
+
+async def test_a_machine_connecting_to_a_pool_hints_its_project_down_the_stream(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """Connect a runner turns Connected at its first heartbeat; the heartbeats after it, while connected, hint nothing."""
+    token = await _token(app, FACT_POOL)
+    hints = app.state.broker.subscribe([Topic.parse("project:fact")])
+
+    assert await _beat(client, token) == HTTPStatus.OK
+    assert await _beat(client, token) == HTTPStatus.OK
+
+    (hint,) = [hints.queue.get_nowait() for _ in range(hints.queue.qsize())]
+    assert hint is not None
+    assert (hint.type, hint.project) == ("project", "fact")

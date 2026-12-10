@@ -10,6 +10,7 @@ export const SKETCH_NAMES = [
   "folder", // no file: an empty folder with a curl of dust
   "signpost", // nothing here: a signpost pointing both ways, a question above it
   "boat", // no run yet: a paper boat on calm water, gulls overhead
+  "factory", // no runner connected: a small factory, nothing running in it
 ] as const;
 
 export type SketchName = (typeof SKETCH_NAMES)[number];
@@ -26,4 +27,5 @@ export const SKETCH_ASPECTS: Record<SketchName, number> = {
   folder: 1.35,
   signpost: 0.55,
   boat: 1.54,
+  factory: 0.83,
 };

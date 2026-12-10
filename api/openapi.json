@@ -2250,6 +2250,27 @@
       "Onboarding": {
         "description": "The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).",
         "properties": {
+          "choices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnboardingChoices"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "connect_pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connect Pool"
+          },
           "project": {
             "title": "Project",
             "type": "string"
@@ -3868,6 +3889,14 @@
               }
             ],
             "title": "Error"
+          },
+          "secrets": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Secrets",
+            "type": "array"
           },
           "workflows": {
             "default": [],
@@ -5899,6 +5928,22 @@
               }
             ],
             "title": "Token Id"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "docker",
+                  "github"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           },
           "version": {
             "anyOf": [

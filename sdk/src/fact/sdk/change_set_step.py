@@ -23,7 +23,8 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
   marker, the task's issue and the run link), and the lifecycle posts the cost comment.
 - `open` (`push_and_open`): push the branch and open or update the PRs with the description.
 - `ci_fix` (an `Agent`, by default stage `fix_ci`, or a callable): one fix session with the failing jobs as its
-  context; it returns whether the fix passed. At most `max_ci_fixes` per CI loop.
+  context; it returns whether the fix passed. At most `max_ci_fixes` per CI loop; a fix during which the branch took the
+  base (a question answered across a fresh workspace's catch-up) is not counted, and CI is read on the new head.
 - `merge` (`merge_directly`): merge the PRs with the step's `merge_method`, each only at the head CI passed on (the
   head-SHA guard).
 
@@ -129,11 +130,16 @@ async def push_and_open(change_set: ChangeSet, run: Run, description: PRDescript
 
 
 async def fix_ci_with_agent(change_set: ChangeSet, run: Run, context: str) -> bool:
-    """Run a fresh session at the `ci_fix` agent's stage with the failing jobs (the default `ci_fix` slot)."""
+    """
+    Run a fresh session at the `ci_fix` agent's stage with the failing jobs (the default `ci_fix` slot).
+
+    A question answered after the branch took the base is not resumed (`supersede_on_base_merge`): it asked about CI
+    on the old head, so the CI loop pushes and reads CI on the new one instead.
+    """
     fix = change_set.ci_fix
     if not isinstance(fix, Agent):
         return False
-    return (await fix.session(run, context, pr_text=False)).passed
+    return (await fix.session(run, context, pr_text=False, supersede_on_base_merge=True)).passed
 
 
 async def merge_directly(change_set: ChangeSet, run: Run, prs: list[PRRef]) -> MergeResult:

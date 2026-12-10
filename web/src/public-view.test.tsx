@@ -55,7 +55,7 @@ function serve(role: Role) {
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
-      response(200).json({ workflows: [] }),
+      response(200).json({ secrets: [], workflows: [] }),
     ),
     sse(`${window.location.origin}/api/v1/stream`, ({ client }) => {
       client.send({ retry: 10_000 });

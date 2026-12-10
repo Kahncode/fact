@@ -56,7 +56,7 @@ if TYPE_CHECKING:
     from fact.sdk.run import Run
 
 # how a CI loop ended: green, a PR conflicting with its base (merge the base), or for a person: out of fixes, CI never
-# finished, or a fix that did not pass or committed nothing (`RunEndCause`)
+# finished, or a fix that did not pass (`RunEndCause`)
 CIOutcome = Literal["passed", "conflict", "out_of_attempts", "timed_out", "not_passed"]
 MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
@@ -135,11 +135,17 @@ class ChangeSetFlow:
 
         Returns `passed`; `conflict` at once when a PR conflicts with its base (GitHub runs no CI on it); or why a
         person is needed: `out_of_attempts` once the fixes are exhausted, `timed_out` when CI never finished, or
-        `not_passed` when a fix does not pass or commits nothing.
+        `not_passed` when a fix does not pass.
+
+        CI is always read again after a fix: a fix that committed nothing reads it on the same head (a person may have
+        re-run it), counted as a fix used. A fix during which the branch took the base (its question answered across
+        a fresh workspace's catch-up, so the session was superseded rather than resumed on a stale failure) is not
+        counted: the merge is pushed and CI read on the new head, and a fresh fix follows if it is red again.
         """
         current = list(prs)
         limit = self.step.max_ci_fixes_on(self.run)
-        for fixes in range(limit + 1):
+        fixes = 0
+        while True:
             results = [(pr, await self.run.pull_requests.wait_for_ci(pr)) for pr in current]
             failed = [(pr, r) for pr, r in results if r.outcome != StepOutcome.PASSED]
             if not failed:
@@ -149,18 +155,21 @@ class ChangeSetFlow:
             if any(r.outputs.get("timed_out") for _, r in failed):
                 return "timed_out"  # a fix cannot make a stuck CI finish
             if fixes == limit:
-                break
+                return "out_of_attempts"
+            merges = self.run.base_sync.base_merges
             pushed = await self._fix_ci(failed)
             if pushed is None:
                 return "not_passed"
-            if [pr.head_sha for pr in pushed] == [pr.head_sha for pr in current]:
-                workflow.logger.warning("the CI fix committed nothing; CI would fail the same way")
-                return "not_passed"
+            if self.run.base_sync.base_merges > merges:
+                workflow.logger.info("the branch took the base during the CI fix; reading CI on the new head")
+            else:
+                fixes += 1
+                if heads(pushed) == heads(current):
+                    workflow.logger.info("the CI fix committed nothing; reading CI again on the same head")
             current = pushed
-        return "out_of_attempts"
 
     async def _fix_ci(self, failed: list[tuple[PRRef, StepResult]]) -> list[PRRef] | None:
-        """Run the `ci_fix` slot and push what it committed; None if it did not pass."""
+        """Run the `ci_fix` slot and push what it committed (a base merge included); None if it did not pass."""
         if not await self.step.ci_fix_slot(self.step, self.run, ci_failure_context(failed)):
             return None
         return await self.push()
