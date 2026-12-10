@@ -41,6 +41,7 @@ from fact.api.routers import (
     projects,
     repository_confirmations,
     repository_setup,
+    route_holds,
     run_outputs,
     run_slots,
     run_start,
@@ -118,53 +119,60 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
 
 
 def _mount_routers(app: FastAPI, settings: Settings) -> None:
-    mount(app, health.router)
-    mount(app, projects.router)
-    mount(app, project_settings.router)
-    mount(app, repository_setup.router)
-    mount(app, repository_confirmations.router)
-    mount(app, onboarding.router)
-    mount(app, project_onboarding.router)
-    mount(app, project_repositories.router)
-    mount(app, run_start.router)
-    mount(app, runs.router)
-    mount(app, run_slots.router)
-    mount(app, run_outputs.router)
-    mount(app, human.router)
-    mount(app, interactive.router)
-    mount(app, artifacts.router)
-    mount(app, presigned.router)
-    mount(app, notifications.router)
-    mount(app, scheduler.router)
+    for module in (
+        health,
+        projects,
+        project_settings,
+        repository_setup,
+        repository_confirmations,
+        onboarding,
+        project_onboarding,
+        project_repositories,
+        run_start,
+        route_holds,
+        runs,
+        run_slots,
+        run_outputs,
+        human,
+        interactive,
+        artifacts,
+        presigned,
+        notifications,
+        scheduler,
+    ):
+        mount(app, module.router)
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
-    mount(app, tasks.router)
-    mount(app, open_tasks.router)
-    mount(app, project_tasks.router)
-    mount(app, planning.router)
-    mount(app, planning_drafts.router)
-    mount(app, ai_edit.router)
-    mount(app, project_task_labels.router)
-    mount(app, project_task_drop.router)
-    mount(app, project_task_sync.router)
-    mount(app, project_tracker.router)
-    mount(app, pool_tokens.router)
-    mount(app, pool_pauses.router)
-    mount(app, runner_heartbeat.router)
-    mount(app, runner_github.router)
-    mount(app, runner_runs.router)
-    mount(app, github_jobs.router)
-    mount(app, github_dispatches.router)
-    mount(app, runner_projects.router)
-    mount(app, temporal_tokens.router)
-    mount(app, version.router)
-    mount(app, upgrades.router)
-    mount(app, versions.router)
-    mount(app, insights.router)
-    mount(app, project_activity.router)
-    mount(app, search.router)
-    mount(app, stream.router)
-    mount(app, github_webhook.router)
-    mount(app, session.router)
+    for module in (
+        tasks,
+        open_tasks,
+        project_tasks,
+        planning,
+        planning_drafts,
+        ai_edit,
+        project_task_labels,
+        project_task_drop,
+        project_task_sync,
+        project_tracker,
+        pool_tokens,
+        pool_pauses,
+        runner_heartbeat,
+        runner_github,
+        runner_runs,
+        github_jobs,
+        github_dispatches,
+        runner_projects,
+        temporal_tokens,
+        version,
+        upgrades,
+        versions,
+        insights,
+        project_activity,
+        search,
+        stream,
+        github_webhook,
+        session,
+    ):
+        mount(app, module.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in

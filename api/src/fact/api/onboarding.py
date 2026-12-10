@@ -47,7 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
 
-ONBOARD = "onboard"  # the onboarding task's work type, which the factory's `onboard` workflow serves
+ONBOARD = "onboard"  # the onboarding task's work type, which the factory's `route` hook sends to its `onboard` workflow
 HOME_ROLE = "home"  # the role of an onboarding project's one repository until its config names its own
 
 

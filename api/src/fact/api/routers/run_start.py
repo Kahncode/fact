@@ -16,7 +16,7 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 """
 
 from dataclasses import replace
-from typing import Annotated
+from typing import Annotated, Any
 
 from fact.api import audit, run_instructions
 from fact.api.auth import USER
@@ -29,6 +29,8 @@ from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.pools import pool_load, read_member
 from fact.api.projects import is_paused, registered
+from fact.api.route_start import route_start
+from fact.api.routing import pinned
 from fact.api.run_counts import run_histories
 from fact.api.run_start import (
     FoundTask,
@@ -57,6 +59,7 @@ from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
+from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, new_id
 from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings, find_pool
@@ -72,6 +75,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
+from temporalio.client import Client
 from temporalio.exceptions import WorkflowAlreadyStartedError
 from temporalio.service import RPCError
 
@@ -193,6 +197,55 @@ def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
     return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
 
 
+async def _task_to_start(
+    settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool, workflow: str | None
+) -> FoundTask:
+    """Find the task, with the workflow it names (`workflow`, planning's); a session task runs only its planning."""
+    found = await _find(settings, session, body, plan=plan)
+    if workflow is not None:
+        found = replace(found, workflow=workflow)
+    if plan:
+        return _planning(found)
+    if is_session_task(found.check.task.key):
+        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    return found
+
+
+async def _routed(  # noqa: PLR0913 - the start's facts
+    settings: Settings,
+    session: AsyncSession,
+    client: Client,
+    found: FoundTask,
+    *,
+    pool: RunnerPoolSettings,
+    body: RunStart,
+    trigger: RouteTrigger,
+) -> tuple[FoundTask, dict[str, Any]]:
+    """
+    Refuse a start the scheduler may no longer make or a task with an active run, then route it.
+
+    Return the task with its workflow and the start's pin: the version that routed it, so routing and running read the
+    same `.fact/` (none for a task naming its workflow).
+    """
+    if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
+        raise HTTPException(status.HTTP_409_CONFLICT, refusal)
+    if active := await active_run_id(session, found.ref.name, found.check.task.key):
+        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    routed = await route_start(settings, session, client, found, pool, scheduled=body.scheduled, trigger=trigger)
+    if routed is None:
+        return found, {}
+    return replace(found, workflow=routed.workflow), {"versioning_override": pinned(found.ref.name, routed.build_id)}
+
+
+def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
+    """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
+    if restart:
+        return "restart"
+    return _trigger(scheduled=scheduled, plan=plan).value  # type: ignore[return-value] - a value of both
+
+
 def _planning(found: FoundTask) -> FoundTask:
     """
     Return the task to run with the project's planning workflow; 422 when the project names none.
@@ -201,7 +254,7 @@ def _planning(found: FoundTask) -> FoundTask:
     """
     if found.workflow is not None and is_session_task(found.check.task.key):
         return found
-    workflow = found.config.workflows.plan if found.config.workflows is not None else None
+    workflow = found.config.workflows.plan
     if workflow is None:
         detail = f"Project {found.ref.name} names no planning workflow: set `workflows.plan` in its .fact/project.yaml"
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
@@ -315,6 +368,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     user: int | None = None,
     author: str = "",
     opening_context: str = "",
+    workflow: str | None = None,
+    restart: bool = False,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -323,24 +378,21 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
     `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR).
+
+    A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
+    instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
+    started pinned to the version that routed it.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
-    found = await _find(settings, session, body, plan=plan)
-    if plan:
-        found = _planning(found)
-    elif is_session_task(found.check.task.key):
-        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
+    found = await _task_to_start(settings, session, body, plan=plan, workflow=workflow)
     works_pool = await _works_for_pool(state, found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
+    pool = works_pool or project_pool(found.ref.name, found.config)
+    trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
+    found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
-    if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
-        raise HTTPException(status.HTTP_409_CONFLICT, refusal)
-    if active := await active_run_id(session, found.ref.name, found.check.task.key):
-        detail = f"{found.check.task.key} already has an active run: {active} (stop it first, on its run page)"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     if not body.scheduled and found.check.task.needs_human:
         await _release(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
@@ -354,7 +406,6 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
-        pool = works_pool or project_pool(found.ref.name, found.config)
         spec = run_input(
             found,
             run.id,
@@ -370,7 +421,9 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             runner_pool=works_pool.name if works_pool else None,
         ).model_copy(update={"instructions": [each.instruction for each in given], "opening_context": opening_context})
         try:
-            await client.start_workflow(wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name))
+            await client.start_workflow(
+                wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin
+            )
         except WorkflowAlreadyStartedError:
             await _mark_start_failed(
                 session, run, found

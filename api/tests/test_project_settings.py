@@ -21,7 +21,7 @@ from sqlalchemy import update
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.18"
+fact: "~0.19"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -29,11 +29,9 @@ task_source:
   type: github
   repo: {HOME}
 workflows:
-  default: standard
+  plan: plan
 """
-STANDARD_YAML = """serves:
-  types: [feature, bug]
-stages:
+STANDARD_YAML = """stages:
   checks:
     prompt: fix_checks
     max_fixes: 3
@@ -124,8 +122,6 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
             {
                 "name": "standard",
                 "path": ".fact/workflows/standard.yaml",
-                "types": ["feature", "bug"],
-                "complexities": [],
                 "stages": [
                     {"stage": "checks", "prompt": "fix_checks", "max_fixes": 3},
                 ],
@@ -136,13 +132,11 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
                         "auto_merge": False,
                     }
                 ],
-                "lines": {"start": 1, "end": 6},  # the whole file, for its link on GitHub
+                "lines": {"start": 1, "end": 4},  # the whole file, for its link on GitHub
             },
             {
                 "name": "hotfix",
                 "path": ".fact/workflows/standard.py",  # its code: it has no file of settings
-                "types": [],
-                "complexities": [],
                 "stages": [],
                 "change_sets": [
                     {
@@ -172,7 +166,7 @@ async def test_workflows_read_from_github_are_reused_within_the_cache_window(
 
 
 async def test_an_invalid_workflow_file_is_said_not_raised(client: AsyncClient, github: FakeGitHub) -> None:
-    github.files[".fact/workflows/standard.yaml"] = "serves: {types: [poetry]}\n"
+    github.files[".fact/workflows/standard.yaml"] = "stages: {checks: {max_fixes: many}}\n"
 
     answer = (await client.get("/api/v1/projects/remote/workflows")).json()
 

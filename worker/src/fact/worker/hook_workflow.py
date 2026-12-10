@@ -5,7 +5,7 @@ Every project's workflow worker (`wf-<project>`, and `wf-_factory`) serves one, 
 (`hook_workflow`): its input is the hook's name and input JSON, its result the hook's result JSON and the build id of
 the version that answered. It calls the hook's pure function in workflow code, with no activity (`fact.sdk.hooks`);
 an unknown hook, a raise or a result that is not a workflow of the version fails it at once (a non-retryable
-`ApplicationError` of type `HookError`) with a message naming the cause.
+`ApplicationError` of type `HookError`) with a message naming the cause, its one detail the version's build id.
 
 Each version's class is set on this module under a name of its own, so the workflow sandbox, which imports a workflow
 class again by its module and name, finds it: `fact` passes through the sandbox, so it is this very class.
@@ -49,7 +49,7 @@ def hook_workflow(
         try:
             result = call_hook(cls.hooks, cls.workflow_names, spec.hook, spec.input)
         except HookError as exc:
-            raise ApplicationError(str(exc), type=HOOK_ERROR, non_retryable=True) from None
+            raise ApplicationError(str(exc), cls.build_id, type=HOOK_ERROR, non_retryable=True) from None
         return HookOutput(result=result, build_id=cls.build_id)
 
     run.__module__, run.__qualname__ = __name__, f"{name}.run"  # Temporal: defined on the class itself

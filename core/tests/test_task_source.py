@@ -18,9 +18,8 @@ from fact.core.types import Task
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.18",
+        "fact": "~0.19",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
-        "workflows": {"default": "standard"},
     }
     if github:
         fields["task_source"] = {"type": "github", "repo": "acme/tasks"}

@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from fact.api import capacity
 from fact.api.mirror import store
@@ -11,6 +12,7 @@ from fact.core.models import utcnow
 from fact.core.types import RunResult
 from fastapi import FastAPI
 from httpx import AsyncClient
+from routing_env import FakeRoute, pin_of
 from starlette.datastructures import State
 from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import WorkflowExecutionStatus
@@ -22,9 +24,7 @@ POOL = f"{PROJECT}/local"  # acme's own pool, the one its runs use
 BETA_POOL = f"{BETA}/local"
 
 
-BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + (
-    "workflows:\n  default: standard\nrunner_pool: local\n"
-)
+BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + ("runner_pool: local\n")
 SCHEDULE = "title: {name}\ncron: '0 3 * * *'\nworkflow: maintenance\nprompt: {name}\n"
 
 
@@ -96,12 +96,18 @@ async def add_run(client: AsyncClient, n: int, task_key: str, trigger: str = "ma
         await client.patch(f"/api/v1/runs/{run['id']}", json=update)
 
 
-class FakeTemporal:
-    """`app.state.temporal` whose client records each started workflow id and each signal; `forbid` fails any use."""
+class FakeTemporal(FakeRoute):
+    """
+    `app.state.temporal` whose client records each started workflow id and each signal; `forbid` fails any use.
+
+    Its `route` routes each start (`FakeRoute`), and `pins` records the build id each start was pinned to.
+    """
 
     address = "test"
 
     def __init__(self, *, forbid: bool = False) -> None:
+        super().__init__()
+        self.pins: dict[str, str | None] = {}
         self.forbid = forbid
         self.started: list[str] = []
         self.inputs: dict[str, tuple[str, object]] = {}  # workflow id -> (workflow type, its input)
@@ -117,8 +123,9 @@ class FakeTemporal:
         return self
 
     async def start_workflow(
-        self, wf_type: str, arg: object, *, id: str, task_queue: str  # noqa: A002, ARG002
+        self, wf_type: str, arg: object, *, id: str, task_queue: str, **kwargs: Any  # noqa: A002, ARG002, ANN401
     ) -> None:
+        self.pins[id] = pin_of(kwargs)
         self.started.append(id)
         self.inputs[id] = (wf_type, arg)
 

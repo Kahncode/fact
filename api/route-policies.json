@@ -306,6 +306,12 @@
     "policy": "project(admin, by_project(project))"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/route-holds/release",
+    "class": "service",
+    "policy": "service"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/projects/{project}/runs",
     "class": "user",

@@ -60,8 +60,6 @@ repositories:
 task_source:
   type: github
   repo: o/{name}
-workflows:
-  default: standard
 pools:
   - name: local
     type: local

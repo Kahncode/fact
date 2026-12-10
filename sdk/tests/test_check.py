@@ -1,12 +1,10 @@
 """`python -m fact.sdk.check <dir>`: a project's `.fact/` against this fact version."""
 
-import re
 import shutil
 from pathlib import Path
 
 import pytest
-import yaml
-from check_project import WORKFLOW, write_project
+from check_project import WORKFLOW, workflow_name, write_project
 from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
 from fact.sdk import check
@@ -199,26 +197,26 @@ def test_a_harness_that_resumes_or_a_step_that_never_asks_passes(tmp_path: Path)
     assert check.check(fact_dir) == []
 
 
-@pytest.mark.parametrize(
-    ("workflows", "found"),
-    [
-        ("{default: triage}", "workflows.default names workflow 'triage', which no workflow defines"),
-        (r"{default: \1, plan: triage}", "workflows.plan names workflow 'triage', which no workflow defines"),
-    ],
-)
-def test_project_yaml_must_name_a_defined_workflow(tmp_path: Path, workflows: str, found: str) -> None:
+def test_project_yaml_must_name_a_defined_planning_workflow(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
-    text = re.sub(r"workflows: \{default: (\w+)\}", f"workflows: {workflows}", project.read_text(encoding="utf-8"))
-    project.write_text(text, encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8") + "workflows: {plan: triage}\n", encoding="utf-8")
 
     messages = _messages(fact_dir)
-    assert found in messages
+    assert "workflows.plan names workflow 'triage', which no workflow defines" in messages
     assert messages.count("which no workflow defines") == 1
 
 
+def test_project_yaml_has_no_default_workflow(tmp_path: Path) -> None:
+    fact_dir = write_project(tmp_path)
+    project = fact_dir / "project.yaml"
+    project.write_text(project.read_text(encoding="utf-8") + "workflows: {default: triage}\n", encoding="utf-8")
+
+    assert "default" in _messages(fact_dir)
+
+
 def _write_file(fact_dir: Path, text: str, name: str | None = None) -> None:
-    name = name or yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    name = name or workflow_name(fact_dir)
     (fact_dir / "workflows" / f"{name}.yaml").write_text(text, encoding="utf-8")
 
 
@@ -226,7 +224,7 @@ def test_a_file_setting_its_workflows_stages_passes(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path)
     _write_file(
         fact_dir,
-        "serves: {types: [bug]}\nstages:\n  checks: {prompt: fix_checks, max_fixes: 1}\n",
+        "stages:\n  checks: {prompt: fix_checks, max_fixes: 1}\n",
     )
     assert check.check(fact_dir) == []
 
@@ -253,7 +251,7 @@ def _schedule(fact_dir: Path, text: str) -> None:
 
 def test_a_valid_schedule_passes(tmp_path: Path) -> None:
     fact_dir = write_project(tmp_path)
-    workflow = yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    workflow = workflow_name(fact_dir)
     _schedule(fact_dir, f"title: Weekly\ncron: '0 6 * * 1'\nworkflow: {workflow}\nprompt: implement\n")
     assert check.check(fact_dir) == []
 
@@ -269,7 +267,7 @@ def test_a_valid_schedule_passes(tmp_path: Path) -> None:
 )
 def test_a_wrong_schedule_fails_naming_its_file(tmp_path: Path, fields: str, found: str) -> None:
     fact_dir = write_project(tmp_path)
-    workflow = yaml.safe_load((fact_dir / "project.yaml").read_text(encoding="utf-8"))["workflows"]["default"]
+    workflow = workflow_name(fact_dir)
     workflow_line = "" if "workflow:" in fields else f"workflow: {workflow}\n"
     _schedule(fact_dir, f"title: Weekly\n{workflow_line}{fields}")
 

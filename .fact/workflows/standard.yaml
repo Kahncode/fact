@@ -1,8 +1,5 @@
-# Settings of the `standard` workflow (standard.py), described in README.md here.
-# The tasks it serves: every type and complexity (it is also the project's default workflow).
-serves:
-  types: [feature, chore, bug]
-  complexities: [trivial, standard, complex]
+# Settings of the `standard` workflow (standard.py), described in README.md here. The route hook
+# (../hooks/route.py) sends every task to it.
 # Per stage id: prompt (.fact/prompts/<name>.md) and max_fixes; a field left unset keeps the code's. Each step's
 # harness and model are in the code (standard.py: `harness = claude_code(...)`).
 stages:
