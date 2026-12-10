@@ -38,7 +38,7 @@ function OpenInTracker({ project }: { project: string }) {
   return (
     <Button variant="secondary" asChild>
       <a href={url} target="_blank" rel="noreferrer">
-        Open in task tracker
+        Open task tracker
         <Icon name="external" />
       </a>
     </Button>

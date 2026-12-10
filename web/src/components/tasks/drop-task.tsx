@@ -51,7 +51,8 @@ export function DropForm({
   return (
     <form aria-label="Drop task" onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       <Field
-        label="Why drop it"
+        label="Reason (optional)"
+        help="fact closes the task as not planned, with your reason in its comment."
         error={
           tooLong(note)
             ? `Too long: ${INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")} characters at most, this has ${note.length.toLocaleString("en-US")}.`
@@ -65,7 +66,7 @@ export function DropForm({
               disabled={readOnly}
               autoFocus
               rows={2}
-              placeholder="Optional. fact closes it as not planned, with your note in its comment."
+              placeholder="Done elsewhere, out of scope, a duplicate…"
               onChange={(event) => {
                 setNote(event.target.value);
               }}
