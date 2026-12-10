@@ -23,12 +23,12 @@ with workflow.unsafe.imports_passed_through():
         AgentStepInput,
         StepInstructionsInput,
     )
-    from fact.core.enums import StepOutcome
+    from fact.core.enums import HumanNeed, StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.types import StepResult
-    from fact.sdk.asking import question_of, resume_context, stopped_by, superseded
+    from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
     from fact.sdk.human import steering_context
     from fact.sdk.run_instructions import received, with_run_instructions
@@ -42,6 +42,9 @@ with workflow.unsafe.imports_passed_through():
         retry_reason,
     )
     from fact.sdk.step_defaults import resolve, timeout_s
+
+
+NOTHING_TO_DO = "nothing_to_do"  # an answer's `status` when nothing in the repositories needs changing
 
 
 @dataclass(frozen=True)
@@ -82,8 +85,11 @@ class AgentSteps(Component):
         The session is resumed once (a new attempt of the stage) if the worker stopped during it, or if the agent
         answered `blocked` with `retryable: true`; a step ending `failed_error` is tried once more, its session resumed
         when it has one (a session the usage limit refused included); see `fact.sdk.sessions`. With `ask`, a session
-        answering `blocked` with a `question` (else its `blocker`) asks a person on the task (`fact.sdk.asking`) and is resumed with the
-        answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
+        answering `blocked` with a `human_need` (an action to take, or a `question`; else its `blocker`) asks a person on
+        the task (`fact.sdk.asking`) and is resumed with the answer, as many times as it asks; one the person stops stays
+        `needs_human`. A passed session answering `nothing_to_do`, or one resumed after a person did what it asked,
+        gives the run its `nothing_to_do` summary: a run that ends with no change ends `nothing_to_do` with it, and
+        closes its task (`fact.sdk.lifecycle`). Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. The run's instructions
         (`RunInput.instructions`) go into every new session's context (`fact.sdk.run_instructions`); a person's instruction
@@ -102,23 +108,27 @@ class AgentSteps(Component):
         """
         options = _Options(writes=writes, harness=harness, set_up=set_up)
         result = await self._resumed(stage_id, prompt, context, None, options)
-        while ask and (question := question_of(result)) is not None:
+        acted = False  # a person did what the session asked (an action gate's Done)
+        while ask and (need := need_of(result)) is not None:
             merges = self.run.base_sync.base_merges  # an `answer` session's workspace may take the base too
-            answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
+            answered = await self.run.asking.ask_person(stage_id, need, result.session_id)
             if answered.answer.decision != GateDecision.APPROVE:
-                result = stopped_by(result, question, answered)
+                result = stopped_by(result, need, answered)
                 break
+            acted = acted or need.human_need == HumanNeed.ACTION
             await (self.run.workspace() if set_up else self.run.checkout())
             if supersede_on_base_merge and self.run.base_sync.base_merges > merges:
                 workflow.logger.info("%s: the branch took the base since the question; not resuming", stage_id)
                 self.run.human.steer(answered.answer.note)  # an empty note queues nothing
-                return superseded(question)
-            reply = resume_context(question, answered)
+                return superseded(need)
+            reply = resume_context(need, answered)
             session = result.session_id if self.run.harness(harness).can(RESUME) else None
             again = reply if session else f"{context}\n\n{reply}"  # no session to resume: start it over, answered
             result = await self._resumed(stage_id, prompt, again, session, options)
         if result.outcome == StepOutcome.PASSED:
             self.run.pull_requests.remember(result, pr_text=pr_text)
+            if result.outputs.get("status") == NOTHING_TO_DO or acted:  # a run that changes nothing ends with this
+                self.run.nothing_to_do = result.summary
         return result
 
     async def turn(  # noqa: PLR0913 - the turn's parts

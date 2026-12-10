@@ -38,7 +38,7 @@ async def _end(event: TaskEvent, labels: list[str]) -> tuple[Rows, InternalTaskS
     return rows, source
 
 
-@pytest.mark.parametrize("event", ["needs_human", "stopped", "nothing_to_do", "pr_opened", "closed"])
+@pytest.mark.parametrize("event", ["needs_human", "stopped", "pr_opened", "closed"])
 async def test_a_holding_end_adds_the_label_to_the_row(event: TaskEvent) -> None:
     rows, _ = await _end(event, [])
     assert rows.labels == [NEEDS_HUMAN]

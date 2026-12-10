@@ -130,6 +130,13 @@ class StepOutcome(StrEnum):
     STOPPED = "stopped"
 
 
+class HumanNeed(StrEnum):
+    """What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens."""
+
+    ACTION = "action"  # work only a person can do (accounts, secrets, their machine): they do it and answer Done
+    INSTRUCTION = "instruction"  # a decision or information: they answer the question
+
+
 class NotificationType(StrEnum):
     GATE_WAITING = "gate_waiting"  # a run waits at a gate for a person's answer
     PRS_READY = "prs_ready"  # a run's PRs are open and green, ready for review

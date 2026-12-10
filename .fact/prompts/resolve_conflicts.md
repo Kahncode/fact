@@ -31,5 +31,7 @@ End with the structured answer:
 - `status`: `done` only when the merge is committed with no conflict left; `blocked` when you could not resolve it, such as two changes that cannot both hold and need a person to choose.
 - `summary`: which files conflicted, and how you resolved each.
 - `blocker`: when blocked, what stopped you and what would unblock it.
-- `question`: when blocked because you need information or a decision only a person can give (the task is unclear, two readings change what gets built): the question to ask them, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer. Leave it out for any other blocker.
+- `human_need`: when blocked on something only a person can give: `action` when only a person can do the work (an account, a secret, a setting, their own machine), `instruction` when you need information or a decision. Leave it out for any other blocker.
+- `action`: with `human_need` `action`: the steps the person must take, self-contained and in order, as you would write them on the issue. fact asks them on the task; once the person answers Done (with optional instructions), this session is resumed to check what it can and carry on.
+- `question`: with `human_need` `instruction` (the task is unclear, two readings change what gets built): the question to ask, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer.
 - `retryable`: when blocked, `true` only if the cause was temporary and outside your control (network, rate limit, a flaky service). A conflict that needs a person's choice is never retryable.

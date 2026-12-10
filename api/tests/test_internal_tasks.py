@@ -6,10 +6,13 @@ from pathlib import Path
 
 import pytest
 from fact.api.mirror import store
+from fact.api.mirror.internal import internal_source
+from fact.core.activity_contract import ReportStatusInput
 from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.tasks.events import report
 from fastapi import FastAPI
 from httpx import AsyncClient
 from issues_env import PROJECT, write_issues_config
@@ -61,6 +64,24 @@ async def test_a_held_scheduled_task_is_released_on_its_row(app: FastAPI, client
     async with app.state.sessions() as session:  # kept for its next run, as an issue's
         rows = await session.scalars(select(PendingInstruction))
         assert [(r.task_key, r.body, r.run_id) for r in rows] == [(KEY, "Go", None)]
+
+
+@pytest.mark.usefixtures("row")
+async def test_nothing_to_do_never_closes_a_scheduled_task_and_holds_nothing(app: FastAPI) -> None:
+    async with app.state.sessions() as session:
+        found = await store.find(session, KEY)
+        assert found is not None
+        found.labels = [NEEDS_HUMAN]
+        await session.commit()
+    async with app.state.sessions() as session:
+        spec = ReportStatusInput(run_id="r1", project=PROJECT, task_key=KEY, event="nothing_to_do", detail="all good")
+        await report(internal_source(session), spec)
+        await session.commit()
+
+    async with app.state.sessions() as session:
+        found = await store.find(session, KEY)
+        assert found is not None
+        assert (found.state, found.labels) == ("open", [])  # keeps its schedule, free for its next fire
 
 
 @pytest.mark.usefixtures("row")

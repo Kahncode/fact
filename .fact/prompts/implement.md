@@ -11,7 +11,7 @@ $context
 1. Read `WORKSPACE.md`, then the instructions of each repository you touch (`AGENTS.md` or `CLAUDE.md`).
 2. Work out what the task asks for. Its title, body and acceptance criteria tell you. Its labels are only a hint the person chose (`type:bug` suggests a bug fix, `complexity:complex` a larger change) and may be wrong: where the task text says otherwise, the text wins.
    - **Build or change something** (a feature, a chore, a refactor): implement it so every acceptance criterion holds.
-   - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend. When the fix at the cause is done and a larger cleanup stays outside this task, leave that as a follow-up (below).
+   - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with `human_need` `instruction` and a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend. When the fix at the cause is done and a larger cleanup stays outside this task, leave that as a follow-up (below).
    - **Design or investigate** (the task asks for options, an analysis or a plan, and no code): change no code. Write the deliverable as one follow-up (below): its `body` is the document, with the context, what you found, two or three options with their tradeoffs, and the one you recommend. A person continues from it in planning.
 3. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
 4. Check your work as below, and fix what fails.
@@ -38,7 +38,13 @@ Then the technical detail: the files and functions, the change you propose, and 
 
 ## Deciding and asking
 
-No one is there to talk to during this session, so decide and go on: when the task, the docs and the code point to a sensible answer, take it and record the call in `assumptions`. Ask (answer `blocked` with a `question`) only for a reason that is really good: the task contradicts the docs or the code in a way that changes what gets built; it is so ambiguous that two readings build different things (set `spec_ambiguous`); or a major decision is not yours to take, such as one that is hard to undo or that other work depends on.
+No one is there to talk to during this session, so decide and go on: when the task, the docs and the code point to a sensible answer, take it and record the call in `assumptions`. Ask (answer `blocked` with `human_need` `instruction` and a `question`) only for a reason that is really good: the task contradicts the docs or the code in a way that changes what gets built; it is so ambiguous that two readings build different things (set `spec_ambiguous`); or a major decision is not yours to take, such as one that is hard to undo or that other work depends on.
+
+## When there is nothing to do, or only a person can do it
+
+- **Nothing to do:** the work is already there (on the default branch, or the task describes what is already true), so nothing in the repositories needs changing. Check it first: read the code, run what shows it, and compare with every acceptance criterion. Then answer `nothing_to_do` with a `reason` saying what you checked and what you found. Change nothing. fact closes the task with your reason; a person who disagrees reopens it.
+- **Only a person can do it:** the work, or the step that blocks it, needs what you cannot reach (an account, a secret, a setting on a service, a person's own machine). Do what you can first, then answer `blocked` with `human_need` `action` and the steps in `action`: self-contained, in order, each saying where and what to do. fact asks the person on the task; once they answer Done, this session is resumed to check what it can and carry on. If nothing is left to change after that, answer `nothing_to_do`.
+- **A decision or information:** answer `blocked` with `human_need` `instruction` and a `question`, as above.
 
 ## Rules
 
@@ -56,12 +62,15 @@ No one can answer questions or approve anything during this session: a tool call
 
 End with the structured answer:
 
-- `status`: `done` only when the work is committed and the checks pass (a design or an investigation has nothing to commit: `done` once its follow-up is written); `blocked` when you could not finish, for any reason.
+- `status`: `done` only when the work is committed and the checks pass (a design or an investigation has nothing to commit: `done` once its follow-up is written); `nothing_to_do` when nothing in the repositories needs changing (above); `blocked` when you could not finish, for any reason.
+- `reason`: with `nothing_to_do`, why nothing needs changing and what you checked to know it, written for the comment that closes the task.
 - `title`: the pull request title, a conventional commit subject for the whole change such as `feat(worker): <what it adds>`, scoped by the same rule.
 - `summary`: a few lines of markdown for the pull request: what changed, why, and anything a reviewer should check.
 - `spec_ambiguous`: `true` when the task or the docs left open a choice that changes what gets built, so you had to pick an answer yourself; `false` when they said everything you needed.
 - `assumptions`: each assumption you made where the task or the docs did not say, one sentence each, such as a default value, a name or a behavior you chose; `[]` when you made none. They are listed in the PR description and stay in git history, so a person can review them later.
 - `follow_ups`: the work you leave for later, as above; `[]` when none.
 - `blocker`: when blocked, what stopped you and what would unblock it.
-- `question`: when blocked because you need information or a decision only a person can give (the task is unclear, two readings change what gets built): the question to ask them, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer. Leave it out for any other blocker.
+- `human_need`: when blocked on something only a person can give: `action` when only a person can do the work (an account, a secret, a setting, their own machine), `instruction` when you need information or a decision. Leave it out for any other blocker.
+- `action`: with `human_need` `action`: the steps the person must take, self-contained and in order, as you would write them on the issue. fact asks them on the task; once the person answers Done (with optional instructions), this session is resumed to check what it can and carry on.
+- `question`: with `human_need` `instruction` (the task is unclear, two readings change what gets built): the question to ask, self-contained, as you would ask it on the issue. fact asks it on the task and resumes this session with the answer.
 - `retryable`: when blocked, `true` only if the cause was temporary and outside your control (network, rate limit, a flaky service) and trying again later, with nothing changed by a person, would likely succeed. Permissions, a missing tool, an unclear or too large task are never retryable.

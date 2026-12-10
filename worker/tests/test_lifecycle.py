@@ -67,6 +67,7 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -
     assert [n.outcome for n in fakes.of(WRITE_HANDOFF)] == [RunOutcome.NOTHING_TO_DO]
     ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run
     assert (ended.notification_type, ended.severity) == (NotificationType.RUN_FINISHED, NotificationSeverity.WARNING)
+    assert NotificationType.TASK_HELD not in [n.notification_type for n in fakes.of(NOTIFY)]  # it closes, holds nothing
 
 
 async def test_two_gates_at_the_same_stage_get_their_own_ids() -> None:
