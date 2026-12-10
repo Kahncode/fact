@@ -48,7 +48,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
     from fact.core.types import StepResult, WorkspaceHandle
-    from fact.sdk.asking import QUESTION_STAGE, question_of
+    from fact.sdk.asking import QUESTION_STAGE, need_of
     from fact.sdk.changes import skips_without_change
     from fact.sdk.failures import failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
@@ -134,7 +134,7 @@ async def fix_with_agent(checks: Checks, run: Run, context: str) -> bool:
         fixed = await fix.session(run, context, prompt=checks.fix_prompt_on(run), pr_text=False)
     except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
         raise RunEnded(step_ended(fix.id, session_failed(exc))) from exc
-    if fix.ask and question_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
+    if fix.ask and need_of(fixed.step) is not None:  # it asked, and the person stopped it instead of answering
         raise RunEnded(step_ended(fix.id, fixed.step))
     return fixed.passed  # an errored or over-budget session: another round would only spend more
 

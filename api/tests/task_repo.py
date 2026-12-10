@@ -11,7 +11,7 @@ from pathlib import Path
 PROJECT = "acme"
 TASK_REPO = "acme/app"
 PROJECT_YAML = f"""name: acme
-fact: "~0.18"
+fact: "~0.19"
 repositories:
   - full_name: acme/home
     role: backend

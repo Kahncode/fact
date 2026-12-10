@@ -28,7 +28,7 @@ HEAD, BASE = "head1", "base1"
 PR = PRRef(repo=REPO, number=3, url=f"https://github.com/{REPO}/pull/3", head_sha=HEAD)
 TOKEN = "ghs_classify_secret_42"  # noqa: S105 - fake
 PROJECT_FILE = """name: acme
-fact: "~0.18"
+fact: "~0.19"
 repositories:
   - full_name: acme/widget
     role: app

@@ -2,14 +2,16 @@
 
 from fact.core.activity_contract import (
     FILE_FOLLOW_UPS,
+    NOTIFY,
     OPEN_CHANGE_SET,
     POST_COST_COMMENT,
     PUSH_BRANCH,
+    REPORT_STATUS,
     WORKSPACE_CHANGED,
     FileFollowUpsInput,
     FileFollowUpsResult,
 )
-from fact.core.enums import OutputType, RunOutcome, StepOutcome
+from fact.core.enums import NotificationSeverity, NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import STANDARD, FakeActivities, agent_sessions, checks, run_standard, workers
@@ -77,3 +79,28 @@ async def test_a_run_with_a_change_runs_every_step() -> None:
     assert [s.check for s in checks(fakes)] == ["lint", "test"]
     assert len(fakes.of(PUSH_BRANCH)) == len(fakes.of(OPEN_CHANGE_SET)) == 1
     assert len(fakes.of(WORKSPACE_CHANGED)) == 1  # asked once: a run keeps its change
+
+
+async def test_an_implement_with_nothing_to_do_ends_the_run_so_with_its_reason_and_files_its_follow_ups() -> None:
+    reason = "Already on main: `x()` exists and its test passes."
+    answer = {"status": "nothing_to_do", "summary": "checked", "reason": reason, "follow_ups": [DESIGN]}
+    passed = StepResult(outcome=StepOutcome.PASSED, summary=reason, outputs=answer)
+    fakes = FakeActivities(changed=False, implement_script=[passed])
+    filer = Filer()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, STANDARD, real=[filer.file_follow_ups]):
+        result = await env.client.execute_workflow(
+            STANDARD.run, run_input(), id="run-nothing-to-do", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+
+    assert (result.outcome, result.summary) == (RunOutcome.NOTHING_TO_DO, reason)
+    assert [o.output_type for o in result.outputs] == [OutputType.TASKS]  # its follow-ups, filed
+    assert len(filer.calls) == 1
+    _shipped_nothing(fakes)
+    *_, ended = fakes.of(REPORT_STATUS)  # closes the task with the reason and what it filed
+    assert (ended.event, ended.detail) == ("nothing_to_do", f"{reason}\n\nIt filed gh:acme/widget#0.")
+    notified = fakes.of(NOTIFY)[-1]
+    assert (notified.notification_type, notified.severity) == (
+        NotificationType.RUN_FINISHED,
+        NotificationSeverity.WARNING,
+    )

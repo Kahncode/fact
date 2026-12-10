@@ -118,7 +118,7 @@ async def test_a_failure_to_file_leaves_the_outcome_as_it_was() -> None:
     result, fakes = await _run(Filer(fail=ApplicationError("GitHub is down", non_retryable=True)))
 
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
-    assert fakes.of(REPORT_STATUS)[-1].event == "nothing_to_do"  # still held
+    assert fakes.of(REPORT_STATUS)[-1].event == "nothing_to_do"  # closes the task, naming nothing filed
 
 
 @pytest.mark.parametrize(
