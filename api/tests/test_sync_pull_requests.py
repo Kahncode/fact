@@ -14,7 +14,7 @@ from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
-from issues_env import write_issues_config
+from issues_env import BOT, write_issues_config
 from mirror_github import FakeApp, MirrorGitHub
 from sqlalchemy import update
 
@@ -74,6 +74,47 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     assert await _state(client, run_id) == (ended, 0)
     merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
     assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
+
+
+async def _merge_review(client: AsyncClient, run_id: str) -> tuple[str, str | None]:
+    output = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]
+    return output["state"], output["data"].get("merge_review")
+
+
+async def _merged_by_a_later_run(client: AsyncClient, number: int, merge_review: str) -> None:
+    """Record a later run of the same task that reused PR `number` and merged it, recording how."""
+    run_id = (await client.post("/api/v1/run-records", json={**RUN, "workflow_id": "wf-2"})).json()["id"]
+    pr = {"repo": "acme/app", "number": number, "url": f"https://github.test/pr/{number}", "head_sha": "def"}
+    output = {"output_type": "change_set", "state": "merged", "data": {"prs": [pr], "merge_review": merge_review}}
+    assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
+    await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
+
+
+@pytest.mark.parametrize("merge_review", ["auto_merged", "human_review"])
+async def test_a_pr_a_later_run_merged_is_recorded_as_that_run_recorded_it(
+    app: FastAPI, client: AsyncClient, *, merge_review: str
+) -> None:
+    github = MirrorGitHub(pulls={5: "merged"}, merged_by={5: {"login": f"{BOT}[bot]", "type": "Bot"}})
+    stopped = await _ended_with_prs_open(client, 5, outcome="stopped")
+    await _merged_by_a_later_run(client, 5, merge_review)
+
+    await _sync(app, github)
+
+    assert await _merge_review(client, stopped) == ("merged", merge_review)
+
+
+async def test_a_pr_the_app_merged_waits_for_the_run_that_merged_it_to_record_it(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    github = MirrorGitHub(pulls={5: "merged"}, merged_by={5: {"login": f"{BOT}[bot]", "type": "Bot"}})
+    stopped = await _ended_with_prs_open(client, 5, outcome="stopped")
+
+    await _sync(app, github)
+    assert await _merge_review(client, stopped) == ("open", None)  # not a person's merge: left for a later pass
+
+    await _merged_by_a_later_run(client, 5, "auto_merged")
+    await _sync(app, github)
+    assert await _merge_review(client, stopped) == ("merged", "auto_merged")
 
 
 async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_stays_resolved(

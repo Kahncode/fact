@@ -69,6 +69,7 @@ async def test_new_task_creates_a_session_task_and_starts_its_planning_run_past_
     assert new["run"]["workflow_type"] == "plan"
     wf_type, spec = temporal.started[-1]
     assert (wf_type, spec.task.key, spec.task.body) == ("plan", new["key"], MESSAGE)
+    assert [t.key for t in temporal.routed] == [ISSUE]  # Run now routed; planning never does
     async with app.state.sessions() as session:
         row = await store.find(session, new["key"])
         assert row is not None

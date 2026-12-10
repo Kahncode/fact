@@ -211,7 +211,7 @@ async def test_two_projects_sharing_a_home_serve_the_first_and_refuse_the_second
 
 
 def _project_yaml(name: str, fact_range: str) -> str:
-    return f"name: {name}\nfact: {fact_range!r}\nrepositories: [{{full_name: {HOME}, role: app}}]\nworkflows: {{default: hello}}\n"
+    return f"name: {name}\nfact: {fact_range!r}\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
 
 
 async def test_a_project_whose_range_excludes_this_fact_is_refused_and_the_others_served(
@@ -259,9 +259,9 @@ async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.19'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
-    home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
-    home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
+    config = f"name: {project}\nfact: '~0.20'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config})
+    home.push({".fact/project.yaml": config + "runner_pool: gpu\n"})
     refused: list[Refused] = []
 
     assert await load_projects(settings, runner, "f" * 40, [ProjectRef(name=project, home=HOME)], refused=refused) == []

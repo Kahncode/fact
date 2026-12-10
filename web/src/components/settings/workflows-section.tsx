@@ -5,7 +5,7 @@ import { projectWorkflowsQuery } from "@/api/queries";
 import { DataTable } from "@/components/data-table";
 import { PROJECT_FILE, ViewOnGitHub } from "@/components/settings/edit-on-github";
 import { isFactory } from "@/lib/factory";
-import { CodeList, Field, Fields, Section } from "@/components/settings/fields";
+import { Field, Fields, Section } from "@/components/settings/fields";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Heading } from "@/components/ui/heading";
 import type { Column } from "@/lib/table";
@@ -96,14 +96,6 @@ function WorkflowCard({
         </Heading>
         <ViewOnGitHub project={project} path={workflow.path} lines={workflow.lines} />
       </div>
-      <Fields>
-        <Field term="Task types">
-          <CodeList items={workflow.types.length ? workflow.types : ["any"]} />
-        </Field>
-        <Field term="Complexities">
-          <CodeList items={workflow.complexities.length ? workflow.complexities : ["any"]} />
-        </Field>
-      </Fields>
       <StagesTable workflow={workflow} />
       {workflow.change_sets.map((step) => (
         <ChangeSetFields key={step.step} step={step} />

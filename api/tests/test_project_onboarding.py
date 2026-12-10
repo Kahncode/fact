@@ -24,6 +24,7 @@ from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
+from routing_env import FakeRoute
 from run_start_env import Connection
 from sqlalchemy import select
 from task_repo import PROJECT_YAML
@@ -91,15 +92,17 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeHome:
     return fake
 
 
-class FakeTemporal:
-    """Start and terminate workflows, recording both."""
+class FakeTemporal(FakeRoute):
+    """Start and terminate workflows, recording both; route every task to `onboard`, as the factory's hook does."""
 
     def __init__(self) -> None:
+        super().__init__()
+        self.route = lambda _task: "onboard"
         self.started: list[tuple[str, RunInput]] = []
         self.terminated: list[str] = []
 
     async def start_workflow(
-        self, _type: str, arg: RunInput, *, id: str, task_queue: str  # noqa: A002, ARG002
+        self, _type: str, arg: RunInput, *, id: str, task_queue: str, **_kwargs: object  # noqa: A002, ARG002
     ) -> None:
         self.started.append((task_queue, arg))
 

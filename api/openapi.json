@@ -4582,6 +4582,37 @@
         "title": "RestartUpdate",
         "type": "object"
       },
+      "RouteHoldsRelease": {
+        "properties": {
+          "build_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Build Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "build_id"
+        ],
+        "title": "RouteHoldsRelease",
+        "type": "object"
+      },
+      "RouteHoldsReleased": {
+        "properties": {
+          "released": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Released",
+            "type": "array"
+          }
+        },
+        "required": [
+          "released"
+        ],
+        "title": "RouteHoldsReleased",
+        "type": "object"
+      },
       "RunCreate": {
         "properties": {
           "complexity": {
@@ -9440,13 +9471,6 @@
             "title": "Change Sets",
             "type": "array"
           },
-          "complexities": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Complexities",
-            "type": "array"
-          },
           "lines": {
             "anyOf": [
               {
@@ -9471,20 +9495,11 @@
             },
             "title": "Stages",
             "type": "array"
-          },
-          "types": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Types",
-            "type": "array"
           }
         },
         "required": [
           "name",
           "path",
-          "types",
-          "complexities",
           "stages"
         ],
         "title": "WorkflowOut",
@@ -11928,6 +11943,56 @@
           }
         },
         "summary": "Resume Project"
+      }
+    },
+    "/api/v1/projects/{project}/route-holds/release": {
+      "post": {
+        "description": "Release the project's routing holds another version than `build_id` answered; 404 for an unknown project.\n\nThe tasks released are offered to the scheduler at once, after the response.",
+        "operationId": "release_route_holds_api_v1_projects__project__route_holds_release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteHoldsRelease"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteHoldsReleased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Route Holds"
       }
     },
     "/api/v1/projects/{project}/runs": {

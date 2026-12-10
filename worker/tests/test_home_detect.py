@@ -53,7 +53,7 @@ async def _read(repo: Repo, projects: list[Registered] | None = None) -> object:
 
 
 def _yaml(fact: str) -> str:
-    return f'name: widget\nfact: "{fact}"\nrepositories:\n  - {{full_name: {HOME}, role: app}}\nworkflows:\n  default: standard\n'
+    return f'name: widget\nfact: "{fact}"\nrepositories:\n  - {{full_name: {HOME}, role: app}}\n'
 
 
 PR = {"number": 3, "html_url": f"https://github.com/{HOME}/pull/3", "head": {"sha": "abc"}}

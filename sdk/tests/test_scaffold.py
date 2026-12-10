@@ -45,7 +45,7 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     assert config["runner_pool"] == "default"  # the pool onboarding's `connect` makes a token for
     assert config["pools"] == [{"name": "default", "max_concurrent_runs": 2}]  # how a runner runs it is its own
     assert "defaults" not in config  # harnesses are in the workflows' code
-    assert config["workflows"] == {"default": "standard", "plan": "plan"}
+    assert config["workflows"] == {"plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
     stock = [
         ".fact/workflows/standard.py",

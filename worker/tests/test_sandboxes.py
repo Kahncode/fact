@@ -37,9 +37,8 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.19"
+fact: "~0.20"
 repositories: [{full_name: acme/home, role: app}]
-workflows: {default: boxed}
 pools: [{name: docker}]
 runner_pool: docker
 default_sandbox: base
@@ -164,7 +163,6 @@ async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_p
     broken.push(_sandbox_files(dockerfile="FROM scratch\nRUN false\n"))
     fine_files = _sandbox_files()  # served by the pool `docker` too: it needs its sandboxes' folders
     fine_files[".fact/workflows/boxed.py"] = WORKFLOW.replace('"boxed"', '"boxed2"').replace('"plain"', '"plain2"')
-    fine_files[".fact/project.yaml"] = CONFIG.replace("default: boxed", "default: boxed2")
     fine.push(fine_files)
     homes = {"acme/broken": broken, "acme/fine": fine}
     refs = [ProjectRef(name=project, home="acme/broken"), ProjectRef(name=f"{project}-ok", home="acme/fine")]

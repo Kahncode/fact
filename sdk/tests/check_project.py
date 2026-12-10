@@ -1,5 +1,6 @@
 """A project's `.fact/` for the `fact.sdk.check` tests: one small workflow, the prompts it reads and its route hook."""
 
+import re
 import uuid
 from pathlib import Path
 
@@ -8,7 +9,6 @@ from fact.core.version import VERSION
 PROJECT = f"""name: acme
 fact: "~{VERSION}"
 repositories: [{{full_name: acme/app, role: app}}]
-workflows: {{default: {{name}}}}
 """
 
 WORKFLOW = """
@@ -56,3 +56,11 @@ def write_project(
     for prompt in ("implement", "fix_checks", "answer"):
         (fact_dir / "prompts" / f"{prompt}.md").write_text("Do it.\n", encoding="utf-8")
     return fact_dir
+
+
+def workflow_name(fact_dir: Path) -> str:
+    """Return the name `write_project` gave its workflow (`@workflow("small_<id>")` in `small.py`)."""
+    text = (fact_dir / "workflows" / "small.py").read_text(encoding="utf-8")
+    found = re.search(r'@workflow\("(\w+)"\)', text)
+    assert found is not None
+    return found.group(1)

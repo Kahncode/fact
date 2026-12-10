@@ -128,6 +128,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
+    ("/api/v1/projects/{project}/route-holds/release", "POST"): [
+        "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+    ],
     ("/api/v1/projects/{project}/repositories", "PUT"): [
         "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
     ],

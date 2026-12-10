@@ -6,7 +6,7 @@ import pytest
 from fact.core.experiments import Assignment, ExperimentConfig, VariantConfig, assign, assign_one
 from fact.core.project_config import ConfigError, load_project_config
 
-BASE = "name: p\nfact: '~0.19'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.20'\nrepositories: [{full_name: a/b, role: x}]\n"
 RUNS = [f"run{i:05d}" for i in range(10_000)]
 
 
