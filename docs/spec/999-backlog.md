@@ -82,7 +82,7 @@ Connecting a runner from onboarding and Settings' Runners section, with the runn
 
 ### Reliability
 
-The open items of Reliability and bugs (below): `report_status` duplicate comments and the 403 rate limit (#793), a handoff note at every run end (#795), runs no worker serves (#374), and orphan control (Runners and recovery).
+The open items of Reliability and bugs (below): a handoff note at every run end (#795), runs no worker serves (#374), and orphan control (Runners and recovery).
 
 ---
 
@@ -119,7 +119,6 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 
 | Item | Issue |
 |---|---|
-| Task-event comments carry a hidden marker so a retry posts nothing twice, and the 403 secondary rate limit is retried instead of dropping the event | #793 |
 | A handoff note at every run end, not only a stop | #795 |
 | Detect and recover runs no worker serves | #374 |
 | Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |

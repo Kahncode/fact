@@ -101,8 +101,8 @@ class InternalTaskSource:
         found = await self._tasks.read(key)
         return found is None or found.closed
 
-    async def comment(self, key: str, text: str) -> None:
-        del text
+    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+        del text, marker
         log.info("task_write_back_skipped", source="internal", action="comment", task_key=key)
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
@@ -112,7 +112,8 @@ class InternalTaskSource:
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         log.info("task_write_back_skipped", source="internal", action="advance_status", task_key=key, status=status)
 
-    async def link_prs(self, key: str, prs: list[PRRef]) -> None:
+    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
+        del marker
         log.info("task_write_back_skipped", source="internal", action="link_prs", task_key=key, prs=len(prs))
 
     async def close(self, key: str, reason: str = "completed") -> None:

@@ -16,6 +16,10 @@ never touches the database. A failed hydrate only logs: the task sync catches up
 
 A secret the GitHub client scrubbed from a comment or a label it wrote sends one `secret_scrubbed` per run and event,
 keyed `<run id>:secret_scrubbed:report_status:<event>` (`fact.worker.scrubbed_posts.notify_scrubbed`).
+
+Every write of an event may be retried: each comment carries its run event's marker (`fact.core.tasks.events.run_marker`),
+so a retry after the comment posted does not post it twice. A GitHub rate limit (a secondary one is a 403) is retried, no
+sooner than GitHub's `Retry-After` (or the reset time); any other 4xx is final.
 """
 
 import asyncio
@@ -41,7 +45,9 @@ log = get_logger(__name__)
 
 
 def permanent(exc: GitHubError) -> bool:
-    """Tell whether a retry would fail the same way: a 4xx other than 429 (a 403 rate limit is not retried either)."""
+    """Tell whether a retry would fail the same way: a 4xx other than 429 and a rate limit (`GitHubError.rate_limited`)."""
+    if exc.rate_limited:
+        return False
     code = exc.status_code or 0
     return 400 <= code < 500 and code != 429  # noqa: PLR2004 - HTTP status classes
 
@@ -144,6 +150,9 @@ class TaskStatusActivities:
             except GitHubError as exc:
                 if permanent(exc):  # no access, no such issue, refused: retrying only delays the run
                     raise ApplicationError(str(exc), non_retryable=True) from exc
+                if exc.rate_limited and (delay := exc.retry_delay()) is not None:  # Temporal waits at least that long
+                    log.warning("report_status_rate_limited", task_key=spec.task_key, retry_in_s=delay.total_seconds())
+                    raise ApplicationError(str(exc), next_retry_delay=delay) from exc
                 raise
             log.info("task_status_reported", task_key=spec.task_key, task_event=spec.event)
             await self._hydrate(spec.task_key)

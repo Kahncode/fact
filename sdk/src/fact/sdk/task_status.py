@@ -23,8 +23,12 @@ with workflow.unsafe.imports_passed_through():
 
 
 class TaskStatusSteps(Component):
-    async def report(self, event: TaskEvent, detail: str = "", prs: Sequence[PRRef] = ()) -> None:
-        """Send `event` to the task's source, best effort: a failure is logged, and the run goes on."""
+    async def report(self, event: TaskEvent, detail: str = "", prs: Sequence[PRRef] = (), event_key: str = "") -> None:
+        """
+        Send `event` to the task's source, best effort: a failure is logged, and the run goes on.
+
+        `event_key` tells the event from another of the same in the run (a gate's id), so each gets its own comment.
+        """
         run = self.run.input
         spec = ReportStatusInput(
             run_id=run.run_id,
@@ -34,6 +38,7 @@ class TaskStatusSteps(Component):
             run_url=run.run_url,
             detail=detail,
             prs=list(prs),
+            event_key=event_key,
         )
         try:
             await self.run.activity(REPORT_STATUS, spec, type(None))
