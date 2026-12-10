@@ -48,3 +48,27 @@ def test_a_log_without_a_mark_gives_its_end() -> None:
 def test_a_short_log_is_kept_whole() -> None:
     log = "\n".join(PYTEST[-4:])
     assert excerpt(log, EXCERPT_BYTES) == log
+
+
+def test_a_job_where_every_test_errors_keeps_its_summary() -> None:
+    errors = [
+        f"ERROR api/tests/test_{i}.py::test_{i} - psycopg.OperationalError: connection refused" for i in range(80)
+    ]
+    log = "\n".join(
+        [
+            "##[group]Run uv run pytest",
+            *(f"api/tests/test_{i}.py E [ {i}%]" for i in range(80)),
+            "=========================== short test summary info ============================",
+            *errors,
+            "========================= 80 errors in 12.04s =========================",
+            "##[error]Process completed with exit code 1.",
+            "Post job cleanup.",
+            *TEARDOWN,
+        ]
+    )
+
+    text = excerpt(log, EXCERPT_BYTES)
+
+    assert len(text.encode()) <= EXCERPT_BYTES
+    assert errors[0] in text
+    assert "shutting down worker 399" not in text

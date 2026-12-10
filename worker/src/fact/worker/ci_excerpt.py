@@ -47,7 +47,7 @@ def excerpt(text: str, max_bytes: int) -> str:
         return text
     lines = text.splitlines()
     spans = _spans(lines)
-    kept = _fit(lines, spans, max_bytes - NOTICE_ROOM - GAP_ROOM * (len(spans) + 1))
+    kept = _fit(lines, spans, max_bytes - NOTICE_ROOM - GAP_ROOM)  # one gap's room for the log's end
     if not kept:
         return cut_text(text, max_bytes, tail=True)
     return cut_text(_render(lines, kept), max_bytes, tail=True, total=size, cut=CUT)
@@ -85,7 +85,12 @@ def _failed_step(plain: list[str]) -> _Span | None:
 
 
 def _fit(lines: list[str], spans: list[_Span], room: int) -> set[int]:
-    """Return the indexes of the lines kept: each span in turn, from its end or its start, while they fit `room`."""
+    """
+    Return the indexes of the lines kept: each span in turn, from its end or its start, while they fit `room`.
+
+    A line kept away from every kept one may open a gap (a line saying how many were left out): it costs that line too,
+    so the room goes to the gaps the kept lines make, however many spans there are.
+    """
     kept: set[int] = set()
     for span in spans:
         order = range(span.end - 1, span.start - 1, -1) if span.tail else range(span.start, span.end)
@@ -93,6 +98,8 @@ def _fit(lines: list[str], spans: list[_Span], room: int) -> set[int]:
             if i in kept:
                 continue
             cost = len(lines[i].encode("utf-8")) + 1
+            if i - 1 not in kept and i + 1 not in kept:
+                cost += GAP_ROOM
             if cost > room:
                 break  # a span stays one piece: the lines past one that does not fit are left out
             kept.add(i)
