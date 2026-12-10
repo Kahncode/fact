@@ -1,36 +1,106 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
-import { Callout } from "@/components/ui/callout";
+import type { Schemas } from "@/api/client";
+import { projectProblemsQuery, projectQuery, versionQuery } from "@/api/queries";
+import { Resume, ToSettings } from "@/components/home/problem-actions";
+import { Icon } from "@/components/icons";
+import { fixMessage } from "@/components/needs-you/fix-message";
+import { Button } from "@/components/ui/button";
+import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
+import { isFactory } from "@/lib/factory";
 import { LOGIN_PATH } from "@/lib/session";
 
-// The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Home and Public view): a
-// paused project's, and a project seen read only: by an anonymous visitor of a public project, or by a signed-in viewer.
+// The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Project problems and Public
+// view): its most severe problem's, and a project seen read only: by an anonymous visitor of a public project, or by a
+// signed-in viewer.
 
-/** The top of every page of a paused project; Resume is in Settings, which only an admin has. */
-export function PausedBanner({ project }: { project: string }) {
+type Problem = Schemas["ProjectProblem"];
+
+const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
+  error: "error",
+  warning: "attention",
+  info: "neutral",
+};
+
+/** A line with its `code` spans, as the API writes a machine's or a pool's name. */
+function CodeSpans({ text }: { text: string }) {
+  return (
+    <>
+      {text.split("`").map((part, index) =>
+        // the parts never reorder: their position is their identity
+        index % 2 === 1 ? <code key={index}>{part}</code> : part,
+      )}
+    </>
+  );
+}
+
+function FixWithAi({ project, problem }: { project: string; problem: Problem }) {
+  const navigate = useNavigate();
+  const known = useQuery(projectQuery(project)).data;
+  const factVersion = useQuery(versionQuery).data?.fact_version;
+  const refusal = problem.refusal;
+  if (!refusal || !known || isFactory(project)) return null;
+  return (
+    <Button
+      size="sm"
+      variant="destructive"
+      disabled={!factVersion}
+      onClick={() => {
+        if (!factVersion) return;
+        const message = fixMessage({
+          refusal,
+          error: problem.detail,
+          home: known.home_repo,
+          factVersion,
+        });
+        void navigate({ to: "/projects/$project/edit", params: { project }, search: { message } });
+      }}
+    >
+      <Icon name="ai" />
+      Fix with AI
+    </Button>
+  );
+}
+
+/** The problem's action, an admin's: none for a factory problem, which the factory's admins fix. */
+function ProblemAction({ project, problem }: { project: string; problem: Problem }) {
+  switch (problem.case) {
+    case "config_refused":
+      return <FixWithAi project={project} problem={problem} />;
+    case "no_runner":
+      return <ToSettings project={project}>Connect a runner</ToSettings>;
+    case "runner_problem":
+      return <ToSettings project={project}>Open Runners</ToSettings>;
+    case "pool_reserve":
+    case "pool_paused":
+    case "project_paused":
+      return <Resume project={project} paused={problem.case} pool={problem.pool} />;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The top of every page of a project with a problem (docs/spec/11-ui-and-notifications.md, Project problems): its most
+ * severe one alone, styled by its severity, gone once its cause is; its action for an admin only. The project's Inbox
+ * lists them all. A paused project's is its case 8.
+ */
+export function ProblemBanner({ project }: { project: string }) {
   const { admin } = useAllowed();
+  const problem = useQuery(projectProblemsQuery(project)).data?.[0];
+  if (!problem) return null;
   return (
     <Callout
       banner
-      tone="attention"
-      icon="held"
+      tone={PROBLEM_TONES[problem.severity]}
+      {...(problem.case === "project_paused" && { icon: "held" })}
       role="status"
       className="sm:px-6"
-      actions={
-        admin && (
-          <Link
-            to="/projects/$project/settings"
-            params={{ project }}
-            className="text-sage-ink hover:underline"
-          >
-            Resume in Settings
-          </Link>
-        )
-      }
+      actions={admin && <ProblemAction project={project} problem={problem} />}
     >
-      <span className="font-semibold">Paused.</span> No new tasks start in {project}; runs in
-      progress continue.
+      <CodeSpans text={problem.title} />
     </Callout>
   );
 }

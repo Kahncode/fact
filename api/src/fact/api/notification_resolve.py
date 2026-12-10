@@ -27,7 +27,10 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   (`machine_refused:...`, `factory_refused:...`, no project; `fact.core.refusals`) is resolved by the worker that sent
   it once the same cause passes (the control worker through `POST /refusals/resolve`, a runner through
   `POST /runner/notifications/resolve`), and sent again later it is back in the inbox
-  (`fact.api.routers.notifications`).
+  (`fact.api.routers.notifications`). A runner's `machine` refusal addressed to a project of its pool is a
+  `runner_problem` keyed `machine_refused:<project>:<machine id>:<cause>`, resolved with the runner's own key.
+- `no_runner`, `pool_paused` and `project_paused` (Project problems): kept from state by `fact.api.project_problems`,
+  resolved once their cause passes (a task sync pass, or the event that clears it: a runner connecting, a resume).
 
 The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone, what an event missed.
 

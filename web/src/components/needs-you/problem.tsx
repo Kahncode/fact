@@ -1,0 +1,62 @@
+import { Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
+import { NeedsYouCard } from "@/components/needs-you/card";
+import type { Need } from "@/components/needs-you/need";
+import { useAllowed } from "@/lib/access";
+
+// The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/11-ui-and-notifications.md,
+// Project problems): what it stops, and for an admin the banner's action. It leaves the inbox once its cause passes.
+
+const RUNNER_FIXES: Record<string, (machine: string) => string> = {
+  docker: (machine) => `start Docker on ${machine}`,
+  secret: (machine) => `add the secret the error below names to the environment of ${machine}`,
+  git: (machine) => `check that ${machine} reaches GitHub (its network, its git)`,
+  filesystem: (machine) => `free disk space or fix the file system on ${machine}`,
+};
+
+/** `pool_paused:<project>:<pool key>:<case>`: the pool and how it was paused. */
+function pauseOf(key: string): { pool: string; paused: Paused } {
+  const [, , pool = "", paused] = key.split(":");
+  return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
+}
+
+export function ProblemCard({ need, project }: { need: Need; project: string }) {
+  const { admin } = useAllowed();
+  const key = need.dedupe_key ?? "";
+  switch (need.notification_type) {
+    case "no_runner":
+      return (
+        <NeedsYouCard reason="Connect a runner: nothing in this project runs until a machine joins its pool.">
+          {admin && <ToSettings project={project}>Connect a runner</ToSettings>}
+        </NeedsYouCard>
+      );
+    case "runner_problem": {
+      const machine = need.refusal?.machine_id ?? "the runner";
+      const cause = key.split(":").at(-1) ?? "";
+      const fix =
+        RUNNER_FIXES[cause]?.(`\`${machine}\``) ?? `fix what the error says on \`${machine}\``;
+      return (
+        <NeedsYouCard
+          reason={`${fix.charAt(0).toUpperCase()}${fix.slice(1)}. The fix is on that machine.`}
+        >
+          {admin && <ToSettings project={project}>Open Runners</ToSettings>}
+        </NeedsYouCard>
+      );
+    }
+    case "pool_paused": {
+      const { pool, paused } = pauseOf(key);
+      return (
+        <NeedsYouCard reason="Its runner pool is paused: no new task starts in it until it is resumed.">
+          {admin && <Resume project={project} paused={paused} pool={pool} />}
+        </NeedsYouCard>
+      );
+    }
+    case "project_paused":
+      return (
+        <NeedsYouCard reason="The project is paused: no new task starts until it is resumed.">
+          {admin && <Resume project={project} paused="project_paused" />}
+        </NeedsYouCard>
+      );
+    default:
+      return null;
+  }
+}

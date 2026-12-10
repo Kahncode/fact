@@ -60,6 +60,7 @@ from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateD
 from fact.core.local_auth import TOKEN_FILE as LOCAL_TOKEN
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.models import Project
+from fact.core.runner_models import RunnerHeartbeat
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
@@ -249,12 +250,34 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_filed(client, runs["seed-passed"])
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(client, app.state.sessions, app.state.settings)
+        await _seed_runners(app.state.sessions)
         await _send(client, "POST", f"/api/v1/projects/{PROJECT}/pause", {})
         await _move_to_default(app.state.sessions)
         await seeded_empty.grant_local_user(app.state.sessions, PROJECT)
         await seeded_empty.seed_empty(app.state.sessions)
         await _send(client, "PUT", f"/api/v1/projects/{PROJECT}/visibility", {"visibility": "public"})
-        return await seeded_roles.seed_roles(app)
+        cookies = await seeded_roles.seed_roles(app)
+        await _seed_runners(app.state.sessions)  # the projects seeded since too
+        return cookies
+
+
+# a runner seen then is connected whenever a scenario runs: the seed is copied, never its clock
+RUNNER_SEEN = datetime(2999, 1, 1, tzinfo=UTC)
+
+
+async def _seed_runners(sessions: async_sessionmaker[AsyncSession]) -> None:
+    """
+    Connect a runner to each project's `local` pool, so no page shows "No runner connected" (Project problems).
+
+    `demo`'s banner is then its Paused one (case 8), as the scenarios expect.
+    """
+    async with sessions() as session:
+        connected = set(await session.scalars(select(RunnerHeartbeat.pool)))
+        for name in await session.scalars(select(Project.name)):
+            if (pool := f"{name}/local") in connected:
+                continue
+            session.add(RunnerHeartbeat(pool=pool, machine_id="seeded", slots=2, free=2, last_seen=RUNNER_SEEN))
+        await session.commit()
 
 
 async def _move_to_default(sessions: async_sessionmaker[AsyncSession]) -> None:

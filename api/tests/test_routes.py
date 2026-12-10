@@ -75,6 +75,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_delete.test_a_delete_is_refused_for_a_wrong_name_an_unknown_project_an_open_run_and_factory",
         "test_projects.test_a_deleted_project_can_be_created_again_with_no_history",
     ],
+    ("/api/v1/projects/{project}/problems", "GET"): [
+        "test_project_problems.test_several_problems_list_the_most_severe_first_and_each_is_in_the_inbox",
+        "test_project_problems.test_one_runner_of_two_with_docker_down_is_a_warning_and_both_an_error",
+    ],
     ("/api/v1/projects/{project}/pause", "POST"): [
         "test_start_next.test_a_paused_project_starts_nothing_until_resumed",
         "test_scheduler.test_a_paused_projects_tasks_are_held_paused_until_it_is_resumed",
