@@ -127,18 +127,19 @@ async def test_an_internal_task_with_a_subject_gets_the_subjects_repositories(
     assert fake.minted == [([REPO], {"contents": "read"})]
 
 
-async def test_a_repository_the_api_did_not_admit_gets_no_token(
+async def test_a_repository_no_admin_has_confirmed_gets_no_token(
     app: FastAPI, client: AsyncClient, fake: FakeApp, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A home's default branch listing a repository a refused version added grants nothing: only recorded ones."""
-    home, admitted, refused = "o/widgets", "o/widgets-api", "other/repo"
+    """Its config names all three and the API recorded two: only the home and the confirmed one get a token."""
+    home, confirmed, waiting, unrecorded = "o/widgets", "o/widgets-api", "other/repo", "other/unrecorded"
     async with app.state.sessions() as session:
         project = Project(name="widgets", home_repo=home, status=ProjectStatus.ACTIVE)
         session.add(project)
         await session.flush()
-        session.add(Repository(project_id=project.id, full_name=admitted))
+        session.add(Repository(project_id=project.id, full_name=confirmed, confirmed_at=T0))
+        session.add(Repository(project_id=project.id, full_name=waiting))
         await session.commit()
-    names = (home, admitted, refused)
+    names = (home, confirmed, waiting, unrecorded)
     listed = ProjectConfig.model_construct(repositories=[RepositoryConfig(full_name=n, role="code") for n in names])
 
     async def config(_settings: object, _ref: object) -> ProjectConfig:
@@ -148,10 +149,13 @@ async def test_a_repository_the_api_did_not_admit_gets_no_token(
     body = {"workflow_id": "wf-3", "project": "widgets", "task_key": "M1-04", "workflow_type": "task"}
     run_id = (await client.post("/api/v1/run-records", json=body)).json()["id"]
 
-    granted = await client.post(_url(run_id), json={"access": "write", "repositories": [home, admitted]})
-    outside = await client.post(_url(run_id), json={"access": "write", "repositories": [refused]})
+    granted = await client.post(_url(run_id), json={"access": "write", "repositories": [home, confirmed]})
+    refused = [
+        await client.post(_url(run_id), json={"access": "read", "repositories": [name]})
+        for name in (waiting, unrecorded)
+    ]
 
     assert granted.status_code == HTTPStatus.OK, granted.text
-    assert outside.status_code == HTTPStatus.FORBIDDEN
-    assert refused in outside.json()["detail"]
-    assert fake.minted == [([home, admitted], {"contents": "write", "workflows": "write"})]
+    assert [r.status_code for r in refused] == [HTTPStatus.FORBIDDEN, HTTPStatus.FORBIDDEN]
+    assert waiting in refused[0].json()["detail"]
+    assert fake.minted == [([home, confirmed], {"contents": "write", "workflows": "write"})]
