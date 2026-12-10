@@ -1,7 +1,7 @@
 """
 The Python plugin: cognitive complexity (complexipy), dead code (vulture), suppression comments, the functions at
-ruff's C901 cap (mccabe's complexity, the one C901 measures), type looseness (annotation coverage, `Any` and `cast(`)
-and unused or undeclared dependencies (deptry, per project).
+ruff's C901 cap (mccabe's complexity, the one C901 measures), type looseness (annotation coverage, `Any` and `cast(`),
+unused or undeclared dependencies (deptry, per project) and each top-level package's import graph (grimp).
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ import tokenize
 import tomllib
 from collections import Counter
 from importlib.metadata import version
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 import complexipy
@@ -25,6 +25,7 @@ import vulture
 
 from tare.detect import APP, GENERATED, TEST, Layout
 from tare.files import read_text
+from tare.plugins import import_graph
 from tare.stats import COMPLEXITY_BUCKETS, summary
 
 DEFAULT_CAP = 10  # ruff's default `max-complexity`
@@ -33,6 +34,10 @@ DEAD_CODE_CONFIDENCE = 60  # vulture's default
 SUPPRESSIONS = {"noqa": ("noqa",), "type_ignore": ("type: ignore", "type:ignore")}
 DEPTRY_MODULE = "deptry"
 DEPTRY_TIMEOUT = 600  # seconds
+GRAPH_TIMEOUT = 600  # seconds, per package
+GRAPH_SCRIPT = Path(__file__).with_name("grimp_graph.py")
+# The folders a package's dotted name stops at: what is above them is not part of it
+SOURCE_ROOT_MANIFESTS = ("pyproject.toml", "setup.py", "setup.cfg")
 # deptry's issue codes, by what they mean
 DEPTRY_CODES = {
     "DEP001": "missing",  # imported, not declared
@@ -228,12 +233,74 @@ def _dependencies(layout: Layout) -> dict[str, Any]:
     return {"tool": "deptry", "projects": found}
 
 
+def packages(layout: Layout) -> dict[str, tuple[str, str, str]]:
+    """
+    Each top-level package's dotted name, its folder and its source root: an app folder holding an `__init__.py`
+    whose parent holds none. The folders between it and its source root (a `src` folder, a folder with a project
+    manifest, or the repository's root) make its namespace: `core/src/fact/core` is `fact.core`, from `core/src`.
+    A second package of a name already taken is keyed `<name> (<folder>)`.
+    """
+    files = set(layout.files)
+    inits = {PurePosixPath(path).parent for path in files if PurePosixPath(path).name == "__init__.py"}
+    found: dict[str, tuple[str, str, str]] = {}
+    for path in sorted(layout.paths(APP, language="Python")):
+        folder = PurePosixPath(path).parent
+        if PurePosixPath(path).name != "__init__.py" or folder.parent in inits or not folder.name.isidentifier():
+            continue
+        parts = [folder.name]
+        root = folder.parent
+        while root.name and root.name != "src" and root.name.isidentifier():
+            if any((root / name).as_posix() in files for name in SOURCE_ROOT_MANIFESTS):
+                break
+            parts.insert(0, root.name)
+            root = root.parent
+        name = ".".join(parts)
+        key = name if name not in found else f"{name} ({folder.as_posix()})"
+        found[key] = (name, folder.as_posix(), root.as_posix())
+    return found
+
+
+def _package_graph(layout: Layout, name: str, folder: str, root: str) -> dict[str, Any]:
+    """One package's graph, built by grimp in a process of its own (`grimp_graph.py`)."""
+    argv = [sys.executable, "-I", str(GRAPH_SCRIPT), name, str(layout.root / root)]
+    try:
+        done = subprocess.run(
+            argv, capture_output=True, text=True, errors="replace", timeout=GRAPH_TIMEOUT, check=False
+        )
+    except subprocess.TimeoutExpired:
+        return {"path": folder, "error": f"grimp did not finish in {GRAPH_TIMEOUT} s"}
+    if done.returncode != 0:
+        return {"path": folder, "error": f"grimp exited with {done.returncode}: {done.stderr.strip()[-2000:]}"}
+    built = json.loads(done.stdout)
+    if "error" in built:
+        return {"path": folder, **built}
+    modules = built["modules"]
+    imports = [tuple(pair) for pair in built["imports"]]
+    # the cycles among the package's children, where grimp nominates the breakers
+    children = {
+        (import_graph.child_of(name, importer), import_graph.child_of(name, imported)) for importer, imported in imports
+    }
+    groups = import_graph.cycles({pair for pair in children if name not in pair})
+    summary = import_graph.summarize(modules, imports, [tuple(pair) for pair in built["breakers"]], groups)
+    return {"package": name, "path": folder, **summary}
+
+
+def _import_graphs(layout: Layout) -> dict[str, Any]:
+    return {
+        "tool": "grimp",
+        "packages": {
+            key: _package_graph(layout, name, folder, root)
+            for key, (name, folder, root) in sorted(packages(layout).items())
+        },
+    }
+
+
 class PythonPlugin:
     languages = ("Python",)
     name = "python"
 
     def versions(self) -> dict[str, str]:
-        return {name: version(name) for name in ("complexipy", "vulture", "mccabe", "deptry")}
+        return {name: version(name) for name in ("complexipy", "vulture", "mccabe", "deptry", "grimp")}
 
     def collect(self, layout: Layout) -> dict[str, Any]:
         """Over the Python app and test files; dead code over the app files alone, as tests use what they define."""
@@ -247,4 +314,5 @@ class PythonPlugin:
             "complexity_cap": _cap(layout.root, texts),
             "type_looseness": _type_looseness(texts),
             "dependencies": _dependencies(layout),
+            "import_graph": _import_graphs(layout),
         }

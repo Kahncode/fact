@@ -4,8 +4,8 @@
 #
 #   - uses: Kahncode/fact/tare@main
 #
-# tare is the one of the action's own ref, its Python dependencies from its uv.lock, and scc and jscpd at the pinned
-# versions below. Everything happens under `.tare/` in the workspace: the measured repository (full history), the data
+# tare is the one of the action's own ref, its Python dependencies from its uv.lock, and scc, jscpd and dependency-cruiser
+# at the pinned versions below. Everything happens under `.tare/` in the workspace: the measured repository (full history), the data
 # branch as a worktree of it, and the site.
 name: tare
 description: Measure the repository each day, keep the days on a data branch and publish the dashboard on GitHub Pages.
@@ -49,9 +49,10 @@ runs:
     - uses: actions/setup-node@v4
       with:
         node-version: 22
-    - name: Install jscpd
+    # jscpd, and dependency-cruiser with the TypeScript it parses with, for the TypeScript projects' module graphs
+    - name: Install jscpd and dependency-cruiser
       shell: bash
-      run: npm install --global "jscpd@5.4.3"
+      run: npm install --global "jscpd@5.4.3" "dependency-cruiser@18.9.1" "typescript@6.0.3"
     - name: Install tare
       shell: bash
       run: uv sync --locked --no-dev --project "$GITHUB_ACTION_PATH"

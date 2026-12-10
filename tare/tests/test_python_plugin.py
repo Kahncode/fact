@@ -89,3 +89,50 @@ def test_a_dependency_check_that_cannot_run_is_recorded(tmp_path: Path, monkeypa
 
     assert "error" in found["dependencies"]["projects"]["."]
     assert found["type_looseness"]["functions"] == 0
+
+
+def test_each_top_level_package_has_its_import_graph_and_cycle_breakers(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    files = {
+        # a namespace package under src/: `acme.shop`, the folders up to src/ make its name
+        "shop/pyproject.toml": '[project]\nname = "acme-shop"\n',
+        "shop/src/acme/shop/__init__.py": "",
+        "shop/src/acme/shop/orders.py": "from acme.shop import billing\n",
+        "shop/src/acme/shop/billing/__init__.py": "",
+        "shop/src/acme/shop/billing/invoice.py": "from acme.shop.orders import Order\nfrom . import tax\n",
+        "shop/src/acme/shop/billing/tax.py": "import json\n",
+        "shop/src/acme/shop/cli.py": "from acme.shop import orders\nfrom acme.shop.billing import invoice\n",
+        # a package at the root, and one named as the standard library's: grimp would read that one instead
+        "tool/__init__.py": "",
+        "tool/run.py": "from tool import __name__ as NAME\n",
+        "email/__init__.py": "",
+        "shop/tests/test_orders.py": "from acme.shop import orders\n",
+    }
+    commit(root, "2026-01-01T10:00:00", files)
+    layout = detect(root)
+
+    assert python.packages(layout) == {
+        "acme.shop": ("acme.shop", "shop/src/acme/shop", "shop/src"),
+        "email": ("email", "email", "."),
+        "tool": ("tool", "tool", "."),
+    }
+    graphs = PythonPlugin().collect(layout)["import_graph"]["packages"]
+
+    shop = graphs["acme.shop"]
+    assert shop["imports"] == {
+        "acme.shop.billing.invoice": ["acme.shop.billing.tax", "acme.shop.orders"],
+        "acme.shop.cli": ["acme.shop.billing.invoice", "acme.shop.orders"],
+        "acme.shop.orders": ["acme.shop.billing"],
+    }
+    assert (shop["modules"], shop["edges"]) == (6, 5)
+    assert shop["fan_in"] == {"max": 2, "module": "acme.shop.orders"}
+    assert shop["fan_out"] == {"max": 2, "module": "acme.shop.billing.invoice"}
+    # orders and billing import each other: one of the two real imports is the breaker
+    assert shop["cycles"] == [["acme.shop.billing", "acme.shop.orders"]]
+    assert len(shop["cycle_breakers"]) == 1
+    assert shop["cycle_breakers"][0] in (
+        ["acme.shop.orders", "acme.shop.billing"],
+        ["acme.shop.billing.invoice", "acme.shop.orders"],
+    )
+    assert graphs["tool"]["imports"] == {"tool.run": ["tool"]}
+    assert "shadows it" in graphs["email"]["error"]

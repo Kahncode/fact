@@ -56,6 +56,7 @@ def test_a_snapshot_holds_every_metric_with_no_config(tmp_path: Path) -> None:
         "complexity_cap",
         "type_looseness",
         "dependencies",
+        "import_graph",
     }
     assert set(found["plugins"]["typescript"]["projects"]) == {"web"}
 

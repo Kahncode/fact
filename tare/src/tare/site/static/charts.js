@@ -57,25 +57,50 @@ const TareCharts = (() => {
     return sizes.length ? pick(sizes) : null;
   };
 
-  // The largest modules of the last day keep their own line (and colour, whatever the range); the rest is "other".
-  const OWN_MODULES = 7;
+  // The largest entries of the last day keep their own line (and colour, whatever the range); the rest is "other".
+  // `pick(day)` gives a day's value per name (null when it holds none), `labelOf(name)` a line's label.
+  const OWN_LINES = 7;
 
-  function moduleLines(all) {
-    const latest = all.length ? all[all.length - 1].growth.modules : {};
-    const ranked = Object.keys(latest).sort((a, b) => latest[b] - latest[a]);
-    const own = ranked.slice(0, OWN_MODULES);
-    const lines = own.map((name) => ({ label: name === "." ? ". (root)" : name, value: (bucket) => level("growth.modules")(bucket)?.[name] ?? null }));
-    if (ranked.length > OWN_MODULES) {
+  function rankedLines(all, pick, labelOf) {
+    const latest = (all.length && pick(all[all.length - 1])) || {};
+    const ranked = Object.keys(latest).sort((a, b) => latest[b] - latest[a] || a.localeCompare(b));
+    const own = ranked.slice(0, OWN_LINES);
+    const lines = own.map((name) => ({ label: labelOf(name), value: (bucket) => pick(last(bucket))?.[name] ?? null }));
+    if (ranked.length > OWN_LINES) {
       const rest = (bucket) => {
-        const modules = level("growth.modules")(bucket) || {};
-        return Object.entries(modules)
+        const found = pick(last(bucket));
+        if (!found) return null;
+        return Object.entries(found)
           .filter(([name]) => !own.includes(name))
-          .reduce((total, [, code]) => total + code, 0);
+          .reduce((total, [, value]) => total + (value ?? 0), 0);
       };
       lines.push({ label: "other", value: rest });
     }
     return lines;
   }
+
+  const moduleLines = (all) =>
+    rankedLines(all, (day) => day.growth.modules, (name) => (name === "." ? ". (root)" : name));
+
+  // Per package or project (Python packages, TypeScript projects), one count of its module graph.
+  function graphLines(field) {
+    return (all) => {
+      const latest = all.length ? all[all.length - 1].dependencies || {} : {};
+      const pick = (day) => {
+        if (!day.dependencies || !Object.keys(day.dependencies).length) return null;
+        return Object.fromEntries(Object.entries(day.dependencies).map(([key, counts]) => [key, counts[field]]));
+      };
+      return rankedLines(all, pick, (key) => latest[key]?.label ?? key);
+    };
+  }
+
+  // The largest value of a count over every package and project of the bucket's last day.
+  const graphMax = (field) => (bucket) => {
+    const found = Object.values(get(last(bucket), "dependencies") || {})
+      .map((counts) => counts[field])
+      .filter((value) => value != null);
+    return found.length ? Math.max(...found) : null;
+  };
 
   function distribution(path) {
     return (all) =>
@@ -158,6 +183,15 @@ const TareCharts = (() => {
       type: "bar", stacked: true, weekly: true, series: fateLines(14) },
     { section: "rework", title: "Fate at 30 days", note: "Lines added in a week, % survived, moved or reworked",
       type: "bar", stacked: true, weekly: true, series: fateLines(30) },
+    { section: "dependencies", title: "Import edges", note: "Imports between the modules of each package or project",
+      log: true, series: graphLines("edges") },
+    { section: "dependencies", title: "Cycle breakers",
+      note: "Imports whose removal would leave each package or project without cycles", series: graphLines("cycle_breakers") },
+    { section: "dependencies", title: "Fan-in and fan-out",
+      note: "Most modules importing one module, and most modules one module imports", series: () => [
+        { label: "max fan-in", value: graphMax("fan_in") },
+        { label: "max fan-out", value: graphMax("fan_out") },
+      ] },
   ];
 
   return { CHARTS, buckets, get };

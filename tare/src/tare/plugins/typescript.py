@@ -1,7 +1,8 @@
 """
 The TypeScript and JavaScript plugin, per project (a `package.json` folder, or a `tsconfig.json` one outside any):
 cognitive complexity (eslint-plugin-sonarjs), dead code (knip), suppression comments, the functions at the
-repository's ESLint `complexity` limit, and type looseness (type-coverage, `as` casts and non-null `!` assertions).
+repository's ESLint `complexity` limit, type looseness (type-coverage, `as` casts and non-null `!` assertions) and
+the module graph with its cycles (dependency-cruiser).
 
 ESLint runs with tare's own config (`eslint_metrics.cjs`), never the project's: the numbers are the same whatever the
 measured repository's ESLint setup, and with none. The tools are installed ahead, globally (`npm install -g`), never
@@ -21,15 +22,27 @@ from typing import Any
 
 from tare.detect import APP, GENERATED, TEST, Layout
 from tare.files import read_text
+from tare.plugins import import_graph
 from tare.stats import COMPLEXITY_BUCKETS, summary
 
 LANGUAGES = ("TypeScript", "JavaScript")
 COGNITIVE_LIMIT = 15  # sonarjs's default
 ESLINT_DEFAULT_COMPLEXITY = 20  # the `complexity` rule's default `max`
 TIMEOUT = 900  # seconds, for each tool and for an install
-INSTALL = "`npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage`"
-# Loaded by tare's ESLint script from the global node_modules folder; their versions are recorded.
-NODE_PACKAGES = ("eslint", "eslint-plugin-sonarjs", "@typescript-eslint/parser", "typescript", "knip", "type-coverage")
+INSTALL = (
+    "`npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage"
+    " dependency-cruiser`"
+)
+# Loaded by tare's ESLint script from the global node_modules folder, or run from PATH; their versions are recorded.
+NODE_PACKAGES = (
+    "eslint",
+    "eslint-plugin-sonarjs",
+    "@typescript-eslint/parser",
+    "typescript",
+    "knip",
+    "type-coverage",
+    "dependency-cruiser",
+)
 SCRIPT = Path(__file__).with_name("eslint_metrics.cjs")
 
 SUPPRESSIONS = {
@@ -342,6 +355,57 @@ def _type_coverage(folder: Path) -> dict[str, Any]:
     }
 
 
+# --- dependency-cruiser: the module graph
+
+
+def _graph_tsconfig(folder: Path) -> Path | None:
+    """The tsconfig whose paths resolve the project's imports: its own, or the referenced one setting `paths`."""
+    if not (folder / "tsconfig.json").is_file():
+        return None
+    configs = [config for config in _tsconfigs(folder) if config.is_file()]
+    for config in configs:
+        try:
+            options = _jsonc(read_text(config)).get("compilerOptions") or {}
+        except (ValueError, AttributeError):
+            continue
+        if options.get("paths") or options.get("baseUrl"):
+            return config
+    return configs[0] if configs else folder / "tsconfig.json"
+
+
+def _module_graph(folder: Path, relative: list[str]) -> dict[str, Any]:
+    """
+    The imports between the project's own app files (type-only ones included, as grimp counts Python's), from
+    dependency-cruiser over their top-level folders and files; packages, tests, generated and untracked files left
+    out.
+    """
+    if not relative:
+        return import_graph.summarize([], [], [], [])
+    entries = sorted({path.split("/")[0] for path in relative})
+    argv = ["depcruise", *entries, "--output-type", "json", "--no-config", "--do-not-follow", "node_modules"]
+    argv.append("--ts-pre-compilation-deps")
+    config = _graph_tsconfig(folder)
+    if config is not None:
+        argv += ["--ts-config", config.relative_to(folder).as_posix()]
+    done = _run(argv, folder)
+    try:
+        cruised = json.loads(done.stdout)["modules"]
+    except (ValueError, KeyError) as error:
+        raise ToolFailedError(_failure(done)) from error
+    own = set(relative)
+    imports = sorted(
+        {
+            (module["source"], dependency["resolved"])
+            for module in cruised
+            if module["source"] in own
+            for dependency in module.get("dependencies", ())
+            if dependency.get("resolved") in own and dependency["resolved"] != module["source"]
+        }
+    )
+    groups = import_graph.cycles(set(imports))
+    return import_graph.summarize(relative, imports, import_graph.nominate(relative, imports), groups)
+
+
 # --- the plugin
 
 
@@ -381,6 +445,8 @@ def _project(layout: Layout, project: str, files: list[str], modules: Path | Non
         "as_casts": found["casts"] if found else None,
         "non_null_assertions": found["non_null"] if found else None,
     }
+    app = [_relative(path, project) for path in files if layout.files[path].category == APP]
+    measured["import_graph"] = {"tool": "dependency-cruiser", **_guarded(_module_graph, folder, app)}
     return measured
 
 

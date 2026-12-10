@@ -12,7 +12,14 @@
       crossorigin="anonymous"
       defer
     ></script>
+    <script
+      src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.1/dist/cytoscape.min.js"
+      integrity="sha384-pT6fKPailJifTmIa6GL1xAvPlHg4V4qSyBkIqkm+5COPhcCegbxvDjXt81Pgm3uU"
+      crossorigin="anonymous"
+      defer
+    ></script>
     <script src="charts.js" defer></script>
+    <script src="graph.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -64,6 +71,23 @@
       <section id="structure" aria-labelledby="structure-title">
         <h2 id="structure-title">Structure</h2>
         <div class="grid" data-section="structure"></div>
+      </section>
+      <section id="dependencies" aria-labelledby="dependencies-title">
+        <h2 id="dependencies-title">Dependencies</h2>
+        <div class="grid" data-section="dependencies"></div>
+        <div class="card graph-card" id="graph-card">
+          <div class="graph-head">
+            <label class="day-picker">Package <select id="graph-package"></select></label>
+            <button type="button" id="graph-fit">Fit</button>
+            <p class="note" id="graph-note"></p>
+          </div>
+          <p class="missing" id="graph-missing" hidden>No module graph in the last day measured</p>
+          <div class="graph-body">
+            <div class="graph" id="graph" role="img" aria-label="Module graph of the package picked"></div>
+            <div class="graph-detail" id="graph-detail"></div>
+          </div>
+          <div class="layout-tables" id="graph-tables"></div>
+        </div>
       </section>
       <section id="layout" aria-labelledby="layout-title">
         <h2 id="layout-title">Detected layout</h2>

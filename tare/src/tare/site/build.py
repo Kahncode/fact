@@ -1,5 +1,6 @@
 """
-Build the static dashboard: the page's files beside `data.json`, the series of every stored day.
+Build the static dashboard: the page's files beside `data.json`, the series of every stored day and the module graphs
+of the last one.
 
 The output depends only on the data folder and the title (no build time, keys and days in order), so building again
 from the same data writes the same site, byte for byte.
@@ -13,14 +14,14 @@ from importlib import resources
 from pathlib import Path
 
 from tare import store
-from tare.site.series import point
+from tare.site.series import graphs, point
 
-STATIC = ("index.html", "style.css", "charts.js", "app.js")
+STATIC = ("index.html", "style.css", "charts.js", "graph.js", "app.js")
 
 
-def series(data: Path) -> list[dict]:
-    """Every stored day, oldest first, as the page draws it."""
-    return [point(record) for day in store.days(data) if (record := store.read(data, day)) is not None]
+def records(data: Path) -> list[dict]:
+    """Every stored day's record, oldest first."""
+    return [record for day in store.days(data) if (record := store.read(data, day)) is not None]
 
 
 def build(data: Path, out: Path, title: str) -> Path:
@@ -32,7 +33,13 @@ def build(data: Path, out: Path, title: str) -> Path:
         if name == "index.html":
             text = text.replace("{{title}}", escape(title))
         (out / name).write_text(text, encoding="utf-8", newline="\n")
-    payload = {"title": title, "days": series(data)}
+    stored = records(data)
+    # every day's counts, but only the last day's module graphs: they are what the page draws
+    payload = {
+        "title": title,
+        "days": [point(record) for record in stored],
+        "graphs": graphs(stored[-1]) if stored else [],
+    }
     (out / "data.json").write_text(
         json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
