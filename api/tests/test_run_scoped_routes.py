@@ -48,13 +48,24 @@ async def test_the_worker_gets_a_run_token_only_for_its_projects_run_of_that_wor
     lying_workflow = await client.post(url, json={"project": "fact", "workflow_id": "wf-b"})
     token = await _run_token(client, run_id, "wf-a")
     from_a_run_token = await client.post(url, json={"project": "fact", "workflow_id": "wf-a"}, headers=token)
-    ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
-    await client.patch(f"/api/v1/runs/{run_id}", json=ended)
-    after_end = await client.post(url, json={"project": "fact", "workflow_id": "wf-a"})
 
     assert (other_project.status_code, lying_workflow.status_code) == (HTTPStatus.FORBIDDEN,) * 2
     assert from_a_run_token.status_code == HTTPStatus.FORBIDDEN  # a run token mints no other
-    assert after_end.status_code == HTTPStatus.CONFLICT
+
+
+async def test_a_run_token_is_issued_within_the_grace_after_the_end_and_none_past_it(client: AsyncClient) -> None:
+    run_id = await _run(client, "wf-a")
+    ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
+    await client.patch(f"/api/v1/runs/{run_id}", json=ended)
+
+    token = await _run_token(client, run_id, "wf-a")  # a restarted worker's, for the bookkeeping after the end
+    cost = await client.get(f"/api/v1/runner/runs/{run_id}", headers=token)
+    long_ago = (datetime.now(UTC) - ENDED_GRACE - timedelta(minutes=1)).isoformat()
+    await client.patch(f"/api/v1/runs/{run_id}", json={"ended_at": long_ago})
+    late = await client.post(f"/api/v1/runner/runs/{run_id}/run-token", json={"project": "fact", "workflow_id": "wf-a"})
+
+    assert cost.status_code == HTTPStatus.OK
+    assert late.status_code == HTTPStatus.CONFLICT
 
 
 async def test_a_control_token_reaches_only_the_projects_repositories(client: AsyncClient, fake: FakeApp) -> None:

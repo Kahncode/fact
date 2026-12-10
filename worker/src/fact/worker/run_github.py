@@ -17,7 +17,7 @@ before a push looks for those, and never mints one.
 good (403: another pool's run or a repository outside it; 409: an ended run) raises a non-retryable `ApplicationError`.
 """
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Hashable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -67,7 +67,7 @@ class _Token:
 class ApiGitHub:
     """`RunGitHub` from the factory API, with the runner's credential (`fact.worker.client.api_http`)."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the cache's scope and GitHub's, all keyword-only but the clock
         self,
         http: httpx.AsyncClient,
         api_url: str,
@@ -75,10 +75,13 @@ class ApiGitHub:
         *,
         github_api_url: str = GITHUB_API_URL,
         github_transport: httpx.AsyncBaseTransport | None = None,
+        cache_scope: Callable[[], Hashable] = lambda: None,
     ) -> None:
         self._http, self._base, self._clock = http, api_url.rstrip("/") + API_PREFIX, clock
         self._github_api_url, self._github_transport = github_api_url, github_transport
-        self._tokens: dict[tuple[str, Access, tuple[str, ...]], _Token] = {}
+        # who asks, part of a cached token's key (`fact.worker.run_scope.scoped_github`)
+        self._cache_scope = cache_scope
+        self._tokens: dict[tuple[Hashable, str, Access, tuple[str, ...]], _Token] = {}
         self._identity: tuple[str, str] | None = None
         self._given: dict[str, _Token] = {}  # name -> every token handed out, read or write, until it expires
 
@@ -98,7 +101,7 @@ class ApiGitHub:
     async def grant(self, run_id: str, repositories: Sequence[str], access: Access) -> tuple[str, datetime]:
         """Return `token`'s token with when it expires."""
         names = sorted({name.lower(): name for name in repositories}.values(), key=str.lower)
-        key = (run_id, access, tuple(names))
+        key = (self._cache_scope(), run_id, access, tuple(names))
         cached = self._tokens.get(key) if access != "write" else None
         if cached is not None and cached.expires_at - REFRESH_MARGIN > self._clock():
             return cached.value, cached.expires_at

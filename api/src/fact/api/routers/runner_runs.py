@@ -6,14 +6,16 @@ A project run's credentials and reads for its control activities (`docs/spec/19-
 credential today, the run's runner with its pool token once they move there (403 for a pool token of another pool,
 `fact.api.auth.scope`). The worker names the project whose version it serves and the workflow id of the activity
 asking: a run of another project (403), of another workflow (403: a workflow that lies about its run id in an
-activity's input gets nothing), or ended (409) gets none. Each call issues a new token, valid `run_tokens.LIFETIME`:
+activity's input gets nothing), or ended more than `run_tokens.ENDED_GRACE` ago (409) gets none: within the grace
+the bookkeeping after its end (the task report, the run-end notification, the cost comment) still gets one, after a
+restart of the worker too. Each call issues a new token, valid `run_tokens.LIFETIME`:
 the worker keeps it and asks again before it expires.
 
 `GET /api/v1/runner/runs/{run_id}` (`runner`, a run token of that run too) is the run as the run page reads it
 (`GET /runs/{run_id}`), for the cost comment.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Annotated
 
@@ -24,7 +26,6 @@ from fact.api.deps import get_artifacts, get_session
 from fact.api.routers.runs import get_run
 from fact.api.run_schemas import RunDetail
 from fact.core.artifacts import ArtifactStore
-from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -59,7 +60,7 @@ async def _own_run(request: Request, session: AsyncSession, run_id: str, body: R
         raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run_id} is not a run of project {body.project}")
     if run.workflow_id != body.workflow_id:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run_id} is not the run of workflow {body.workflow_id}")
-    if run.status == RunStatus.FINISHED:
+    if not run_tokens.live(run.status, run.ended_at, datetime.now(UTC)):
         raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: it gets no run token")
     return run
 

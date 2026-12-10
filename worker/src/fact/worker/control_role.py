@@ -33,8 +33,7 @@ from fact.worker.loader import factory_sha
 from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
-from fact.worker.run_github import ApiGitHub
-from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http
+from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
 from fact.worker.runners import LocalRunner
 from fact.worker.scheduler import delete_leftover_schedule
 from fact.worker.version_activities import ControlCredentials
@@ -50,7 +49,7 @@ async def run_scoped(
     Their run tokens are asked with this process's credential (`http`); without the App here, no GitHub access either.
     """
     scoped = await stack.enter_async_context(run_http(RunTokens(http, settings.api_url), HTTP_TIMEOUT_S))
-    tokens = ApiGitHub(scoped, settings.api_url, github_api_url=settings.github_api_url)
+    tokens = scoped_github(scoped, settings.api_url, settings.github_api_url)
     github = RunScopedGitHub(tokens, api_url=settings.github_api_url) if app is not None else None
     return ControlCredentials(scoped, github, tokens)
 

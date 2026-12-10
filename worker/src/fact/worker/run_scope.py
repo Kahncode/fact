@@ -9,10 +9,12 @@ takes the run id from the activity's input and the workflow id from Temporal, wi
   (`fact.api.auth.run_tokens`), valid for that run alone: `RunTokens` asks `POST /api/v1/runner/runs/{id}/run-token`
   for it with the process's own credential (the control worker's service token today, a runner's pool token once the
   activities move there), naming the project and the workflow, so a workflow that lies about its run id in an input
-  gets nothing; a token is kept until `REFRESH_MARGIN` before it expires, and asked again once refused (401);
+  gets nothing; a token is kept, by the whole acting run, until `REFRESH_MARGIN` before it expires, and asked again
+  once refused (401);
 - every GitHub call goes through `RunScopedGitHub`, a `GitHubAccess` whose tokens the API mints for the acting run
   (`ApiGitHub`, with the run token), narrowed to its project's repositories: `control` permissions, `merge` for the
-  merge activities (`for_merge`).
+  merge activities (`for_merge`); `ApiGitHub` keeps them by the acting run too (`scoped_github`), so a warm cache never
+  hands one to a workflow the API would refuse.
 
 A request outside an acting run raises `NoActingRunError`: never a fallback to the process's credential. A presigned
 storage request is sent without them (`auth=None`). The caches are process-local and only save calls.
@@ -105,12 +107,17 @@ class RunTokens:
     http: httpx.AsyncClient
     api_url: str
     clock: Callable[[], datetime] = lambda: datetime.now(UTC)
-    _kept: dict[str, tuple[str, datetime]] = field(default_factory=dict, repr=False)
+    _kept: dict[ActingRun, tuple[str, datetime]] = field(default_factory=dict, repr=False)
 
     async def token(self, run: ActingRun) -> str:
-        """Return a run token of `run`; a refusal that never passes raises a non-retryable `ApplicationError`."""
+        """
+        Return a run token of `run`; a refusal that never passes raises a non-retryable `ApplicationError`.
+
+        Kept by the whole acting run, never its id alone: a workflow, of another project or not, that names another
+        run's id in an input asks the API, which refuses it, instead of getting the token that run's own got.
+        """
         now = self.clock()
-        kept = self._kept.get(run.run_id)
+        kept = self._kept.get(run)
         if kept is not None and kept[1] - REFRESH_MARGIN > now:
             return kept[0]
         url = f"{self.api_url.rstrip('/')}{API_PREFIX}/runner/runs/{run.run_id}/run-token"
@@ -121,11 +128,11 @@ class RunTokens:
         response.raise_for_status()
         answer = response.json()
         self._kept = {k: v for k, v in self._kept.items() if v[1] > now}  # ended runs' go
-        self._kept[run.run_id] = (answer["token"], datetime.fromisoformat(answer["expires_at"]))
+        self._kept[run] = (answer["token"], datetime.fromisoformat(answer["expires_at"]))
         return answer["token"]
 
-    def forget(self, run_id: str) -> None:
-        self._kept.pop(run_id, None)
+    def forget(self, run: ActingRun) -> None:
+        self._kept.pop(run, None)
 
 
 class RunAuth(httpx.Auth):
@@ -139,7 +146,7 @@ class RunAuth(httpx.Auth):
         request.headers["Authorization"] = f"Bearer {await self._tokens.token(run)}"
         response = yield request
         if response.status_code == HTTPStatus.UNAUTHORIZED:
-            self._tokens.forget(run.run_id)
+            self._tokens.forget(run)
             request.headers["Authorization"] = f"Bearer {await self._tokens.token(run)}"
             yield request
 
@@ -147,6 +154,11 @@ class RunAuth(httpx.Auth):
         msg = "run-scoped credentials are async only"
         raise NotImplementedError(msg)
         yield request  # pragma: no cover - a generator
+
+
+def scoped_github(http: httpx.AsyncClient, api_url: str, github_api_url: str = GITHUB_API_URL) -> ApiGitHub:
+    """Return the `ApiGitHub` of a project's control activities on `run_http`: its tokens kept by the acting run."""
+    return ApiGitHub(http, api_url, github_api_url=github_api_url, cache_scope=acting_run)
 
 
 def run_http(
