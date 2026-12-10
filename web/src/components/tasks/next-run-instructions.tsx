@@ -29,7 +29,7 @@ export function NextRunInstructions({
   };
   return (
     <Field
-      label="Instructions for the next run"
+      label="Instructions for the next run (optional)"
       error={
         tooLong(value)
           ? `Too long: ${INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")} characters at most, this has ${value.length.toLocaleString("en-US")}.`
@@ -43,7 +43,7 @@ export function NextRunInstructions({
             disabled={readOnly}
             autoFocus={autoFocus}
             rows={2}
-            placeholder="Optional. What you did or found, and what the agent should do."
+            placeholder="What you did or found, and what the agent should do next."
             onChange={(event) => {
               onChange(event.target.value);
             }}

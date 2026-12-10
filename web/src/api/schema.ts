@@ -305,7 +305,7 @@ export interface paths {
         get?: never;
         /**
          * Pause Pool
-         * @description Pause the pool until `until`; a runner only moves the end later.
+         * @description Pause the pool: a runner until `until`, only ever later; a person with no end.
          */
         put: operations["pause_pool_api_v1_pools__project___pool__pause_put"];
         post?: never;
@@ -1473,6 +1473,26 @@ export interface paths {
          */
         post: operations["temporal_token_api_v1_runner_temporal_token_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke Own Token
+         * @description Revoke the pool token this call came with (its Bearer token), and no other.
+         */
+        delete: operations["revoke_own_token_api_v1_runner_token_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2934,6 +2954,18 @@ export interface components {
             success_rate: number | null;
         };
         /**
+         * HeldRun
+         * @description A run holding one of a runner's slots, as its heartbeat said.
+         */
+        HeldRun: {
+            /** Id */
+            id: string;
+            /** Task Key */
+            task_key?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /**
          * Hold
          * @description Why a ready task does not start now.
          * @enum {string}
@@ -3430,11 +3462,8 @@ export interface components {
         PauseIn: {
             /** Reason */
             reason: string;
-            /**
-             * Until
-             * Format: date-time
-             */
-            until: string;
+            /** Until */
+            until?: string | null;
         };
         /** PauseSet */
         PauseSet: {
@@ -3535,11 +3564,8 @@ export interface components {
          * @description A pool's stored pause, as `GET /api/v1/pools` and the scheduler preview show it.
          */
         PoolPause: {
-            /**
-             * Paused Until
-             * Format: date-time
-             */
-            paused_until: string;
+            /** Paused Until */
+            paused_until: string | null;
             /** Pool */
             pool: string;
             /** Reason */
@@ -3558,10 +3584,16 @@ export interface components {
             free: number;
             /** Hold */
             hold?: string | null;
+            /** Missing Secrets */
+            missing_secrets?: string[];
             /** Pool */
             pool: string;
+            /** Runs */
+            runs?: string[];
             /** Slots */
             slots: number;
+            /** Version */
+            version?: string | null;
         };
         /** PoolTokenCreate */
         PoolTokenCreate: {
@@ -3588,6 +3620,8 @@ export interface components {
             id: number;
             /** Last Used At */
             last_used_at: string | null;
+            /** Machine Id */
+            machine_id?: string | null;
             /** Name */
             name: string;
             /** Pool */
@@ -4524,13 +4558,51 @@ export interface components {
             /** Woke */
             woke?: string[];
         };
+        /**
+         * RunnerOut
+         * @description A runner of the pool: one token and the machine it is bound to, as its last heartbeat said.
+         */
+        RunnerOut: {
+            /** Connected */
+            connected: boolean;
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+            /** Hold */
+            hold?: string | null;
+            /** Last Seen */
+            last_seen?: string | null;
+            /** Machine Id */
+            machine_id: string;
+            /** Missing Secrets */
+            missing_secrets?: string[];
+            /** Name */
+            name: string | null;
+            /** Runs */
+            runs?: components["schemas"]["HeldRun"][];
+            /**
+             * Slots
+             * @default 0
+             */
+            slots: number;
+            /** Token Id */
+            token_id: number | null;
+            /** Version */
+            version?: string | null;
+        };
         /** RunnerPoolOut */
         RunnerPoolOut: {
+            /** Connections */
+            connections?: components["schemas"]["RunnerOut"][];
             /**
              * Hold
              * @default
              */
             hold: string;
+            /** Max Concurrent Runs */
+            max_concurrent_runs?: number | null;
             /** Name */
             name: string;
             pause?: components["schemas"]["PoolPause"] | null;
@@ -4538,8 +4610,15 @@ export interface components {
             pool_type: string | null;
             /** Runners */
             runners?: components["schemas"]["RunnerSeen"][];
+            /**
+             * Slots Held
+             * @default 0
+             */
+            slots_held: number;
             /** Tokens */
             tokens: components["schemas"]["PoolTokenOut"][];
+            /** Waiting */
+            waiting?: components["schemas"]["PoolTokenOut"][];
         };
         /**
          * RunnerPoolSettings
@@ -4652,8 +4731,14 @@ export interface components {
             last_seen: string;
             /** Machine Id */
             machine_id: string;
+            /** Missing Secrets */
+            missing_secrets?: string[];
+            /** Runs */
+            runs?: string[];
             /** Slots */
             slots: number;
+            /** Version */
+            version?: string | null;
         };
         /**
          * RunnerServedPool
@@ -8299,6 +8384,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["TemporalTokenOut"];
                 };
+            };
+        };
+    };
+    revoke_own_token_api_v1_runner_token_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

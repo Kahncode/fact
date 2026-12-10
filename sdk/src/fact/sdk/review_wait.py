@@ -8,7 +8,9 @@ review requesting changes and each Comment review to the workflow; a PR fact mer
 event is acted on, `fact.sdk.heads`), `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
 `CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
 comments, answered by a reply-only round; an approval overtakes those submitted before it). `merged`, `approved` and
-`commented` end the wait's step passed, anything else `needs_human`.
+`commented` end the wait's step passed, anything else `needs_human`; the step's `details.review_event_types` lists
+the events that ended it, which tells the API whether the review answered the run's `prs_ready` (a Comment round does
+not, `fact.api.notification_resolve`).
 Every review it returns (and every `COMMENTED` review an approval overtakes) is added to `handled_reviews`, workflow state that survives worker restarts, so the same
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
@@ -144,7 +146,9 @@ class ReviewWaitSteps(Component):
         self.handled_reviews += [older for e in events for older in [*e.older_approvals, *e.overtaken_comments]]
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
-        await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
+        events_seen = [e.review_event_type for e in events]
+        decision = GateDecision.APPROVE if passed else GateDecision.REJECT
+        await self._end_review(gate, step_id, decision, note, events_seen)
         for event in events:  # a PR pushed to by someone else ends the run before any review is acted on
             if event.review_event_type == "taken_over":
                 self.run.heads.check_pr(event.pr, event.head)
@@ -251,7 +255,16 @@ class ReviewWaitSteps(Component):
             NotificationType.PRS_READY, title, body, pr.url, key=f"merge_refused:{event.review_id}"
         )
 
-    async def _end_review(self, gate: OpenGate, step_id: str | None, decision: GateDecision, note: str) -> None:
+    async def _end_review(
+        self,
+        gate: OpenGate,
+        step_id: str | None,
+        decision: GateDecision,
+        note: str,
+        review_event_types: Sequence[str] = (),
+    ) -> None:
+        """End the wait's step; its `details` record the events that ended it (`review_event_types`, in PR order)."""
+        gate = gate.model_copy(update={"details": {**gate.details, "review_event_types": list(review_event_types)}})
         outcome = StepOutcome.PASSED if decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         answer = GateAnswer(gate_id=gate.gate_id, decision=decision, note=cut_text(note, NOTE_MAX_CHARS))
         human = self.run.human

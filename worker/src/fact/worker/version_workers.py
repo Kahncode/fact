@@ -72,12 +72,15 @@ class Machine:
 
     `pools`: the settings of each pool it serves, keyed (`fact.core.pools.keyed`), as the API gave them.
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
+    `missing_secrets`: by pool, the secret names its project's harnesses reference that this runner lacks, from the
+    last load of its version (`fact.worker.secrets.check_secrets`), which its heartbeat carries; names only.
     """
 
     id: str
     slots: Mapping[str, Slots]
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
     pools: Mapping[str, RunnerPoolSettings] = field(default_factory=dict)
+    missing_secrets: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

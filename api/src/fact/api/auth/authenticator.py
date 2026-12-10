@@ -5,7 +5,8 @@ Who a request is: the class of its credential, from its Bearer token or, without
 `local`, `test` and `dev`); a pool token (`pool_tokens`, stored hashed) is a `runner` credential limited to its pool,
 and its runner names its machine in `X-Fact-Machine-Id` on every call. A runner serving several pools sends the
 token of each: the first as its Bearer token, the others in `X-Fact-Pool-Tokens` (comma-separated); it reaches the
-pools of all of them, and any one not valid refuses the request. A GitHub runners job's OIDC token
+pools of all of them, and any one not valid refuses the request; one bound to another machine (`pool_tokens.bind`, by
+its first heartbeat) refuses it with 403 (`OtherMachineError`). A GitHub runners job's OIDC token
 (`fact.core.github.oidc`, verified against GitHub's JWKS with fact's audience) is a `runner` credential that only the
 exchange route takes (`Caller.github_job`), and the run token it gets there one limited to its run (`Caller.run_id`,
 `run_tokens`). A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
@@ -42,6 +43,7 @@ class Caller:
     # the pools of a runner's pool tokens (`<project>/<pool>`): the only pools whose runs it reaches (None: any)
     pools: frozenset[str] | None = None
     machine_id: str | None = None  # the runner's machine, with a pool token
+    token_ids: tuple[int, ...] = ()  # the ids of its pool tokens, the Bearer one first
     identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
     run_id: str | None = None  # a run token's run: the only run it reaches, on `runner(run=True)` routes only
     github_job: GitHubJob | None = None  # a GitHub runners job's verified OIDC token: the exchange route only
@@ -86,33 +88,41 @@ class Authenticator:
                 raise BadCredentialError from None
         if not token.startswith(pool_tokens.PREFIX) or self.pool_sessions is None:
             raise BadCredentialError
-        pools = await self._pools([token, *_more_tokens(request)])
         machine_id = request.headers.get(MACHINE_HEADER, "").strip()
         if not machine_id or len(machine_id) > MACHINE_ID_MAX:
             raise NoMachineIdError
-        return Caller(AuthClass.RUNNER, pools=pools, machine_id=machine_id)
+        used = await self._used([token, *_more_tokens(request)], machine_id)
+        pools = frozenset(u.pool for u in used)
+        return Caller(AuthClass.RUNNER, pools=pools, machine_id=machine_id, token_ids=tuple(u.id for u in used))
 
-    async def _pools(self, tokens: list[str]) -> frozenset[str]:
-        """Return the pools of the runner's pool tokens; `BadCredentialError` for any one not valid."""
+    async def _used(self, tokens: list[str], machine_id: str) -> list[pool_tokens.Used]:
+        """
+        Return the records of the runner's pool tokens, in order.
+
+        Raise `BadCredentialError` for any one not valid, `pool_tokens.OtherMachineError` for one bound to another
+        machine.
+        """
         assert self.pool_sessions is not None  # noqa: S101 - checked by the caller
         if len(tokens) > POOL_TOKENS_MAX:
             raise BadCredentialError
-        found: set[str] = set()
+        found: list[pool_tokens.Used] = []
         for token in tokens:
-            pool = (
-                await pool_tokens.pool_of(self.pool_sessions, token) if token.startswith(pool_tokens.PREFIX) else None
+            used = (
+                await pool_tokens.use(self.pool_sessions, token, machine_id)
+                if token.startswith(pool_tokens.PREFIX)
+                else None
             )
-            if pool is None:
+            if used is None:
                 raise BadCredentialError
-            found.add(pool)
-        return frozenset(found)
+            found.append(used)
+        return found
 
     async def identify(self, request: Request) -> Caller | None:
         """
         Return the caller, None without a credential.
 
         Raise `BadCredentialError` for a credential that is not valid, `NoMachineIdError` for a pool token without
-        its machine id.
+        its machine id, `pool_tokens.OtherMachineError` for a pool token bound to another machine.
         """
         header = request.headers.get("authorization")
         if header is not None:

@@ -6,7 +6,7 @@ from fact.core.activity_contract import ACTIVATE_PROJECT
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.onboarding import Activated, ActivateProjectInput, HomeState
 from temporalio import activity
-from test_onboard_workflow import APPROVE, Onboarding, _home, _run
+from test_onboard_workflow import REVIEW, Onboarding, _home, _run
 
 REFUSED = "widget cannot be activated: none of widget's admins is admin on acme/lib on GitHub"
 
@@ -20,7 +20,7 @@ class Refusing(Onboarding):
 
 
 async def test_a_refused_activation_ends_the_run_needs_human_saying_why() -> None:
-    onboarding = Refusing(_home(HomeState.FACT), diff="", decisions={"review": APPROVE})
+    onboarding = Refusing(_home(HomeState.FACT), diff="", decisions=REVIEW)
 
     result, _ = await _run(onboarding)
 

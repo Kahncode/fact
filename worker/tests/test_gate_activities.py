@@ -77,6 +77,19 @@ async def test_gate_opened_then_answered(client: AsyncClient, run_id: str) -> No
     assert step["outputs"]["note"] == "not worth it"
 
 
+async def test_a_gate_opened_beside_the_run_s_stages_leaves_its_status(client: AsyncClient, run_id: str) -> None:
+    gates = GateActivities(BASE, client)
+    before = (await _run(client, run_id))["status"]
+
+    step_id = await gates.record_gate_opened(_opened(run_id).model_copy(update={"waits": False}))
+    opened = await _run(client, run_id)
+    await gates.record_gate_answered(_answered(run_id, step_id).model_copy(update={"waits": False}))
+    answered = await _run(client, run_id)
+
+    assert (opened["status"], opened["steps"][0]["status"]) == (before, "waiting")  # onboarding's `connect`
+    assert (answered["status"], answered["steps"][0]["status"]) == (before, "finished")
+
+
 async def test_gate_opened_twice_finds_the_same_step(client: AsyncClient, run_id: str) -> None:
     gates = GateActivities(BASE, client)
     first = await gates.record_gate_opened(_opened(run_id))

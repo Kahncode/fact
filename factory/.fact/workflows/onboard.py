@@ -8,6 +8,10 @@ no setup command and nothing of the repository executed in a factory process.
 - `detect` reads GitHub: an unreachable, archived or read-only home, or one a project is registered with already,
   ends the run `needs_human` saying why; an open onboarding PR an earlier run left is waited on again (`ship` reuses
   it, nothing is written); otherwise the run starts from what is on the default branch.
+- `connect` (a gate opened beside the other stages, `open_gate`) is the project's runner: it opens once `detect`
+  found a home to onboard, the other stages go on meanwhile, and it is awaited only before `activate`. The API answers
+  it at the first heartbeat of the project's pool (its data the machine id), and a person's Connect later (approving
+  it in the onboarding view, as whoever answers `review`) answers it too, so activation never waits on a machine.
 - The person's choices come from the task, asked by New project before the run started (`OnboardingChoices`, the run
   input's `onboarding_choices`; no `configure` gate): its task source, merging, harness and runner pool. An empty
   home first gets its first commit (`seed_home`).
@@ -29,7 +33,7 @@ no setup command and nothing of the repository executed in a factory process.
   approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
   at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
-  ends the run `stopped`. Once it is merged, `activate` makes the project `active`, creates fact's labels on its task
+  ends the run `stopped`. Once it is merged and `connect` answered, `activate` makes the project `active`, creates fact's labels on its task
   repository when its tasks are GitHub issues and closes the task as completed; a `project.yaml` listing a repository
   none of the project's admins is `admin` on leaves it `onboarding` and ends the run `needs_human` saying why.
 
@@ -49,6 +53,7 @@ from fact.sdk import (
     Home,
     HomeState,
     OnboardingChoices,
+    PendingGate,
     PRDescription,
     RunOutcome,
     RunResult,
@@ -68,6 +73,10 @@ FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sd
 UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
 TEMPLATED = (HomeState.EMPTY, HomeState.NO_FACT)  # a home without `project.yaml`: the person's choices write it
 PR_TITLE = "chore(fact): onboard this repository onto fact"
+CONNECT_SUMMARY = (
+    "Connect a machine to run this project's tasks (Connect a runner), or choose Connect later: the project is"
+    " activated once its onboarding PR merges and this is answered."
+)
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 
@@ -93,6 +102,7 @@ class Onboard(Workflow):
     shallow_clone = True  # the repository cache is filled blobless: only the files read are fetched
 
     detect = Detect("Detect the repository")
+    connect = Stage("Connect a runner", StepExecutor.GATE)  # beside the others: awaited only before `activate`
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
     write = Agent("Fill in the config", harness=claude_code(tools=AGENT_TOOLS), pr_text=False)
     check = Checks(
@@ -112,18 +122,24 @@ class Onboard(Workflow):
         home = await self.detect()
         if home.ends:
             return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=home.reason)
+        connection = await self.open_gate(self.connect, {"summary": CONNECT_SUMMARY})
         if home.state != HomeState.PR_OPEN:
             written = await self._written(home)
             if written is None:
                 return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary="a person rejected the onboarding")
             if not written.changed:  # the default branch's `.fact/` is valid as it is
-                await self.activate()
+                await self._activate(connection)
                 return None
         shipped = await self.ship()
         if shipped.state != "merged":
             return RunResult(outcome=RunOutcome.STOPPED, summary="the onboarding PR was closed without merging")
-        await self.activate()
+        await self._activate(connection)
         return None
+
+    async def _activate(self, connection: PendingGate) -> None:
+        """Activate the project once `connect` is answered: a runner's first heartbeat, or a person's Connect later."""
+        await connection.wait()
+        await self.activate()
 
     async def _written(self, home: Home) -> ScaffoldResult | None:
         """Write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""

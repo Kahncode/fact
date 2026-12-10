@@ -4,12 +4,11 @@ import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
 import { DrillLink } from "@/components/insights/drill-link";
 import { FailedRuns } from "@/components/insights/failed-runs";
+import { StatTiles } from "@/components/insights/stat-tiles";
 import { SpreadChart } from "@/components/insights/spread-chart";
 import { DOLLARS } from "@/components/insights/spread-format";
 import { CloseButton } from "@/components/ui/close-button";
 import { Heading } from "@/components/ui/heading";
-import { StatTile } from "@/components/ui/stat-tile";
-import { Tooltip } from "@/components/ui/tooltip";
 import type { DrillFilter, DrillScope } from "@/lib/drill";
 import { formatDuration } from "@/lib/format";
 import { ATTEMPT_BUCKETS, formatCost, formatShare, workflowShares } from "@/lib/insights";
@@ -40,42 +39,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <Heading level="subsection">{title}</Heading>
       {children}
     </section>
-  );
-}
-
-function Pairs({
-  label,
-  pairs,
-}: {
-  label: string;
-  pairs: { term: string; value: ReactNode; hint?: string; note?: ReactNode }[];
-}) {
-  return (
-    <dl aria-label={label} className="grid grid-cols-2 gap-3 @lg:grid-cols-4">
-      {pairs.map((pair) => (
-        // the panel is narrow: a smaller value than the Stat style, so four fit a row
-        <StatTile
-          key={pair.term}
-          as="dl"
-          className="[&>dd]:text-lg"
-          value={pair.value}
-          note={pair.note}
-          label={
-            // a term with a hint is underlined with dots, and its tooltip opens on hover and on focus
-            <Tooltip content={pair.hint}>
-              <span
-                tabIndex={pair.hint ? 0 : undefined}
-                className={cn(
-                  pair.hint && "rounded-sm underline decoration-dotted underline-offset-4",
-                )}
-              >
-                {pair.term}
-              </span>
-            </Tooltip>
-          }
-        />
-      ))}
-    </dl>
   );
 }
 
@@ -139,11 +102,12 @@ function Totals({ stage, stages }: { stage: StageInsight; stages: readonly Stage
   const unknown = stage.cost_unknown_steps;
   return (
     <Section title="Totals">
-      <Pairs
+      <StatTiles
         label="Totals"
-        pairs={[
+        layout="panel"
+        tiles={[
           {
-            term: "Cost",
+            label: "Cost",
             value: <CompactNumber value={stage.cost_usd} usd suffix={unknown > 0 ? "+" : ""} />,
             note: (
               <>
@@ -153,17 +117,17 @@ function Totals({ stage, stages }: { stage: StageInsight; stages: readonly Stage
             ),
           },
           {
-            term: "Machine time",
+            label: "Machine time",
             value: formatDuration(stage.machine_seconds),
             note: `${formatDuration(stage.machine_seconds_per_run)} per run`,
           },
           {
-            term: "Attempts",
+            label: "Attempts",
             value: <CompactNumber value={stage.attempts} />,
             note: plural(stage.retries, "repeat", "repeats"),
           },
           {
-            term: "Share of the workflow",
+            label: "Share of the workflow",
             value: formatShare(share.cost),
             hint: "The stage's share of the cost of every stage in the window (of the picked version's runs), and of their machine time",
             note: `${formatShare(share.time)} of the machine time`,
@@ -177,26 +141,27 @@ function Totals({ stage, stages }: { stage: StageInsight; stages: readonly Stage
 function Tokens({ stage }: { stage: StageInsight }) {
   return (
     <Section title="Tokens">
-      <Pairs
+      <StatTiles
         label="Tokens"
-        pairs={[
+        layout="panel"
+        tiles={[
           {
-            term: "Uncached input",
+            label: "Uncached input",
             value: <CompactNumber value={stage.tokens.uncached_input} />,
             hint: USAGE_HINTS.uncachedInput,
           },
           {
-            term: "Cache read",
+            label: "Cache read",
             value: <CompactNumber value={stage.tokens.cache_read} />,
             hint: USAGE_HINTS.cacheRead,
           },
           {
-            term: "Cache write",
+            label: "Cache write",
             value: <CompactNumber value={stage.tokens.cache_write} />,
             hint: USAGE_HINTS.cacheWrite,
           },
           {
-            term: "Output",
+            label: "Output",
             value: <CompactNumber value={stage.tokens.output} />,
             hint: USAGE_HINTS.output,
           },

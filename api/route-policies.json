@@ -117,7 +117,7 @@
     "method": "DELETE",
     "path": "/api/v1/pools/{project}/{pool}/pause",
     "class": "user",
-    "policy": "factory_admin"
+    "policy": "pool_writer"
   },
   {
     "method": "PUT",
@@ -482,6 +482,12 @@
   {
     "method": "POST",
     "path": "/api/v1/runner/temporal-token",
+    "class": "runner",
+    "policy": "runner"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/runner/token",
     "class": "runner",
     "policy": "runner"
   },
