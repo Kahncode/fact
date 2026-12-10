@@ -12,7 +12,7 @@ import {
 } from "@/components/inbox/model";
 import { failedStep, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { FiledDrop } from "@/components/inbox/filed-drop";
+import { FiledActions } from "@/components/inbox/filed-actions";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { Icon } from "@/components/icons";
@@ -54,7 +54,7 @@ const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 
 /**
  * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the
- * notification type's action (a filed idea's Drop, `FiledDrop`).
+ * notification type's actions (a filed idea's or planned task's Plan and Drop, `FiledActions`).
  */
 function Asked(props: PaneProps) {
   const { item, run, project, note, onNote, onDecide, answering, error } = props;
@@ -98,7 +98,7 @@ function Asked(props: PaneProps) {
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
       )}
       {item.notification_type === "task_filed" && project && item.task_key && (
-        <FiledDrop project={project} taskKey={item.task_key} />
+        <FiledActions project={project} taskKey={item.task_key} />
       )}
     </section>
   );
