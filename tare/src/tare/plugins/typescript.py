@@ -374,13 +374,13 @@ def _graph_tsconfig(folder: Path) -> Path | None:
 
 
 def _module_graph(folder: Path, relative: list[str]) -> dict[str, Any]:
-    if not relative:
-        return import_graph.summarize([], [], [], [])
     """
     The imports between the project's own app files (type-only ones included, as grimp counts Python's), from
     dependency-cruiser over their top-level folders and files; packages, tests, generated and untracked files left
     out.
     """
+    if not relative:
+        return import_graph.summarize([], [], [], [])
     entries = sorted({path.split("/")[0] for path in relative})
     argv = ["depcruise", *entries, "--output-type", "json", "--no-config", "--do-not-follow", "node_modules"]
     argv.append("--ts-pre-compilation-deps")
