@@ -10,7 +10,7 @@ import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
-import { hasDraft } from "@/lib/planning-draft";
+import { hasDraft, planLabel } from "@/lib/planning-draft";
 
 type TaskDetail = Schemas["TaskDetail"];
 type RunNow = ReturnType<typeof useRunNow>;
@@ -76,7 +76,7 @@ function PlanButton({
         }}
       >
         <Icon name="ai" />
-        {draft ? "Resume planning" : "Plan"}
+        {planLabel(task)}
       </Button>
       {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
       {plan.error && (
