@@ -156,10 +156,10 @@ for (const theme of THEMES) {
       expect(filled).toBe(color);
       expect(mask).toContain(`/brand/pencil/logomark-${name}.webp`);
     }
-    // no tile behind it: its cell is the page's paper
+    // no tile behind it: its cell is transparent, on the header's paper
     expect(
       await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
-    ).toBe(PAPER[theme]);
+    ).toBe("rgba(0, 0, 0, 0)");
     await screenshot("logomark", theme, await home.screenshot());
     expect(errors).toEqual([]);
   });
