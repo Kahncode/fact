@@ -1,9 +1,9 @@
 """
 What the factory's `onboard` workflow reads, decides with and writes (`12-integrations.md`, Onboarding a project).
 
-- `Home`: what `detect` read of the subject's home repository on GitHub (`HomeState`), with the choices it prefills.
-- `OnboardingChoices`: a person's answer at `configure` (the gate answer's `data`): the project's other repositories,
-  its task source and runner pool.
+- `Home`: what `detect` read of the subject's home repository on GitHub (`HomeState`).
+- `OnboardingChoices`: New project's options, stored on the onboarding task (`MirroredTask.onboarding_choices`) and
+  given to its runs (`RunInput.onboarding_choices`): the task source, merging, the agent's harness, the runner pool.
 - `ScaffoldInput` and `ScaffoldResult`: the `scaffold` script's input and result (`fact.sdk.scaffold`), which writes
   fact's template where `.fact/` lacks it and returns the `.fact/` diff the `review` gate shows (with `diff_only`, it
   writes nothing and returns the diff alone, after the agents changed the branch).
@@ -11,8 +11,8 @@ What the factory's `onboard` workflow reads, decides with and writes (`12-integr
 """
 
 from enum import StrEnum
+from typing import Literal
 
-from fact.core.pools import DEFAULT_POOL
 from fact.core.repository_setup import MergePolicy, RepositorySetup
 from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
@@ -40,22 +40,31 @@ class HomeState(StrEnum):
 ENDING_STATES = frozenset({HomeState.UNREACHABLE, HomeState.ARCHIVED, HomeState.REGISTERED, HomeState.NO_PUSH})
 
 
-class RepoChoice(_Model):
-    """A repository of the project besides its home."""
-
-    full_name: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
-    role: str = Field(default="", max_length=50)
+TaskSourceChoice = Literal["github", "internal"]  # the home's GitHub issues, or fact's own tasks
+MergingChoice = Literal[
+    "wait", "merge"
+]  # `ChangeSet(on_green=...)`: a person reviews every PR, or fact merges low-risk
+HarnessChoice = Literal["claude_code", "codex", "pi"]  # `Standard.harness`: Pi through OpenRouter
+RunnerPoolChoice = Literal["docker", "local"]  # Docker on the person's machine, or on it without a sandbox
 
 
 class OnboardingChoices(_Model):
-    """A person's choices at `configure`, which `scaffold` writes into `.fact/project.yaml` where it has none."""
+    """
+    New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+
+    One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    repositories: list[RepoChoice] = Field(default_factory=list)  # the other repositories, beside the home
-    home_role: str = Field(default="app", max_length=50)
-    task_source: str | None = None  # the GitHub repository whose issues are the tasks; None: internal tasks only
-    runner_pool: str = DEFAULT_POOL
+    task_source: TaskSourceChoice = "github"
+    merging: MergingChoice = "wait"
+    harness: HarnessChoice = "claude_code"
+    runner_pool: RunnerPoolChoice = "docker"
+
+    def task_repository(self, home: str) -> str | None:
+        """Return the repository whose issues are the project's tasks: the home's with `github`, else None."""
+        return home if self.task_source == "github" else None
 
 
 class Home(_Model):
@@ -68,7 +77,7 @@ class Home(_Model):
     pr: PRRef | None = None  # the open onboarding PR (`pr_open`)
     registered: str | None = None  # the project registered with this home (`registered`)
     range_ok: bool = True  # `fact`: its `project.yaml` parses and its range includes this version
-    choices: OnboardingChoices = Field(default_factory=OnboardingChoices)  # prefilled for `configure`
+    task_repository: str | None = None  # `fact`: the repository whose issues its `project.yaml` names as the tasks
 
     @property
     def ends(self) -> bool:
@@ -102,13 +111,12 @@ class ActivateProjectInput(_Model):
 
 
 class RepositorySetupInput(_Model):
-    """The `setup` stage: the checklist of the subject's home and the repositories and task source chosen for it."""
+    """The `setup` stage: the checklist of the subject's home and the task source chosen for it."""
 
     run_id: str
     stage_id: str
     attempt: int
     home: str
-    repositories: list[str] = Field(default_factory=list)  # besides the home
     task_repository: str | None = None
     policy: MergePolicy = Field(default_factory=MergePolicy)
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The Settings tab against the seeded API (`scripts/seeded_api.py`): `demo` is paused and has one workflow,
 // `standard`, whose change set merges by rebase.

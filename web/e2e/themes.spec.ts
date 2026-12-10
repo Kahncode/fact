@@ -1,11 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes: every page the scenarios visit, the login page, an inbox item, the run graph, a step's log, a step's
+// in both themes: every page the scenarios visit, the login page, AI edit's page, an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
 // compare before and after a UI change.
@@ -126,11 +128,8 @@ for (const theme of THEMES) {
       expect(await background(page, "body")).toBe(PAPER[theme]);
       // only for `pnpm e2e:screens`: `pnpm e2e` asserts and moves on
       if (SCREENS) {
-        // the heading shows before the data: give every "Loading the …" state time to go, then take the page as it
-        // is (a section that never loads is what a reviewer should see)
-        await expect(page.getByText(/^Loading\b/))
-          .toHaveCount(0)
-          .catch(() => undefined);
+        // the heading shows before the data: every "Loading the …" state goes before the shot, or the page is broken
+        await expect(page.getByText(/^Loading\b/)).toHaveCount(0);
         await screenshot(name, theme, await page.screenshot({ fullPage: true }));
       }
     }
@@ -157,11 +156,41 @@ for (const theme of THEMES) {
       expect(filled).toBe(color);
       expect(mask).toContain(`/brand/pencil/logomark-${name}.webp`);
     }
-    // no tile behind it: its cell is the page's paper
+    // no tile behind it: its cell is transparent, on the header's paper
     expect(
       await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
-    ).toBe(PAPER[theme]);
+    ).toBe("rgba(0, 0, 0, 0)");
     await screenshot("logomark", theme, await home.screenshot());
+    expect(errors).toEqual([]);
+  });
+
+  test(`the AI edit page renders in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // Settings' AI edit starts `demo`'s edit (`scripts/seeded_edit.py`): the agent speaks first
+    await page.goto("/projects/demo/settings");
+    await page.getByRole("button", { name: "AI edit" }).click();
+    await expect(page).toHaveURL(/\/projects\/demo\/edit$/);
+    await expect(page.getByText(/What would you like to change/)).toBeVisible();
+    expect(await background(page, "body")).toBe(PAPER[theme]);
+    await screenshot("demo-edit", theme, await page.screenshot({ fullPage: true }));
+    expect(errors).toEqual([]);
+  });
+
+  test(`New project's options render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // a home without `.fact/project.yaml` asks Tasks, Merging and Agent as radio cards
+    await page.goto("/new/project");
+    await page.getByRole("radio", { name: "example/no-config" }).check();
+    const agent = page.getByRole("radiogroup", { name: "Agent" });
+    await expect(agent).toBeVisible();
+    // a choice is a card on `paper-raised`
+    expect(
+      await agent
+        .getByRole("radio", { name: /Codex/ })
+        .locator("xpath=ancestor::label[1]")
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).toBe(RAISED[theme]);
+    await screenshot("new-project-options", theme, await page.screenshot({ fullPage: true }));
     expect(errors).toEqual([]);
   });
 
@@ -171,6 +200,7 @@ for (const theme of THEMES) {
     await page.goto("/projects/demo/inbox");
     const pane = page.getByRole("complementary", { name: "Inbox item" });
     await expect(pane.getByRole("heading", { level: 2 }).first()).toBeVisible();
+    await expect(pane.getByText(/^Loading\b/)).toHaveCount(0); // its Task section included
     await screenshot("inbox-item", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });

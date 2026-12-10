@@ -14,7 +14,7 @@ run, whatever happened:
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
-changes the end), so a run shown finished already has it and the task's next run gets it as `$handoff`; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
+changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
 state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
 sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
@@ -183,7 +183,8 @@ class LifecycleSteps(Component):
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
-        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`).
+        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`) nor
+        an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub).
         """
         if self._planning_stop(result):
             return
@@ -192,7 +193,8 @@ class LifecycleSteps(Component):
         if state == ChangeSetState.MERGED and self.run.merged_by_fact:
             return
         if state == ChangeSetState.OPEN:
-            await human.notify_prs_ready(result.prs, result.summary)
+            if not type(self.run.workflow).planning:  # an editing session's PR: its person reviews it already
+                await human.notify_prs_ready(result.prs, result.summary)
             return
         severity = None
         if result.outcome in BAD_ENDS:
@@ -243,9 +245,9 @@ class LifecycleSteps(Component):
 
 
 def _filed(result: RunResult) -> str:
-    """Name the tasks the run created (its `tasks` output), for the comment that closes its task; "" for none."""
+    """Name the tasks the run created and edited (its `tasks` output), for the comment closing its task; "" for none."""
     tasks = next((o.data for o in result.outputs if o.key == TASKS_KEY), None) or {}
-    return ", ".join(tasks.get("created", {}).values())
+    return ", ".join(dict.fromkeys([*tasks.get("created", {}).values(), *tasks.get("edited", [])]))
 
 
 def _failure(exc: FailureError) -> str:

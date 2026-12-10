@@ -1,14 +1,12 @@
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
-import { useAbandon } from "@/api/onboarding-queries";
-import { useStartRun } from "@/api/task-queries";
+import { useAbandon, useRestart } from "@/api/onboarding-queries";
 import { Icon } from "@/components/icons";
 import { StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CARD } from "@/components/ui/surface";
-import { FACTORY_PROJECT } from "@/lib/factory";
 import { useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -73,20 +71,19 @@ function AbandonForm({
 export function OnboardingActions({
   project,
   run,
-  taskKey,
   onAbandoned,
 }: {
   project: string;
   /** The task's latest run; none when its start failed. */
   run: Run | undefined;
-  taskKey: string;
   onAbandoned: () => void;
 }) {
   const [open, setOpen] = useState<"stop" | "abandon" | null>(null);
-  // abandoning deletes the project: an admin action (`@/lib/access`)
+  // the onboarding run takes its access from the project: only its admins stop, restart or abandon it (abandoning
+  // deletes the project), its other people read (`@/lib/access`)
   const { admin } = useAllowed();
   const [notice, setNotice] = useState<string>();
-  const restart = useStartRun(FACTORY_PROJECT);
+  const restart = useRestart(project);
   const going = run !== undefined && run.status !== "finished";
   const close = () => {
     setOpen(null);
@@ -94,7 +91,7 @@ export function OnboardingActions({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
-        {going ? (
+        {!admin ? null : going ? (
           <Button
             variant="secondary"
             size="sm"
@@ -111,28 +108,26 @@ export function OnboardingActions({
               size="sm"
               pending={restart.isPending}
               onClick={() => {
-                restart.mutate({ taskKey });
+                restart.mutate();
               }}
             >
               <Icon name="runs" />
               Restart
             </Button>
-            {admin && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => {
-                  setOpen("abandon");
-                }}
-              >
-                <Icon name="delete" />
-                Abandon
-              </Button>
-            )}
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setOpen("abandon");
+              }}
+            >
+              <Icon name="delete" />
+              Abandon
+            </Button>
           </>
         )}
       </div>
-      {open === "stop" && run && (
+      {open === "stop" && admin && run && (
         <StopForm
           run={run}
           onDone={(message) => {

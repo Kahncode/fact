@@ -7,7 +7,7 @@ the PR links, the last commit pushed in each repository) and tears its workspace
 (`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
 notifies, and comments the run's cost on its PRs last. Every other end writes the same note, worded by its outcome
 (`end_run`, through `write_note`), so the next run knows how any last run ended, not only a stopped one. The remote branch and the PRs stay: the next run of the task
-starts from that branch, reuses the open PRs and gets the note as `$handoff` in its prompts.
+starts from that branch, reuses the open PRs and gets the note in its sessions' task block.
 
 `StopSteps` uses the run's `input`, `prs`, `pushed`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
 """

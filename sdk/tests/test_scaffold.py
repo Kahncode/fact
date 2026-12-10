@@ -6,19 +6,11 @@ from pathlib import Path
 
 import pytest
 import yaml
-from fact.core.onboarding import OnboardingChoices, RepoChoice, ScaffoldInput
+from fact.core.onboarding import OnboardingChoices, ScaffoldInput
 from fact.sdk import check
 from fact.sdk.scaffold import main, scaffold
 
-SPEC = ScaffoldInput(
-    project="widget",
-    home="acme/widget",
-    choices=OnboardingChoices(
-        repositories=[RepoChoice(full_name="acme/widget-api", role="backend")],
-        task_source="acme/widget",
-        runner_pool="docker",
-    ),
-)
+SPEC = ScaffoldInput(project="widget", home="acme/widget")  # New project's defaults
 
 
 def _git(clone: Path, *args: str) -> str:
@@ -48,8 +40,8 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     assert _git(clone, "status", "--porcelain") == ""  # committed
     assert check.check(clone / ".fact") == []
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
-    assert [r["full_name"] for r in config["repositories"]] == ["acme/widget", "acme/widget-api"]
-    assert config["task_source"] == {"type": "github", "repo": "acme/widget"}
+    assert [r["full_name"] for r in config["repositories"]] == ["acme/widget"]  # one repository per project
+    assert config["task_source"] == {"type": "github", "repo": "acme/widget"}  # the home's issues
     assert config["runner_pool"] == "docker"
     assert "defaults" not in config  # harnesses are in the workflows' code
     assert config["workflows"] == {"default": "standard", "plan": "plan"}
@@ -57,6 +49,31 @@ def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
     stock = [".fact/workflows/standard.py", ".fact/workflows/plan.py", ".fact/workflows/plan.yaml"]
     assert {*stock, ".fact/prompts/plan.md"} <= set(result.written)
     assert "+name: widget" in result.diff
+    standard = (clone / ".fact" / "workflows" / "standard.py").read_text()
+    assert 'on_green="wait"' in standard  # a person reviews every PR
+    assert "harness = claude_code()" in standard
+
+
+@pytest.mark.parametrize(
+    ("harness", "written"),
+    [("codex", "harness = codex()"), ("pi", 'harness = pi(provider="openrouter", model="moonshotai/kimi-k2")')],
+)
+def test_the_chosen_merging_harness_task_source_and_pool_are_written(
+    tmp_path: Path, harness: str, written: str
+) -> None:
+    clone = _clone(tmp_path)
+    choices = OnboardingChoices(task_source="internal", merging="merge", harness=harness, runner_pool="local")
+
+    scaffold(clone, SPEC.model_copy(update={"choices": choices}))
+
+    assert check.check(clone / ".fact") == []  # the harness is imported where it is used
+    standard = (clone / ".fact" / "workflows" / "standard.py").read_text()
+    assert 'on_green="merge"' in standard
+    assert written in standard
+    assert "claude_code" not in standard
+    config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
+    assert "task_source" not in config  # fact's own tasks
+    assert config["runner_pool"] == "local"
 
 
 def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_path: Path) -> None:
@@ -81,7 +98,7 @@ def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_p
 def test_choices_answered_again_rewrite_the_project_yaml_a_stopped_run_pushed(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
     scaffold(clone, SPEC)  # the stopped run's branch
-    choices = SPEC.choices.model_copy(update={"runner_pool": "local"})
+    choices = OnboardingChoices(runner_pool="local")
 
     rewritten = scaffold(clone, SPEC.model_copy(update={"choices": choices}))
 

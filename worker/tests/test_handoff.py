@@ -1,4 +1,4 @@
-"""The handoff note: rendered, stored by `write_handoff` through the API, and read back into `$handoff` by `agent_step`."""
+"""The handoff note: rendered, stored by `write_handoff` through the API, and read back into the task block by `agent_step`."""
 
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities, AgentStepInput
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.handoff import HANDOFF_HEADING, render_handoff
+from fact.worker.prompts import task_block
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
@@ -81,7 +82,7 @@ def test_note_of_a_run_stopped_before_any_step() -> None:
 def workspace(tmp_path: Path, run_id: str) -> WorkspaceHandle:
     prompts = tmp_path / "ws" / "widget" / ".fact" / "prompts"
     prompts.mkdir(parents=True)
-    (prompts / "implement.md").write_text("Implement $task_id.\n\n$handoff", encoding="utf-8")
+    (prompts / "implement.md").write_text("Implement it.", encoding="utf-8")
     return WorkspaceHandle(
         run_id=run_id, root=str(tmp_path / "ws"), task_queue="sandbox", repos={REPO: str(prompts.parents[1])}
     )
@@ -117,8 +118,10 @@ async def test_the_note_reaches_the_implement_prompt(
     harness = FakeHarness()
     await ActivityEnvironment().run(_agent(client, tmp_path, harness).agent_step, _input(workspace, key))
     (request,) = harness.requests
-    assert request.prompt.startswith("Implement M2-99.\n\n" + HANDOFF_HEADING)
-    assert "Built the widget." in request.prompt
+    block, prompt = request.prompt.split("\n---\n\n")  # the note ends the task block, ahead of the prompt
+    assert HANDOFF_HEADING in block
+    assert "Built the widget." in block
+    assert prompt == "Implement it."
 
 
 async def test_no_note_or_a_missing_one_leaves_handoff_empty(
@@ -130,6 +133,6 @@ async def test_no_note_or_a_missing_one_leaves_handoff_empty(
     await ActivityEnvironment().run(
         agent.agent_step, _input(workspace, handoff_key("gone")).model_copy(update={"attempt": 2})
     )
-    assert [r.prompt for r in harness.requests] == ["Implement M2-99.\n\n", "Implement M2-99.\n\n"]
+    assert [r.prompt for r in harness.requests] == [task_block(TASK) + "Implement it."] * 2
     log = (tmp_path / "logs" / workspace.run_id / "implement" / "2" / "output.log").read_text(encoding="utf-8")
     assert "handoff note runs/gone/handoff.md: unavailable, left out" in log

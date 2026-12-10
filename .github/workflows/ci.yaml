@@ -29,6 +29,7 @@ jobs:
       web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
       temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
       images: ${{ github.event_name != 'pull_request' || steps.filter.outputs.images == 'true' }}
+      tare: ${{ github.event_name != 'pull_request' || steps.touched.outputs.tare == 'true' }}
     steps:
       - uses: actions/checkout@v4
         if: github.event_name == 'pull_request'
@@ -48,6 +49,7 @@ jobs:
               - "!**/README*.md"
               - "!web/**"
               - "!site/**"
+              - "!tare/**"
             images:
               - "**"
               - "!docs/**"
@@ -55,6 +57,7 @@ jobs:
               - "!CLAUDE.md"
               - "!**/README*.md"
               - "!site/**"
+              - "!tare/**"
       - id: touched
         if: github.event_name == 'pull_request'
         uses: dorny/paths-filter@v3
@@ -74,6 +77,8 @@ jobs:
                 - "docker/temporal.Dockerfile"
                 - "deploy/temporal/**"
                 - ".github/workflows/ci.yaml"
+            tare:
+              - "tare/**"
 
   secrets:
     # Every change, docs included, is scanned for secrets with betterleaks over the commits it adds: the PR's, the push's,
@@ -332,11 +337,51 @@ jobs:
           cache-from: type=gha,scope=temporal
           cache-to: type=gha,scope=temporal,mode=max
 
+  tare:
+    # tare, the codebase metrics collector (tare/README.md): a project of its own, on its way to its own repository,
+    # with its own lockfile, config and tests. fact's jobs skip a change of only tare/, and this one runs only for it.
+    # It runs on Python 3.12, the oldest it supports, with the measuring tools it runs as programs installed ahead.
+    needs: paths
+    if: needs.paths.outputs.tare == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tare
+    env:
+      SCC_VERSION: "4.1.0"
+      SCC_SHA256: c7328436d3027f4357d3d7853f7dc3ac2bbcb4ca08f1adad91a27c593884079b
+      JSCPD_VERSION: "5.4.3"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Install scc
+        run: |
+          asset="scc_Linux_x86_64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$asset" "https://github.com/boyter/scc/releases/download/v${SCC_VERSION}/$asset"
+          echo "${SCC_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/bin" scc
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --global "jscpd@${JSCPD_VERSION}"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run black --check .
+      # TARE_REQUIRE_TOOLS: the tests that run scc and jscpd fail when they are missing, instead of skipping
+      - run: uv run pytest
+        env:
+          TARE_REQUIRE_TOOLS: "1"
+        timeout-minutes: 10
+
   ci-ok:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
     # skipped by `paths`. A required job that is skipped never reports, so none of them can be required itself.
     if: always()
-    needs: [paths, secrets, check, postgres, web, site, images, temporal-image]
+    needs: [paths, secrets, check, postgres, web, site, images, temporal-image, tare]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')

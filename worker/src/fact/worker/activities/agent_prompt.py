@@ -12,9 +12,9 @@ from fact.worker.prompts import (
     SDK_API,
     PromptError,
     extend_schema,
+    first_prompt,
     merge_schema,
     prompt_file,
-    render,
     render_resume,
     schema_file,
     sdk_api_text,
@@ -41,11 +41,11 @@ class Prompts:
         self._reporter = reporter
 
     async def handoff(self, spec: AgentStepInput, step: StepContext) -> str:
-        """Return the handoff note of the task's last run for `$handoff`; "" if there is none or it is unreadable."""
+        """Return the handoff note of the task's last run for the task block; "" if there is none or it is unreadable."""
         if not spec.handoff_ref:
             return ""
         note = await self._reporter.download_text(spec.handoff_ref)
-        step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in $handoff'}")
+        step.log(f"handoff note {spec.handoff_ref}: {'unavailable, left out' if note is None else 'in the task block'}")
         return note or ""
 
     async def prompt(self, spec: AgentStepInput, handoff: str = "") -> tuple[str, dict[str, Any], dict[str, str]]:
@@ -53,7 +53,8 @@ class Prompts:
         Return the rendered prompt, the output schema and the values it was made from.
 
         Both files come from the home's `.fact/prompts/`, or, for a factory run, the factory's own (`_read_prompt`).
-        `$sdk_api` is filled only in a prompt that names it, and recorded as a note: the snapshot is the SDK's.
+        A new session's prompt starts with the task block (`first_prompt`); a resumed one already has it. `$sdk_api` is
+        filled only in a prompt that names it, and recorded as a note: the snapshot is the SDK's.
         """
         try:
             schema_path = schema_file(spec.prompt_name)  # a resumed session still owes the original answer
@@ -64,13 +65,13 @@ class Prompts:
                 prompt = spec.context if spec.message else render_resume(spec.context)
                 return prompt, schema, {"context": spec.context}
             template = await self._template(spec)
-            values = variables(spec.task, spec.context, spec.handle.root, spec.stage_id, handoff)
+            values = variables(spec.context, spec.handle.root, spec.stage_id)
             if SDK_API in Template(template).get_identifiers():
                 snapshot = sdk_api_text()
-                prompt = render(template, {**values, SDK_API: snapshot})
+                prompt = first_prompt(template, {**values, SDK_API: snapshot}, spec.task, handoff)
                 values[SDK_API] = f"(fact's SDK API snapshot, {len(snapshot)} characters, in the prompt)"
             else:
-                prompt = render(template, values)
+                prompt = first_prompt(template, values, spec.task, handoff)
         except PromptError as exc:
             raise non_retryable(exc) from exc
         return prompt, schema, values

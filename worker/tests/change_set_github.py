@@ -35,16 +35,23 @@ class AppRunGitHub:
     """A runner's GitHub (`fact.worker.run_github.RunGitHub`) minting from an App, as the API does for it."""
 
     app: GitHubApp
+    read: dict[str, list[str]] = field(default_factory=dict)  # run -> the read tokens it gave
 
-    async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:  # noqa: ARG002
+    async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:
         fresh = access == "write"  # as the API mints them
-        return (await self.app.repositories_token(repositories, PERMISSIONS[access], fresh=fresh)).token
+        token = (await self.app.repositories_token(repositories, PERMISSIONS[access], fresh=fresh)).token
+        if access == "read" and token not in self.read.setdefault(run_id, []):
+            self.read[run_id].append(token)
+        return token
 
     async def revoke(self, token: str) -> None:
         await self.app.revoke_token(token)
 
     def held(self) -> dict[str, str]:
         return {}
+
+    def held_tokens(self, run_id: str) -> list[str]:
+        return list(self.read.get(run_id, []))
 
     async def identity(self) -> tuple[str, str]:
         bot = await self.app.bot_identity()

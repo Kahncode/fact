@@ -2,7 +2,7 @@
 Deleting a project (`docs/spec/16-decisions.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
 
 `delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs,
-upgrade restarts and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
+upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
 is locked first, so a run start (whose insert references it) cannot slip in between the check and the delete.
@@ -37,11 +37,12 @@ from fact.core.models import (
     Step,
     TaskCursor,
 )
+from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
 from fact.core.settings import Settings
 from fact.core.version_models import UpgradeRestart
-from sqlalchemy import Delete, delete, func, select
+from sqlalchemy import Delete, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -62,8 +63,9 @@ class DeletedProject:
 
 
 async def open_runs(session: AsyncSession, project_id: int) -> int:
-    """Count the project's runs queued, running or waiting."""
-    query = select(func.count(Run.id)).where(Run.project_id == project_id, Run.status.in_(ACTIVE))
+    """Count the project's runs queued, running or waiting, the factory's working for it (its AI edit) too."""
+    mine = (Run.project_id == project_id) | (Run.for_project_id == project_id)
+    query = select(func.count(Run.id)).where(mine, Run.status.in_(ACTIVE))
     return int(await session.scalar(query) or 0)
 
 
@@ -82,8 +84,11 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(Notification).where(about))
     for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
+    await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
+    # the factory's runs that worked for it (its AI edits) stay the factory's history
+    await session.execute(update(Run).where(Run.for_project_id == project.id).values(for_project_id=None))
     await _delete_mirror(session, project.name)  # after its runs: the rows they reference go with them
     await _bulk(session, delete(ProjectAccess).where(ProjectAccess.project_id == project.id))
     await _bulk(session, delete(AuditEntry).where(AuditEntry.project_id == project.id))

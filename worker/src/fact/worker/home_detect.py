@@ -5,7 +5,6 @@ What onboarding's `detect` reads of a home repository on GitHub (`docs/spec/12-i
 archived; whether a project is registered with it already (`registered`, from the API's registry); whether it has a
 commit; whether an earlier run's onboarding PR is still open; whether its default branch has `.fact/project.yaml`,
 and if so whether its `fact` range includes this version. It reads data only: nothing of the repository runs here.
-The choices `configure` shows are prefilled from what it found.
 """
 
 import base64
@@ -14,7 +13,7 @@ from dataclasses import dataclass
 
 import httpx
 from fact.core.github import GitHubApp, GitHubError, GitHubNotFoundError, split_full_name
-from fact.core.onboarding import DetectHomeInput, Home, HomeState, OnboardingChoices
+from fact.core.onboarding import DetectHomeInput, Home, HomeState
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ConfigError, incompatible, parse_project_config
 from fact.core.types import PRRef
 
@@ -66,7 +65,7 @@ async def _read(client: httpx.AsyncClient, spec: DetectHomeInput, projects: Sequ
     owner, name = split_full_name(spec.home)
     repo = (await client.get(f"/repos/{owner}/{name}")).json()
     branch = str(repo.get("default_branch") or spec.default_branch)
-    base = {"home": spec.home, "default_branch": branch, "choices": OnboardingChoices(task_source=spec.home)}
+    base = {"home": spec.home, "default_branch": branch}
     if repo.get("archived"):
         return Home(state=HomeState.ARCHIVED, reason=f"{spec.home} is archived: unarchive it to onboard it.", **base)
     if (project := registered_with(projects, spec)) is not None:
@@ -111,11 +110,7 @@ async def _fact_dir(client: httpx.AsyncClient, spec: DetectHomeInput, branch: st
         config = parse_project_config(text, path)
     except ConfigError as exc:  # the check in the sandbox reports it whole; the template fills nothing it has
         return Home(state=HomeState.FACT, reason=f"{path} on {branch} does not load: {exc}", **base)
-    choices = OnboardingChoices(
-        task_source=config.task_source.repo if config.task_source else None,
-        runner_pool=config.runner_pool,
-    )
-    base = {**base, "choices": choices}
+    base = {**base, "task_repository": config.task_source.repo if config.task_source else None}
     if (mismatch := incompatible(config)) is not None:
         return Home(state=HomeState.FACT, reason=str(mismatch), range_ok=False, **base)
     return Home(state=HomeState.FACT, reason=f"{spec.home} has {path} on {branch}: checking it.", **base)

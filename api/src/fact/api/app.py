@@ -11,6 +11,7 @@ from fact.api.factory_versions import record_current
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
+    ai_edit,
     artifacts,
     auth,
     github_dispatches,
@@ -22,6 +23,7 @@ from fact.api.routers import (
     interactive,
     notifications,
     onboarding,
+    open_tasks,
     planning,
     planning_drafts,
     pool_pauses,
@@ -134,9 +136,11 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
     mount(app, tasks.router)
+    mount(app, open_tasks.router)
     mount(app, project_tasks.router)
     mount(app, planning.router)
     mount(app, planning_drafts.router)
+    mount(app, ai_edit.router)
     mount(app, project_task_labels.router)
     mount(app, project_task_drop.router)
     mount(app, project_task_sync.router)

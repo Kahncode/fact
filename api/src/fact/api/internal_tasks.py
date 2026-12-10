@@ -35,10 +35,12 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     work_type: TaskType,
     priority: Priority = "medium",
     subject: str | None = None,
+    workflow: str | None = None,
 ) -> MirroredTask:
     """
     Create internal task `fact:<project>/<name>`, ready at once, and commit it; return its row.
 
+    `workflow` is the one its runs take (an AI edit's session task: `edit`); None: `serves` routes it.
     Raises ValueError when the key is not valid, and `InternalTaskExistsError` when the mirror already has it.
     """
     key = internal_key(project, name)
@@ -59,6 +61,7 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         work_type=work_type,
         body=body,
         subject=subject,
+        workflow=workflow,
         sub_issues=[],
         blockers=[],
         depends_on=[],

@@ -1,0 +1,55 @@
+---
+// The sponsor page (docs/spec/20-site.md, Sponsor): the copy is src/content/sponsor.md, each way to donate a card with
+// its button to the link src/data/links.yaml gives it, shown only once that link is set. A route with one static path,
+// `sponsor` in links.yaml, so that while no donation link is set (`sponsoring`) it has none and the build writes no
+// page: no empty page is reachable.
+import type { GetStaticPaths } from "astro";
+import { getEntry, render } from "astro:content";
+import { z } from "astro/zod";
+import Button from "../components/Button.astro";
+import TextPage from "../components/TextPage.astro";
+import { links, resolve, sponsoring } from "../lib/copy";
+
+export const getStaticPaths = (async () => {
+  const all = await links();
+  const path = all.sponsor?.replace(/^\//, "");
+  if (!path) throw new Error('src/data/links.yaml has no "sponsor"');
+  return sponsoring(all) ? [{ params: { sponsor: path } }] : [];
+}) satisfies GetStaticPaths;
+
+const all = await links();
+
+const entry = await getEntry("copy", "sponsor");
+if (!entry) throw new Error("src/content/sponsor.md is missing");
+const data = z
+  .object({
+    title: z.string(),
+    description: z.string(),
+    back: z.string(),
+    ways: z.array(
+      z.object({ name: z.string(), detail: z.string(), button: z.string(), link: z.string() }),
+    ),
+  })
+  .parse(entry.data);
+const { Content } = await render(entry);
+
+const ways = data.ways.flatMap((way) => {
+  const href = resolve(way.link, all);
+  return href ? [{ ...way, href }] : [];
+});
+---
+
+<TextPage title={data.title} description={data.description} back={data.back}>
+  <Content />
+  <div class="mt-8 grid gap-4">
+    {ways.map((way) => (
+      <section class="rounded-md border bg-card p-5" data-way={way.link}>
+        <h2 class="mt-0 mb-2 text-[22px]">{way.name}</h2>
+        <p>{way.detail}</p>
+        <Button href={way.href} variant="secondary">
+          {way.button}
+        </Button>
+      </section>
+    ))}
+  </div>
+</TextPage>

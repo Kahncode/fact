@@ -12,8 +12,8 @@ import { drillTo, type DrillScope } from "@/lib/drill";
 import { BUCKETS, MERGE_BUCKETS, axisTop, dayTotal, type Day } from "@/lib/insights";
 import { cn } from "@/lib/utils";
 
-// Per-day charts (docs/spec/11-ui-and-notifications.md, Insights): runs per day by how they ended, and PRs merged per
-// day by whether a person acted first. Stacked bars, one per UTC day (`day-bars.tsx`),
+// Per-day charts (docs/spec/11-ui-and-notifications.md, Insights): runs per day by how they ended, and change sets
+// merged per day by whether a person acted first. Stacked bars, one per UTC day (`day-bars.tsx`),
 // following the dataviz rules: the buckets' colors differ in lightness (`--chart-*`), a legend naming every bucket with
 // its total, and a tooltip with each day's numbers. With a scope, each segment opens that day's runs of its bucket and each
 // legend entry the window's (`chart-links.tsx`).
@@ -186,18 +186,18 @@ const RUNS: Chart<keyof typeof RUN_BUCKET> = {
   filter: (bucket, day) => ({ day, bucket: RUN_BUCKET[bucket] }),
 };
 const MERGES: Chart<(typeof MERGE_BUCKETS)[number]["key"]> = {
-  title: "PRs merged per day",
-  id: "prs-merged-per-day",
-  unit: "PRs",
-  one: "PR",
+  title: "Change sets merged per day",
+  id: "change-sets-merged-per-day",
+  unit: "change sets",
+  one: "change set",
   buckets: MERGE_BUCKETS,
   // the runs whose change set merged that day (or in the window), after a person acted or with no one acting
   filter: (bucket, day) => ({ day, merged: bucket === "needed_person" ? "person" : "no_person" }),
 };
 
 /**
- * PRs merged per day beside runs per day, side by side on a wide window; with `highlight` (a workflow version's days),
- * those days in full color and marked under the axis, the others faded.
+ * Change sets merged per day beside runs per day, side by side on a wide window; with `highlight` (a workflow version's
+ * days), those days in full color and marked under the axis, the others faded.
  */
 export function DayCharts({
   days,
@@ -213,7 +213,7 @@ export function DayCharts({
 }) {
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
-      {/* PRs merged per day counts every version's merges: its links name none */}
+      {/* Change sets merged per day counts every version's merges: its links name none */}
       <DayChart
         chart={MERGES}
         days={merged}

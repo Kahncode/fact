@@ -168,10 +168,15 @@ class Run:
         """Return how many attempts of `stage_id` started so far."""
         return self._attempts.get(stage_id, 0)
 
-    def next_attempt(self, stage_id: str) -> int:
-        """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
+    def next_attempt(self, stage_id: str, *, deadline: bool = True) -> int:
+        """
+        Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt.
+
+        `deadline=False` is for the run's own bookkeeping after its work (filing its follow-ups), which a GitHub runner
+        job's deadline does not stop: it runs no workspace activity.
+        """
         self.raise_if_stopped()
-        if not self.stopping:
+        if deadline and not self.stopping:
             self.github_runner.check_deadline()
         self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
         self.human.note_stage(stage_id, self._attempts[stage_id])
@@ -217,6 +222,22 @@ class Run:
         await self._set_up(self.handle)
         if await self.base_sync.catch_up():
             await self._set_up(self.handle)
+        return self.handle
+
+    async def checkout(self) -> WorkspaceHandle:
+        """
+        Return the run's default workspace with its checkout, preparing it if needed but running no `setup`.
+
+        For a framework session that only reads its context and the prompts (the follow-ups' `dedupe`): the workspace
+        as it is when a step set it up, else a fresh checkout, which a later `workspace()` still sets up.
+        """
+        if not self.checked_out:
+            self.handle = await self._prepare(checkout=True)
+            self.checked_out = True
+            await self.long_waits.restore()
+        if self.handle is None:  # `_prepare` with a checkout keeps it
+            msg = "the workspace was prepared without a handle"
+            raise RuntimeError(msg)
         return self.handle
 
     async def _set_up(self, handle: WorkspaceHandle) -> None:

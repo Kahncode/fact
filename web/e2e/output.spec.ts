@@ -1,6 +1,6 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { type APIRequestContext } from "@playwright/test";
 
-import { asService } from "./auth";
+import { expect, test } from "./fixtures";
 
 // A live step's output against the seeded API (`scripts/seeded_live.py`): `task:seed-live` is running its agent
 // step. The scenario appends to its transcript (fact's events) and log as the worker does, and the open panel shows
@@ -17,8 +17,9 @@ async function append(request: APIRequestContext, key: string, text: string) {
 test("a running step's transcript and log show appended output without a reload", async ({
   page,
   playwright,
+  seededApi,
 }) => {
-  const request = await playwright.request.newContext({ extraHTTPHeaders: asService() });
+  const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
   await page.goto("/projects/demo/runs");
   await page.getByRole("row").filter({ hasText: "task:seed-live" }).getByText("Implement").click();
   await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();

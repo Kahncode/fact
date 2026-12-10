@@ -28,7 +28,7 @@ from fact.sdk import harness as harness_value
 from fact.sdk import secret
 from fact.sdk.sessions import interrupted_session
 from fact.worker.heartbeats import heartbeating
-from fact.worker.prompts import BASE_OUTPUT_SCHEMA
+from fact.worker.prompts import BASE_OUTPUT_SCHEMA, task_block
 from fact.worker.reporting import StepContext
 from httpx import AsyncClient
 from temporalio.activity import ActivityCancellationDetails
@@ -53,7 +53,7 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
     assert request.model == "opus"
     assert (request.max_turns, request.permission_mode, request.isolation) == (100, "auto", "none")
     assert request.answer_schema == BASE_OUTPUT_SCHEMA
-    assert request.prompt == f"Implement T-1: Add a thing in {env.handle.root}\nctx here"
+    assert request.prompt == f"{task_block(env.input().task)}Implement it in {env.handle.root}\nctx here"
 
     step = await env.step()
     assert (step["executor"], step["harness"], step["model"]) == ("agent", "claude-code", "opus")

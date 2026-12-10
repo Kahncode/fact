@@ -33,7 +33,7 @@ PROPOSAL = {"create": [{"ref": "export", "title": "Export runs as CSV"}]}
 
 class FakeTemporal:
     """
-    Accept every start (or raise `refuse` while it is set), recording its workflow type and input, and every cancel.
+    Accept every start (or raise `refuse` while it is set), recording its workflow type and input, each cancel and update.
 
     A workflow's result is there at once, unless `ending` is set: then it waits for that event.
     """
@@ -41,6 +41,7 @@ class FakeTemporal:
     def __init__(self) -> None:
         self.started: list[tuple[str, RunInput]] = []
         self.cancelled: list[tuple[str, str]] = []
+        self.updates: list[tuple[str, object]] = []
         self.refuse: Exception | None = None
         self.ending: asyncio.Event | None = None
 
@@ -61,6 +62,9 @@ class FakeTemporal:
 
         async def cancel(self, *, reason: str) -> None:
             self.fake.cancelled.append((self.workflow_id, reason))
+
+        async def execute_update(self, _name: str, action: object, **_kwargs: object) -> None:
+            self.fake.updates.append((self.workflow_id, action))
 
         async def result(self) -> None:
             if self.fake.ending is not None:

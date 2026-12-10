@@ -1,7 +1,7 @@
 ---
-// The page footer: the licence, the links, and the credit line, the founder's only trace on the site (footer.md).
+// The page footer: the licence, the links (Sponsor only once a donation link is set), and the credit line, the founder's only trace on the site (footer.md).
 import { z } from "astro/zod";
-import { landing, links, resolve } from "../lib/copy";
+import { hidden, landing, links, resolve } from "../lib/copy";
 
 const Footer = z.object({
   title: z.string(),
@@ -12,6 +12,7 @@ const Footer = z.object({
 const { data } = await landing("footer", Footer);
 const all = await links();
 const items = data.links.flatMap((item) => {
+  if (hidden(item.link, all)) return [];
   const href = resolve(item.link, all);
   return href ? [{ label: item.label, href }] : [];
 });

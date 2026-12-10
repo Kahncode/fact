@@ -4,7 +4,7 @@ The Insights numbers (`docs/spec/11-ui-and-notifications.md`, Insights): cost, t
 Both views (a workflow's in `fact.api.insight_workflow`) read the runs created in a window [`from`, `to`) (default:
 the 30 days to now) and their steps:
 
-- PRs merged per day count the change sets merged in the window instead, by their merge day
+- Change sets merged per day counts the change sets merged in the window instead, by their merge day
   (`fact.api.insight_merges`); cost per day counts the steps that ended in the window, and human actions the
   notifications asking a person that were open during it (`fact.api.insight_days`).
 - A run's bucket, whether it needed a person and the stage it failed at are its `RunFacts`
@@ -27,7 +27,7 @@ from fact.api.insight_schemas import DayRuns, Insights, ProjectInsights
 from fact.api.insight_stages import per, stage_insights, utc
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.routers.run_outputs import outputs_by_run
-from fact.api.run_predicates import Bucket, RunFacts, run_facts
+from fact.api.run_predicates import Bucket, RunFacts, counts_for, run_facts
 from fact.core.enums import ChangeSetState, OutputType, RunOutcome, RunStatus
 from fact.core.models import Run, Step
 from sqlalchemy import select
@@ -81,8 +81,8 @@ class Seen:
 
 async def read_runs(session: AsyncSession, project_id: int | None, window: Window, workflow_type: str | None) -> Seen:
     query = select(Run).where(Run.created_at >= window.start, Run.created_at < window.end)
-    if project_id is not None:
-        query = query.where(Run.project_id == project_id)
+    if project_id is not None:  # a workflow's runs are its project's own; the overview counts its AI edits too
+        query = query.where(Run.project_id == project_id if workflow_type is not None else counts_for(project_id))
     if workflow_type is not None:
         query = query.where(Run.workflow_type == workflow_type)
     runs = (await session.scalars(query.order_by(Run.created_at, Run.id))).all()

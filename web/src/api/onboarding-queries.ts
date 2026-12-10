@@ -4,7 +4,8 @@ import { api } from "@/api/client";
 import { detailOf } from "@/lib/api-errors";
 
 // An onboarding project's reads and actions (docs/spec/12-integrations.md, Onboarding a project): its task in the
-// factory project with the task's latest run, and Abandon. The key starts with `runs`, so a run hint refetches
+// factory project with the task's latest run, Restart and Abandon (both the project's admins': the run is the
+// factory's, but takes its access from the project it onboards). The key starts with `runs`, so a run hint refetches
 // it (`@/lib/live-updates`): Restart's new run shows once started.
 
 export function onboardingQuery(project: string) {
@@ -40,5 +41,20 @@ export function useAbandon(project: string) {
           client.invalidateQueries({ queryKey: [key] }),
         ),
       ),
+  });
+}
+
+/** Restart: a new run of the onboarding task, with the choices New project stored on it. */
+export function useRestart(project: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error } = await api.POST("/api/v1/projects/{project}/onboarding/restart", {
+        params: { path: { project } },
+      });
+      if (error) throw new Error(detailOf(error, "the API refused"));
+      return data;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ["runs"] }),
   });
 }

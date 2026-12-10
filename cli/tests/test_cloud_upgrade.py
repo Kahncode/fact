@@ -145,7 +145,7 @@ def test_a_run_waiting_for_review_on_the_old_version_starts_again_on_the_new_one
 
     api.finish("review")
     factory.check()
-    assert api.started == ["gh:o/acme#review"]  # a manual start: its branch, its PR and `$handoff`
+    assert api.started == ["gh:o/acme#review"]  # a manual start: its branch, its PR and its handoff note
     assert api.done == {"review": None}
     factory.check()
     assert (api.started, api.stopping, api.forced) == (["gh:o/acme#review"], ["review"], [])

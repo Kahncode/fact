@@ -1,5 +1,5 @@
 """
-The write-back half of the GitHub Issues task source: comments, labels, status, the factory's context section, closing (done or dropped).
+The write-back half of the GitHub Issues task source: comments, labels, status, closing (done or dropped).
 
 `GitHubIssueWrites` is a mixin of `GitHubIssuesSource`, which provides `_client`; it also holds `_pages`, which both use. Each write goes to the repository
 the key names, with that repository's installation token; a key of another source is only logged.
@@ -7,40 +7,23 @@ the key names, with that repository's installation token; a key of another sourc
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import quote
 
 import httpx
 from fact.core.github.app import split_full_name
+from fact.core.github.authorship import app_bodies
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
 from fact.core.tasks.base import TaskStatus, parse_key
 from fact.core.types import PRRef
 
+if TYPE_CHECKING:
+    from fact.core.github.app import GitHubApp
+
 log = get_logger(__name__)
 
 _UNPROCESSABLE = 422
-
-CONTEXT_START = "<!-- fact:context:start -->"
-CONTEXT_END = "<!-- fact:context:end -->"
-
-
-def with_context(body: str, section: str) -> str:
-    """
-    Return `body` with `section` between the context markers; every byte outside them is kept as it was.
-
-    The last start marker followed by an end marker delimits the section. Without such a pair (no markers, or broken
-    ones: a lone start, a lone end, an end before the start), a fresh pair is appended and the stray markers stay, so
-    text a person wrote after a lone start is never replaced. The section's own copies of the markers are dropped.
-    """
-    section = section.replace(CONTEXT_START, "").replace(CONTEXT_END, "").strip("\n")
-    start = body.rfind(CONTEXT_START)
-    end = body.find(CONTEXT_END, start + len(CONTEXT_START)) if start >= 0 else -1
-    if end >= 0:
-        return f"{body[: start + len(CONTEXT_START)]}\n{section}\n{body[end:]}"
-    separator = "" if not body else "\n" if body.endswith("\n") else "\n\n"
-    return f"{body}{separator}{CONTEXT_START}\n{section}\n{CONTEXT_END}\n"
-
 
 # GitHub's native issue statuses by name (`12-integrations.md`, "Issue status"), compared case-insensitively.
 NATIVE_STATUSES = {
@@ -98,6 +81,7 @@ def pr_list(prs: list[PRRef]) -> str:
 
 
 class GitHubIssueWrites:
+    app: GitHubApp
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
 
     @asynccontextmanager
@@ -126,11 +110,23 @@ class GitHubIssueWrites:
             next_url = response.links.get("next", {}).get("url")
         return items
 
-    async def comment(self, key: str, text: str) -> None:
+    async def comment(self, key: str, text: str, marker: str | None = None) -> None:
+        """
+        Comment `text` on the issue; with `marker`, end it with the marker and post nothing when it is there already.
+
+        The marker counts only in a comment of the App's bot user (`app_bodies`), so a person typing it suppresses
+        nothing.
+        """
         async with self._issue_client(key, "comment") as issue:
             if issue is None:
                 return
             client, path = issue
+            if marker:
+                slug = (await self.app.app_info()).slug
+                if marker in app_bodies(await self._pages(client, f"{path}/comments?per_page=100"), slug):
+                    log.info("task_comment_already_posted", task_key=key, marker=marker)
+                    return
+                text = f"{text}\n\n{marker}"
             await client.post(f"{path}/comments", json={"body": text})
         log.info("task_commented", task_key=key, chars=len(text))
 
@@ -146,18 +142,6 @@ class GitHubIssueWrites:
                 with suppress(GitHubNotFoundError):  # the issue does not have it
                     await client.delete(f"{path}/labels/{quote(label, safe='')}")
         log.info("task_labels_set", task_key=key, add=add, remove=remove)
-
-    async def write_context(self, key: str, section: str) -> None:
-        """Rewrite the body's context section from the issue as it is now (`with_context`); the rest stays."""
-        async with self._issue_client(key, "write_context") as issue:
-            if issue is None:
-                return
-            client, path = issue
-            body = str((await client.get(path)).json().get("body") or "")
-            updated = with_context(body, section)
-            if updated != body:
-                await client.patch(path, json={"body": updated})
-        log.info("task_context_written", task_key=key, chars=len(section))
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         """
@@ -201,9 +185,9 @@ class GitHubIssueWrites:
         await _graphql(client, _SET_STATUS, {"issueId": str(found["node_id"]), "statusId": status_id})
         log.info("task_status_advanced", task_key=key, status=status, previous=current)
 
-    async def link_prs(self, key: str, prs: list[PRRef]) -> None:
+    async def link_prs(self, key: str, prs: list[PRRef], marker: str | None = None) -> None:
         if prs:
-            await self.comment(key, pr_list(prs))
+            await self.comment(key, pr_list(prs), marker)
 
     async def close(self, key: str) -> None:
         """Close the issue as completed, so tasks that depend on it count it done."""

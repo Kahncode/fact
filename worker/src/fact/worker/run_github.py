@@ -9,6 +9,8 @@ calls. A write token is asked for each push and never reused: the push revokes i
 the token itself on GitHub's API, so a token caught in the sandbox is worth nothing afterwards).
 Tokens travel in a command's environment, never in an activity's input or result, so none reaches Temporal. Every
 token it gave stays in `held()` until it expires, so the runner scrubs it from what it uploads (`fact.core.secrets`).
+`held_tokens(run_id)` lists the read tokens it gave one run, the ones that run's sandbox may have seen: the check
+before a push looks for those, and never mints one.
 `api_github` asks the API once at startup: with no GitHub App there (503 on the identity), the runner gets no
 `RunGitHub`, and its commands and pushes run without a token, as for a local bare remote. A token the API refuses for
 good (403: another pool's run or a repository outside it; 409: an ended run) raises a non-retryable `ApplicationError`.
@@ -44,6 +46,10 @@ class RunGitHub(Protocol):
         """Every token it gave that may still work, by name: scrubbed from what the runner uploads."""
         ...
 
+    def held_tokens(self, run_id: str) -> list[str]:
+        """Return the read tokens it gave for `run_id` that may still work, which its commands held; mint none."""
+        ...
+
     async def revoke(self, token: str) -> None:
         """Revoke a token it gave; `GitHubError` or `httpx.HTTPError` when GitHub does not confirm it."""
         ...
@@ -53,6 +59,8 @@ class RunGitHub(Protocol):
 class _Token:
     value: str = field(repr=False)
     expires_at: datetime
+    run_id: str = ""
+    access: Access = "read"
 
 
 class ApiGitHub:
@@ -96,7 +104,7 @@ class ApiGitHub:
             raise ApplicationError(msg, type="GitHubTokenRefused", non_retryable=True)
         response.raise_for_status()
         answer = response.json()
-        token = _Token(answer["token"], datetime.fromisoformat(answer["expires_at"]))
+        token = _Token(answer["token"], datetime.fromisoformat(answer["expires_at"]), run_id, access)
         now = self._clock()
         self._given = {name: t for name, t in self._given.items() if t.expires_at > now}
         self._given[f"GitHub {access} token for run {run_id} ({len(self._given) + 1})"] = token
@@ -110,6 +118,12 @@ class ApiGitHub:
         """Every token it gave that has not expired, by name."""
         now = self._clock()
         return {name: t.value for name, t in self._given.items() if t.expires_at > now}
+
+    def held_tokens(self, run_id: str) -> list[str]:
+        """Return the read tokens it gave for `run_id` that have not expired; asks the API for none."""
+        now = self._clock()
+        given = self._given.values()
+        return [t.value for t in given if t.run_id == run_id and t.access == "read" and t.expires_at > now]
 
     async def identity(self) -> tuple[str, str]:
         """Return the App's bot user's name and email, read once."""

@@ -46,13 +46,19 @@ Onboard = importlib.import_module("onboard").Onboard
 
 DIFF = "+name: widget\n"
 NOTES = "- `test`: `npm test`, from `.github/workflows/ci.yml` (job `test`)"
-CHOICES = {"task_source": "acme/widget", "runner_pool": "docker"}
+CHOICES = {"task_source": "internal", "merging": "merge", "harness": "codex", "runner_pool": "local"}  # New project's
 
 
 def _input() -> RunInput:
     task = Task(key="fact:_factory/onboard-widget", id="onboard-widget", title="Onboard widget", type="onboard")
     return run_input().model_copy(
-        update={"project": FACTORY_PROJECT, "subject": "widget", "task": task, "home_repo": REPO}
+        update={
+            "project": FACTORY_PROJECT,
+            "subject": "widget",
+            "task": task,
+            "home_repo": REPO,
+            "onboarding_choices": CHOICES,
+        }
     )
 
 
@@ -113,8 +119,7 @@ class Onboarding:
         if spec.stage == "review" and self.review_notes:
             decision, note = GateDecision.REJECT, self.review_notes.pop(0)
         if decision is not None and self.client is not None:
-            data = CHOICES if spec.stage == "configure" else {}
-            answer = GateAnswer(gate_id=spec.gate_id, decision=decision, note=note, data=data)
+            answer = GateAnswer(gate_id=spec.gate_id, decision=decision, note=note)
             await self.client.get_workflow_handle(activity.info().workflow_id).execute_update(ANSWER_GATE, answer)
         return f"step-{spec.gate_id}"
 
@@ -152,24 +157,25 @@ def _home(state: HomeState, **update: object) -> Home:
 
 
 APPROVE = GateDecision.APPROVE
-BOTH = {"configure": APPROVE, "review": APPROVE}
+REVIEW = {"review": APPROVE}
 
 
 @pytest.mark.parametrize("state", [HomeState.NO_FACT, HomeState.EMPTY])
 async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activated(state: HomeState) -> None:
-    onboarding = Onboarding(_home(state), decisions=BOTH)
+    onboarding = Onboarding(_home(state), decisions=REVIEW)
 
     result, fakes = await _run(onboarding)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["configure", "review"]
-    assert onboarding.gates[1].details["diff"] == DIFF
+    assert _asked(onboarding) == ["review"]  # no `configure`: the choices came with the task
+    assert "configure" not in {stage["id"] for stage in Onboard.manifest()}
+    assert onboarding.gates[0].details["diff"] == DIFF
     [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
-    assert scaffold.input["choices"]["runner_pool"] == "docker"  # the configure gate's answer
+    assert scaffold.input["choices"] == CHOICES  # New project's, from the run input
     assert shown.input["diff_only"]  # review shows the diff as the agents left it
     filled = state == HomeState.NO_FACT  # an empty repository has nothing to read
     assert [a.prompt_name for a in onboarding.of(AGENT_STEP)] == (["write"] if filled else [])
-    assert onboarding.gates[1].details["notes"] == (NOTES if filled else "")
+    assert onboarding.gates[0].details["notes"] == (NOTES if filled else "")
     assert onboarding.queues["check"] == RUNNER_QUEUE  # the check ran in the runner, not in a factory process
     assert len(onboarding.of(SEED_HOME)) == (1 if state == HomeState.EMPTY else 0)
     assert fakes.of(PREPARE_WORKSPACE)[0].shallow
@@ -185,7 +191,7 @@ async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr(
     result, fakes = await _run(onboarding)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["review"]  # its `project.yaml` holds the choices
+    assert _asked(onboarding) == ["review"]
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert len(onboarding.of(ACTIVATE_PROJECT)) == 1
 
@@ -215,7 +221,7 @@ async def test_an_archived_or_registered_home_ends_the_run_at_detect(state: Home
 
 
 async def test_a_closed_pr_ends_the_run_stopped() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=BOTH)
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=REVIEW)
 
     result, _ = await _run(onboarding, FakeActivities(gate_decisions=None, pr_state="closed"))
 
@@ -224,7 +230,7 @@ async def test_a_closed_pr_ends_the_run_stopped() -> None:
 
 
 async def test_a_rejected_review_ends_the_run_needs_human() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"configure": APPROVE, "review": GateDecision.REJECT})
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions={"review": GateDecision.REJECT})
 
     result, fakes = await _run(onboarding)
 
@@ -234,12 +240,12 @@ async def test_a_rejected_review_ends_the_run_needs_human() -> None:
 
 async def test_a_review_rejected_with_a_note_runs_write_again_with_it() -> None:
     note = "lint is `npm run lint`, not eslint directly"
-    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=BOTH, review_notes=[note])
+    onboarding = Onboarding(_home(HomeState.NO_FACT), decisions=REVIEW, review_notes=[note])
 
     result, fakes = await _run(onboarding)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["configure", "review", "review"]
+    assert _asked(onboarding) == ["review", "review"]
     first, again = onboarding.of(AGENT_STEP)
     assert (first.prompt_name, again.prompt_name) == ("write", "write")
     assert note not in first.context
@@ -278,7 +284,7 @@ async def test_out_of_repairs_the_check_asks_at_the_needs_human_gate() -> None:
 
 
 async def test_the_agents_read_edit_and_run_git_but_have_no_general_shell() -> None:
-    onboarding = Onboarding(_home(HomeState.NO_FACT), check_outcomes=[StepOutcome.FAILED_ERROR], decisions=BOTH)
+    onboarding = Onboarding(_home(HomeState.NO_FACT), check_outcomes=[StepOutcome.FAILED_ERROR], decisions=REVIEW)
 
     await _run(onboarding)
 

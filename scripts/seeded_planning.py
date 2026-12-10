@@ -12,11 +12,11 @@ that takes the stored proposal. The status query answers the step's `SessionStat
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Protocol
 
 import httpx
 from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
@@ -62,6 +62,13 @@ FIRST_ISSUE = 100  # the made-up issues a commit "creates"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
 
 
+class Conversing(Protocol):
+    """A seeded session: its run, and the messages it recorded so far, which name the next one."""
+
+    run_id: str
+    messages: int
+
+
 @dataclass
 class _Session:
     run_id: str
@@ -88,7 +95,7 @@ class _Session:
 SESSIONS: dict[str, _Session] = {}  # by workflow id
 
 
-def _ok(response: httpx.Response) -> Any:  # noqa: ANN401
+def ok(response: httpx.Response) -> Any:  # noqa: ANN401
     if response.status_code not in {HTTPStatus.OK, HTTPStatus.CREATED}:
         msg = f"{response.request.method} {response.request.url} answered {response.status_code}: {response.text}"
         raise RuntimeError(msg)
@@ -101,27 +108,40 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
         return
     session = _Session(run_id=start.run_id, output=start.proposal)  # a continued session takes its stored proposal
     SESSIONS[workflow_id] = session
-    task = asyncio.get_running_loop().create_task(_started(client, session))
+    keep(started(client, session.run_id, lambda api: say(api, session, "agent", "Plan", OPENING), MANIFEST))
+
+
+def keep(coroutine: Coroutine[Any, Any, None]) -> None:
+    """Run `coroutine` in the background, kept from the garbage collector and cancelled by `stop`."""
+    task = asyncio.get_running_loop().create_task(coroutine)
     STARTING.add(task)
     task.add_done_callback(STARTING.discard)
 
 
-async def _started(client: Callable[[], httpx.AsyncClient], session: _Session) -> None:
+async def started(
+    client: Callable[[], httpx.AsyncClient],
+    run_id: str,
+    opening: Callable[[httpx.AsyncClient], Awaitable[None]],
+    manifest: list[dict[str, str]],
+) -> None:
+    """Record the run running at its interactive step (the manifest's first stage), then its opening turn's message."""
     async with client() as api:
         for _ in range(50):  # the start's request commits the run after Temporal accepted it
             await asyncio.sleep(0.1)
-            if (await api.get(f"/api/v1/runs/{session.run_id}")).status_code == HTTPStatus.OK:
+            if (await api.get(f"/api/v1/runs/{run_id}")).status_code == HTTPStatus.OK:
                 break
         now = datetime.now(UTC).isoformat()
-        update = {"status": "running", "manifest": MANIFEST, "started_at": now}
-        _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json=update))
-        step = {"stage_id": STAGE, "executor": "agent", "started_at": now}
-        step_id = _ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
-        _ok(await api.patch(f"/api/v1/steps/{step_id}", json={"status": "finished", "outcome": "passed"}))
-        await _say(api, session, "agent", "Plan", OPENING)
+        update = {"status": "running", "manifest": manifest, "started_at": now}
+        ok(await api.patch(f"/api/v1/runs/{run_id}", json=update))
+        step = {"stage_id": manifest[0]["id"], "executor": "agent", "started_at": now}
+        step_id = ok(await api.post(f"/api/v1/runs/{run_id}/steps", json=step))["id"]
+        ok(await api.patch(f"/api/v1/steps/{step_id}", json={"status": "finished", "outcome": "passed"}))
+        await opening(api)
 
 
-async def _say(api: httpx.AsyncClient, session: _Session, author_type: str, author: str, body: str) -> None:
+async def say(  # noqa: PLR0913 - a message's fields
+    api: httpx.AsyncClient, session: Conversing, author_type: str, author: str, body: str, *, stage: str = STAGE
+) -> None:
     """Record a message in the task's conversation, as the workflow's `record_message` would."""
     session.messages += 1
     message = {
@@ -129,10 +149,10 @@ async def _say(api: httpx.AsyncClient, session: _Session, author_type: str, auth
         "author": author,
         "source": "session",
         "body": body,
-        "stage_id": STAGE,
+        "stage_id": stage,
         "at": datetime.now(UTC).isoformat(),
     }
-    _ok(await api.put(f"/api/v1/runs/{session.run_id}/messages/m{session.messages}", json=message))
+    ok(await api.put(f"/api/v1/runs/{session.run_id}/messages/m{session.messages}", json=message))
 
 
 def status(workflow_id: str) -> SessionStatus | None:
@@ -146,12 +166,12 @@ async def act(api: httpx.AsyncClient, workflow_id: str, action: SessionAction) -
     if session is None:
         raise HTTPException(HTTPStatus.CONFLICT, "no interactive step is waiting for you")
     if action.action == SessionActionType.SEND:
-        await _say(api, session, "person", action.author or "you", action.text)
+        await say(api, session, "person", action.author or "you", action.text)
         session.turns, session.reply, session.output = session.turns + 1, REPLY, session.output or PROPOSAL
         session.plan_complete = True
         await _store_proposal(api, session)
         await _checkpoint(api, session)
-        await _say(api, session, "agent", "Plan", REPLY)
+        await say(api, session, "agent", "Plan", REPLY)
     elif action.action == SessionActionType.EDIT:
         session.output = action.output
         await _store_proposal(api, session)
@@ -169,23 +189,23 @@ async def cancel(api: httpx.AsyncClient, workflow_id: str) -> None:
     """End the run `stopped` (Pause, or Discard's cancel), its conversation and stored proposal kept."""
     session = SESSIONS.pop(workflow_id, None)
     if session is not None:
-        _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "stopped"}))
+        ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "stopped"}))
 
 
 async def _store_proposal(api: httpx.AsyncClient, session: _Session) -> None:
     """Store the proposal as the run's `proposal` output, as the step does after every turn and edit."""
     body = {"output_type": "proposal", "data": session.output or {}}
-    _ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/proposal", json=body))
+    ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/proposal", json=body))
 
 
 async def _checkpoint(api: httpx.AsyncClient, session: _Session) -> None:
     """Record a planning checkpoint whose work branch changes one spec file, for the Spec tab."""
     now = datetime.now(UTC).isoformat()
     step = {"stage_id": "checkpoint", "executor": "shell", "started_at": now, "attempt": session.turns}
-    step_id = _ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
+    step_id = ok(await api.post(f"/api/v1/runs/{session.run_id}/steps", json=step))["id"]
     changes = [{"repo": "example/demo", "path": SPEC, "status": "A", "diff": SPEC_DIFF}]
     update = {"status": "finished", "outcome": "passed", "outputs": {"pushed": {}, "changes": changes}}
-    _ok(await api.patch(f"/api/v1/steps/{step_id}", json=update))
+    ok(await api.patch(f"/api/v1/steps/{step_id}", json=update))
 
 
 async def _commit(api: httpx.AsyncClient, workflow_id: str, session: _Session) -> None:
@@ -196,8 +216,16 @@ async def _commit(api: httpx.AsyncClient, workflow_id: str, session: _Session) -
         session.issues.setdefault(task["ref"], f"gh:example/demo#{number}")
     created = {task["ref"]: session.issues[task["ref"]] for task in session.output.get("create", [])}
     edited = [edit["key"] for edit in session.output.get("edit", [])]
-    await _say(api, session, "fact", "fact", "Created " + ", ".join(created.values()))
+    await say(api, session, "fact", "fact", "Created " + ", ".join(created.values()))
     tasks = {"output_type": "tasks", "data": {"created": created, "edited": edited}}
-    _ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/tasks", json=tasks))
+    ok(await api.put(f"/api/v1/runs/{session.run_id}/outputs/tasks", json=tasks))
     SESSIONS.pop(workflow_id)
-    _ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+    ok(await api.patch(f"/api/v1/runs/{session.run_id}", json={"status": "finished", "outcome": "succeeded"}))
+
+
+async def stop() -> None:
+    """Cancel the starts still being recorded and forget every session, before the seeded API resets."""
+    for task in STARTING:
+        task.cancel()
+    await asyncio.gather(*STARTING, return_exceptions=True)
+    SESSIONS.clear()

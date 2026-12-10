@@ -124,8 +124,26 @@ def resumed_proposal(
     return output, f"{context}\n\n{note}".strip()
 
 
-def commit_refusal(output: BaseModel | None, *, plan_complete: bool, task_key: str) -> str | None:
-    """Say why Commit plan cannot run now: no output, a plan its agent did not call complete, a subject left an idea."""
+def commit_refusal(  # noqa: PLR0911 - one refusal per reason
+    output: BaseModel | None,
+    *,
+    plan_complete: bool,
+    task_key: str,
+    check: tuple[str, bool | None, str] | None = None,
+) -> str | None:
+    """
+    Say why the commit cannot run now: no output, a plan its agent did not call complete, a subject left an idea.
+
+    With `check` (its label, whether its last run passed, what it said: `Interactive.check`), the check passing
+    replaces the agent's word that the plan is complete.
+    """
+    if check is not None:
+        label, passed, summary = check
+        if passed is None:
+            return f"{label} has not run yet: it runs after the agent's next turn"
+        if not passed:
+            return f"the last {label} did not pass: {summary}".strip().removesuffix(":")
+        return None if output is not None else "the agent has written no output to commit yet"
     if output is None:
         return "there is no proposal to commit yet"
     if not plan_complete:

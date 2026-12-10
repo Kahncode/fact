@@ -8,7 +8,7 @@ $context
 
 ## The request
 
-$task_body
+The request is the task above.
 
 ## What to fill in
 

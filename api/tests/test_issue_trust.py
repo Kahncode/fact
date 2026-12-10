@@ -15,7 +15,7 @@ from fact.api.mirror.compute import load
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
 from fact.core.github import app as github_app
-from fact.core.models import Notification
+from fact.core.models import Notification, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -101,7 +101,7 @@ async def test_an_edit_before_the_issue_was_marked_ready_counts_for_nothing(
 async def test_issues_the_apps_bot_wrote_and_labeled_are_trusted(
     app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
-    github.add(1, READY, BUG, author=BOT, labeled_by=BOT, edits=[(BOT, 5)])  # its context section, say
+    github.add(1, READY, BUG, author=BOT, labeled_by=BOT, edits=[(BOT, 5)])  # a planning edit, say
 
     assert await _pass(app, github) == temporal.started == ["run-gh-acme-app-1-1"]
     assert await _trust(app) == ("trusted", None, None)
@@ -154,8 +154,8 @@ async def test_a_maintainer_applying_ready_again_after_reviewing_makes_it_ready(
     assert await _trust(app) == ("trusted", None, None)
 
 
-async def test_an_untrusted_change_after_a_release_is_held_again(
-    app: FastAPI, github: MirrorGitHub, temporal: FakeTemporal
+async def test_an_untrusted_change_after_a_release_is_held_again_once_its_run_ended(
+    app: FastAPI, client: AsyncClient, github: MirrorGitHub, temporal: FakeTemporal
 ) -> None:
     issue = github.add(1, READY, BUG, edits=[(STRANGER, 5)])
     await _pass(app, github)
@@ -164,8 +164,16 @@ async def test_an_untrusted_change_after_a_release_is_held_again(
     github._touch(1)  # noqa: SLF001 - GitHub bumps `updated_at` on a label change
     assert await _pass(app, github) == temporal.started == ["run-gh-acme-app-1-1"]
 
-    issue.edits = [*issue.edits, (STRANGER, 15)]  # the same stranger edits it again
+    issue.edits = [*issue.edits, (STRANGER, 15)]  # the same stranger edits it again, while its run goes on
     github._touch(1)  # noqa: SLF001 - GitHub bumps `updated_at` on an edit
+    await _pass(app, github)
+    assert NEEDS_HUMAN not in github.issues[1].labels  # the run in progress, read from the database, is not held
+    assert len(github.comments) == 1
+
+    async with app.state.sessions() as session:
+        run_id = await session.scalar(select(Run.id).where(Run.task_key == KEY))
+    response = await client.patch(f"/api/v1/runs/{run_id}", json={"status": "finished", "outcome": "succeeded"})
+    assert response.status_code == HTTPStatus.OK, response.text
     await _pass(app, github)
 
     assert NEEDS_HUMAN in github.issues[1].labels
