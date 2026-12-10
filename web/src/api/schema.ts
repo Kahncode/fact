@@ -471,8 +471,7 @@ export interface paths {
          * Activate Project
          * @description Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
          *
-         *     409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
-         *     when GitHub cannot say now (asked again).
+         *     A repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
         delete?: never;
@@ -744,9 +743,49 @@ export interface paths {
         get?: never;
         /**
          * Record Version Repositories
-         * @description Record a version's repositories once the project's admins administer those it adds; 409 refuses it.
+         * @description Record a version's repositories; one it adds waits for an admin of it to confirm it.
          */
         put: operations["record_version_repositories_api_v1_projects__project__repositories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Repository
+         * @description Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403.
+         */
+        post: operations["confirm_repository_api_v1_projects__project__repositories__owner___name__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/repository-confirmations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Repository Confirmations
+         * @description List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub.
+         */
+        get: operations["get_repository_confirmations_api_v1_projects__project__repository_confirmations_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1421,7 +1460,7 @@ export interface paths {
         put?: never;
         /**
          * Start Run
-         * @description Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`).
+         * @description Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).
          */
         post: operations["start_run_api_v1_runs_post"];
         delete?: never;
@@ -2441,6 +2480,15 @@ export interface components {
              * @default completed
              */
             reason: string;
+        };
+        /** ConfirmedRepository */
+        ConfirmedRepository: {
+            /** Confirmed At */
+            confirmed_at?: string | null;
+            /** Confirmed By */
+            confirmed_by?: string | null;
+            /** Full Name */
+            full_name: string;
         };
         /** CrawlStarted */
         CrawlStarted: {
@@ -3953,6 +4001,14 @@ export interface components {
             merge_order: number;
             /** Role */
             role: string;
+        };
+        /** RepositoryConfirmations */
+        RepositoryConfirmations: {
+            /**
+             * Waiting
+             * @default []
+             */
+            waiting: components["schemas"]["WaitingRepository"][];
         };
         /** RepositoryOut */
         RepositoryOut: {
@@ -5499,6 +5555,17 @@ export interface components {
         /** VisibilityChange */
         VisibilityChange: {
             visibility: components["schemas"]["ProjectVisibility"];
+        };
+        /** WaitingRepository */
+        WaitingRepository: {
+            /** Can Confirm */
+            can_confirm: boolean;
+            /** Full Name */
+            full_name: string;
+            /** Reason */
+            reason?: string | null;
+            /** Role */
+            role?: string | null;
         };
         /** WebhookAck */
         WebhookAck: {
@@ -7049,6 +7116,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionRepositories-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_repository_api_v1_projects__project__repositories__owner___name__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfirmedRepository"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_repository_confirmations_api_v1_projects__project__repository_confirmations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryConfirmations"];
                 };
             };
             /** @description Validation Error */

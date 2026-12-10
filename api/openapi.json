@@ -297,6 +297,42 @@
         "title": "Closing",
         "type": "object"
       },
+      "ConfirmedRepository": {
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "ConfirmedRepository",
+        "type": "object"
+      },
       "CrawlStarted": {
         "properties": {
           "repo": {
@@ -4074,6 +4110,20 @@
           "role"
         ],
         "title": "RepositoryConfig",
+        "type": "object"
+      },
+      "RepositoryConfirmations": {
+        "properties": {
+          "waiting": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WaitingRepository"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "title": "RepositoryConfirmations",
         "type": "object"
       },
       "RepositoryOut": {
@@ -8613,6 +8663,46 @@
         "title": "VisibilityChange",
         "type": "object"
       },
+      "WaitingRepository": {
+        "properties": {
+          "can_confirm": {
+            "title": "Can Confirm",
+            "type": "boolean"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "full_name",
+          "can_confirm"
+        ],
+        "title": "WaitingRepository",
+        "type": "object"
+      },
       "WebhookAck": {
         "properties": {
           "delivery": {
@@ -10303,7 +10393,7 @@
     },
     "/api/v1/projects/{project}/activate": {
       "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\n409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503\nwhen GitHub cannot say now (asked again).",
+        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\nA repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.",
         "operationId": "activate_project_api_v1_projects__project__activate_post",
         "parameters": [
           {
@@ -11002,7 +11092,7 @@
     },
     "/api/v1/projects/{project}/repositories": {
       "put": {
-        "description": "Record a version's repositories once the project's admins administer those it adds; 409 refuses it.",
+        "description": "Record a version's repositories; one it adds waits for an admin of it to confirm it.",
         "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
         "parameters": [
           {
@@ -11048,6 +11138,104 @@
           }
         },
         "summary": "Record Version Repositories"
+      }
+    },
+    "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm": {
+      "post": {
+        "description": "Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403.",
+        "operationId": "confirm_repository_api_v1_projects__project__repositories__owner___name__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmedRepository"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Repository"
+      }
+    },
+    "/api/v1/projects/{project}/repository-confirmations": {
+      "get": {
+        "description": "List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub.",
+        "operationId": "get_repository_confirmations_api_v1_projects__project__repository_confirmations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryConfirmations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository Confirmations"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -13426,7 +13614,7 @@
         "summary": "List Runs"
       },
       "post": {
-        "description": "Start the task's workflow; after a stopped run, the new run gets its handoff note (`RunInput.handoff_ref`).",
+        "description": "Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`).",
         "operationId": "start_run_api_v1_runs_post",
         "requestBody": {
           "content": {

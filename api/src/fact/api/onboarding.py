@@ -7,10 +7,10 @@ project's internal task `fact:_factory/onboard-<name>` (`open_task`: work type `
 New project's choices stored on it, which every run of it takes) and starts it as Run now does. A task left closed by an earlier onboarding of the same name (abandoned) is opened
 again, so the name can be onboarded again; its runs keep counting from the earlier ones.
 
-`activate` makes the project `active` with the repositories its home's `.fact/project.yaml` names, once one of the
-project's admins is `admin` on each of them on GitHub (`fact.api.repository_admins`), and creates fact's labels on its
-task repository when its tasks are GitHub issues (`create_labels`, Settings' label sync); the `onboard` workflow calls
-it once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
+`register` records the home confirmed by the person registering it (`fact.api.repository_confirmations`). `activate`
+makes the project `active` with every repository its home's `.fact/project.yaml` names, the home confirmed and each
+other one waiting for an admin of it to confirm it, and creates fact's labels on its task repository when its tasks are
+GitHub issues (`create_labels`, Settings' label sync); the `onboard` workflow calls it once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
 `close_prs`), closes the task as not planned and deletes the project.
 """
 
@@ -24,7 +24,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
 from fact.api.project_home import HomeAccessError, project_settings
 from fact.api.projects import ref_of, set_repositories
-from fact.api.repository_admins import check_listed
+from fact.api.repository_confirmations import confirm
 from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.github import (
@@ -85,17 +85,21 @@ async def home_default_branch(settings: Settings, home: str) -> str:
     return str(body.get("default_branch") or "main")
 
 
-async def register(session: AsyncSession, settings: Settings, name: str, home: str, default_branch: str) -> Project:
+async def register(  # noqa: PLR0913 - the project's fields, each its own
+    session: AsyncSession, settings: Settings, name: str, home: str, default_branch: str, *, user_id: int | None = None
+) -> Project:
     """
     Add the project `onboarding`, its home its one repository (its workspace while it onboards); not committed.
 
-    Its organization is `_factory` in a dev environment, else `default` (`fact.api.organizations`).
+    The home is confirmed by its registration, by `user_id` (the person registering it, `admin` on it). Its organization is `_factory` in a dev environment, else `default` (`fact.api.organizations`).
     """
     organization = await organizations.for_new_project(session, settings, name)
     project = Project(name=name, home_repo=home, status=ProjectStatus.ONBOARDING, organization=organization)
     session.add(project)
     await session.flush()
-    session.add(Repository(project_id=project.id, full_name=home, role=HOME_ROLE, default_branch=default_branch))
+    row = Repository(project_id=project.id, full_name=home, role=HOME_ROLE, default_branch=default_branch)
+    confirm(row, user_id)
+    session.add(row)
     return project
 
 
@@ -170,12 +174,11 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     """
     Make the project `active` with the repositories its home's `.fact/project.yaml` names, and commit.
 
-    `HomeError` when the file cannot be read or is invalid, `UnadministeredError` when it lists a repository none of
-    the project's admins administers, `AccessUnresolvedError` or `GitHubAppConfigError` when GitHub cannot say: the
-    project stays as it is. Again on an active project, it records its repositories again.
+    The home is confirmed (by its registration); every other repository is recorded as it is, a new one waiting for an
+    admin of it to confirm it: no run gets a token for it until then. `HomeError` when the file cannot be read or is
+    invalid: the project stays as it is. Again on an active project, it records its repositories again.
     """
     config = await project_settings(settings, ref_of(project))
-    await check_listed(session, github_app.shared_app(settings), project, config.repositories)
     names = {r.full_name for r in config.repositories}
     await session.execute(
         delete(Repository).where(Repository.project_id == project.id, Repository.full_name.not_in(names))

@@ -22,7 +22,7 @@ Both are control activities on the run's subject, the project being onboarded, a
 - `Activate` (`activate_project`) asks the API to make the project `active` with the repositories its merged
   `.fact/project.yaml` names (and to create fact's labels on its task repository when its tasks are GitHub issues),
   closes the onboarding task as completed, and records the run's `project` output. When
-  the API refuses it (a repository none of the project's admins administers: `Activated.refused`), the project stays
+  the API refuses it (`Activated.refused`), the project stays
   `onboarding`, its step is `needs_human` and the run ends `needs_human` saying why.
 
 `seed_home` gives an empty home its first commit, so the onboarding branch has a base to open its PR on.
@@ -128,7 +128,7 @@ class Activate(Step):
             run_id=run.input.run_id, stage_id=self.id, attempt=attempt, project=project, task_key=run.input.task.key
         )
         activated = await run.activity(ACTIVATE_PROJECT, spec, Activated)
-        if activated.refused:  # it lists a repository none of its admins administers: it stays `onboarding`
+        if activated.refused:  # the API refused it: it stays `onboarding`
             run.human.note_outcome(self.id, attempt, StepOutcome.NEEDS_HUMAN)
             raise needs_human(activated.refused)
         run.human.note_outcome(self.id, attempt, StepOutcome.PASSED)

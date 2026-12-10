@@ -66,7 +66,7 @@ def test_each_user_route_naming_a_project_resource_never_writes_on_a_get(setting
 
 
 def _mismatched(route: Route) -> str:
-    """Fill the route's path with another project's task, or a run, gate, step, project or artifact that is not there."""
+    """Fill the route's path with another project's task, or a run, gate, step, project, artifact or repository that is not there."""
     params = _params(route.path)
     artifact = route.path.startswith("/api/v1/artifacts/")
     values = {
@@ -83,6 +83,7 @@ def _mismatched(route: Route) -> str:
         "notification_id": "1",
         "pool": "local",
         "token_id": "1",
+        "owner": "nope",  # a repository, as `{owner}/{name}`
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)
 

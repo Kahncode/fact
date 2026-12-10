@@ -6,7 +6,7 @@ Prompt templates for this project's agent steps. A prompt holds only what its st
 - `## Labels`: every label the task carries (`fact:*` ones too), one `- ` line each, or `(none)`: a hint, such as `type:bug`, the agent weighs against the task's text;
 - `## Description`: the task's body;
 - `## Acceptance criteria`: one `- ` line each, or `(none listed)`;
-- after a stopped run of the task, its handoff note (a `## Handoff from a stopped run` section with the reason, the last stage reached, the last commit pushed in each repository, the open PRs and each agent step's summary).
+- after an earlier run of the task, the handoff note of its latest finished run, whatever its outcome (a `## Handoff from the previous run, which <ended>` section saying how and why it ended, the last stage reached, the last commit pushed in each repository, its PRs and each agent step's summary); none for the first run, after a forced stop or a discarded planning draft.
 
 No other tracker data goes in: not the task's comments (untrusted input), parent or dependencies. A resumed session (an interactive turn, a session resumed after a question or a stop) already has the block and gets none again.
 

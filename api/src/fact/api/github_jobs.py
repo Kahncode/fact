@@ -3,7 +3,8 @@ GitHub runners jobs (`docs/spec/09-runners-and-harnesses.md`, GitHub runners): w
 
 fact records each Actions run it dispatches the runner workflow as (`record_dispatch`, table `github_dispatches`). A
 job's verified OIDC token (`fact.core.github.oidc.GitHubJob`) is for a run only when its `run_id` is such a record,
-the run is still active, its `repository` is the record's and a repository of the run's project, and its
+the run is still active, its `repository` is the record's and a confirmed repository of the run's project
+(`fact.api.repository_confirmations`), and its
 `job_workflow_ref` is a runner workflow (`WORKFLOW`, or the one a `github` pool names) on that repository's default
 branch: a workflow file pushed to a branch, or another workflow of the repository, gets nothing.
 """
@@ -11,9 +12,10 @@ branch: a workflow file pushed to a branch, or another workflow of the repositor
 from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 
+from fact.api.repository_confirmations import is_confirmed
 from fact.core.enums import RunStatus
 from fact.core.github.oidc import GitHubJob
-from fact.core.models import Repository, Run
+from fact.core.models import Project, Repository, Run
 from fact.core.pools import RUNNER_WORKFLOW, RunnerPoolSettings
 from fact.core.runner_models import GitHubDispatch
 from sqlalchemy import func, select
@@ -88,6 +90,10 @@ async def job_run(
     )
     if repo is None:
         msg = f"{job.repository} is not a repository of run {run.id}'s project"
+        raise JobRefusedError(msg)
+    project = await session.get(Project, run.project_id)
+    if project is None or not is_confirmed(repo, project.home_repo):
+        msg = f"{job.repository} waits for an admin of it to confirm it for run {run.id}'s project"
         raise JobRefusedError(msg)
     allowed = sorted(f"{job.repository}/{w}@refs/heads/{repo.default_branch}" for w in await workflows(run))
     if job.job_workflow_ref not in allowed:

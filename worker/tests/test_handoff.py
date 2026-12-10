@@ -6,7 +6,7 @@ import pytest
 from agent_env import FakeHarness
 from fact.core.activity_contract import HandoffInput, HandoffStep
 from fact.core.artifacts import handoff_key
-from fact.core.enums import StepOutcome
+from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.settings import Settings
 from fact.core.types import PRRef, Task, WorkspaceHandle
 from fact.sdk import claude_code
@@ -28,7 +28,7 @@ def _note(run_id: str = "run-0", **extra: object) -> HandoffInput:
     values: dict[str, object] = {
         "run_id": run_id,
         "task": TASK,
-        "reason": "newer prompts",
+        "summary": "newer prompts",
         "stage_id": "wait_for_review",
         "attempt": 1,
         "steps": [
@@ -43,8 +43,11 @@ def _note(run_id: str = "run-0", **extra: object) -> HandoffInput:
 
 def test_note_holds_stage_summaries_and_prs() -> None:
     text = render_handoff(_note())
-    assert text.startswith(HANDOFF_HEADING)
-    assert "- Reason: newer prompts" in text
+    assert text.startswith(
+        f"{HANDOFF_HEADING}, which was stopped\n\nA previous run of {TASK.key} (`run-0`) was stopped:"
+    )
+    assert "was stopped: newer prompts\n" in text
+    assert "build on the work that is good" in text
     assert "- Last stage reached: `wait_for_review` (attempt 1)" in text
     assert PR.url in text
     assert "- Last pushed in acme/widget: `pushed-sha`" in text
@@ -52,12 +55,27 @@ def test_note_holds_stage_summaries_and_prs() -> None:
     assert "### review (attempt 1): passed\n\nTwo findings." in text
 
 
+@pytest.mark.parametrize(
+    ("outcome", "ended"),
+    [
+        (RunOutcome.NEEDS_HUMAN, "ended needs_human"),
+        (RunOutcome.FAILED, "failed"),
+        (RunOutcome.NOTHING_TO_DO, "ended nothing_to_do"),
+        (RunOutcome.SUCCEEDED, "succeeded"),
+    ],
+)
+def test_note_names_how_the_run_ended_and_why(outcome: RunOutcome, ended: str) -> None:
+    lines = render_handoff(_note(outcome=outcome, summary="the branch was taken over")).splitlines()
+    assert lines[0] == f"{HANDOFF_HEADING}, which {ended}"
+    assert lines[2] == f"A previous run of {TASK.key} (`run-0`) {ended}: the branch was taken over"
+
+
 def test_note_of_a_run_stopped_before_any_step() -> None:
-    text = render_handoff(_note(reason="", stage_id=None, attempt=None, steps=[], prs=[]))
-    assert "- Reason: none given" in text
+    text = render_handoff(_note(summary="", stage_id=None, attempt=None, steps=[], prs=[]))
+    assert "was stopped: no reason given" in text
     assert "had not started a step" in text
     assert "It ran no agent session." in text
-    assert "Open PRs" not in text
+    assert "PRs" not in text
 
 
 @pytest.fixture

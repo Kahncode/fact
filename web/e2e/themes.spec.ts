@@ -156,10 +156,10 @@ for (const theme of THEMES) {
       expect(filled).toBe(color);
       expect(mask).toContain(`/brand/pencil/logomark-${name}.webp`);
     }
-    // no tile behind it: its cell is the page's paper
+    // no tile behind it: its cell is transparent, on the header's paper
     expect(
       await home.locator("..").evaluate((cell) => getComputedStyle(cell).backgroundColor),
-    ).toBe(PAPER[theme]);
+    ).toBe("rgba(0, 0, 0, 0)");
     await screenshot("logomark", theme, await home.screenshot());
     expect(errors).toEqual([]);
   });
@@ -173,6 +173,24 @@ for (const theme of THEMES) {
     await expect(page.getByText(/What would you like to change/)).toBeVisible();
     expect(await background(page, "body")).toBe(PAPER[theme]);
     await screenshot("demo-edit", theme, await page.screenshot({ fullPage: true }));
+    expect(errors).toEqual([]);
+  });
+
+  test(`New project's options render in the ${theme} theme`, async ({ page }) => {
+    const errors = await withSystemTheme(page, theme);
+    // a home without `.fact/project.yaml` asks Tasks, Merging and Agent as radio cards
+    await page.goto("/new/project");
+    await page.getByRole("radio", { name: "example/no-config" }).check();
+    const agent = page.getByRole("radiogroup", { name: "Agent" });
+    await expect(agent).toBeVisible();
+    // a choice is a card on `paper-raised`
+    expect(
+      await agent
+        .getByRole("radio", { name: /Codex/ })
+        .locator("xpath=ancestor::label[1]")
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).toBe(RAISED[theme]);
+    await screenshot("new-project-options", theme, await page.screenshot({ fullPage: true }));
     expect(errors).toEqual([]);
   });
 

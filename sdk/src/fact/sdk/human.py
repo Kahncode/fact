@@ -98,7 +98,7 @@ class HumanSteps(Component):
         workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
         step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate), str)
         await self._notify_gate(gate)
-        await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate))
+        await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate), event_key=gate.gate_id)
         return gate, step_id
 
     def gate_answered(self, gate_id: str) -> bool:

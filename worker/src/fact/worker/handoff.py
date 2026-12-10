@@ -1,30 +1,41 @@
-"""The handoff note a stopped run leaves for the next run of its task, as markdown."""
+"""The handoff note a run leaves at its end for the next run of its task, as markdown, worded by how it ended."""
 
 from fact.core.activity_contract import HandoffInput
+from fact.core.enums import RunOutcome
 
-HANDOFF_HEADING = "## Handoff from a stopped run"
+HANDOFF_HEADING = "## Handoff from the previous run"
+# how the note says the run ended, after "which" in its heading and after the run in its first line
+ENDED: dict[RunOutcome, str] = {
+    RunOutcome.STOPPED: "was stopped",
+    RunOutcome.FAILED: "failed",
+    RunOutcome.NEEDS_HUMAN: "ended needs_human",
+    RunOutcome.NOTHING_TO_DO: "ended nothing_to_do",
+    RunOutcome.SUCCEEDED: "succeeded",
+}
 
 
 def render_handoff(spec: HandoffInput) -> str:
-    """Render the note: why the run was stopped, the last stage, last pushed commits, PRs and each agent step's summary."""
+    """Render the note: how and why the run ended, its last stage, last pushed commits, PRs and agent step summaries."""
+    ended = ENDED.get(spec.outcome, f"ended {spec.outcome}")
+    why = spec.summary.strip() or ("no reason given" if spec.outcome == RunOutcome.STOPPED else "no summary given")
     stage = f"`{spec.stage_id}` (attempt {spec.attempt})" if spec.stage_id else "none: it had not started a step"
     lines = [
-        HANDOFF_HEADING,
+        f"{HANDOFF_HEADING}, which {ended}",
         "",
-        f"A previous run of {spec.task.key} (`{spec.run_id}`) was stopped so the task could restart on newer code.",
+        f"A previous run of {spec.task.key} (`{spec.run_id}`) {ended}: {why}",
+        "",
         (
             "Its branch is kept: your workspace starts from it, with every commit that run made (each step that"
             " writes pushes the branch at its end), unfinished or broken ones included. Check `git log` before you"
             " start, build on the work that is good rather than rewriting it, and finish the task."
         ),
         "",
-        f"- Reason: {spec.reason or 'none given'}",
         f"- Last stage reached: {stage}",
     ]
     for repo, sha in sorted(spec.pushed.items()):
         lines.append(f"- Last pushed in {repo}: `{sha}`")
     if spec.prs:
-        lines.append("- Open PRs, reused by this run: " + ", ".join(pr.url for pr in spec.prs))
+        lines.append("- Its PRs, reused by this run while open: " + ", ".join(pr.url for pr in spec.prs))
     lines.append("")
     if not spec.steps:
         lines.append("It ran no agent session.")

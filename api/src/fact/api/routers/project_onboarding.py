@@ -12,8 +12,8 @@ starts it again.
 `POST /projects/{project}/onboarding/restart`, is the project's admins' (the registrant has no role on the factory
 project, whose `POST /runs` is a factory admin's): a new run of the task, which takes its stored choices.
 `POST /projects/{project}/activate` (`service`: the `onboard` workflow calls it) makes the project `active` with the
-repositories its home's `.fact/project.yaml` names, refused (409) when one of them has none of the project's admins as
-`admin` on GitHub (`fact.api.repository_admins`), and creates fact's labels on its task repository when its tasks are
+repositories its home's `.fact/project.yaml` names, the home confirmed and any other waiting for an admin of it to
+confirm it (`fact.api.repository_confirmations`), and creates fact's labels on its task repository when its tasks are
 GitHub issues. `POST /projects/{project}/abandon` stops the onboarding run if it goes (terminated: nothing more of it
 happens), with `close_pr` closes the onboarding PRs, closes the task as not planned and deletes the project, whose name
 is free again. The run and the task belong to the factory project, so they stay.
@@ -32,11 +32,9 @@ from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import of_task, resolve
 from fact.api.onboarding import activate, close_prs, home_default_branch, open_prs, open_task, register, task_key
-from fact.api.project_access.github import AccessUnresolvedError
 from fact.api.project_delete import ProjectBusyError, delete_rows, publish
 from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding
-from fact.api.repository_admins import UnadministeredError
 from fact.api.routers.projects import find_project, project_out
 from fact.api.routers.run_outputs import outputs_by_run
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
@@ -47,7 +45,7 @@ from fact.api.schemas import ProjectOut
 from fact.api.stopped_run import record_stopped
 from fact.api.temporal import temporal_client
 from fact.core.factory_project import FACTORY_PROJECT, PROJECT_NAME, check_chosen_name
-from fact.core.github import GitHubAppConfigError, split_full_name
+from fact.core.github import split_full_name
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.onboarding import OnboardingChoices
@@ -132,7 +130,8 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     try:
-        project = await register(session, request.app.state.settings, body.name, body.home, branch)
+        settings = request.app.state.settings
+        project = await register(session, settings, body.name, body.home, branch, user_id=viewer.user_id)
         if confirmed:  # the registrant's role: no refresh reads an onboarding project
             viewer = await grant_registrant(session, viewer, project)
         await session.commit()
@@ -207,19 +206,13 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     """
     Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.
 
-    409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503
-    when GitHub cannot say now (asked again).
+    A repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.
     """
     row = await find_project(session, project)
     try:
         await activate(request.app.state.settings, session, row)
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except UnadministeredError as exc:
-        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
-    except (AccessUnresolvedError, GitHubAppConfigError) as exc:
-        detail = f"GitHub could not say whether {project}'s admins administer its repositories now: {exc}"
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, detail) from exc
     return await project_out(session, row, request.state.viewer)
 
 
