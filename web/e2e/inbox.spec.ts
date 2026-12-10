@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `needs_human-1`, a failed run, a PR
 // to review and a task a run filed; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
@@ -8,8 +8,6 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   const filters = page
     .getByRole("navigation", { name: "Inbox" })
     .getByRole("group", { name: "Show" });
-  // how many are open depends on what the other scenarios read: an item that only informs (the failed run, the filed
-  // task) leaves the inbox once opened
   const all = filters.getByRole("button", { name: /^All \d+$/ });
   const count = async () => Number(/\d+/.exec((await all.textContent()) ?? "")?.[0]);
   await expect(all).toBeVisible();
@@ -22,11 +20,8 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   await pane.getByLabel("Your answer").fill("plan looks right");
   await pane.getByRole("button", { name: /Approve/ }).click();
 
-  // the pane, always beside the list, opens the next item once the answer's refetches settle, which outlasts `expect`'s
-  // 5 s while the other scenarios load the one seeded API
-  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0, {
-    timeout: 15_000,
-  });
+  // the pane, always beside the list, opens the next item once the answer's refetches settle
+  await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Question · / })).toHaveCount(0);
   await expect.poll(count).toBeLessThan(before);
 });
@@ -47,4 +42,16 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
       return box ? box.y + box.height : Number.POSITIVE_INFINITY;
     })
     .toBeLessThanOrEqual(720);
+});
+
+test("the gate's item shows its task in the pane", async ({ page }) => {
+  await page.goto("/projects/demo/inbox");
+  await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
+
+  const task = page
+    .getByRole("complementary", { name: "Inbox item" })
+    .getByRole("region", { name: "Task" });
+  // the run waiting at the gate is of `gh:example/demo#2`, which the mirror holds
+  await expect(task.getByRole("heading", { name: "Wire the settings form" })).toBeVisible();
+  await expect(task.getByText(/^Loading\b/)).toHaveCount(0);
 });

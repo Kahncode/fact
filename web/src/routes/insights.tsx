@@ -8,7 +8,7 @@ import { RangeSwitch } from "@/components/insights/range-switch";
 import { WorkflowInsightsView } from "@/components/insights/workflow-insights";
 import type { ReactNode } from "react";
 import { Page, PageTitle } from "@/components/page";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
 import { SideNav } from "@/components/ui/side-nav";
 import {
   DEFAULT_RANGE,
@@ -89,6 +89,14 @@ function ProjectBody({ project, range }: { project: string; range: Range }) {
   if (insights.isError) {
     return (
       <ErrorState message="Could not load the insights." onRetry={() => void insights.refetch()} />
+    );
+  }
+  // no run in the range: every chart would be at nothing, so the empty state takes their place
+  if (insights.data.runs === 0) {
+    return (
+      <Empty title="No runs in this range" sketch="boat" size="page">
+        Runs will show here.
+      </Empty>
     );
   }
   return <ProjectInsightsView insights={insights.data} scope={{ project, range }} />;

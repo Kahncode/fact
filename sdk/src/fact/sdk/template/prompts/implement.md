@@ -1,24 +1,10 @@
-# Implement $task_id: $task_title
+# Implement the task above
 
 You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. Each repository is a git clone already on the run's branch.
-
-## Task
-
-$task_body
-
-## Acceptance criteria
-
-$acceptance_criteria
-
-## Labels
-
-$task_labels
 
 ## Context
 
 $context
-
-$handoff
 
 ## How to work
 

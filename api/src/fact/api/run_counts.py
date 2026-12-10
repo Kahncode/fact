@@ -1,7 +1,7 @@
 """
 The runs the scheduler counts: run histories, active runs, slots held and the runs asking for one.
 
-Each task's run history, the active runs per project, the slots each holds against its pool's cap, and the runs
+Each task's run history, the tasks with a run in progress, the active runs per project, the slots each holds against its pool's cap, and the runs
 asking for a slot.
 """
 
@@ -52,6 +52,12 @@ async def active_by_project(session: AsyncSession) -> dict[str, int]:
         .group_by(Project.name)
     )
     return {name: int(count) for name, count in (await session.execute(query)).all()}
+
+
+async def running_tasks(session: AsyncSession) -> set[str]:
+    """Return the keys, lowercased, of the tasks with a run in progress (queued, running or waiting)."""
+    query = select(func.lower(Run.task_key)).where(Run.status.in_(ACTIVE)).distinct()
+    return set(await session.scalars(query))
 
 
 async def held_by_project(session: AsyncSession) -> dict[str, int]:

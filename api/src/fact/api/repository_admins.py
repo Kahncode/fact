@@ -4,8 +4,6 @@ A project lists only repositories its admins administer (`16-decisions.md`).
 A project's runs get write tokens for every repository it lists, so registering's rule (`admin` on the home,
 `fact.api.home_admin`) holds for the other repositories too, read on GitHub with the App's token:
 
-- At onboarding's `configure`, the person answering may choose only repositories they are `admin` on
-  (`require_chosen_admin`); a factory admin skips it, as for registering.
 - At activation and for each config version (`check_listed`), at least one of the project's admins (its effective
   `project_access` rows with role `admin`) is `admin` on each repository the version lists beyond the home and those
   already recorded, else `UnadministeredError` names them. A version that passes has its repositories recorded, so the
@@ -23,22 +21,18 @@ refuses for now and asks again later.
 
 import asyncio
 from datetime import UTC, datetime
-from http import HTTPStatus
 
 import httpx
-from fact.api.auth.access import Viewer, is_factory_admin
-from fact.api.home_admin import CONCURRENCY, github_login
+from fact.api.home_admin import CONCURRENCY
 from fact.api.project_access.github import AccessUnresolvedError, is_repository_admin
 from fact.api.project_access.rows import effective_role
 from fact.core.access_models import ProjectAccess, User
 from fact.core.enums import AccessRole
-from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError
-from fact.core.github import app as github_app
+from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.github.app import GitHubApp
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig
-from fact.core.settings import ProjectRef, Settings, project_path
-from fastapi import HTTPException
+from fact.core.settings import ProjectRef, project_path
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -133,25 +127,3 @@ async def check_listed(
     refused = await _any_admin(app, logins, names) if logins else names
     if refused:
         raise UnadministeredError(project.name, refused)
-
-
-async def require_chosen_admin(session: AsyncSession, settings: Settings, viewer: Viewer, names: list[str]) -> None:
-    """
-    Refuse (422, naming it) a repository chosen at `configure` the person is not `admin` on; a factory admin skips.
-
-    503 when GitHub cannot say now: the person answers again.
-    """
-    if not names or is_factory_admin(viewer):
-        return
-    login = await github_login(session, viewer)
-    if login is None:
-        detail = f"Choosing {', '.join(names)} needs admin on it on GitHub: sign in with GitHub"
-        raise HTTPException(HTTPStatus.UNPROCESSABLE_CONTENT, detail)
-    try:
-        refused = await _any_admin(github_app.shared_app(settings), [login], names)
-    except AccessUnresolvedError, GitHubAppConfigError:
-        detail = f"GitHub could not confirm that {login} is admin on {', '.join(names)} now: try again"
-        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, detail) from None
-    if refused:
-        detail = f"{login} is not admin on {', '.join(refused)} on GitHub: {RULE}"
-        raise HTTPException(HTTPStatus.UNPROCESSABLE_CONTENT, detail)

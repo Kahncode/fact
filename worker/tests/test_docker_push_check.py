@@ -84,6 +84,9 @@ class RunGitHub:
     async def revoke(self, token: str) -> None:
         pass
 
+    def held_tokens(self, run_id: str) -> list[str]:  # noqa: ARG002 - every command of the run gets the one token
+        return [READ_TOKEN]
+
 
 @pytest.fixture
 async def api_run_id(client: httpx.AsyncClient) -> AsyncIterator[str]:

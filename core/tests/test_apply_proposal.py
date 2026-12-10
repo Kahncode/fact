@@ -3,7 +3,6 @@
 import pytest
 from fact.core.github import GitHubError
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit, subject_refusal
-from fact.core.tasks.github_writes import CONTEXT_END, CONTEXT_START
 from fact.core.tasks.proposals import apply, marker, with_criteria
 from fake_github_tracker import REPO, FakeTracker, source
 from pydantic import ValidationError
@@ -82,10 +81,9 @@ async def test_an_issue_a_person_opened_with_a_proposed_marker_is_not_taken_for_
     assert tracker.creates == 1
 
 
-async def test_edits_change_only_what_they_name_and_keep_the_context_section() -> None:
+async def test_edits_change_only_what_they_name() -> None:
     tracker = FakeTracker()
-    context = f"{CONTEXT_START}\nfact's\n{CONTEXT_END}\n"
-    old = tracker.add("Old", ("fact:planned", "priority:low"), f"Old text.\n\n{context}")
+    old = tracker.add("Old", ("fact:planned", "priority:low"), "Old text.\n\n<!-- an old comment -->\n")
     blocker = tracker.add("Blocker", ("fact:ready",))
     edit = TaskEdit(key=_key(old), body="New text.", acceptance_criteria=["works"], ready=True, priority="high")
     proposal = Proposal(
@@ -98,7 +96,7 @@ async def test_edits_change_only_what_they_name_and_keep_the_context_section() -
     assert result.edited == [_key(old), _key(blocker)]
     issue = tracker.issues[old]
     assert issue["title"] == "Old"
-    assert issue["body"] == f"New text.\n\n## Acceptance criteria\n\n- [ ] works\n\n{context}"
+    assert issue["body"] == "New text.\n\n## Acceptance criteria\n\n- [ ] works\n"  # nothing of the old body kept
     assert tracker.labels(old) == {"fact:ready", "priority:high"}
     assert tracker.status(old) == "Todo"
     assert tracker.issues[blocker]["title"] == "Blocker, renamed"
@@ -129,7 +127,6 @@ async def test_another_apply_brings_a_task_it_created_in_line_with_the_proposal(
     first = ProposedTask(ref="t", title="Old", body="Old text.", priority="low")
     await apply(source(tracker), Proposal(create=[first]), RUN)
     (n,) = tracker.issues
-    tracker.issues[n]["body"] += f"\n{CONTEXT_START}\nfact's\n{CONTEXT_END}\n"
 
     moved = ProposedTask(ref="t", title="New", body="New text.", priority="high", ready=True)
     await apply(source(tracker), Proposal(create=[moved]), RUN)
@@ -137,15 +134,14 @@ async def test_another_apply_brings_a_task_it_created_in_line_with_the_proposal(
     assert tracker.creates == 1
     issue = tracker.issues[n]
     assert issue["title"] == "New"
-    assert issue["body"].startswith("New text.\n\n<!-- fact:proposed run-1/t -->\n")
-    assert f"{CONTEXT_START}\nfact's\n{CONTEXT_END}" in issue["body"]
+    assert issue["body"] == "New text.\n\n<!-- fact:proposed run-1/t -->\n"
     assert tracker.labels(n) == {"fact:ready", "priority:high"}
     assert tracker.status(n) == "Todo"
 
 
-async def test_a_criteria_only_edit_keeps_the_context_section_and_the_marker() -> None:
+async def test_a_criteria_only_edit_keeps_the_marker() -> None:
     tracker = FakeTracker()
-    tail = f"<!-- fact:proposed run-0/t -->\n{CONTEXT_START}\nfact's\n{CONTEXT_END}\n"
+    tail = "<!-- fact:proposed run-0/t -->\n"
     n = tracker.add("T", ("fact:planned",), f"Text.\n\n## Acceptance criteria\n\n- [ ] old\n\n{tail}")
 
     await apply(source(tracker), Proposal(edit=[TaskEdit(key=_key(n), acceptance_criteria=["new"])]), RUN)
@@ -194,8 +190,8 @@ async def test_only_the_labels_fact_defines_are_written_and_the_others_are_named
 
 async def test_no_fact_label_is_written_by_name_and_each_is_named() -> None:
     tracker = FakeTracker()
-    old = tracker.add("Old", ("fact:ready", "fact:running", "fact:foo", "type:bug"))
-    own = ["fact:running", "fact:ready", "fact:foo"]
+    old = tracker.add("Old", ("fact:ready", "fact:needs-human", "fact:foo", "type:bug"))
+    own = ["fact:needs-human", "fact:ready", "fact:foo"]
     edit = TaskEdit(key=_key(old), add_labels=own, remove_labels=[*own, "type:bug"])
     proposal = Proposal(create=[ProposedTask(ref="t", title="T", labels=own)], edit=[edit])
 
@@ -203,7 +199,7 @@ async def test_no_fact_label_is_written_by_name_and_each_is_named() -> None:
 
     new = _by_title(tracker)["T"]
     assert tracker.labels(new) == {"fact:planned"}  # its `ready` field decides, not its labels
-    assert tracker.labels(old) == {"fact:ready", "fact:running", "fact:foo"}  # none removed, the type is
+    assert tracker.labels(old) == {"fact:ready", "fact:needs-human", "fact:foo"}  # none removed, the type is
     assert result.dropped_labels == {_key(new): own, _key(old): own}  # each named once
 
 

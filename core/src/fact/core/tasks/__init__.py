@@ -2,6 +2,7 @@
 
 from fact.core.tasks.base import (
     DROPPED,
+    EDIT_TASK_PREFIX,
     SESSION_TASK_PREFIX,
     TaskKey,
     TaskSource,
@@ -10,6 +11,7 @@ from fact.core.tasks.base import (
     dependency_key,
     drop_comment,
     internal_key,
+    is_edit_task,
     is_internal,
     is_issue,
     is_session_task,
@@ -24,6 +26,7 @@ from fact.core.tasks.views import TaskState, TaskView
 
 __all__ = [
     "DROPPED",
+    "EDIT_TASK_PREFIX",
     "SESSION_TASK_PREFIX",
     "GitHubIssuesSource",
     "InternalTask",
@@ -38,6 +41,7 @@ __all__ = [
     "dependency_key",
     "drop_comment",
     "internal_key",
+    "is_edit_task",
     "is_internal",
     "is_issue",
     "is_session_task",

@@ -3,6 +3,8 @@ title: Not happy? Fork it.
 mark: Fork it.
 ctas:
   - { label: Fork it on GitHub, link: github, primary: true }
+  # hidden while no donation link is set (src/data/links.yaml)
+  - { label: Sponsor, link: sponsor }
 illustration:
   {
     name: fork,

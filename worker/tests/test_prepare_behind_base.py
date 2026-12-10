@@ -1,4 +1,4 @@
-"""`prepare_workspace` names the repositories whose resumed branch lacks the base's head, for the run to merge it."""
+"""`prepare_workspace` names each resumed branch's remote head, and those lacking the base's head, for the run to merge it."""
 
 import subprocess
 from pathlib import Path
@@ -19,6 +19,12 @@ BRANCH = "fact/gh-111"
 def _git(*args: str, cwd: Path) -> None:
     result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)  # noqa: S603, S607
     assert result.returncode == 0, result.stderr
+
+
+def _rev(cwd: Path, ref: str) -> str:
+    argv = ["git", "rev-parse", ref]
+    result = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, check=False)  # noqa: S603
+    return result.stdout.strip()
 
 
 def _commit(seed: Path, name: str, ref: str) -> None:
@@ -62,3 +68,6 @@ async def test_prepare_names_a_resumed_branch_the_base_moved_past(
     handle = await ActivityEnvironment().run(WorkspaceActivities(runner, reporter).prepare_workspace, spec)
 
     assert handle.behind_base == behind
+    remote = _rev(bare, f"refs/heads/{BRANCH}")
+    heads = {name: (h.branch, h.sha, h.author) for name, h in handle.remote_heads.items()}
+    assert heads == ({FULL_NAME: (BRANCH, remote, "seed")} if pushed else {})  # the run's starting point, or none

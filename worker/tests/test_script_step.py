@@ -1,5 +1,6 @@
 """Project `Script` steps: the `script_step` activity on a local runner, and the step type in a faked workflow."""
 
+import json
 import subprocess
 from datetime import timedelta
 from pathlib import Path
@@ -22,10 +23,10 @@ from fact.worker.activities.script import ScriptActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
-from script_workflows import DescribedByAScript, RunnerOnly, Scripted, ScriptedWithoutACheckout
+from script_workflows import DescribedByAScript, RunnerOnly, ScriptContext, Scripted, ScriptedWithoutACheckout
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
-from standard_inputs import REPO, run_input
+from standard_inputs import KEY, REPO, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity
 from temporalio.testing import ActivityEnvironment
@@ -87,6 +88,8 @@ async def test_the_exit_code_is_the_outcome(
         run_id=run_id,
         stage_id="deploy",
         attempt=1,
+        project="acme",
+        task=run_input(run_id).task,
         handle=handle,
         argv=["python", "-c", f"print('bye'); raise SystemExit({code})"],
         wants_result=False,
@@ -175,6 +178,39 @@ async def test_a_script_without_a_checkout_runs_in_its_folder_and_the_workspace_
     ]
 
 
+async def test_a_script_with_no_input_gets_the_run_context_from_the_framework(
+    scripts: ScriptActivities, settings: Settings, run_id: str
+) -> None:
+    run = run_input(run_id)
+    task = run.task.model_copy(
+        update={"labels": ["type:feature", "area:ui"], "body": "Make a widget.", "acceptance_criteria": ["It spins"]}
+    )
+    fakes = FakeActivities(workspaces=str(settings.workspaces_dir))
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, ScriptContext, real=[scripts.script_step]):
+        result = await env.client.execute_workflow(
+            ScriptContext.run,
+            run.model_copy(update={"task": task}),
+            id="run-script-context",
+            task_queue=WORKFLOW_QUEUE,
+            result_type=RunResult,
+        )
+
+    assert json.loads(result.summary) == {  # the run made no output: it ends `nothing_to_do`, with this summary
+        "run_id": run_id,
+        "stage_id": "context",
+        "attempt": 1,
+        "project": "acme",
+        "task": {
+            "key": KEY,
+            "title": "Add a widget",
+            "labels": ["type:feature", "area:ui"],
+            "body": "Make a widget.",
+            "acceptance_criteria": ["It spins"],
+        },
+    }
+
+
 async def test_a_runner_only_workflow_prepares_no_checkout_and_max_duration_is_the_limit(
     settings: Settings, run_id: str
 ) -> None:
@@ -239,6 +275,8 @@ async def test_a_read_only_script_that_commits_gets_a_warning_on_its_step(
         run_id=run_id,
         stage_id="audit",
         attempt=1,
+        project="acme",
+        task=run_input(run_id).task,
         handle=handle,
         argv=["python", "-c", commit],
         repo=REPO,

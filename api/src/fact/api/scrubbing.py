@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, UOWTransaction
 # `table.column` of what agents and people wrote
 SCRUBBED = frozenset({
     "audit_log.detail",  # a person's gate note, instructions, a stop reason
+    "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
     "notifications.refusal",  # a refused version's error, from the project's code
@@ -50,6 +51,8 @@ EXEMPT: dict[str, str] = {
     "github_dispatches.run_id": _ID,
     "github_dispatches.repository": _NAME,
     "github_dispatches.actions_run_id": "GitHub's id",
+    "lost_runs.run_id": _ID,
+    "lost_runs.restart_run_id": _ID,
     "notifications.run_id": _ID,
     "notifications.task_key": _ID,
     "notifications.notification_type": _ENUM,
@@ -150,6 +153,7 @@ EXEMPT: dict[str, str] = {
     "tasks.workflow": _NAME,
     "tasks.source_path": "a file's path in the repository",
     "tasks.subject": _NAME,
+    "tasks.onboarding_choices": "New project's choices: enum values (`OnboardingChoices`)",
     "upgrade_restarts.run_id": _ID,
     "upgrade_restarts.cause": _ENUM,
     "usage_gate.answer": "usage windows: numbers and times",

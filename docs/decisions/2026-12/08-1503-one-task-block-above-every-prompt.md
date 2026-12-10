@@ -1,0 +1,7 @@
+# One task block above every agent prompt, owned by the framework
+
+**What:** #528. `fact.worker.prompts.task_block` renders the task once, ahead of every new agent session's first prompt (`first_prompt`): `# Task <key>: <title>`, `## Labels` (or `(none)`), `## Description`, `## Acceptance criteria` (or `(none listed)`) and, after a stopped run, the handoff note. A resumed session gets no block again. The task placeholders `$task_id`, `$task_title`, `$task_body`, `$acceptance_criteria`, `$task_labels` and `$handoff` are gone from `variables`; the prompts of fact, the factory and the scaffold template refer to "the task above", and a prompt still naming one fails with a `PromptError` that says to delete it (`TASK_PLACEHOLDERS`). Projects' prompts change, so fact moved to 0.14.0.
+
+**Why:** each prompt chose by hand which task placeholders it showed, and they drifted: only `implement` had the labels, `learn` had no acceptance criteria, only three had the handoff note, the factory's `write` had no title. One block the framework owns gives every step the same task and leaves a prompt only what its step does.
+
+**Choices:** the task asked for `$task_labels` in the other prompts; adding it to each one by hand was rejected because the next placeholder would drift the same way. A former placeholder fails loudly instead of rendering empty, so a project's old prompt is fixed rather than silently losing the task.

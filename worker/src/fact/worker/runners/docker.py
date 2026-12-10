@@ -162,8 +162,9 @@ class DockerRunner:
             await docker_cli.docker_ok(run)
             await self._run(spec.run_id, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
             await self._run(spec.run_id, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
-            if spec.light:
-                branches = {repo.full_name: await self._worktree(spec, repo, blobless) for repo in spec.repos}
+            if cache is not None:  # light: clones of the cache volume, while no refresh resets it
+                async with docker_cache.lock(self._settings.workspaces_dir, cache):
+                    branches = {repo.full_name: await self._worktree(spec, repo, blobless) for repo in spec.repos}
             else:
                 branches = {repo.full_name: await self._clone(spec, repo, full_names) for repo in spec.repos}
             await self._write(spec.run_id, WORKSPACE / WORKSPACE_MD, workspace_md(spec, branches))

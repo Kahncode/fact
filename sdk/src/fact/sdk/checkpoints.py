@@ -9,14 +9,16 @@ during the step pushes its commits before the handoff note and the teardown. On 
 job's time limit like any workspace activity (`GitHubRunnerSteps.within_limit`): one still running at the limit is
 cancelled and counts as not pushed.
 
-A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the foreign-head guard accepts it) and
+A checkpoint is only a push: every commit it pushes joins `pushed_heads` (so the run owns it, `fact.sdk.heads`) and
 `pushed`, the last commit per repository, which the handoff note names. It records no output and never touches a PR.
 It also notes the repositories whose clone holds uncommitted changes (`dirty`), which a long wait's teardown keeps.
 Best effort: a failed push is a warning on its step and the run goes on. A push refused as not a fast-forward, the
-remote branch holding a commit this run did not push, ends the run `needs_human`, as does one fact refused because its
+remote branch holding a commit this run did not push, ends the run `needs_human`, as any taken-over branch does
+(`fact.sdk.heads`), as does one fact refused because its
 commits hold a secret the runner holds (`CheckpointResult.secret`; the commits stay in the workspace).
 
-A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow):
+A planning run checkpoints in `planning` mode instead (`docs/spec/08-planning.md`, The planner; set by its workflow),
+with a paths limit when its session has one (`Interactive(paths=...)`, AI edit's `.fact/**`) but never a read-only one:
 it commits what the clones hold and pushes the session's work branch (`fact/<safe key>`) as any run's task branch,
 never the default branch, which only the session's commit reaches (`fact.sdk.planning`). A clone whose commit's
 merge stopped on a conflict pushes nothing (`conflict`), which stays on the component until the next checkpoint, for
@@ -186,6 +188,8 @@ class CheckpointSteps(Component):
         if handle is None:
             return True
         attempt = run.attempts(CHECKPOINT_STAGE) + 1  # claimed only once a step is recorded
+        # a planning checkpoint takes a paths limit (`Interactive(paths=...)`, AI edit's), never a read-only one
+        limit = self.limit if self.limit is not None and not (self.planning and self.limit.read_only) else None
         spec = CheckpointInput(
             run_id=run.input.run_id,
             handle=handle,
@@ -193,10 +197,10 @@ class CheckpointSteps(Component):
             pushed_heads=sorted(run.pushed_heads),
             attempt=attempt,
             planning=self.planning,
-            allowed_paths=list(self.limit.paths) if self.limit is not None and not self.planning else [],
-            read_only=self.limit is not None and self.limit.read_only and not self.planning,
-            since=dict(self.limit.since) if self.limit is not None and not self.planning else {},
-            since_trees=dict(self.limit.trees) if self.limit is not None and not self.planning else {},
+            allowed_paths=list(limit.paths) if limit is not None else [],
+            read_only=limit is not None and limit.read_only,
+            since=dict(limit.since) if limit is not None else {},
+            since_trees=dict(limit.trees) if limit is not None else {},
         )
         # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
         call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)

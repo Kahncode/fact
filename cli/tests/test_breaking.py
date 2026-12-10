@@ -179,7 +179,7 @@ def test_a_breaking_upgrade_stops_the_runs_upgrades_and_starts_their_tasks_again
     assert [g.factory for g in generations.all_generations(workers.directory)] == [NEW]
 
     assert factory.tick() is None
-    assert api.started == ["gh:o/acme#1", "gh:o/acme#2"]  # manual starts: the hold released, `$handoff` given
+    assert api.started == ["gh:o/acme#1", "gh:o/acme#2"]  # manual starts: the hold released, the handoff note given
     assert api.scheduler is True
     assert not factory.breaking.active
 

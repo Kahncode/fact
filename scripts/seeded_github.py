@@ -243,7 +243,7 @@ def install(demo_yaml: str) -> None:
 
 
 async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str) -> None:
-    """Write the demo issues into the task mirror as the task sync would, with what blocks each one."""
+    """Write the demo issues into the task mirror as the task sync would, with their body and what blocks each one."""
     now = datetime.now(UTC)
     async with sessions() as session:
         for number, issue in _issues().items():
@@ -254,6 +254,7 @@ async def mirror_tasks(sessions: async_sessionmaker[AsyncSession], project: str)
                     project=project,
                     repo=TASKS_REPO,
                     title=issue["title"],
+                    body=issue["body"],  # a reader who may not write is shown the task from the mirror only
                     state="open",
                     labels=labels,
                     priority=priority(labels),

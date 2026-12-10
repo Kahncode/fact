@@ -107,6 +107,15 @@ def test_a_web_change_runs_the_web_checks_and_no_pytest() -> None:
     assert planned(["web/src/routes/plan.tsx"]) == [*WEB_LINT, "(in web/) pnpm test"]
 
 
+def test_a_tare_change_runs_only_tares_own_checks_in_its_folder() -> None:
+    assert planned(["tare/src/tare/detect.py", "tare/uv.lock"]) == [
+        "(in tare/) uv run ruff check .",
+        "(in tare/) uv run black --check .",
+        "(in tare/) uv run pytest",
+    ]
+    assert planned(["tare/README.md"]) == []
+
+
 def test_paths_with_backslashes_are_read_as_posix() -> None:
     assert pytest_run(["worker\\src\\fact\\worker\\slots.py"]) == ["uv run pytest worker/tests"]
 

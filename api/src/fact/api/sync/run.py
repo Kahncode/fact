@@ -14,7 +14,8 @@ slot (or the request for one) of every run that ended still holding it (`fact.ap
 the old webhook deliveries (`fact.api.webhooks.deliveries`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then the end of every open run whose Temporal
-workflow already closed (`fact.api.sync.closed_runs`), then `start_next` for every pool (`start_all`), so a slot that
+workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
+then the termination of every open workflow no run row holds (`fact.api.sync.orphans`), then `start_next` for every pool (`start_all`), so a slot that
 frees is used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
 
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
@@ -41,6 +42,7 @@ from fact.api.sync.changes import Changes, read_changes
 from fact.api.sync.closed_runs import record_closed_runs
 from fact.api.sync.crawl import Crawled, crawl_repo
 from fact.api.sync.hydrate import Hydrated, hydrate_due
+from fact.api.sync.orphans import terminate_orphans
 from fact.api.sync.pull_requests import PullRequests, read_pull_requests
 from fact.api.sync.schedules import read_schedules_into_mirror
 from fact.api.temporal import TemporalConnection
@@ -71,6 +73,7 @@ class SyncReport:
     schedules: ScheduleSync | None = None  # what the pass changed in Temporal's Schedules; None: not reached
     finished: bool = True  # False: the time box cut it
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
+    orphans: list[str] = field(default_factory=list)  # open workflows with no run row, terminated
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
 
@@ -181,11 +184,12 @@ async def _sweep(session: AsyncSession, report: SyncReport) -> None:
 
 async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline) -> SyncReport:
     """
-    Run one pass, record the runs whose workflow closed, then `start_next` for every pool.
+    Run one pass, reconcile the runs with Temporal both ways, then `start_next` for every pool.
 
     `state` carries what a start needs (as `app.state` does).
     """
     report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
     report.reconciled = await record_closed_runs(state)
+    report.orphans = await terminate_orphans(state, datetime.now(UTC))
     report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report

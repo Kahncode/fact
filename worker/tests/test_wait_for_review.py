@@ -90,6 +90,8 @@ class FakeGitHub:
             return httpx.Response(200, json=self.reviews.get(int(path.split("/")[-2]), []))
         if path.endswith("/comments"):
             return httpx.Response(200, json=self.comments.get(path.removeprefix(f"/repos/{REPO}"), []))
+        if path.startswith(f"/repos/{REPO}/commits/"):
+            return httpx.Response(200, json={"author": None, "commit": {"author": {"name": "Pat Maintainer"}}})
         number = int(path.rsplit("/", 1)[-1])
         self.seen.append(number)
         bodies = self.polls[number]
@@ -124,17 +126,21 @@ def private_key() -> str:
     ).decode()
 
 
-async def _wait(
+async def _wait(  # noqa: PLR0913 - the PRs, and what the run handled and owns
     fake: FakeGitHub,
     private_key: str,
     prs: list[PRRef],
     handled: tuple[int, ...] = (),
     since: datetime | None = None,
+    *,
+    own: tuple[str, ...] = (),
 ) -> list[ReviewEvent]:
     """Run rounds as Temporal's retries do, one activity attempt each, until one finds an event."""
     github = GitHubApp(1, private_key, api_url="https://gh.test", transport=httpx.MockTransport(fake.handle))
     activities = ReviewWaitActivities(github)
-    spec = WaitForReviewInput(run_id="r", prs=prs, handled_reviews=list(handled), reviews_since=since)
+    spec = WaitForReviewInput(
+        run_id="r", prs=prs, handled_reviews=list(handled), reviews_since=since, own_heads=list(own)
+    )
     for _ in range(MAX_ROUNDS):
         try:
             return await ActivityEnvironment().run(activities.wait_for_review, spec)
@@ -158,6 +164,22 @@ async def test_open_then_merged_on_the_current_head(private_key: str) -> None:
 async def test_a_round_returns_every_pr_it_found_an_event_on(private_key: str) -> None:
     fake = FakeGitHub(polls={7: [OPEN, MERGED], 8: [OPEN, OPEN, CLOSED]})
     assert _event_types(await _wait(fake, private_key, [_pr(7), _pr(8)])) == [(7, "merged")]
+
+
+async def test_a_head_the_run_did_not_push_is_returned_before_any_review(private_key: str) -> None:
+    fake = FakeGitHub(
+        polls={7: [{**OPEN, "head": {"sha": HEAD, "ref": "fact/gh-7"}}]}, reviews={7: [_review(1, "APPROVED")]}
+    )
+    (event,) = await _wait(fake, private_key, [_pr(7)], own=("head1",))
+    assert (event.review_event_type, event.review_id, event.pr.head_sha) == ("taken_over", None, HEAD)
+    assert event.head is not None
+    assert (event.head.branch, event.head.author) == ("fact/gh-7", "Pat Maintainer")  # git's name: no GitHub login
+
+
+async def test_a_head_the_run_pushed_lets_the_review_through(private_key: str) -> None:
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: [_review(1, "APPROVED")]})
+    (event,) = await _wait(fake, private_key, [_pr(7)], own=("head1", HEAD))
+    assert (event.review_event_type, event.review_id) == ("approved", 1)
 
 
 async def test_the_latest_approval_counts_on_any_commit_and_supersedes_the_earlier_ones(private_key: str) -> None:

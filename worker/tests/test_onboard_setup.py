@@ -6,13 +6,13 @@ from fact.core.activity_contract import REPOSITORY_SETUP
 from fact.core.enums import RunOutcome
 from fact.core.onboarding import HomeState, RepositorySetupInput, RepositorySetupResult
 from fact.core.repository_setup import RepositorySetup, SetupCheck, SetupCheckId, SetupStatus
-from fact.core.types import RunResult
+from fact.core.types import RunInput, RunResult
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import REPO
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
-from test_onboard_workflow import BOTH, CHOICES, Onboard, Onboarding, _asked, _home, _input
+from test_onboard_workflow import REVIEW, Onboard, Onboarding, _asked, _home, _input
 
 
 def _checklist(full_name: str) -> RepositorySetup:
@@ -35,6 +35,11 @@ class WithSetup(Onboarding):
         return RepositorySetupResult(repositories=[_checklist(spec.home)])
 
 
+def _github_issues() -> RunInput:
+    """Return the run input with New project's defaults: the home's GitHub issues are the tasks."""
+    return _input().model_copy(update={"onboarding_choices": {}})
+
+
 async def _run(onboarding: WithSetup) -> RunResult:
     real = [
         onboarding.detect_home,
@@ -49,7 +54,7 @@ async def _run(onboarding: WithSetup) -> RunResult:
     async with workers(env.client, FakeActivities(gate_decisions=None), Onboard, real=real):
         onboarding.client = env.client
         handle = await env.client.start_workflow(
-            Onboard.run, _input(), id="run-onboard", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            Onboard.run, _github_issues(), id="run-onboard", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
         try:
             return await handle.result()
@@ -58,11 +63,11 @@ async def _run(onboarding: WithSetup) -> RunResult:
 
 
 async def test_every_check_advice_or_unknown_still_goes_on_to_review_and_the_pr() -> None:
-    onboarding = WithSetup(_home(HomeState.NO_FACT), decisions=BOTH, review_notes=["again"])
+    onboarding = WithSetup(_home(HomeState.NO_FACT), decisions=REVIEW, review_notes=["again"])
 
     result = await _run(onboarding)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    assert _asked(onboarding) == ["configure", "review", "review"]
+    assert _asked(onboarding) == ["review", "review"]
     [setup] = onboarding.setups  # once, not again for each review round
-    assert (setup.home, setup.task_repository) == (REPO, CHOICES["task_source"])  # the person's choices
+    assert (setup.home, setup.task_repository) == (REPO, REPO)  # the home's issues, New project's default

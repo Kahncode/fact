@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
 
 // The app shell against the seeded API (`scripts/seeded_api.py`), whose one project is `demo`.
 

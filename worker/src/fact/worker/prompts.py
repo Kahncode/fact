@@ -77,26 +77,34 @@ def prompt_path(repo_root: Path, name: str) -> Path:
     return repo_root / prompt_file(name)
 
 
-def variables(task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = "") -> dict[str, str]:
-    """
-    Return the prompt's placeholders.
+# The task's own placeholders before the task block replaced them: a prompt still naming one is told what to change.
+TASK_PLACEHOLDERS = frozenset({"task_id", "task_title", "task_body", "acceptance_criteria", "task_labels", "handoff"})
 
-    Of the tracker, only the task's own text and its labels (`$task_labels`, a hint the agent weighs against the text)
-    go in: never its comments (untrusted input), parent or dependencies.
+
+def task_block(task: Task, handoff: str = "") -> str:
     """
-    criteria = "\n".join(f"- {c}" for c in task.acceptance_criteria)
-    labels = "\n".join(f"- {label}" for label in task.labels)
-    return {
-        "task_id": task.id,
-        "task_title": task.title,
-        "task_body": task.body,
-        "acceptance_criteria": criteria or "(none listed)",
-        "task_labels": labels or "(none)",
-        "context": context,
-        "workspace": workspace,
-        "stage_id": stage_id,
-        "handoff": handoff,
-    }
+    Return the task block every agent session's first prompt starts with, ahead of the step's own prompt.
+
+    The task's key and title, its labels (a hint the agent weighs against the text), its body, its acceptance criteria
+    and, after a stopped run of the task, its handoff note. Of the tracker, only the task's own text and its labels go
+    in: never its comments (untrusted input), parent or dependencies.
+    """
+    labels = "\n".join(f"- {label}" for label in task.labels) or "(none)"
+    criteria = "\n".join(f"- {c}" for c in task.acceptance_criteria) or "(none listed)"
+    parts = [
+        f"# Task {task.key}: {task.title}",
+        f"## Labels\n\n{labels}",
+        f"## Description\n\n{task.body.strip() or '(no description)'}",
+        f"## Acceptance criteria\n\n{criteria}",
+    ]
+    if handoff.strip():
+        parts.append(handoff.strip())
+    return "\n\n".join(parts) + "\n\n---\n\n"
+
+
+def variables(context: str, workspace: str, stage_id: str = "") -> dict[str, str]:
+    """Return the step's own placeholders; the task itself is the task block above the prompt (`task_block`)."""
+    return {"context": context, "workspace": workspace, "stage_id": stage_id}
 
 
 def sdk_api_text() -> str:
@@ -109,11 +117,23 @@ def render(template: str, values: dict[str, str]) -> str:
     try:
         return Template(template).substitute(values)
     except KeyError as exc:
-        msg = f"unknown placeholder ${exc.args[0]}; known: {', '.join(sorted(values))}"
+        name = exc.args[0]
+        if name in TASK_PLACEHOLDERS:
+            msg = (
+                f"placeholder ${name} was removed: fact puts the task (key, title, labels, body, acceptance criteria"
+                " and handoff note) above every prompt; delete it and refer to the task above"
+            )
+        else:
+            msg = f"unknown placeholder ${name}; known: {', '.join(sorted(values))}"
         raise PromptError(msg) from exc
     except ValueError as exc:  # a lone `$` not followed by a name
         msg = f"invalid placeholder: {exc}; write $$ for a literal $"
         raise PromptError(msg) from exc
+
+
+def first_prompt(template: str, values: dict[str, str], task: Task, handoff: str = "") -> str:
+    """Render a new session's first prompt: the task block, then the step's template rendered with `values`."""
+    return task_block(task, handoff) + render(template, values)
 
 
 def render_prompt(  # noqa: PLR0913, PLR0917
@@ -135,7 +155,8 @@ def render_prompt(  # noqa: PLR0913, PLR0917
 def render_template(  # noqa: PLR0913, PLR0917
     template: str, task: Task, context: str, workspace: str, stage_id: str = "", handoff: str = ""
 ) -> str:
-    return render(template, variables(task, context, workspace, stage_id, handoff))
+    """Render a new session's first prompt from a template's text (`first_prompt`)."""
+    return first_prompt(template, variables(context, workspace, stage_id), task, handoff)
 
 
 def output_schema(repo_root: Path, name: str) -> dict[str, Any]:

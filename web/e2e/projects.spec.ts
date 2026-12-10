@@ -1,9 +1,9 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // Projects and New project against the seeded API (`scripts/seeded_api.py`): `demo` has six runs, two failed, `widgets`
 // is onboarding and `empty` has nothing in it; its fake GitHub App also reaches `example/shop` and `example/no-config`.
 // The API registers the factory project, `_factory`, itself; `vault` is listed only to its own people (`roles.spec.ts`).
-// Creating a project is in `new-project.spec.ts`, as it starts a run.
+// Creating a project is in `new-project.spec.ts`.
 
 test("the projects list shows each project's state and numbers of the last 7 days", async ({
   page,
@@ -34,9 +34,11 @@ test("a project with nothing in it shows each tab's empty state", async ({ page 
   await expect(idle.getByRole("link", { name: /Nothing is running/ })).toBeVisible();
   await expect(page.getByRole("list", { name: "Items" })).toHaveCount(0);
 
-  // Insights has no empty state of its own: its overview loads, every figure at nothing
+  // no run in the range: Insights' overview shows its empty state in place of the charts
   await page.goto("/projects/empty/insights");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Insights/);
-  await expect(page.getByText("Loading the insights…")).toHaveCount(0);
-  await expect(page.getByText("Could not load the insights.")).toHaveCount(0);
+  await expect(page.getByText("No runs in this range")).toBeVisible();
+  await expect(page.getByText("Runs will show here.")).toBeVisible();
+  await expect(page.getByText("Total cost")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("img")).toHaveCount(0);
 });

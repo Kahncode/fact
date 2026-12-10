@@ -71,8 +71,10 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
   });
   // the merges of every version, as the chart counts them
   const everyVersion = { path: SCOPE.path, workflow: SCOPE.workflow, range: SCOPE.range };
-  const merged = region("PRs merged per day");
-  expect(drillOf(merged.getByRole("link", { name: "Nov 27, No human action: 1 PRs" }))).toEqual({
+  const merged = region("Change sets merged per day");
+  expect(
+    drillOf(merged.getByRole("link", { name: "Nov 27, No human action: 1 change sets" })),
+  ).toEqual({
     ...everyVersion,
     day: "2026-11-27",
     merged: "no_person",

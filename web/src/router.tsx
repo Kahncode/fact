@@ -10,6 +10,7 @@ import { LoginPage } from "@/routes/login";
 import { ProjectLayout } from "@/routes/project";
 import { NewProjectPage } from "@/routes/new-project";
 import { OnboardingPage } from "@/routes/onboarding";
+import { EditPage } from "@/routes/edit";
 import { NewPlanPage, PlanPage } from "@/routes/plan";
 import { ProjectsPage } from "@/routes/projects";
 import { RunPage } from "@/routes/run";
@@ -195,6 +196,26 @@ const projectNewPlanRoute = createRoute({
   },
 });
 
+// A project's AI edit, the session page's AI edit variant; `?message=` prefills its first message, sent only by Send.
+const projectEditRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "edit",
+  validateSearch: (search: Record<string, unknown>): { message?: string | undefined } => ({
+    message: typeof search.message === "string" && search.message ? search.message : undefined,
+  }),
+  component: function ProjectEdit() {
+    const { project } = projectEditRoute.useParams();
+    const navigate = projectEditRoute.useNavigate();
+    return (
+      <EditPage
+        project={project}
+        message={projectEditRoute.useSearch().message}
+        onStarted={() => void navigate({ search: {}, replace: true })}
+      />
+    );
+  },
+});
+
 // One run's page; the step attempt whose side panel is open is `?step=<id>`.
 const projectRunRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -275,6 +296,7 @@ export const routeTree = rootRoute.addChildren([
     projectTaskRoute,
     projectTaskPlanRoute,
     projectNewPlanRoute,
+    projectEditRoute,
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,

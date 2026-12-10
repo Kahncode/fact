@@ -146,7 +146,8 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     # of the two merged, fact merged r1
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
-    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    # r1 merged two PRs, one change set
+    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
 async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN401
@@ -234,7 +235,8 @@ async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(cli
     assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
     assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
-    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    # r1 merged two PRs, one change set
+    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
 @pytest.mark.usefixtures("seeded")
@@ -283,3 +285,21 @@ async def test_unknown_project_and_bad_window_are_refused(
     client: AsyncClient, path: str, params: dict[str, str], expected: HTTPStatus
 ) -> None:
     assert (await client.get(path, params=params)).status_code == expected
+
+
+async def test_an_ai_edit_counts_toward_the_project_it_edits_and_not_the_factory(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        fact = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        factory = await session.scalar(select(Project.id).where(Project.name == "_factory"))
+        session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=factory, for_project_id=fact))
+        session.add(_step("e1", "edit", 60, "0.5", hour=24))
+        await session.commit()
+
+    edited = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    factory_insights = (await client.get("/api/v1/projects/_factory/insights", params=WINDOW)).json()
+
+    assert (edited["runs"], Decimal(edited["cost_usd"])) == (1, Decimal("0.5"))
+    assert [Decimal(d["cost_usd"]) for d in edited["cost_days"]] == [Decimal(0), Decimal("0.5"), Decimal(0)]
+    assert factory_insights["runs"] == 0

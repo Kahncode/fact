@@ -135,6 +135,20 @@ class WorkspaceSpec(_Model):
     light: bool = False
 
 
+class BranchHead(_Model):
+    """
+    The commit a task branch (or its PR) points at, as read, and who made it.
+
+    `author` is the commit's author as its source reports it (GitHub's login, else the git author's name), read only
+    when the commit may not be the run's own; empty when not read.
+    """
+
+    repo: str  # GitHub "owner/repo"
+    branch: str
+    sha: str
+    author: str = ""
+
+
 class WorkspaceHandle(_Model):
     run_id: str
     root: str
@@ -144,6 +158,8 @@ class WorkspaceHandle(_Model):
     branches: dict[str, str] = Field(default_factory=dict)
     # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
     behind_base: list[str] = Field(default_factory=list)
+    # full name -> the remote task branch's head as prepared (`origin/<branch>`), absent when not pushed yet
+    remote_heads: dict[str, BranchHead] = Field(default_factory=dict)
     # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
     job_started_at: datetime | None = None
 
@@ -262,6 +278,12 @@ class RunInput(_Model):
     resumed_session: SavedSession | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
+    # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
+    # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
+    opening_context: str = ""
+    # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
+    # which the `onboard` workflow parses); None for any other run
+    onboarding_choices: dict[str, Any] | None = None
 
 
 class RunOutput(_Model):

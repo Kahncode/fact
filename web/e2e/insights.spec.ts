@@ -1,4 +1,6 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page } from "@playwright/test";
+
+import { expect, test } from "./fixtures";
 
 // The Insights tab against the seeded API (`scripts/seeded_api.py`): six runs of workflow `standard` created today, one
 // of which looped through implement and checks and one of which is running its implement step, and nine finished runs
@@ -17,7 +19,7 @@ test("switching the time range refetches the project's insights", async ({ page 
   const thirtyDays = insightsFrom((await first).url()) ?? "";
   await expect(page.getByRole("group", { name: "Runs", exact: true })).toContainText("15");
 
-  // Another scenario's change hints may refetch the 30 days meanwhile: wait for a request with another start.
+  // A change hint may refetch the 30 days meanwhile: wait for a request with another start.
   const next = page.waitForRequest((request) => {
     const from = insightsFrom(request.url());
     return from !== null && from !== thirtyDays;

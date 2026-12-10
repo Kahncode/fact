@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // Signed out, the UI shows nothing but its login page and a public project's pages (`demo`, `public.spec.ts`): every
 // other page sends you there, and back once signed in. `widgets` is private, `factory` the factory's own.
@@ -19,8 +19,8 @@ test.describe("signed out", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
 
   test("every page sends you to the login page", async ({ page }) => {
-    // One test loads every page in turn: on a busy CI runner (the dev server compiling, the other workers' scenarios
-    // running) that takes most of the default 30 s, so the budget grows with the pages, as a test per page would get.
+    // One test loads every page in turn: on a busy CI runner (the other workers' scenarios running) that takes most of
+    // the default 30 s, so the budget grows with the pages, as a test per page would get.
     test.setTimeout(PAGES.length * 10_000);
     for (const path of PAGES) {
       await page.goto(path);

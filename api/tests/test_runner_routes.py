@@ -107,7 +107,8 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
 ) -> None:
     own = await _runner(app, "docker")
     listed = await client.get("/api/v1/runner/projects", headers=own)
-    assert [p["name"] for p in listed.json()] == ["fact"]  # not `remote`, whose settings it cannot read
+    # not `remote`, whose settings it cannot read; the factory project on every pool (AI edit runs on its subject's)
+    assert [p["name"] for p in listed.json()] == ["_factory", "fact"]
     assert (await client.get("/api/v1/runner/active-runs", headers=own)).json() == {"active": 1}
     url = "/api/v1/runner/notifications"
     assert (await client.post(url, json=REFUSAL, headers=own)).status_code == HTTPStatus.NO_CONTENT

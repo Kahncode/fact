@@ -2,7 +2,14 @@
 Resolvers: how a project policy finds the project a request is about (`docs/spec/19-cloud.md`, Auth).
 
 Each reads the path: the project's name, a run id, a task key, a gate (through its run), a step (through its run) or
-an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404. When the path also names a project (`{project}`), a
+an artifact key (its `runs/<run>/` prefix), and returns the project or answers 404.
+
+A factory run with a subject project takes its access from the subject (`12-integrations.md`, Onboarding a project,
+Who acts on it; `16-decisions.md`, AI edit): the project it works for (`Run.for_project_id`, an AI edit), else its
+task's subject (`MirroredTask.subject`, a project's onboarding). It resolves to the subject, marked `subject`, and the
+policy asks `admin` on it for every action that is not a read: the subject's admins (and factory admins) answer its
+gates, stop it and use its session, its members and viewers read it. A subject deleted since (an abandoned onboarding)
+leaves the run the factory project's. When the path also names a project (`{project}`), a
 nested run, task, gate or artifact of another project answers 404 as well, never 403, so no probe learns which
 private names exist.
 """
@@ -12,7 +19,8 @@ from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
-from fact.core.models import Project, Run, Step
+from fact.core.factory_project import is_factory
+from fact.core.models import MirroredTask, Project, Run, Step
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +44,14 @@ class By(StrEnum):
 
 
 @dataclass(frozen=True)
+class Resolved:
+    """The project a request is about; `subject`: a factory run's subject, on which only its admins act."""
+
+    project: Project
+    subject: bool = False
+
+
+@dataclass(frozen=True)
 class Resolver:
     """Find a request's project `by` the path parameter `param` (a gate's `run_param` holds its run)."""
 
@@ -48,20 +64,20 @@ class Resolver:
         params = f"{self.param}, {self.run_param}" if self.by is By.GATE else self.param
         return f"by_{self.by}({params})"
 
-    async def __call__(self, request: Request, session: AsyncSession) -> Project:
+    async def __call__(self, request: Request, session: AsyncSession) -> Resolved:
         value = str(request.path_params.get(self.param, ""))
         named = request.path_params.get(PROJECT_PARAM)
         if self.by is By.PROJECT:
-            project = await _by_name(session, value)
+            found = _plain(await _by_name(session, value))
         elif self.by is By.TASK:
-            project = await _by_task(session, value, named)
+            found = _plain(await _by_task(session, value, named))
         elif self.by is By.STEP:
-            project = await _by_step(session, value)
+            found = await _by_step(session, value)
         else:
-            project = await _by_run(session, self._run_id(request, value))
-        if project is None or (named is not None and project.name != named):
+            found = await _by_run(session, self._run_id(request, value))
+        if found is None or (named is not None and found.project.name != named):
             raise not_found()
-        return project
+        return found
 
     def _run_id(self, request: Request, value: str) -> str:
         if self.by is By.GATE:  # a gate id is unique within its run only: its run is the path's
@@ -88,12 +104,41 @@ async def _by_name(session: AsyncSession, name: str) -> Project | None:
     return await session.scalar(select(Project).where(Project.name == name)) if name else None
 
 
-async def _by_run(session: AsyncSession, run_id: str) -> Project | None:
+def _plain(project: Project | None) -> Resolved | None:
+    return None if project is None else Resolved(project)
+
+
+async def _by_run(session: AsyncSession, run_id: str) -> Resolved | None:
+    """Return the project a run is about: a factory run's subject (`run_subject`), else its own."""
     run = await session.get(Run, run_id) if run_id else None
-    return None if run is None else await session.get(Project, run.project_id)
+    if run is None:
+        return None
+    if (subject := await run_subject(session, run)) is not None:
+        return Resolved(subject, subject=True)
+    return _plain(await session.get(Project, run.project_id))
 
 
-async def _by_step(session: AsyncSession, step_id: str) -> Project | None:
+async def run_subject(session: AsyncSession, run: Run) -> Project | None:
+    """
+    Return the subject a run takes its access from, None for none.
+
+    The project it works for (`Run.for_project_id`), else, for a factory run, its task's subject while that project
+    exists.
+    """
+    if run.for_project_id is not None:
+        return await session.get(Project, run.for_project_id)
+    own = await session.get(Project, run.project_id)
+    if own is None or not is_factory(own.name):
+        return None
+    task = await session.get(MirroredTask, run.task_id) if run.task_id is not None else None
+    if task is None:
+        task = await mirror_store.find(session, run.task_key)
+    if task is None or task.subject is None:
+        return None
+    return await _by_name(session, task.subject)
+
+
+async def _by_step(session: AsyncSession, step_id: str) -> Resolved | None:
     step = await session.get(Step, step_id) if step_id else None
     return None if step is None else await _by_run(session, step.run_id)
 

@@ -20,6 +20,9 @@ POOL_NAME = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"  # it names the runner queue `runner-<
 PoolType = Literal["local", "docker", "github"]  # where its runs execute: this machine, a container, or a GitHub job
 DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the run's container: `docker`, `github`
 CONTAINER_POOLS = frozenset({"docker", "github"})  # the pools that run each run in its own container
+RUNNER_POOLS = frozenset(
+    {"local", "docker"}
+)  # the pools whose runners poll `runner-<pool>` (a `github` one's job: its run's)
 GITHUB_POOL = "github"  # a pool whose runs each dispatch a GitHub Actions job, the run's only runner
 RUNNER_WORKFLOW = "fact-runner.yaml"  # the runner workflow a `github` pool dispatches, under `.github/workflows/`
 GITHUB_JOB_LIMIT = timedelta(hours=6)  # GitHub's limit on a hosted runner's job: GitHub kills the job past it

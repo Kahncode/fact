@@ -1,5 +1,5 @@
 """
-The write-back half of the GitHub Issues task source: comments, labels, status, the factory's context section, closing (done or dropped).
+The write-back half of the GitHub Issues task source: comments, labels, status, closing (done or dropped).
 
 `GitHubIssueWrites` is a mixin of `GitHubIssuesSource`, which provides `_client`; it also holds `_pages`, which both use. Each write goes to the repository
 the key names, with that repository's installation token; a key of another source is only logged.
@@ -24,27 +24,6 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 
 _UNPROCESSABLE = 422
-
-CONTEXT_START = "<!-- fact:context:start -->"
-CONTEXT_END = "<!-- fact:context:end -->"
-
-
-def with_context(body: str, section: str) -> str:
-    """
-    Return `body` with `section` between the context markers; every byte outside them is kept as it was.
-
-    The last start marker followed by an end marker delimits the section. Without such a pair (no markers, or broken
-    ones: a lone start, a lone end, an end before the start), a fresh pair is appended and the stray markers stay, so
-    text a person wrote after a lone start is never replaced. The section's own copies of the markers are dropped.
-    """
-    section = section.replace(CONTEXT_START, "").replace(CONTEXT_END, "").strip("\n")
-    start = body.rfind(CONTEXT_START)
-    end = body.find(CONTEXT_END, start + len(CONTEXT_START)) if start >= 0 else -1
-    if end >= 0:
-        return f"{body[: start + len(CONTEXT_START)]}\n{section}\n{body[end:]}"
-    separator = "" if not body else "\n" if body.endswith("\n") else "\n\n"
-    return f"{body}{separator}{CONTEXT_START}\n{section}\n{CONTEXT_END}\n"
-
 
 # GitHub's native issue statuses by name (`12-integrations.md`, "Issue status"), compared case-insensitively.
 NATIVE_STATUSES = {
@@ -163,18 +142,6 @@ class GitHubIssueWrites:
                 with suppress(GitHubNotFoundError):  # the issue does not have it
                     await client.delete(f"{path}/labels/{quote(label, safe='')}")
         log.info("task_labels_set", task_key=key, add=add, remove=remove)
-
-    async def write_context(self, key: str, section: str) -> None:
-        """Rewrite the body's context section from the issue as it is now (`with_context`); the rest stays."""
-        async with self._issue_client(key, "write_context") as issue:
-            if issue is None:
-                return
-            client, path = issue
-            body = str((await client.get(path)).json().get("body") or "")
-            updated = with_context(body, section)
-            if updated != body:
-                await client.patch(path, json={"body": updated})
-        log.info("task_context_written", task_key=key, chars=len(section))
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         """

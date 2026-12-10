@@ -11,6 +11,7 @@ from fact.core.activity_contract import (
     FACT_DIR_CHANGED,
     NOTIFY,
     PREPARE_WORKSPACE,
+    READ_OPEN_TASKS,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_OUTPUT,
@@ -31,6 +32,8 @@ from fact.core.activity_contract import (
     GateOpenedInput,
     HandoffInput,
     NotifyInput,
+    OpenTasks,
+    OpenTasksInput,
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
@@ -43,7 +46,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
-from fact.core.types import RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import BranchHead, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
@@ -85,6 +88,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     test_failures_after_address: int = 0  # `test` failures once `address_review` has run
     checked_out: str = BRANCH  # the branch `prepare_workspace` reports, as when another workspace holds `BRANCH`
     behind_base: bool = False  # whether `prepare_workspace` reports the resumed branch behind its base
+    remote_heads: list[str] = field(default_factory=list)  # the task branch's remote head at each prepare; then none
     fix_ci_outcome: StepOutcome = StepOutcome.PASSED
     resolve_outcome: StepOutcome = StepOutcome.PASSED  # how each `resolve_conflicts` session ends
     test_failures_after_resolve: int = 0  # `test` failures once a `resolve_conflicts` session has run
@@ -97,6 +101,8 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     changed: bool = True  # whether the run has a change (`workspace_changed`); False: a design run's empty diff
     slot_free: bool = True  # how `record_run_slot` answers a run asking for a slot; False: the test grants it
     sessions: dict[str, str] = field(default_factory=dict)  # the artifact store's saved sessions: key -> session id
+    open_tasks: OpenTasks = field(default_factory=OpenTasks)  # what `read_open_tasks` answers; none: no dedupe session
+    dedupe: StepResult | Exception | None = None  # how the `dedupe_follow_ups` session ends; None: a default pass
 
     @activity.defn(name=RECORD_RUN_STARTED)
     async def record_run_started(self, spec: RunStartedInput) -> None:
@@ -155,8 +161,16 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
         repos = {r.full_name: f"{root}/widget" for r in spec.repos}
         branches = dict.fromkeys(repos, self.checked_out)
         behind = list(repos) if self.behind_base else []
+        sha = self.remote_heads.pop(0) if self.remote_heads and spec.repos else ""
+        heads = {r.full_name: BranchHead(repo=r.full_name, branch=r.branch, sha=sha, author="octo") for r in spec.repos}
         return WorkspaceHandle(
-            run_id=spec.run_id, root=root, task_queue=RUNNER_QUEUE, repos=repos, branches=branches, behind_base=behind
+            run_id=spec.run_id,
+            root=root,
+            task_queue=RUNNER_QUEUE,
+            repos=repos,
+            branches=branches,
+            behind_base=behind,
+            remote_heads=heads if sha else {},
         )
 
     @activity.defn(name=TEARDOWN_WORKSPACE)
@@ -188,10 +202,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
             return scripted
         if spec.prompt_name in {"review", "classify", "review_reply", "answer"}:
             return self._judge(spec.prompt_name)
-        if spec.prompt_name == "learn":
-            if isinstance(self.learn, Exception):
-                raise self.learn
-            return self.learn
+        scripted_one = {"learn": self.learn, "dedupe_follow_ups": self.dedupe}.get(spec.prompt_name)
+        if scripted_one is not None:
+            if isinstance(scripted_one, Exception):
+                raise scripted_one
+            return scripted_one
         fixes = {"fix_ci": (self.fix_ci_outcome, "fixed CI"), "resolve_conflicts": (self.resolve_outcome, "resolved")}
         if spec.prompt_name == "resolve_conflicts":
             self.test_failures += self.test_failures_after_resolve
@@ -235,6 +250,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     async def workspace_changed(self, spec: WorkspaceChangedInput) -> bool:
         self._call(WORKSPACE_CHANGED, spec)
         return self.changed
+
+    @activity.defn(name=READ_OPEN_TASKS)
+    async def read_open_tasks(self, spec: OpenTasksInput) -> OpenTasks:
+        self._call(READ_OPEN_TASKS, spec)
+        return self.open_tasks
 
     def gates(self, name: str) -> list:
         """Return the calls of a gate activity for gates a person answers, without the review wait."""
@@ -294,6 +314,7 @@ async def workers(
         fakes.shell_step,
         fakes.fact_dir_changed,
         fakes.workspace_changed,
+        fakes.read_open_tasks,
     ]
     replaced = {activity_name(fn) for fn in real}
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)

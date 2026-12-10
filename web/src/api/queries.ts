@@ -2,6 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
 import type { operations } from "@/api/schema";
+import { detailOf } from "@/lib/api-errors";
 
 // Query keys start with the sort of row they show (`runs`, `steps`, `notifications`, `projects`, `tasks`,
 // `insights`), so a change hint from `/api/v1/stream` refetches by prefix (`@/lib/live-updates`).
@@ -122,6 +123,23 @@ export const reachableRepositoriesQuery = queryOptions({
     return data;
   },
 });
+
+/** Whether a repository's default branch has `.fact/project.yaml`: New project asks the template's options when not. */
+export function repositoryConfigQuery(fullName: string) {
+  const [owner = "", name = ""] = fullName.split("/");
+  return queryOptions({
+    queryKey: ["github", "repositories", fullName, "config"],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/github/repositories/{owner}/{name}/config", {
+        params: { path: { owner, name } },
+      });
+      if (error) {
+        throw new Error(detailOf(error, "the API refused"));
+      }
+      return data;
+    },
+  });
+}
 
 /** One notification, whatever the inbox's filter: the item a link (`?item=<id>`) opens, under its project if named. */
 export function notificationQuery(id: number, project?: string) {

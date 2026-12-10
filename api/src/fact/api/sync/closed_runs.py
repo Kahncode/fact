@@ -7,7 +7,11 @@ more than `GRACE` ago is described in Temporal; a closed workflow is recorded:
 
 - completed: `finished` with the outcome, `end` and outputs of its `RunResult`, `ended_at` its close time;
 - failed, terminated, timed out or canceled: `stopped`, its task held, as a forced stop records a workflow gone from
-  Temporal (`fact.api.stopped_run`).
+  Temporal (`fact.api.stopped_run`);
+- not found (Temporal lost or restored older, or past retention): `stopped`, reason `lost`, and its task started again
+  once (`fact.api.sync.lost_runs`).
+
+Any other error describing it (Temporal unreachable, a refusal, a timeout) leaves the run as it is.
 
 Each recorded end fires `run_ended`, which holds a failure-capped issue and fills the slot. What the run missed on its
 way out (task write-backs, the cost comment) is not retried.
@@ -24,6 +28,7 @@ from fact.api.run_totals import close_running_steps, lock_run
 from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.stopped_run import hold_stopped, record_stopped
+from fact.api.sync.lost_runs import record_lost
 from fact.api.temporal import connect_temporal
 from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
@@ -33,8 +38,8 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
-from temporalio.client import Client, WorkflowExecutionDescription, WorkflowExecutionStatus
-from temporalio.service import RPCError
+from temporalio.client import Client, WorkflowExecutionDescription, WorkflowExecutionStatus, WorkflowHandle
+from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
 
@@ -53,7 +58,8 @@ ENDED_BADLY = frozenset(
 async def record_closed_runs(state: State) -> list[str]:
     """Record every open run whose workflow closed (module docstring); return their workflow ids."""
     async with state.sessions() as session:
-        cutoff = datetime.now(UTC) - GRACE
+        now = datetime.now(UTC)
+        cutoff = now - GRACE
         query = select(Run.id).where(Run.status.in_(OPEN), Run.created_at < cutoff).order_by(Run.created_at)
         run_ids = list((await session.scalars(query)).all())
     if not run_ids:
@@ -66,7 +72,7 @@ async def record_closed_runs(state: State) -> list[str]:
     recorded: list[str] = []
     for run_id in run_ids:
         try:
-            ended = await _reconcile(state, client, run_id)
+            ended = await _reconcile(state, client, run_id, now)
         except Exception:  # one run's failure must not stop the others, nor the pass
             log.exception("run_reconcile_failed", run_id=run_id)
             continue
@@ -84,8 +90,8 @@ class _Ended:
     project: str | None  # None: its project is no longer registered, so there is no pool to fill
 
 
-async def _reconcile(state: State, client: Client, run_id: str) -> _Ended | None:
-    """Record the run's end if its workflow closed; what ended, or None when it is still open (or unknown)."""
+async def _reconcile(state: State, client: Client, run_id: str, now: datetime) -> _Ended | None:
+    """Record the run's end if its workflow closed or is gone; what ended, or None when it is still open (or unknown)."""
     async with state.sessions() as session:
         run = await session.get(Run, run_id)
         if run is None or run.status not in OPEN:
@@ -93,39 +99,52 @@ async def _reconcile(state: State, client: Client, run_id: str) -> _Ended | None
         handle = client.get_workflow_handle(run.workflow_id)
         try:
             described = await handle.describe()
-        except RPCError as exc:  # not found (never started, or past retention): left as it is
-            log.warning("run_reconcile_describe_failed", run_id=run.id, workflow_id=run.workflow_id, error=str(exc))
-            return None
-        status = described.status
-        if status == WorkflowExecutionStatus.COMPLETED:
-            result = await handle.result(result_type=RunResult)
-            if not await _record_finished(session, run, result, _closed_at(described)):
+        except RPCError as exc:
+            if exc.status != RPCStatusCode.NOT_FOUND:  # unreachable, refused, timed out: nothing is known
+                log.warning("run_reconcile_describe_failed", run_id=run.id, workflow_id=run.workflow_id, error=str(exc))
                 return None
-            log.info(
-                "run_reconciled",
-                run_id=run.id,
-                workflow_id=run.workflow_id,
-                temporal_status=status.name,
-                outcome=str(result.outcome),
-                outputs=[o.key for o in result.outputs],
-                ended_at=run.ended_at.isoformat() if run.ended_at else None,
-            )
-        elif status in ENDED_BADLY:
-            note = f"workflow {status.name.lower()} in Temporal"
-            await record_stopped(session, run, _closed_at(described))
-            hold_error = await hold_stopped(state.settings, session, run, note)
-            log.info(
-                "run_reconciled",
-                run_id=run.id,
-                workflow_id=run.workflow_id,
-                temporal_status=status.name,
-                outcome=str(run.outcome),
-                hold_error=hold_error,
-            )
+            if not await record_lost(state, session, run, now):
+                return None
         else:
-            return None
+            if not await _record_closed(state, session, handle, run, described):
+                return None
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
         return _Ended(run.workflow_id, run.task_key, project)
+
+
+async def _record_closed(
+    state: State, session: AsyncSession, handle: WorkflowHandle, run: Run, described: WorkflowExecutionDescription
+) -> bool:
+    """Record the end of a run whose workflow closed; False while it is still open, or if it ended meanwhile."""
+    status = described.status
+    if status == WorkflowExecutionStatus.COMPLETED:
+        result = await handle.result(result_type=RunResult)
+        if not await _record_finished(session, run, result, _closed_at(described)):
+            return False
+        log.info(
+            "run_reconciled",
+            run_id=run.id,
+            workflow_id=run.workflow_id,
+            temporal_status=status.name,
+            outcome=str(result.outcome),
+            outputs=[o.key for o in result.outputs],
+            ended_at=run.ended_at.isoformat() if run.ended_at else None,
+        )
+        return True
+    if status not in ENDED_BADLY:
+        return False
+    note = f"workflow {status.name.lower()} in Temporal"
+    await record_stopped(session, run, _closed_at(described))
+    hold_error = await hold_stopped(state.settings, session, run, note)
+    log.info(
+        "run_reconciled",
+        run_id=run.id,
+        workflow_id=run.workflow_id,
+        temporal_status=status.name,
+        outcome=str(run.outcome),
+        hold_error=hold_error,
+    )
+    return True
 
 
 async def _record_finished(session: AsyncSession, run: Run, result: RunResult, ended_at: datetime) -> bool:

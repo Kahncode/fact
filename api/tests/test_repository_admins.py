@@ -1,35 +1,29 @@
 """
-A project lists only repositories its admins administer: at `configure`, at activation and in each config version.
+A project lists only repositories its admins administer: at activation and in each config version.
 
 GitHub says each login's permission on each repository; the project's admins are its `project_access` rows.
 """
 
 from dataclasses import dataclass, field
 from http import HTTPStatus
-from typing import Any
 
 import httpx
 import pytest
-from fact.api.auth.access import Principal, Viewer
-from fact.api.onboarding import chosen_repositories
-from fact.api.repository_admins import require_chosen_admin
 from fact.api.run_start import FoundTask, admitted_workspace
-from fact.core.access_models import User
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.models import Project, Repository, Run
+from fact.core.models import Project, Repository
 from fact.core.project_config import ProjectConfig, RepositoryConfig
-from fact.core.settings import ProjectRef, Settings
-from fastapi import FastAPI, HTTPException
-from httpx import ASGITransport, AsyncClient
-from people import cookie_headers, person
-from run_start_env import Connection
+from fact.core.settings import ProjectRef
+from fastapi import FastAPI
+from httpx import AsyncClient
+from people import person
 from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.13"
+fact: "~0.15"
 workflows:
   default: standard
 runner_pool: local
@@ -88,22 +82,6 @@ def github(monkeypatch: pytest.MonkeyPatch) -> FakeGitHub:
     fake = FakeGitHub()
     monkeypatch.setattr(github_app, "shared_app", lambda _settings=None: fake)
     return fake
-
-
-class FakeTemporal:
-    """Start workflows and take gate answers, recording each answer's data."""
-
-    def __init__(self) -> None:
-        self.answers: list[dict[str, Any]] = []
-
-    async def start_workflow(self, *_args: object, **_kwargs: object) -> None:
-        return None
-
-    def get_workflow_handle(self, _workflow_id: str) -> FakeTemporal:
-        return self
-
-    async def execute_update(self, _name: str, answer: Any, **_kwargs: object) -> None:  # noqa: ANN401
-        self.answers.append(answer.data)
 
 
 async def _onboarding(client: AsyncClient) -> dict:
@@ -169,55 +147,6 @@ async def test_a_version_is_recorded_only_once_an_admin_administers_what_it_adds
     assert (recorded.status_code, again.status_code) == (HTTPStatus.OK, HTTPStatus.OK)
     assert await _status(app) == ("active", [HOME, LIB])
     assert github.asked == []  # recorded: a later version adding nothing asks nothing
-
-
-async def _viewer(app: FastAPI, login: str) -> Viewer:
-    await person(app, login, login=login)
-    async with app.state.sessions() as session:
-        user_id = await session.scalar(select(User.id).where(User.github_login == login))
-    return Viewer(Principal.USER, user_id=user_id)
-
-
-async def test_a_configure_answer_choosing_a_repository_the_person_does_not_admin_is_refused(
-    app: FastAPI, settings: Settings, github: FakeGitHub
-) -> None:
-    github.permissions[LIB] = {"ada": "write"}
-    ada = await _viewer(app, "ada")
-
-    async with app.state.sessions() as session:
-        with pytest.raises(HTTPException) as refused:
-            await require_chosen_admin(session, settings, ada, [LIB])
-        with pytest.raises(HTTPException) as unreachable:
-            await require_chosen_admin(session, settings, ada, ["acme/elsewhere"])  # the App does not reach it
-        github.permissions[LIB] = {"ada": "admin"}
-        await require_chosen_admin(session, settings, ada, [LIB])
-
-    assert refused.value.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
-    assert f"ada is not admin on {LIB}" in refused.value.detail
-    assert unreachable.value.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
-
-
-async def test_a_factory_admins_configure_answer_skips_the_check(
-    app: FastAPI, client: AsyncClient, github: FakeGitHub
-) -> None:
-    temporal = FakeTemporal()
-    app.state.temporal = Connection(temporal)  # type: ignore[arg-type]
-    run_id = (await _onboarding(client))["run_id"]
-    data = {"repositories": [{"full_name": HOME}, {"full_name": LIB, "role": "lib"}]}
-    async with app.state.sessions() as session:
-        run = await session.get(Run, run_id)
-        assert run is not None
-        assert await chosen_repositories(session, run, data) == [LIB]  # the home is not a choice
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
-    root = await person(app, "root", factory_admin=True)
-    async with AsyncClient(
-        transport=transport, base_url="http://test", headers=cookie_headers(root, "http://test")
-    ) as c:
-        answered = await c.post(f"/api/v1/runs/{run_id}/gates/configure", json={"decision": "approve", "data": data})
-
-    assert answered.status_code == HTTPStatus.OK, answered.text
-    assert temporal.answers == [data]
-    assert github.asked == []  # never asked
 
 
 async def test_a_runs_workspace_holds_only_the_repositories_the_api_admitted(app: FastAPI) -> None:

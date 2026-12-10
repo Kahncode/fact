@@ -122,7 +122,7 @@ def handle(tmp_path: Path, run_id: str) -> WorkspaceHandle:
     root = tmp_path / "ws"
     prompts = root / "widget" / ".fact" / "prompts"
     prompts.mkdir(parents=True)
-    (prompts / "implement.md").write_text("Implement $task_id: $task_title in $workspace\n$context", encoding="utf-8")
+    (prompts / "implement.md").write_text("Implement it in $workspace\n$context", encoding="utf-8")
     return WorkspaceHandle(run_id=run_id, root=str(root), task_queue="sandbox", repos={HOME: str(root / "widget")})
 
 

@@ -17,6 +17,7 @@ from typing import Any, ClassVar
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
+    from fact.core.change_set_inputs import PRDescription
     from fact.core.experiments import RunExperiments
     from fact.core.gates import (
         ANSWER_GATE,
@@ -125,6 +126,18 @@ class FactWorkflow:
         committing again retries, landing nothing and creating nothing twice.
         """
         return await self.fact_run.plan_commit.commit(proposal)
+
+    async def commit_pr(self, description: PRDescription) -> str:
+        """
+        Commit an editing session by opening its work branch as a PR: `await self.edit(commit=self.commit_pr)`.
+
+        AI edit's Open PR (`fact.sdk.planning`, `open_pr`): it checkpoints, pushes the work branch and opens its PR
+        with `description` (the session's output: the agent's title and summary), records the change set `open` and
+        ends the session, so the run ends `succeeded`. fact never merges it, and sends no `prs_ready`: the person who
+        asked reviews and merges it on GitHub. A failure raises `fact.sdk.planning.CommitError`, which the session says
+        and survives: opening again retries.
+        """
+        return await self.fact_run.plan_commit.open_pr(description)
 
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
         """Open a gate at `stage` and wait for a person's answer (`fact.sdk.human`)."""

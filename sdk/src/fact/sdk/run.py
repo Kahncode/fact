@@ -56,6 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.follow_ups import FollowUpSteps
     from fact.sdk.github_runner import GitHubRunnerSteps
+    from fact.sdk.heads import HeadSteps
     from fact.sdk.human import HumanSteps
     from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
@@ -107,7 +108,7 @@ class Run:
         self.prs: list[PRRef] = []  # from the last push, with the head SHA it pushed
         self.pushed_heads: set[str] = (
             set()
-        )  # every commit fact pushed (PR pushes, checkpoints); a PR head not in it is foreign
+        )  # every commit fact pushed (PR pushes, checkpoints); with `heads.start`, the run's own commits
         self.pushed: dict[str, str] = {}  # full name -> the last commit pushed there, for the handoff note
         self.merged_by_fact = False  # `merge_change_set` merged the change set: its end notifies no one
         self.fact_merged: set[tuple[str, int]] = set()  # the PRs (repo, number) `merge_change_set` merged
@@ -135,6 +136,7 @@ class Run:
         self.checkpoints = CheckpointSteps(self)
         self.checkpoints.planning = type(owner).planning
         self.long_waits = LongWaitSteps(self)
+        self.heads = HeadSteps(self)  # the commits the run owns: a task branch holding another ends it
         self.wakes = Wakes(self)
         self.github_runner = GitHubRunnerSteps(self)
         self.follow_up_steps = FollowUpSteps(self)
@@ -166,10 +168,15 @@ class Run:
         """Return how many attempts of `stage_id` started so far."""
         return self._attempts.get(stage_id, 0)
 
-    def next_attempt(self, stage_id: str) -> int:
-        """Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt."""
+    def next_attempt(self, stage_id: str, *, deadline: bool = True) -> int:
+        """
+        Return the next attempt number of `stage_id` (1, 2, ...): a run's steps are unique by stage and attempt.
+
+        `deadline=False` is for the run's own bookkeeping after its work (filing its follow-ups), which a GitHub runner
+        job's deadline does not stop: it runs no workspace activity.
+        """
         self.raise_if_stopped()
-        if not self.stopping:
+        if deadline and not self.stopping:
             self.github_runner.check_deadline()
         self._attempts[stage_id] = self._attempts.get(stage_id, 0) + 1
         self.human.note_stage(stage_id, self._attempts[stage_id])
@@ -217,6 +224,22 @@ class Run:
             await self._set_up(self.handle)
         return self.handle
 
+    async def checkout(self) -> WorkspaceHandle:
+        """
+        Return the run's default workspace with its checkout, preparing it if needed but running no `setup`.
+
+        For a framework session that only reads its context and the prompts (the follow-ups' `dedupe`): the workspace
+        as it is when a step set it up, else a fresh checkout, which a later `workspace()` still sets up.
+        """
+        if not self.checked_out:
+            self.handle = await self._prepare(checkout=True)
+            self.checked_out = True
+            await self.long_waits.restore()
+        if self.handle is None:  # `_prepare` with a checkout keeps it
+            msg = "the workspace was prepared without a handle"
+            raise RuntimeError(msg)
+        return self.handle
+
     async def _set_up(self, handle: WorkspaceHandle) -> None:
         """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
         for repo in handle.repos:
@@ -256,6 +279,9 @@ class Run:
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
         self.github_runner.note_workspace(handle)  # its job's start, from which its time limit counts
+        if checkout:  # a branch taken over during a long wait ends the run before any step runs on it
+            self.handle = handle  # so the run's end tears it down
+            self.heads.prepared(handle)
         return handle
 
     def forget_workspace(self) -> None:

@@ -15,6 +15,7 @@ import {
   type FileChange,
 } from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
+import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
@@ -37,10 +38,11 @@ export function PersonMessage({ author, body }: { author: string; body: string }
 }
 
 function AgentMessage({ message, project }: { message: Message; project: string }) {
+  const copy = useSessionCopy();
   return (
     <li className="flex max-w-[72ch] flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm">
-        <b className="font-medium">Planner</b>
+        <b className="font-medium">{copy.agent}</b>
         <span className="text-xs text-muted-foreground">
           <RelativeTime value={message.at} />
         </span>
@@ -142,6 +144,7 @@ export function Conversation({
   /** What an empty conversation says (a new session, before its first message). */
   empty?: ReactNode;
 }) {
+  const copy = useSessionCopy();
   const listed = useMemo(() => items(messages, run), [messages, run]);
   const waiting = session?.state === "waiting";
   const last = messages.at(-1);
@@ -169,7 +172,7 @@ export function Conversation({
         {session?.state === "thinking" && run && (
           <LiveTurn run={run} stageId={session.stage_id} since={last?.at} project={project} />
         )}
-        {session?.state === "committing" && <Note>Committing the plan…</Note>}
+        {session?.state === "committing" && <Note>{copy.committing}…</Note>}
         {ids.length > 0 && (
           <Choices
             ids={ids}
