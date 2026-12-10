@@ -426,7 +426,7 @@ uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api
 The answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
 tokens (`GET /api/v1/pools/<project>` a project's); if one leaks, `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`
 revokes it. A project's admins may create and revoke its pools' tokens too. Tokens made before pools were keyed by
-project (fact 0.15.1) name a pool no one declares any more: create new ones and revoke those.
+project (fact 0.16.0) name a pool no one declares any more: create new ones and revoke those.
 
 ## 11. Check the control plane
 

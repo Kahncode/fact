@@ -4410,6 +4410,23 @@ export interface components {
             /** Woke */
             woke?: string[];
         };
+        /** RunnerPoolOut */
+        RunnerPoolOut: {
+            /**
+             * Hold
+             * @default
+             */
+            hold: string;
+            /** Name */
+            name: string;
+            pause?: components["schemas"]["PoolPause"] | null;
+            /** Pool Type */
+            pool_type: string | null;
+            /** Runners */
+            runners?: components["schemas"]["RunnerSeen"][];
+            /** Tokens */
+            tokens: components["schemas"]["PoolTokenOut"][];
+        };
         /**
          * RunnerPoolSettings
          * @description A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).
@@ -4523,6 +4540,17 @@ export interface components {
             machine_id: string;
             /** Slots */
             slots: number;
+        };
+        /**
+         * RunnerServedPool
+         * @description A pool a runner may serve: its key, its owner and its settings as its owner declares them.
+         */
+        RunnerServedPool: {
+            /** Key */
+            key: string;
+            /** Project */
+            project: string;
+            settings: components["schemas"]["RunnerPoolSettings"];
         };
         /**
          * RunsHeld
@@ -5590,34 +5618,6 @@ export interface components {
             /** Has Config */
             has_config: boolean;
         };
-        /** RunnerPoolOut */
-        fact__api__routers__pool_tokens__RunnerPoolOut: {
-            /**
-             * Hold
-             * @default
-             */
-            hold: string;
-            /** Name */
-            name: string;
-            pause?: components["schemas"]["PoolPause"] | null;
-            /** Pool Type */
-            pool_type: string | null;
-            /** Runners */
-            runners?: components["schemas"]["RunnerSeen"][];
-            /** Tokens */
-            tokens: components["schemas"]["PoolTokenOut"][];
-        };
-        /**
-         * RunnerPoolOut
-         * @description A pool a runner may serve: its key, its owner and its settings as its owner declares them.
-         */
-        fact__api__routers__runner_projects__RunnerPoolOut: {
-            /** Key */
-            key: string;
-            /** Project */
-            project: string;
-            settings: components["schemas"]["RunnerPoolSettings"];
-        };
         /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
@@ -6171,7 +6171,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["fact__api__routers__pool_tokens__RunnerPoolOut"][];
+                    "application/json": components["schemas"]["RunnerPoolOut"][];
                 };
             };
         };
@@ -6193,7 +6193,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["fact__api__routers__pool_tokens__RunnerPoolOut"][];
+                    "application/json": components["schemas"]["RunnerPoolOut"][];
                 };
             };
             /** @description Validation Error */
@@ -7936,7 +7936,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["fact__api__routers__runner_projects__RunnerPoolOut"][];
+                    "application/json": components["schemas"]["RunnerServedPool"][];
                 };
             };
         };

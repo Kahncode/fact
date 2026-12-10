@@ -257,7 +257,7 @@ async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.15'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.16'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config + "workflows: {default: hello}\n"})
     home.push({".fact/project.yaml": config + "workflows: {default: hello}\nrunner_pool: gpu\n"})
     refused: list[Refused] = []

@@ -23,7 +23,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.15"
+fact: "~0.16"
 workflows:
   default: standard
 runner_pool: local

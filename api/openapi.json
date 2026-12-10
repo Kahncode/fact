@@ -5482,6 +5482,61 @@
         "title": "RunnerHeartbeatOut",
         "type": "object"
       },
+      "RunnerPoolOut": {
+        "properties": {
+          "hold": {
+            "default": "",
+            "title": "Hold",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Type"
+          },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerSeen"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/PoolTokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "pool_type",
+          "tokens"
+        ],
+        "title": "RunnerPoolOut",
+        "type": "object"
+      },
       "RunnerPoolSettings": {
         "additionalProperties": false,
         "description": "A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).\n\n`local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra\n`docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`\ndispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits\nand arguments. `workflow` means something only there.",
@@ -5710,6 +5765,29 @@
           "last_seen"
         ],
         "title": "RunnerSeen",
+        "type": "object"
+      },
+      "RunnerServedPool": {
+        "description": "A pool a runner may serve: its key, its owner and its settings as its owner declares them.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RunnerPoolSettings"
+          }
+        },
+        "required": [
+          "key",
+          "project",
+          "settings"
+        ],
+        "title": "RunnerServedPool",
         "type": "object"
       },
       "RunsHeld": {
@@ -8901,84 +8979,6 @@
         "title": "RepositoryConfig",
         "type": "object"
       },
-      "fact__api__routers__pool_tokens__RunnerPoolOut": {
-        "properties": {
-          "hold": {
-            "default": "",
-            "title": "Hold",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "pause": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PoolPause"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "pool_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pool Type"
-          },
-          "runners": {
-            "items": {
-              "$ref": "#/components/schemas/RunnerSeen"
-            },
-            "title": "Runners",
-            "type": "array"
-          },
-          "tokens": {
-            "items": {
-              "$ref": "#/components/schemas/PoolTokenOut"
-            },
-            "title": "Tokens",
-            "type": "array"
-          }
-        },
-        "required": [
-          "name",
-          "pool_type",
-          "tokens"
-        ],
-        "title": "RunnerPoolOut",
-        "type": "object"
-      },
-      "fact__api__routers__runner_projects__RunnerPoolOut": {
-        "description": "A pool a runner may serve: its key, its owner and its settings as its owner declares them.",
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "project": {
-            "title": "Project",
-            "type": "string"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/RunnerPoolSettings"
-          }
-        },
-        "required": [
-          "key",
-          "project",
-          "settings"
-        ],
-        "title": "RunnerPoolOut",
-        "type": "object"
-      },
       "fact__api__run_schemas__OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -9757,7 +9757,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/fact__api__routers__pool_tokens__RunnerPoolOut"
+                    "$ref": "#/components/schemas/RunnerPoolOut"
                   },
                   "title": "Response List Pools Api V1 Pools Get",
                   "type": "array"
@@ -9790,7 +9790,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/fact__api__routers__pool_tokens__RunnerPoolOut"
+                    "$ref": "#/components/schemas/RunnerPoolOut"
                   },
                   "title": "Response List Project Pools Api V1 Pools  Project  Get",
                   "type": "array"
@@ -12849,7 +12849,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/fact__api__routers__runner_projects__RunnerPoolOut"
+                    "$ref": "#/components/schemas/RunnerServedPool"
                   },
                   "title": "Response Runner Pools Api V1 Runner Pools Get",
                   "type": "array"

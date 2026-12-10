@@ -48,7 +48,7 @@ class RunnerProject(BaseModel):
     path: str | None  # the project's checkout on the API's machine, if it has one
 
 
-class RunnerPoolOut(BaseModel):
+class RunnerServedPool(BaseModel):
     """A pool a runner may serve: its key, its owner and its settings as its owner declares them."""
 
     key: str  # `<project>/<pool>`
@@ -89,12 +89,12 @@ async def runner_projects(request: Request, session: Session) -> list[RunnerProj
 
 
 @router.get("/runner/pools")
-async def runner_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
+async def runner_pools(request: Request, session: Session) -> list[RunnerServedPool]:
     """List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool."""
     allowed = caller_pools(request)
     found = await all_pools(request.app.state.settings, session)
     return [
-        RunnerPoolOut(key=p.name, project=pool_owner(p.name), settings=unkeyed(p))
+        RunnerServedPool(key=p.name, project=pool_owner(p.name), settings=unkeyed(p))
         for p in found
         if allowed is None or p.name in allowed
     ]
