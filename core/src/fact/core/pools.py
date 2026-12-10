@@ -69,15 +69,19 @@ class RunnerPoolSettings(BaseModel):
 
     @model_validator(mode="after")
     def _container_fields_only_on_container_pools(self) -> Self:
-        if self.type not in CONTAINER_POOLS and (misplaced := sorted(DOCKER_ONLY_FIELDS & self.model_fields_set)):
+        if self.type not in CONTAINER_POOLS and (misplaced := self._changed(DOCKER_ONLY_FIELDS)):
             msg = f"{', '.join(misplaced)}: only for type docker or github, not {self.type}"
             raise ValueError(msg)
-        if self.type != GITHUB_POOL and (
-            misplaced := sorted({"workflow", "job_deadline_margin"} & self.model_fields_set)
-        ):
+        if self.type != GITHUB_POOL and (misplaced := self._changed({"workflow", "job_deadline_margin"})):
             msg = f"{', '.join(misplaced)}: only for type github, not {self.type}"
             raise ValueError(msg)
         return self
+
+    def _changed(self, fields: Iterable[str]) -> list[str]:
+        """Return those of `fields` set to other than their default: a full dump (the API's answer) validates again."""
+        return sorted(
+            f for f in fields if getattr(self, f) != type(self).model_fields[f].get_default(call_default_factory=True)
+        )
 
     @property
     def runner_workflow(self) -> str | None:
