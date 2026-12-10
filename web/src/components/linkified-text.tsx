@@ -1,5 +1,4 @@
 import { TaskLink } from "@/components/links";
-import { localTimes } from "@/lib/format";
 import { splitTaskKeys } from "@/lib/task-key";
 import { useTaskTextScope } from "@/lib/task-text-scope";
 
@@ -17,7 +16,7 @@ export function LinkifiedText({
   repo?: string | undefined;
 }) {
   const scope = useTaskTextScope();
-  const parts = splitTaskKeys(localTimes(text), repo ?? scope.repo);
+  const parts = splitTaskKeys(text, repo ?? scope.repo);
   return (
     <>
       {parts.map((part, index) =>

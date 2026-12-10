@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
 import { isFactory } from "@/lib/factory";
-import { localTimes } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
 
 // The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Project problems and Public
@@ -30,7 +29,7 @@ const PROBLEM_TONES: Record<Problem["severity"], CalloutTone> = {
 export function CodeSpans({ text }: { text: string }) {
   return (
     <>
-      {localTimes(text).split("`").map((part, index) =>
+      {text.split("`").map((part, index) =>
         // the parts never reorder: their position is their identity
         index % 2 === 1 ? <code key={index}>{part}</code> : part,
       )}
