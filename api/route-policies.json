@@ -481,6 +481,24 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/github-job/cancel",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/github-job/dispatch",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runner/runs/{run_id}/github-job/find",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-token",
     "class": "runner",
     "policy": "runner(run)"

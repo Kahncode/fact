@@ -6,9 +6,10 @@ run-scoped API client and GitHub access of `fact.worker.run_scope`), never the G
 (`docs/spec/19-cloud.md`, A project's control activities use the project's credentials). The factory project's
 (`_factory`: onboarding's, AI edit's) and a version given no `control` keep the process's: the App and its own
 credential, the factory's code. Onboarding's activities are registered only for the factory project's version. A
-`github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) keeps the App and the service credential
-in every version: it records the dispatch a GitHub runners job's OIDC exchange trusts (`fact.api.github_jobs`), which
-a run's own credential must not be able to write.
+`github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) of a project's version asks the API's
+`github-job` routes with the run's own token, and the API dispatches with its App and records the dispatch a GitHub
+runners job's OIDC exchange trusts (`fact.api.github_jobs`) itself, so a run's own credential never writes it
+(`fact.api.routers.runner_github_jobs`); the factory project's dispatches with the App.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
@@ -34,7 +35,7 @@ from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
-from fact.worker.activities.github_runner import GitHubRunnerActivities
+from fact.worker.activities.github_runner import ApiGitHubJobs, AppGitHubJobs, GitHubRunnerActivities
 from fact.worker.activities.handoff import HandoffActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.notify import NotifyActivities
@@ -187,7 +188,7 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
     version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
     `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App (the control
-    worker's): the factory project's control activities and a `github` pool's dispatch use it, with `http`, the
+    worker's): the factory project's control activities and its `github` pool's dispatch use it, with `http`, the
     process's credential; `control`: the run-scoped credentials every other control activity of a project's version
     uses instead (the module's docstring). `run_github` the runner's GitHub through the API, which the push asks its
     write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`;
@@ -217,7 +218,14 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
             settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
         )
     factory = project is None or is_factory(project.project)
-    dispatch = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
+    # the dispatch: a project's version asks the API to dispatch with the run's own token (its runners hold no App);
+    # the factory project's, and a version given no `control`, use the App and the process's credential
+    jobs = (
+        AppGitHubJobs(github, settings.api_url, http)
+        if control is None
+        else ApiGitHubJobs(settings.api_url, control.http)
+    )
+    dispatch = GitHubRunnerActivities(jobs, project.home_sha if project else None)
     activities = [
         *_workspace_activities(runner, reporter, default_sandbox, slots, extra),
         *_control_activities(side),

@@ -1461,6 +1461,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}/github-job/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Github Job
+         * @description Cancel the run's recorded Actions run, unless it already completed.
+         */
+        post: operations["cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-job/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispatch Github Job
+         * @description Dispatch the run's runner workflow with its three public inputs; only while the run is active.
+         */
+        post: operations["dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-job/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Github Job
+         * @description Return the Actions run the run's job was dispatched as, recorded once found; null while there is none.
+         */
+        post: operations["find_github_job_api_v1_runner_runs__run_id__github_job_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/runs/{run_id}/github-token": {
         parameters: {
             query?: never;
@@ -2930,6 +2990,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** GitHubJobCancelIn */
+        GitHubJobCancelIn: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+        };
+        /** GitHubJobCancelled */
+        GitHubJobCancelled: {
+            /** Cancelled */
+            cancelled: boolean;
+        };
         /**
          * GitHubJobCredentials
          * @description What a GitHub runners job runs its run with; never logged, never in a Temporal payload.
@@ -2941,6 +3013,31 @@ export interface components {
             run_id: string;
             session: components["schemas"]["IssuedToken"];
             temporal: components["schemas"]["IssuedToken"];
+        };
+        /** GitHubJobDispatchIn */
+        GitHubJobDispatchIn: {
+            /** Factory Sha */
+            factory_sha: string;
+            /** Home Sha */
+            home_sha: string;
+            /** Ref */
+            ref: string;
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
+        };
+        /** GitHubJobFound */
+        GitHubJobFound: {
+            /** Actions Run Id */
+            actions_run_id: number | null;
+        };
+        /** GitHubJobIn */
+        GitHubJobIn: {
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
         };
         /** GitHubRunnerCheck */
         GitHubRunnerCheck: {
@@ -8535,6 +8632,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobCancelled"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobDispatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_github_job_api_v1_runner_runs__run_id__github_job_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobFound"];
                 };
             };
             /** @description Validation Error */

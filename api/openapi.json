@@ -986,6 +986,40 @@
         "title": "GitHubIdentityOut",
         "type": "object"
       },
+      "GitHubJobCancelIn": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id"
+        ],
+        "title": "GitHubJobCancelIn",
+        "type": "object"
+      },
+      "GitHubJobCancelled": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "title": "GitHubJobCancelled",
+        "type": "object"
+      },
       "GitHubJobCredentials": {
         "description": "What a GitHub runners job runs its run with; never logged, never in a Temporal payload.",
         "properties": {
@@ -1011,6 +1045,89 @@
           "session"
         ],
         "title": "GitHubJobCredentials",
+        "type": "object"
+      },
+      "GitHubJobDispatchIn": {
+        "properties": {
+          "factory_sha": {
+            "pattern": "^[0-9a-f]{7,64}$",
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "home_sha": {
+            "pattern": "^[0-9a-f]{7,64}$",
+            "title": "Home Sha",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow",
+          "ref",
+          "factory_sha",
+          "home_sha"
+        ],
+        "title": "GitHubJobDispatchIn",
+        "type": "object"
+      },
+      "GitHubJobFound": {
+        "properties": {
+          "actions_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions Run Id"
+          }
+        },
+        "required": [
+          "actions_run_id"
+        ],
+        "title": "GitHubJobFound",
+        "type": "object"
+      },
+      "GitHubJobIn": {
+        "properties": {
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow"
+        ],
+        "title": "GitHubJobIn",
         "type": "object"
       },
       "GitHubRunnerCheck": {
@@ -13896,6 +14013,149 @@
           }
         },
         "summary": "Runner Run"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/cancel": {
+      "post": {
+        "description": "Cancel the run's recorded Actions run, unless it already completed.",
+        "operationId": "cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobCancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubJobCancelled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Github Job"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/dispatch": {
+      "post": {
+        "description": "Dispatch the run's runner workflow with its three public inputs; only while the run is active.",
+        "operationId": "dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobDispatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dispatch Github Job"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/find": {
+      "post": {
+        "description": "Return the Actions run the run's job was dispatched as, recorded once found; null while there is none.",
+        "operationId": "find_github_job_api_v1_runner_runs__run_id__github_job_find_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubJobFound"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Github Job"
       }
     },
     "/api/v1/runner/runs/{run_id}/github-token": {

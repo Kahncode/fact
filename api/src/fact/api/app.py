@@ -45,6 +45,7 @@ from fact.api.routers import (
     run_slots,
     run_start,
     runner_github,
+    runner_github_jobs,
     runner_heartbeat,
     runner_projects,
     runner_runs,
@@ -138,33 +139,37 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, scheduler.router)
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
-    mount(app, tasks.router)
-    mount(app, open_tasks.router)
-    mount(app, project_tasks.router)
-    mount(app, planning.router)
-    mount(app, planning_drafts.router)
-    mount(app, ai_edit.router)
-    mount(app, project_task_labels.router)
-    mount(app, project_task_drop.router)
-    mount(app, project_task_sync.router)
-    mount(app, project_tracker.router)
-    mount(app, pool_tokens.router)
-    mount(app, pool_pauses.router)
-    mount(app, runner_heartbeat.router)
-    mount(app, runner_github.router)
-    mount(app, runner_runs.router)
-    mount(app, github_jobs.router)
-    mount(app, github_dispatches.router)
-    mount(app, runner_projects.router)
-    mount(app, temporal_tokens.router)
-    mount(app, version.router)
-    mount(app, upgrades.router)
-    mount(app, versions.router)
-    mount(app, insights.router)
-    mount(app, project_activity.router)
-    mount(app, search.router)
-    mount(app, stream.router)
-    mount(app, github_webhook.router)
+    for module in (
+        tasks,
+        open_tasks,
+        project_tasks,
+        planning,
+        planning_drafts,
+        ai_edit,
+        project_task_labels,
+        project_task_drop,
+        project_task_sync,
+        project_tracker,
+        pool_tokens,
+        pool_pauses,
+        runner_heartbeat,
+        runner_github,
+        runner_github_jobs,
+        runner_runs,
+        github_jobs,
+        github_dispatches,
+        runner_projects,
+        temporal_tokens,
+        version,
+        upgrades,
+        versions,
+        insights,
+        project_activity,
+        search,
+        stream,
+        github_webhook,
+    ):
+        mount(app, module.router)
     mount(app, session.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in
