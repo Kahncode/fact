@@ -22,9 +22,11 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
     WORKTREE_STATES,
+    WRITE_CI_LOGS,
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
+    CILogsInput,
     CIPoll,
     ClassifySignalsInput,
     CollectCommentsInput,
@@ -55,6 +57,9 @@ from temporalio import activity
 from temporalio.exceptions import ApplicationError, ApplicationErrorCategory
 
 SyncScript = str  # `up_to_date`, `merged` or `conflicted`: one `sync_base` result
+
+
+CI_LOG = "runs/r/wait_for_ci/1/job-1.log"  # the failed job's whole log, in the artifact store
 
 
 @dataclass
@@ -128,6 +133,11 @@ class FakePRSteps:
         criteria = ", ".join(c.text for c in spec.criteria)
         return PRDescription(title=spec.title, body=f"{spec.summary}\n\ncriteria: {criteria}")
 
+    @activity.defn(name=WRITE_CI_LOGS)
+    async def write_ci_logs(self, spec: CILogsInput) -> dict[str, str]:
+        self._call(WRITE_CI_LOGS, spec)
+        return {key: f"{spec.handle.root}/.fact-ci/{key.rsplit('/', 1)[-1]}" for key in spec.logs}
+
     @activity.defn(name=WAIT_FOR_CI)
     async def wait_for_ci(self, spec: WaitForCIInput) -> CIPoll:
         """One poll: still running for the first `ci_pending_polls` of each wait, then the scripted end."""
@@ -150,7 +160,13 @@ class FakePRSteps:
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="CI still running", outputs=outputs)
         if self.ci_failures > 0:
             self.ci_failures -= 1
-            failure = {"name": "test (windows)", "conclusion": "failure", "url": "https://ci/1", "log_tail": "E boom"}
+            failure = {
+                "name": "test (windows)",
+                "conclusion": "failure",
+                "url": "https://ci/1",
+                "log_excerpt": "E boom",
+            }
+            failure["log_ref"] = CI_LOG
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [failure]})
         return StepResult(outcome=StepOutcome.PASSED, summary="CI passed")
 

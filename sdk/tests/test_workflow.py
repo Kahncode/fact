@@ -1,5 +1,5 @@
 import pytest
-from fact.core.types import CUT_MARKER, UNTRUSTED_CLOSE
+from fact.core.types import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.sdk import Agent, Checks, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
@@ -111,7 +111,7 @@ def test_failure_context_is_capped_and_says_so() -> None:
 
 def test_ci_failure_context_shows_each_failed_job() -> None:
     pr = PRRef(repo="acme/widget", number=7, url="https://github.com/acme/widget/pull/7", head_sha="0123456789abcdef")
-    job = {"name": "test (windows)", "conclusion": "failure", "url": "https://ci/42", "log_tail": "E assert 1 == 2"}
+    job = {"name": "test (windows)", "conclusion": "failure", "url": "https://ci/42", "log_excerpt": "E assert 1 == 2"}
     failed = StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [job]})
     no_jobs = StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="CI still running")
 
@@ -119,7 +119,20 @@ def test_ci_failure_context_shows_each_failed_job() -> None:
 
     for shown in ("test (windows)", "acme/widget#7", "0123456789ab", "https://ci/42", "E assert 1 == 2"):
         assert shown in text
+    assert "whole log" not in text  # no log in the workspace: no path named
     assert "CI still running" in text
+
+
+def test_ci_failure_context_names_where_each_whole_log_is() -> None:
+    pr = PRRef(repo="acme/widget", number=7, url="https://github.com/acme/widget/pull/7", head_sha="0123456789abcdef")
+    job = {"name": "test", "conclusion": "failure", "url": "https://ci/42", "log_excerpt": "E boom", "log_ref": "k/42"}
+    failed = StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [job]})
+
+    text = ci_failure_context([(pr, failed)], {"k/42": "/workspace/.fact-ci/job-42.log"})
+
+    heading, block = text.split(UNTRUSTED_OPEN)
+    assert "Its whole log is in the workspace at `/workspace/.fact-ci/job-42.log`." in heading
+    assert "E boom" in block
 
 
 class Flow(FactWorkflow):

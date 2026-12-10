@@ -11,6 +11,7 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_CI,
+    WRITE_CI_LOGS,
     Comment,
 )
 from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
@@ -44,6 +45,8 @@ async def test_ci_failure_goes_to_a_fix_session_then_pushes_and_waits_again() ->
     fix = next(s for s in fakes.of(AGENT_STEP) if s.stage_id == "fix_ci")
     assert "https://ci/1" in fix.context
     assert "E boom" in fix.context
+    (logs,) = fakes.of(WRITE_CI_LOGS)  # the whole log, in the workspace before the session
+    assert f"`{logs.handle.root}/.fact-ci/job-1.log`" in fix.context
 
     pushes = fakes.of(OPEN_CHANGE_SET)
     assert [p.attempt for p in pushes] == [1, 2]  # one `open_pr` step per push
