@@ -250,8 +250,8 @@ jobs:
               - "scripts/site_facts.py"
 
   site:
-    # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build. Deploying to Cloudflare Pages is
-    # Pages' own, once a person connects the project.
+    # The site's checks: lint, types, the signup's tests, its token CSS against tokens.json, the build. Deploying is Cloudflare's own
+    # (Workers Builds), once a person connects the Worker.
     needs: site-changes
     if: needs.site-changes.outputs.site == 'true'
     runs-on: ubuntu-latest
