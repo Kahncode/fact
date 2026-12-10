@@ -15,10 +15,14 @@ import { NeedsYou } from "@/components/needs-you/needs-you";
 import { FiledDrop } from "@/components/inbox/filed-drop";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { TaskContext } from "@/components/inbox/task-context";
+import { Icon } from "@/components/icons";
+import { PullRequestLink } from "@/components/links";
 import { LinkifiedText } from "@/components/linkified-text";
 import { RelativeTime } from "@/components/relative-time";
 import { Heading } from "@/components/ui/heading";
+import { StatusDot } from "@/components/ui/status-dot";
 import { CARD } from "@/components/ui/surface";
+import { runState, runStatus } from "@/lib/run-status";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { useFillHeight } from "@/lib/use-fill-height";
 import { cn } from "@/lib/utils";
@@ -75,6 +79,7 @@ function Asked(props: PaneProps) {
       <Heading level="section" className="reading wrap-anywhere">
         <LinkifiedText text={item.title} />
       </Heading>
+      {item.run_id && project && <RunLinks item={item} run={run} project={project} />}
       {message && (
         <p className="reading text-sm wrap-anywhere whitespace-pre-wrap">
           <LinkifiedText text={message} />
@@ -95,13 +100,27 @@ function Asked(props: PaneProps) {
       {item.notification_type === "task_filed" && project && item.task_key && (
         <FiledDrop project={project} taskKey={item.task_key} />
       )}
-      {!asks && item.run_id && project && <OpenRun item={item} run={run} project={project} />}
     </section>
   );
 }
 
-/** The link to the item's run: to the step it failed at, for a failed run. */
-function OpenRun({
+/** The step a run link opens at: the failed one of a failed run, the gate's of a question, else the latest. */
+function stepOf(item: Notification, run: RunDetail | undefined): string | undefined {
+  if (item.notification_type === "run_failed") return failedStep(run);
+  const gate = gateOf(item);
+  const at = gate ? gateStage(gate) : undefined;
+  const steps = run?.steps ?? [];
+  const gateStep = at
+    ? steps.findLast((s) => s.stage_id === at.stage && s.attempt === at.attempt)
+    : undefined;
+  return (gateStep ?? steps.at(-1))?.id;
+}
+
+/**
+ * The item's run and its PRs, under its title: the run (where it stands, opening at the step the item is about) and
+ * each PR, on every item that has a run, asking or informing.
+ */
+function RunLinks({
   item,
   run,
   project,
@@ -110,16 +129,35 @@ function OpenRun({
   run: RunDetail | undefined;
   project: string;
 }) {
-  const step = item.notification_type === "run_failed" ? failedStep(run) : undefined;
+  const step = stepOf(item, run);
+  const prs = run?.prs ?? [];
+  const repos = new Set(prs.map((pr) => pr.repo));
+  const at = run && run.status !== "finished" ? stageOf(item, run) : undefined;
   return (
-    <Link
-      to="/projects/$project/runs/$runId"
-      params={{ project, runId: item.run_id ?? "" }}
-      search={step ? { step } : {}}
-      className="self-start text-sm text-sage-ink hover:underline"
-    >
-      {step ? "Open the failed step" : "Open the run"}
-    </Link>
+    <ul aria-label="Run and pull requests" className="flex flex-wrap items-center gap-2">
+      <li className={cn(CARD, "px-2 py-1")}>
+        <Link
+          to="/projects/$project/runs/$runId"
+          params={{ project, runId: item.run_id ?? "" }}
+          search={step ? { step } : {}}
+          className="inline-flex items-center gap-1.5 text-sm text-ink hover:underline"
+        >
+          {run ? <StatusDot status={runStatus(run)} /> : <Icon name="runs" />}
+          Run
+          {run && (
+            <span className="text-ink-muted">
+              · {runState(run).toLowerCase()}
+              {at && ` at ${at.label}`}
+            </span>
+          )}
+        </Link>
+      </li>
+      {prs.map((pr) => (
+        <li key={pr.url} className={cn(CARD, "px-2 py-1")}>
+          <PullRequestLink pr={pr} withRepo={repos.size > 1} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
