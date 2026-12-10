@@ -1,39 +1,77 @@
 """`HumanSteps` state outside a workflow: steering and the status query, through the workflow's handlers."""
 
 import logging
+from datetime import UTC, datetime
+from types import SimpleNamespace
 
 import pytest
+from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
+from fact.core.gates import SteeringDelivery, SteeringInstruction, SteeringState
 from fact.sdk.base import FactWorkflow
 from fact.sdk.human import STEER_MAX_CHARS, STEERING_HEADING
 from temporalio import workflow
 
+NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)
 
-def test_steering_is_appended_once_then_cleared() -> None:
+
+@pytest.fixture
+def flow(monkeypatch: pytest.MonkeyPatch) -> FactWorkflow:
+    """Return a workflow outside Temporal: its clock fixed, its recorded messages kept in `flow.recorded`."""
+    monkeypatch.setattr(workflow, "now", lambda: NOW)
     flow = FactWorkflow()
-    flow.steer("  first  ")
+    recorded: list[RecordMessageInput] = []
+
+    async def record(name: str, arg: RecordMessageInput) -> None:
+        assert name == RECORD_MESSAGE
+        recorded.append(arg)
+
+    monkeypatch.setattr(flow.fact_run, "record", record)
+    monkeypatch.setattr(flow.fact_run, "_input", SimpleNamespace(run_id="r1"))  # only its id is read
+    flow.recorded = recorded  # type: ignore[attr-defined]
+    return flow
+
+
+async def test_steering_goes_into_the_next_context_once_and_shows_delivered(flow: FactWorkflow) -> None:
+    flow.instruct(SteeringInstruction(text="  first  ", author="octo", at=NOW))
     flow.steer("   ")  # blank: ignored
-    flow.steer("second")
-    assert flow.status().instructions == ["first", "second"]  # shown on the run page until a session takes them
+    flow.steer("second")  # an older API's: no author
+    assert flow.status().instructions == ["first", "second"]  # queued until a session has them
+    assert [i.state for i in flow.status().steering] == [SteeringState.QUEUED] * 2
 
-    assert (
-        flow.fact_run.human.with_steering("fix the tests") == f"fix the tests\n\n{STEERING_HEADING}\n\nfirst\n\nsecond"
+    human = flow.fact_run.human
+    assert await human.with_steering("fix the tests", "review") == (
+        f"fix the tests\n\n{STEERING_HEADING}\n\nfirst\n\nsecond"
     )
-    assert flow.fact_run.human.with_steering("fix the tests") == "fix the tests"
-    assert flow.status().instructions == []
+    assert await human.with_steering("fix the tests", "learn") == "fix the tests"  # once
+    status = flow.status()
+    assert status.instructions == []
+    first, second = status.steering
+    assert (first.id, first.author, first.state, first.delivery, first.stage_id, first.delivered_at) == (
+        "i1",
+        "octo",
+        SteeringState.DELIVERED,
+        SteeringDelivery.NEXT_SESSION,
+        "review",
+        NOW,
+    )
+    assert (second.id, second.author, second.at) == ("i2", "", NOW)  # the workflow's clock when it came
+    recorded = flow.recorded  # type: ignore[attr-defined]
+    assert [(m.key, m.author, m.source, m.body, m.stage_id) for m in recorded] == [
+        ("steering-i1", "octo", "steering", "first", "review"),
+        ("steering-i2", "unknown", "steering", "second", "review"),
+    ]
 
 
-def test_steering_alone_is_the_whole_context() -> None:
-    flow = FactWorkflow()
+async def test_steering_alone_is_the_whole_context(flow: FactWorkflow) -> None:
     flow.steer("use the fixture")
-    assert flow.fact_run.human.with_steering("") == f"{STEERING_HEADING}\n\nuse the fixture"
+    assert await flow.fact_run.human.with_steering("", "implement") == f"{STEERING_HEADING}\n\nuse the fixture"
 
 
-def test_every_instruction_at_the_limit_reaches_the_context_whole() -> None:
-    flow = FactWorkflow()
+async def test_every_instruction_at_the_limit_reaches_the_context_whole(flow: FactWorkflow) -> None:
     texts = [f"{i}" * STEER_MAX_CHARS for i in range(5)]
     for text in texts:
         flow.steer(text)
-    assert flow.fact_run.human.with_steering("") == f"{STEERING_HEADING}\n\n" + "\n\n".join(texts)
+    assert await flow.fact_run.human.with_steering("", "implement") == f"{STEERING_HEADING}\n\n" + "\n\n".join(texts)
 
 
 def test_an_instruction_over_the_limit_is_dropped_never_cut(
@@ -64,6 +102,7 @@ def test_status_tracks_the_latest_stage_and_the_open_gate() -> None:
         "waiting": None,
         "outcomes": [],
         "instructions": [],
+        "steering": [],
         "session": None,
     }
     assert flow.status().model_dump() == empty

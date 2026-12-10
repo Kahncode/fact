@@ -3,7 +3,8 @@
     "env": [
       "FACT_HARNESS_REQUEST",
       "FACT_HARNESS_EVENTS",
-      "FACT_HARNESS_RESULT"
+      "FACT_HARNESS_RESULT",
+      "FACT_HARNESS_STEERING"
     ],
     "events": {
       "message": {
@@ -42,6 +43,17 @@
               "assistant"
             ],
             "type": "string"
+          },
+          "steering_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "text": {
             "type": "string"
@@ -643,7 +655,22 @@
       "rate_limited",
       "interrupted",
       "error"
-    ]
+    ],
+    "steering": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "type": "object"
+    }
   },
   "project_yaml": {
     "$defs": {
@@ -1732,6 +1759,7 @@
         "github_event": "def (self, event: GitHubEvent) -> None",
         "harness": "attribute: ClassVar[Harness | None]",
         "input": "property -> RunInput",
+        "instruct": "def (self, instruction: SteeringInstruction) -> None",
         "light_workspace": "attribute: ClassVar[bool]",
         "manifest": "classmethod () -> list[dict[str, Any]]",
         "open_gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate",
@@ -1948,5 +1976,5 @@
       "passed": 0
     }
   },
-  "version": "0.17.0"
+  "version": "0.17.1"
 }

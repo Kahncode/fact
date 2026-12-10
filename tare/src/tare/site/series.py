@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from tare.plugins.import_graph import child_of
+
 SUMMARY = ("avg", "p95", "max")
 
 
@@ -99,6 +101,90 @@ def _rework(record: dict[str, Any]) -> dict[str, Any]:
     return found
 
 
+def _measured_graphs(record: dict[str, Any]) -> list[tuple[str, str, str, dict[str, Any]]]:
+    """Each module graph a day measured: its key (`python:<package>`, `typescript:<project>`), label and language."""
+    plugins = record.get("plugins", {})
+    found = []
+    python = (plugins.get("python") or {}).get("import_graph") or {}
+    for name, graph in sorted(python.get("packages", {}).items()):
+        found.append((f"python:{name}", name, "python", graph))
+    for project, measured in sorted(((plugins.get("typescript") or {}).get("projects") or {}).items()):
+        label = f"{'root' if project == '.' else project} (TypeScript)"
+        found.append((f"typescript:{project}", label, "typescript", measured.get("import_graph") or {}))
+    return [entry for entry in found if isinstance(entry[3].get("edges"), int)]
+
+
+def _dependencies(record: dict[str, Any]) -> dict[str, Any]:
+    """Per package and project, the counts charted over time."""
+    return {
+        key: {
+            "label": label,
+            "modules": graph.get("modules"),
+            "edges": graph["edges"],
+            "cycle_breakers": len(graph.get("cycle_breakers", ())),
+            "fan_in": (graph.get("fan_in") or {}).get("max"),
+            "fan_out": (graph.get("fan_out") or {}).get("max"),
+        }
+        for key, label, _, graph in _measured_graphs(record)
+    }
+
+
+def _drawn(language: str, graph: dict[str, Any]) -> dict[str, Any]:
+    """
+    The graph the page draws: a Python package's children (each squashed with its descendants, where grimp nominates
+    the cycle breakers), a TypeScript project's files; each link with its number of imports and whether a cycle
+    breaker is among them.
+    """
+    package = graph.get("package")
+
+    def node(module: str) -> str:
+        return child_of(package, module) if language == "python" and package else module
+
+    links: dict[tuple[str, str], int] = {}
+    members: dict[str, set[str]] = {}
+    for importer, imported_modules in graph.get("imports", {}).items():
+        members.setdefault(node(importer), set()).add(importer)
+        for imported in imported_modules:
+            members.setdefault(node(imported), set()).add(imported)
+            pair = (node(importer), node(imported))
+            if pair[0] != pair[1]:
+                links[pair] = links.get(pair, 0) + 1
+    breakers = {(node(importer), node(imported)) for importer, imported in graph.get("cycle_breakers", ())}
+    return {
+        "nodes": [
+            {"id": name, "modules": len(modules), "label": _short(language, package, name)}
+            for name, modules in sorted(members.items())
+        ],
+        "links": [
+            {"source": source, "target": target, "imports": count, "breaker": (source, target) in breakers}
+            for (source, target), count in sorted(links.items())
+        ],
+    }
+
+
+def _short(language: str, package: str | None, name: str) -> str:
+    if language == "python":
+        return "__init__" if name == package else name.rsplit(".", 1)[-1]
+    return name.rsplit("/", 1)[-1]
+
+
+def graphs(record: dict[str, Any]) -> list[dict[str, Any]]:
+    """The module graphs of one day (the last stored), as the page draws them, with their cycle breakers."""
+    return [
+        {
+            "key": key,
+            "label": label,
+            "language": language,
+            "modules": graph.get("modules"),
+            "edges": graph["edges"],
+            "cycle_breakers": graph.get("cycle_breakers", []),
+            "cycles": [len(group) for group in graph.get("cycles", [])],
+            **_drawn(language, graph),
+        }
+        for key, label, language, graph in _measured_graphs(record)
+    ]
+
+
 def point(record: dict[str, Any]) -> dict[str, Any]:
     """One day of the series: its commit and versions, and the numbers of each section of the page."""
     return {
@@ -110,5 +196,6 @@ def point(record: dict[str, Any]) -> dict[str, Any]:
         "slop": _slop(record),
         "structure": _structure(record),
         "rework": _rework(record),
+        "dependencies": _dependencies(record),
         "layout": _layout(record.get("layout", {})),
     }

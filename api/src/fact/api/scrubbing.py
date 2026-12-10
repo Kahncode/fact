@@ -91,6 +91,7 @@ EXEMPT: dict[str, str] = {
     "runner_heartbeats.pool": _NAME,
     "runner_heartbeats.machine_id": _NAME,
     "runner_heartbeats.hold": "fact's own text: why a runner has no free slot",
+    "runner_heartbeats.type": _ENUM,  # docker or local
     "runner_heartbeats.runs": "the ids of the runs holding a slot",
     "runner_heartbeats.version": "fact's version",
     "runner_heartbeats.missing_secrets": "the names of secrets, never their values",

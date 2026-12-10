@@ -476,13 +476,13 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
-   | `FACT_RUNNER__POOLS` | the pools it serves, each with the variable holding its token: `[{"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_1"}]` (a `slots` too, else the pool's `max_concurrent_runs`) |
+   | `FACT_RUNNER__POOLS` | the pools it serves, each with the variable holding its token: `[{"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_1"}]` (a `slots` too, else 1; how it runs the pool, `type`, `docker` by default or `local`, and for `docker` the limits `memory`, `cpus`, `pids`, `run_args`) |
    | `FACT_POOL_TOKEN_1` | the pool token from step 10, the runner's only credential (or `fact runner --pool <pool> --token <token>`) |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token: the secret `claude_code()` references, given to its agent sessions alone |
    | any other secret a project's harness references | its value, under the name its `secret("NAME")` gives |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
-   It keeps `FACT_ENV` unset (`local`): what each pool is (type, cap, limits) comes from the API, as its project declares it. It
+   It keeps `FACT_ENV` unset (`local`): how it runs each pool of its entries (type, limits) is its own (`FACT_RUNNER__POOLS`), the pool's cap the project's. It
    holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
    id (`--machine-id`, by default the host name) and reaches only its pools' runs; every token its commands need comes
    from the API, narrowed to the run's repositories, and its projects' control activities each act with a run token

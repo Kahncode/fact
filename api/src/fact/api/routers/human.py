@@ -4,6 +4,10 @@ The person in the loop, through Temporal: answer a gate, steer a run, read its l
 A gate is answered by an update, steering is a signal, the status a query, and a stop cancels the workflow; a forced
 stop terminates it and does here what the workflow's stop handling would have done to the run and its task.
 
+Add instruction sends `instruct` with the text, its author and the time; the workflow gives it to the agent session
+that is running where its harness can, else to the next one, and its `status` says which (`steering`). A run of a fact
+version before `INSTRUCT_SINCE` has no such handler and gets `steer`, the text alone.
+
 Handlers are called by name from `fact.core.gates`; the API never imports `fact.sdk`.
 """
 
@@ -14,6 +18,7 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.events import ChangeType, changed
 from fact.api.scheduler import run_ended
@@ -22,17 +27,21 @@ from fact.api.temporal import run_client
 from fact.core.enums import RunStatus
 from fact.core.gates import (
     ANSWER_GATE,
+    INSTRUCT,
+    INSTRUCT_SINCE,
     NOTE_MAX_CHARS,
     STATUS,
     STEER,
     STEER_MAX_CHARS,
     GateAnswer,
     GateDecision,
+    SteeringInstruction,
     WorkflowStatus,
 )
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
+from fact.core.version import parse_version
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
@@ -121,17 +130,32 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
 
 @router.post("/runs/{run_id}/instructions", dependencies=[project("write", by_run())])
 async def steer(run_id: str, body: InstructionIn, request: Request, session: Session) -> Touched:
-    """Queue instructions for the run's next agent session."""
+    """Send instructions to the run: its running agent session takes them where it can, else its next one."""
     run, handle = await run_handle(request, session, run_id)
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Instructions are blank")
     try:
-        await handle.signal(STEER, body.text)
+        if _instructs(run):
+            author = await author_of(request, session)
+            instruction = SteeringInstruction(text=body.text, author=author, at=datetime.now(UTC))
+            await handle.signal(INSTRUCT, instruction)
+        else:
+            await handle.signal(STEER, body.text)
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("run_steered", run_id=run.id, chars=len(body.text))
     await audit.record(session, request, "run.instruct", run.id, detail={"text": body.text})
     return await touch(session, run)
+
+
+def _instructs(run: Run) -> bool:
+    """Whether the run's workflow takes `instruct`: its fact version is `INSTRUCT_SINCE` or later, or not known yet."""
+    if not run.fact_version:  # not recorded yet: a run that just started, on the current version
+        return True
+    try:
+        return parse_version(run.fact_version) >= parse_version(INSTRUCT_SINCE)
+    except ValueError:
+        return True
 
 
 @router.get("/runs/{run_id}/status", dependencies=[project("read", by_run(), anonymous=True)])

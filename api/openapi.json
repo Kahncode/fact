@@ -1676,7 +1676,8 @@
         "description": "Where a message was given; the Inbox, the issue and approval notes join later.",
         "enum": [
           "session",
-          "instructions"
+          "instructions",
+          "steering"
         ],
         "title": "MessageSource",
         "type": "string"
@@ -2955,6 +2956,22 @@
             "minimum": 0.0,
             "title": "Slots",
             "type": "integer"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "docker",
+                  "github"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           },
           "version": {
             "anyOf": [
@@ -6180,6 +6197,22 @@
             "title": "Slots",
             "type": "integer"
           },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "docker",
+                  "github"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
           "version": {
             "anyOf": [
               {
@@ -7011,6 +7044,89 @@
         ],
         "title": "StartedBy",
         "type": "string"
+      },
+      "SteeringDelivery": {
+        "enum": [
+          "running_session",
+          "next_session"
+        ],
+        "title": "SteeringDelivery",
+        "type": "string"
+      },
+      "SteeringState": {
+        "enum": [
+          "queued",
+          "delivered"
+        ],
+        "title": "SteeringState",
+        "type": "string"
+      },
+      "SteeringStatus": {
+        "description": "One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "default": "",
+            "title": "Author",
+            "type": "string"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SteeringDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "stage_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SteeringState",
+            "default": "queued"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "at"
+        ],
+        "title": "SteeringStatus",
+        "type": "object"
       },
       "StepCreate": {
         "properties": {
@@ -9405,6 +9521,13 @@
               }
             ],
             "title": "Stage"
+          },
+          "steering": {
+            "items": {
+              "$ref": "#/components/schemas/SteeringStatus"
+            },
+            "title": "Steering",
+            "type": "array"
           },
           "waiting": {
             "anyOf": [
@@ -14506,7 +14629,7 @@
     },
     "/api/v1/runs/{run_id}/instructions": {
       "post": {
-        "description": "Queue instructions for the run's next agent session.",
+        "description": "Send instructions to the run: its running agent session takes them where it can, else its next one.",
         "operationId": "steer_api_v1_runs__run_id__instructions_post",
         "parameters": [
           {

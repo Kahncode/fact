@@ -71,14 +71,15 @@ def runner_env(settings: Settings) -> dict[str, str]:
     Return the variables that give a runner process started by this one the same API, pools and credentials.
 
     A followed version's runner runs from its own pin, whose `fact.yaml` and `.env` may differ: it gets them from
-    here, each pool's token resolved, in the environment only (never on a command line).
+    here, each pool's token resolved, in the environment only (never on a command line), with its slots, how it runs
+    the pool and its limits, so the followed version runs it the same.
     """
     env = {API_URL_VAR: settings.api_url}
     if settings.runner.pools:
         entries = []
         for entry in settings.runner.pools:
             token = entry.pool_token()
-            item: dict[str, object] = {"pool": entry.pool, "slots": entry.slots}
+            item = entry.env_entry()
             if token is not None:
                 item["token"] = token.get_secret_value()
             entries.append(item)

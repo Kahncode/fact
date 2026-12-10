@@ -1,10 +1,11 @@
-// tare's dashboard: loads data.json, draws each chart of charts.js with Chart.js, and the layout and tools tables.
+// tare's dashboard: loads data.json, draws each chart of charts.js with Chart.js, the module graphs of graph.js, and
+// the layout and tools tables.
 "use strict";
 
 (() => {
   const state = { range: "all", resolution: "daily", scale: "linear", theme: "auto" };
   const drawn = [];
-  let data = { title: "", days: [] };
+  let data = { title: "", days: [], graphs: [] };
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   const number = (value) => (value == null ? "–" : Number(value).toLocaleString("en-US"));
@@ -206,6 +207,85 @@
     drawLayout(data.days[data.days.length - 1]);
   }
 
+  // --- the module graph of the package or project picked, its cycle breakers and every graph's counts
+
+  const graphs = () => data.graphs || [];
+
+  function graphHint() {
+    document.getElementById("graph-detail").replaceChildren(
+      el("p", { className: "note", textContent: "Click a module to see what it imports and what imports it." }),
+    );
+  }
+
+  // What one module imports and what imports it, each with the number of imports and whether a cycle breaker is one.
+  function drawPicked(graph, id) {
+    if (id == null) return graphHint();
+    const labels = Object.fromEntries(graph.nodes.map((node) => [node.id, node]));
+    const row = (other, link) => el("tr", {}, [
+      el("td", { title: other }, [labels[other]?.label ?? other, link.breaker ? el("span", { className: "breaker", textContent: " cycle breaker" }) : ""]),
+      el("td", { className: "number" }, number(link.imports)),
+    ]);
+    const imports = graph.links.filter((link) => link.source === id).map((link) => row(link.target, link));
+    const dependents = graph.links.filter((link) => link.target === id).map((link) => row(link.source, link));
+    const node = labels[id];
+    const modules = node && node.modules > 1 ? ` (${number(node.modules)} modules)` : "";
+    document.getElementById("graph-detail").replaceChildren(
+      el("h3", { textContent: `${id}${modules}` }),
+      table(`Imports (${imports.length})`, ["module", "imports"], imports),
+      table(`Imported by (${dependents.length})`, ["module", "imports"], dependents),
+    );
+  }
+
+  function graphTables(graph) {
+    const breakers = graph.cycle_breakers.map(([importer, imported]) =>
+      el("tr", {}, [el("td", { textContent: importer }), el("td", { textContent: imported })]));
+    const counts = graphs().map((each) => el("tr", {}, [
+      el("td", { textContent: each.label }),
+      el("td", { className: "number" }, number(each.modules)),
+      el("td", { className: "number" }, number(each.edges)),
+      el("td", { className: "number" }, number(each.cycle_breakers.length)),
+      el("td", { className: "number" }, number(each.cycles.length)),
+    ]));
+    document.getElementById("graph-tables").replaceChildren(
+      table(`Cycle breakers of ${graph.label} (${breakers.length})`, ["importer", "imported"], breakers),
+      table("Every package and project", ["package", "modules", "edges", "cycle breakers", "cycles"], counts),
+    );
+  }
+
+  function showGraph(index) {
+    const graph = graphs()[index];
+    const level = graph.language === "python" ? "each node a child of the package, its descendants squashed into it"
+      : "each node a file";
+    document.getElementById("graph-note").textContent =
+      `${number(graph.nodes.length)} nodes, ${number(graph.links.length)} links (${level}); `
+      + `${number(graph.cycle_breakers.length)} cycle breakers drawn thick in red`;
+    graphHint();
+    graphTables(graph);
+    TareGraph.draw(document.getElementById("graph"), graph, css, (id) => drawPicked(graph, id));
+  }
+
+  function fillGraphs() {
+    const all = graphs();
+    const card = document.getElementById("graph-card");
+    document.getElementById("graph-missing").hidden = all.length > 0;
+    card.querySelectorAll(".graph-head, .graph-body, #graph-tables").forEach((part) => (part.hidden = !all.length));
+    if (!all.length || typeof cytoscape === "undefined") return;
+    const picker = document.getElementById("graph-package");
+    picker.replaceChildren(...all.map((graph, index) => el("option", {
+      value: String(index), textContent: `${graph.label} (${number(graph.cycle_breakers.length)} cycle breakers)`,
+    })));
+    // the most tangled first: the most cycle breakers, then the most edges
+    const first = all.reduce((best, graph, index) => {
+      const top = all[best];
+      return graph.cycle_breakers.length > top.cycle_breakers.length
+        || (graph.cycle_breakers.length === top.cycle_breakers.length && graph.edges > top.edges) ? index : best;
+    }, 0);
+    picker.value = String(first);
+    picker.addEventListener("change", () => showGraph(Number(picker.value)));
+    document.getElementById("graph-fit").addEventListener("click", () => TareGraph.fit());
+    showGraph(first);
+  }
+
   function applyTheme() {
     if (state.theme === "auto") delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = state.theme;
@@ -214,10 +294,17 @@
   function listen() {
     document.getElementById("controls").addEventListener("change", (event) => {
       state[event.target.name] = event.target.value;
-      if (event.target.name === "theme") applyTheme();
+      if (event.target.name === "theme") {
+        applyTheme();
+        TareGraph.restyle(css);
+      }
       drawCharts();
     });
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => state.theme === "auto" && drawCharts());
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (state.theme !== "auto") return;
+      TareGraph.restyle(css);
+      drawCharts();
+    });
   }
 
   async function start() {
@@ -237,6 +324,7 @@
     drawTools();
     listen();
     drawCharts();
+    fillGraphs();
   }
 
   document.addEventListener("DOMContentLoaded", start);

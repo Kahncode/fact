@@ -19,7 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 ANSWER_GATE = "answer_gate"  # update: `GateAnswer` in, nothing out; refused if the gate is not open
 STATUS = "status"  # query: `WorkflowStatus`
-STEER = "steer"  # signal: extra instructions (str) for the next agent session
+STEER = "steer"  # signal: a person's instruction (str), as `instruct` without its author; what an older API sends
+# signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one; the
+# API sends `steer` instead to a run of a fact version before `INSTRUCT_SINCE`, whose workflow has no such handler
+INSTRUCT = "instruct"
+INSTRUCT_SINCE = "0.17.1"
 SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
 # update: `SessionAction` in, nothing out, accepted at once; refused unless an interactive step waits for the person
@@ -52,6 +56,37 @@ class OpenGate(_Model):
     attempt: int
     details: dict[str, Any] = Field(default_factory=dict)  # small and JSON-serializable, for the person deciding
     opened_at: datetime
+
+
+class SteeringInstruction(_Model):
+    """What Add instruction sends a run (`instruct`): the text, who sent it and when (the API's clock)."""
+
+    text: str
+    author: str = Field(default="", max_length=AUTHOR_MAX_CHARS)
+    at: datetime | None = None  # None: when the workflow got it
+
+
+class SteeringState(StrEnum):
+    QUEUED = "queued"  # no agent session has it yet
+    DELIVERED = "delivered"  # an agent session has it (`SteeringStatus.delivery` says which)
+
+
+class SteeringDelivery(StrEnum):
+    RUNNING_SESSION = "running_session"  # a user message in the session that was running when it came
+    NEXT_SESSION = "next_session"  # at the end of the next session's context
+
+
+class SteeringStatus(_Model):
+    """One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session."""
+
+    id: str  # unique within the run, in the order they came (`i1`, `i2`, ...)
+    text: str
+    author: str = ""
+    at: datetime
+    state: SteeringState = SteeringState.QUEUED
+    delivery: SteeringDelivery | None = None  # once delivered
+    stage_id: str | None = None  # the step whose session has it, once delivered
+    delivered_at: datetime | None = None
 
 
 class StageOutcome(_Model):
@@ -115,7 +150,10 @@ class WorkflowStatus(_Model):
     gate: OpenGate | None = None  # the gate waiting for an answer, if any
     waiting: str | None = None  # why the run waits without a gate, such as waiting for a free slot
     outcomes: list[StageOutcome] = Field(default_factory=list)  # every step that ended, in order
-    instructions: list[str] = Field(default_factory=list)  # steering queued for the next agent session, oldest first
+    instructions: list[str] = Field(default_factory=list)  # steering still queued (no session has it), oldest first
+    steering: list[SteeringStatus] = Field(
+        default_factory=list
+    )  # every instruction sent, queued or delivered, in order
     session: SessionStatus | None = None  # the interactive step the run is in, if any
 
 

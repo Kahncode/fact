@@ -21,6 +21,7 @@ from fact.core.activity_inputs import (
     CheckResult,
     ClassifySignalsInput,
     CriterionResult,
+    DeliverSteeringInput,
     FactDirChangedInput,
     GateAnsweredInput,
     GateOpenedInput,
@@ -45,6 +46,7 @@ from fact.core.activity_inputs import (
     RunStartedInput,
     ScriptStepInput,
     ShellStepInput,
+    SteeringDeliveredInput,
     StepNotice,
     StepOutcomeInput,
     SyncBaseInput,
@@ -97,6 +99,7 @@ __all__ = [
     "COLLECT_COMMENTS",
     "CONTROL_DURATION",
     "CONTROL_QUEUE",
+    "DELIVER_STEERING",
     "DESCRIBE_CHANGE_SET",
     "DETECT_HOME",
     "DISPATCH_GITHUB_RUNNER",
@@ -143,6 +146,7 @@ __all__ = [
     "SCRIPT_STEP",
     "SEED_HOME",
     "SHELL_STEP",
+    "STEERING_DELIVERED",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
     "WAIT_FOR_ANSWER",
@@ -171,6 +175,7 @@ __all__ = [
     "Comment",
     "CommentType",
     "CriterionResult",
+    "DeliverSteeringInput",
     "DescribeChangeSetInput",
     "DispatchGitHubRunnerInput",
     "FactDirChangedInput",
@@ -214,6 +219,7 @@ __all__ = [
     "ScriptStepInput",
     "SessionFileInput",
     "ShellStepInput",
+    "SteeringDeliveredInput",
     "StepNotice",
     "StepOutcomeInput",
     "SyncBaseInput",
@@ -247,6 +253,10 @@ TEARDOWN_WORKSPACE = "teardown_workspace"
 SAVE_SESSION = "save_session"  # an agent session's file to the artifact store, before a long wait's teardown
 RESTORE_SESSION = "restore_session"  # and back into the fresh workspace
 AGENT_STEP = "agent_step"
+# a person's instruction into an agent step's running session: appended to its `FACT_HARNESS_STEERING`, then waited on
+# until the session took it (True), its harness ended (False) or the workflow cancels it once the step ended
+DELIVER_STEERING = "deliver_steering"
+STEERING_DELIVERED = "steering_delivered"  # the instructions an ended agent step's session took, from its events file
 SHELL_STEP = "shell_step"
 FACT_DIR_CHANGED = "fact_dir_changed"  # whether a run's change touches `.fact/`, so its checks run `fact.sdk.check`
 SCRIPT_STEP = "script_step"  # a project `Script` step, by the step protocol
@@ -375,6 +385,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RESTORE_SESSION: ActivitySpec("workspace", CONTROL_DURATION),
     # a stop tears the workspace down only once the session, the check or git has stopped in it
     AGENT_STEP: ActivitySpec("workspace", timedelta(minutes=60), NO_RETRY, "wait"),
+    # as long as its agent step at most (the workflow passes the step's); a retry appends nothing twice
+    DELIVER_STEERING: ActivitySpec("workspace", timedelta(minutes=60)),
+    STEERING_DELIVERED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the attempt's events file only
     SHELL_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
     FACT_DIR_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads the diff only
     # a step's `max_duration` replaces the default; only an infrastructure error (the runner) is retried

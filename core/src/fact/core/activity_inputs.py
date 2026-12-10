@@ -83,6 +83,29 @@ class AgentStepInput(_Input):
     # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
     # from the workspace: a run of the factory project works on another project's repository
     factory_prompts: bool = False
+    # the session takes a person's instructions while it runs (a harness declaring `steer`, never an interactive
+    # turn): the runner gives the harness `FACT_HARNESS_STEERING`, which `deliver_steering` appends to
+    steering: bool = False
+
+
+class DeliverSteeringInput(_Input):
+    """A person's instruction for the running session of agent step `stage_id` at `attempt` (`deliver_steering`)."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    stage_id: str
+    attempt: int
+    steering_id: str
+    text: str  # the user message the session gets, as it is
+
+
+class SteeringDeliveredInput(_Input):
+    """Which instructions the session of agent step `stage_id` at `attempt` took (`steering_delivered`)."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    stage_id: str
+    attempt: int
 
 
 class ShellStepInput(_Input):

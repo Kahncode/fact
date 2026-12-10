@@ -354,7 +354,7 @@ jobs:
       # the TypeScript and JavaScript plugin's tools (tare/README.md); type-coverage needs TypeScript 6's compiler API
       TS_TOOLS: >-
         eslint@10.16.0 eslint-plugin-sonarjs@4.2.3 @typescript-eslint/parser@8.75.0 typescript@6.0.3 knip@6.55.0
-        type-coverage@2.31.2
+        type-coverage@2.31.2 dependency-cruiser@18.9.1
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

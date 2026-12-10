@@ -10,8 +10,10 @@ from fact.core.harness_protocol import (
     EVENTS_ENV,
     REQUEST_ENV,
     RESULT_ENV,
+    STEERING_ENV,
     HarnessRequest,
     HarnessResult,
+    SteeringMessage,
     event_line,
 )
 from pydantic import BaseModel
@@ -36,6 +38,37 @@ def read_request() -> HarnessRequest:
     except (OSError, ValueError) as exc:
         msg = f"cannot read the request {path}: {exc}"
         raise ProtocolError(msg) from exc
+
+
+def steering_file() -> Path | None:
+    """Return the file of a person's instructions `FACT_HARNESS_STEERING` names; None for a session that takes none."""
+    value = os.environ.get(STEERING_ENV)
+    return Path(value) if value else None
+
+
+class Inbox:
+    """Reads the instructions file as the runner appends to it: each `new` returns the complete lines added since."""
+
+    def __init__(self, path: Path) -> None:
+        self._path = path
+        self._offset = 0
+
+    def new(self) -> list[SteeringMessage]:
+        try:
+            with self._path.open("rb") as f:
+                f.seek(self._offset)
+                data = f.read()
+        except OSError:  # not appended to yet
+            return []
+        complete = data[: data.rfind(b"\n") + 1]  # a line still being written waits for the next call
+        self._offset += len(complete)
+        found = []
+        for line in complete.decode("utf-8", errors="replace").splitlines():
+            try:
+                found.append(SteeringMessage.model_validate_json(line))
+            except ValueError:
+                continue
+        return found
 
 
 class Events:

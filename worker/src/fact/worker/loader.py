@@ -5,8 +5,8 @@ For a project: ask the home repository for its default branch's SHA (`git ls-rem
 out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already there), and import
 `.fact/workflows/*.py` under module names unique to the project and SHA. The modules are found by a meta path finder,
 so the workflow sandbox can import them again by name. A version's `runner_pool` names one of its own pools (`pools`,
-keyed `<project>/<pool>`; the factory project's are the factory settings'). When its pool is `docker`, build
-the sandbox images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken
+keyed `<project>/<pool>`; the factory project's are the factory settings'). When its pool is `docker` (on a runner
+with an entry for the pool, `runner.pools`, when the entry says so), build the sandbox images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken
 workflow.
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
@@ -277,18 +277,22 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     """
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
 
-    On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images.
+    On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images. A
+    runner with an entry for the pool (`runner.pools`) runs it as the entry says: a `local` entry builds no image.
     A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
     its own (`fact.worker.secrets.runner_secrets`); the control worker runs no harness and checks none.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
     try:
+        settings = settings or get_settings()
         config = project_config_of(checkout, factory=is_factory(project))
         if config is not None:
-            config = for_project(project, config, settings or get_settings())
+            config = for_project(project, config, settings)
         check_range(config)
         pool = pool_of(project, config)
+        if build_sandboxes and (entry := settings.runner.entry(pool.name)) is not None:
+            pool = entry.run_as(pool)  # a runner runs a pool it has an entry for as the entry says
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
         if secrets is not None or build_sandboxes:

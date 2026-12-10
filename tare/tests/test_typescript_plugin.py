@@ -109,10 +109,42 @@ def test_a_tool_that_cannot_run_is_recorded(tmp_path: Path, monkeypatch: pytest.
     assert [plugin.name for plugin in active(layout)] == ["typescript"]
     assert found["packages"]["status"] == "failed"
     assert "npm is not on PATH" in found["packages"]["error"]
-    for section in (found["cognitive_complexity"], found["dead_code"], found["type_looseness"]["type_coverage"]):
+    sections = (found["cognitive_complexity"], found["dead_code"], found["type_looseness"]["type_coverage"])
+    for section in (*sections, found["import_graph"]):
         assert "error" in section
     assert found["suppressions"]["ts_ignore"] == 1  # read by tare itself
     assert TypeScriptPlugin().versions()["knip"] == "missing"
+
+
+@pytest.mark.usefixtures("requires_ts_tools")
+def test_the_module_graph_holds_the_app_files_imports_and_cycle_breakers(tmp_path: Path) -> None:
+    root = init(tmp_path / "repo")
+    files = {
+        "app/package.json": '{"name": "app", "private": true}\n',
+        "app/tsconfig.json": '{"compilerOptions": {"baseUrl": ".", "paths": {"@/*": ["src/*"]}}, "include": ["src"]}\n',
+        "app/src/a.ts": 'import { b } from "./b";\nexport const a = () => b;\n',
+        "app/src/b.ts": 'import type { A } from "@/types";\nimport { a } from "./a";\nexport const b = (x: A) => a;\n',
+        "app/src/types.ts": "export type A = string;\n",
+        "app/src/main.ts": 'import { a } from "./a";\nimport left from "left-pad";\nexport default [a, left];\n',
+        "app/src/a.test.ts": 'import { a } from "./a";\nexport const check = a;\n',  # tests are left out
+    }
+    commit(root, "2026-01-01T10:00:00", files)
+    (root / "app" / "node_modules").mkdir()
+
+    graph = measure(root)["import_graph"]
+
+    assert graph["tool"] == "dependency-cruiser"
+    # the alias resolves through the tsconfig's paths, the type-only import counts, the package does not
+    assert graph["imports"] == {
+        "src/a.ts": ["src/b.ts"],
+        "src/b.ts": ["src/a.ts", "src/types.ts"],
+        "src/main.ts": ["src/a.ts"],
+    }
+    assert (graph["modules"], graph["edges"]) == (4, 4)
+    assert graph["fan_in"] == {"max": 2, "module": "src/a.ts"}
+    assert graph["cycles"] == [["src/a.ts", "src/b.ts"]]
+    assert len(graph["cycle_breakers"]) == 1
+    assert graph["cycle_breakers"][0] in (["src/a.ts", "src/b.ts"], ["src/b.ts", "src/a.ts"])
 
 
 def test_projects_are_package_folders_and_tsconfig_folders_outside_them(tmp_path: Path) -> None:

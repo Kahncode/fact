@@ -169,3 +169,24 @@ def test_a_runner_pool_is_named_with_its_project_and_its_token_comes_from_its_va
     assert second.pool_token() is None  # the factory's own credential
     with pytest.raises(ValueError, match="pool"):
         Settings(runner={"pools": [{"pool": "docker"}]})  # no project
+
+
+def test_a_runner_pool_says_how_the_runner_runs_it_and_a_local_one_takes_no_sandbox_limit(tmp_path: Path) -> None:
+    (tmp_path / "fact.yaml").write_text(
+        "runner:\n  pools:\n    - {pool: fact/docker, memory: 2g, run_args: [--network=none]}\n"
+        "    - {pool: acme/local, type: local}\n",
+        encoding="utf-8",
+    )
+    docker, local = Settings().runner.pools
+
+    assert (docker.type, docker.memory, docker.cpus, docker.pids, docker.run_args) == (
+        "docker",  # the default
+        "2g",
+        4,
+        4096,
+        ["--network=none"],
+    )
+    assert local.type == "local"
+    for limit in ({"memory": "8g"}, {"cpus": 2}, {"pids": 10}, {"run_args": []}):
+        with pytest.raises(ValueError, match=f"{next(iter(limit))} only for type docker, not local"):
+            Settings(runner={"pools": [{"pool": "acme/local", "type": "local", **limit}]})

@@ -7,6 +7,12 @@ file `FACT_HARNESS_EVENTS` names, prints the agent's native output on stdout (ke
 debugging) and writes its result to the JSON file `FACT_HARNESS_RESULT` names. How the session ended is a field of the
 result from a fixed set (`SessionEnd`), never guessed by the runner from text.
 
+A harness declaring `steer` also gets `FACT_HARNESS_STEERING`: a JSON-lines file of `SteeringMessage`s (a person's
+instructions, Add instruction) the runner appends to while the session runs. The harness reads each new complete line
+and gives it to the running session as a user message at the earliest point its agent allows; once the agent has it,
+the harness writes a `message` event with `role` `user` and the message's `steering_id`, which is how the runner
+knows it was delivered. A message the session never took (it ended first) gets no such event.
+
 Part of fact's version: `fact.sdk.api_snapshot` holds `contract()`, so changing it moves the version like the SDK.
 The harnesses fact ships implement it in `fact.harness` (`fact-harness <name>`); the worker runs them by it
 (`fact.worker.activities.agent`).
@@ -22,6 +28,9 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 REQUEST_ENV = "FACT_HARNESS_REQUEST"  # a JSON file holding the `HarnessRequest`
 EVENTS_ENV = "FACT_HARNESS_EVENTS"  # an append-only JSON-lines file of `HarnessEvent`s
 RESULT_ENV = "FACT_HARNESS_RESULT"  # where the harness writes its `HarnessResult`
+# a JSON-lines file of `SteeringMessage`s the runner appends to while the session runs; set only for a session that
+# takes a person's instructions (a harness declaring `steer`, never an interactive turn)
+STEERING_ENV = "FACT_HARNESS_STEERING"
 
 # How a session ended. `answered`: it gave its structured answer, judged by the step; `no_answer`: it ended without
 # one (`turn_limit_reached` when its turn limit cut it short); `credential_error`: the harness's credential is missing
@@ -86,6 +95,15 @@ class MessageEvent(_Event):
     role: Literal["user", "assistant"]
     text: str
     parent_id: str | None = None  # the tool call a subagent writing it runs under; None: the session's own
+    # a `user` message that is a person's instruction delivered to the running session: its `SteeringMessage.id`
+    steering_id: str | None = None
+
+
+class SteeringMessage(_Model):
+    """A person's instruction for the running session: one line of the file `FACT_HARNESS_STEERING` names."""
+
+    id: str  # unique within the run; the `message` event that says it was delivered carries it
+    text: str  # the user message to send as it is
 
 
 class TextDeltaEvent(_Event):
@@ -203,8 +221,9 @@ def event_line(event: BaseModel) -> str:
 def contract() -> dict[str, Any]:
     """Return the protocol as data, for the SDK API snapshot."""
     return {
-        "env": [REQUEST_ENV, EVENTS_ENV, RESULT_ENV],
+        "env": [REQUEST_ENV, EVENTS_ENV, RESULT_ENV, STEERING_ENV],
         "request": HarnessRequest.model_json_schema(),
+        "steering": SteeringMessage.model_json_schema(),
         "events": {name: model.model_json_schema() for name, model in EVENT_MODELS.items()},
         "result": HarnessResult.model_json_schema(),
         "session_ends": list(SESSION_ENDS),

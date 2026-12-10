@@ -4,8 +4,11 @@ The harness protocol's files, wherever the runner keeps them (`fact.core.harness
 Each agent step attempt gets its own folder of the workspace, `<root>/.fact-harness/<stage>-<attempt>/`, outside every
 clone so nothing of it is committed: `request.json` (`FACT_HARNESS_REQUEST`), `events.jsonl` (`FACT_HARNESS_EVENTS`,
 followed while the session runs) and `result.json` (`FACT_HARNESS_RESULT`). The session files a result names are
-recorded in `<root>/.fact-harness/sessions/<session id>.json`, so `save_session` finds them later. On `local` all of it
-is on this machine; on `docker` in the container, read and written through the runner.
+recorded in `<root>/.fact-harness/sessions/<session id>.json`, so `save_session` finds them later. A session that takes
+a person's instructions while it runs reads them from `<root>/.fact-harness/steering/<stage>-<attempt>.jsonl`
+(`FACT_HARNESS_STEERING`), beside the attempt's folder rather than in it, so `deliver_steering` may append to it before
+the step made its folder afresh. On `local` all of it is on this machine; on `docker` in the container, read and
+written through the runner.
 """
 
 import asyncio
@@ -14,7 +17,7 @@ import binascii
 import json
 from pathlib import Path
 
-from fact.core.harness_protocol import EVENTS_ENV, REQUEST_ENV, RESULT_ENV, HarnessResult
+from fact.core.harness_protocol import EVENTS_ENV, REQUEST_ENV, RESULT_ENV, HarnessResult, MessageEvent, parse_event
 from fact.core.types import WorkspaceHandle
 from fact.worker.runners.base import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.step_protocol import local, prepare_folder, root_path, step_folder
@@ -22,6 +25,7 @@ from pydantic import ValidationError
 
 HARNESS_DIR = ".fact-harness"
 SESSIONS_DIR = "sessions"
+STEERING_DIR = "steering"
 REQUEST_FILE = "request.json"
 EVENTS_FILE = "events.jsonl"
 RESULT_FILE = "result.json"
@@ -30,10 +34,24 @@ _MISSING = 3
 # `$0` the path, `$1` the byte offset to read from (1-based, as `tail -c +N`); base64 keeps the bytes exact
 _READ = f'test -f "$0" || exit {_MISSING}; tail -c "+$1" "$0" | base64'
 _WRITE = 'mkdir -p "$(dirname "$0")" && cat > "$0.partial" && mv "$0.partial" "$0"'
+_APPEND = 'mkdir -p "$(dirname "$0")" && cat >> "$0"'
 
 
 def attempt_folder(runner: Runner, handle: WorkspaceHandle, stage_id: str, attempt: int) -> str:
     return step_folder(runner, handle, stage_id, attempt, HARNESS_DIR)
+
+
+def steering_path(runner: Runner, handle: WorkspaceHandle, stage_id: str, attempt: int) -> str:
+    """Return the file of a person's instructions for the attempt's running session (`FACT_HARNESS_STEERING`)."""
+    return root_path(runner, handle, HARNESS_DIR, STEERING_DIR, f"{stage_id}-{attempt}.jsonl")
+
+
+def events_path(runner: Runner, folder: str) -> str:
+    return _joiner(runner)(folder, EVENTS_FILE)
+
+
+def result_path(runner: Runner, folder: str) -> str:
+    return _joiner(runner)(folder, RESULT_FILE)
 
 
 def protocol_env(runner: Runner, folder: str) -> dict[str, str]:
@@ -111,6 +129,33 @@ async def write_bytes(runner: Runner, handle: WorkspaceHandle, path: str, data: 
         raise RunnerError(msg)
 
 
+async def append_bytes(runner: Runner, handle: WorkspaceHandle, path: str, data: bytes) -> None:
+    """Append `data` to `path` (made with its folders when missing); `RunnerError` when it cannot."""
+    if local(runner):
+        await asyncio.to_thread(_append_local, Path(path), data)
+        return
+    output: list[str] = []
+    code = -1
+    async for item in runner.exec(handle, ["sh", "-c", _APPEND, path], timeout=IO_TIMEOUT_S, stdin=data):
+        if isinstance(item, ExecExit):
+            code = item.exit_code
+        elif isinstance(item, ExecLine):
+            output.append(item.text)
+    if code != 0:
+        msg = f"cannot append to {path} ({code}): {' '.join(output)[-500:]}"
+        raise RunnerError(msg)
+
+
+def _append_local(path: Path, data: bytes) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("ab") as f:
+            f.write(data)
+    except OSError as exc:
+        msg = f"cannot append to {path}: {exc}"
+        raise RunnerError(msg) from exc
+
+
 def _write_local(path: Path, data: bytes) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -142,7 +187,7 @@ class EventsFollower:
 
     def __init__(self, runner: Runner, handle: WorkspaceHandle, folder: str) -> None:
         self._runner, self._handle = runner, handle
-        self._path = _joiner(runner)(folder, EVENTS_FILE)
+        self._path = events_path(runner, folder)
         self._offset = 0
 
     async def poll(self) -> list[str]:
@@ -150,6 +195,21 @@ class EventsFollower:
         complete = data[: data.rfind(b"\n") + 1]  # a line still being written waits for the next poll
         self._offset += len(complete)
         return [line for line in complete.decode("utf-8", errors="replace").splitlines() if line.strip()]
+
+
+def delivered_steering(lines: list[str]) -> list[str]:
+    """Return the ids of the instructions the session took, from events lines: its `user` messages' `steering_id`."""
+    ids: list[str] = []
+    for line in lines:
+        if '"steering_id"' not in line:  # most lines: no parse
+            continue
+        try:
+            event = parse_event(line)
+        except ValueError:
+            continue
+        if isinstance(event, MessageEvent) and event.role == "user" and event.steering_id:
+            ids.append(event.steering_id)
+    return ids
 
 
 def _manifest(runner: Runner, handle: WorkspaceHandle, session_id: str) -> str:

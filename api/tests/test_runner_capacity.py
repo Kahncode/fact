@@ -164,3 +164,18 @@ async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_ho
 
     async with app.state.sessions() as session:
         assert await pool_held(session, github) is None
+
+
+async def test_each_connected_runner_says_how_it_runs_the_pool(client: AsyncClient) -> None:
+    docker = {"machine_id": "m1", "pools": [{"pool": POOL, "type": "docker", "slots": 1, "free": 1}]}
+    assert (await client.put(HEARTBEAT, json=docker)).status_code == HTTPStatus.OK
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1, machine="m2"))).status_code == HTTPStatus.OK  # silent
+
+    pools = (await client.get("/api/v1/pools")).json()
+    preview = (await client.get("/api/v1/scheduler/preview")).json()
+
+    for runners in (
+        next(p for p in pools if p["name"] == POOL)["runners"],
+        next(p for p in preview["pools"] if p["pool"] == POOL)["runners"],
+    ):
+        assert [(r["machine_id"], r["type"]) for r in runners] == [("m1", "docker"), ("m2", None)]

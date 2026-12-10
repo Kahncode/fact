@@ -27,7 +27,7 @@ The glossary and patterns every human-facing text in the app draws from (`web/sr
 | **parent** | a task whose sub-issues are being worked. It is not waiting or blocked: it reads **Parent** with "n open sub-issues" | Waits on its sub-issues |
 | **PR** | in running text, tables and metrics; **pull request** in headings, buttons and accessible labels | change set (outside workflow settings) |
 | **harness** | the agent runtime a step runs on (Claude Code today), with its model | |
-| **handoff note**, **instruction** | what a run leaves at its end for the next run of its task; text queued for a run's next agent step | |
+| **handoff note**, **instruction** | what a run leaves at its end for the next run of its task; text a person sends a running run's agent: the agent step running now gets it, else the next one | |
 | **project**, **home** | a registered home repository plus its `.fact/`; the repository that holds `.fact/` | repo |
 | **factory** | the running fact instance, only where a message names the machine side ("a factory problem") | server |
 | **cost / unknown cost** | known cost in USD; a cost the harness did not report is "unknown", never $0 | |

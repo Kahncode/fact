@@ -26,7 +26,7 @@ name it cannot supply refuses the project version on that runner. fact stores no
 
 from collections.abc import Iterable, Mapping
 
-from fact.core.harness_spec import FACT_HARNESS, LIVE_SESSION, RESUME, Harness, Secret
+from fact.core.harness_spec import FACT_HARNESS, LIVE_SESSION, RESUME, STEER, Harness, Secret
 
 CLAUDE_CODE_MODEL = "sonnet"  # `claude_code()`'s model when it names none
 CLAUDE_CODE_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # noqa: S105 - the secret's name: its login (`claude setup-token`)
@@ -65,7 +65,8 @@ def harness(  # noqa: PLR0913 - the value's parts, each a keyword
 
     `capabilities` are what it declares it can do: `resume` lets an interactive step, a question's answer and a
     retried session resume the session it started; `live_session` asks it to keep an interactive step's agent alive
-    between turns (`HarnessRequest.keep_alive_s`, `fact.core.live_sessions`).
+    between turns (`HarnessRequest.keep_alive_s`, `fact.core.live_sessions`); `steer` gives every other session a
+    person's instructions while it runs (`fact.core.harness_protocol.STEERING_ENV`).
     """
     if isinstance(command, str) or isinstance(tools, str) or isinstance(args, str):
         msg = "harness: `command`, `args` and `tools` are lists of strings, such as ['my-agent', '--fact']"
@@ -91,8 +92,9 @@ def claude_code(
     Return Claude Code, the harness fact ships as `fact-harness claude-code`, on `model`.
 
     `tools` are the only tools its sessions get, in Claude Code's names and rules (`Read`, `Bash(git:*)`); empty, every
-    tool. `env` is added to its own, which signs in with `secret("CLAUDE_CODE_OAUTH_TOKEN")`. It declares `resume`
-    and `live_session`: an interactive step's turns reach one `claude` it keeps alive while the step holds its slot.
+    tool. `env` is added to its own, which signs in with `secret("CLAUDE_CODE_OAUTH_TOKEN")`. It declares `resume`,
+    `live_session` (an interactive step's turns reach one `claude` it keeps alive while the step holds its slot) and
+    `steer` (a person's instruction reaches the running session through `claude`'s stream-json input).
     """
     return harness(
         command=(FACT_HARNESS, "claude-code"),
@@ -100,7 +102,7 @@ def claude_code(
         args=args,
         model=model,
         tools=tools,
-        capabilities=(RESUME, LIVE_SESSION),
+        capabilities=(RESUME, LIVE_SESSION, STEER),
     )
 
 

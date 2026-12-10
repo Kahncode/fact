@@ -9,7 +9,9 @@ stdout as it comes (the raw transcript), translated into fact's events, and read
 which gets each message whole.
 
 A request with `keep_alive_s` (an interactive turn) goes to the session's live `claude` instead, started when there is
-none (`fact.harness.claude_code.live`); its result, events and raw transcript are the same.
+none (`fact.harness.claude_code.live`); its result, events and raw transcript are the same. A session given
+`FACT_HARNESS_STEERING` (a person's instructions while it runs) keeps `claude`'s stdin open in stream-json and sends
+each instruction as a user message (`fact.harness.claude_code.steered`).
 """
 
 import json
@@ -23,6 +25,7 @@ from fact.core.harness_protocol import (
     EVENTS_ENV,
     REQUEST_ENV,
     RESULT_ENV,
+    STEERING_ENV,
     HarnessRequest,
     HarnessResult,
     MessageEvent,
@@ -31,14 +34,15 @@ from fact.harness.claude_code import sessions
 from fact.harness.claude_code.collector import Collector, parse_line, protocol_result
 from fact.harness.claude_code.events import EventTranslator, is_partial
 from fact.harness.claude_code.live import run_live_turn
+from fact.harness.claude_code.steered import SteeredSession
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
-from fact.harness.protocol_io import Events
+from fact.harness.protocol_io import Events, steering_file
 
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
 # Set by a Claude Code session the worker was started from (`CLAUDE_CODE_ENTRYPOINT=cli`): passed on, it would label
 # every session, so a session reports Claude Code's own entrypoint; the protocol's variables are the harness's alone.
-NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT", REQUEST_ENV, EVENTS_ENV, RESULT_ENV})
+NOT_INHERITED = frozenset({"CLAUDE_CODE_ENTRYPOINT", REQUEST_ENV, EVENTS_ENV, RESULT_ENV, STEERING_ENV})
 # Self-timers and outside triggers wake a session after it gave its answer, and a part ending in plain text then
 # replaces the answer. Background commands and subagents stay: their notifications come before the answer.
 DISALLOWED_TOOLS = ("ScheduleWakeup", "CronCreate", "CronDelete", "CronList", "RemoteTrigger", "PushNotification")
@@ -184,9 +188,15 @@ async def _run_batch(  # noqa: PLR0913 - the session's parts
     cwd: Path,
     config: Path,
 ) -> HarnessResult:
-    """Run a batch `claude -p` to its end: the prompt on stdin, its stdout read whole."""
+    """Run a batch `claude -p` to its end: the prompt on stdin, its stdout read whole (with a person's instructions)."""
     if request.resume_session_id:
         sessions.put_in_place(config, cwd, request.resume_session_id)
+    if (inbox := steering_file()) is not None:
+        try:
+            steered = await SteeredSession(request, events, inbox, _write_raw).run(argv, env, cwd)
+        except OSError as exc:
+            return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
+        return protocol_result(steered, sessions.files_of(config, cwd, steered.session_id))
     collector = Collector()
     translator = EventTranslator(collector)
     try:

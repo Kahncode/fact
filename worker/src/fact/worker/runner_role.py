@@ -188,7 +188,14 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             enabled=not bills_api(),  # an API key bills the API: no subscription window to watch
         )
         advertiser = Advertiser(
-            http, settings.api_url, machine_.id, machine_.slots, usage, holds=holds, missing=machine_.missing_secrets
+            http,
+            settings.api_url,
+            machine_.id,
+            machine_.slots,
+            usage,
+            holds=holds,
+            pools=pools.pools,
+            missing=machine_.missing_secrets,
         )
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())

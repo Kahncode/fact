@@ -10,7 +10,7 @@ import pytest
 from tare.plugins.typescript import node_modules
 
 TOOLS = ("scc", "jscpd")
-TS_PROGRAMS = ("node", "knip", "type-coverage")
+TS_PROGRAMS = ("node", "knip", "type-coverage", "depcruise")
 TS_PACKAGES = ("eslint", "eslint-plugin-sonarjs", "@typescript-eslint/parser")
 
 
