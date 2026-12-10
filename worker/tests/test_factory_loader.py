@@ -43,7 +43,7 @@ def _settings(pool: str) -> Settings:
     return Settings(pools=[RunnerPoolSettings(name="local")], factory={"runner_pool": pool})
 
 
-async def test_the_shipped_factory_project_loads_from_the_pin_with_its_onboard_workflow(
+async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows(
     factory: tuple[Path, str],
 ) -> None:
     root, sha = factory
@@ -52,7 +52,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_onboard_w
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
-    assert [cls.__name__ for cls in loaded.workflows] == ["Onboard"]
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Edit", "Onboard"]
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"
     assert loaded.pool.name == "local"  # the factory setting, not a key of its project.yaml

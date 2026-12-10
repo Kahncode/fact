@@ -25,6 +25,10 @@ the interactive step says in the conversation and leaves the session open: commi
 merged adds nothing (so no PR is opened again), and tasks already written are found by their marker. `PlanningSteps`
 uses the run's `input`, `workspace`, `activity`, `next_attempt`, `raise_if_stopped`, `pushed_heads`, `pushed` and
 `pull_requests.wait_for_ci`, and `lifecycle`.
+
+An editing session commits differently (AI edit, `open_pr`): its work branch becomes a PR that a person reviews and
+merges on GitHub. fact checks nothing on it and never merges it; the run ends `succeeded` with its change set `open`.
+It uses the run's `checkpoints` and `pull_requests` too.
 """
 
 from temporalio import workflow
@@ -44,6 +48,7 @@ with workflow.unsafe.imports_passed_through():
         MergePlanPRResult,
         OpenPlanPRInput,
         OpenPlanPRResult,
+        PRDescription,
     )
     from fact.core.enums import StepOutcome
     from fact.core.proposal import Proposal, subject_refusal
@@ -65,6 +70,30 @@ class CommitError(Exception):
 
 
 class PlanningSteps(Component):
+    async def open_pr(self, description: PRDescription) -> str:
+        """
+        Open a session's work branch as a PR (AI edit's Open PR): checkpoint, push, open it; never merge it.
+
+        The checkpoint pushes what the clones hold; `pull_requests.push` pushes the work branch again, opens its PR with
+        `description` (or updates the one open already: a later session on the same branch) and records the change
+        set `open`. Nothing on GitHub is checked or waited on: a person reviews the PR. A checkpoint that pushed
+        nothing new for a reason (a conflict, a path outside the limit) or a push or PR GitHub refuses raises
+        `CommitError`, and the session stays open. Returns what to tell the person.
+        """
+        run = self.run
+        checkpoints = run.checkpoints
+        if not await checkpoints.checkpoint() and (problem := checkpoints.conflict or checkpoints.refused):
+            msg = f"the work branch was not pushed: {problem}"
+            raise CommitError(msg, conflict=checkpoints.conflict is not None)
+        try:
+            prs = await run.pull_requests.push(description)
+        except ActivityError as exc:
+            run.raise_if_stopped()
+            msg = f"the PR was not opened: {exc.cause or exc}. Open PR again to retry."
+            raise CommitError(msg) from exc
+        links = ", ".join(pr.url for pr in prs)
+        return f"Opened the PR: {links}. Review and merge it on GitHub; fact never merges it."
+
     async def commit(self, proposal: Proposal) -> ApplyResult:
         """Land the spec, then write the tasks (module docstring); `CommitError` when either does not finish."""
         task_key = self.run.input.task.key

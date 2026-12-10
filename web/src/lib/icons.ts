@@ -52,6 +52,7 @@ import {
   Globe,
   Lock,
   KeyRound,
+  UserCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -108,6 +109,7 @@ export const Icons = {
   delete: Trash, // every discard or delete (Discard a planning draft)
   drop: Ban, // Drop: a task closed as not planned, nothing deleted
   send: SendHorizontal, // sends a message (the planning composer's Send)
+  confirm: UserCheck, // Confirm a repository a project names: an admin of it vouches for it
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,

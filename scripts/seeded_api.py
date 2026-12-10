@@ -18,14 +18,15 @@ and resets it before every scenario (`web/e2e/fixtures.ts`). The data folder is 
 on as in `fact dev`: the seeding calls send the local provider's token, which `--token-file` copies out for the
 Playwright scenarios to sign in with (`web/e2e/fixtures.ts`). Runs, steps, outputs and notifications are seeded through the API's own routes, so
 they are stored as the worker would store them, all of workflow `standard`: a failed run (`run_failed`), a passed one
-with a PR to review (`prs_ready`), a running one waiting at a gate (`gate_waiting`), one whose checks looped, and one
+with a PR to review (`prs_ready`), a running one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
-run in `_factory` waiting at `configure` (`seeded_onboarding`), after a history of finished runs over two
+run in `_factory` waiting at `review` (`seeded_onboarding`), after a history of finished runs over two
 workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`, a planning run waiting in
-its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would).
+its interactive step, whose actions `seeded_planning` takes as the `plan` workflow would, and an AI edit's run of
+`demo`, whose actions `seeded_edit` takes as the factory's `edit` workflow would).
 """
 
 import argparse
@@ -45,6 +46,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import seeded_edit
 import seeded_empty
 import seeded_github
 import seeded_onboarding
@@ -72,6 +74,7 @@ from starlette.types import Receive, Scope, Send
 PROJECT = "demo"
 GATE_ID = "needs_human-1"
 PR_URL = f"https://github.com/example/{PROJECT}/pull/7"
+GATE_TASK = f"gh:example/{PROJECT}#2"
 
 # Each sample run: its create body, then the update the worker would send, if any.
 SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
@@ -81,7 +84,8 @@ SAMPLE_RUNS: list[tuple[dict[str, str], dict[str, str] | None]] = [
         {"status": "finished", "outcome": "failed"},
     ),
     ({"workflow_id": "seed-passed", "task_key": "task:seed-passed"}, {"status": "finished", "outcome": "succeeded"}),
-    ({"workflow_id": "seed-running", "task_key": "task:seed-running"}, {"status": "running"}),
+    # the run waiting at the gate is of a real task, the fake GitHub's #2, held for a person: the inbox pane reads it
+    ({"workflow_id": "seed-running", "task_key": GATE_TASK}, {"status": "running"}),
 ]
 
 
@@ -186,7 +190,7 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": {"summary": "Approve to go on."}}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
-    title = f"task:seed-running waits for you at gate {GATE_ID} (needs_human)"
+    title = f"{GATE_TASK} waits for you at gate {GATE_ID} (needs_human)"
     fields = {"notification_type": "gate_waiting", "title": title, "body": "Approve to go on."}
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
@@ -279,7 +283,10 @@ class _SeededHandle:
     async def execute_update(self, name: str, answer: GateAnswer | SessionAction, **_: object) -> None:
         if name == SEND_MESSAGE and isinstance(answer, SessionAction):
             async with _client(self._app) as client:
-                await seeded_planning.act(client, self._workflow_id, answer)
+                if seeded_edit.owns(self._workflow_id):
+                    await seeded_edit.act(client, self._workflow_id, answer)
+                else:
+                    await seeded_planning.act(client, self._workflow_id, answer)
             return
         if name != ANSWER_GATE or not isinstance(answer, GateAnswer):
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
@@ -302,6 +309,7 @@ class _SeededHandle:
         """Cancel the run's workflow (Abandon): a planning session ends `stopped`, as the `plan` workflow would."""
         async with _client(self._app) as client:
             await seeded_planning.cancel(client, self._workflow_id)
+            await seeded_edit.cancel(client, self._workflow_id)
 
     async def result(self, **_: object) -> None:
         """Wait for the workflow to end (Discard after its cancel): `cancel` has already ended the seeded run."""
@@ -310,7 +318,8 @@ class _SeededHandle:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        return WorkflowStatus(session=seeded_planning.status(self._workflow_id))
+        session = seeded_edit.status(self._workflow_id) or seeded_planning.status(self._workflow_id)
+        return WorkflowStatus(session=session)
 
 
 class _SeededClient:
@@ -325,6 +334,7 @@ class _SeededClient:
         if isinstance(arg, RunInput):
             record_start(lambda: _client(self._app), arg)
             seeded_planning.record_start(lambda: _client(self._app), workflow, id, arg)
+            seeded_edit.record_start(lambda: _client(self._app), workflow, id, arg, f"example/{PROJECT}")
 
 
 class SeededTemporal:
@@ -448,6 +458,7 @@ class SeededServer:
         self._ready.clear()
         await seeded_onboarding.stop()
         await seeded_planning.stop()
+        seeded_edit.stop()
         if self._lifespan is not None:
             await self._lifespan.__aexit__(None, None, None)
         self._app, self._lifespan = None, None

@@ -13,6 +13,10 @@ Resume planning (Plan on a task with a draft) starts a new run with the stored p
 run saved (`latest_draft`). Continue (Plan on a closed session task): a `dropped` one (discarded, or closed before
 drafts) opens again (`reopen_session_task`); after a committed one a new session task starts whose body is the old
 conversation and the keys it created (`continuation_body`), and the old one is left as it was.
+
+An AI edit's session task (`fact:_factory/edit-<n>`, `fact.api.ai_edit`) is one too, with one difference: its session
+ends by opening a PR, so its run's success leaves it open, and the task sync closes it once the PR merges
+(`completed`) or is closed unmerged (`dropped`, `edit_change_set_ended`).
 """
 
 from dataclasses import dataclass
@@ -23,10 +27,17 @@ from fact.api.internal_tasks import InternalTaskExistsError, create_internal_tas
 from fact.api.mirror.store import delete, find
 from fact.api.notification_resolve import task_released
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
-from fact.core.tasks import DROPPED, SESSION_TASK_PREFIX, internal_key, is_session_task, session_task_number
+from fact.core.tasks import (
+    DROPPED,
+    SESSION_TASK_PREFIX,
+    internal_key,
+    is_edit_task,
+    is_session_task,
+    session_task_number,
+)
 from fact.core.types import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY, SavedSession
 from fastapi import HTTPException, status
 from pydantic import ValidationError
@@ -41,18 +52,18 @@ CREATE_ATTEMPTS = 3
 DEFAULT_TITLE = "Planning session"
 
 
-async def next_session_name(session: AsyncSession, project: str) -> str:
+async def next_session_name(session: AsyncSession, project: str, prefix: str = SESSION_TASK_PREFIX) -> str:
     """
-    Return `plan-<n>`, one past the project's highest session task number, so numbers are never reused.
+    Return `plan-<n>` (`prefix`, `edit-` for AI edit's), one past the project's highest such number, never reused.
 
     Runs count too: a session task whose start failed keeps its failed run (and, with it, its row, closed:
     `session_not_started`), and a new session task under that number would take the run as its own.
     """
-    prefix = internal_key(project, SESSION_TASK_PREFIX)
-    rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(prefix, autoescape=True)))
-    runs = await session.scalars(select(Run.task_key).where(Run.task_key.startswith(prefix, autoescape=True)))
+    start = internal_key(project, prefix)
+    rows = await session.scalars(select(MirroredTask.key).where(MirroredTask.key.startswith(start, autoescape=True)))
+    runs = await session.scalars(select(Run.task_key).where(Run.task_key.startswith(start, autoescape=True)))
     used = [n for key in [*rows, *runs] if (n := session_task_number(key)) is not None]
-    return f"{SESSION_TASK_PREFIX}{max(used, default=0) + 1}"
+    return f"{prefix}{max(used, default=0) + 1}"
 
 
 def session_title(message: str) -> str:
@@ -97,12 +108,30 @@ async def session_run_ended(session: AsyncSession, run: Run, was: str) -> None:
     """
     if run.status != RunStatus.FINISHED or was == RunStatus.FINISHED or not is_session_task(run.task_key):
         return
+    if is_edit_task(run.task_key):  # its PR is open: it closes once that merges or closes (`edit_change_set_ended`)
+        return
     if run.outcome != RunOutcome.SUCCEEDED:
         return
     row = await find(session, run.task_key)
     if row is None or row.minimal or row.state != "open":
         return
     await close_session_task(session, row, COMPLETED)
+
+
+async def edit_change_set_ended(session: AsyncSession, run_id: str, state: str) -> None:
+    """
+    Close an AI edit's session task once its PR merged (`completed`) or closed unmerged (`dropped`); the caller commits.
+
+    Called by the task sync's change set pass (`fact.api.sync.pull_requests`) for each change set it records ended. A
+    run of any other task, or a task closed already (an earlier session's change set of the same PR), is left as it is.
+    """
+    run = await session.get(Run, run_id)
+    if run is None or not is_edit_task(run.task_key):
+        return
+    row = await find(session, run.task_key)
+    if row is None or row.minimal or row.state != "open":
+        return
+    await close_session_task(session, row, COMPLETED if state == ChangeSetState.MERGED else DROPPED)
 
 
 async def session_not_started(session: AsyncSession, key: str, reason: str = DROPPED) -> None:

@@ -43,7 +43,9 @@ run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's
 `session` output, `SavedSession`), sends one `draft_saved` notification (not on Pause) and ends `stopped` with the
 reason `idle` (or `paused`), keeping its draft: the proposal, the conversation, the work branch and that file. Resume
 planning starts the next run with `RunInput.resumed_session`: the step restores the file and resumes that session
-(else, the file missing, it opens a new one from the stored proposal and the handoff). Any other step takes the long
+(else, the file missing, it opens a new one from the stored proposal and the handoff); the run's instructions
+(`RunInput.instructions`, such as the message a person resumed it with) go into that resumed opening turn, as a new
+session gets them in its context. Any other step takes the long
 wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
 the session. Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
@@ -69,6 +71,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
     from fact.sdk.planning import CommitError
+    from fact.sdk.run_instructions import with_run_instructions
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -90,7 +93,8 @@ class InteractiveSteps(Component):
         if commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
             if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
-                context = turns.RESUMED_SESSION
+                # what people said for this run reaches it here: a resumed session never gets the run's instructions
+                context = with_run_instructions(turns.RESUMED_SESSION, self.run.input.instructions)
         try:
             await self._turn(session, context)
             while True:
@@ -194,18 +198,19 @@ class InteractiveSteps(Component):
         if session.commit is None or session.output is None:  # refused by `_refusal`
             return False
         session.state = SessionState.COMMITTING
+        label = session.step.commit_label
         try:
             result = await session.commit(session.output)
         except (CommitError, ActivityError) as exc:
             self.run.raise_if_stopped()
             cause = exc.cause if isinstance(exc, ActivityError) and exc.cause is not None else exc
-            session.commit_error = f"Commit plan failed: {cause}"
+            session.commit_error = f"{label} failed: {cause}"
             session.notes.append(session.commit_error)
             await self._message(session, AuthorType.FACT, "fact", session.commit_error)
             if isinstance(exc, CommitError) and exc.conflict:  # the agent resolves it now, as a checkpoint's
                 await self._turn(session, "\n\n".join(session.notes))
             return False
-        text = f"Committed the plan.\n\n{turns.applied_text(result)}"
+        text = result if isinstance(result, str) else f"Committed the plan.\n\n{turns.applied_text(result)}"
         await self._message(session, AuthorType.FACT, "fact", text)
         if (problem := turns.applied_problem(result)) is not None:
             await self._message(session, AuthorType.FACT, "fact", problem)
@@ -223,7 +228,12 @@ class InteractiveSteps(Component):
         session.state, session.notes = SessionState.THINKING, []
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
+        outside: dict[str, list[str]] = {}
+        limited = False
         try:
+            if step.paths:
+                await run.checkpoints.limit_to(step.paths)
+                limited = True
             try:
                 result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
@@ -233,10 +243,50 @@ class InteractiveSteps(Component):
             session.session_id = result.session_id or session.session_id
             await self._take(session, result)
         finally:
-            if step.writes:
-                await run.checkpoints.checkpoint()
+            try:
+                if step.writes:
+                    await run.checkpoints.checkpoint()
+            finally:
+                if limited:
+                    outside = run.checkpoints.unlimit()
+        if outside:
+            await self._outside(session, outside)
         if step.writes:
             await self._checkpoint_problem(session)
+        if step.check is not None:
+            await self._check(session)
+
+    async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
+        """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""
+        listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
+        allowed = ", ".join(session.step.paths)
+        note = (
+            f"Your turn changed paths outside {allowed}, so its changes were undone and nothing was pushed: {listed}. "
+            f"Change only {allowed}, and make this turn's changes again."
+        )
+        session.notes.append(note)
+        await self._message(session, AuthorType.FACT, "fact", note)
+
+    async def _check(self, session: Session) -> None:
+        """Run the step's check after a turn and record whether it passed; a failure is said to the person and agent."""
+        check, run = session.step.check, self.run
+        if check is None:
+            return
+        try:
+            _, result = await check.step(run, {})
+        except ActivityError as exc:
+            run.raise_if_stopped()
+            result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"{check.label} failed: {exc.cause or exc}")
+        session.check_passed = result.outcome == StepOutcome.PASSED
+        session.check_summary = result.summary
+        if session.check_passed:
+            return
+        note = (
+            f"{check.label} did not pass after your turn, so {session.step.commit_label} stays off until it does:\n\n"
+            f"{result.summary}"
+        )
+        session.notes.append(note)
+        await self._message(session, AuthorType.FACT, "fact", note)
 
     async def _checkpoint_problem(self, session: Session) -> None:
         """Say a planning checkpoint that pushed nothing, to the person and, with the next message, to the agent."""

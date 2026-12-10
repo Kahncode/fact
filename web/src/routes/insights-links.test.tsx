@@ -64,8 +64,10 @@ test("a day's segment opens that day's runs of its bucket, a legend entry the wi
     ...WINDOW,
     bucket: "human_review",
   });
-  const merged = region("PRs merged per day");
-  expect(drillOf(merged.getByRole("link", { name: "Nov 28, Human action: 1 PRs" }))).toEqual({
+  const merged = region("Change sets merged per day");
+  expect(
+    drillOf(merged.getByRole("link", { name: "Nov 28, Human action: 1 change sets" })),
+  ).toEqual({
     ...WINDOW,
     day: "2026-11-28",
     merged: "person",

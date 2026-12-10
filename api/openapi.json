@@ -297,6 +297,42 @@
         "title": "Closing",
         "type": "object"
       },
+      "ConfirmedRepository": {
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "confirmed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed By"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "ConfirmedRepository",
+        "type": "object"
+      },
       "CrawlStarted": {
         "properties": {
           "repo": {
@@ -308,6 +344,58 @@
           "repo"
         ],
         "title": "CrawlStarted",
+        "type": "object"
+      },
+      "CurrentEdit": {
+        "description": "A project's current AI edit: its state, its session task, its last run and the PR it opened.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditPR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "draft",
+              "open_pr",
+              "running"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "CurrentEdit",
         "type": "object"
       },
       "CurrentStage": {
@@ -414,7 +502,7 @@
         "type": "object"
       },
       "DayMerges": {
-        "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
+        "description": "The change sets merged on one UTC day, by whether a person acted on their run before the merge.",
         "properties": {
           "day": {
             "format": "date",
@@ -510,6 +598,63 @@
           }
         },
         "title": "DropIn",
+        "type": "object"
+      },
+      "EditIn": {
+        "properties": {
+          "message": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "EditIn",
+        "type": "object"
+      },
+      "EditPR": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url"
+        ],
+        "title": "EditPR",
+        "type": "object"
+      },
+      "EditStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "resumed": {
+            "title": "Resumed",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunStarted"
+          }
+        },
+        "required": [
+          "key",
+          "run",
+          "resumed"
+        ],
+        "title": "EditStarted",
         "type": "object"
       },
       "Figures": {
@@ -1411,7 +1556,7 @@
         "type": "string"
       },
       "MergedBy": {
-        "description": "Whether a person acted on a run before its change set merged, as PRs merged per day splits it.",
+        "description": "Whether a person acted on a run before its change set merged, as Insights' change sets merged per day splits it.",
         "enum": [
           "person",
           "no_person"
@@ -2074,6 +2219,51 @@
         "title": "Onboarding",
         "type": "object"
       },
+      "OnboardingChoices": {
+        "additionalProperties": false,
+        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "properties": {
+          "harness": {
+            "default": "claude_code",
+            "enum": [
+              "claude_code",
+              "codex",
+              "pi"
+            ],
+            "title": "Harness",
+            "type": "string"
+          },
+          "merging": {
+            "default": "wait",
+            "enum": [
+              "wait",
+              "merge"
+            ],
+            "title": "Merging",
+            "type": "string"
+          },
+          "runner_pool": {
+            "default": "docker",
+            "enum": [
+              "docker",
+              "local"
+            ],
+            "title": "Runner Pool",
+            "type": "string"
+          },
+          "task_source": {
+            "default": "github",
+            "enum": [
+              "github",
+              "internal"
+            ],
+            "title": "Task Source",
+            "type": "string"
+          }
+        },
+        "title": "OnboardingChoices",
+        "type": "object"
+      },
       "OnboardingTask": {
         "properties": {
           "close_reason": {
@@ -2159,6 +2349,64 @@
           "opened_at"
         ],
         "title": "OpenGate",
+        "type": "object"
+      },
+      "OpenTask": {
+        "description": "One open task of the project, from the API's mirror, as the `dedupe` session reads it.\n\n`state` comes from its `fact:*` label; `body_start` is the start of its body, `body_cut` whether the body goes on.",
+        "properties": {
+          "body_cut": {
+            "default": false,
+            "title": "Body Cut",
+            "type": "boolean"
+          },
+          "body_start": {
+            "default": "",
+            "title": "Body Start",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idea",
+              "planned",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "state"
+        ],
+        "title": "OpenTask",
+        "type": "object"
+      },
+      "OpenTasks": {
+        "description": "The open tasks, most recently updated first; `omitted` counts those left out past the API's limit.",
+        "properties": {
+          "omitted": {
+            "default": 0,
+            "title": "Omitted",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/OpenTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "OpenTasks",
         "type": "object"
       },
       "OpenVersionOut": {
@@ -2777,6 +3025,9 @@
       },
       "ProjectCreate": {
         "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/OnboardingChoices"
+          },
           "home": {
             "maxLength": 300,
             "title": "Home",
@@ -3832,7 +4083,7 @@
         "title": "RepositoryAccess",
         "type": "object"
       },
-      "RepositoryConfig": {
+      "RepositoryConfig-Input": {
         "additionalProperties": false,
         "properties": {
           "default_branch": {
@@ -3859,6 +4110,20 @@
           "role"
         ],
         "title": "RepositoryConfig",
+        "type": "object"
+      },
+      "RepositoryConfirmations": {
+        "properties": {
+          "waiting": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WaitingRepository"
+            },
+            "title": "Waiting",
+            "type": "array"
+          }
+        },
+        "title": "RepositoryConfirmations",
         "type": "object"
       },
       "RepositoryOut": {
@@ -5806,6 +6071,28 @@
             "default": false,
             "title": "Can Commit",
             "type": "boolean"
+          },
+          "check_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Passed"
+          },
+          "check_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Summary"
           },
           "commit_error": {
             "anyOf": [
@@ -8151,11 +8438,28 @@
         "title": "VersionOut",
         "type": "object"
       },
-      "VersionRepositories": {
+      "VersionRepositories-Input": {
         "properties": {
           "repositories": {
             "items": {
-              "$ref": "#/components/schemas/RepositoryConfig"
+              "$ref": "#/components/schemas/RepositoryConfig-Input"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
+        "type": "object"
+      },
+      "VersionRepositories-Output": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
             },
             "maxItems": 50,
             "title": "Repositories",
@@ -8256,6 +8560,46 @@
           "visibility"
         ],
         "title": "VisibilityChange",
+        "type": "object"
+      },
+      "WaitingRepository": {
+        "properties": {
+          "can_confirm": {
+            "title": "Can Confirm",
+            "type": "boolean"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          }
+        },
+        "required": [
+          "full_name",
+          "can_confirm"
+        ],
+        "title": "WaitingRepository",
         "type": "object"
       },
       "WebhookAck": {
@@ -8606,6 +8950,24 @@
         "title": "OutputIn",
         "type": "object"
       },
+      "fact__api__routers__onboarding__RepositoryConfig": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "has_config": {
+            "title": "Has Config",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name",
+          "has_config"
+        ],
+        "title": "RepositoryConfig",
+        "type": "object"
+      },
       "fact__api__run_schemas__OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -8650,6 +9012,35 @@
           "output_type"
         ],
         "title": "OutputIn",
+        "type": "object"
+      },
+      "fact__core__project_config__RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
         "type": "object"
       }
     }
@@ -8933,6 +9324,59 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/github/repositories/{owner}/{name}/config": {
+      "get": {
+        "description": "Say whether the repository's default branch has `.fact/project.yaml`; 422 when the App cannot read it.",
+        "operationId": "repository_config_api_v1_github_repositories__owner___name__config_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/fact__api__routers__onboarding__RepositoryConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repository Config"
       }
     },
     "/api/v1/github/webhook": {
@@ -9769,7 +10213,7 @@
     },
     "/api/v1/projects/{project}/activate": {
       "post": {
-        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\n409 when it lists a repository none of the project's admins is `admin` on (the project stays `onboarding`), 503\nwhen GitHub cannot say now (asked again).",
+        "description": "Make the project `active` with the repositories its home's `.fact/project.yaml` names; 422 when unreadable.\n\nA repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.",
         "operationId": "activate_project_api_v1_projects__project__activate_post",
         "parameters": [
           {
@@ -9805,6 +10249,134 @@
           }
         },
         "summary": "Activate Project"
+      }
+    },
+    "/api/v1/projects/{project}/edit": {
+      "get": {
+        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.",
+        "operationId": "read_edit_api_v1_projects__project__edit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentEdit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Edit"
+      },
+      "post": {
+        "description": "Start or continue the project's AI edit (module docstring); 409 while it runs.",
+        "operationId": "start_edit_api_v1_projects__project__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Edit"
+      }
+    },
+    "/api/v1/projects/{project}/edit/discard": {
+      "post": {
+        "description": "Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).\n\nIts run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409\nwith no draft or with its PR open.",
+        "operationId": "discard_edit_api_v1_projects__project__edit_discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDiscarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Edit"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -10168,6 +10740,86 @@
         "summary": "Get Onboarding"
       }
     },
+    "/api/v1/projects/{project}/onboarding/restart": {
+      "post": {
+        "description": "Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.",
+        "operationId": "restart_onboarding_api_v1_projects__project__onboarding_restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restart Onboarding"
+      }
+    },
+    "/api/v1/projects/{project}/open-tasks": {
+      "get": {
+        "description": "List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.",
+        "operationId": "list_open_tasks_api_v1_projects__project__open_tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Open Tasks"
+      }
+    },
     "/api/v1/projects/{project}/pause": {
       "post": {
         "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
@@ -10260,7 +10912,7 @@
     },
     "/api/v1/projects/{project}/repositories": {
       "put": {
-        "description": "Record a version's repositories once the project's admins administer those it adds; 409 refuses it.",
+        "description": "Record a version's repositories; one it adds waits for an admin of it to confirm it.",
         "operationId": "record_version_repositories_api_v1_projects__project__repositories_put",
         "parameters": [
           {
@@ -10277,7 +10929,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionRepositories"
+                "$ref": "#/components/schemas/VersionRepositories-Input"
               }
             }
           },
@@ -10288,7 +10940,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionRepositories"
+                  "$ref": "#/components/schemas/VersionRepositories-Output"
                 }
               }
             },
@@ -10306,6 +10958,104 @@
           }
         },
         "summary": "Record Version Repositories"
+      }
+    },
+    "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm": {
+      "post": {
+        "description": "Record the viewer as having confirmed the repository, once GitHub says they are `admin` on it; else 403.",
+        "operationId": "confirm_repository_api_v1_projects__project__repositories__owner___name__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmedRepository"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Repository"
+      }
+    },
+    "/api/v1/projects/{project}/repository-confirmations": {
+      "get": {
+        "description": "List the repositories waiting for an admin of them to confirm them, and whether the viewer may; reads GitHub.",
+        "operationId": "get_repository_confirmations_api_v1_projects__project__repository_confirmations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryConfirmations"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Repository Confirmations"
       }
     },
     "/api/v1/projects/{project}/repository-setup": {
@@ -12832,7 +13582,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {

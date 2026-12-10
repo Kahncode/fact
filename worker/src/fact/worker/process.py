@@ -5,7 +5,7 @@ Started by `fact dev`, a worker stops once its stop file appears (`fact.core.sto
 like Ctrl-C, the main task is canceled and the workers shut down gracefully, so a running agent step ends
 `AGENT_INTERRUPTED`. `version_ops` is what the role's `ConfigVersions` does when a project's `.fact/` moves: both
 roles load the new version and run its workers, and only a runner builds its sandbox images (the control worker needs
-no Docker); only the control worker has the API admit its repositories (`version_repositories.admit`), makes it
+no Docker); only the control worker has the API record its repositories (`version_repositories.admit`), makes it
 current, records the swap in its generation and notifies a refusal; a
 runner notifies only what it alone sees: a sandbox that does not build on its own machine (a version the control worker
 may still have made current, `generation.serve`) and its own machine failing (`machine_refused:runner:<id>:<cause>`),
@@ -221,7 +221,7 @@ def version_ops(
             settings=settings,
             build_sandboxes=not control,
         )
-        if control:  # the version's repositories, admitted by the API: the one serving it decides
+        if control:  # the version's repositories, recorded by the API: the one serving it decides
             await admit(workers.http, settings.api_url, version)
         return version
 

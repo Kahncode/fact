@@ -278,6 +278,12 @@ class RunInput(_Model):
     resumed_session: SavedSession | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
+    # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
+    # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
+    opening_context: str = ""
+    # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
+    # which the `onboard` workflow parses); None for any other run
+    onboarding_choices: dict[str, Any] | None = None
 
 
 class RunOutput(_Model):

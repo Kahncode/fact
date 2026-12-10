@@ -182,7 +182,8 @@ class CheckpointInput(_Input):
     `allowed_paths`: the checkpoint of a step limited to these paths (`Agent(paths=...)`, globs matched whole,
     `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
     at the step's start) or an uncommitted or untracked file touching another path restores every clone to its head
-    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. Not with `planning`.
+    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. With `planning` too (an AI edit's
+    session, `.fact/**`): checked before the clones' changes are committed.
 
     `read_only`: the checkpoint of a step that may change no path at all (a `converse` session): as `allowed_paths`
     with none allowed, so any commit since `since` or any change to the clone's files is refused. With
@@ -486,6 +487,8 @@ class ReportStatusInput(_Input):
     run_url: str = ""
     detail: str = ""  # what a gate needs from a person, or why the run ended
     prs: list[PRRef] = Field(default_factory=list)  # for `prs_opened`
+    # what tells this event apart from another of the same event in the run (a gate's id), for its comment's marker
+    event_key: str = ""
 
 
 class ClassifySignalsInput(_Input):

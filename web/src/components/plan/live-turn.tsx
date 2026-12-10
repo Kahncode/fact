@@ -4,6 +4,7 @@ import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
+import { useSessionCopy } from "@/lib/session-variant";
 import { buildTranscript, parseEvent, type Item } from "@/lib/transcript";
 
 // The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as the tools it
@@ -62,10 +63,11 @@ export function LiveTurn({
   project?: string | undefined;
 }) {
   const step = turnStep(run, stageId, since);
+  const copy = useSessionCopy();
   return (
     <li aria-live="polite" className="flex max-w-[72ch] flex-col gap-1">
       <span className="flex items-baseline gap-2 text-sm">
-        <b className="font-medium">Planner</b>
+        <b className="font-medium">{copy.agent}</b>
         <span className="inline-flex items-center gap-1 self-center text-xs text-muted-foreground">
           <Icon name="agent" />
           Thinking…

@@ -2,7 +2,9 @@
 The planning half of the push activities (`PushActivities` extends this class with the task branch's push).
 
 `checkpoint` with `planning` is a planning run's checkpoint (`docs/spec/08-planning.md`, The planner): nothing reaches
-the default branch before the session's commit. It commits what each clone holds, then pushes each work branch
+the default branch before the session's commit. A session limited to paths (`allowed_paths`, AI edit's `.fact/**`) is
+checked first, as any limited step's (`fact.worker.path_limit.refuse_outside`): a change outside restores the clones to
+their heads at the turn's start and pushes nothing. It commits what each clone holds, then pushes each work branch
 (`fact/<safe key>`, the run's task branch) as `PushActivities.checkpoint` pushes one, fast-forward only (a rejection is
 a foreign head, as for any task branch), and records on its step what the work branch changes against the default
 branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A clone
@@ -49,6 +51,7 @@ from fact.worker.activities.push_common import (
     secret_refused,
 )
 from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch
+from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import work_changes
 from fact.worker.plan_land import (
     adds_nothing,
@@ -99,6 +102,8 @@ class PlanPushActivities:
 
     async def _planning(self, spec: CheckpointInput) -> CheckpointResult:
         """Commit what each clone holds and push its work branch (module docstring); record a step if any."""
+        if spec.allowed_paths and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
+            return refused  # a session limited to paths (AI edit's `.fact/**`) changed another: restored, not pushed
         clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
         stopped = {c.repo.full_name: files for c in clones if (files := await stopped_merge(c.git)) is not None}
         open_clones = [c for c in clones if c.repo.full_name not in stopped]

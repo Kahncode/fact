@@ -147,7 +147,12 @@ function NeedCard(props: NeedsYouProps) {
   const run = props.run?.id === need.run_id ? props.run : fetched.data;
   if (need.notification_type === "error") {
     return need.refusal ? (
-      <RefusalCard refusal={need.refusal} refusalKey={need.dedupe_key} project={project} />
+      <RefusalCard
+        refusal={need.refusal}
+        refusalKey={need.dedupe_key}
+        error={need.body}
+        project={project}
+      />
     ) : (
       <ErrorFix need={need} project={project} />
     );

@@ -9,6 +9,10 @@ A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds
 A run that succeeded with no change set, only the tasks it filed (`completed`: a design or an investigation whose
 deliverable is its follow-ups), closes the task as completed and comments what it filed (`detail`), as `merged` does.
 Only `run_started` (to in progress) and `prs_opened` (to in review) move the status, after the event's other writes.
+
+The activity retries an event whole, so every comment of a run event carries its marker (`run_marker`,
+`<!-- fact:run:<run id>:<event> -->`), and a retry finds the comment an earlier attempt posted instead of posting it
+again. A run's events that may happen more than once (a second gate, a second change set) add what tells them apart.
 """
 
 from fact.core.activity_contract import ReportStatusInput
@@ -22,36 +26,55 @@ def _run_link(spec: ReportStatusInput) -> str:
     return f"[{spec.run_id}]({spec.run_url})" if spec.run_url else spec.run_id
 
 
-async def hold(source: TaskSource, key: str, comment: str) -> None:
-    """Hold the task for a person: add `fact:needs-human` (never removing `fact:ready`) and comment why."""
+def run_marker(spec: ReportStatusInput) -> str:
+    """
+    Return the hidden marker of the run event's comment: `<!-- fact:run:<run id>:<event> -->`.
+
+    A gate adds its id (`spec.event_key`) and `prs_opened` its PRs, since a run may open several gates or change sets.
+    """
+    discriminator = spec.event_key
+    if spec.event == "prs_opened" and not discriminator:
+        discriminator = ",".join(f"{pr.repo}#{pr.number}" for pr in spec.prs)
+    suffix = f":{discriminator}" if discriminator else ""
+    return f"<!-- fact:run:{spec.run_id}:{spec.event}{suffix} -->"
+
+
+async def hold(source: TaskSource, key: str, comment: str, marker: str | None = None) -> None:
+    """
+    Hold the task for a person: add `fact:needs-human` (never removing `fact:ready`) and comment why.
+
+    A run end passes its `marker`; a hold outside a run (the API's) is deduplicated by its caller and passes none.
+    """
     await source.set_labels(key, add=[NEEDS_HUMAN], remove=[])
-    await source.comment(key, comment)
+    await source.comment(key, comment, marker)
 
 
 async def report(source: TaskSource, spec: ReportStatusInput) -> None:
     """Apply `spec.event` to task `spec.task_key` in `source`."""
     key = spec.task_key
+    marker = run_marker(spec)
     match spec.event:
         case "run_started":
-            await source.comment(key, f"fact started run {_run_link(spec)}.")
+            await source.comment(key, f"fact started run {_run_link(spec)}.", marker)
             await source.advance_status(key, TaskStatus.in_progress)
         case "gate_opened":
             await source.set_labels(key, add=[NEEDS_HUMAN], remove=[])
-            await source.comment(key, f"Run {_run_link(spec)} is waiting for you: {spec.detail or 'a gate is open'}.")
+            need = spec.detail or "a gate is open"
+            await source.comment(key, f"Run {_run_link(spec)} is waiting for you: {need}.", marker)
         case "gate_answered":
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         case "prs_opened":
-            await source.link_prs(key, spec.prs)
+            await source.link_prs(key, spec.prs, marker)
             await source.advance_status(key, TaskStatus.in_review)
         case "merged":
             await source.close(key)
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         case "completed":
             filed = spec.detail or "no task"
-            await source.comment(key, f"Run {_run_link(spec)} succeeded with no change set; it filed {filed}.")
+            await source.comment(key, f"Run {_run_link(spec)} succeeded with no change set; it filed {filed}.", marker)
             await source.close(key)
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
         case "stopped" | "needs_human" | "pr_opened" | "closed" | "nothing_to_do":
             reason = f": {spec.detail}" if spec.detail else ""
             ended = f"Run {_run_link(spec)} ended {spec.event}{reason}."
-            await hold(source, key, f"{ended}\n\n{held_text(key, HELD_ENDS[spec.event])}")
+            await hold(source, key, f"{ended}\n\n{held_text(key, HELD_ENDS[spec.event])}", marker)

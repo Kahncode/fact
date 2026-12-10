@@ -8,7 +8,7 @@ then writes the tasks, and is retried by committing again after a failure.
 
 import asyncio
 import importlib
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fact.core.activity_contract import (
@@ -45,7 +45,7 @@ from fact.core.activity_contract import (
     WaitForCIInput,
 )
 from fact.core.artifacts import session_key
-from fact.core.conversation import AuthorType
+from fact.core.conversation import AuthorType, RunInstruction
 from fact.core.enums import NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult
@@ -483,7 +483,9 @@ async def test_resume_planning_restores_the_last_runs_agent_session(saved: bool)
     if saved:
         fakes.sessions[key] = "s-0"
     resumed = SavedSession(run_id="run-plan-old", stage_id="plan", session_id="s-0")
-    run = run_input().model_copy(update={"proposal": PROPOSAL, "resumed_session": resumed})
+    said = RunInstruction(author="bea", at=datetime(2026, 12, 9, tzinfo=UTC), text="Also split the second task")
+    update = {"proposal": PROPOSAL, "resumed_session": resumed, "instructions": [said]}
+    run = run_input().model_copy(update=update)
     env = await time_skipping_env()
     async with workers(env.client, fakes, Plan, real=planner.real()):
         handle = await _start(env, run, "run-plan-resumed")
@@ -502,3 +504,4 @@ async def test_resume_planning_restores_the_last_runs_agent_session(saved: bool)
     else:  # a new session from the stored proposal, as before
         assert (opening.resume_session_id, opening.message) == (None, False)
         assert "Your proposal from the last session" in opening.context
+    assert said.text in opening.context  # the message it was resumed with reaches the agent either way

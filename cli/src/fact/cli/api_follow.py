@@ -3,7 +3,8 @@
 
 Every `upgrade.poll_seconds` (60) the follower reads `GET /api/v1/version`: the API's factory SHA, and every version
 still holding open runs with the project versions those runs are pinned to (their build ids and home SHAs). When the
-API's SHA is not the newest generation's, it pins that SHA (`fact.cli.worker_pins`) and starts its generation next to
+API's SHA is not the newest generation's, it prepares that SHA (a runner installs its packages, `fact.cli.version_venvs`;
+the control worker pins a checkout, `fact.cli.worker_pins`) and starts its generation next to
 the running ones, as `fact dev --follow` does (`fact.cli.generations`); the old generations keep serving their runs
 and stop once Temporal reports their versions drained, as under `fact dev`.
 
@@ -15,7 +16,7 @@ in runner mode each older generation's record also gains every pinned version th
 each check: that is what its drainage is asked about. In runner mode the follower also marks each generation started,
 which a runner waits for and no control worker on this machine would do.
 
-A failed check (the API down, git, `uv sync`) is logged and retried at the next one; so is an older version start()
+A failed check (the API down, git, uv) is logged and retried at the next one; so is an older version start()
 cannot pin, once the API's version started: when it is served, the API's version starts again, newest. While the
 newest generation's control worker is not through its start, nothing is added.
 """
@@ -27,11 +28,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from fact.cli import use
 from fact.cli.drainage import Version
 from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec, RunDir
 from fact.cli.supervisor import Changes
-from fact.cli.use import PinError, set_current
+from fact.cli.use import PinError
 from fact.core import generations
 from fact.core.activity_contract import workflow_queue
 from fact.core.factory_sha import UNKNOWN
@@ -132,8 +134,11 @@ class ApiFollower:
         log: Callable[[str], None],
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
+        set_current: Callable[[str], None] | None = None,
     ) -> None:
         self._settings, self._read, self._prepare, self._workers = settings, read, prepare, workers
+        # names the version followed now: `pinned/current` (`fact control`), or a runner's `versions/current`
+        self._set_current = set_current or (lambda sha: use.set_current(settings, sha))
         self._runner, self._log, self._clock, self._sleep = runner, log, clock, sleep
         self._interval = settings.upgrade.poll_seconds
         self._next = clock() + self._interval
@@ -158,7 +163,7 @@ class ApiFollower:
                 self._log(f"cannot serve version {older.factory_sha[:12]} ({exc}); retrying in {self._interval:g} s")
                 self._pending[older.factory_sha] = older
         checkout = self._prepare(version.factory_sha)
-        set_current(self._settings, checkout.name)
+        self._set_current(checkout.name)
         known = {g.id for g in generations.all_generations(self._directory)}
         specs = self._workers.initial(checkout, run_dir)
         newest = generations.newest(self._directory)
@@ -246,7 +251,7 @@ class ApiFollower:
             return None
         self._log(f"the API runs fact {version.fact_version} ({version.factory_sha[:12]}): starting it")
         checkout = self._prepare(version.factory_sha)
-        set_current(self._settings, checkout.name)
+        self._set_current(checkout.name)
         return Changes(self._workers.add(checkout))
 
     def _settle(self) -> None:

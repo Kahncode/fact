@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from "react";
 
+import { useDiscardEdit } from "@/api/edit-queries";
 import { useDiscardDraft } from "@/api/planning-queries";
 import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
 import { useReadOnly } from "@/lib/access";
+import { useSessionCopy, useSessionVariant } from "@/lib/session-variant";
 
-// The planning view's actions beside Send (docs/spec/08-planning.md, Drafts): Discard, which asks to confirm, Pause,
-// and Commit plan, disabled with a tooltip saying why until the planner says its plan is complete. Each has its icon.
+// The session page's actions beside Send (docs/spec/08-planning.md, Drafts; 11-ui-and-notifications.md, AI edit):
+// Discard, which asks to confirm, Pause, and the commit (planning's Commit plan, AI edit's Open PR), disabled with a
+// tooltip saying why until the session may commit. Each has its icon.
 
 /** A button that is off for a reason: its tooltip says it (a `read` viewer gets the read-only one from `writes`). */
 export function WhyOff({ why, children }: { why: string | undefined; children: ReactNode }) {
@@ -24,12 +27,11 @@ export function WhyOff({ why, children }: { why: string | undefined; children: R
 /** What Discard deletes and what stays, the same wherever it is offered. */
 export const DISCARD_DELETES =
   "The session's work branch and its proposal are deleted, and the planning run ends if it is open. This cannot be undone.";
-export const DISCARD_STAYS =
-  "The conversation and the runs stay, as history. Plan on the task starts a new session afresh.";
 
 /**
- * Discard (Discard draft once the run ended): it asks to confirm (`ConfirmDialog`), then deletes the task's draft.
- * The only action that confirms (docs/web/design/DESIGN.md, Destructive actions).
+ * Discard (Discard draft once the run ended): it asks to confirm (`ConfirmDialog`), then deletes the task's draft (on
+ * AI edit's page, the project's edit draft). The only action that confirms (docs/web/design/DESIGN.md, Destructive
+ * actions).
  */
 export function DiscardButton({
   project,
@@ -48,7 +50,11 @@ export function DiscardButton({
   why?: string | undefined;
   onDiscarded?: () => void;
 }) {
-  const discard = useDiscardDraft(project);
+  const copy = useSessionCopy();
+  const edit = useSessionVariant() === "edit";
+  const draft = useDiscardDraft(project);
+  const editDraft = useDiscardEdit(project);
+  const discard = edit ? editDraft : draft;
   const [confirming, setConfirming] = useState(false);
   return (
     <>
@@ -71,19 +77,21 @@ export function DiscardButton({
         <ConfirmDialog
           question="Discard this draft?"
           deletes={DISCARD_DELETES}
-          stays={DISCARD_STAYS}
+          stays={copy.discardStays}
           action="Discard draft"
           pending={discard.isPending}
           onCancel={() => {
             setConfirming(false);
           }}
           onConfirm={() => {
-            discard.mutate(taskKey, {
+            const done = {
               onSuccess: () => {
                 setConfirming(false);
                 onDiscarded?.();
               },
-            });
+            };
+            if (edit) editDraft.mutate(undefined, done);
+            else draft.mutate(taskKey, done);
           }}
         />
       )}
@@ -117,27 +125,32 @@ export function PauseButton({
   );
 }
 
+/** The session's commit: Commit plan (opening its dialog) or Open PR (at once), by the page's variant. */
 export function CommitButton({
   why,
   count,
+  pending = false,
   onOpen,
 }: {
-  /** Why it is off; undefined when the plan is complete and the session waits. */
+  /** Why it is off; undefined when the session may commit and waits. */
   why: string | undefined;
   /** `1 + 3`: the spec files and the tasks it writes. */
   count: string | undefined;
+  pending?: boolean;
   onOpen: () => void;
 }) {
+  const copy = useSessionCopy();
   return (
     <WhyOff why={why}>
       <Button
         writes
         variant={why ? "secondary" : "default"}
         disabled={why !== undefined}
+        pending={pending}
         onClick={onOpen}
       >
-        <Icon name="done" />
-        Commit plan
+        <Icon name={copy.commitIcon} />
+        {copy.commit}
         {/* a flex container drops the space from the layout; it keeps the accessible name apart */}
         {!why && count && " "}
         {!why && count && <span className="font-mono">{count}</span>}

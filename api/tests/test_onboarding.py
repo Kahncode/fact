@@ -8,7 +8,9 @@ import pytest
 from fact.core.github import GitHubAppConfigError, GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.github.app import AppInfo
-from httpx import AsyncClient
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 from task_repo import PROJECT_YAML
 
 HOME = "acme/home"  # PROJECT_YAML names it `acme`, with one repository, acme/home
@@ -79,3 +81,24 @@ async def test_reachable_repositories_say_when_the_app_is_not_configured(
 
     assert answer.status_code == HTTPStatus.OK
     assert answer.json()["error"] == "the GitHub App is not configured: set FACT_GITHUB_APP_ID"
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_repository_says_whether_its_default_branch_has_a_project_yaml(client: AsyncClient) -> None:
+    found = await client.get(f"/api/v1/github/repositories/{HOME}/config")
+    missing = await client.get("/api/v1/github/repositories/Kahncode/remote/config")
+    unreachable = await client.get("/api/v1/github/repositories/acme/elsewhere/config")
+
+    assert found.json() == {"full_name": HOME, "has_config": True}  # New project asks none of the template's options
+    assert missing.json() == {"full_name": "Kahncode/remote", "has_config": False}
+    assert unreachable.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+@pytest.mark.usefixtures("github")
+async def test_a_person_who_does_not_admin_the_repository_is_not_told(app: FastAPI) -> None:
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    headers = cookie_headers(await person(app, "ada", login="ada"), "http://test")
+    async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as ada:
+        refused = await ada.get(f"/api/v1/github/repositories/{HOME}/config")
+
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY  # the App's list leaves it out for her too

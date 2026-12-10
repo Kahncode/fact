@@ -4,6 +4,8 @@ A pool token reaches only its own pool's runs (`docs/spec/19-cloud.md`, Auth).
 A `runner` route about a run calls `require_run_pool` once it has the run: a caller with a pool token
 (`Caller.pool`) whose pool is not the one the run's project names in `runner_pool` (`fact.api.pools`) gets 403.
 A route about a project calls `require_project_pool`, and the runner's project list keeps only `pool_projects`.
+The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners serve it), and a
+run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other. Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
@@ -14,6 +16,7 @@ from http import HTTPStatus
 from fact.api.auth.authenticator import Caller
 from fact.api.pools import read_member
 from fact.api.projects import ref_of
+from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run
 from fact.core.settings import ProjectRef
 from fastapi import HTTPException, Request
@@ -48,13 +51,17 @@ async def require_project_pool(request: Request, ref: ProjectRef | None) -> None
     pool = caller_pool(request)
     if pool is None:
         return
+    if ref is not None and is_factory(ref.name):
+        return
     if ref is None or (await read_member(request.app.state.settings, ref)).pool != pool:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} reaches only that pool's projects")
 
 
 async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[ProjectRef]:
     """
-    Return the projects a pool token's runner serves: those naming its pool. Any other caller gets every project.
+    Return the projects a pool token's runner serves: those naming its pool, and the factory project (on every pool).
+
+    The factory project is on every pool because its AI edit runs on its subject's. Any other caller gets every project.
 
     A project whose `.fact/project.yaml` the API never could read is on no pool, and none of its tasks starts.
     """
@@ -63,7 +70,7 @@ async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[Projec
         return refs
     settings = request.app.state.settings
     found = await asyncio.gather(*(read_member(settings, ref) for ref in refs))
-    return [ref for ref, member in zip(refs, found, strict=True) if member.pool == pool]
+    return [ref for ref, member in zip(refs, found, strict=True) if member.pool == pool or is_factory(ref.name)]
 
 
 async def require_run_pool(request: Request, session: AsyncSession, run: Run) -> None:
@@ -73,7 +80,7 @@ async def require_run_pool(request: Request, session: AsyncSession, run: Run) ->
     pool = caller_pool(request)
     if pool is None:
         return
-    project = await session.get(Project, run.project_id)
+    project = await session.get(Project, run.for_project_id or run.project_id)  # the pool of the project it works for
     if project is None:
         raise _refused(pool)
     member = await read_member(request.app.state.settings, ref_of(project))

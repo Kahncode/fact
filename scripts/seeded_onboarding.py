@@ -1,9 +1,9 @@
 """
-The seeded API's onboarding project, for the Playwright scenario that answers its `configure` gate.
+The seeded API's onboarding project, for the Playwright scenario that answers its `review` gate.
 
 `widgets` (home `example/widgets`, which has no `.fact/` yet) is `onboarding`: registered and its task
-`fact:_factory/onboard-widgets` opened as New project does, with its run in the factory project waiting at `configure`
-once `detect` passed, the gate's inbox item open. Answering the gate moves the run on to its next stage (`move_on`),
+`fact:_factory/onboard-widgets` opened as New project does, with its run in the factory project waiting at `review`
+once the stages before it passed, the gate's inbox item open. Answering the gate moves the run on to its next stage (`move_on`),
 as the `onboard` workflow would, and a project New project creates has its run recorded started at `detect`
 (`record_start`).
 """
@@ -17,28 +17,31 @@ from typing import Any
 import httpx
 from fact.api.onboarding import open_task, register
 from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 PROJECT = "widgets"
 HOME = f"example/{PROJECT}"
-GATE_ID = "configure-1"
+GATE_ID = "review-1"
 RUN = {"workflow_id": f"seed-onboard-{PROJECT}", "workflow_type": "onboard"}
-# the `onboard` workflow's stages (docs/spec/12-integrations.md, Onboarding a project)
+# the `onboard` workflow's stages (`factory/.fact/workflows/onboard.py`; docs/spec/12-integrations.md, Onboarding a
+# project): no `configure` gate, as New project asks the choices
 MANIFEST = [
-    {"id": "detect", "label": "Detect", "executor": "github"},
-    {"id": "configure", "label": "Configure", "executor": "gate"},
-    {"id": "scaffold", "label": "Scaffold", "executor": "shell"},
-    {"id": "write", "label": "Write the config", "executor": "agent"},
-    {"id": "check", "label": "Check", "executor": "shell", "loops_to": "write"},
-    {"id": "review", "label": "Review", "executor": "gate"},
-    {"id": "pr", "label": "Onboarding PR", "executor": "github"},
-    {"id": "activate", "label": "Activate", "executor": "github"},
+    {"id": "detect", "label": "Detect the repository", "executor": "github"},
+    {"id": "scaffold", "label": "Write the template", "executor": "shell"},
+    {"id": "write", "label": "Fill in the config", "executor": "agent"},
+    {"id": "check", "label": "Check .fact/", "executor": "shell", "loops_to": "write"},
+    {"id": "setup", "label": "Repository setup", "executor": "github"},
+    {"id": "review", "label": "Review .fact/", "executor": "gate"},
+    {"id": "ship", "label": "Onboarding PR", "executor": "github"},
+    {"id": "activate", "label": "Activate the project", "executor": "github"},
 ]
+PASSED = ("detect", "scaffold", "write", "check", "setup")  # the stages the seeded run went through
 ONBOARD_TASKS = f"fact:{FACTORY_PROJECT}/onboard-"
 STARTING: set[asyncio.Task[None]] = set()  # the starts being recorded, kept from the garbage collector
-QUESTION = f"Configure {PROJECT}: its repositories, task source, runner pool."
+QUESTION = f"Review {PROJECT}'s .fact/ before fact opens the onboarding PR."
 
 
 def _ok(response: httpx.Response) -> Any:  # noqa: ANN401
@@ -53,37 +56,36 @@ async def _register(sessions: async_sessionmaker[AsyncSession], settings: Settin
     async with sessions() as session:
         await register(session, settings, PROJECT, HOME, "main")
         await session.commit()
-        return (await open_task(session, PROJECT, HOME)).key
+        return (await open_task(session, PROJECT, HOME, OnboardingChoices())).key
 
 
 async def seed_onboarding(
     client: httpx.AsyncClient, sessions: async_sessionmaker[AsyncSession], settings: Settings
 ) -> None:
-    """Create `widgets` onboarding, its run past `detect` and waiting at `configure`, and the gate's inbox item."""
+    """Create `widgets` onboarding, its run past the stages before `review` and waiting there, and the gate's item."""
     key = await _register(sessions, settings)
     body = {"project": FACTORY_PROJECT, "task_key": key, **RUN}
     run = _ok(await client.post("/api/v1/run-records", json=body))
-    started = datetime.now(UTC) - timedelta(minutes=2)
-    update = {"status": "running", "manifest": MANIFEST, "started_at": started.isoformat()}
+    at = datetime.now(UTC) - timedelta(minutes=2)
+    update = {"status": "running", "manifest": MANIFEST, "started_at": at.isoformat()}
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json=update))
-    detect = {"stage_id": "detect", "executor": "github", "started_at": started.isoformat()}
-    step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=detect))
-    ended = (started + timedelta(seconds=20)).isoformat()
-    _ok(
-        await client.patch(
-            f"/api/v1/steps/{step['id']}", json={"status": "finished", "outcome": "passed", "ended_at": ended}
-        )
-    )
-    gate = {"stage_id": "configure", "executor": "gate", "started_at": ended}
+    executors = {stage["id"]: stage["executor"] for stage in MANIFEST}
+    for stage in PASSED:
+        begun = {"stage_id": stage, "executor": executors[stage], "started_at": at.isoformat()}
+        step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=begun))
+        at += timedelta(seconds=20)
+        ended = {"status": "finished", "outcome": "passed", "ended_at": at.isoformat()}
+        _ok(await client.patch(f"/api/v1/steps/{step['id']}", json=ended))
+    gate = {"stage_id": "review", "executor": "gate", "started_at": at.isoformat()}
     step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=gate))
-    outputs = {"gate_id": GATE_ID, "stage": "configure", "details": {"summary": QUESTION}}
+    outputs = {"gate_id": GATE_ID, "stage": "review", "details": {"summary": QUESTION}}
     _ok(await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "waiting", "outputs": outputs}))
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "waiting"}))
     notification = {
         "run_id": run["id"],
         "dedupe_key": f"{run['id']}:gate:{GATE_ID}",
         "notification_type": "gate_waiting",
-        "title": f"{key} waits for you at gate {GATE_ID} (configure)",
+        "title": f"{key} waits for you at gate {GATE_ID} (review)",
         "body": QUESTION,
     }
     _ok(await client.post("/api/v1/notifications", json=notification))

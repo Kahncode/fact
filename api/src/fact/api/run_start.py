@@ -5,9 +5,15 @@ An internal task (`fact:<project>/<name>`) is read from its mirror row instead (
 the workflow its file names, never one `serves` routes to, with its body, or its prompt file's text, as the body, on a
 fresh branch per run and with no handoff note. A task fact created (`fact.api.internal_tasks`) runs as an issue does:
 `serves` routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
-project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read.
+project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
+and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
 A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
 never one a refused version adds on the default branch.
+
+An AI edit's session task (`fact:_factory/edit-<n>`, `is_edit_task`) works for its subject (`FoundTask.works_for`): its
+workspace is the subject's home alone, from its registered row, nothing of its `.fact/` read (it may be refused), and
+its run goes on the subject's runner pool, as the pool it last named (`fact.api.pools.read_member`), its cost the
+subject's (`Run.for_project_id`).
 """
 
 import asyncio
@@ -21,7 +27,7 @@ from fact.api.mirror.store import find
 from fact.api.planning_sessions import proposal_discarded
 from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
-from fact.api.repository_admins import admitted
+from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.enums import ProjectStatus, RunOutcome, RunStatus, StartedBy
@@ -32,13 +38,16 @@ from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Repository, Run
 from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig
 from fact.core.settings import ProjectRef, Settings, project_path
-from fact.core.tasks import branch_name, parse_key, safe_key
+from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, select_workflow, workflow_stages
-from sqlalchemy import ColumnElement, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
+
+HOME_ROLE = "home"  # an AI edit's one repository, its subject's home, when its config does not say its role
+DEFAULT_BRANCH = "main"  # its default branch when neither its registered row nor its config says
 
 
 class StartError(Exception):
@@ -68,6 +77,8 @@ class FoundTask:
     due_since: datetime | None = None  # a scheduled task's fire no run consumed yet
     scheduled: bool = False  # a scheduled task: a fresh branch per run, no handoff note, started only while due
     subject: Subject | None = None  # an internal task's subject project, when not its own
+    works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
+    onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -222,6 +233,8 @@ async def find_internal(
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
     config, workflows = await project_files(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
+    edit = is_edit_task(row.key)
+    subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     return FoundTask(
         ref,
         config,
@@ -230,25 +243,64 @@ async def find_internal(
         workflow=row.workflow,
         due_since=row.due_since,
         scheduled=row.cron is not None,
-        subject=await _subject(settings, session, registered, row.subject),
+        subject=subject,
+        works_for=subject.ref if edit and subject is not None else None,
+        onboarding_choices=row.onboarding_choices,
     )
 
 
 async def _subject(
-    settings: Settings, session: AsyncSession, registered: list[ProjectRef], name: str | None
+    settings: Settings,
+    session: AsyncSession,
+    registered: list[ProjectRef],
+    name: str | None,
+    *,
+    home_only: bool = False,
 ) -> Subject | None:
-    """Return the subject with its repositories: an onboarding one's registered rows, else its config's."""
+    """
+    Return the subject with its repositories: an onboarding one's registered rows, else its config's.
+
+    `home_only` (AI edit): its home alone, never read from its `.fact/`, which may be refused (`_home`).
+    """
     if name is None:
         return None
     ref = next((r for r in registered if r.name.lower() == name.lower()), None)
     if ref is None:
         raise StartError(404, f"The task's subject, project {name}, is not registered")
     project = await session.scalar(select(Project).where(Project.name == ref.name))
+    if home_only:
+        return Subject(ref, [await _home(settings, session, ref, project)])
     if project is not None and project.status == ProjectStatus.ONBOARDING:
         rows = await session.scalars(select(Repository).where(Repository.project_id == project.id))
         return Subject(ref, [_repository(r) for r in rows])
     config, _ = await project_files(settings, ref)
     return Subject(ref, config.repositories)
+
+
+async def _home(
+    settings: Settings, session: AsyncSession, ref: ProjectRef, project: Project | None
+) -> RepositoryConfig:
+    """
+    Return the subject's home repository: its registered row, else as its config lists it, else on `main`.
+
+    A config that cannot be read (a refused `.fact/`) is no error: the home's default branch is then `main`.
+    """
+    if project is not None:
+        query = select(Repository).where(
+            Repository.project_id == project.id, func.lower(Repository.full_name) == ref.home.lower()
+        )
+        if (row := await session.scalar(query)) is not None:
+            return _repository(row).model_copy(update={"merge_order": 0})
+    try:
+        config, _ = await project_files(settings, ref)
+    except (ConfigError, TaskReadError) as exc:
+        log.info("edit_home_unread", project=ref.name, error=str(exc))
+    else:
+        if (
+            listed := next((r for r in config.repositories if r.full_name.lower() == ref.home.lower()), None)
+        ) is not None:
+            return listed
+    return RepositoryConfig(full_name=ref.home, role=HOME_ROLE, default_branch=DEFAULT_BRANCH)
 
 
 async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
@@ -285,9 +337,12 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     job_deadline_margin: timedelta | None = None,
     proposal: dict[str, Any] | None = None,
     resumed_session: SavedSession | None = None,
+    runner_pool: str | None = None,
 ) -> RunInput:
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
+
+    `runner_pool`: the pool it runs on when not its project's (an AI edit's, its subject's).
 
     The repositories are the task's subject's when it has one, else its project's. `runner_workflow`: the runner
     workflow of the project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and
@@ -315,11 +370,12 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
-        runner_pool=found.config.runner_pool,
+        runner_pool=runner_pool or found.config.runner_pool,
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         proposal=proposal,
         resumed_session=resumed_session,
+        onboarding_choices=found.onboarding_choices,
         **({} if idle_stop is None else {"idle_stop": idle_stop}),
         **({} if job_deadline_margin is None else {"job_deadline_margin": job_deadline_margin}),
     )

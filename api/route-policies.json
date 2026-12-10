@@ -60,6 +60,12 @@
     "policy": "home_admin"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/github/repositories/{owner}/{name}/config",
+    "class": "user",
+    "policy": "home_admin"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/github/webhook",
     "class": "webhook",
@@ -180,6 +186,24 @@
     "policy": "service"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/edit",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/edit",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/edit/discard",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/github/check",
     "class": "user",
@@ -217,6 +241,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/onboarding/restart",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/open-tasks",
+    "class": "service",
+    "policy": "service"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/pause",
     "class": "user",
     "policy": "project(admin, by_project(project))"
@@ -232,6 +268,18 @@
     "path": "/api/v1/projects/{project}/repositories",
     "class": "service",
     "policy": "service"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/repository-confirmations",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",

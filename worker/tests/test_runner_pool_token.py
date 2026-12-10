@@ -82,7 +82,8 @@ async def test_a_runner_with_only_its_pool_token_heartbeats_and_runs_a_runs_work
         claims = jwt.decode(issued.token, options={"verify_signature": False})
         assert (claims["sub"], jwt.get_unverified_header(issued.token)["kid"]) == ("pool:docker", signer.kid)
         assert await api_github(http, API) is None  # the API has no App here: the runner runs without tokens
-        assert [r.name for r in await ApiRegistry(http, API, runner=True).projects()] == ["fact"]
+        # the factory project too: every pool serves it (AI edit runs on its subject's pool)
+        assert [r.name for r in await ApiRegistry(http, API, runner=True).projects()] == ["_factory", "fact"]
         assert await api_active_runs(API, http)() == 1  # its keep-awake
 
         slots = Slots("docker", 1, tmp_path / "slots.json")

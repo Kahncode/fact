@@ -1,8 +1,8 @@
 """
 Read a project's `.fact/project.yaml` and workflow files from its home repository on GitHub, through the GitHub App.
 
-`POST /api/v1/projects` registers a project only once this works: the App can reach the home, and the file exists and
-parses. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
+New project asks whether a repository's default branch has the file (`has_project_file`, through
+`GET /api/v1/github/repositories/{owner}/{name}/config`), to hide the template's options for one that has. `GET /api/v1/projects/{project}` reads the project-wide settings the same way when the project has no local
 checkout (once, with the text its line ranges come from: `project_settings_text`), and
 `GET /api/v1/projects/{project}/workflows` its `.fact/workflows/*.yaml` and `*.py` (`workflow_files`: one listing, then
 every file in parallel), whose code says the `ChangeSet` steps they declare (`fact.api.workflow_steps`).
@@ -87,6 +87,20 @@ async def read_home_config(settings: Settings, home: str, app: GitHubApp | None 
     `HomeAccessError` when the App cannot read the home, `HomeConfigError` when the file is missing or invalid.
     """
     return _parse_home(await _home_text(settings, home, app), home)
+
+
+async def has_project_file(settings: Settings, home: str, app: GitHubApp | None = None) -> bool:
+    """
+    Whether the home's default branch has `.fact/project.yaml` (New project then asks none of the template's options).
+
+    Only whether it is there, not whether it parses: onboarding's `check` says that. `HomeAccessError` when the App
+    cannot read the home.
+    """
+    try:
+        await _home_text(settings, home, app)
+    except HomeConfigError:
+        return False
+    return True
 
 
 async def project_settings_text(

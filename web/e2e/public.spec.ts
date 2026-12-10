@@ -30,7 +30,7 @@ test("signed out, a public project opens read only", async ({ page }) => {
   const row = page
     .getByRole("table", { name: "Runs" })
     .getByRole("row")
-    .filter({ hasText: "task:seed-running" });
+    .filter({ hasText: "gh:example/demo#2" });
   await row.getByRole("cell").last().click();
   await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+/);
   const stop = page.getByRole("button", { name: "Stop", exact: true });

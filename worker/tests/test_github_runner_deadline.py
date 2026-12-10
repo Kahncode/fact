@@ -14,6 +14,7 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     CANCEL_GITHUB_RUNNER,
     CHECKPOINT,
+    FILE_FOLLOW_UPS,
     NOTIFY,
     PREPARE_WORKSPACE,
     SHELL_STEP,
@@ -21,8 +22,11 @@ from fact.core.activity_contract import (
     AgentStepInput,
     CheckpointInput,
     CheckpointResult,
+    FileFollowUpsInput,
+    FileFollowUpsResult,
 )
-from fact.core.enums import RunOutcome
+from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.follow_ups import OpenTask, OpenTasks
 from fact.core.pools import GITHUB_JOB_LIMIT
 from fact.core.types import RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.github_runner import JOB_LIMIT_REACHED
@@ -120,3 +124,49 @@ async def test_a_step_running_at_the_jobs_limit_is_cancelled_and_the_branch_keep
     called = names(fakes)
     assert CHECKPOINT not in called  # none pushed past the limit (`fakes.checkpoint` records one only once it returns)
     assert TEARDOWN_WORKSPACE not in called
+
+
+@dataclass
+class LeavesFollowUpsNearTheLimit(JobClock):
+    """Implement leaves follow-ups, an open idea exists, and `file_follow_ups` records what it is asked to file."""
+
+    filed: list[FileFollowUpsInput] = field(default_factory=list)
+
+    @activity.defn(name=FILE_FOLLOW_UPS)
+    async def file_follow_ups(self, spec: FileFollowUpsInput) -> FileFollowUpsResult:
+        self.filed.append(spec)
+        return FileFollowUpsResult(created={"follow-ups": "gh:acme/widget#9"} if spec.proposal is not None else {})
+
+
+@pytest.mark.parametrize(
+    ("skip_to", "block"),
+    [
+        ({"implement": timedelta(seconds=1)}, set()),  # past the deadline: the dedupe session is not started
+        ({"dedupe_follow_ups": timedelta(seconds=11)}, {"dedupe_follow_ups"}),  # cancelled at the job's limit
+    ],
+    ids=["past-deadline", "at-limit"],
+)
+async def test_the_jobs_limit_files_every_follow_up_as_new_and_the_run_still_ends(
+    skip_to: dict[str, timedelta], block: set[str]
+) -> None:
+    answer = {"status": "done", "summary": "done", "follow_ups": [{"title": "Idea 1", "body": "Maybe."}]}
+    fakes = LeavesFollowUpsNearTheLimit(
+        margin=timedelta(minutes=30) if "implement" in skip_to else timedelta(seconds=10),
+        skip_to=skip_to,
+        block=block,
+        implement_script=[StepResult(outcome=StepOutcome.PASSED, outputs=answer)],
+        open_tasks=OpenTasks(tasks=[OpenTask(key="gh:acme/widget#5", title="Idea 1", state="idea")]),
+    )
+    run = github_run(job_deadline_margin=fakes.margin)
+    real = [fakes.agent_step, fakes.checkpoint, fakes.file_follow_ups]
+    async with started(fakes, f"run-github-follow-ups-{'-'.join(skip_to)}", run, real=real) as handle:
+        async with asyncio.timeout(30):
+            result = await handle.result()
+
+    [spec] = fakes.filed
+    assert spec.proposal is not None
+    assert spec.appends == []
+    assert spec.dedupe_warning is not None
+    assert JOB_LIMIT_REACHED in spec.dedupe_warning
+    assert fakes.cancelled == sorted(block)
+    assert finished(fakes) == result.outcome

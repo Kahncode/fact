@@ -8,10 +8,12 @@ no setup command and nothing of the repository executed in a factory process.
 - `detect` reads GitHub: an unreachable, archived or read-only home, or one a project is registered with already,
   ends the run `needs_human` saying why; an open onboarding PR an earlier run left is waited on again (`ship` reuses
   it, nothing is written); otherwise the run starts from what is on the default branch.
-- `configure` (a gate, for a home without `.fact/project.yaml`) takes the person's choices in its answer's `data`
-  (`OnboardingChoices`), prefilled from `detect`; an empty home then gets its first commit (`seed_home`).
-- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it, and
-  `project.yaml` from this run's choices even where a restarted run's branch has one already.
+- The person's choices come from the task, asked by New project before the run started (`OnboardingChoices`, the run
+  input's `onboarding_choices`; no `configure` gate): its task source, merging, harness and runner pool. An empty
+  home first gets its first commit (`seed_home`).
+- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it: `project.yaml`
+  from the choices (even where a restarted run's branch has one already) and the stock `Standard` with the chosen
+  merging (`on_green`) and harness.
 - `write` (an `Agent`) fills in what the template left to fill: each `repo.yaml`'s setup, lint, test and build
   commands and `project.yaml`, from the CI workflows first, then the package manifests, then the README, and cites
   where each came from in its `notes` for `review`. It runs where the template was written into a repository with
@@ -20,16 +22,16 @@ no setup command and nothing of the repository executed in a factory process.
   fix is an agent session at `write`'s stage, with its tools, on the prompt `repair`: given the check's output, fact's
   SDK API snapshot and the authoring rules, it ports workflows written for an older SDK, moves the `fact` range and
   completes what is missing. Out of fixes, the `needs_human` gate asks (approve checks again, reject ends the run).
-- `setup` (`SetupChecklist`, a control activity) reads the repository setup checklist of the home and the repositories
-  chosen for it (`docs/spec/12-integrations.md`, Repository setup), once, after the first `check`; the onboarding view
+- `setup` (`SetupChecklist`, a control activity) reads the repository setup checklist of the home and its task
+  repository (`docs/spec/12-integrations.md`, Repository setup), once, after the first `check`; the onboarding view
   shows it as advice. It never fails the run and never waits for a person.
 - `review` (a gate) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and `write`'s notes:
   approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
   at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
-  ends the run `stopped`. Once it is merged, `activate` makes the project `active` and closes the task as completed;
-  a `project.yaml` listing a repository none of the project's admins is `admin` on leaves it `onboarding` and ends the
-  run `needs_human` saying why. The API refuses a `configure` answer choosing a repository the person is not `admin` on.
+  ends the run `stopped`. Once it is merged, `activate` makes the project `active`, creates fact's labels on its task
+  repository when its tasks are GitHub issues and closes the task as completed; a `project.yaml` listing a repository
+  none of the project's admins is `admin` on leaves it `onboarding` and ends the run `needs_human` saying why.
 
 Neither agent session runs the repository: both read, search and edit files and run git, nothing else (`AGENT_TOOLS`, the
 tools of `write`'s harness and the only tools their sessions get). Their prompts are the factory's own (`../prompts/`), never the repository's.
@@ -64,7 +66,7 @@ from fact.sdk import (
 
 FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sdk"
 UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
-CONFIGURED = (HomeState.EMPTY, HomeState.NO_FACT)  # a home without `project.yaml`: the person's choices write it
+TEMPLATED = (HomeState.EMPTY, HomeState.NO_FACT)  # a home without `project.yaml`: the person's choices write it
 PR_TITLE = "chore(fact): onboard this repository onto fact"
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
@@ -91,7 +93,6 @@ class Onboard(Workflow):
     shallow_clone = True  # the repository cache is filled blobless: only the files read are fetched
 
     detect = Detect("Detect the repository")
-    configure = Stage("Configure the project", StepExecutor.GATE)
     scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
     write = Agent("Fill in the config", harness=claude_code(tools=AGENT_TOOLS), pr_text=False)
     check = Checks(
@@ -125,13 +126,9 @@ class Onboard(Workflow):
         return None
 
     async def _written(self, home: Home) -> ScaffoldResult | None:
-        """Configure, write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""
-        choices = home.choices
-        if home.state in CONFIGURED:
-            choices = await self._configured(home)
-            if choices is None:
-                return None
-            await seed_home(self, home)
+        """Write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""
+        choices = OnboardingChoices.model_validate(self.input.onboarding_choices or {})
+        await seed_home(self, home)  # an empty home's first commit; any other is left as it is
         subject = self.input.subject or self.input.project
         spec = ScaffoldInput(project=subject, home=home.home, default_branch=home.default_branch, choices=choices)
         written = await self.scaffold(spec)
@@ -143,7 +140,8 @@ class Onboard(Workflow):
             notes = await self._write(spec, written, note) if fill or note else ""
             await self.check()
             if not checked:
-                await self.setup(home, choices)
+                tasks = choices.task_repository(home.home) if home.state in TEMPLATED else home.task_repository
+                await self.setup(home, tasks)
                 checked = True
             final = await self.scaffold(spec.model_copy(update={"diff_only": True}))
             details = {
@@ -171,20 +169,6 @@ class Onboard(Workflow):
         result: AgentResult = await self.write(context)
         notes = result.step.outputs.get("notes")
         return notes if isinstance(notes, str) else result.summary
-
-    async def _configured(self, home: Home) -> OnboardingChoices | None:
-        """Ask for the person's choices at `configure` until they are valid; None if they reject it."""
-        problem = ""
-        while True:
-            summary = f"{home.reason} Choose the project's repositories, task source, runner pool."
-            details = {"summary": f"{problem}{summary}", "choices": home.choices.model_dump(mode="json")}
-            answer = await self.gate(self.configure, details)
-            if answer.decision != GateDecision.APPROVE:
-                return None
-            try:
-                return OnboardingChoices.model_validate(answer.data or home.choices.model_dump(mode="json"))
-            except ValueError as exc:
-                problem = f"Those choices are not valid: {exc}. "
 
     @staticmethod
     def _review_summary(written: ScaffoldResult) -> str:

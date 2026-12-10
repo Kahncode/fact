@@ -241,6 +241,7 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "stage_id": "implement",
         "attempt": "1",
         "name": "log",
+        "owner": "o",  # a repository's: `o/log`
     }
 
 
