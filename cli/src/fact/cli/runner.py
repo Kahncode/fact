@@ -116,6 +116,9 @@ def runner(  # noqa: PLR0913 - its command-line options
         return
     if service_home is not None:  # run by the user service (`fact.cli.runner_service`)
         serve_home(service_home)
+        if sys.platform == "win32":  # Task Scheduler does not restart it: keep the runner here, with no window
+            runner_service.keep_running(runner_service.runner_argv())
+            return
     run_runner(
         pool=pool,
         slots=slots,

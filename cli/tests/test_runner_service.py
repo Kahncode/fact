@@ -11,6 +11,7 @@ from fact.cli import runner_service
 from fact.cli.runner_service import Done, LaunchAgent, ScheduledTask, ServiceState, SystemdService
 
 PYTHON = Path("/tools/fact-cli/bin/python")
+ROUNDS = 3
 
 
 class FakeOs:
@@ -100,9 +101,7 @@ def test_macos_writes_a_launch_agent_kept_alive_and_removes_it(
     assert ["launchctl", "bootout", "gui/501/dev.sofact.runner"] in os_commands.commands
 
 
-def test_windows_registers_a_scheduled_task_at_logon_restarting_on_failure_and_deletes_it(
-    folder: Path, os_commands: FakeOs
-) -> None:
+def test_windows_registers_a_scheduled_task_at_logon_and_deletes_it(folder: Path, os_commands: FakeOs) -> None:
     service = ScheduledTask(folder, python=PYTHON, user="PC\\ada")
 
     service.install()
@@ -127,3 +126,29 @@ def test_windows_registers_a_scheduled_task_at_logon_restarting_on_failure_and_d
     assert not service.definition.exists()
     os_commands.answers[("schtasks", "/Query")] = Done(1, err="ERROR: The system cannot find the file specified.")
     assert service.state() == ServiceState.NOT_INSTALLED
+
+
+def test_windows_keeps_the_runner_running_again_after_each_exit() -> None:
+    # Task Scheduler does not restart a program that exits: the task's process does
+    started: list[list[str]] = []
+    pauses: list[float] = []
+
+    def start(argv: Sequence[str]) -> int:
+        started.append(list(argv))
+        return len(started) - 1  # exits 0, then fails
+
+    runner_service.keep_running(
+        ["python.exe", "-m", "fact.cli.main", "runner"], start=start, pause=pauses.append, rounds=ROUNDS
+    )
+
+    assert len(started) == ROUNDS
+    assert pauses == [runner_service.RESTART_PAUSE_S] * ROUNDS
+
+
+def test_windows_runs_the_runner_with_the_console_python_beside_pythonw(tmp_path: Path) -> None:
+    # `pythonw.exe` has no console: each console program the runner starts would open a window
+    (tmp_path / "python.exe").touch()
+
+    argv = runner_service.runner_argv(tmp_path / "pythonw.exe")
+
+    assert argv == [str(tmp_path / "python.exe"), "-m", "fact.cli.main", "runner"]

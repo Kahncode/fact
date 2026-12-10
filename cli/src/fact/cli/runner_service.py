@@ -17,6 +17,7 @@ import plistlib
 import shlex
 import subprocess
 import sys
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -28,6 +29,7 @@ NAME = "fact-runner"  # the Scheduled Task's and the systemd unit's name
 LABEL = "dev.sofact.runner"  # the LaunchAgent's label
 SERVICE_LOG = "run/runner-service.log"  # in the runner home
 OS_TIMEOUT_S = 60
+RESTART_PAUSE_S = 10  # between the runner's exit and its next start, as `RestartSec` and `ThrottleInterval`
 
 
 class ServiceState(StrEnum):
@@ -259,7 +261,10 @@ def _windows_user() -> str:
 @dataclass
 class ScheduledTask(Service):
     """
-    A Scheduled Task at the user's logon, run with their own token, restarted by Task Scheduler when it fails.
+    A Scheduled Task at the user's logon, run with their own token.
+
+    Task Scheduler restarts it only when it fails to launch, never when it exits: the task's process keeps the runner
+    itself, starting it again whenever it exits (`keep_running`).
 
     Its definition is the XML `schtasks /Create /XML` reads; the copy kept in the runner home (`definition`) is what
     was registered, removed with it.
@@ -368,3 +373,109 @@ def service_for(folder: Path, platform: str | None = None) -> Service:
     if platform == "darwin":
         return LaunchAgent(folder)
     return SystemdService(folder)
+
+
+def keep_running(
+    argv: Sequence[str],
+    *,
+    start: Callable[[Sequence[str]], int] | None = None,
+    pause: Callable[[float], None] = time.sleep,
+    rounds: int | None = None,
+) -> None:
+    """
+    Run `argv` and run it again `RESTART_PAUSE_S` after each exit, `rounds` times (default: until killed).
+
+    The Scheduled Task's process on Windows (`fact runner --service-home`): Task Scheduler does not restart a program
+    that exits, as systemd's `Restart=always` and launchd's `KeepAlive` do.
+    """
+    start = start or start_hidden
+    done = 0
+    while rounds is None or done < rounds:
+        code = start(argv)
+        _say(f"fact runner service: the runner exited ({code}), starting it again in {RESTART_PAUSE_S} s")
+        pause(RESTART_PAUSE_S)
+        done += 1
+
+
+def _say(line: str) -> None:
+    """Write `line` to the service log (this process's stdout)."""
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def runner_argv(python: Path | None = None) -> list[str]:
+    """
+    Return the command `keep_running` runs: `fact runner` with the console Python beside this one.
+
+    The service's `pythonw.exe` has no console, so each console program it started (the runner, its version's Python,
+    git, uv, docker) would open a window of its own; `python.exe` started with `CREATE_NO_WINDOW` gets a console with
+    no window, which every process it starts shares.
+    """
+    python = python or Path(sys.executable)
+    console = python.with_name("python.exe")
+    if python.name.lower() == "pythonw.exe" and console.is_file():
+        python = console
+    return [str(python), "-m", "fact.cli.main", "runner"]
+
+
+def start_hidden(argv: Sequence[str]) -> int:
+    """Run `argv` with no console window, its output in this process's stdout, killed with this process; its code."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        proc = subprocess.Popen(  # noqa: S603 - an argument list, no shell
+            list(argv), stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=subprocess.STDOUT, creationflags=flags
+        )
+    except OSError as exc:
+        _say(f"fact runner service: cannot start the runner: {exc}")
+        return 127
+    _kill_with_this_process(proc)
+    return proc.wait()
+
+
+def _kill_with_this_process(proc: subprocess.Popen[bytes]) -> None:
+    """
+    Put `proc` in a job object closed with this process, so `schtasks /End` stops the runner with it (best effort).
+
+    Windows only; elsewhere the service manager stops the whole service.
+    """
+    if sys.platform != "win32":
+        return
+    import ctypes  # noqa: PLC0415 - Windows only
+    from ctypes import wintypes  # noqa: PLC0415
+
+    class Basic(ctypes.Structure):
+        _fields_ = [
+            ("PerProcessUserTimeLimit", ctypes.c_int64),
+            ("PerJobUserTimeLimit", ctypes.c_int64),
+            ("LimitFlags", wintypes.DWORD),
+            ("MinimumWorkingSetSize", ctypes.c_size_t),
+            ("MaximumWorkingSetSize", ctypes.c_size_t),
+            ("ActiveProcessLimit", wintypes.DWORD),
+            ("Affinity", ctypes.c_size_t),
+            ("PriorityClass", wintypes.DWORD),
+            ("SchedulingClass", wintypes.DWORD),
+        ]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [
+            ("BasicLimitInformation", Basic),
+            ("IoInfo", ctypes.c_uint64 * 6),
+            ("ProcessMemoryLimit", ctypes.c_size_t),
+            ("JobMemoryLimit", ctypes.c_size_t),
+            ("PeakProcessMemoryUsed", ctypes.c_size_t),
+            ("PeakJobMemoryUsed", ctypes.c_size_t),
+        ]
+
+    kill_on_job_close, extended_limit_information = 0x2000, 9
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        return
+    info = Extended()
+    info.BasicLimitInformation.LimitFlags = kill_on_job_close
+    kernel32.SetInformationJobObject(
+        wintypes.HANDLE(job), extended_limit_information, ctypes.byref(info), ctypes.sizeof(info)
+    )
+    # the job's handle stays open for this process's life: closed when it ends, it kills the runner's processes
+    kernel32.AssignProcessToJobObject(wintypes.HANDLE(job), wintypes.HANDLE(int(proc._handle)))  # noqa: SLF001
