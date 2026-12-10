@@ -13,6 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 # what `wait_for_review` saw on a PR: a person merged or closed it, pushed a commit the run did not make to it (its
 # branch was taken over), approved it, requested changes, or commented
 ReviewEventType = Literal["merged", "closed", "taken_over", "approved", "changes_requested", "commented"]
+# the events that answer a review request (`prs_ready`): a Comment review's reply-only round still waits for one
+ANSWERING_REVIEW_EVENTS: frozenset[str] = frozenset({"approved", "changes_requested", "merged", "closed"})
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
 CommentType = Literal["review", "review_comment", "comment"]
 
