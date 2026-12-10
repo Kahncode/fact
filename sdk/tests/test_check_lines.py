@@ -43,7 +43,7 @@ def test_a_syntax_error_and_an_invalid_project_yaml_carry_their_line(tmp_path: P
 
 
 def test_a_project_declares_pools_of_its_own_and_the_check_refuses_a_pool_it_does_not_declare(tmp_path: Path) -> None:
-    """Several pools, two of one type, pass; a `runner_pool` or a `blocks` off the project's own pools is refused."""
+    """Several pools, two of one type, pass; a `runner_pool` off them or an unknown pool field is refused."""
     fact_dir = write_project(tmp_path)
     project = fact_dir / "project.yaml"
     base = project.read_text(encoding="utf-8")
@@ -57,5 +57,5 @@ def test_a_project_declares_pools_of_its_own_and_the_check_refuses_a_pool_it_doe
 
     assert problems(pools + "runner_pool: office\n") == []
     assert "runner_pool 'gpu' names none of the project's pools" in " ".join(problems(pools + "runner_pool: gpu\n"))
-    foreign = pools.replace("{name: home, type: docker}", "{name: home, type: docker, blocks: [other/docker]}")
-    assert "blocks another owner's pools: other/docker" in " ".join(problems(foreign + "runner_pool: home\n"))
+    blocking = pools.replace("{name: home, type: docker}", "{name: home, type: docker, blocks: [office]}")
+    assert "blocks" in " ".join(problems(blocking + "runner_pool: home\n"))

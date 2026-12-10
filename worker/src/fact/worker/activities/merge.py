@@ -7,8 +7,9 @@ itself names that commit too (`sha`), so a push in between is refused by GitHub.
 
 PRs are merged in order, skipping any already merged (a retried attempt, or an earlier round after the base moved on);
 the first one GitHub refuses stops the rest. The activity then reads that PR's `mergeable_state` to say why:
-`out_of_date` when it conflicts with or is behind its base (`dirty`, `behind`), which the workflow fixes by merging the
-base, else `refused` (branch protection, head moved on), so the workflow falls back to waiting for a person. A
+`out_of_date` when it conflicts with or is behind its base (`dirty`, `behind`), or when GitHub says the base branch was
+modified during the merge (its `mergeable_state` lags behind and may still read `clean`), which the workflow fixes by
+merging the base, else `refused` (branch protection, head moved on), so the workflow falls back to waiting for a person. A
 transient GitHub error is retried by Temporal; bad credentials or a missing PR or App fail without a retry.
 """
 
@@ -28,6 +29,7 @@ log = get_logger(__name__)
 
 REFUSED_STATUSES = frozenset({405, 409, 422})  # not mergeable or blocked, head SHA moved on, merge not allowed
 PERMANENT_STATUSES = frozenset({401, 404})  # bad credentials, PR or App not found
+BASE_MODIFIED = "base branch was modified"  # GitHub's refusal when the base moved during the merge
 
 
 async def not_green(client: httpx.AsyncClient, pr: PRRef, current: dict[str, Any]) -> str | None:
@@ -81,7 +83,8 @@ class MergeActivities:
                         raise
                     state = await merge_state(client, pr.repo, pr.number, pr.head_sha, delay_s=self._delay_s)
                     log.warning("merge_refused", pr=pr.url, error=str(exc), mergeable_state=state)
-                    return "out_of_date" if state in OUT_OF_DATE_STATES else "refused"
+                    base_moved = BASE_MODIFIED in exc.github_message.lower()
+                    return "out_of_date" if base_moved or state in OUT_OF_DATE_STATES else "refused"
         except GitHubError as exc:
             retryable = exc.status_code not in PERMANENT_STATUSES
             raise ApplicationError(str(exc), non_retryable=not retryable) from exc

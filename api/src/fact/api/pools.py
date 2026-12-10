@@ -197,17 +197,15 @@ async def project_pool_load(settings: Settings, session: AsyncSession, pool: str
     return next((p for p in loads(settings, found, active, held, runners, pauses=pauses)[0] if p.pool == pool), None)
 
 
-async def pool_held(
-    session: AsyncSession, pool: RunnerPoolSettings, pools: list[RunnerPoolSettings]
-) -> tuple[str, Hold | None] | None:
+async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[str, Hold | None] | None:
     """
     Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
 
     A `github` pool has no runners waiting for work: each run dispatches its own job, so only its cap holds it.
     """
-    pause = (await effective_pauses(pools, session)).get(pool.name)
+    pause = (await effective_pauses([pool], session)).get(pool.name)
     if pause is not None:
-        return pause.detail(pool.name), Hold.POOL_PAUSED
+        return pause.detail(), Hold.POOL_PAUSED
     if pool.runner_workflow is not None:
         return None
     runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])

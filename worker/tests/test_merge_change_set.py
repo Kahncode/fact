@@ -27,6 +27,7 @@ class FakeGitHub:
     """Answers each PR's merge with its scripted status (200 by default) and records the request bodies."""
 
     statuses: dict[int, int] = field(default_factory=dict)
+    refusal: str = "nope"  # GitHub's message on a refused merge
     states: list[str | None] = field(default_factory=lambda: ["blocked"])  # `mergeable_state` per read; None: unknown
     merged: set[int] = field(default_factory=set)  # PRs GitHub already shows as merged
     merges: list[tuple[int, dict]] = field(default_factory=list)
@@ -50,7 +51,9 @@ class FakeGitHub:
         status = self.statuses.get(number, OK)
         if status == OK:
             self.merged.add(number)
-        return httpx.Response(status, json={"merged": status == OK, "message": "done" if status == OK else "nope"})
+        return httpx.Response(
+            status, json={"merged": status == OK, "message": "done" if status == OK else self.refusal}
+        )
 
     def _pull(self, number: int) -> httpx.Response:
         """Answer the PR: whether it is merged, before a merge; its scripted `mergeable_state` once refused."""
@@ -97,6 +100,13 @@ async def test_a_refused_merge_says_refused_and_stops_the_rest(status: int) -> N
 @pytest.mark.parametrize("state", ["dirty", "behind"])
 async def test_a_pr_conflicting_with_or_behind_its_base_is_out_of_date(state: str) -> None:
     fake = FakeGitHub(statuses={7: 405}, states=[state])
+    assert await _merge(fake, [_pr(7), _pr(8)]) == "out_of_date"
+    assert [n for n, _ in fake.merges] == [7]
+
+
+async def test_a_merge_refused_because_the_base_just_moved_is_out_of_date() -> None:
+    refusal = "Base branch was modified. Review and try the merge again."
+    fake = FakeGitHub(statuses={7: 405}, refusal=refusal, states=["clean"])  # GitHub not yet recomputed
     assert await _merge(fake, [_pr(7), _pr(8)]) == "out_of_date"
     assert [n for n, _ in fake.merges] == [7]
 

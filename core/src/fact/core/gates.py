@@ -23,7 +23,7 @@ STEER = "steer"  # signal: a person's instruction (str), as `instruct` without i
 # signal: a person's instruction (`SteeringInstruction`) for the agent session that is running, else the next one; the
 # API sends `steer` instead to a run of a fact version before `INSTRUCT_SINCE`, whose workflow has no such handler
 INSTRUCT = "instruct"
-INSTRUCT_SINCE = "0.16.3"
+INSTRUCT_SINCE = "0.17.1"
 SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
 # update: `SessionAction` in, nothing out, accepted at once; refused unless an interactive step waits for the person

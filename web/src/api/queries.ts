@@ -33,6 +33,27 @@ export const unresolvedCountQuery = queryOptions({
   },
 });
 
+/**
+ * What stops or weakens the project, most severe first (docs/spec/11-ui-and-notifications.md, Project problems): the
+ * banner shows the first. Keyed under `notifications`, as each comes with its Inbox item, and polled for what has none
+ * (a runner's heartbeat saying Docker is down).
+ */
+export function projectProblemsQuery(project: string) {
+  return queryOptions({
+    queryKey: ["notifications", "problems", project],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/projects/{project}/problems", {
+        params: { path: { project } },
+      });
+      if (error) {
+        throw new Error(`could not load the problems of ${project}`, { cause: error });
+      }
+      return data;
+    },
+    refetchInterval: 30_000,
+  });
+}
+
 /** One project with its project-wide settings, as its `.fact/project.yaml` has them now. */
 export function projectQuery(name: string) {
   return queryOptions({

@@ -8,8 +8,7 @@ A pool is configuration, not a process: where runs execute and how many of its p
 the factory keys a pool (its pause, capacity, heartbeats, tokens, queues) it keys it by its owner and name together,
 `<project>/<pool>` (`pool_key`): no pool serves two projects, and two projects may each have a pool `docker`. A pool
 keyed so (`keyed`) carries the key as its `name`. Its runners poll `runner-<project>.<pool>`
-(`fact.core.activity_contract.runner_queue`, `pool_slug`). Its `blocks` name the pools of the same owner it makes
-unavailable while it is paused (`fact.core.pool_pause`): pools whose runners use the same Claude subscription.
+(`fact.core.activity_contract.runner_queue`, `pool_slug`).
 
 A `github` pool has no runners of its own: each run dispatches the project's runner workflow
 (`.github/workflows/<workflow>` on its home's default branch), one GitHub Actions job per run, which polls only that
@@ -59,9 +58,6 @@ class RunnerPoolSettings(BaseModel):
     cpus: float = Field(default=4, gt=0)
     pids: int = Field(default=4096, ge=1)  # `docker run --pids-limit`
     run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
-    # the pools of its owner this one makes unavailable while it is paused: they run on the same subscription (by
-    # name, checked by `check_pools`; `keyed`: by key)
-    blocks: list[str] = []
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
     workflow: str = Field(default=RUNNER_WORKFLOW, pattern=r"^[A-Za-z0-9_.-]+\.ya?ml$")
     # `github`: how long before the job's limit (`GITHUB_JOB_LIMIT`) its run starts no new step and ends `needs_human`
@@ -90,21 +86,11 @@ class RunnerPoolSettings(BaseModel):
 
 
 def check_pools(pools: list[RunnerPoolSettings]) -> None:
-    """Refuse two pools of one name, and a `blocks` entry naming the pool itself or a pool its owner lacks."""
+    """Refuse two pools of one name."""
     names = [p.name for p in pools]
     if dupes := sorted({n for n in names if names.count(n) > 1}):
         msg = f"pool names must be unique: {', '.join(dupes)}"
         raise ValueError(msg)
-    for pool in pools:
-        if pool.name in pool.blocks:
-            msg = f"pool {pool.name} cannot block itself"
-            raise ValueError(msg)
-        if foreign := sorted(b for b in pool.blocks if KEY_SEPARATOR in b):
-            msg = f"pool {pool.name} blocks another owner's pools: {', '.join(foreign)}; it blocks only its own"
-            raise ValueError(msg)
-        if unknown := sorted(set(pool.blocks) - set(names)):
-            msg = f"pool {pool.name} blocks unknown pools: {', '.join(unknown)}"
-            raise ValueError(msg)
 
 
 def pool_key(project: str, name: str) -> str:
@@ -124,21 +110,15 @@ def pool_slug(key: str) -> str:
 
 
 def keyed(project: str, pool: RunnerPoolSettings) -> RunnerPoolSettings:
-    """Return `project`'s pool with its key as its `name` and the keys of the pools it blocks (never validated again)."""
+    """Return `project`'s pool with its key as its `name` (never validated again)."""
     if KEY_SEPARATOR in pool.name:
         return pool
-    return pool.model_copy(
-        update={"name": pool_key(project, pool.name), "blocks": [pool_key(project, b) for b in pool.blocks]}
-    )
+    return pool.model_copy(update={"name": pool_key(project, pool.name)})
 
 
 def unkeyed(pool: RunnerPoolSettings) -> RunnerPoolSettings:
-    """Return a keyed pool as its owner declares it: its own name, and the names of the pools it blocks."""
-
-    def name(key: str) -> str:
-        return key.rpartition(KEY_SEPARATOR)[2]
-
-    return pool.model_copy(update={"name": name(pool.name), "blocks": [name(b) for b in pool.blocks]})
+    """Return a keyed pool as its owner declares it: its own name."""
+    return pool.model_copy(update={"name": pool.name.rpartition(KEY_SEPARATOR)[2]})
 
 
 def find_pool(pools: Iterable[RunnerPoolSettings], key: str) -> RunnerPoolSettings | None:
