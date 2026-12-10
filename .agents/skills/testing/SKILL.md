@@ -62,6 +62,7 @@ A test gives the same answer on every run, on every OS, under load:
 - A scan (`fact.core.secrets`) uses the betterleaks fact's sandbox image installs, or the one in `.tools/` (CI and `scripts/setup.py` install it there, or a developer once: `uv run python -I core/src/fact/core/betterleaks.py .tools`); the root `conftest.py` never lets a test download it.
 - A fixture that betterleaks would flag (it scans fact's repository in pre-commit and CI) is obviously fake text or built at runtime (`"ghp_" + "..."`). Never an inline allow comment (pre-commit and CI pass `--ignore-gitleaks-allow`) and never an entry in `.github/betterleaks.toml`, which is for known non-secrets outside tests.
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
+- A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
 - A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
 
 ## Fast
