@@ -6,8 +6,9 @@ from pathlib import Path
 import pytest
 from fact.core.factory_project import FACTORY_PROJECT, factory_home
 from fact.core.pools import RunnerPoolSettings
+from fact.core.sandboxes import LIGHT_SANDBOX
 from fact.core.settings import REPO_ROOT, ProjectRef, Settings
-from fact.worker import generation
+from fact.worker import factory_loader, generation
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.generation import Refused, load_projects
 from fact.worker.loader import version_id
@@ -15,6 +16,16 @@ from fact.worker.runners import LocalRunner
 from home_repo import HELLO, HomeRepo
 
 pytestmark = pytest.mark.usefixtures("harness_token")  # a runner loads it: its harness's secret is there
+
+
+@pytest.fixture(autouse=True)
+def light_image(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Find fact's stock light image instead of building it: a runner builds it whenever Docker is there (CI)."""
+
+    async def found(_project: str, _checkout: Path, names: set[str]) -> dict[str, str]:
+        return {name: f"fact-stock-{name}:test" for name in names}
+
+    monkeypatch.setattr(factory_loader, "sandbox_images", found)
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -56,6 +67,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"
     assert loaded.pool.name == "_factory/local"  # the factory setting's pool, keyed: not a key of its project.yaml
+    assert LIGHT_SANDBOX in loaded.sandbox_images  # a runner's factory version takes fact's stock light image
 
 
 async def test_the_factory_project_shares_its_home_with_the_project_working_on_the_factory(
