@@ -142,6 +142,11 @@ class NotificationType(StrEnum):
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105
+    # Project problems (`docs/spec/11-ui-and-notifications.md`): each kept from state (`fact.api.project_problems`)
+    NO_RUNNER = "no_runner"  # no runner of the project's pool is connected: nothing of it runs
+    RUNNER_PROBLEM = "runner_problem"  # a `machine` refusal of a runner of the project's pool (Docker down, a secret)
+    POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
+    PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a
@@ -178,4 +183,8 @@ DEFAULT_SEVERITY: dict[NotificationType, NotificationSeverity] = {
     NotificationType.DRAFT_SAVED: NotificationSeverity.INFO,
     NotificationType.ERROR: NotificationSeverity.ERROR,
     NotificationType.SECRET_SCRUBBED: NotificationSeverity.WARNING,  # its sender says error for a secret fact holds
+    NotificationType.NO_RUNNER: NotificationSeverity.ERROR,
+    NotificationType.RUNNER_PROBLEM: NotificationSeverity.WARNING,
+    NotificationType.POOL_PAUSED: NotificationSeverity.INFO,  # a usage reserve's pause says warning
+    NotificationType.PROJECT_PAUSED: NotificationSeverity.INFO,
 }

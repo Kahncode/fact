@@ -44,6 +44,7 @@ from fact.api.scheduler import run_ended
 from fact.api.schemas import ProjectOut
 from fact.api.stopped_run import record_stopped
 from fact.api.temporal import temporal_client
+from fact.api.temporal_namespaces import delete_namespace, ensure_namespace
 from fact.core.factory_project import FACTORY_PROJECT, PROJECT_NAME, check_chosen_name
 from fact.core.github import split_full_name
 from fact.core.logging import get_logger
@@ -137,6 +138,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
         await session.commit()
     except IntegrityError as exc:  # created meanwhile by another request
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {body.name} exists already") from exc
+    await ensure_namespace(request.app.state.temporal, settings, project.name)  # its runs' once it is active
     key = (await open_task(session, body.name, body.home, body.choices)).key
     detail = {"home": body.home, "choices": body.choices.model_dump(mode="json")}
     await audit.record(session, request, "project.create", body.name, project=project, detail=detail)
@@ -213,6 +215,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
         await activate(request.app.state.settings, session, row)
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    await ensure_namespace(request.app.state.temporal, request.app.state.settings, row.name)  # its first runs'
     return await project_out(session, row, request.state.viewer)
 
 
@@ -224,7 +227,7 @@ async def abandon(
     row = await find_project(session, project)
     if not is_onboarding(row):
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project} is not onboarding: delete it instead")
-    state, key = request.app.state, task_key(row.name)
+    state, key, name = request.app.state, task_key(row.name), row.name
     answer = Abandoned(task_key=key, stopped_run=await _stop(request, session, key))
     if body.close_pr:
         closed, answer.pr_errors = await close_prs(state.settings, await open_prs(session, key))
@@ -242,6 +245,7 @@ async def abandon(
     except ProjectBusyError as exc:
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     publish(state.broker, deleted)
+    background.add_task(delete_namespace, state.temporal, state.settings, name)
     if answer.stopped_run is not None:  # its slot is free: the factory pool's next task may start
         background.add_task(run_ended, state, FACTORY_PROJECT, key)
     log.info("onboarding_abandoned", project=project, task_key=key, stopped_run=answer.stopped_run)

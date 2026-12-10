@@ -31,8 +31,8 @@ from fact.worker.deployments import set_current_version
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.load_errors import Refused, WorkflowLoadError, refused_of
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
+from fact.worker.namespaces import TemporalClients
 from fact.worker.runners import LocalRunner, RunnerError
-from temporalio.client import Client
 
 log = get_logger(__name__)
 
@@ -304,9 +304,9 @@ def _record(
         generations.write(directory, updated)
 
 
-async def make_current(client: Client, served: Served) -> None:
-    """Make every served version current, unless an older generation is served: it only serves its pinned runs."""
+async def make_current(clients: TemporalClients, served: Served) -> None:
+    """Make every served version current, in its namespace, unless an older generation is served (it only drains)."""
     if not served.current:
         return
     for project in served.projects:
-        await set_current_version(client, project)  # failing here beats runs that never start
+        await set_current_version(clients.of(project.project), project)  # failing here beats runs that never start

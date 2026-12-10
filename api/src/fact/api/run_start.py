@@ -144,8 +144,9 @@ def counts_as_run() -> ColumnElement[bool]:
     return or_(Run.status != RunStatus.FINISHED, Run.started_at.is_not(None), Run.ended_at.is_not(None))
 
 
-def temporal_link(settings: Settings, wf_id: str) -> str:
-    ns = quote(settings.temporal.namespace, safe="")
+def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
+    """Return the workflow's page in Temporal's Web UI, in its project's `namespace`."""
+    ns = quote(namespace, safe="")
     return f"{settings.temporal.ui_url.rstrip('/')}/namespaces/{ns}/workflows/{quote(wf_id, safe='')}"
 
 

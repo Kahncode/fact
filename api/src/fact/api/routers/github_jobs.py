@@ -32,6 +32,7 @@ from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.settings import Settings
+from fact.core.temporal_namespaces import project_namespace
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,7 +52,7 @@ class GitHubJobCredentials(BaseModel):
 
     run_id: str
     project: str  # the run's project: its home's `.fact/` is what the job loads
-    temporal: IssuedToken  # a `<namespace>:worker` Temporal JWT, subject `run:<run id>`
+    temporal: IssuedToken  # a `<namespace>:worker` Temporal JWT of the run's namespace alone, subject `run:<run id>`
     session: IssuedToken  # a run token: Bearer for `POST /runner/runs/{run_id}/github-token` and `/artifact-urls`
 
 
@@ -75,11 +76,11 @@ async def github_job_credentials(request: Request, session: Session) -> GitHubJo
     signer: TemporalJwtSigner | None = getattr(request.app.state, "temporal_jwt", None)
     if signer is None:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, "the API has no Temporal JWT key (FACT_TEMPORAL_JWT_KEY)")
-    jwt = signer.issue(f"run:{run.id}")
-    token, expires_at = await run_tokens.create(session, run.id)
     project = await session.get(Project, run.project_id)
     if project is None:  # the dispatch record keeps its project: never deleted under an active run
         raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run.id} has no project")
+    jwt = signer.issue(f"run:{run.id}", [project_namespace(request.app.state.settings.temporal, project.name)])
+    token, expires_at = await run_tokens.create(session, run.id)
     log.info("github_job_credentials_issued", run_id=run.id, actions_run_id=job.run_id)
     return GitHubJobCredentials(
         run_id=run.id,

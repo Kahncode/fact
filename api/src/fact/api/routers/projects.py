@@ -11,7 +11,10 @@ an open run (`open_runs`), which the person pauses and waits for.
 
 `POST /projects/{project}/pause` stops the scheduler from starting the project's tasks (runs already going continue, and
 Run now still starts one); `resume` lets it start them again, at once. Each project says whether its new runs are
-held and why (`held`: paused), for the Home banners.
+held and why (`held`: paused); each also keeps its project's Inbox item (`project_paused`) after the response.
+
+`GET /projects/{project}/problems` lists what stops or weakens the whole project, most severe first
+(`fact.api.project_problems`): the UI's one banner shows the first, and each is an item of its Inbox.
 """
 
 from typing import Annotated
@@ -26,9 +29,11 @@ from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
 from fact.api.project_delete import ProjectBusyError, delete_rows, delete_schedules, forget_files, open_runs, publish
 from fact.api.project_home import HomeError, project_settings_text
+from fact.api.project_problems import ProjectProblem, keep_soon, project_problems
 from fact.api.projects import is_onboarding, ref_of
 from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
+from fact.api.temporal_namespaces import delete_namespace
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pool
@@ -101,6 +106,13 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
     )
 
 
+@router.get("/projects/{project}/problems", dependencies=[project("read", by_project(), anonymous=True)])
+async def get_project_problems(project: str, request: Request, session: Session) -> list[ProjectProblem]:
+    """List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order."""
+    row = await find_project(session, project)
+    return await project_problems(request.app.state.settings, session, row)
+
+
 class ProjectDeletion(BaseModel):
     name: str  # the project's name again, as the person typed it: a guard against deleting the wrong one
 
@@ -130,15 +142,18 @@ async def delete_project(
     publish(state.broker, deleted)
     background.add_task(forget_files, state.artifacts, state.settings, deleted.runs)
     background.add_task(delete_schedules, state.temporal, state.sessions, project)
+    background.add_task(delete_namespace, state.temporal, state.settings, project)
 
 
 @router.post("/projects/{project}/pause", dependencies=[project("admin", by_project())])
-async def pause_project(project: str, request: Request, session: Session) -> ProjectOut:
+async def pause_project(project: str, request: Request, session: Session, background: BackgroundTasks) -> ProjectOut:
     """Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts."""
     row = await find_project(session, project)
     row.paused = True
     await audit.record(session, request, "project.pause", project, project=row)
     await session.commit()
+    state = request.app.state
+    background.add_task(keep_soon, state.settings, state.sessions, [project])
     return await project_out(session, row, request.state.viewer)
 
 
@@ -150,4 +165,5 @@ async def resume_project(project: str, request: Request, session: Session, backg
     await audit.record(session, request, "project.resume", project, project=row)
     await session.commit()
     background.add_task(start_project_pool, request.app.state, project)
+    background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return await project_out(session, row, request.state.viewer)

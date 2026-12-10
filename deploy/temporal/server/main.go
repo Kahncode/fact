@@ -1,6 +1,8 @@
 // Command temporal-server is Temporal's server (`go.temporal.io/server`, the version in go.mod) built with fact's
 // authorizer (authorizer.go), the one change the stock image cannot make from config (`docs/spec/19-cloud.md`,
 // Temporal on Railway). Everything else comes from the config file: the JWT claim mapper and its JWKS, TLS, storage.
+// `TEMPORAL_RUNNER_WORKFLOWS=true` lets a worker JWT of a project's namespace run its workflow tasks and control
+// activities too (off by default: the control worker still runs every project's workflows).
 //
 //	temporal-server --config-file /etc/temporal/config.yaml --service frontend --service history ...
 package main
@@ -56,11 +58,17 @@ func run() error {
 		temporal.WithConfig(cfg),
 		temporal.WithLogger(logger),
 		temporal.InterruptOn(temporal.InterruptCh()),
-		temporal.WithAuthorizer(newFactAuthorizer()),
+		temporal.WithAuthorizer(newFactAuthorizer(runnerWorkflows())),
 		temporal.WithClaimMapper(func(*config.Config) authorization.ClaimMapper { return claimMapper }),
 	)
 	if err != nil {
 		return fmt.Errorf("creating the server: %w", err)
 	}
 	return server.Start()
+}
+
+// runnerWorkflows reads `TEMPORAL_RUNNER_WORKFLOWS`: whether a project's runners run its workflows (`true`), so a worker
+// JWT of its namespace may poll and complete its workflow tasks and its control queue.
+func runnerWorkflows() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("TEMPORAL_RUNNER_WORKFLOWS")), "true")
 }

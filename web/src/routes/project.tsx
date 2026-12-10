@@ -2,14 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import { Navigate, Outlet, useLocation, useParams } from "@tanstack/react-router";
 
 import { projectQuery } from "@/api/queries";
-import { PausedBanner, PublicViewBanner, ViewerBanner } from "@/components/home/banners";
+import { ProblemBanner, PublicViewBanner, ViewerBanner } from "@/components/home/banners";
 import { Page } from "@/components/page";
 import { Empty } from "@/components/states";
 import { useAllowed, type Allowed } from "@/lib/access";
 import { isOnboardingPath } from "@/lib/onboarding";
 
-// A project's pages; their tabs are in the header (`AppShell`), and the banners of a paused project and of a public
-// view top each of them. Until the project is active, every page of it opens its onboarding view, and once it is, the
+// A project's pages; their tabs are in the header (`AppShell`), and the banners of its most severe problem and of a
+// public view top each of them. Until the project is active, every page of it opens its onboarding view, and once it is, the
 // view opens its Home. A page the viewer is not allowed (`@/lib/access`: a viewer's onboarding, a member's Settings
 // and AI edit) opens its Home; the Inbox is every reader's, read only for a viewer.
 
@@ -59,7 +59,7 @@ export function ProjectLayout() {
     <>
       {data && allowed.banner === "public" && <PublicViewBanner />}
       {data && allowed.banner === "reader" && <ViewerBanner />}
-      {data?.paused && <PausedBanner project={project} />}
+      {data?.status === "active" && <ProblemBanner project={project} />}
       <Outlet />
     </>
   );

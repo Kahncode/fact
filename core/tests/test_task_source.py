@@ -18,7 +18,7 @@ from fact.core.types import Task
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.16",
+        "fact": "~0.17",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
         "workflows": {"default": "standard"},
     }

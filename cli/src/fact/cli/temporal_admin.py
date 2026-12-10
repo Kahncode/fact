@@ -3,8 +3,10 @@ What the CLI changes in Temporal itself: deleting drained worker deployment vers
 
 `fact reset` deletes the scheduled tasks' Schedules (`fact-schedule-*`, `fact_schedules`, `delete_schedule`).
 
-`fact dev` sets the namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so Temporal
-deletes closed workflow histories itself; `fact cleanup` deletes the versions of the generations it removes.
+`fact dev` sets the factory namespace's retention (`temporal.retention_days`) once Temporal accepts connections, so
+Temporal deletes closed workflow histories itself; each project's namespace is registered with the same retention by
+the API and the control worker `fact dev` runs (`fact.core.temporal_namespaces`). `fact cleanup` deletes the versions
+of the generations it removes, each in its project's namespace.
 """
 
 import asyncio
@@ -12,7 +14,7 @@ import time
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import timedelta
 
-from fact.cli.drainage import TIMEOUT_S, Version
+from fact.cli.drainage import TIMEOUT_S, Version, in_namespace
 from fact.cli.supervisor import Changes, port_open
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX
 from fact.core.settings import Settings
@@ -56,8 +58,8 @@ def delete_versions(settings: Settings, versions: Sequence[Version]) -> dict[Ver
 
     async def run() -> dict[Version, str]:
         async with asyncio.timeout(TIMEOUT_S * 3):
-            client = await _connect(settings)
-            return {v: e for v in versions if (e := await _delete(client, v)) is not None}
+            base = await _connect(settings)
+            return {v: e for v in versions if (e := await _delete(in_namespace(base, settings, v), v)) is not None}
 
     try:
         return asyncio.run(run())

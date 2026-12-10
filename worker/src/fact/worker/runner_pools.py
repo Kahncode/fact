@@ -19,8 +19,9 @@ from pathlib import Path
 
 import httpx
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings, keyed, pool_slug
+from fact.core.pools import RunnerPoolSettings, keyed, pool_owner, pool_slug
 from fact.core.settings import Settings
+from fact.worker.namespaces import TemporalClients
 from fact.worker.slots import Slots
 from temporalio.client import Client
 
@@ -60,14 +61,14 @@ class RunnerPools:
         self,
         http: httpx.AsyncClient,
         settings: Settings,
-        client: Client | None,
+        clients: TemporalClients | None,
         *,
         named: tuple[str, ...] = (),
         slots: int | None = None,
         generation: str | None = None,
         on_hold: Callable[[str], Callable[[], bool]] | None = None,
     ) -> None:
-        self._http, self._settings, self._client = http, settings, client
+        self._http, self._settings, self._clients = http, settings, clients
         self._wanted, self._size = wanted(settings, named), slots
         self._folder: Path = settings.data_dir / SLOTS_SUBDIR
         self._owner, self._on_hold = generation or "source", on_hold
@@ -106,6 +107,13 @@ class RunnerPools:
             return []
         return self._take(available)
 
+    def _namespaces(self, key: str) -> list[Client]:
+        """Where the runs of pool `key` live: its project's namespace, then the factory's (AI edit on that pool)."""
+        if self._clients is None:
+            return []
+        found = [self._clients.of(pool_owner(key)), self._clients.factory]
+        return found[:1] if found[0] is found[1] else found
+
     def _take(self, available: dict[str, RunnerPoolSettings]) -> list[str]:
         keys = [k for k, p in available.items() if p.runner_workflow is None] if self._wanted is None else self._wanted
         added = [k for k in keys if k not in self.slots]
@@ -116,7 +124,7 @@ class RunnerPools:
             else:
                 pool, size = entry.run_as(pool), entry.slots or self._size or 1
             path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
-            slots = Slots(key, size, path, self._client)
+            slots = Slots(key, size, path, self._namespaces(key))
             if self._on_hold is not None:
                 slots.on_hold = self._on_hold(key)
             self.slots[key], self.pools[key] = slots, pool

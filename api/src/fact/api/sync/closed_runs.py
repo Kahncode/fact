@@ -3,7 +3,7 @@ Record the end of each run the database still shows open whose Temporal workflow
 
 `Run.record` is best effort: a run whose `record_run_finished` failed ends in Temporal but stays `queued`, `running`
 or `waiting` in the database, holding its pool's slot. Once per sync pass, before `start_all`, each such run started
-more than `GRACE` ago is described in Temporal; a closed workflow is recorded:
+more than `GRACE` ago is described in Temporal, in its project's namespace; a closed workflow is recorded:
 
 - completed: `finished` with the outcome, `end` and outputs of its `RunResult`, `ended_at` its close time;
 - failed, terminated, timed out or canceled: `stopped`, its task held, as a forced stop records a workflow gone from
@@ -29,7 +29,7 @@ from fact.api.scheduler import run_ended
 from fact.api.slots import clear
 from fact.api.stopped_run import hold_stopped, record_stopped
 from fact.api.sync.lost_runs import record_lost
-from fact.api.temporal import connect_temporal
+from fact.api.temporal import connect_temporal, run_client
 from fact.core.enums import RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
@@ -38,7 +38,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
-from temporalio.client import Client, WorkflowExecutionDescription, WorkflowExecutionStatus, WorkflowHandle
+from temporalio.client import WorkflowExecutionDescription, WorkflowExecutionStatus, WorkflowHandle
 from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
@@ -65,14 +65,14 @@ async def record_closed_runs(state: State) -> list[str]:
     if not run_ids:
         return []
     try:
-        client = await connect_temporal(state.temporal)
+        await connect_temporal(state.temporal)  # reachable at all: else nothing is known of any run
     except HTTPException as exc:
         log.warning("closed_runs_skipped", error=exc.detail)
         return []
     recorded: list[str] = []
     for run_id in run_ids:
         try:
-            ended = await _reconcile(state, client, run_id, now)
+            ended = await _reconcile(state, run_id, now)
         except Exception:  # one run's failure must not stop the others, nor the pass
             log.exception("run_reconcile_failed", run_id=run_id)
             continue
@@ -90,12 +90,13 @@ class _Ended:
     project: str | None  # None: its project is no longer registered, so there is no pool to fill
 
 
-async def _reconcile(state: State, client: Client, run_id: str, now: datetime) -> _Ended | None:
+async def _reconcile(state: State, run_id: str, now: datetime) -> _Ended | None:
     """Record the run's end if its workflow closed or is gone; what ended, or None when it is still open (or unknown)."""
     async with state.sessions() as session:
         run = await session.get(Run, run_id)
         if run is None or run.status not in OPEN:
             return None
+        client = await run_client(state.temporal, session, state.settings, run)  # its project's namespace
         handle = client.get_workflow_handle(run.workflow_id)
         try:
             described = await handle.describe()

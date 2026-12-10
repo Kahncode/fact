@@ -6,7 +6,9 @@ and, for each pool it serves, its slots and how many are free, the ids of the ru
 and the names of the secrets its project's harnesses reference that it lacks (never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
-some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. A pool
+some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass; for each pool that had
+no connected runner before, it keeps its project's Inbox items of its problems (`no_runner` resolved,
+`fact.api.project_problems.keep_soon`). A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403). A heartbeat of an onboarding project's pool answers the open
@@ -25,9 +27,11 @@ from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
 from fact.api.onboarding_connect import answer_connect, onboarding_owners
+from fact.api.project_problems import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
 from fact.core.models import utcnow
+from fact.core.pools import pool_owner
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,9 +72,14 @@ async def runner_heartbeat(
 ) -> RunnerHeartbeatOut:
     """Record the runner's free slots on each pool it serves; fill each pool whose capacity came back."""
     await _check_caller(request, session, body)
-    woke = await capacity.record(session, body.machine_id, body.pools, utcnow())
+    now = utcnow()
+    before = await capacity.connected(session, now)
+    woke = await capacity.record(session, body.machine_id, body.pools, now)
     for pool in woke:
         background.add_task(start_ready, request.app.state, pool)
+    if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
+        state = request.app.state
+        background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in joined])
     for project in await onboarding_owners(session, [p.pool for p in body.pools]):  # its runner is connected
         background.add_task(answer_connect, request.app.state, project, body.machine_id)
     return RunnerHeartbeatOut(woke=woke)

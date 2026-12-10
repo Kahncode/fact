@@ -60,7 +60,7 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.16",
+            "fact": "~0.17",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "step_defaults": {"agent": {"max_turns": 7}},
@@ -77,7 +77,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.16",
+            "fact": "~0.17",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -211,7 +211,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
         env_cm as env,
         Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),
     ):
-        app.state.temporal = Connection(env.client)
+        app.state.temporal = connection = Connection(env.client)
         first = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # project found by key
         assert first.status_code == HTTPStatus.CREATED, first.text
         started = first.json()
@@ -222,7 +222,8 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     assert started["workflow_id"] == "run-gh-acme-app-6-1"
     assert started["workflow_type"] == "standard"
     assert started["project"] == PROJECT
-    assert started["temporal_url"] == "http://ui.test/namespaces/default/workflows/run-gh-acme-app-6-1"
+    assert connection.namespaces == ["fact-acme", "fact-acme"]  # each start in its project's own namespace
+    assert started["temporal_url"] == "http://ui.test/namespaces/fact-acme/workflows/run-gh-acme-app-6-1"
     assert got.run_id == started["run_id"]
     assert got.task.key == "gh:acme/app#6"
     assert got.complexity == "complex"
@@ -244,7 +245,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.16",
+            "fact": "~0.17",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

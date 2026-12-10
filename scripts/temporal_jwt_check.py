@@ -14,7 +14,9 @@ The script signs its own test JWTs with a local RSA key, so it needs nothing fro
    - a `<namespace>:worker` JWT completes an activity: a `<namespace>:write` client (standing in for the control
      worker) runs a workflow whose one activity a worker polling with the worker JWT runs;
    - the same worker JWT is refused when it polls a queue not named `runner-*`, and when it starts, signals or
-     terminates a workflow.
+     terminates a workflow;
+   - a worker JWT of another namespace (`--other-namespace`, a project's `fact-<project>`, which need not exist) is
+     refused polling a `runner-*` queue of `--namespace`: a runner reaches only its own projects' namespaces.
    It prints one line per check and exits 1 if any failed.
 
 To try it on a PC, run the server with `DB=sqlite` (`deploy/temporal/README.md`, Trying it on a PC).
@@ -135,6 +137,11 @@ class Checker:
         runner = await self.connect([f"{ns}:worker"])
         await self.activity_through_worker_jwt(writer, runner)
         await self.expect_refused("worker JWT: poll a queue not named runner-*: refused", lambda: self.poll(runner))
+        stranger = await self.connect([f"{self.args.other_namespace}:worker"])
+        await self.expect_refused(
+            "worker JWT of another namespace: poll a runner-* queue: refused",
+            lambda: self.poll(stranger, f"runner-{self.queue}"),
+        )
         await self.expect_refused("worker JWT: start a workflow: refused", lambda: self.start(runner, None))
         waiting = await self.start(writer, None)
         try:
@@ -145,8 +152,9 @@ class Checker:
             await waiting.terminate("temporal_jwt_check done")
         return 1 if self.failures else 0
 
-    async def poll(self, client: Client) -> None:
-        request = PollActivityTaskQueueRequest(namespace=self.args.namespace, task_queue=TaskQueue(name=self.queue))
+    async def poll(self, client: Client, queue: str | None = None) -> None:
+        name = queue or self.queue
+        request = PollActivityTaskQueueRequest(namespace=self.args.namespace, task_queue=TaskQueue(name=name))
         await client.workflow_service.poll_activity_task_queue(request, timeout=timedelta(seconds=5))
 
     async def anonymous_call(self) -> None:
@@ -186,6 +194,11 @@ def main(argv: list[str] | None = None) -> int:
     check = commands.add_parser("check", help="run the checks against a Temporal frontend")
     check.add_argument("--address", required=True, help="host:port of the frontend, such as temporal.sofact.dev:12345")
     check.add_argument("--namespace", default="default")
+    check.add_argument(
+        "--other-namespace",
+        default="fact-temporal-jwt-check",
+        help="the namespace a stranger's worker JWT names, refused on --namespace (default fact-temporal-jwt-check)",
+    )
     check.add_argument("--ca-cert", type=Path, help="the CA certificate to trust (default: the system's roots)")
     check.add_argument("--server-name", help="the name the certificate must carry (default: the address's host)")
     args = parser.parse_args(argv)

@@ -54,7 +54,7 @@ def _verify(token: str, signer: TemporalJwtSigner, jwks: dict) -> dict:
 
 
 async def test_a_runner_keeps_polling_across_a_jwt_expiry(app: FastAPI, client: httpx.AsyncClient) -> None:
-    signer = TemporalJwtSigner(private_key(), "default", LIFETIME)
+    signer = TemporalJwtSigner(private_key(), LIFETIME)
     app.state.temporal_jwt = signer
     jwks = (await client.get("/api/v1/temporal/jwks")).json()
     jwts = TemporalJwts(client, "http://test")
@@ -88,5 +88,5 @@ async def test_a_runner_keeps_polling_across_a_jwt_expiry(app: FastAPI, client: 
     with pytest.raises(jwt.ExpiredSignatureError):
         _verify(first.token, signer, jwks)
     claims = _verify(seen, signer, jwks)  # unexpired now, signed by the published key
-    assert claims["permissions"] == ["default:worker"]
+    assert "default:worker" in claims["permissions"]  # the factory credential's: every namespace, the factory's too
     assert claims["sub"] == "service"  # the worker's own credential here; a pool token gives `pool:<pool>`

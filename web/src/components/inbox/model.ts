@@ -26,6 +26,10 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
   step_notice: { icon: "info", tone: "bg-paper-sunken text-ink-muted" },
   secret_scrubbed: { icon: "secret", tone: "bg-status-waiting/15 text-status-waiting" },
+  no_runner: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
+  runner_problem: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
+  pool_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
+  project_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
 };
 
 /** An unknown notification type's icon. */
@@ -73,6 +77,10 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   run_finished: "Run finished",
   step_notice: "Notice",
   secret_scrubbed: "Secret scrubbed",
+  no_runner: "No runner",
+  runner_problem: "Runner problem",
+  pool_paused: "Pool paused",
+  project_paused: "Project paused",
 };
 
 /**

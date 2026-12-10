@@ -65,6 +65,7 @@ from fact.core.scheduler import run_history_hold
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import is_internal, is_session_task
 from fact.core.tasks.issue_trust import describe
+from fact.core.temporal_namespaces import project_namespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -332,7 +333,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     works_pool = await _works_for_pool(state, found)
-    client = await connect_temporal(state.temporal)  # after the checks: a refusal needs no Temporal
+    namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
+    client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
     wf_type = workflow_type(found)
     if body.scheduled and (refusal := await scheduler_refusal(session, settings, found)):
         raise HTTPException(status.HTTP_409_CONFLICT, refusal)
@@ -350,7 +352,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
-        link, started_by = temporal_link(settings, run.workflow_id), StartedBy(run.started_by)
+        link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         pool = works_pool or project_pool(found.ref.name, found.config)
         spec = run_input(
@@ -391,5 +393,5 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         workflow_id=run.workflow_id,
         workflow_type=wf_type,
         project=found.ref.name,
-        temporal_url=temporal_link(settings, run.workflow_id),
+        temporal_url=temporal_link(settings, namespace, run.workflow_id),
     )

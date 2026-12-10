@@ -11,7 +11,13 @@ import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { DraftCard } from "@/components/needs-you/draft";
 import { HeldCard } from "@/components/needs-you/held";
-import { NeedNotificationType, questionOf, type Need } from "@/components/needs-you/need";
+import {
+  NeedNotificationType,
+  PROBLEM_TYPES,
+  questionOf,
+  type Need,
+} from "@/components/needs-you/need";
+import { ProblemCard } from "@/components/needs-you/problem";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
 import { homeBranch } from "@/lib/github";
@@ -159,6 +165,8 @@ function NeedCard(props: NeedsYouProps) {
   }
   if (need.notification_type === "gate_waiting") return <Gate need={need} gate={gate} />;
   if (!project) return null;
+  if (PROBLEM_TYPES.has(need.notification_type))
+    return <ProblemCard need={need} project={project} />;
   if (need.notification_type === "task_held") {
     const taskKey = need.task_key ?? run?.task_key;
     return taskKey ? (

@@ -311,7 +311,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Pool Pause
-         * @description Clear the pool's pause, then fill it and the pools it blocks.
+         * @description Clear the pool's pause, then fill it.
          */
         delete: operations["clear_pool_pause_api_v1_pools__project___pool__pause_delete"];
         options?: never;
@@ -728,6 +728,26 @@ export interface paths {
          * @description Start a planning session (New task): its session task, the person's first message as its body, and its run.
          */
         post: operations["new_session_api_v1_projects__project__planning_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Project Problems
+         * @description List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order.
+         */
+        get: operations["get_project_problems_api_v1_projects__project__problems_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1329,7 +1349,7 @@ export interface paths {
         put?: never;
         /**
          * Runner Resolve
-         * @description Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now.
+         * @description Resolve a `machine` refusal of the runner's own machine, the factory's and its projects': the cause passes now.
          */
         post: operations["runner_resolve_api_v1_runner_notifications_resolve_post"];
         delete?: never;
@@ -1469,7 +1489,7 @@ export interface paths {
         put?: never;
         /**
          * Temporal Token
-         * @description Issue a `<namespace>:worker` Temporal JWT to the runner asking.
+         * @description Issue the runner asking a Temporal JWT: `<namespace>:worker` for each namespace its pools' runs live in.
          */
         post: operations["temporal_token_api_v1_runner_temporal_token_post"];
         delete?: never;
@@ -3282,7 +3302,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -3629,6 +3649,12 @@ export interface components {
             /** Pool */
             pool: string;
         };
+        /**
+         * ProblemCase
+         * @description The cases of Project problems, in their order within a severity.
+         * @enum {string}
+         */
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -3878,6 +3904,30 @@ export interface components {
              * @enum {string}
              */
             visibility: "private" | "public";
+        };
+        /**
+         * ProjectProblem
+         * @description One problem of a project: the banner's line and its Inbox item.
+         */
+        ProjectProblem: {
+            case: components["schemas"]["ProblemCase"];
+            /** Dedupe Key */
+            dedupe_key?: string | null;
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Machine Id */
+            machine_id?: string | null;
+            /** Notification Id */
+            notification_id?: number | null;
+            /** Pool */
+            pool?: string | null;
+            refusal?: components["schemas"]["Refusal"] | null;
+            severity: components["schemas"]["NotificationSeverity"];
+            /** Title */
+            title: string;
         };
         /** ProjectRepositorySetup */
         ProjectRepositorySetup: {
@@ -4632,11 +4682,6 @@ export interface components {
          *     and arguments. `workflow` means something only there.
          */
         RunnerPoolSettings: {
-            /**
-             * Blocks
-             * @default []
-             */
-            blocks: string[];
             /**
              * Cpus
              * @default 4
@@ -7228,6 +7273,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanningStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_problems_api_v1_projects__project__problems_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectProblem"][];
                 };
             };
             /** @description Validation Error */

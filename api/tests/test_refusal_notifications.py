@@ -26,9 +26,10 @@ PROJECT = {**MACHINE, "class": "project", "worker": "control", "machine_id": Non
 PROJECT |= {"file": ".fact/project.yaml", "line": 3}
 
 
-async def _runner(app: FastAPI, machine_id: str = "pc") -> dict[str, str]:
+async def _runner(app: FastAPI, machine_id: str = "pc", pool: str = "_factory/local") -> dict[str, str]:
+    """Return a runner of the factory's own pool, whose `machine` refusals are the factory's (a project's pool's: its own)."""
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "fact/docker", machine_id)).token
+        token = (await pool_tokens.create(session, pool, machine_id)).token
     return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine_id}
 
 

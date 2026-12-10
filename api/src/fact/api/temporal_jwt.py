@@ -3,14 +3,15 @@ Temporal JWTs for runners (`docs/spec/19-cloud.md`, How a runner connects): sign
 
 The API signs each JWT with `temporal_jwt_key` (RS256) and publishes its public half as a JWKS
 (`GET /api/v1/temporal/jwks`), which Temporal's JWT claim mapper reads from `TEMPORAL_JWKS_URL`. A JWT carries
-`permissions: ["<namespace>:worker"]`, which fact's authorizer lets poll and complete activity tasks on `runner-*`
-queues only, and expires after `temporal.jwt_lifetime`: the runner asks for a new one before then. Its `sub` names who
+`permissions: ["<namespace>:worker", ...]`, one for each namespace the caller's runs live in (its pools' projects'
+and the factory's, `fact.core.temporal_namespaces`; the caller names them), which fact's authorizer lets poll and
+complete activity tasks on `runner-*` queues of that namespace only, and expires after `temporal.jwt_lifetime`: the runner asks for a new one before then. Its `sub` names who
 asked (`pool:<pool>`, or `service` for the factory's own credential). Never log a JWT.
 """
 
 import base64
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -45,7 +46,6 @@ class TemporalJwtSigner:
     def __init__(
         self,
         pem: str,
-        namespace: str,
         lifetime: timedelta,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -57,24 +57,25 @@ class TemporalJwtSigner:
         if not isinstance(key, RSAPrivateKey):
             msg = "temporal_jwt_key must be an RSA key (RS256)"
             raise JwtKeyError(msg)
-        self._key, self._namespace, self._lifetime, self._clock = key, namespace, lifetime, clock
+        self._key, self._lifetime, self._clock = key, lifetime, clock
         public = key.public_key().public_numbers()
         self._jwk = {"kty": "RSA", "alg": ALGORITHM, "use": "sig", "n": _b64(public.n), "e": _b64(public.e)}
         self.kid = hashlib.sha256(f"{self._jwk['n']}.{self._jwk['e']}".encode()).hexdigest()[:16]
 
     def __repr__(self) -> str:
         """Name the key by its id, never its value."""
-        return f"TemporalJwtSigner(kid={self.kid!r}, namespace={self._namespace!r})"
+        return f"TemporalJwtSigner(kid={self.kid!r})"
 
     def jwks(self) -> dict[str, Any]:
         return {"keys": [{**self._jwk, "kid": self.kid}]}
 
-    def issue(self, subject: str) -> IssuedJwt:
+    def issue(self, subject: str, namespaces: Iterable[str]) -> IssuedJwt:
+        """Sign a JWT for `subject` reaching `namespaces` (each as `<namespace>:worker`) and nothing else."""
         now = self._clock()
         expires = now + self._lifetime
         claims = {
             "sub": subject,
-            "permissions": [f"{self._namespace}:{WORKER_ROLE}"],
+            "permissions": [f"{namespace}:{WORKER_ROLE}" for namespace in sorted(set(namespaces))],
             "iat": int(now.timestamp()),
             "exp": int(expires.timestamp()),
         }
@@ -89,4 +90,4 @@ def jwt_signer(settings: Settings) -> TemporalJwtSigner | None:
     pem = settings.temporal_jwt_key.get_secret_value()
     if "\n" not in pem:  # pasted on one line with `\n` escapes, as the GitHub App key may be
         pem = pem.replace("\\n", "\n")
-    return TemporalJwtSigner(pem, settings.temporal.namespace, settings.temporal.jwt_lifetime)
+    return TemporalJwtSigner(pem, settings.temporal.jwt_lifetime)

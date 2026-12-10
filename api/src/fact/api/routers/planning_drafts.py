@@ -28,7 +28,7 @@ from fact.api.notification_resolve import draft_resolved
 from fact.api.planning_sessions import DROPPED, close_session_task, proposal_discarded
 from fact.api.routers.human import rpc_error
 from fact.api.run_start import ACTIVE_STATUSES
-from fact.api.temporal import temporal_client
+from fact.api.temporal import run_client
 from fact.core.enums import OutputType, RunOutcome, RunTrigger
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
@@ -113,14 +113,15 @@ async def _refuse_open_pr(app: GitHubApp, repos: list[str], branch: str) -> None
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
 
 
-async def _cancel(request: Request, run: Run) -> None:
+async def _cancel(request: Request, session: AsyncSession, run: Run) -> None:
     """
     Cancel the run and wait for its workflow to end; 503 when it has not within `STOP_WAIT`, nothing deleted yet.
 
     A checkpoint push under way when the cancel lands is shielded and completes (`fact.sdk.checkpoints`): deleting
     the work branch before the run ends could see that push recreate it.
     """
-    handle = (await temporal_client(request)).get_workflow_handle(run.workflow_id)
+    client = await run_client(request.app.state.temporal, session, request.app.state.settings, run)
+    handle = client.get_workflow_handle(run.workflow_id)
     try:
         await handle.cancel(reason=DISCARDED)
     except RPCError as exc:
@@ -148,7 +149,7 @@ async def discard(
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in ACTIVE_STATUSES
     if cancelled:  # and ended, before the branch goes, so no checkpoint pushes after it
-        await _cancel(request, run)
+        await _cancel(request, session, run)
     try:
         deleted = await delete_branches(app, repos, branch)
     except GitHubError as exc:
