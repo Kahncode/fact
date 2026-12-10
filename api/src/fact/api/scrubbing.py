@@ -90,6 +90,7 @@ EXEMPT: dict[str, str] = {
     "runner_heartbeats.pool": _NAME,
     "runner_heartbeats.machine_id": _NAME,
     "runner_heartbeats.hold": "fact's own text: why a runner has no free slot",
+    "runner_heartbeats.type": _ENUM,  # docker or local
     "runs.id": _ID,
     "runs.workflow_id": _ID,
     "runs.task_key": _ID,
