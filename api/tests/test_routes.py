@@ -119,7 +119,13 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
     ("/api/v1/projects/{project}/repositories", "PUT"): [
-        "test_repository_admins.test_a_version_is_recorded_only_once_an_admin_administers_what_it_adds",
+        "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
+    ],
+    ("/api/v1/projects/{project}/repository-confirmations", "GET"): [
+        "test_repository_confirmations.test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it",
+    ],
+    ("/api/v1/projects/{project}/repositories/{owner}/{name}/confirm", "POST"): [
+        "test_repository_confirmations.test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it",
     ],
     ("/api/v1/projects/{project}/abandon", "POST"): [
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",

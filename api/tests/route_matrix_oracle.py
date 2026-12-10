@@ -145,6 +145,8 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/projects/{project}/onboarding/restart"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/pause"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/repository-setup"): Rule.PROJECT_ADMIN,
+    ("GET", "/api/v1/projects/{project}/repository-confirmations"): Rule.PROJECT_ADMIN,
+    ("POST", "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm"): Rule.PROJECT_ADMIN,
     ("POST", "/api/v1/projects/{project}/resume"): Rule.PROJECT_ADMIN,
     ("GET", "/api/v1/projects/{project}/runs"): Rule.ANON_READ,
     ("GET", "/api/v1/projects/{project}/tasks"): Rule.ANON_READ,

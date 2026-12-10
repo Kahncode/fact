@@ -1,0 +1,58 @@
+"""
+A repository is confirmed once (`docs/spec/19-cloud.md`): only a confirmed repository gets a run's tokens.
+
+Registering a project checks `admin` on its home (`fact.api.home_admin`), but its `.fact/project.yaml` may name other
+repositories, which the App may reach though someone else owns them. So every repository a project names is recorded
+(`repositories` rows: activation, the control worker's record of each config version, the API's refresh of a local
+checkout), and one is *confirmed* once a project admin who is `admin` on it on GitHub confirmed it (`confirm`,
+`repositories.confirmed_by` and `confirmed_at`). The home is confirmed by its registration. A config change that adds
+no repository changes no confirmation, and runs never check GitHub: they read the rows.
+
+Only what is confirmed reaches a run (`admitted`): a run's workspace and its GitHub tokens hold the repositories its
+`.fact/project.yaml` lists that are its home or a confirmed row. `waiting` lists the others, which the project's
+Settings show with Confirm. A project on a local checkout (`path`) is the machine owner's: it is not filtered and
+nothing of it waits.
+"""
+
+from datetime import UTC, datetime
+
+from fact.core.models import Project, Repository
+from fact.core.project_config import RepositoryConfig
+from fact.core.settings import ProjectRef, project_path
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def is_confirmed(row: Repository, home: str) -> bool:
+    """Whether the row may get a run's tokens: the project's home, or a repository an admin of it confirmed."""
+    return row.confirmed_at is not None or row.full_name.lower() == home.lower()
+
+
+async def admitted(
+    session: AsyncSession, ref: ProjectRef, repositories: list[RepositoryConfig]
+) -> list[RepositoryConfig]:
+    """Keep the repositories of `repositories` that are confirmed: the project's home and its confirmed rows."""
+    if project_path(ref) is not None:
+        return repositories
+    known = {ref.home.lower()}
+    project = await session.scalar(select(Project).where(func.lower(Project.name) == ref.name.lower()))
+    if project is not None:
+        query = select(Repository.full_name).where(
+            Repository.project_id == project.id, Repository.confirmed_at.is_not(None)
+        )
+        known |= {name.lower() for name in await session.scalars(query)}
+    return [r for r in repositories if r.full_name.lower() in known]
+
+
+async def waiting(session: AsyncSession, project: Project) -> list[Repository]:
+    """Return the project's repositories no admin of them has confirmed yet, by name; none on a local checkout."""
+    if project.path:
+        return []
+    query = select(Repository).where(Repository.project_id == project.id).order_by(Repository.full_name)
+    return [r for r in await session.scalars(query) if not is_confirmed(r, project.home_repo)]
+
+
+def confirm(row: Repository, user_id: int | None) -> None:
+    """Record that `user_id` (None: no person, the home of a project the factory registered) confirmed the row now."""
+    if row.confirmed_at is None:
+        row.confirmed_by, row.confirmed_at = user_id, datetime.now(UTC)

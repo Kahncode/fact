@@ -19,8 +19,10 @@ from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.github import Installation, InstallationToken
 from fact.core.github import app as github_app
 from fact.core.github.oidc import ISSUER, JWKS_URL, GitHubOidcVerifier
+from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import AsyncClient
+from sqlalchemy import select
 
 REPO = "Kahncode/fact"
 ACTIONS_RUN = 7001
@@ -208,3 +210,28 @@ async def test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once(
     issued = await client.post(URL, headers=_oidc(key))
     assert issued.status_code == HTTPStatus.OK, issued.text
     assert issued.json()["run_id"] == run_id
+
+
+@pytest.mark.usefixtures("github", "fake")
+async def test_a_job_in_a_repository_no_admin_has_confirmed_is_refused(
+    app: FastAPI, client: AsyncClient, key: rsa.RSAPrivateKey
+) -> None:
+    other = "Kahncode/other"
+    run_id = await _run(app, client, "wf-1")
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == "fact"))
+        assert project is not None
+        row = Repository(project_id=project.id, full_name=other)
+        session.add(row)
+        await record_dispatch(session, run_id, other, ACTIONS_RUN)
+    job = _oidc(key, repository=other, job_workflow_ref=f"{other}/.github/workflows/fact-runner.yaml@refs/heads/main")
+
+    refused = await client.post(URL, headers=job)
+    async with app.state.sessions() as session, session.begin():
+        confirmed = await session.scalar(select(Repository).where(Repository.full_name == other))
+        assert confirmed is not None
+        confirmed.confirmed_at = datetime.now(UTC)
+    issued = await client.post(URL, headers=job)
+
+    assert refused.status_code == HTTPStatus.FORBIDDEN
+    assert issued.status_code == HTTPStatus.OK, issued.text
