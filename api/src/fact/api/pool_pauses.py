@@ -5,15 +5,14 @@ Each runner pool's pause (`pool_pauses`, `fact.core.pool_pause`): stored, moved 
 older worker generation, a runner whose window already reset) cannot reopen a pool another one paused, and never
 shortens a person's pause, which has no end (`until` None: stored as `no_end`, `paused_until` at `NO_END`). `clear` (a
 person) removes it. `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
-the pause that holds it now: its own or that of a pool whose `blocks` names it, while its `paused_until` is in the
-future. Times come from `utcnow`, which
+the pause that holds it now: its own, while its `paused_until` is in the future. Times come from `utcnow`, which
 tests replace to move the clock.
 """
 
 from datetime import UTC, datetime
 
 from fact.core.models import utcnow
-from fact.core.pool_pause import NO_END, PoolPause, effective
+from fact.core.pool_pause import NO_END, PoolPause
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import PoolPause as PoolPauseRow
 from sqlalchemy import select
@@ -44,9 +43,8 @@ async def effective_pauses(
     pools: list[RunnerPoolSettings], session: AsyncSession, at: datetime | None = None
 ) -> dict[str, PoolPause]:
     """Return the pause that holds each of the (keyed) `pools` now, by key; a pool nothing holds is not in it."""
-    at, pauses = at or now(), await stored(session)
-    found = {p.name: effective(p.name, pauses, pools, at) for p in pools}
-    return {pool: pause for pool, pause in found.items() if pause is not None}
+    at, keys = at or now(), {p.name for p in pools}
+    return {p.pool: p for p in await stored(session) if p.pool in keys and p.active(at)}
 
 
 async def set_pause(  # noqa: PLR0913 - what a pause is made of

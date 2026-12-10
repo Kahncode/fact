@@ -5958,14 +5958,6 @@
         "additionalProperties": false,
         "description": "A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).\n\n`local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra\n`docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`\ndispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits\nand arguments. `workflow` means something only there.",
         "properties": {
-          "blocks": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Blocks",
-            "type": "array"
-          },
           "cpus": {
             "default": 4,
             "exclusiveMinimum": 0.0,
@@ -10297,7 +10289,7 @@
     },
     "/api/v1/pools/{project}/{pool}/pause": {
       "delete": {
-        "description": "Clear the pool's pause, then fill it and the pools it blocks.",
+        "description": "Clear the pool's pause, then fill it.",
         "operationId": "clear_pool_pause_api_v1_pools__project___pool__pause_delete",
         "parameters": [
           {

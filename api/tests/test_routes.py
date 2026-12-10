@@ -428,7 +428,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/pools", "GET"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
-        "test_pool_pauses.test_a_pool_a_paused_pools_blocks_name_is_held_and_the_preview_and_pools_say_who_and_until",
+        "test_pool_pauses.test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available",
     ],
     ("/api/v1/pools/{project}", "GET"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",

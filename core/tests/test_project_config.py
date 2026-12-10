@@ -60,11 +60,12 @@ def test_a_project_declaring_no_pool_has_one_local_pool(tmp_path: Path) -> None:
     [
         ("pools: [{name: docker, type: docker}]\nrunner_pool: gpu\n", "runner_pool 'gpu' names none of the project"),
         ("pools: [{name: a}, {name: a}]\nrunner_pool: a\n", "pool names must be unique: a"),
-        ("pools: [{name: a, blocks: [b]}]\nrunner_pool: a\n", "pool a blocks unknown pools: b"),
-        ("pools: [{name: a, blocks: [other/a]}]\nrunner_pool: a\n", "blocks another owner's pools: other/a"),
+        ("pools: [{name: a, blocks: [b]}, {name: b}]\nrunner_pool: a\n", "blocks"),
     ],
 )
-def test_a_runner_pool_or_a_block_off_the_projects_own_pools_is_refused(tmp_path: Path, pools: str, error: str) -> None:
+def test_a_runner_pool_off_the_projects_own_pools_or_an_unknown_pool_field_is_refused(
+    tmp_path: Path, pools: str, error: str
+) -> None:
     _write(tmp_path, "project.yaml", BASE + pools)
     with pytest.raises(ConfigError, match=error):
         load_project_config(tmp_path)
@@ -99,7 +100,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.16'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
+        "name: p\nfact: '~0.17'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\nworkflows: {default: s}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -116,7 +117,7 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.16'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
+BASE = "name: p\nfact: '~0.17'\nrepositories: [{full_name: a/b, role: x}]\nworkflows: {default: s}\n"
 
 
 @pytest.mark.parametrize(

@@ -118,7 +118,7 @@ def test_a_paused_pool_starts_no_task_but_grants_a_run_asking_for_a_slot() -> No
     requests, tasks = queue(paused)
 
     assert [r.hold for r in requests] == [None]
-    assert [(t.hold, t.detail) for t in tasks] == [(Hold.POOL_PAUSED, pause.detail("a"))]
+    assert [(t.hold, t.detail) for t in tasks] == [(Hold.POOL_PAUSED, pause.detail())]
 
 
 def test_unknown_project_gets_nothing() -> None:

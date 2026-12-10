@@ -304,8 +304,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
     runners, pause = [], None
     if pool is not None:
         runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
-        pools = factory_pools(settings) if project.name == FACTORY_PROJECT else list(member.pools)
-        pause = (await effective_pauses(pools, session)).get(pool.name)
+        pause = (await effective_pauses([pool], session)).get(pool.name)
     return ProblemState(
         project=project.name,
         paused=project.paused,

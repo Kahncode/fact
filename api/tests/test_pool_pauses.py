@@ -3,9 +3,9 @@ A runner pool's pause: a runner writes it until a time, later only; a person's h
 
 A person is an admin of the pool's project or a factory admin; no runner shortens their pause.
 
-While it lasts `start_next` starts no new task in the pool nor in a pool its `blocks` names; a run asking for a slot
-and a person's start go on. Acme's pool `cloud` blocks its pool `local`, where its issues run; Temporal is a fake
-recording each start.
+While it lasts `start_next` starts no new task in the pool, and only in it; a run asking for a slot and a person's
+start go on. Acme has a second pool `cloud` beside its pool `local`, where its issues run; Temporal is a fake recording
+each start.
 """
 
 from collections.abc import AsyncIterator, Iterator
@@ -41,7 +41,7 @@ REASON = "five_hour 91% (reserve 10%)"
 def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = write_config(tmp_path, checkout, pool_cap=1)
     project = checkout / ".fact" / "project.yaml"
-    text = project.read_text(encoding="utf-8").replace("pools:\n", "pools:\n  - {name: cloud, blocks: [local]}\n")
+    text = project.read_text(encoding="utf-8").replace("pools:\n", "pools:\n  - {name: cloud}\n")
     project.write_text(text, encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
     reset_settings()
@@ -127,25 +127,18 @@ async def test_a_paused_pool_starts_no_new_task_yet_grants_a_slot_and_a_persons_
     assert len(temporal.started) == 3  # noqa: PLR2004
 
 
-async def test_a_pool_a_paused_pools_blocks_name_is_held_and_the_preview_and_pools_say_who_and_until(
+async def test_a_pause_of_another_pool_of_the_project_leaves_the_pool_available(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     await client.put("/api/v1/pools/acme/cloud/pause", json=_body(UNTIL), headers=await _runner(app, CLOUD, "cloud-1"))
 
+    listed = {p["name"]: p["pause"] for p in (await client.get("/api/v1/pools")).json()}
+    preview = (await client.get("/api/v1/scheduler/preview")).json()
     result = await start_next(app.state, POOL)
 
-    assert (result.hold, temporal.started) == (Hold.POOL_PAUSED, [])
-    assert f"it blocks on pool {CLOUD}" in result.reason
-    preview = (await client.get("/api/v1/scheduler/preview")).json()
-    pause = next(p for p in preview["pools"] if p["pool"] == POOL)["pause"]
-    assert (pause["pool"], pause["set_by"], datetime.fromisoformat(pause["paused_until"])) == (
-        CLOUD,
-        "runner cloud-1",
-        UNTIL,
-    )
-    assert {t["hold"] for t in preview["tasks"] if t["task"]["task_id"] in {"4", "5", "6"}} == {"pool_paused"}
-    listed = {p["name"]: p["pause"] for p in (await client.get("/api/v1/pools")).json()}
-    assert (listed[POOL], listed[CLOUD]) == (pause, pause)
+    assert (listed[POOL], listed[CLOUD]["set_by"]) == (None, "runner cloud-1")
+    assert next(p for p in preview["pools"] if p["pool"] == POOL)["pause"] is None
+    assert (result.hold, len(result.started), len(temporal.started)) == (None, 1, 1)
 
 
 async def test_a_pause_that_ended_holds_the_pool_no_more_at_the_next_start_ready(
