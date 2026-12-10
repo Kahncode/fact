@@ -14,6 +14,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from fact.api.auth.run_tokens import ENDED_GRACE
 from fact.api.github_jobs import record_dispatch
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.core.github import Installation, InstallationToken
@@ -156,7 +157,11 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
     for method, path in [("POST", "/api/v1/runner/temporal-token"), ("GET", "/api/v1/runner/projects")]:
         assert (await client.request(method, path, headers=run_token)).status_code == HTTPStatus.FORBIDDEN
     await _end(client, run_id)
-    # an ended run's token is no credential: the job's watch reads the run's end from it
+    # an ended run gets no push token, and its job's watch reads the end from its status
+    assert (await push_token(run_id), (await status(run_id)).json()["status"]) == (HTTPStatus.CONFLICT, "finished")
+    # past the grace after its end, its token is no credential
+    long_ago = (datetime.now(UTC) - ENDED_GRACE - timedelta(minutes=1)).isoformat()
+    assert (await client.patch(f"/api/v1/runs/{run_id}", json={"ended_at": long_ago})).status_code == HTTPStatus.OK
     assert (await upload_url(run_id), (await status(run_id)).status_code) == (HTTPStatus.UNAUTHORIZED,) * 2
 
 

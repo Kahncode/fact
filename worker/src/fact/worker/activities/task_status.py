@@ -30,7 +30,7 @@ from urllib.parse import quote
 import httpx
 from fact.core.activity_contract import REPORT_STATUS, ReportStatusInput
 from fact.core.factory_project import is_factory
-from fact.core.github import GitHubAppConfigError, GitHubError
+from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
@@ -91,7 +91,11 @@ class TaskStatusActivities:
         http_client: httpx.AsyncClient | None = None,
         registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
+        *,
+        github: GitHubAccess | None = None,
     ) -> None:
+        """`github`: the access a task source on GitHub writes with (a project run's own); None: the process's App."""
+        self._github = github
         self._settings = settings
         self._checkouts = dict(checkouts or {})  # project -> the checkout of the version this worker serves
         self._http = http_client  # None: no write-through (tests without an API)
@@ -131,7 +135,7 @@ class TaskStatusActivities:
         except ConfigError as exc:
             raise ApplicationError(str(exc), non_retryable=True) from exc
         try:
-            return source_for(config, settings)
+            return source_for(config, settings, app=self._github)
         except GitHubAppConfigError as exc:  # reporting is bookkeeping: skip it rather than retry forever
             log.warning("task_source_unavailable", project=project, error=str(exc))
             return None

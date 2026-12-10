@@ -90,7 +90,7 @@ class LiveOutput:
     async def _put(self, key: str, path: Path, size: int) -> bool:
         try:
             url = await self._url(key)
-            response = await self._http.send(presigned.storage_request(self._http, "PUT", url, path, size))
+            response = await self._http.send(presigned.storage_request(self._http, "PUT", url, path, size), auth=None)
         except (httpx.HTTPError, OSError, KeyError, ValueError) as exc:
             log.debug("live_output_failed", key=key, error=str(exc) or type(exc).__name__)
             self._urls.pop(key, None)

@@ -25,7 +25,7 @@ import httpx
 from fact.core.activity_contract import CLASSIFY_SIGNALS, ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal, SignalName
 from fact.core.factory_project import is_factory
-from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
+from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.logging import bind_run, get_logger
 from fact.core.project_config import ConfigError, ProjectConfig, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
@@ -128,7 +128,7 @@ async def _pr_signals(
 class ClassifyActivities:
     def __init__(
         self,
-        github: GitHubApp | None,
+        github: GitHubAccess | None,
         settings: Settings | None = None,
         registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
@@ -151,7 +151,7 @@ class ClassifyActivities:
 
     async def _task_closed(self, config: ProjectConfig, key: str) -> bool:
         try:
-            source = source_for(config, self._settings or get_settings())
+            source = source_for(config, self._settings or get_settings(), app=self._github)
         except GitHubAppConfigError as exc:
             log.warning("task_source_unavailable", task_key=key, error=str(exc))
             return False

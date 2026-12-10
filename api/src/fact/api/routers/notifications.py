@@ -24,10 +24,11 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
-from fact.api.auth import SERVICE, USER
+from fact.api.auth import RUNNER, SERVICE, USER
 from fact.api.auth.access import Action, Viewer, can, listed_ids, lists_unaddressed
-from fact.api.auth.policy import listed, project, service
+from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project
+from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
 from fact.core.enums import DEFAULT_SEVERITY, NotificationSeverity, NotificationType
@@ -123,14 +124,31 @@ async def _reopened(session: AsyncSession, existing: Notification, body: Notific
     return existing
 
 
-@router.post("/notifications", dependencies=[SERVICE, service()], status_code=status.HTTP_201_CREATED)
-async def create_notification(body: NotificationCreate, response: Response, session: Session) -> NotificationOut:
+@router.post(
+    "/notifications",
+    dependencies=[RUNNER, runner(run=True), Depends(refuse_pool_token)],
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_notification(
+    body: NotificationCreate, request: Request, response: Response, session: Session
+) -> NotificationOut:
     """
     Record a notification, once per `dedupe_key`.
 
-    A repeat returns the one recorded (200), a factory problem's reopened when it was resolved.
+    A repeat returns the one recorded (200), a factory problem's reopened when it was resolved. A run token records
+    only its own run's, and a pool token none (`require_run_notification`).
     """
+    require_run_notification(request, body.run_id)
+    return await record_notification(body, response, session, request)
+
+
+async def record_notification(
+    body: NotificationCreate, response: Response, session: AsyncSession, request: Request | None = None
+) -> NotificationOut:
+    """Record a notification once per key; `request`: whose run token may only see its own run's under a key."""
     if (existing := await _by_key(session, body.dedupe_key)) is not None:
+        if request is not None:
+            require_run_notification(request, existing.run_id)
         response.status_code = status.HTTP_200_OK
         return (await _out(session, await _reopened(session, existing, body)))[0]
     project_id, task_key = await _addressed(session, body)
@@ -150,6 +168,8 @@ async def create_notification(body: NotificationCreate, response: Response, sess
         existing = await _by_key(session, body.dedupe_key)
         if existing is None:
             raise
+        if request is not None:
+            require_run_notification(request, existing.run_id)
         response.status_code = status.HTTP_200_OK
         return (await _out(session, existing))[0]
     return (await _out(session, notification))[0]

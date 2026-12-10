@@ -53,7 +53,9 @@
       "Access": {
         "enum": [
           "read",
-          "write"
+          "write",
+          "control",
+          "merge"
         ],
         "type": "string"
       },
@@ -5342,6 +5344,47 @@
         "title": "RunStatus",
         "type": "string"
       },
+      "RunTokenIn": {
+        "properties": {
+          "project": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Project",
+            "type": "string"
+          },
+          "workflow_id": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "workflow_id"
+        ],
+        "title": "RunTokenIn",
+        "type": "object"
+      },
+      "RunTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "RunTokenOut",
+        "type": "object"
+      },
       "RunTrigger": {
         "enum": [
           "manual",
@@ -9620,7 +9663,7 @@
         "summary": "List Notifications"
       },
       "post": {
-        "description": "Record a notification, once per `dedupe_key`.\n\nA repeat returns the one recorded (200), a factory problem's reopened when it was resolved.",
+        "description": "Record a notification, once per `dedupe_key`.\n\nA repeat returns the one recorded (200), a factory problem's reopened when it was resolved. A run token records\nonly its own run's, and a pool token none (`require_run_notification`).",
         "operationId": "create_notification_api_v1_notifications_post",
         "requestBody": {
           "content": {
@@ -12870,6 +12913,46 @@
         "summary": "Runner Projects"
       }
     },
+    "/api/v1/runner/runs/{run_id}": {
+      "get": {
+        "description": "Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.",
+        "operationId": "runner_run_api_v1_runner_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Run"
+      }
+    },
     "/api/v1/runner/runs/{run_id}/github-token": {
       "post": {
         "description": "Mint a token reaching only the named repositories of the run, with `read` or `write` permissions.",
@@ -12918,6 +13001,56 @@
           }
         },
         "summary": "Github Token"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/run-token": {
+      "post": {
+        "description": "Issue a token reaching only this run, for its control activities.",
+        "operationId": "issue_run_token_api_v1_runner_runs__run_id__run_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Issue Run Token"
       }
     },
     "/api/v1/runner/runs/{run_id}/status": {

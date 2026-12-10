@@ -7,18 +7,22 @@ A route about a project calls `require_project_pool`, and the runner's project l
 The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners serve it), and a
 run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
-other. Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
+other, `require_run_project` any other project than its run's, and `require_run_task` any task outside its run's
+project (an issue of another repository than the project's task repository, an internal task of another project); a
+pool token never writes a task (`require_run_task`). Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
 
 import asyncio
 from http import HTTPStatus
 
 from fact.api.auth.authenticator import Caller
-from fact.api.pools import read_member
+from fact.api.pools import project_config, read_member
+from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
 from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run
 from fact.core.settings import ProjectRef
+from fact.core.tasks import parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,3 +104,66 @@ async def require_artifact_pool(request: Request, session: AsyncSession, key: st
     if run is None:
         raise _refused(pool)
     await require_run_pool(request, session, run)
+
+
+async def _run_project(session: AsyncSession, run_id: str) -> Project:
+    run = await session.get(Run, run_id)
+    project = await session.get(Project, run.project_id) if run is not None else None
+    if project is None:
+        raise _other_run(run_id)
+    return project
+
+
+async def require_run_project(request: Request, session: AsyncSession, name: str) -> None:
+    """Refuse (403) a run token on a project other than its run's, and a pool token on one of another pool."""
+    if (own := caller_run(request)) is not None and (await _run_project(session, own)).name.lower() != name.lower():
+        raise _other_run(own)
+    if caller_pool(request) is not None:
+        project = await session.scalar(select(Project).where(Project.name == name))
+        await require_project_pool(request, ref_of(project) if project is not None else None)
+
+
+async def require_run_task(request: Request, session: AsyncSession, key: str) -> None:
+    """
+    Refuse (403) a run token on a task outside its run's project, and a pool token on any task.
+
+    An internal task's key names its project; an issue must be in the repository the project's tasks come from.
+    """
+    if (pool := caller_pool(request)) is not None:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} writes no task")
+    if (own := caller_run(request)) is None:
+        return
+    project = await _run_project(session, own)
+    try:
+        parsed = parse_key(key)
+    except ValueError:
+        return  # the route answers 422 for it
+    if parsed.project is not None:
+        if parsed.project.lower() != project.name.lower():
+            raise _other_run(own)
+        return
+    try:
+        config = await project_config(request.app.state.settings, ref_of(project))
+    except HomeError as exc:
+        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
+    source = config.task_source
+    if source is None or (parsed.repo or "").lower() != source.repo.lower():
+        raise _other_run(own)
+
+
+def require_run_notification(request: Request, run_id: str | None) -> None:
+    """
+    Refuse (403) a run token's notification about another run or none, and a pool token's (its route is another).
+
+    `run_id`: the run the notification is about, or the run of the one recorded under the same key.
+    """
+    if (pool := caller_pool(request)) is not None:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} notifies through /runner/notifications")
+    if (own := caller_run(request)) is not None and run_id != own:
+        raise _other_run(own)
+
+
+def refuse_pool_token(request: Request) -> None:
+    """Refuse (403) a pool token before the body is read: a route dependency, on a route only a run token reaches."""
+    if (pool := caller_pool(request)) is not None:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of pool {pool} cannot call this route")

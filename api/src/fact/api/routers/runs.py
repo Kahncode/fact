@@ -99,7 +99,7 @@ async def create_run(body: RunCreate, session: Session) -> RunOut:
     return RunOut.model_validate(run)
 
 
-@router.patch("/runs/{run_id}", dependencies=[SERVICE, service()])
+@router.patch("/runs/{run_id}", dependencies=[RUNNER, runner(run=True)])
 async def update_run(
     run_id: str, body: RunUpdate, request: Request, session: Session, background: BackgroundTasks
 ) -> RunOut:
@@ -109,6 +109,7 @@ async def update_run(
     The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
     """
     run = await _run_or_404(session, run_id)
+    await require_run_pool(request, session, run)
     was = run.status
     for field, value in _changes(body, RUN_NULLABLE).items():
         setattr(run, field, value)

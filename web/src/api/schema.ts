@@ -209,7 +209,8 @@ export interface paths {
          * Create Notification
          * @description Record a notification, once per `dedupe_key`.
          *
-         *     A repeat returns the one recorded (200), a factory problem's reopened when it was resolved.
+         *     A repeat returns the one recorded (200), a factory problem's reopened when it was resolved. A run token records
+         *     only its own run's, and a pool token none (`require_run_notification`).
          */
         post: operations["create_notification_api_v1_notifications_post"];
         delete?: never;
@@ -1340,6 +1341,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Run
+         * @description Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.
+         */
+        get: operations["runner_run_api_v1_runner_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/runs/{run_id}/github-token": {
         parameters: {
             query?: never;
@@ -1354,6 +1375,26 @@ export interface paths {
          * @description Mint a token reaching only the named repositories of the run, with `read` or `write` permissions.
          */
         post: operations["github_token_api_v1_runner_runs__run_id__github_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/run-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue Run Token
+         * @description Issue a token reaching only this run, for its control activities.
+         */
+        post: operations["issue_run_token_api_v1_runner_runs__run_id__run_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2311,7 +2352,7 @@ export interface components {
             task_key: string;
         };
         /** @enum {string} */
-        Access: "read" | "write";
+        Access: "read" | "write" | "control" | "merge";
         /** ActiveRuns */
         ActiveRuns: {
             /** Active */
@@ -4384,6 +4425,23 @@ export interface components {
          * @enum {string}
          */
         RunStatus: "queued" | "running" | "waiting" | "finished";
+        /** RunTokenIn */
+        RunTokenIn: {
+            /** Project */
+            project: string;
+            /** Workflow Id */
+            workflow_id: string;
+        };
+        /** RunTokenOut */
+        RunTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Token */
+            token: string;
+        };
         /**
          * RunTrigger
          * @enum {string}
@@ -7929,6 +7987,37 @@ export interface operations {
             };
         };
     };
+    runner_run_api_v1_runner_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     github_token_api_v1_runner_runs__run_id__github_token_post: {
         parameters: {
             query?: never;
@@ -7951,6 +8040,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitHubTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_run_token_api_v1_runner_runs__run_id__run_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTokenOut"];
                 };
             };
             /** @description Validation Error */

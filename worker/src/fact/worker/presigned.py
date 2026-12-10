@@ -45,7 +45,9 @@ def storage_request(
     http: httpx.AsyncClient, method: str, url: str, path: Path | None = None, size: int = 0
 ) -> httpx.Request:
     """
-    Build a request to a presigned URL, sent with `http.send` (its transport and timeout) but none of its headers.
+    Build a request to a presigned URL, sent with `http.send(..., auth=None)`: its transport and timeout only.
+
+    None of the client's headers nor its auth go (a project run's run token, `fact.worker.run_scope.RunAuth`).
 
     An upload sends the first `size` bytes of `path` with a `Content-Length`, as S3 refuses a chunked body. With `size`
     0 it sends an empty body without opening `path`, which may not exist yet (a live transcript before its session).

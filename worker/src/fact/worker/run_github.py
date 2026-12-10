@@ -2,9 +2,10 @@
 A runner's GitHub access, through the API (`docs/spec/19-cloud.md`, Credentials stay where they belong).
 
 A runner holds no App key: each token its commands need comes from `POST /api/v1/runner/runs/{id}/github-token`,
-narrowed to the run's repositories, `read` for every command and `write` for the push alone
-(`fact.core.github.run_access`), and its clones commit as the App's bot user from `GET /api/v1/runner/github-identity`.
-`ApiGitHub` reuses a read token until `REFRESH_MARGIN` before it expires; that cache is process-local and only saves
+narrowed to the run's repositories, `read` for every command and `write` for the push alone, `control` and `merge` for a
+project run's control activities (`fact.core.github.run_access`, `fact.worker.run_scope.RunScopedGitHub`), and its
+clones commit as the App's bot user from `GET /api/v1/runner/github-identity`.
+`ApiGitHub` reuses any token but a write one until `REFRESH_MARGIN` before it expires; that cache is process-local and only saves
 calls. A write token is asked for each push and never reused: the push revokes it as soon as it ends (`revoke`, with
 the token itself on GitHub's API, so a token caught in the sandbox is worth nothing afterwards).
 Tokens travel in a command's environment, never in an activity's input or result, so none reaches Temporal. Every
@@ -87,16 +88,20 @@ class ApiGitHub:
 
     async def token(self, run_id: str, repositories: Sequence[str], access: Access) -> str:
         """
-        Return a token for the run's `repositories` with `access`: a read token reused while fresh, a write one new.
+        Return a token for the run's `repositories` with `access`: reused while fresh, but a write one always new.
 
         A refusal that never passes (403, 409) raises a non-retryable `ApplicationError`; any other failure
         `httpx.HTTPStatusError`, for the caller's retry policy.
         """
+        return (await self.grant(run_id, repositories, access))[0]
+
+    async def grant(self, run_id: str, repositories: Sequence[str], access: Access) -> tuple[str, datetime]:
+        """Return `token`'s token with when it expires."""
         names = sorted({name.lower(): name for name in repositories}.values(), key=str.lower)
         key = (run_id, access, tuple(names))
-        cached = self._tokens.get(key) if access == "read" else None
+        cached = self._tokens.get(key) if access != "write" else None
         if cached is not None and cached.expires_at - REFRESH_MARGIN > self._clock():
-            return cached.value
+            return cached.value, cached.expires_at
         body = {"access": access, "repositories": names}
         response = await self._http.post(f"{self._base}/runner/runs/{run_id}/github-token", json=body)
         if response.status_code in REFUSED:
@@ -109,10 +114,10 @@ class ApiGitHub:
         self._given = {name: t for name, t in self._given.items() if t.expires_at > now}
         self._given[f"GitHub {access} token for run {run_id} ({len(self._given) + 1})"] = token
         if access == "write":  # revoked when its push ends: never handed out twice
-            return token.value
+            return token.value, token.expires_at
         self._tokens = {k: t for k, t in self._tokens.items() if t.expires_at > now}  # ended runs' go
         self._tokens[key] = token
-        return token.value
+        return token.value, token.expires_at
 
     def held(self) -> dict[str, str]:
         """Every token it gave that has not expired, by name."""
