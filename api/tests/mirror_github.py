@@ -62,6 +62,7 @@ class MirrorGitHub:
     comments: list[tuple[int, str]] = field(default_factory=list)
     clock: int = 100  # the minute the next write happens at
     pulls: dict[int, str] = field(default_factory=dict)  # PR number -> `open`, `merged` or `closed`
+    merged_by: dict[int, dict[str, str]] = field(default_factory=dict)  # PR number -> who merged it, else a person
     maintainers: set[str] = field(default_factory=lambda: {MAINTAINER})
     permission_status: int = 200
 
@@ -141,7 +142,8 @@ class MirrorGitHub:
             return httpx.Response(404, json={"message": "Not Found"})
         merged = self.pulls[n] == "merged"
         state = "open" if self.pulls[n] == "open" else "closed"
-        return httpx.Response(200, json={"number": n, "state": state, "merged": merged})
+        merged_by = self.merged_by.get(n, {"login": MAINTAINER, "type": "User"}) if merged else None
+        return httpx.Response(200, json={"number": n, "state": state, "merged": merged, "merged_by": merged_by})
 
     def _found(self, n: int | None) -> httpx.Response:
         if n is None or n not in self.issues:
