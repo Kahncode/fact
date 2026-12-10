@@ -20,7 +20,7 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
-  task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
+  task_held: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
   task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
   draft_saved: { icon: "ai", tone: "bg-sage-soft text-sage-ink" },
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },

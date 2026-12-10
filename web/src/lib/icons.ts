@@ -13,6 +13,7 @@ import {
   DiagramFlowHorizontal,
   ExternalLink,
   GitPullRequestArrow,
+  Hand,
   House,
   Info,
   Lightbulb,
@@ -78,7 +79,8 @@ export const Icons = {
   agent: BotMessageSquare,
   script: Terminal,
   checks: ShieldCheck,
-  held: Pause, // every pause: a held task, Pause on a planning session
+  held: Pause, // every pause: a paused project or pool, Pause on a planning session
+  needsHuman: Hand, // a task held for a person (`fact:needs-human`): it waits on someone's action, not a pause
   failed: CircleX,
   error: TriangleAlert, // something to fix in a project's setup (`error` notifications)
   secret: KeyRound, // a secret scrubbed from what fact posted to GitHub (`secret_scrubbed` notifications)
