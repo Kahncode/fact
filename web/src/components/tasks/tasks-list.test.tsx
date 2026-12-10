@@ -162,3 +162,23 @@ test("a click anywhere in a row opens fact's page of the task, and a row has no 
 
   expect(within(await row("Held for a person")).queryByRole("button")).toBeNull();
 });
+
+test("a project-wide hold points at the banner, a task waiting for a busy runner's slot does not", async () => {
+  const waiting = task({ hold: "runners", hold_detail: "no runner free" });
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([waiting])),
+  );
+  const { unmount } = renderWithRouter(<TasksQueue project="acme" />);
+  await screen.findByRole("table", { name: "Next up" });
+  expect(screen.queryByText(/The banner at the top of the page says why/)).toBeNull(); // it is simply next
+  unmount();
+
+  const paused = task({ hold: "paused", hold_detail: "the project is paused" });
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([paused])),
+  );
+  renderWithRouter(<TasksQueue project="acme" />);
+  expect(await screen.findByText(/The banner at the top of the page says why/)).toHaveTextContent(
+    "Its tasks are held",
+  );
+});

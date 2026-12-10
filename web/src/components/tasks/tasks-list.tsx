@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { useMemo, type ReactNode } from "react";
 
+import type { Schemas } from "@/api/client";
 import { tasksQuery, type Task } from "@/api/task-queries";
 import { DataTable } from "@/components/data-table";
 import { Icon } from "@/components/icons";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { indexTasks, taskColumns, type Joined } from "@/components/tasks/task-columns";
 import type { TaskIndex } from "@/components/tasks/task-status";
-import { Callout } from "@/components/ui/callout";
 import { Heading, HeadingCount } from "@/components/ui/heading";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
+import { HOLD_LABELS } from "@/lib/holds";
 import type { IconName } from "@/lib/icons";
 import { optimisticQueue } from "@/lib/optimistic-queue";
 import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
@@ -22,7 +22,7 @@ import { HELD_GROUPS, heldGroup } from "@/lib/task-status";
 // planning session. A planned task not marked ready, and a scheduled task between fires, are in no group: All tasks
 // lists them.
 // A whole row opens fact's page of the task. What holds the whole project (paused, an incompatible fact, a factory problem) is
-// said once, in a banner, not on each row.
+// said once, pointing at the project's banner (Project problems), not on each row.
 
 function Group({
   title,
@@ -129,29 +129,26 @@ function NotReady({
 const OPTIMISTIC_NOTE =
   "Optimistic: assumes each task it waits on finishes and merges first. The scheduler decides when it gets there.";
 
+/** The holds of the whole project, not of a task: each is a Project problem, which the page's banner shows. */
+const PROJECT_HOLDS: readonly Schemas["Hold"][] = [
+  "incompatible",
+  "factory",
+  "pool_paused",
+  "paused",
+];
+
 /**
- * Says once what holds every task of the project: a factory problem, whose card is on Home (no change in the project
- * fixes it), or a fact version that cannot run it (a paused one has its own).
+ * Says once that what holds every task of the project is the banner's (docs/spec/11-ui-and-notifications.md, Project
+ * problems): its most severe problem, with its fix, at the top of the page.
  */
-function IncompatibleBanner({ tasks }: { tasks: readonly Task[] }) {
-  if (tasks.some((task) => task.hold === "factory")) {
-    return (
-      <Callout tone="error" role="status">
-        Its tasks are held by a factory problem: see{" "}
-        <Link to="/" className="font-medium underline">
-          Home
-        </Link>
-        .
-      </Callout>
-    );
-  }
-  if (!tasks.some((task) => task.hold === "incompatible")) return null;
+function ProjectHoldNote({ tasks }: { tasks: readonly Task[] }) {
+  const hold = PROJECT_HOLDS.find((found) => tasks.some((task) => task.hold === found));
+  if (!hold) return null;
   return (
-    <Callout tone="error" role="status">
-      This version of fact cannot run the project: the fact range its{" "}
-      <code>.fact/project.yaml</code> declares leaves it out. Its tasks wait until a fact version in
-      that range runs it.
-    </Callout>
+    <p role="status" className="text-sm text-muted-foreground">
+      Its tasks are held: {HOLD_LABELS[hold].toLowerCase()}. The banner at the top of the page says
+      why.
+    </p>
   );
 }
 
@@ -211,7 +208,7 @@ function Queue({ project, tasks }: { project: string; tasks: readonly Task[] }) 
   const held = of("held").filter((task) => !joined.has(task.key.toLowerCase()));
   return (
     <>
-      <IncompatibleBanner tasks={tasks} />
+      <ProjectHoldNote tasks={tasks} />
       {asking.length > 0 && (
         <Group title="Needs you" icon="gate" count={asking.length}>
           <Table label="Needs you" project={project} tasks={asking} index={index} />

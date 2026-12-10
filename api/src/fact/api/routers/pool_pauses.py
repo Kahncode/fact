@@ -10,7 +10,8 @@ A runner pool's pause (`docs/spec/19-cloud.md`, A runner pool can be paused; `fa
 - `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only: an admin of the pool's project or a factory admin):
   clears it, a runner's too, then calls `start_ready` for the pool and the pools it blocks, after the response.
 
-The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
+Each keeps the pool's project's Inbox item of the pause (`pool_paused`, `fact.api.project_problems`) after the
+response. The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
 """
 
 from datetime import datetime
@@ -24,6 +25,7 @@ from fact.api.auth.policy import pool_writer
 from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.pools import all_pools
+from fact.api.project_problems import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.pool_pause import PoolPause, blocked_by
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key
@@ -65,7 +67,9 @@ async def _setter(request: Request, session: AsyncSession) -> tuple[str, bool]:
 
 
 @router.put("/pools/{project}/{pool}/pause", dependencies=[POOL, pool_writer()])
-async def pause_pool(project: str, pool: str, body: PauseIn, request: Request, session: Session) -> PauseSet:
+async def pause_pool(  # noqa: PLR0913, PLR0917 - the route's parameters
+    project: str, pool: str, body: PauseIn, request: Request, session: Session, background: BackgroundTasks
+) -> PauseSet:
     """Pause the pool: a runner until `until`, only ever later; a person with no end."""
     key = pool_key(project, pool)
     await _defined(request, session, key)
@@ -79,6 +83,7 @@ async def pause_pool(project: str, pool: str, body: PauseIn, request: Request, s
         until = pause.paused_until.isoformat() if pause.paused_until is not None else None
         await audit.record(session, request, "pool.pause", key, detail={"until": until, "reason": body.reason})
         await session.commit()
+        background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return PauseSet(pause=pause, changed=changed)
 
 
@@ -96,4 +101,5 @@ async def clear_pool_pause(
         await session.commit()
         for name in blocked_by(key, pools):
             background.add_task(start_ready, request.app.state, name)
+        background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
