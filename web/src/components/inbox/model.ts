@@ -43,10 +43,10 @@ export const OTHER_NOTIFICATION_TYPE = {
  * shows under All only.
  */
 export const NOTIFICATION_TYPE_FILTERS = {
+  task_held: { label: "Needs human", notificationTypes: ["task_held"] },
   gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
   prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
   run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
-  task_held: { label: "Needs human", notificationTypes: ["task_held"] },
 } as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
