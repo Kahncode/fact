@@ -103,7 +103,7 @@ async def test_discard_deletes_the_work_branch_only_once_the_cancelled_run_has_e
     temporal.ending = asyncio.Event()  # its checkpoint push is under way: the run ends once it settles
 
     discarding = asyncio.create_task(discard(client, draft["key"]))
-    await asyncio.sleep(0.05)
+    await asyncio.wait_for(temporal.cancelling.wait(), 10)
 
     assert temporal.cancelled == [(draft["run"]["workflow_id"], "discarded")]
     assert not discarding.done()

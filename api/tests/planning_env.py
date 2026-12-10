@@ -35,7 +35,8 @@ class FakeTemporal:
     """
     Accept every start (or raise `refuse` while it is set), recording its workflow type and input, each cancel and update.
 
-    A workflow's result is there at once, unless `ending` is set: then it waits for that event.
+    A workflow's result is there at once, unless `ending` is set: then it waits for that event. `cancelling` is set at
+    the first cancel, for a test to wait for it.
     """
 
     def __init__(self) -> None:
@@ -44,6 +45,7 @@ class FakeTemporal:
         self.updates: list[tuple[str, object]] = []
         self.refuse: Exception | None = None
         self.ending: asyncio.Event | None = None
+        self.cancelling = asyncio.Event()
 
     async def start_workflow(self, wf_type: str, arg: RunInput, *, id: str, task_queue: str) -> None:  # noqa: A002
         del id, task_queue
@@ -62,6 +64,7 @@ class FakeTemporal:
 
         async def cancel(self, *, reason: str) -> None:
             self.fake.cancelled.append((self.workflow_id, reason))
+            self.fake.cancelling.set()
 
         async def execute_update(self, _name: str, action: object, **_kwargs: object) -> None:
             self.fake.updates.append((self.workflow_id, action))
