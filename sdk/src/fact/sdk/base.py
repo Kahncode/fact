@@ -22,6 +22,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import (
         ANSWER_GATE,
         GITHUB_EVENT,
+        INSTRUCT,
         SEND_MESSAGE,
         SLOT_GRANTED,
         STATUS,
@@ -29,6 +30,7 @@ with workflow.unsafe.imports_passed_through():
         GateAnswer,
         GitHubEvent,
         SessionAction,
+        SteeringInstruction,
         WorkflowStatus,
     )
     from fact.core.harness_spec import Harness
@@ -176,9 +178,14 @@ class FactWorkflow:
     def status(self) -> WorkflowStatus:
         return self.fact_run.human.status().model_copy(update={"session": self.fact_run.interactive.status()})
 
+    @workflow.signal(name=INSTRUCT)
+    def instruct(self, instruction: SteeringInstruction) -> None:
+        """Take a person's instruction: the running agent session gets it where its harness can, else the next one."""
+        self.fact_run.human.steer(instruction)
+
     @workflow.signal(name=STEER)
     def steer(self, text: str) -> None:
-        """Queue instructions for the next agent session; a running session is never interrupted."""
+        """Take a person's instruction without its author, as an older API sends it."""
         self.fact_run.human.steer(text)
 
     @workflow.signal(name=SLOT_GRANTED)

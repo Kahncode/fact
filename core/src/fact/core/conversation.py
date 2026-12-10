@@ -27,6 +27,7 @@ class MessageSource(StrEnum):
 
     SESSION = "session"  # an interactive step
     INSTRUCTIONS = "instructions"  # instructions for the next run, given on Done, Reschedule or Run now
+    STEERING = "steering"  # Add instruction on a running run: delivered to its running agent session, or its next
 
 
 class RecordMessageInput(BaseModel):

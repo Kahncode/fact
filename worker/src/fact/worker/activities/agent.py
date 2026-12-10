@@ -7,7 +7,8 @@ writes the request, starts the command through `Runner.exec` (`fact-harness <nam
 `fact.core.fact_harness`; any other command as it is) with the protocol's variables, the value's environment and each
 secret it references filled from the pool's environment (`fact.worker.secrets`: to that command alone, and scrubbed
 from the step's log, transcripts and result), heartbeats with the progress its events give, kills it on cancel, stores both transcripts, records the session files
-its result names (for `save_session`), validates its structured answer and maps how the session ended to the step's
+its result names (for `save_session`), gives a session that takes a person's instructions its
+`FACT_HARNESS_STEERING` file (`fact.worker.activities.steering`), validates its structured answer and maps how the session ended to the step's
 outcome (`fact.worker.activities.agent_outcome`); a session that answered also returns the agent's final text
 (`StepResult.final_message`), an interactive turn's reply.
 """
@@ -22,7 +23,7 @@ from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF
 from fact.core.fact_harness import FACT_HARNESSES, harness_command
 from fact.core.factory_sha import UNKNOWN, factory_sha
-from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessRequest, HarnessResult
+from fact.core.harness_protocol import SESSION_END_OUTPUT, STEERING_ENV, HarnessRequest, HarnessResult
 from fact.core.harness_spec import FACT_HARNESS
 from fact.core.types import StepResult
 from fact.worker import harness_files
@@ -171,6 +172,8 @@ class AgentActivities:
         request, folder = await self._start(spec, step)
         argv = await self._command(spec)
         env = harness_env | harness_files.protocol_env(self._runner, folder)
+        if spec.steering:  # a person's instructions, appended by `deliver_steering` while it runs
+            env[STEERING_ENV] = harness_files.steering_path(self._runner, spec.handle, spec.stage_id, spec.attempt)
         harness = spec.harness
         step.log(
             f"{spec.stage_id}: {harness.name} / {harness.model}, prompt {spec.prompt_name!r}, cwd {spec.handle.root}"

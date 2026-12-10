@@ -10,13 +10,23 @@ A gate opened beside the run's other stages (`open_beside`, a `PendingGate`: onb
 `running` while they go on, and records its answer as soon as it comes; `PendingGate.wait` is where the run waits on
 it, a long wait like any gate's.
 
-`FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `steer` signal), which
-call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`, `next_attempt`,
-`activity` and `tasks.report`.
+`FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `instruct` and `steer`
+signals), which call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`,
+`next_attempt`, `activity`, `record` and `tasks.report`.
+
+Steering (Add instruction, `docs/decisions/2026-12/10-1800-steering-reaches-the-running-session.md`): each instruction
+is queued in workflow state with its author and time. While an agent step whose harness declares `steer` runs
+(`while_running`), each queued one is handed to that session through `deliver_steering`, which returns once the
+session took it; the step's end settles what was handed but not confirmed from the attempt's events file
+(`steering_delivered`), so a worker restart neither loses nor repeats one. What no running session took goes at the end
+of the next session's context (`with_steering`). Either way it is recorded once in the task's conversation (source
+`steering`) and shows as delivered in the `status` query.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Awaitable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from temporalio import workflow
@@ -24,13 +34,21 @@ from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
+        DELIVER_STEERING,
         NOTIFY,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
+        RECORD_MESSAGE,
+        STEERING_DELIVERED,
+        AgentStepInput,
+        DeliverSteeringInput,
         GateAnsweredInput,
         GateOpenedInput,
         NotifyInput,
+        RecordMessageInput,
+        SteeringDeliveredInput,
     )
+    from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         STEER_MAX_CHARS,
@@ -38,9 +56,13 @@ with workflow.unsafe.imports_passed_through():
         GateDecision,
         OpenGate,
         StageOutcome,
+        SteeringDelivery,
+        SteeringInstruction,
+        SteeringState,
+        SteeringStatus,
         WorkflowStatus,
     )
-    from fact.core.types import PRRef
+    from fact.core.types import PRRef, StepResult, WorkspaceHandle
     from fact.sdk.component import Component
 
 if TYPE_CHECKING:
@@ -48,6 +70,7 @@ if TYPE_CHECKING:
     from fact.sdk.stages import Stage
 
 STEERING_HEADING = "## Additional instructions"
+UNKNOWN_AUTHOR = "unknown"  # the conversation's author of an instruction an older API sent without one
 TITLE_MAX_CHARS = 300
 KEY_MAX_CHARS = 300  # `NotifyInput` refuses longer: a ValidationError would fail the workflow task
 
@@ -57,12 +80,60 @@ def gate_id(stage_id: str, attempt: int) -> str:
     return f"{stage_id}-{attempt}"
 
 
+def steering_message(text: str) -> str:
+    """Return the user message a running session gets for an instruction: under the same heading as in a context."""
+    return f"{STEERING_HEADING}\n\n{text}"
+
+
+@dataclass
+class _Instruction:
+    """An instruction a person sent the run, and where it is."""
+
+    id: str
+    text: str
+    author: str
+    at: datetime
+    state: SteeringState = SteeringState.QUEUED
+    delivery: SteeringDelivery | None = None
+    stage_id: str | None = None
+    delivered_at: datetime | None = None
+    handed: tuple[str, int] | None = None  # handed to this running session (stage, attempt), not yet confirmed
+    recorded: bool = False  # in the task's conversation
+
+    def status(self) -> SteeringStatus:
+        return SteeringStatus(
+            id=self.id,
+            text=self.text,
+            author=self.author,
+            at=self.at,
+            state=self.state,
+            delivery=self.delivery,
+            stage_id=self.stage_id,
+            delivered_at=self.delivered_at,
+        )
+
+
+@dataclass
+class _Running:
+    """An agent step's session that takes instructions while it runs (`HumanSteps.while_running`)."""
+
+    handle: WorkspaceHandle
+    stage_id: str
+    attempt: int
+    max_duration: timedelta | None
+    deliveries: list[asyncio.Future[None]] = field(default_factory=list)
+
+    @property
+    def key(self) -> tuple[str, int]:
+        return self.stage_id, self.attempt
+
+
 class HumanSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self._open_gates: dict[str, OpenGate] = {}
         self._answers: dict[str, GateAnswer] = {}  # gates answered, by id; a closed gate never opens again
-        self._steering: list[str] = []
+        self._steering: list[_Instruction] = []  # every instruction sent, in order
         self._stage: str | None = None
         self._stage_attempt: int | None = None
         self._outcomes: list[StageOutcome] = []
@@ -212,17 +283,20 @@ class HumanSteps(Component):
             gate=gate,
             waiting=self._waiting,
             outcomes=list(self._outcomes),
-            instructions=list(self._steering),
+            instructions=[i.text for i in self._steering if i.state == SteeringState.QUEUED],
+            steering=[i.status() for i in self._steering],
         )
 
-    def steer(self, text: str) -> None:
+    def steer(self, instruction: SteeringInstruction | str) -> None:
         """
-        Queue instructions for the next agent session; a running session is never interrupted.
+        Queue a person's instruction: the running agent session takes it (`while_running`), else the next one.
 
         The API refuses a text over `STEER_MAX_CHARS`; one that reaches the workflow some other way is dropped with a
         warning, never queued in part. A signal handler must not raise into the workflow task.
         """
-        text = text.strip()
+        if isinstance(instruction, str):
+            instruction = SteeringInstruction(text=instruction)
+        text = instruction.text.strip()
         if not text:
             return
         if len(text) > STEER_MAX_CHARS:
@@ -231,15 +305,129 @@ class HumanSteps(Component):
                 "run %s: dropped an instruction of %d characters, over the %d allowed", run, len(text), STEER_MAX_CHARS
             )
             return
-        self._steering.append(text)
+        at = instruction.at or workflow.now()
+        author = instruction.author.strip()[:AUTHOR_MAX_CHARS]
+        self._steering.append(_Instruction(id=f"i{len(self._steering) + 1}", text=text, author=author, at=at))
 
-    def with_steering(self, context: str) -> str:
-        """Append every queued instruction, whole and oldest first, to an agent session's context and clear them."""
-        if not self._steering:
+    def _queued(self) -> list[_Instruction]:
+        """Return the instructions no session has and none is being handed, oldest first."""
+        return [i for i in self._steering if i.state == SteeringState.QUEUED and i.handed is None]
+
+    async def with_steering(self, context: str, stage_id: str) -> str:
+        """
+        Append every queued instruction, whole and oldest first, to the context of stage `stage_id`'s next session.
+
+        Each is then delivered (`next_session`) and recorded in the task's conversation.
+        """
+        queued = self._queued()
+        if not queued:
             return context
-        extra = "\n\n".join(self._steering)
-        self._steering.clear()
+        for each in queued:
+            self._deliver(each, SteeringDelivery.NEXT_SESSION, stage_id)
+        await self._record_delivered()
+        extra = "\n\n".join(i.text for i in queued)
         return f"{context}\n\n{STEERING_HEADING}\n\n{extra}".lstrip()
+
+    async def while_running(
+        self, spec: AgentStepInput, session: Awaitable[StepResult], max_duration: timedelta | None = None
+    ) -> StepResult:
+        """
+        Run an agent step's `session`, handing every instruction queued meanwhile to it; return its result.
+
+        Each instruction is handed once through `deliver_steering` and delivered (`running_session`) when the session
+        took it. Once the step ended, an instruction handed but not confirmed is looked up in the attempt's events
+        file (`steering_delivered`): taken, it is delivered; else it is queued again for the next session. A run
+        stopped meanwhile settles nothing.
+        """
+        running = _Running(spec.handle, spec.stage_id, spec.attempt, max_duration)
+        step = asyncio.ensure_future(session)
+        feeder = asyncio.ensure_future(self._hand_over(running))
+        try:
+            result = await step
+        except asyncio.CancelledError:
+            await self._stop_handing(feeder, running)
+            raise
+        except BaseException:
+            await self._stop_handing(feeder, running)
+            await self._settle(running)
+            raise
+        await self._stop_handing(feeder, running)
+        await self._settle(running)
+        return result
+
+    async def _hand_over(self, running: _Running) -> None:
+        while True:
+            await workflow.wait_condition(lambda: bool(self._queued()))
+            for each in self._queued():
+                each.handed = running.key
+                running.deliveries.append(asyncio.ensure_future(self._hand(running, each)))
+
+    async def _hand(self, running: _Running, instruction: _Instruction) -> None:
+        spec = DeliverSteeringInput(
+            run_id=self.run.input.run_id,
+            handle=running.handle,
+            stage_id=running.stage_id,
+            attempt=running.attempt,
+            steering_id=instruction.id,
+            text=steering_message(instruction.text),
+        )
+        try:
+            took = await self.run.activity(DELIVER_STEERING, spec, bool, max_duration=running.max_duration)
+        except ActivityError as exc:  # the step's end decides, from the events file
+            workflow.logger.warning("deliver_steering failed for %s: %s", instruction.id, exc.cause or exc)
+            return
+        if took:  # recorded in the task's conversation once the step ended (`_settle`): no record is cut short
+            self._deliver(instruction, SteeringDelivery.RUNNING_SESSION, running.stage_id)
+
+    @staticmethod
+    async def _stop_handing(feeder: asyncio.Future[None], running: _Running) -> None:
+        for task in [feeder, *running.deliveries]:
+            task.cancel()
+        await asyncio.gather(feeder, *running.deliveries, return_exceptions=True)
+
+    async def _settle(self, running: _Running) -> None:
+        """Deliver what the ended session took, from its events file, and queue again what it did not."""
+        handed = [i for i in self._steering if i.handed == running.key]
+        unconfirmed = [i for i in handed if i.state == SteeringState.QUEUED]
+        took: list[str] = []
+        if unconfirmed:
+            spec = SteeringDeliveredInput(
+                run_id=self.run.input.run_id, handle=running.handle, stage_id=running.stage_id, attempt=running.attempt
+            )
+            try:
+                took = await self.run.activity(STEERING_DELIVERED, spec, list[str])
+            except ActivityError as exc:  # unknown: queued again, so it may come twice but is never lost
+                workflow.logger.warning("steering_delivered failed for %s: %s", running.stage_id, exc.cause or exc)
+        for each in handed:
+            each.handed = None
+            if each.id in took:
+                self._deliver(each, SteeringDelivery.RUNNING_SESSION, running.stage_id)
+        await self._record_delivered()
+
+    @staticmethod
+    def _deliver(instruction: _Instruction, delivery: SteeringDelivery, stage_id: str) -> None:
+        if instruction.state == SteeringState.DELIVERED:
+            return
+        instruction.state, instruction.delivery, instruction.stage_id = SteeringState.DELIVERED, delivery, stage_id
+        instruction.delivered_at = workflow.now()
+
+    async def _record_delivered(self) -> None:
+        """Record each delivered instruction not yet in the task's conversation, once (by run and key)."""
+        for each in self._steering:
+            if each.state != SteeringState.DELIVERED or each.recorded:
+                continue
+            message = RecordMessageInput(
+                run_id=self.run.input.run_id,
+                key=f"steering-{each.id}",
+                author_type=AuthorType.PERSON,
+                author=each.author or UNKNOWN_AUTHOR,
+                source=MessageSource.STEERING,
+                body=each.text,
+                stage_id=each.stage_id,
+                at=each.at,
+            )
+            each.recorded = True
+            await self.run.record(RECORD_MESSAGE, message)
 
     def note_stage(self, stage_id: str, attempt: int) -> None:
         self._stage, self._stage_attempt = stage_id, attempt
