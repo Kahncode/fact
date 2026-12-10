@@ -3,7 +3,7 @@ github: https://github.com/Kahncode/fact
 # The public instance, once it exists. Until then "See it for yourself" opens the repository, where fact builds itself.
 see_it: https://github.com/Kahncode/fact
 # The Discord invite, set by a person; while it is empty the Discord button shows disabled.
-discord: ""
+discord: "https://discord.gg/DvYPAGf4uT"
 docs: /docs/
 privacy: /privacy
 # The donation pages, each set by a person once it is live. While both are empty the Sponsor button, the footer's
@@ -14,5 +14,5 @@ sponsor: /sponsor
 # the footer's credit line
 credit: https://kahncode.com
 # For the privacy page (the signup task): who controls the list, and how to reach them.
-controller_name: ""
-privacy_contact: ""
+controller_name: "Kahncode Consulting S.L."
+privacy_contact: "privacy@sofact.dev"
