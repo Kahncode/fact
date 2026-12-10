@@ -131,25 +131,49 @@ A sandbox is disposable on any remote pool: a run's state lives in its branches 
 
 ### Choosing a workflow
 
-A task runs one workflow, chosen at run time; the workflow's code names each agent step's harness and model (Harnesses, above), so a `complex` task can run a workflow whose `implement` uses a stronger model or another harness.
+A task runs one workflow, chosen at each start by the project's own code; the workflow's code names each agent step's harness and model (Harnesses, above), so a `complex` task can run a workflow whose `implement` uses a stronger model or another harness (decided 10 Dec 2026, `16-decisions.md`, Workflow routing is a project hook).
 
 - **Complexity level**: the planner (or triage, when the issue skipped planning) gives each task a level: `trivial`, `standard` or `complex`. It is stored on the run and shown in the UI.
-- **Workflow files** (`.fact/workflows/<name>.yaml`, beside the workflow's code; `16-decisions.md`, Configuration as code) hold each workflow's settings: the tasks it serves and, per stage, its prompt and fix limit. A task picks its workflow by type and complexity (below).
+- **The `route` hook** (`.fact/hooks/route.py`, required) picks the workflow; the workflow files (`.fact/workflows/<name>.yaml`) hold only each workflow's stage settings (below).
 - Every step records the harness and model it actually used (from its result), so cost and success can be compared across them later.
+
+**The `route` hook.** One pure function, the project's code:
+
+```python
+from fact.sdk import TaskInfo, route
+from .workflows.standard import Standard   # the project's own workflows
+
+@route
+def route(task: TaskInfo) -> type:
+    # if "complexity:complex" in task.labels:
+    #     return Strong
+    return Standard
+```
+
+- **Input** (`TaskInfo`, frozen): key, source (`github` or `internal`), title, body (trusted: every start but a planning session's checks the issue's trust first), every label, type, complexity, priority, task state, parent key and what started the run (`scheduler`, `manual`, `plan`, `restart`).
+- **Output**: one workflow class of the same version. There is no "don't run": whether a task is ready stays the scheduler's.
+- **When**: at every start, so each run routes again (a label changed between runs moves the next one); a restarted run (lost, breaking upgrade) routes again too. Scheduled tasks (`workflow:` in their file), planning (`workflows.plan`), AI edit and onboarding restarts name their workflow and never route.
+- **Stock**: onboarding's scaffold writes one sending every task to `standard`, with a commented example branch; fact's own does the same. The factory project's sends `onboard` tasks to `onboard`.
+- **Checked** by `fact.sdk.check`: the file exists with exactly one `@route` function, imports only `fact.sdk` and the project's own `.fact` modules, and, called over sample tasks (every type and complexity, no labels, an idea, a child), returns a workflow the version defines on each; a version that fails is refused like any check failure.
+
+**Project hooks.** `route` is the first project hook: project code the factory calls outside a run, a typed decorator of `fact.sdk` over a pure function in `.fact/hooks/<hook>.py`, loaded by the project's worker next to `workflows/`. The API calls one by running the framework workflow `fact.hook` on the project's workflow queue (`wf-<project>`, in its namespace) with the hook's name and input and waiting for the result (at most 10 s): about 5 history events and tens of milliseconds, since the worker already polls. It runs on the project's current `.fact/` version and answers with that version's build id; a run it routed starts pinned to that version, so routing and running read the same `.fact/`. Hooks are pure (Temporal's workflow sandbox holds them to determinism); one needing I/O, through a generic activity on the same runner, waits until a hook needs it.
+
+**When routing fails.** A raise, a result that is not a workflow of the version, or a timeout:
+
+- at a scheduled start: no run row; the task is held (`fact:needs-human`, a comment and a `task_held` saying `routing failed: <error>`, once per error message) and the scheduler takes its next candidate. A new config version made current releases the routing holds itself.
+- at Run now or Plan: the start answers the error (409, or 502 for a timeout) on its form and holds nothing.
+- no runner connected is never the project's error: a scheduled start is already held by the pool's none-connected hold, and a person's start answers 409 naming the pool.
+- there is no fallback workflow.
 
 **Workflow files.** `.fact/workflows/<name>.yaml` configures workflow `<name>` (the name its code gives `@workflow(name)`); `_`-prefixed files are skipped and a workflow without one has no settings of its own. Every field is optional:
 
 ```yaml
-serves:                 # the tasks it takes; every list it sets must hold the task's value
-  types: [bug]          # feature, chore, bug
-  complexities: [complex]  # trivial, standard, complex
 stages:                 # by stage id (the manifest's)
   implement: {prompt: implement}  # prompt: .fact/prompts/<name>.md, over the code's
   checks: {max_fixes: 3}       # a Checks stage: its fix limit, and `prompt` its fix prompt
   wait_for_ci: {max_fixes: 2}  # the ChangeSet's CI fix limit (`max_ci_fixes`)
 ```
 
-- **Selection** (`select_workflow`): among the files whose `serves` matches the task, the one naming both type and complexity wins over one naming the type alone, which wins over one naming the complexity alone; a tie goes to the first name alphabetically. A file with an empty `serves` is never selected. A task no file serves runs the project's `workflows.default` (`.fact/project.yaml`).
 - **Stage settings** replace what the workflow code declares: `prompt` an `Agent`'s prompt (or a `Checks` step's fix prompt), `max_fixes` a `Checks` step's `max_fixes` or, on `wait_for_ci`, the `ChangeSet`'s `max_ci_fixes`; unset, the code's own values hold.
 - **Checked** by `fact.sdk.check` (in CI, in runs and when the worker loads a version): each file loads, names a defined workflow, sets only stages of its manifest and names only prompts that exist.
 
