@@ -57,6 +57,7 @@ async def test_an_old_workflow_without_a_run_row_is_terminated_and_fire_schedule
     kept = await env.client.start_workflow("waits", id="run-kept-1", task_queue=QUEUE)
     orphan = await env.client.start_workflow("waits", id="run-orphan-1", task_queue=QUEUE)
     fire = await env.client.start_workflow(FIRE_SCHEDULE, id="fire-fact-schedule-x", task_queue=QUEUE)
+    await temporal_server.listed(env.client, [kept.id, orphan.id, fire.id])  # the sync lists them only once visible
 
     young = await terminate_orphans(app.state, datetime.now(UTC))  # each started a moment ago: left
     old = await terminate_orphans(app.state, datetime.now(UTC) + timedelta(minutes=10))
