@@ -162,7 +162,10 @@ async def test_builds_each_sandbox_once(
 async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_path: Path, project: str) -> None:
     broken, fine = Home(tmp_path / "broken"), Home(tmp_path / "fine")
     broken.push(_sandbox_files(dockerfile="FROM scratch\nRUN false\n"))
-    fine.push({".fact/workflows/boxed.py": WORKFLOW.replace('"boxed"', '"boxed2"').replace('"plain"', '"plain2"')})
+    fine_files = _sandbox_files()  # served by the pool `docker` too: it needs its sandboxes' folders
+    fine_files[".fact/workflows/boxed.py"] = WORKFLOW.replace('"boxed"', '"boxed2"').replace('"plain"', '"plain2"')
+    fine_files[".fact/project.yaml"] = CONFIG.replace("default: boxed", "default: boxed2")
+    fine.push(fine_files)
     homes = {"acme/broken": broken, "acme/fine": fine}
     refs = [ProjectRef(name=project, home="acme/broken"), ProjectRef(name=f"{project}-ok", home="acme/fine")]
     runner = LocalRunner(settings, remote_url=lambda name: _url(homes[name]))
