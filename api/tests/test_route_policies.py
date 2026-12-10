@@ -23,6 +23,8 @@ from httpx import AsyncClient
 SCOPED = {"project", "run_id", "gate_id", "key", "step_id"}  # a path naming one of these is about a project
 TASK = "gh:acme/app#7"  # mirrored in `fact`
 FILE = "sessions/s-1.jsonl"  # stored, but outside any run
+# Named by its project, but a factory admin's alone: clearing a pool's pause (`fact.api.routers.pool_pauses`)
+FACTORY_ADMINS = {("DELETE", "/api/v1/pools/{project}/{pool}/pause")}
 
 
 @dataclass(frozen=True)
@@ -48,7 +50,8 @@ def _params(path: str) -> set[str]:
 
 
 def _scoped(settings: Settings) -> list[Route]:
-    return [r for r in _user_routes(create_app(settings)) if _params(r.path) & SCOPED]
+    routes = _user_routes(create_app(settings))
+    return [r for r in routes if _params(r.path) & SCOPED and (r.method, r.path) not in FACTORY_ADMINS]
 
 
 def test_each_user_route_naming_a_project_resource_never_writes_on_a_get(settings: Settings) -> None:
@@ -78,6 +81,8 @@ def _mismatched(route: Route) -> str:
         "stage_id": "implement",
         "attempt": "1",
         "notification_id": "1",
+        "pool": "local",
+        "token_id": "1",
     }
     return re.sub(r"{([^}]+)}", lambda m: values[m.group(1)], route.path)
 

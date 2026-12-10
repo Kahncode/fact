@@ -45,7 +45,7 @@ FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DE
     ],
 )
 def test_can(principal: Principal, action: Action, *, normal: bool, internal: bool) -> None:
-    viewer = Viewer(principal, pool="local" if principal is Principal.RUNNER else None)
+    viewer = Viewer(principal, pools=frozenset({"acme/local"}) if principal is Principal.RUNNER else None)
     assert can(viewer, Project(name="acme", organization=DEFAULT), action) is normal
     assert can(viewer, Project(name=FACTORY_PROJECT, organization=FACTORY), action) is internal
 
@@ -143,7 +143,7 @@ async def seeded(app: FastAPI) -> FastAPI:
             )
         session.add(MirroredTask(key="gh:o/acme#1", project="acme", title="t"))
         session.add(MirroredTask(key="gh:o/x#9", minimal=True))
-        app.state.runner_token = (await pool_tokens.create(session, "local", "tests")).token
+        app.state.runner_token = (await pool_tokens.create(session, "acme/local", "tests")).token
     return _app(app)
 
 

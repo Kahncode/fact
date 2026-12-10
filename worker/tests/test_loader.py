@@ -253,7 +253,7 @@ async def test_a_range_only_newer_versions_satisfy_is_the_factorys_to_upgrade(
     assert "upgrade the factory" in item.error
 
 
-async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
+async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own_problem(
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
@@ -264,11 +264,9 @@ async def test_a_version_naming_a_pool_the_factory_settings_lack_is_refused(
 
     assert await load_projects(settings, runner, "f" * 40, [ProjectRef(name=project, home=HOME)], refused=refused) == []
 
-    (item,) = refused  # its `error` notification's body is this error (`notify_refused`)
-    assert item.incompatible
-    assert (item.refusal_class, item.cause, item.subject) == (RefusalClass.FACTORY, "pool", "gpu")
-    assert "runner pool 'gpu'" in item.error
-    assert "pools: local" in item.error
+    (item,) = refused  # its `error` notification's body is this error (`notify_refused`): a commit settles it
+    assert item.refusal_class is RefusalClass.PROJECT
+    assert "runner_pool 'gpu' names none of the project's pools (pools: local)" in item.error
 
 
 def test_a_deleted_projects_pins_go_and_no_other_projects(tmp_path: Path) -> None:

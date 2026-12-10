@@ -29,7 +29,7 @@ def pem() -> str:
 async def test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies(app: FastAPI, client: AsyncClient, pem: str) -> None:
     app.state.temporal_jwt = TemporalJwtSigner(pem, "default", timedelta(minutes=10), clock=lambda: T0)
     async with app.state.sessions() as session:
-        token = (await pool_tokens.create(session, "docker", "pc")).token
+        token = (await pool_tokens.create(session, "fact/docker", "pc")).token
     runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
 
     issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
@@ -40,7 +40,7 @@ async def test_a_pool_token_gets_a_worker_jwt_the_jwks_verifies(app: FastAPI, cl
     (key,) = jwks.json()["keys"]
     claims = jwt.decode(issued.json()["token"], jwt.PyJWK(key).key, algorithms=["RS256"], options={"verify_exp": False})
     assert claims == {
-        "sub": "pool:docker",
+        "sub": "pool:fact/docker",
         "permissions": ["default:worker"],
         "iat": int(T0.timestamp()),
         "exp": int((T0 + timedelta(minutes=10)).timestamp()),

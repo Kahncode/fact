@@ -31,6 +31,7 @@ from fact.api.scheduler import start_project_pool
 from fact.api.schemas import ProjectDetail, ProjectOut, RepositoryOut, RunsHeld
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
+from fact.core.project_config import project_pool
 from fact.core.settings import project_path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
@@ -94,7 +95,7 @@ async def get_project(project: str, request: Request, session: Session) -> Proje
         config, text = await project_settings_text(request.app.state.settings, ref_of(row))
     except HomeError as exc:
         return ProjectDetail(**out.model_dump(), settings_error=str(exc))
-    pool = await project_pool_load(request.app.state.settings, session, config.runner_pool)
+    pool = await project_pool_load(request.app.state.settings, session, project_pool(row.name, config).name)
     return ProjectDetail(
         **out.model_dump(), settings=config.model_dump(mode="json"), settings_lines=section_lines(text), pool=pool
     )

@@ -15,22 +15,22 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
     """
     `acme`'s tasks are acme/app's issues; `remote` has no checkout nor a home; `broken`'s are acme/broken's.
 
-    `acme` and `remote` (its config unread: the default pool) share pool `local` (cap 1); `broken` is on `other`.
+    `acme` runs on its own pool `local` (cap 1), `broken` on its own `other`; `remote`'s pool is unknown, its config
+    never read.
     """
     broken = tmp_path / "broken"
+    own = "pools:\n  - name: other\nrunner_pool: other"
     write(
         broken,
-        {
-            ".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local", "runner_pool: other").replace(
-                "acme/app", "acme/broken"
-            )
-        },
+        {".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local", own).replace("acme/app", "acme/broken")},
     )
+    yaml = checkout / ".fact" / "project.yaml"
+    capped = "pools:\n  - name: local\n    max_concurrent_runs: 1\nrunner_pool: local"
+    yaml.write_text(yaml.read_text(encoding="utf-8").replace("runner_pool: local", capped), encoding="utf-8")
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
         "temporal:\n  ui_url: http://ui.test/\n"
-        "pools:\n  - name: local\n    max_concurrent_runs: 1\n  - name: other\n"
         f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
         "  - name: remote\n    home: acme/remote\n"
         f"  - name: broken\n    home: acme/home\n    path: {broken.as_posix()}\n",

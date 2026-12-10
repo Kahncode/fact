@@ -8,7 +8,9 @@ project version it refused (a sandbox that does not build, which only a runner s
 project it records a factory-addressed `machine` refusal of its own machine, keyed
 `machine_refused:runner:<its machine id>:<cause>` (any other key or machine id is 403), and
 `POST /api/v1/runner/notifications/resolve` resolves one once the same cause passes on it.
-`GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
+`GET /api/v1/runner/pools` lists the pools it may serve, keyed `<project>/<pool>`, with what each is (its type, cap and
+sandbox limits, `fact.core.pools`): with pool tokens, those of its tokens; else every pool of the factory and its
+projects. `GET /api/v1/runner/active-runs` counts the runs queued, running or waiting of its pool's projects, for its keep-awake
 (`fact.worker.keep_awake`).
 """
 
@@ -18,15 +20,17 @@ from typing import Annotated
 from fact.api.auth import RUNNER
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
-from fact.api.auth.scope import pool_projects, require_project_pool
+from fact.api.auth.scope import caller_pools, pool_projects, require_project_pool
 from fact.api.deps import get_session
 from fact.api.notification_resolve import resolve
+from fact.api.pools import all_pools
 from fact.api.projects import registered, registered_ref
 from fact.api.routers.notifications import NotificationCreate, create_notification
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.core.enums import NotificationType
 from fact.core.models import Notification
+from fact.core.pools import RunnerPoolSettings, pool_owner, unkeyed
 from fact.core.refusals import MACHINE_REFUSED, Refusal, RefusalClass, runner_machine_prefix
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -42,6 +46,14 @@ class RunnerProject(BaseModel):
     name: str
     home_repo: str
     path: str | None  # the project's checkout on the API's machine, if it has one
+
+
+class RunnerPoolOut(BaseModel):
+    """A pool a runner may serve: its key, its owner and its settings as its owner declares them."""
+
+    key: str  # `<project>/<pool>`
+    project: str
+    settings: RunnerPoolSettings  # its `name` the pool's own, in its project
 
 
 class RunnerRefusal(BaseModel):
@@ -74,6 +86,18 @@ async def runner_projects(request: Request, session: Session) -> list[RunnerProj
     """List the projects the runner loads, by name: its pool's with a pool token, else every one."""
     refs = await pool_projects(request, await registered(session))
     return [RunnerProject(name=r.name, home_repo=r.home, path=r.path.as_posix() if r.path else None) for r in refs]
+
+
+@router.get("/runner/pools")
+async def runner_pools(request: Request, session: Session) -> list[RunnerPoolOut]:
+    """List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool."""
+    allowed = caller_pools(request)
+    found = await all_pools(request.app.state.settings, session)
+    return [
+        RunnerPoolOut(key=p.name, project=pool_owner(p.name), settings=unkeyed(p))
+        for p in found
+        if allowed is None or p.name in allowed
+    ]
 
 
 @router.get("/runner/active-runs")

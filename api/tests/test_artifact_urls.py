@@ -39,7 +39,7 @@ async def _run(client: AsyncClient) -> str:
 async def test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone(
     app: FastAPI, client: AsyncClient, anonymous: AsyncClient
 ) -> None:
-    runner = await _runner(app, "docker")
+    runner = await _runner(app, "fact/docker")
     key = f"runs/{await _run(client)}/implement/1/transcript.jsonl"
     put = await client.post("/api/v1/artifact-urls", json={"key": key, "method": "PUT"}, headers=runner)
     assert put.status_code == HTTPStatus.OK, put.text
@@ -57,12 +57,12 @@ async def test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone(
 
 
 async def test_no_url_is_issued_for_another_pools_run_or_outside_runs(app: FastAPI, client: AsyncClient) -> None:
-    other = await _runner(app, "local")
+    other = await _runner(app, "_factory/local")
     key = f"runs/{await _run(client)}/implement/1/output.log"
     for method in ("PUT", "GET"):
         refused = await client.post("/api/v1/artifact-urls", json={"key": key, "method": method}, headers=other)
         assert refused.status_code == HTTPStatus.FORBIDDEN
-    own = await _runner(app, "docker")
+    own = await _runner(app, "fact/docker")
     outside = await client.post("/api/v1/artifact-urls", json={"key": "elsewhere/x.log", "method": "PUT"}, headers=own)
     assert outside.status_code == HTTPStatus.FORBIDDEN
     escape = await client.post("/api/v1/artifact-urls", json={"key": "runs/../x", "method": "PUT"}, headers=own)

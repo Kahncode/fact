@@ -2715,7 +2715,7 @@
         "type": "object"
       },
       "PoolLoad": {
-        "description": "A runner pool of the factory settings: its cap and the active runs of every project on it.",
+        "description": "A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.",
         "properties": {
           "active": {
             "title": "Active",
@@ -5482,59 +5482,82 @@
         "title": "RunnerHeartbeatOut",
         "type": "object"
       },
-      "RunnerPoolOut": {
+      "RunnerPoolSettings": {
+        "additionalProperties": false,
+        "description": "A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).\n\n`local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra\n`docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`\ndispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits\nand arguments. `workflow` means something only there.",
         "properties": {
-          "hold": {
-            "default": "",
-            "title": "Hold",
+          "blocks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocks",
+            "type": "array"
+          },
+          "cpus": {
+            "default": 4,
+            "exclusiveMinimum": 0.0,
+            "title": "Cpus",
+            "type": "number"
+          },
+          "job_deadline_margin": {
+            "default": "PT30M",
+            "format": "duration",
+            "title": "Job Deadline Margin",
+            "type": "string"
+          },
+          "max_concurrent_runs": {
+            "default": 2,
+            "minimum": 1.0,
+            "title": "Max Concurrent Runs",
+            "type": "integer"
+          },
+          "memory": {
+            "default": "8g",
+            "pattern": "^[0-9]+[bkmgBKMG]?$",
+            "title": "Memory",
             "type": "string"
           },
           "name": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "title": "Name",
             "type": "string"
           },
-          "pause": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PoolPause"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "pids": {
+            "default": 4096,
+            "minimum": 1.0,
+            "title": "Pids",
+            "type": "integer"
           },
-          "pool_type": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+          "run_args": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Args",
+            "type": "array"
+          },
+          "type": {
+            "default": "local",
+            "enum": [
+              "local",
+              "docker",
+              "github"
             ],
-            "title": "Pool Type"
+            "title": "Type",
+            "type": "string"
           },
-          "runners": {
-            "items": {
-              "$ref": "#/components/schemas/RunnerSeen"
-            },
-            "title": "Runners",
-            "type": "array"
-          },
-          "tokens": {
-            "items": {
-              "$ref": "#/components/schemas/PoolTokenOut"
-            },
-            "title": "Tokens",
-            "type": "array"
+          "workflow": {
+            "default": "fact-runner.yaml",
+            "pattern": "^[A-Za-z0-9_.-]+\\.ya?ml$",
+            "title": "Workflow",
+            "type": "string"
           }
         },
         "required": [
-          "name",
-          "pool_type",
-          "tokens"
+          "name"
         ],
-        "title": "RunnerPoolOut",
+        "title": "RunnerPoolSettings",
         "type": "object"
       },
       "RunnerProject": {
@@ -8878,6 +8901,84 @@
         "title": "RepositoryConfig",
         "type": "object"
       },
+      "fact__api__routers__pool_tokens__RunnerPoolOut": {
+        "properties": {
+          "hold": {
+            "default": "",
+            "title": "Hold",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pause": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PoolPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pool_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool Type"
+          },
+          "runners": {
+            "items": {
+              "$ref": "#/components/schemas/RunnerSeen"
+            },
+            "title": "Runners",
+            "type": "array"
+          },
+          "tokens": {
+            "items": {
+              "$ref": "#/components/schemas/PoolTokenOut"
+            },
+            "title": "Tokens",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "pool_type",
+          "tokens"
+        ],
+        "title": "RunnerPoolOut",
+        "type": "object"
+      },
+      "fact__api__routers__runner_projects__RunnerPoolOut": {
+        "description": "A pool a runner may serve: its key, its owner and its settings as its owner declares them.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/RunnerPoolSettings"
+          }
+        },
+        "required": [
+          "key",
+          "project",
+          "settings"
+        ],
+        "title": "RunnerPoolOut",
+        "type": "object"
+      },
       "fact__api__run_schemas__OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -9656,7 +9757,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/RunnerPoolOut"
+                    "$ref": "#/components/schemas/fact__api__routers__pool_tokens__RunnerPoolOut"
                   },
                   "title": "Response List Pools Api V1 Pools Get",
                   "type": "array"
@@ -9669,11 +9770,63 @@
         "summary": "List Pools"
       }
     },
-    "/api/v1/pools/{pool}/pause": {
+    "/api/v1/pools/{project}": {
+      "get": {
+        "operationId": "list_project_pools_api_v1_pools__project__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/fact__api__routers__pool_tokens__RunnerPoolOut"
+                  },
+                  "title": "Response List Project Pools Api V1 Pools  Project  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Project Pools"
+      }
+    },
+    "/api/v1/pools/{project}/{pool}/pause": {
       "delete": {
         "description": "Clear the pool's pause, then fill it and the pools it blocks.",
-        "operationId": "clear_pool_pause_api_v1_pools__pool__pause_delete",
+        "operationId": "clear_pool_pause_api_v1_pools__project___pool__pause_delete",
         "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "pool",
@@ -9703,8 +9856,17 @@
       },
       "put": {
         "description": "Pause the pool until `until`; a runner only moves the end later.",
-        "operationId": "pause_pool_api_v1_pools__pool__pause_put",
+        "operationId": "pause_pool_api_v1_pools__project___pool__pause_put",
         "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "pool",
@@ -9750,10 +9912,19 @@
         "summary": "Pause Pool"
       }
     },
-    "/api/v1/pools/{pool}/tokens": {
+    "/api/v1/pools/{project}/{pool}/tokens": {
       "post": {
-        "operationId": "create_pool_token_api_v1_pools__pool__tokens_post",
+        "operationId": "create_pool_token_api_v1_pools__project___pool__tokens_post",
         "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "pool",
@@ -9799,10 +9970,19 @@
         "summary": "Create Pool Token"
       }
     },
-    "/api/v1/pools/{pool}/tokens/{token_id}": {
+    "/api/v1/pools/{project}/{pool}/tokens/{token_id}": {
       "delete": {
-        "operationId": "revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete",
+        "operationId": "revoke_pool_token_api_v1_pools__project___pool__tokens__token_id__delete",
         "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "pool",
@@ -12657,6 +12837,29 @@
           }
         },
         "summary": "Runner Resolve"
+      }
+    },
+    "/api/v1/runner/pools": {
+      "get": {
+        "description": "List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool.",
+        "operationId": "runner_pools_api_v1_runner_pools_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/fact__api__routers__runner_projects__RunnerPoolOut"
+                  },
+                  "title": "Response Runner Pools Api V1 Runner Pools Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runner Pools"
       }
     },
     "/api/v1/runner/projects": {

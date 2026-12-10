@@ -16,7 +16,7 @@ from fact.core.version import VERSION
 from fastapi import FastAPI, status
 from httpx import AsyncClient
 from mirror_github import FakeApp, MirrorGitHub
-from scheduler_env import add_run, connect_runner, write_config
+from scheduler_env import POOL, add_run, connect_runner, write_config
 from task_repo import PROJECT, PROJECT_YAML, write
 
 PREVIEW = "/api/v1/scheduler/preview"
@@ -46,8 +46,8 @@ async def test_ready_tasks_with_deps_done_and_never_run(app: FastAPI) -> None:
     got = await _ready(app)
     # #1 is done, #7 waits on #6 (listed, held)
     assert [(t.task_id, t.hold) for t in got.tasks] == [("4", None), ("5", None), ("6", None), ("7", "dependency")]
-    # remote's home is not served, and broken's config is invalid: neither is on the pool; factory is, by default
-    want = [("local", 0, 3, [FACTORY_PROJECT, "acme"])]
+    # remote's home is not served, and broken's config is invalid: neither has a pool; each other project its own
+    want = [(f"{FACTORY_PROJECT}/local", 0, 2, [FACTORY_PROJECT]), (POOL, 0, 3, ["acme"])]
     assert [(p.pool, p.active, p.max_concurrent_runs, p.projects) for p in got.pools] == want
 
 
@@ -62,7 +62,7 @@ async def test_which_tasks_with_runs_are_offered_again(app: FastAPI, client: Asy
         ("7", 0, "dependency"),
     ]
     assert next(p.active for p in got.projects if p.project == PROJECT) == 1
-    assert got.pools[0].active == 1
+    assert next(p.active for p in got.pools if p.pool == POOL) == 1
     await add_run(client, 4, "gh:acme/app#5", **{**FAILED, "outcome": "needs_human"})
     # the label such a run end adds holds it, not its history
     assert ("5", 0, None) in [(t.task_id, t.failed_runs, t.hold) for t in (await _ready(app)).tasks]
@@ -104,9 +104,9 @@ async def test_preview_order_reasons_and_runners(app: FastAPI, client: AsyncClie
     ]
     await connect_runner(app.state, free=0)  # every slot it holds is taken
     preview = (await client.get(PREVIEW)).json()
-    (runner,) = next(p for p in preview["pools"] if p["pool"] == "local")["runners"]
+    (runner,) = next(p for p in preview["pools"] if p["pool"] == POOL)["runners"]
     assert (runner["machine_id"], runner["free"]) == ("m1", 0)
-    why = "the runners of pool local have no free slot"
+    why = f"the runners of pool {POOL} have no free slot"
     assert [(p["hold"], p["detail"]) for p in preview["tasks"][:3]] == [("runners", why)] * 3
 
 
@@ -140,16 +140,9 @@ async def test_a_project_whose_fact_range_excludes_this_version_starts_nothing(
     assert "declares fact '~0.0'" in refused.json()["detail"]
 
 
-@pytest.mark.parametrize(
-    "change",
-    [("runner_pool: local", "runner_pool: gpu"), ('fact: "~0.15"', 'fact: ">=99.0"')],
-    ids=["a pool the factory lacks", "a range only a newer fact satisfies"],
-)
-async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(
-    client: AsyncClient, checkout: Path, change: tuple[str, str]
-) -> None:
-    """No change in the project fixes it: its tasks say so and send the person to Home, where its card is."""
-    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace(*change)})
+async def test_a_project_a_factory_problem_refuses_is_held_by_the_factory(client: AsyncClient, checkout: Path) -> None:
+    """A range only a newer fact satisfies: no change in the project fixes it, so its tasks send the person to Home."""
+    write(checkout, {".fact/project.yaml": PROJECT_YAML.replace('fact: "~0.15"', 'fact: ">=99.0"')})
 
     preview = (await client.get(PREVIEW)).json()
     assert {(p["hold"], p["detail"]) for p in preview["tasks"]} == {("factory", "held by a factory problem: see Home")}

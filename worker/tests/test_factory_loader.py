@@ -10,7 +10,7 @@ from fact.core.settings import REPO_ROOT, ProjectRef, Settings
 from fact.worker import generation
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.generation import Refused, load_projects
-from fact.worker.loader import IncompatibleProjectError, version_id
+from fact.worker.loader import version_id
 from fact.worker.runners import LocalRunner
 from home_repo import HELLO, HomeRepo
 
@@ -55,14 +55,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
     assert sorted(cls.__name__ for cls in loaded.workflows) == ["Edit", "Onboard"]
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))
     assert loaded.checkout == root / "factory"
-    assert loaded.pool.name == "local"  # the factory setting, not a key of its project.yaml
-
-
-async def test_a_factory_pool_the_settings_do_not_define_is_refused(factory: tuple[Path, str]) -> None:
-    root, sha = factory
-
-    with pytest.raises(IncompatibleProjectError, match=r"factory\.runner_pool"):
-        await load_factory_project(sha, _settings("gpu"), root)
+    assert loaded.pool.name == "_factory/local"  # the factory setting's pool, keyed: not a key of its project.yaml
 
 
 async def test_the_factory_project_shares_its_home_with_the_project_working_on_the_factory(

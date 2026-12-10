@@ -87,7 +87,7 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
         project, options.repository, checkout, shas, settings, build_sandboxes=False, secrets=options.secrets
     )
     if loaded.pool.runner_workflow is None:
-        msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool of the factory settings"
+        msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool"
         raise JobRefusedError(msg)
     names = sandbox_names(project, checkout, loaded.default_sandbox, loaded.workflows)
     return replace(loaded, sandbox_images=await sandbox_images(project, checkout, names, options.cache))

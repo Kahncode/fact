@@ -52,12 +52,12 @@ function project(
     settings_error: null,
     settings_lines: { repositories: { start: 3, end: 5 }, task_source: { start: 6, end: 8 } },
     pool: {
-      pool: "docker",
+      pool: "acme/docker",
       pool_type: "docker",
       max_concurrent_runs: 3,
       slots: 1,
       active: 2,
-      projects: ["acme", "beta"],
+      projects: ["acme"],
       hold: "",
     },
   };
@@ -360,13 +360,11 @@ test("merging shows under the workflow's change set, not the project, and no cla
   expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
 });
 
-test("the runner pool shows by name with its cap and the load of every project on it", async () => {
+test("the runner pool shows by its key with its cap and its project's load", async () => {
   serve({ paused: false, calls: [] });
   renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const pool = await screen.findByRole("region", { name: "Runner pool" });
-  expect(within(pool).getByLabelText("Pool")).toHaveTextContent("docker");
-  expect(within(pool).getByLabelText("Active runs")).toHaveTextContent(
-    "2 of 3 · shared by acme, beta",
-  );
+  expect(within(pool).getByLabelText("Pool")).toHaveTextContent("acme/docker");
+  expect(within(pool).getByLabelText("Active runs")).toHaveTextContent("2 of 3");
 });

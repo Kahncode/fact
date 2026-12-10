@@ -40,3 +40,22 @@ def test_a_syntax_error_and_an_invalid_project_yaml_carry_their_line(tmp_path: P
     found = {p.where: p.line for p in check.check(fact_dir)}
     assert found[".fact/workflows/small.py"] == 1
     assert found[".fact/project.yaml"] == lines + 1  # YAML marks the end of the file
+
+
+def test_a_project_declares_pools_of_its_own_and_the_check_refuses_a_pool_it_does_not_declare(tmp_path: Path) -> None:
+    """Several pools, two of one type, pass; a `runner_pool` or a `blocks` off the project's own pools is refused."""
+    fact_dir = write_project(tmp_path)
+    project = fact_dir / "project.yaml"
+    base = project.read_text(encoding="utf-8")
+    pools = (
+        "pools:\n  - {name: home, type: docker}\n  - {name: office, type: docker}\n  - {name: actions, type: github}\n"
+    )
+
+    def problems(extra: str) -> list[str]:
+        project.write_text(base + extra, encoding="utf-8")
+        return [p.message for p in check.check(fact_dir) if p.where == ".fact/project.yaml"]
+
+    assert problems(pools + "runner_pool: office\n") == []
+    assert "runner_pool 'gpu' names none of the project's pools" in " ".join(problems(pools + "runner_pool: gpu\n"))
+    foreign = pools.replace("{name: home, type: docker}", "{name: home, type: docker, blocks: [other/docker]}")
+    assert "blocks another owner's pools: other/docker" in " ".join(problems(foreign + "runner_pool: home\n"))

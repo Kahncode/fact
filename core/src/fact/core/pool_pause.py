@@ -1,7 +1,7 @@
 """
 A runner pool's pause: until when the scheduler starts no new task in it (`19-cloud.md`, A runner pool can be paused).
 
-A pool is paused by its own pause (`pool_pauses`, written with `PUT /api/v1/pools/{pool}/pause`), or by the pause of
+A pool is paused by its own pause (`pool_pauses`, written with `PUT /api/v1/pools/{project}/{pool}/pause`), or by the pause of
 any pool whose `blocks` names it (pools on the same Claude subscription). `effective` gives the one that holds it: its
 own or a blocking pool's, whichever lasts longest, and only while its `paused_until` is in the future. A pause that
 has ended holds nothing: the next `start_ready` starts tasks again. Runs going on are never touched.

@@ -8,14 +8,14 @@ the run is still active, its `repository` is the record's and a repository of th
 branch: a workflow file pushed to a branch, or another workflow of the repository, gets nothing.
 """
 
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 
 from fact.core.enums import RunStatus
 from fact.core.github.oidc import GitHubJob
 from fact.core.models import Repository, Run
-from fact.core.pools import RUNNER_WORKFLOW
+from fact.core.pools import RUNNER_WORKFLOW, RunnerPoolSettings
 from fact.core.runner_models import GitHubDispatch
-from fact.core.settings import Settings
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -53,16 +53,22 @@ async def record_dispatch(
     return row
 
 
-def runner_workflows(settings: Settings) -> frozenset[str]:
-    """Return the runner workflows of the factory's `github` pools (`.github/workflows/<file>`), always the default."""
-    return frozenset({WORKFLOW, *(f"{WORKFLOWS_DIR}/{p.workflow}" for p in settings.pools if p.runner_workflow)})
+def runner_workflows(pools: Iterable[RunnerPoolSettings]) -> frozenset[str]:
+    """Return the runner workflows of the `github` pools among `pools` (`.github/workflows/<file>`), always the default."""
+    return frozenset({WORKFLOW, *(f"{WORKFLOWS_DIR}/{p.workflow}" for p in pools if p.runner_workflow)})
 
 
-async def job_run(session: AsyncSession, job: GitHubJob, workflows: frozenset[str] = frozenset({WORKFLOW})) -> Run:
+async def _default(_run: Run) -> frozenset[str]:
+    return frozenset({WORKFLOW})
+
+
+async def job_run(
+    session: AsyncSession, job: GitHubJob, workflows: Callable[[Run], Awaitable[frozenset[str]]] = _default
+) -> Run:
     """
     Return the active run the job was dispatched for; raise `JobRefusedError` for any other job.
 
-    `workflows`: the runner workflows a job may run (`runner_workflows`).
+    `workflows`: the runner workflows a job of the run may run (`runner_workflows` of its project's pools).
     """
     dispatch = await session.scalar(select(GitHubDispatch).where(GitHubDispatch.actions_run_id == str(job.run_id)))
     if dispatch is None:
@@ -83,7 +89,7 @@ async def job_run(session: AsyncSession, job: GitHubJob, workflows: frozenset[st
     if repo is None:
         msg = f"{job.repository} is not a repository of run {run.id}'s project"
         raise JobRefusedError(msg)
-    allowed = sorted(f"{job.repository}/{w}@refs/heads/{repo.default_branch}" for w in workflows)
+    allowed = sorted(f"{job.repository}/{w}@refs/heads/{repo.default_branch}" for w in await workflows(run))
     if job.job_workflow_ref not in allowed:
         expected = ", ".join(allowed)
         msg = f"the job runs {job.job_workflow_ref}, not the runner workflow on the default branch ({expected})"

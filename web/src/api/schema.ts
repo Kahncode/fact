@@ -277,7 +277,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/pools/{pool}/pause": {
+    "/api/v1/pools/{project}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Project Pools */
+        get: operations["list_project_pools_api_v1_pools__project__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pools/{project}/{pool}/pause": {
         parameters: {
             query?: never;
             header?: never;
@@ -289,19 +306,19 @@ export interface paths {
          * Pause Pool
          * @description Pause the pool until `until`; a runner only moves the end later.
          */
-        put: operations["pause_pool_api_v1_pools__pool__pause_put"];
+        put: operations["pause_pool_api_v1_pools__project___pool__pause_put"];
         post?: never;
         /**
          * Clear Pool Pause
          * @description Clear the pool's pause, then fill it and the pools it blocks.
          */
-        delete: operations["clear_pool_pause_api_v1_pools__pool__pause_delete"];
+        delete: operations["clear_pool_pause_api_v1_pools__project___pool__pause_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/pools/{pool}/tokens": {
+    "/api/v1/pools/{project}/{pool}/tokens": {
         parameters: {
             query?: never;
             header?: never;
@@ -311,14 +328,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** Create Pool Token */
-        post: operations["create_pool_token_api_v1_pools__pool__tokens_post"];
+        post: operations["create_pool_token_api_v1_pools__project___pool__tokens_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/pools/{pool}/tokens/{token_id}": {
+    "/api/v1/pools/{project}/{pool}/tokens/{token_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -329,7 +346,7 @@ export interface paths {
         put?: never;
         post?: never;
         /** Revoke Pool Token */
-        delete: operations["revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete"];
+        delete: operations["revoke_pool_token_api_v1_pools__project___pool__tokens__token_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1275,6 +1292,26 @@ export interface paths {
          * @description Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now.
          */
         post: operations["runner_resolve_api_v1_runner_notifications_resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/pools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runner Pools
+         * @description List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool.
+         */
+        get: operations["runner_pools_api_v1_runner_pools_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3377,7 +3414,7 @@ export interface components {
         };
         /**
          * PoolLoad
-         * @description A runner pool of the factory settings: its cap and the active runs of every project on it.
+         * @description A runner pool, keyed `<project>/<pool>`: its cap and the active runs of its project.
          */
         PoolLoad: {
             /** Active */
@@ -4373,22 +4410,65 @@ export interface components {
             /** Woke */
             woke?: string[];
         };
-        /** RunnerPoolOut */
-        RunnerPoolOut: {
+        /**
+         * RunnerPoolSettings
+         * @description A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).
+         *
+         *     `local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra
+         *     `docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`
+         *     dispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits
+         *     and arguments. `workflow` means something only there.
+         */
+        RunnerPoolSettings: {
             /**
-             * Hold
-             * @default
+             * Blocks
+             * @default []
              */
-            hold: string;
+            blocks: string[];
+            /**
+             * Cpus
+             * @default 4
+             */
+            cpus: number;
+            /**
+             * Job Deadline Margin
+             * Format: duration
+             * @default PT30M
+             */
+            job_deadline_margin: string;
+            /**
+             * Max Concurrent Runs
+             * @default 2
+             */
+            max_concurrent_runs: number;
+            /**
+             * Memory
+             * @default 8g
+             */
+            memory: string;
             /** Name */
             name: string;
-            pause?: components["schemas"]["PoolPause"] | null;
-            /** Pool Type */
-            pool_type: string | null;
-            /** Runners */
-            runners?: components["schemas"]["RunnerSeen"][];
-            /** Tokens */
-            tokens: components["schemas"]["PoolTokenOut"][];
+            /**
+             * Pids
+             * @default 4096
+             */
+            pids: number;
+            /**
+             * Run Args
+             * @default []
+             */
+            run_args: string[];
+            /**
+             * Type
+             * @default local
+             * @enum {string}
+             */
+            type: "local" | "docker" | "github";
+            /**
+             * Workflow
+             * @default fact-runner.yaml
+             */
+            workflow: string;
         };
         /** RunnerProject */
         RunnerProject: {
@@ -5510,6 +5590,34 @@ export interface components {
             /** Has Config */
             has_config: boolean;
         };
+        /** RunnerPoolOut */
+        fact__api__routers__pool_tokens__RunnerPoolOut: {
+            /**
+             * Hold
+             * @default
+             */
+            hold: string;
+            /** Name */
+            name: string;
+            pause?: components["schemas"]["PoolPause"] | null;
+            /** Pool Type */
+            pool_type: string | null;
+            /** Runners */
+            runners?: components["schemas"]["RunnerSeen"][];
+            /** Tokens */
+            tokens: components["schemas"]["PoolTokenOut"][];
+        };
+        /**
+         * RunnerPoolOut
+         * @description A pool a runner may serve: its key, its owner and its settings as its owner declares them.
+         */
+        fact__api__routers__runner_projects__RunnerPoolOut: {
+            /** Key */
+            key: string;
+            /** Project */
+            project: string;
+            settings: components["schemas"]["RunnerPoolSettings"];
+        };
         /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
@@ -6063,16 +6171,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunnerPoolOut"][];
+                    "application/json": components["schemas"]["fact__api__routers__pool_tokens__RunnerPoolOut"][];
                 };
             };
         };
     };
-    pause_pool_api_v1_pools__pool__pause_put: {
+    list_project_pools_api_v1_pools__project__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["fact__api__routers__pool_tokens__RunnerPoolOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_pool_api_v1_pools__project___pool__pause_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
                 pool: string;
             };
             cookie?: never;
@@ -6103,11 +6243,12 @@ export interface operations {
             };
         };
     };
-    clear_pool_pause_api_v1_pools__pool__pause_delete: {
+    clear_pool_pause_api_v1_pools__project___pool__pause_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                project: string;
                 pool: string;
             };
             cookie?: never;
@@ -6132,11 +6273,12 @@ export interface operations {
             };
         };
     };
-    create_pool_token_api_v1_pools__pool__tokens_post: {
+    create_pool_token_api_v1_pools__project___pool__tokens_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                project: string;
                 pool: string;
             };
             cookie?: never;
@@ -6167,11 +6309,12 @@ export interface operations {
             };
         };
     };
-    revoke_pool_token_api_v1_pools__pool__tokens__token_id__delete: {
+    revoke_pool_token_api_v1_pools__project___pool__tokens__token_id__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
+                project: string;
                 pool: string;
                 token_id: number;
             };
@@ -7774,6 +7917,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_pools_api_v1_runner_pools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["fact__api__routers__runner_projects__RunnerPoolOut"][];
                 };
             };
         };

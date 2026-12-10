@@ -414,15 +414,19 @@ tab, **Sync labels** creates fact's labels on its task repository.
 
 The PC's runner (step 12) joins with a pool token, its only credential. Create it through the API (there is no page
 for it): its route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from your password
-manager) in the shell for this one command, never in the runner's `.env`. For the pool the project runs on, named
-after the machine (`pc`):
+manager) in the shell for this one command, never in the runner's `.env`. A pool is its project's, keyed
+`<project>/<pool>` (the `docker` pool fact's `.fact/project.yaml` declares is `fact/docker`; the factory's own, from
+`fact.yaml`, is `_factory/docker`), and a token serves that pool alone. For the pool the project runs on, named after
+the machine (`pc`):
 
 ```
-uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
+uv run python -c "import httpx, os; print(httpx.post('https://api.sofact.dev/api/v1/pools/<project>/<pool>/tokens', json={'name': 'pc'}, headers={'Authorization': 'Bearer ' + os.environ['FACT_SERVICE_TOKEN']}).json())"
 ```
 
 The answer's `token` is shown only this once: keep it in your password manager. `GET /api/v1/pools` lists each pool's
-tokens; if one leaks, `DELETE /api/v1/pools/<pool>/tokens/<id>` revokes it.
+tokens (`GET /api/v1/pools/<project>` a project's); if one leaks, `DELETE /api/v1/pools/<project>/<pool>/tokens/<id>`
+revokes it. A project's admins may create and revoke its pools' tokens too. Tokens made before pools were keyed by
+project (fact 0.15.1) name a pool no one declares any more: create new ones and revoke those.
 
 ## 11. Check the control plane
 
@@ -464,24 +468,26 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    | `FACT_TEMPORAL__CA_CERT` | the path of fact's CA certificate, `ca.pem` (`deploy/temporal/README.md`), on the PC |
    | `FACT_TEMPORAL__SERVER_NAME` | `temporal.sofact.dev` |
    | `FACT_TEMPORAL__JWT` | `true`: the runner asks the API for its Temporal JWT and refreshes it |
-   | `FACT_POOL_TOKEN` | the pool token from step 10, the runner's only credential (or `fact runner --token`) |
+   | `FACT_RUNNER__POOLS` | the pools it serves, each with the variable holding its token: `[{"pool": "fact/docker", "token_env": "FACT_POOL_TOKEN_1"}]` (a `slots` too, else the pool's `max_concurrent_runs`) |
+   | `FACT_POOL_TOKEN_1` | the pool token from step 10, the runner's only credential (or `fact runner --pool <pool> --token <token>`) |
    | `CLAUDE_CODE_OAUTH_TOKEN` | `claude setup-token`'s token: the secret `claude_code()` references, given to its agent sessions alone |
    | any other secret a project's harness references | its value, under the name its `secret("NAME")` gives |
    | `FACT_DATA_DIR` | a folder of its own, such as `~/.fact-runner`, so a local `fact dev` keeps its own data |
 
-   It keeps `FACT_ENV` unset (`local`): the runner reads `fact.yaml`, whose pools are the hosted ones by name. It
+   It keeps `FACT_ENV` unset (`local`): what each pool is (type, cap, limits) comes from the API, as its project declares it. It
    holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
-   id (`--machine-id`, by default the host name) and reaches only its pool's runs; every token its commands need comes
+   id (`--machine-id`, by default the host name) and reaches only its pools' runs; every token its commands need comes
    from the API, narrowed to the run's repositories. A PC that already ran a runner from before #335 keeps
    `FACT_SERVICE_TOKEN` until no version from before #335 has open runs: such a pinned runner ignores the pool token
    and still reads projects, counts active runs and notifies with the service token (401 without it until it drains).
    A project version whose harnesses reference a secret this `.env` does not set is refused on this runner (a
    `machine` refusal in the Inbox naming the secret); add it to `.env` and the next config round loads the version.
-4. Start Docker Desktop for the `docker` pool, then `uv run fact runner --pool <pool>` (with the API's URL and the pool
-   token as options instead of in `.env`: `--api https://api.sofact.dev --token <pool token>`; in VS Code, open the
-   clone and run the launch configuration `fact runner (cloud)`, which runs it for the `docker` pool). It prints the API and
+4. Start Docker Desktop for the `docker` pool, then `uv run fact runner` (it serves the pools of `FACT_RUNNER__POOLS`;
+   or with the API's URL, the pool and its token as options instead of in `.env`: `--api https://api.sofact.dev --pool
+   fact/docker --token <pool token>`, each `--pool` with its `--token`, in order, to serve several; in VS Code, open the
+   clone and run the launch configuration `fact runner (cloud)`, which runs it for `fact/docker`). It prints the API and
    the Temporal address it uses, pins the API's version (and each older one with open runs) and runs its runner, each
-   pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<pool>`. Once its token is
+   pinned runner with the same API and token; Temporal's UI then shows it polling `runner-<project>.<pool>`. Once its token is
    revoked the API refuses each of its calls (401): create another (step 10).
 5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
@@ -533,4 +539,4 @@ by the workers).
 
 **What you redo by hand,** after restoring the factory database: register again each project registered since the
 backup (New project), create again each pool token created since (step 10) and give its runners the new token
-(`FACT_POOL_TOKEN` or `--token`, step 12); a token revoked since the backup is valid again, so revoke it again.
+(`FACT_POOL_TOKEN_1` or `--token`, step 12); a token revoked since the backup is valid again, so revoke it again.

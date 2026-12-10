@@ -18,6 +18,8 @@ from temporalio.service import RPCError
 
 BETA = "beta"
 FIRED = datetime(2026, 11, 30, 3, 0, tzinfo=UTC)
+POOL = f"{PROJECT}/local"  # acme's own pool, the one its runs use
+BETA_POOL = f"{BETA}/local"
 
 
 BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_source:")[0] + (
@@ -26,20 +28,38 @@ BETA_YAML = PROJECT_YAML.replace("name: acme", f"name: {BETA}").split("task_sour
 SCHEDULE = "title: {name}\ncron: '0 3 * * *'\nworkflow: maintenance\nprompt: {name}\n"
 
 
+def with_pool(text: str, cap: int) -> str:
+    """Return a `project.yaml` naming `runner_pool: local` with its own `local` pool declared, capped at `cap`."""
+    return text.replace(
+        "runner_pool: local\n", f"pools:\n  - {{name: local, max_concurrent_runs: {cap}}}\nrunner_pool: local\n"
+    )
+
+
+def own_pool(checkout: Path, cap: int) -> None:
+    """Give the project of `checkout` its own `local` pool capped at `cap`, in its `.fact/project.yaml`."""
+    project = checkout / ".fact" / "project.yaml"
+    text = project.read_text(encoding="utf-8")
+    if "pools:" not in text:
+        project.write_text(with_pool(text, cap), encoding="utf-8")
+
+
 def write_config(tmp_path: Path, checkout: Path, *, pool_cap: int = 3, beta: Path | None = None) -> Path:
     """
     `acme` (its issues: #4, #5, #6 ready, #7 waiting on #6); `broken` (an invalid config) is skipped.
 
-    `remote` has no checkout and GitHub serves no home: it offers nothing. Every project is on runner pool `local`,
-    whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), so is it.
+    `remote` has no checkout and GitHub serves no home: it offers nothing. `acme` runs on its own pool `acme/local`,
+    whose `max_concurrent_runs` is `pool_cap`; with `beta` (a `beta_tasks` checkout), `beta` on its own `beta/local`,
+    capped the same: the two never share slots.
     """
     broken = tmp_path / "broken"  # an invalid config: skipped, not fatal
     write(broken, {".fact/project.yaml": PROJECT_YAML.replace("repo: acme/app", "")})
+    for project in (checkout, beta):
+        if project is not None:
+            own_pool(project, pool_cap)
     config = tmp_path / "fact.yaml"
     listed = f"  - name: {BETA}\n    home: acme/beta\n    path: {beta.as_posix()}\n" if beta else ""
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        f"pools:\n  - name: local\n    max_concurrent_runs: {pool_cap}\n"
         f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
         f"  - name: remote\n    home: acme/remote\n  - name: broken\n    home: acme/b\n    path: {broken.as_posix()}\n"
         + listed,
@@ -144,7 +164,7 @@ class Closed:
 
 
 async def connect_runner(
-    state: State, pool: str = "local", free: int = 10, *, machine: str = "m1", seen: datetime | None = None
+    state: State, pool: str = POOL, free: int = 10, *, machine: str = "m1", seen: datetime | None = None
 ) -> list[str]:
     """Record a runner's heartbeat on `pool` with `free` slots free; return the pools whose capacity came back."""
     slots = [capacity.PoolSlots(pool=pool, slots=max(free, 1), free=free)]

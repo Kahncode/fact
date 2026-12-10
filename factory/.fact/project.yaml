@@ -5,4 +5,4 @@ name: _factory
 # The fact versions this config and its workflows work with: it ships with fact, so always this one.
 fact: "~0.15"
 # No repositories: each run works on its subject, the project its task names. No tracker: its tasks are internal.
-# Its runner pool is the factory setting `factory.runner_pool` (fact.yaml), not a key here.
+# Its runner pools are the factory's own, `pools` and `factory.runner_pool` in fact.yaml, not keys here.
