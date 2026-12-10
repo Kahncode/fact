@@ -62,12 +62,12 @@ test("the view shows the run's stages, its cost as the factory's and its links",
   expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
 });
 
-test("once the run ended, Restart starts a new run of the same task in the factory project", async () => {
+test("once the run ended, Restart starts a new run of the onboarding task", async () => {
   serve();
   const started = vi.fn();
   server.use(
-    http.post("/api/v1/runs", async ({ request, response }) => {
-      started(await request.json());
+    http.post("/api/v1/projects/{project}/onboarding/restart", ({ params, response }) => {
+      started(params.project);
       return response(201).json({
         run_id: "r2",
         workflow_id: "run-2",
@@ -82,9 +82,7 @@ test("once the run ended, Restart starts a new run of the same task in the facto
   fireEvent.click(await screen.findByRole("button", { name: "Restart" }));
 
   await vi.waitFor(() => {
-    expect(started).toHaveBeenCalledWith(
-      expect.objectContaining({ project: "_factory", task_key: KEY }),
-    );
+    expect(started).toHaveBeenCalledWith("widgets");
   });
 });
 

@@ -102,6 +102,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
         "test_onboarding.test_reachable_repositories_say_when_the_app_is_not_configured",
     ],
+    ("/api/v1/github/repositories/{owner}/{name}/config", "GET"): [
+        "test_onboarding.test_a_repository_says_whether_its_default_branch_has_a_project_yaml",
+        "test_onboarding.test_a_person_who_does_not_admin_the_repository_is_not_told",
+    ],
+    ("/api/v1/projects/{project}/onboarding/restart", "POST"): [
+        "test_onboarding_choices.test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them",
+        "test_onboarding_choices.test_the_registrant_answers_the_onboarding_gate_and_stops_the_run",
+    ],
     ("/api/v1/projects/{project}/onboarding", "GET"): [
         "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",

@@ -6,8 +6,9 @@ repository's clone (`docs/spec/12-integrations.md`, Onboarding a project), by th
 (`fact.core.onboarding.ScaffoldInput`: the project, its home and the person's choices) is the JSON file `FACT_INPUT`
 names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
-It writes `.fact/project.yaml` from the choices (with `workflows.plan: plan` and the default `planning.direct_paths`),
-`.fact/repo.yaml`, and the stock `standard` and `plan` workflows with their settings and prompts (`template/`, beside
+It writes `.fact/project.yaml` from the choices (the home its one repository, its issues the tasks or none, the runner
+pool; with `workflows.plan: plan` and the default `planning.direct_paths`), `.fact/repo.yaml`, and the stock
+`standard` workflow (its `ship`'s `on_green` and its `harness` from the choices too) and `plan` workflow with their settings and prompts (`template/`, beside
 this module), each file only where the clone has none (but
 `project.yaml` again when the default branch has none: its choices were answered in this run, while a restarted run
 resumes from the branch an earlier run pushed, whose `project.yaml` holds the earlier choices), so a `.fact/` a
@@ -25,7 +26,7 @@ from importlib import resources
 from pathlib import Path
 
 import yaml
-from fact.core.onboarding import DIFF_MAX_BYTES, ScaffoldInput, ScaffoldResult
+from fact.core.onboarding import DIFF_MAX_BYTES, OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.project_config import FACT_DIR, PROJECT_FILE
 from fact.core.step_protocol import INPUT_ENV, RESULT_ENV
 from fact.core.types import cut_text
@@ -35,6 +36,16 @@ COMMIT_MESSAGE = "chore(fact): add fact's config, the stock standard and plan wo
 # `planning.direct_paths`: what a planning run pushes straight to the default branch, the docs and top-level Markdown.
 PLANNING_PATHS = ("docs/**", "*.md")
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # git's empty tree, the base of a home with no default branch
+HOME_ROLE = "app"  # the home's role in `project.yaml`: one repository per project
+STANDARD_PY = "workflows/standard.py"
+STANDARD_ON_GREEN = 'on_green="wait"'  # the template's merging: a person reviews every PR
+PI_MODEL = "moonshotai/kimi-k2"  # Pi's model through OpenRouter, until the project's AI edit picks another
+# Each harness choice: the name `standard.py` imports from `fact.sdk` and the value of `Standard.harness`
+HARNESSES: dict[str, tuple[str, str]] = {
+    "claude_code": ("claude_code", "claude_code()"),
+    "codex": ("codex", "codex()"),
+    "pi": ("pi", f'pi(provider="openrouter", model="{PI_MODEL}")'),
+}
 
 
 def fact_range(version: str = VERSION) -> str:
@@ -44,19 +55,37 @@ def fact_range(version: str = VERSION) -> str:
 
 
 def project_yaml(spec: ScaffoldInput) -> str:
-    """Return `.fact/project.yaml` from the person's choices."""
+    """Return `.fact/project.yaml` from the person's choices: the home its one repository."""
     choices = spec.choices
-    repositories = [{"full_name": spec.home, "role": choices.home_role, "default_branch": spec.default_branch}]
-    repositories += [{"full_name": r.full_name, "role": r.role or "repo"} for r in choices.repositories]
     config: dict[str, object] = {"name": spec.project, "fact": spec.fact_range or fact_range()}
-    config["repositories"] = repositories
-    if choices.task_source:
-        config["task_source"] = {"type": "github", "repo": choices.task_source}
+    config["repositories"] = [{"full_name": spec.home, "role": HOME_ROLE, "default_branch": spec.default_branch}]
+    if (tasks := choices.task_repository(spec.home)) is not None:
+        config["task_source"] = {"type": "github", "repo": tasks}
     config["workflows"] = {"default": "standard", "plan": "plan"}
     config["planning"] = {"direct_paths": list(PLANNING_PATHS)}
     config["runner_pool"] = choices.runner_pool
     header = "# The project's fact config (docs: https://github.com/Kahncode/fact), written by onboarding.\n"
     return header + yaml.safe_dump(config, sort_keys=False)
+
+
+def standard_py(text: str, choices: OnboardingChoices) -> str:
+    """
+    Return the stock `Standard` with the chosen merging (`ship`'s `on_green`) and harness (`Standard.harness`).
+
+    The template's own text is the default (`on_green="wait"`, `claude_code()`), which the other choices replace.
+    """
+    name, value = HARNESSES[choices.harness]
+    replacements = (
+        (STANDARD_ON_GREEN, f'on_green="{choices.merging}"'),
+        (", claude_code, ", f", {name}, "),  # its import from `fact.sdk`
+        ("harness = claude_code()", f"harness = {value}"),
+    )
+    for default, chosen in replacements:
+        if text.count(default) != 1:
+            msg = f"the template's {STANDARD_PY} holds `{default}` {text.count(default)} times, not once"
+            raise ValueError(msg)
+        text = text.replace(default, chosen)
+    return text
 
 
 def template_files(spec: ScaffoldInput) -> dict[str, str]:
@@ -72,6 +101,7 @@ def template_files(spec: ScaffoldInput) -> dict[str, str]:
                     pending.append((entry, f"{prefix}{entry.name}/"))
             else:
                 files[f"{prefix}{entry.name}"] = entry.read_text(encoding="utf-8")
+    files[STANDARD_PY] = standard_py(files[STANDARD_PY], spec.choices)
     return dict(sorted(files.items()))
 
 

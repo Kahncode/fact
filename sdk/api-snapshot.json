@@ -1271,7 +1271,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, state: <enum 'HomeState'>, reason: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', pr: fact.core.types.PRRef | None = None, registered: str | None = None, range_ok: <class 'bool'> = True, choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>) -> None"
+      "signature": "(*, state: <enum 'HomeState'>, reason: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', pr: fact.core.types.PRRef | None = None, registered: str | None = None, range_ok: <class 'bool'> = True, task_repository: str | None = None) -> None"
     },
     "HomeState": {
       "entry_type": "enum",
@@ -1330,10 +1330,11 @@
         "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
         "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
         "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "task_repository": "def (self, home: str) -> str | None",
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, repositories: list[fact.core.onboarding.RepoChoice] = <factory>, home_role: typing.Annotated[str, MaxLen(max_length=50)] = 'app', task_source: str | None = None, runner_pool: <class 'str'> = 'local') -> None"
+      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github', merging: typing.Literal['wait', 'merge'] = 'wait', harness: typing.Literal['claude_code', 'codex', 'pi'] = 'claude_code', runner_pool: typing.Literal['docker', 'local'] = 'docker') -> None"
     },
     "PRDescription": {
       "entry_type": "class",
@@ -1612,7 +1613,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, home: Home, choices: OnboardingChoices) -> RepositorySetupResult"
+        "run_on": "async def (self, run: Run, home: Home, task_repository: str | None) -> RepositorySetupResult"
       },
       "signature": "(label: str = 'Repository setup') -> None"
     },
@@ -1873,5 +1874,5 @@
       "passed": 0
     }
   },
-  "version": "0.14.2"
+  "version": "0.15.0"
 }

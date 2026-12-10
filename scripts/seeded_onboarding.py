@@ -17,6 +17,7 @@ from typing import Any
 import httpx
 from fact.api.onboarding import open_task, register
 from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import Settings
 from fact.core.types import RunInput
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -53,7 +54,7 @@ async def _register(sessions: async_sessionmaker[AsyncSession], settings: Settin
     async with sessions() as session:
         await register(session, settings, PROJECT, HOME, "main")
         await session.commit()
-        return (await open_task(session, PROJECT, HOME)).key
+        return (await open_task(session, PROJECT, HOME, OnboardingChoices())).key
 
 
 async def seed_onboarding(

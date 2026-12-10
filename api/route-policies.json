@@ -60,6 +60,12 @@
     "policy": "home_admin"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/github/repositories/{owner}/{name}/config",
+    "class": "user",
+    "policy": "home_admin"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/github/webhook",
     "class": "webhook",
@@ -232,6 +238,12 @@
     "path": "/api/v1/projects/{project}/onboarding",
     "class": "user",
     "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/onboarding/restart",
+    "class": "user",
+    "policy": "project(admin, by_project(project))"
   },
   {
     "method": "GET",
