@@ -2,7 +2,7 @@
 Each runner pool's live capacity: the free slots its connected runners advertise (`fact.core.capacity`).
 
 A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, its slots and how many are
-free (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
+free, the runs holding its slots, its fact version and the secret names it lacks (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
 runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills them (`start_ready`) without waiting for a sync pass. `start_next` starts a new task only while
 `connected` runners have a free slot, and `take`s one for each start: a runner's capacity is what it advertised less
@@ -13,14 +13,19 @@ Times are compared in Python, not SQL: SQLite returns them naive (UTC).
 
 from collections import defaultdict
 from datetime import UTC, datetime
+from typing import Annotated
 
 from fact.core.capacity import GONE_AFTER, RunnerSeen
 from fact.core.runner_models import RunnerHeartbeat
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 MAX_SLOTS = 1000
+MAX_SECRETS = 100
+RunId = Annotated[str, StringConstraints(min_length=1, max_length=32)]
+# a name as a harness references it (an environment variable's), never a value
+SecretName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$", max_length=200)]
 
 
 class PoolSlots(BaseModel):
@@ -28,6 +33,9 @@ class PoolSlots(BaseModel):
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
+    version: str | None = Field(default=None, max_length=64)  # the runner's fact version
+    runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
+    missing_secrets: list[SecretName] = Field(default_factory=list, max_length=MAX_SECRETS)  # names only
 
 
 def _aware(at: datetime) -> datetime:
@@ -45,6 +53,9 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         free=max(row.free - row.taken, 0),
         last_seen=_aware(row.last_seen),
         hold=row.hold,
+        version=row.version,
+        runs=[str(r) for r in row.runs or []],
+        missing_secrets=[str(n) for n in row.missing_secrets or []],
     )
 
 
@@ -53,6 +64,14 @@ async def _rows(session: AsyncSession, pools: list[str] | None = None) -> list[R
     if pools is not None:
         query = query.where(RunnerHeartbeat.pool.in_(pools))
     return list(await session.scalars(query))
+
+
+async def seen(session: AsyncSession) -> dict[str, list[RunnerSeen]]:
+    """Return every runner of each pool that ever sent a heartbeat, connected or not, by machine id."""
+    found: dict[str, list[RunnerSeen]] = defaultdict(list)
+    for row in await _rows(session):
+        found[row.pool].append(_seen(row))
+    return dict(found)
 
 
 async def connected(session: AsyncSession, now: datetime) -> dict[str, list[RunnerSeen]]:
@@ -82,6 +101,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
             rows.append(row)
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
         row.last_seen, row.hold = now, slots.hold
+        row.version, row.runs, row.missing_secrets = slots.version, slots.runs, sorted(set(slots.missing_secrets))
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

@@ -20,6 +20,7 @@ from http import HTTPStatus
 
 from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
 from fact.api.auth.classes import ACCEPTS, AuthClass
+from fact.api.auth.pool_tokens import OtherMachineError
 from fact.api.auth.session import SAFE_METHODS, same_origin
 from fact.api.auth.webhook import signed
 from fact.core.artifacts import LocalArtifactStore
@@ -53,18 +54,30 @@ class Requires:
             if not presigned_url(request):
                 raise unauthorized(INVALID)
             return
-        try:
-            caller = await request.app.state.auth.identify(request)
-        except BadCredentialError:
-            raise unauthorized(INVALID) from None
-        except NoMachineIdError:
-            raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
+        caller = await identify(request)
         if caller is None:
             if self.auth_class is AuthClass.USER and admits_anonymous(request):
                 return  # the route's policy decides what an anonymous visitor reads
             raise unauthorized(SIGNED_OUT)
         check(self.auth_class, caller, request)
         request.state.caller = caller  # routes scoped to a pool read it (`scope`)
+
+
+async def identify(request: Request) -> Caller | None:
+    """
+    Return the request's caller (`Authenticator.identify`), None without a credential.
+
+    401 for a credential that is not valid, 400 for a pool token without its machine id, 403 for a pool token bound
+    to another machine.
+    """
+    try:
+        return await request.app.state.auth.identify(request)
+    except BadCredentialError:
+        raise unauthorized(INVALID) from None
+    except NoMachineIdError:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
+    except OtherMachineError as exc:
+        raise HTTPException(HTTPStatus.FORBIDDEN, str(exc)) from None
 
 
 def admits_anonymous(request: Request) -> bool:

@@ -2,7 +2,8 @@
 Each runner pool's pause (`pool_pauses`, `fact.core.pool_pause`): stored, moved later, cleared and read.
 
 `set_pause` stores a pool's pause; a runner's (`only_later`) never moves `paused_until` earlier, so a stale sender (an
-older worker generation, a runner whose window already reset) cannot reopen a pool another one paused. `clear` (a
+older worker generation, a runner whose window already reset) cannot reopen a pool another one paused, and never
+shortens a person's pause, which has no end (`until` None: stored as `no_end`, `paused_until` at `NO_END`). `clear` (a
 person) removes it. `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
 the pause that holds it now: its own or that of a pool whose `blocks` names it, while its `paused_until` is in the
 future. Times come from `utcnow`, which
@@ -12,7 +13,7 @@ tests replace to move the clock.
 from datetime import UTC, datetime
 
 from fact.core.models import utcnow
-from fact.core.pool_pause import PoolPause, effective
+from fact.core.pool_pause import NO_END, PoolPause, effective
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import PoolPause as PoolPauseRow
 from sqlalchemy import select
@@ -30,9 +31,8 @@ def _aware(at: datetime) -> datetime:
 
 
 def _model(row: PoolPauseRow) -> PoolPause:
-    return PoolPause(
-        pool=row.pool, paused_until=row.paused_until, reason=row.reason, set_by=row.set_by, set_at=row.set_at
-    )
+    until = None if row.no_end else row.paused_until
+    return PoolPause(pool=row.pool, paused_until=until, reason=row.reason, set_by=row.set_by, set_at=row.set_at)
 
 
 async def stored(session: AsyncSession) -> list[PoolPause]:
@@ -50,17 +50,21 @@ async def effective_pauses(
 
 
 async def set_pause(  # noqa: PLR0913 - what a pause is made of
-    session: AsyncSession, pool: str, until: datetime, reason: str, set_by: str, *, only_later: bool
+    session: AsyncSession, pool: str, until: datetime | None, reason: str, set_by: str, *, only_later: bool
 ) -> tuple[PoolPause, bool]:
-    """Store the pool's pause; with `only_later` keep a stored one that ends at or after `until`. Return it, and if set."""
-    until, at = _aware(until), now()
+    """
+    Store the pool's pause, `until` None for one without end; return it, and whether it was set.
+
+    With `only_later`, keep a stored one that ends at or after `until` (one without end always does).
+    """
+    ends, at = NO_END if until is None else _aware(until), now()
     row = await session.get(PoolPauseRow, pool, populate_existing=True)
-    if row is not None and only_later and _aware(row.paused_until) >= until:
+    if row is not None and only_later and (row.no_end or _aware(row.paused_until) >= ends):
         return _model(row), False
     if row is None:
         row = PoolPauseRow(pool=pool)
         session.add(row)
-    row.paused_until, row.reason, row.set_by, row.set_at = until, reason, set_by, at
+    row.paused_until, row.no_end, row.reason, row.set_by, row.set_at = ends, until is None, reason, set_by, at
     try:
         await session.commit()
     except IntegrityError:  # another sender stored the pool's first pause meanwhile: decide against it

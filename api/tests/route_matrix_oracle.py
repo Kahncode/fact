@@ -33,7 +33,8 @@ class Rule(StrEnum):
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused
     RUNNER = "runner"  # a runner of any pool, or the factory
     POOL_RUNNER = "pool_runner"  # a runner of the run's pool, or the factory: "only its own pool's runs"
-    POOL_WRITER = "pool_writer"  # a runner of the path's pool, or a factory admin or the factory: a pool's pause
+    POOL_WRITER = "pool_writer"  # a runner of the path's pool, an admin of its project, a factory admin, the factory
+    POOL_PERSON = "pool_person"  # as POOL_WRITER, people and the factory only: resuming a pool
     SERVICE = "service"  # the factory only
     RUN = "run"  # the factory, or a run token of a run of the project (none here): never a pool token
     GITHUB_JOB = "github_job"  # a GitHub runners job's OIDC token only: none sent, a credential of any other refused
@@ -60,7 +61,6 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.SIGN_IN: dict.fromkeys(Who, UNAUTHORIZED),
     Rule.RUNNER: _RUNNERS,
     Rule.POOL_RUNNER: {**_RUNNERS, Who.RUNNER_OTHER: FORBIDDEN},
-    Rule.POOL_WRITER: {**_RUNNERS, Who.FACTORY_ADMIN: PASS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.RUN: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.GITHUB_JOB: dict.fromkeys(Who, FORBIDDEN),
@@ -71,6 +71,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.ADMIN: _OPERATOR,
 }
 _ANONYMOUS_READS = {Rule.STREAM, Rule.ANON_READ}  # the only rules a request without a credential may pass
+_POOL_RULES = {Rule.POOL_WRITER, Rule.POOL_PERSON}  # a pool's pause: people as for their project's admin action
 _PROJECT_RULES = {Rule.STREAM, Rule.READ, Rule.ANON_READ, Rule.WRITE, Rule.PROJECT_ADMIN}
 _ROLED = {Who.VIEWER: 1, Who.MEMBER: 2, Who.ADMIN: 3}  # each one's rank, on the public and the private project
 _NEEDS = {Rule.STREAM: 1, Rule.READ: 1, Rule.ANON_READ: 1, Rule.WRITE: 2, Rule.PROJECT_ADMIN: 3}
@@ -97,6 +98,10 @@ def expect(rule: Rule, who: Who, case: ProjectCase) -> Outcome:
         return PASS if case is ProjectCase.PUBLIC else NOT_FOUND
     if rule in _PROJECT_RULES:
         return _project(rule, who, case)
+    if rule in _POOL_RULES:
+        if who in {Who.RUNNER, Who.RUNNER_OTHER}:  # a pool token: of the path's pool, or of another
+            return PASS if rule is Rule.POOL_WRITER and who is Who.RUNNER else FORBIDDEN
+        return _project(Rule.PROJECT_ADMIN, who, case)
     return _FIXED[rule][who]
 
 
@@ -120,7 +125,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/notifications/{notification_id}/read"): Rule.LISTED_WRITE,
     ("GET", "/api/v1/pools"): Rule.ADMIN,
     ("GET", "/api/v1/pools/{project}"): Rule.PROJECT_ADMIN,
-    ("DELETE", "/api/v1/pools/{project}/{pool}/pause"): Rule.ADMIN,
+    ("DELETE", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_PERSON,
     ("PUT", "/api/v1/pools/{project}/{pool}/pause"): Rule.POOL_WRITER,
     ("POST", "/api/v1/pools/{project}/{pool}/tokens"): Rule.PROJECT_ADMIN,
     ("DELETE", "/api/v1/pools/{project}/{pool}/tokens/{token_id}"): Rule.PROJECT_ADMIN,
@@ -176,6 +181,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runner/notifications"): Rule.RUNNER,
     ("POST", "/api/v1/runner/notifications/resolve"): Rule.RUNNER,
     ("GET", "/api/v1/runner/pools"): Rule.RUNNER,
+    ("DELETE", "/api/v1/runner/token"): Rule.RUNNER,
     ("GET", "/api/v1/runner/projects"): Rule.RUNNER,
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runner/runs/{run_id}/status"): Rule.POOL_RUNNER,

@@ -1,6 +1,9 @@
 """
 Pool tokens: shown once and stored hashed, refused once revoked, and reaching only their own pool's runs.
 
+A token is one runner: its first heartbeat binds it to its machine, the pools read lists it with what its heartbeat
+says (or as waiting to connect), and a runner revokes its own.
+
 A pool is keyed `<project>/<pool>`. Project `fact` of the test settings declares its pool `docker` in its
 `.fact/project.yaml` (`fact/docker`); `acme`, registered here too, declares a pool `docker` of its own
 (`acme/docker`), and the factory's own pool is the settings' `local` (`_factory/local`).
@@ -14,6 +17,7 @@ from typing import Any
 import pytest
 from fact.api.auth import pool_tokens
 from fact.core.auth_models import PoolToken
+from fact.core.models import MirroredTask, Run
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
@@ -169,11 +173,96 @@ async def test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both(
 
 async def test_last_used_moves_at_most_every_touch_interval(app: FastAPI) -> None:
     token = await _token(app, FACT_POOL)
-    assert await pool_tokens.pool_of(app.state.sessions, token, now=T0) == FACT_POOL
-    await pool_tokens.pool_of(app.state.sessions, token, now=T0 + timedelta(seconds=1))
+    assert (await pool_tokens.use(app.state.sessions, token, now=T0)).pool == FACT_POOL  # type: ignore[union-attr]
+    await pool_tokens.use(app.state.sessions, token, now=T0 + timedelta(seconds=1))
     (row,) = await _rows(app)
     assert pool_tokens.aware(row.last_used_at) == T0
     later = T0 + pool_tokens.TOUCH_EVERY
-    await pool_tokens.pool_of(app.state.sessions, token, now=later)
+    await pool_tokens.use(app.state.sessions, token, now=later)
     (row,) = await _rows(app)
     assert pool_tokens.aware(row.last_used_at) == later
+
+
+async def _beat(client: AsyncClient, token: str, machine: str = "machine-1", **pool: object) -> int:
+    body = {"machine_id": machine, "pools": [{"pool": FACT_POOL, "slots": 2, "free": 1, **pool}]}
+    headers = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}
+    return (await client.put("/api/v1/runner/heartbeat", json=body, headers=headers)).status_code
+
+
+async def test_a_tokens_first_heartbeat_binds_it_to_its_machine_and_another_machine_is_refused(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    token = await _token(app, FACT_POOL)
+    elsewhere = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-2"}
+    assert (await client.get("/api/v1/runner/pools", headers=elsewhere)).status_code == HTTPStatus.OK  # not bound
+
+    assert await _beat(client, token) == HTTPStatus.OK
+
+    (row,) = await _rows(app)
+    assert row.machine_id == "machine-1"
+    assert await _beat(client, token, "machine-2") == HTTPStatus.FORBIDDEN
+    refused = await client.get("/api/v1/runner/pools", headers=elsewhere)  # any runner call, not only the heartbeat
+    assert refused.status_code == HTTPStatus.FORBIDDEN
+    assert "a token of its own" in refused.json()["detail"]
+    assert await _beat(client, token) == HTTPStatus.OK
+
+
+async def test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_never_used_as_waiting(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    run_id = await _run(client)
+    async with app.state.sessions() as session:
+        task = MirroredTask(key="M1-03", project="fact", title="Bind tokens to machines")
+        session.add(task)
+        await session.flush()
+        (await session.get_one(Run, run_id)).task_id = task.id
+        await session.commit()
+    token = await _token(app, FACT_POOL)
+    waiting = (await client.post("/api/v1/pools/fact/docker/tokens", json={"name": "Runner 2"})).json()["record"]
+    value = "sk-secret-value"  # pragma: allowlist secret
+    assert await _beat(client, token, missing_secrets=[f"CODEX_API_KEY={value}"]) == HTTPStatus.UNPROCESSABLE_CONTENT
+    beat = {"runs": [run_id], "version": "0.9.0", "missing_secrets": ["CODEX_API_KEY"]}
+    assert await _beat(client, token, **beat) == HTTPStatus.OK
+
+    listed = await client.get("/api/v1/pools/fact")
+
+    pool = next(p for p in listed.json() if p["name"] == FACT_POOL)
+    (runner,) = pool["connections"]
+    assert {k: runner[k] for k in ("name", "machine_id", "connected", "slots", "free", "version")} == {
+        "name": "test",
+        "machine_id": "machine-1",
+        "connected": True,
+        "slots": 2,
+        "free": 1,
+        "version": "0.9.0",
+    }
+    assert runner["missing_secrets"] == ["CODEX_API_KEY"]
+    assert runner["runs"] == [{"id": run_id, "task_key": "M1-03", "title": "Bind tokens to machines"}]
+    assert pool["waiting"] == [waiting]  # made, never joined: "Waiting to connect"
+    assert (pool["pool_type"], pool["max_concurrent_runs"], pool["pause"]) == ("docker", 3, None)
+    assert value not in listed.text
+    factory = next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == FACT_POOL)
+    assert factory["connections"] == pool["connections"]
+
+
+async def test_a_runner_revokes_the_token_it_calls_with_and_nothing_else(app: FastAPI, client: AsyncClient) -> None:
+    mine, other_pool, same_pool = (
+        await _token(app, FACT_POOL),
+        await _token(app, ACME_POOL),
+        await _token(app, FACT_POOL),
+    )
+    assert await _beat(client, mine) == HTTPStatus.OK
+    both = _as_runner(mine, other_pool)
+
+    revoked = await client.delete("/api/v1/runner/token", headers=both)
+
+    assert revoked.status_code == HTTPStatus.NO_CONTENT
+    rows = {r.token_hash: r for r in await _rows(app)}
+    assert rows[pool_tokens.token_hash(mine)].revoked_at is not None
+    assert rows[pool_tokens.token_hash(other_pool)].revoked_at is None
+    assert rows[pool_tokens.token_hash(same_pool)].revoked_at is None
+    assert (await client.get("/api/v1/runner/pools", headers=_as_runner(mine))).status_code == HTTPStatus.UNAUTHORIZED
+    assert (await client.get("/api/v1/runner/pools", headers=_as_runner(other_pool))).status_code == HTTPStatus.OK
+    pool = next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == FACT_POOL)
+    assert pool["connections"] == []  # the runner it was is listed no more
+    assert (await client.delete("/api/v1/runner/token")).status_code == HTTPStatus.BAD_REQUEST  # no pool token

@@ -5,11 +5,9 @@ A person's viewer carries their factory admin flag and the roles that count now,
 (`fact.api.auth.access.load_access`) once per request, so `can` and `listed` decide without another read.
 """
 
-from http import HTTPStatus
-
 from fact.api.auth.access import ANONYMOUS, Principal, Viewer, load_access
-from fact.api.auth.authenticator import MACHINE_HEADER, BadCredentialError, Caller, NoMachineIdError
-from fact.api.auth.guard import INVALID, unauthorized
+from fact.api.auth.authenticator import Caller
+from fact.api.auth.guard import INVALID, identify, unauthorized
 from fact.api.auth.webhook import signed
 from fastapi import HTTPException, Request
 
@@ -43,12 +41,7 @@ async def resolve_viewer(request: Request, *, webhook: bool = False) -> Viewer:
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is not None:
         return viewer_of(caller)
-    try:
-        return viewer_of(await request.app.state.auth.identify(request))
-    except BadCredentialError:
-        raise unauthorized(INVALID) from None
-    except NoMachineIdError:
-        raise HTTPException(HTTPStatus.BAD_REQUEST, f"a runner names its machine in {MACHINE_HEADER}") from None
+    return viewer_of(await identify(request))
 
 
 async def lenient_viewer(request: Request) -> Viewer:

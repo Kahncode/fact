@@ -38,6 +38,7 @@ from fact.worker.generation import (
     record_dropped,
     record_replaced,
 )
+from fact.worker.load_errors import SECRET, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins
 from fact.worker.refusals import (
@@ -211,16 +212,23 @@ def version_ops(
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         # only a runner builds (or finds) its sandbox images: the control worker runs no container
-        version = await load_project(
-            project,
-            home,
-            local.remote_url,
-            settings.pinned_dir,
-            factory,
-            sha=sha,
-            settings=settings,
-            build_sandboxes=not control,
-        )
+        try:
+            version = await load_project(
+                project,
+                home,
+                local.remote_url,
+                settings.pinned_dir,
+                factory,
+                sha=sha,
+                settings=settings,
+                build_sandboxes=not control,
+            )
+        except WorkflowLoadError as exc:
+            if workers.machine is not None and exc.cause == SECRET and exc.pool:  # its heartbeat names them
+                workers.machine.missing_secrets[exc.pool] = sorted(exc.subject.split(","))
+            raise
+        if workers.machine is not None:
+            workers.machine.missing_secrets.pop(version.pool.name, None)
         if control:  # the version's repositories, recorded by the API: the one serving it decides
             await admit(workers.http, settings.api_url, version)
         return version
