@@ -1,0 +1,135 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { ProblemBanner } from "@/components/home/banners";
+import { asSignedIn } from "@/test/read-only";
+import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
+
+// The project's one banner (docs/spec/11-ui-and-notifications.md, Project problems): its most severe problem, styled by
+// its severity, its action for an admin alone.
+
+const SHA = "a".repeat(40);
+
+const ACME = {
+  id: 1,
+  name: "acme",
+  home_repo: "example/acme",
+  path: null,
+  paused: false,
+  status: "active",
+  repositories: [],
+  held: [],
+  visibility: "private",
+  access: "admin",
+  open_runs: 0,
+} satisfies Schemas["ProjectOut"];
+
+const REFUSED = {
+  case: "config_refused",
+  severity: "error",
+  title: "The worker refused `.fact/` of acme: no version of it runs until it is fixed.",
+  detail: "ImportError: cannot import name 'gate'",
+  refusal: {
+    class: "project",
+    worker: "control",
+    home_sha: SHA,
+    file: ".fact/project.yaml",
+    line: 3,
+  },
+} satisfies Schemas["ProjectProblem"];
+
+const PAUSED = {
+  case: "project_paused",
+  severity: "info",
+  title: "Paused. No new tasks start in acme; runs in progress continue.",
+  detail: "",
+} satisfies Schemas["ProjectProblem"];
+
+function serve(problems: Schemas["ProjectProblem"][]) {
+  const resumed: string[] = [];
+  server.use(
+    http.get("/api/v1/projects/{project}/problems", ({ response }) => response(200).json(problems)),
+    http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
+    http.get("/api/v1/version", ({ response }) =>
+      response(200).json({ fact_version: "0.4.1", factory_sha: SHA, open: [] }),
+    ),
+    http.post("/api/v1/projects/{project}/resume", ({ params, response }) => {
+      resumed.push(params.project);
+      return response(200).json({ ...ACME, paused: false });
+    }),
+  );
+  return resumed;
+}
+
+test("an admin sees a refused config with no version running as an error banner with Fix with AI", async () => {
+  serve([REFUSED, PAUSED]);
+  const { router } = renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  // the most severe alone: the paused project is in the Inbox, not here
+  expect(banner).toHaveTextContent("The worker refused .fact/ of acme: no version of it runs");
+  expect(banner).not.toHaveTextContent("Paused");
+  expect(banner).toHaveAttribute("data-tone", "error");
+  const fix = await within(banner).findByRole("button", { name: "Fix with AI" });
+  await waitFor(() => {
+    expect(fix).toBeEnabled();
+  });
+  fireEvent.click(fix);
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+  });
+  const message = (router.state.location.search as { message?: string }).message ?? "";
+  expect(message).toContain("ImportError: cannot import name 'gate'");
+});
+
+test("a member sees the same banner with no action", async () => {
+  serve([REFUSED]);
+  renderWithRouter(asSignedIn("write", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent("The worker refused .fact/ of acme");
+  expect(within(banner).queryByRole("button")).not.toBeInTheDocument();
+});
+
+test("a refusal while an older version runs is a warning", async () => {
+  serve([
+    { ...REFUSED, severity: "warning", title: "The worker refused the newest `.fact/` of acme." },
+  ]);
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  expect(await screen.findByRole("status")).toHaveAttribute("data-tone", "attention");
+});
+
+test("the paused banner is case 8: info, and an admin's Resume resumes the project", async () => {
+  const resumed = serve([PAUSED]);
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  expect(banner).toHaveTextContent(
+    "Paused. No new tasks start in acme; runs in progress continue.",
+  );
+  expect(banner).toHaveAttribute("data-tone", "neutral");
+  fireEvent.click(within(banner).getByRole("button", { name: "Resume" }));
+  await waitFor(() => {
+    expect(resumed).toEqual(["acme"]);
+  });
+});
+
+test("no runner connected leads an admin to connect one", async () => {
+  serve([
+    {
+      case: "no_runner",
+      severity: "error",
+      title: "No runner connected: nothing in this project runs until a machine joins its pool.",
+      detail: "",
+    },
+  ]);
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+  const banner = await screen.findByRole("status");
+  expect(within(banner).getByRole("link", { name: "Connect a runner" })).toHaveAttribute(
+    "href",
+    "/projects/acme/settings",
+  );
+});

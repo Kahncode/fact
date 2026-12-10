@@ -14,8 +14,8 @@ on every machine of the pool. `start_next`:
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
-5. starts nothing while the pool is paused, by its own pause or that of a pool whose `blocks` names it
-   (`fact.api.pool_pauses`): the hold `pool_paused`, with who set it and until when, before any candidate is read;
+5. starts nothing while the pool is paused (`fact.api.pool_pauses`): the hold `pool_paused`, with who set it and until
+   when, before any candidate is read;
 6. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected, or
    every free slot taken since their last heartbeat), or when no candidate is ready (`fact.api.candidates`: the
    project with the fewest active runs in the pool first, then each project's own order);
@@ -44,7 +44,7 @@ from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.pool_lock import Lease, pool_lease
-from fact.api.pools import Member, all_pools, catalog, counted, every_pool, in_pool, members, pool_held, read_member
+from fact.api.pools import Member, all_pools, counted, every_pool, in_pool, members, pool_held, read_member
 from fact.api.projects import lookup, registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project, held_by_project, slot_requests
@@ -139,14 +139,13 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         if sum(held.get(m.project, 0) for m in counted(found_members, pool.name)) >= pool.max_concurrent_runs:
             return NextStart(pool=pool.name, reason=f"max_concurrent_runs {pool.max_concurrent_runs} reached")
         requests = await slot_requests(session, [m.project for m in on])
-        pools = catalog(settings, found_members)
     skipped: list[Skipped] = []
     if requests and (granted := await _grant_first(state, pool.name, requests, lease, skipped)) is not None:
         return granted
     if reason := await _no_new_task(state, on, ignore_switch=ignore_switch):
         return NextStart(pool=pool.name, skipped=skipped, reason=reason)
     async with state.sessions() as session:
-        if held_by := await pool_held(session, pool, pools):
+        if held_by := await pool_held(session, pool):
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:

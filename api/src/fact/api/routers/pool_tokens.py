@@ -91,7 +91,7 @@ class RunnerPoolOut(BaseModel):
     tokens: list[PoolTokenOut]
     runners: list[RunnerSeen] = Field(default_factory=list)  # connected: seen within the last two minutes
     hold: str = ""  # why its runners take no new run: none connected, none free
-    pause: PoolPause | None = None  # its own pause or a blocking pool's, while it holds (`fact.core.pool_pause`)
+    pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
     max_concurrent_runs: int | None = None  # its cap; null for a pool no one declares
     slots_held: int = 0  # the runs of its project holding one of its slots
     connections: list[RunnerOut] = Field(default_factory=list)  # one per runner: a token bound to its machine

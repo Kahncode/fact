@@ -15,8 +15,8 @@ When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour
 a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
 ends: it neither reads nor writes meanwhile. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
-Pools served by other runners on the same subscription are paused through a `blocks` list, not by this runner (A
-runner pool can be paused).
+Pools served by other runners on the same subscription are paused by those runners, which see the same windows in
+their own steps (A runner pool can be paused).
 """
 
 import asyncio

@@ -2219,7 +2219,11 @@
           "step_notice",
           "draft_saved",
           "error",
-          "secret_scrubbed"
+          "secret_scrubbed",
+          "no_runner",
+          "runner_problem",
+          "pool_paused",
+          "project_paused"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -3059,6 +3063,22 @@
         "title": "PoolTokenOut",
         "type": "object"
       },
+      "ProblemCase": {
+        "description": "The cases of Project problems, in their order within a severity.",
+        "enum": [
+          "config_refused",
+          "factory_held",
+          "repository_to_confirm",
+          "no_runner",
+          "runner_problem",
+          "deprecated_config",
+          "pool_reserve",
+          "project_paused",
+          "pool_paused"
+        ],
+        "title": "ProblemCase",
+        "type": "string"
+      },
       "ProjectActivity": {
         "properties": {
           "cost_unknown_steps": {
@@ -3639,6 +3659,87 @@
           "repositories"
         ],
         "title": "ProjectOut",
+        "type": "object"
+      },
+      "ProjectProblem": {
+        "description": "One problem of a project: the banner's line and its Inbox item.",
+        "properties": {
+          "case": {
+            "$ref": "#/components/schemas/ProblemCase"
+          },
+          "dedupe_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dedupe Key"
+          },
+          "detail": {
+            "default": "",
+            "title": "Detail",
+            "type": "string"
+          },
+          "machine_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Machine Id"
+          },
+          "notification_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notification Id"
+          },
+          "pool": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pool"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "severity": {
+            "$ref": "#/components/schemas/NotificationSeverity"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case",
+          "severity",
+          "title"
+        ],
+        "title": "ProjectProblem",
         "type": "object"
       },
       "ProjectRepositorySetup": {
@@ -5857,14 +5958,6 @@
         "additionalProperties": false,
         "description": "A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).\n\n`local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra\n`docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`\ndispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits\nand arguments. `workflow` means something only there.",
         "properties": {
-          "blocks": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Blocks",
-            "type": "array"
-          },
           "cpus": {
             "default": 4,
             "exclusiveMinimum": 0.0,
@@ -10196,7 +10289,7 @@
     },
     "/api/v1/pools/{project}/{pool}/pause": {
       "delete": {
-        "description": "Clear the pool's pause, then fill it and the pools it blocks.",
+        "description": "Clear the pool's pause, then fill it.",
         "operationId": "clear_pool_pause_api_v1_pools__project___pool__pause_delete",
         "parameters": [
           {
@@ -11379,6 +11472,50 @@
           }
         },
         "summary": "New Session"
+      }
+    },
+    "/api/v1/projects/{project}/problems": {
+      "get": {
+        "description": "List what stops or weakens the project now, ordered: errors, warnings, info, then the cases' order.",
+        "operationId": "get_project_problems_api_v1_projects__project__problems_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectProblem"
+                  },
+                  "title": "Response Get Project Problems Api V1 Projects  Project  Problems Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Project Problems"
       }
     },
     "/api/v1/projects/{project}/repositories": {
@@ -13288,7 +13425,7 @@
     },
     "/api/v1/runner/notifications/resolve": {
       "post": {
-        "description": "Resolve a `machine` refusal of the runner's own machine: the same cause passes on it now.",
+        "description": "Resolve a `machine` refusal of the runner's own machine, the factory's and its projects': the cause passes now.",
         "operationId": "runner_resolve_api_v1_runner_notifications_resolve_post",
         "requestBody": {
           "content": {

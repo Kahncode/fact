@@ -116,7 +116,7 @@ class ProjectConfig(_Model):
     @field_validator("pools")
     @classmethod
     def _valid_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
-        """Refuse two pools of one name, and a `blocks` naming the pool itself or a pool the project does not declare."""
+        """Refuse an empty list and two pools of one name."""
         if not pools:
             msg = "declare at least one pool (none declared: the project has one `local` pool)"
             raise ValueError(msg)

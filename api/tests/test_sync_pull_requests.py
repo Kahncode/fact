@@ -53,9 +53,10 @@ async def _sync(app: FastAPI, github: MirrorGitHub) -> None:
 
 
 async def _state(client: AsyncClient, run_id: str) -> tuple[str, int]:
-    """Return the change set's state and how many notifications are left in the inbox."""
+    """Return the change set's state and how many of the run's notifications are left in the inbox."""
     outputs = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
-    return outputs[0]["state"], len((await client.get("/api/v1/notifications")).json()["items"])
+    items = (await client.get("/api/v1/notifications")).json()["items"]
+    return outputs[0]["state"], len([n for n in items if n["run_id"] == run_id])
 
 
 @pytest.mark.parametrize(("second", "ended"), [("merged", "merged"), ("closed", "closed")])

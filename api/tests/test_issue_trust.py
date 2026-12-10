@@ -14,6 +14,7 @@ import pytest
 from fact.api.mirror.compute import load
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start
+from fact.core.enums import NotificationType
 from fact.core.github import app as github_app
 from fact.core.models import Notification, Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -63,8 +64,10 @@ async def _trust(app: FastAPI) -> tuple[str | None, str | None, str | None]:
 
 
 async def _notifications(app: FastAPI) -> list[tuple[str, str]]:
+    """Return the `task_held` notifications: a sync pass also keeps the project problems' (no runner connected)."""
+    query = select(Notification).where(Notification.notification_type == NotificationType.TASK_HELD)
     async with app.state.sessions() as session:
-        return [(n.title, n.body) for n in await session.scalars(select(Notification).order_by(Notification.id))]
+        return [(n.title, n.body) for n in await session.scalars(query.order_by(Notification.id))]
 
 
 @pytest.mark.parametrize(

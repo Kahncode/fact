@@ -48,8 +48,7 @@ interactive:
 # The factory's own runner pool: where the factory project's runs (`_factory`, its .fact/ in factory/ here: the work
 # fact does for itself, such as onboarding a project) execute, and how many go at once. It serves `_factory` alone:
 # every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is there). Its runners
-# poll the queue `runner-_factory.<name>`. `blocks: [<pool>, ...]` names the factory pools this one makes unavailable
-# while it is paused (pools whose runners use the same Claude subscription); neither itself nor an unknown pool.
+# poll the queue `runner-_factory.<name>`.
 pools:
   - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
     type: docker
