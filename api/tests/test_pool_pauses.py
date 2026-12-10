@@ -1,5 +1,7 @@
 """
-A runner pool's pause: a runner of the pool writes it and only moves it later, and a person clears it.
+A runner pool's pause: a runner writes it until a time, later only; a person's has no end and a person clears it.
+
+A person is an admin of the pool's project or a factory admin; no runner shortens their pause.
 
 While it lasts `start_next` starts no new task in the pool nor in a pool its `blocks` names; a run asking for a slot
 and a person's start go on. Acme's pool `cloud` blocks its pool `local`, where its issues run; Temporal is a fake
@@ -12,17 +14,22 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_next, start_ready
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.core.factory_project import DEFAULT_ORGANIZATION
+from fact.core.models import Project
 from fact.core.scheduler import Hold
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from mirror_github import FakeApp
 from people import admin_cookie, cookie_headers
+from people import person as add_person
 from scheduler_env import FakeTemporal, connect_runner, write_config
+from sqlalchemy import select
 
 POOL, CLOUD = "acme/local", "acme/cloud"
 PAUSE = "/api/v1/pools/acme/local/pause"
@@ -156,18 +163,60 @@ async def test_a_pause_that_ended_holds_the_pool_no_more_at_the_next_start_ready
     assert temporal.started == ["run-gh-acme-app-4-1"]
 
 
-async def test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear(
+async def _as(app: FastAPI, cookie: str) -> AsyncClient:
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    return AsyncClient(transport=transport, base_url="http://test", headers=cookie_headers(cookie, "http://test"))
+
+
+async def test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_member_cannot(
+    app: FastAPI, temporal: FakeTemporal
+) -> None:
+    async with app.state.sessions() as session, session.begin():  # out of the dev organization: roles count
+        acme = await session.scalar(select(Project).where(Project.name == "acme"))
+        assert acme is not None
+        acme.organization = (await organizations.ensure(session))[DEFAULT_ORGANIZATION]
+    admin = await _as(app, await add_person(app, "ada", {"acme": "admin"}, login="ada"))
+    member = await _as(app, await add_person(app, "bob", {"acme": "member"}, login="bob"))
+    stranger = await _as(app, await add_person(app, "cy", login="cy"))
+    async with admin, member, stranger:
+        reason = {"reason": "moving the PC"}
+        assert (await member.put(PAUSE, json=reason)).status_code == HTTPStatus.FORBIDDEN
+        assert (await stranger.put(PAUSE, json=reason)).status_code == HTTPStatus.NOT_FOUND
+        assert (await admin.put(PAUSE, json=_body(UNTIL))).status_code == HTTPStatus.UNPROCESSABLE_CONTENT  # no end
+
+        paused = await admin.put(PAUSE, json=reason)
+
+        assert paused.status_code == HTTPStatus.OK, paused.text
+        pause = paused.json()["pause"]
+        assert (pause["paused_until"], pause["set_by"], pause["reason"]) == (None, "person ada", "moving the PC")
+        result = await start_next(app.state, POOL)
+        assert (result.hold, temporal.started) == (Hold.POOL_PAUSED, [])
+        assert "until resumed" in result.reason
+        listed = next(p for p in (await admin.get("/api/v1/pools/acme")).json() if p["name"] == POOL)
+        assert listed["pause"] == pause
+        assert (await member.delete(PAUSE)).status_code == HTTPStatus.FORBIDDEN
+
+        resumed = await admin.delete(PAUSE)
+
+        assert resumed.status_code == HTTPStatus.NO_CONTENT
+        assert temporal.started == ["run-gh-acme-app-4-1"]  # filled after the response, with no sync pass
+
+
+async def test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_persons(
     app: FastAPI, client: AsyncClient, person: AsyncClient, temporal: FakeTemporal
 ) -> None:
     runner = await _runner(app)
     await client.put(PAUSE, json=_body(UNTIL), headers=runner)
-    moved = await person.put(PAUSE, json=_body(UNTIL - timedelta(minutes=30), "a person"))
-    assert (moved.json()["changed"], moved.json()["pause"]["set_by"]) == (True, "person factory admin")
+    assert (await client.put(PAUSE, json={"reason": "no end"}, headers=runner)).status_code == (
+        HTTPStatus.UNPROCESSABLE_CONTENT  # a runner's pause has a time
+    )
+    held = await person.put(PAUSE, json={"reason": "a person"})
+    assert (held.json()["changed"], held.json()["pause"]["paused_until"]) == (True, None)
 
+    later = await client.put(PAUSE, json=_body(UNTIL + timedelta(days=30), "weekly"), headers=runner)
+
+    assert (later.json()["changed"], later.json()["pause"]) == (False, held.json()["pause"])
     assert (await client.delete(PAUSE, headers=runner)).status_code == HTTPStatus.FORBIDDEN
     assert temporal.started == []
-    cleared = await person.delete(PAUSE)
-
-    assert cleared.status_code == HTTPStatus.NO_CONTENT
-    assert temporal.started == ["run-gh-acme-app-4-1"]  # filled after the response, with no sync pass
+    assert (await person.delete(PAUSE)).status_code == HTTPStatus.NO_CONTENT
     assert next(p for p in (await client.get("/api/v1/pools")).json() if p["name"] == POOL)["pause"] is None

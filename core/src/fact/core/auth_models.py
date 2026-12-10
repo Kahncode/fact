@@ -21,7 +21,9 @@ class PoolToken(Base):
     """
     A runner pool's token (`fact.api.auth.pool_tokens`): the long-lived key its runners join with, stored hashed.
 
-    Several per pool, for rotation; a revoked one stays, refused. `name` is a label for people.
+    Each is one runner (`docs/spec/19-cloud.md`, Connecting a runner): its first heartbeat binds it to that machine
+    (`machine_id`), and from then on a call with it from another machine is refused. A revoked one stays, refused.
+    `name` is a label for people.
     """
 
     __tablename__ = "pool_tokens"
@@ -33,3 +35,4 @@ class PoolToken(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    machine_id: Mapped[str | None] = mapped_column(String(200), nullable=True)  # None: never heartbeat yet

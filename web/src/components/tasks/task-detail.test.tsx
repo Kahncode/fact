@@ -88,7 +88,7 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
   expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
   const done = within(card).getByRole("button", { name: "Done" });
   // what the person did, for the task's next run: optional, sent with the release
-  fireEvent.change(within(card).getByRole("textbox", { name: "Instructions for the next run" }), {
+  fireEvent.change(within(card).getByRole("textbox", { name: /^Instructions for the next run/ }), {
     target: { value: " I rotated the key. " },
   });
   fireEvent.click(done);
@@ -273,7 +273,7 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
 
   fireEvent.click(screen.getByRole("button", { name: "Run now" }));
   // its form, under the header: Enter in its field starts with no instructions
-  const field = await screen.findByRole("textbox", { name: "Instructions for the next run" });
+  const field = await screen.findByRole("textbox", { name: /^Instructions for the next run/ });
   expect(field).toHaveFocus();
   fireEvent.keyDown(field, { key: "Enter" });
 
@@ -439,7 +439,7 @@ test("Drop opens a form under the header, and Enter drops the task with the note
 
   fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
   const form = screen.getByRole("form", { name: "Drop task" });
-  const note = within(form).getByRole("textbox", { name: "Why drop it" });
+  const note = within(form).getByRole("textbox", { name: /^Reason/ });
   fireEvent.change(note, { target: { value: "Not worth it" } });
   fireEvent.keyDown(note, { key: "Enter" });
 

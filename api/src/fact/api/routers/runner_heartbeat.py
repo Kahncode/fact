@@ -1,25 +1,32 @@
 """
-`PUT /api/v1/runner/heartbeat` (`runner`): a runner advertises its live capacity, every `HEARTBEAT_S`.
+A runner's connection (`runner` routes): its heartbeat, and revoking its own token.
 
-The body names its machine and, for each pool it serves, its slots and how many are free: slots only, as usage pauses
+`PUT /api/v1/runner/heartbeat`: a runner advertises its live capacity, every `HEARTBEAT_S`. The body names its machine
+and, for each pool it serves, its slots and how many are free, the ids of the runs holding its slots, its fact version
+and the names of the secrets its project's harnesses reference that it lacks (never a value): no usage, as usage pauses
 a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses`). The API keeps it
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass. A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
-which must be the body's.
+which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
+call with it from another machine is refused (403).
+
+`DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (`fact runner leave`
+and `uninstall`), so the runner is listed no more.
 """
 
 from http import HTTPStatus
 from typing import Annotated
 
-from fact.api import capacity
-from fact.api.auth import RUNNER
+from fact.api import audit, capacity
+from fact.api.auth import RUNNER, pool_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
 from fact.api.scheduler import start_ready
+from fact.core.auth_models import PoolToken
 from fact.core.models import utcnow
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,7 +45,8 @@ class RunnerHeartbeatOut(BaseModel):
     woke: list[str] = Field(default_factory=list)  # the pools whose capacity came back: `start_next` fills them now
 
 
-def _check_caller(request: Request, body: RunnerHeartbeatIn) -> None:
+async def _check_caller(request: Request, session: AsyncSession, body: RunnerHeartbeatIn) -> None:
+    """Refuse another machine or another pool's slots; bind the caller's tokens not bound yet to its machine."""
     caller: Caller | None = getattr(request.state, "caller", None)
     if caller is None or caller.pools is None:
         return
@@ -47,6 +55,9 @@ def _check_caller(request: Request, body: RunnerHeartbeatIn) -> None:
     if others := sorted({p.pool for p in body.pools} - caller.pools):
         held = ", ".join(sorted(caller.pools))
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {held} cannot advertise {', '.join(others)}")
+    if elsewhere := await pool_tokens.bind(session, list(caller.token_ids), body.machine_id):
+        token = elsewhere[0]  # another machine's first heartbeat bound it a moment before
+        raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
 
 
 @router.put("/runner/heartbeat", dependencies=[RUNNER, runner()])
@@ -54,8 +65,23 @@ async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
 ) -> RunnerHeartbeatOut:
     """Record the runner's free slots on each pool it serves; fill each pool whose capacity came back."""
-    _check_caller(request, body)
+    await _check_caller(request, session, body)
     woke = await capacity.record(session, body.machine_id, body.pools, utcnow())
     for pool in woke:
         background.add_task(start_ready, request.app.state, pool)
     return RunnerHeartbeatOut(woke=woke)
+
+
+@router.delete("/runner/token", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner()])
+async def revoke_own_token(request: Request, session: Session) -> Response:
+    """Revoke the pool token this call came with (its Bearer token), and no other."""
+    caller: Caller | None = getattr(request.state, "caller", None)
+    if caller is None or not caller.token_ids or caller.pools is None:
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "only a pool token revokes itself")
+    token_id = caller.token_ids[0]
+    found = await session.get(PoolToken, token_id)
+    if found is None or not await pool_tokens.revoke(session, found.pool, token_id):
+        raise HTTPException(HTTPStatus.NOT_FOUND, "this pool token is revoked already")
+    await audit.record(session, request, "pool.token_revoke", found.pool, detail={"token_id": token_id})
+    await session.commit()
+    return Response(status_code=HTTPStatus.NO_CONTENT)

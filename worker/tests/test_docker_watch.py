@@ -27,6 +27,11 @@ class Docker:
             raise DockerUnavailableError(msg)
 
 
+def _slots(advertiser: Advertiser) -> list[dict]:
+    keys = ("pool", "type", "slots", "free", "hold")
+    return [{k: p[k] for k in keys} for p in advertiser.heartbeat()["pools"]]
+
+
 async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_docker_answers(tmp_path: Path) -> None:
     calls: list[tuple[str, dict]] = []
 
@@ -45,9 +50,7 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
         await watch.check()
         await watch.check()  # still down: one refusal
 
-        assert advertiser.heartbeat()["pools"] == [
-            {"pool": "docker", "type": "docker", "slots": 2, "free": 0, "hold": HOLD}
-        ]
+        assert _slots(advertiser) == [{"pool": "docker", "type": "docker", "slots": 2, "free": 0, "hold": HOLD}]
         assert slots.free() == 0  # its slots poll for no run
         ((path, body),) = calls
         assert (path, body["project"], body["dedupe_key"]) == ("/api/v1/runner/notifications", None, KEY)
@@ -57,7 +60,5 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
         docker.up = True
         await watch.check()
 
-        assert advertiser.heartbeat()["pools"] == [
-            {"pool": "docker", "type": "docker", "slots": 2, "free": 2, "hold": None}
-        ]
+        assert _slots(advertiser) == [{"pool": "docker", "type": "docker", "slots": 2, "free": 2, "hold": None}]
         assert calls[1:] == [("/api/v1/runner/notifications/resolve", {"dedupe_key": KEY})]

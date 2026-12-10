@@ -4,9 +4,9 @@ heartbeat type: `runner_heartbeats.type`, how a runner runs the pool it advertis
 A runner decides how it runs a pool (`docs/spec/19-cloud.md`), and its heartbeat says it. Additive: one nullable
 column, None for a runner that does not say.
 
-Revision ID: b8d0f2a4c6e9
-Revises: a7c9e1f3b5d8
-Create Date: 2026-12-10 18:00:00.000000
+Revision ID: c9e1f3a5b7d0
+Revises: b8d0f2a4c6e9
+Create Date: 2026-12-10 19:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,8 +14,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "b8d0f2a4c6e9"
-down_revision: str | None = "a7c9e1f3b5d8"
+revision: str = "c9e1f3a5b7d0"
+down_revision: str | None = "b8d0f2a4c6e9"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

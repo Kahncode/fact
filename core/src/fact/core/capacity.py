@@ -3,7 +3,8 @@ A runner pool's live capacity: the free slots its connected runners advertise (`
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
 each pool it serves how it runs it (`type`), its slots and how many are free, and `hold` while it holds its slots (Docker unavailable on a
-`docker` pool). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
+`docker` pool), with the ids of the runs holding its slots, its fact version and the names of the secrets its project's
+harnesses reference that it lacks (names only, never a value). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
 (`fact.core.pool_pause`). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
 `capacity_hold` says why a pool takes none.
@@ -12,7 +13,7 @@ a new task only within the free slots the pool's connected runners advertise (`f
 from datetime import datetime, timedelta
 
 from fact.core.pools import PoolType
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 HEARTBEAT_S = 30.0  # how often a runner advertises its slots
 GONE_AFTER = timedelta(minutes=2)  # a runner unseen this long counts as gone
@@ -29,6 +30,9 @@ class RunnerSeen(BaseModel):
     last_seen: datetime
     hold: str | None = None  # why it advertises no free slot (Docker unavailable on a docker pool)
     type: PoolType | None = None  # how it runs the pool, `docker` or `local` (None: a runner that does not say)
+    version: str | None = None  # its fact version (`fact.core.version.VERSION`); None from a runner predating it
+    runs: list[str] = Field(default_factory=list)  # the ids of the runs holding one of its slots
+    missing_secrets: list[str] = Field(default_factory=list)  # secret names its harnesses reference that it lacks
 
 
 def free_slots(runners: list[RunnerSeen]) -> int:

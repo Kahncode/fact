@@ -164,8 +164,8 @@ async def test_a_pools_pause_takes_a_runner_of_that_pool_or_a_person_and_only_a_
         await anonymous.put("/api/v1/pools/_factory/local/pause", json=body, headers=runner)
     ).status_code == HTTPStatus.OK
     assert (
-        await anonymous.put("/api/v1/pools/_factory/local/pause", json=body, headers=cookie)
-    ).status_code == HTTPStatus.OK
+        await anonymous.put("/api/v1/pools/_factory/local/pause", json={"reason": "a person's"}, headers=cookie)
+    ).status_code == HTTPStatus.OK  # a person's pause has no end
     assert (
         await anonymous.delete("/api/v1/pools/_factory/local/pause", headers=runner)
     ).status_code == HTTPStatus.FORBIDDEN

@@ -23,7 +23,7 @@ export function RepositoryPicker({
   const reachable = useQuery(reachableRepositoriesQuery);
   const [filter, setFilter] = useState("");
   if (reachable.isPending) {
-    return <Loading label="Listing the repositories the GitHub App reaches…" />;
+    return <Loading label="Loading the repositories fact can reach on GitHub…" />;
   }
   if (reachable.isError) {
     return (

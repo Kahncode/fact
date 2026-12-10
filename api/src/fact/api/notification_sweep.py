@@ -7,7 +7,8 @@ The task sync's notification sweep, once per pass: what an event missed, read fr
   run-less); a running run's is left to its end;
 - the `run_failed` of a finished run whose task's mirror row is closed;
 - the `prs_ready` of a run whose change set output is recorded `merged` or `closed`, and one created before a
-  `wait_for_review` step of its run finished: a review answered it (a later round sends its own);
+  `wait_for_review` step of its run finished on a review that answered it (`answers_review`: not a Comment review's
+  reply-only round; a later round sends its own);
 - the `task_filed` of a task whose mirror row is `fact:ready`, running or closed, or that has a run
   (`fact.api.filed_notifications.resolve_triaged`).
 
@@ -16,13 +17,15 @@ left as it is. `notify_held_tasks` (`fact.api.held_notifications`) is its other 
 the `task_held` of every held task without one.
 """
 
+from datetime import datetime
+
 from fact.api.filed_notifications import resolve_triaged
 from fact.api.held_notifications import is_held
-from fact.api.notification_resolve import ENDED_CHANGE_SET, resolve
+from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationType, OutputType, RunStatus, StepExecutor, StepStatus
 from fact.core.models import MirroredTask, Notification, Run, RunOutputRow, Step
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -47,19 +50,29 @@ async def resolve_stale(session: AsyncSession) -> int:
 
 
 async def _answered_reviews(session: AsyncSession) -> int:
-    """Resolve each `prs_ready` created before its run's latest finished `wait_for_review` step ended."""
-    waits = (
-        select(Step.run_id, func.max(Step.ended_at).label("ended"))
-        .where(Step.stage_id == WAIT_FOR_REVIEW, Step.executor == StepExecutor.GATE, Step.status == StepStatus.FINISHED)
-        .group_by(Step.run_id)
-        .subquery()
+    """Resolve each `prs_ready` created before the latest `wait_for_review` step of its run that answered a review."""
+    asked = select(Notification.run_id).where(
+        Notification.notification_type == NotificationType.PRS_READY, Notification.resolved_at.is_(None)
     )
-    answered = (
-        select(Notification.id)
-        .join(waits, waits.c.run_id == Notification.run_id)
-        .where(Notification.notification_type == NotificationType.PRS_READY, Notification.created_at < waits.c.ended)
+    waits = await session.scalars(
+        select(Step).where(
+            Step.stage_id == WAIT_FOR_REVIEW,
+            Step.executor == StepExecutor.GATE,
+            Step.status == StepStatus.FINISHED,
+            Step.ended_at.is_not(None),
+            Step.run_id.in_(asked),
+        )
     )
-    return await resolve(session, Notification.id.in_(answered))
+    answered: dict[str, datetime] = {}
+    for wait in waits:
+        if answers_review(wait) and wait.ended_at is not None:
+            answered[wait.run_id] = max(answered.get(wait.run_id, wait.ended_at), wait.ended_at)
+    if not answered:
+        return 0
+    before = or_(
+        *(and_(Notification.run_id == run_id, Notification.created_at < ended) for run_id, ended in answered.items())
+    )
+    return await resolve(session, Notification.notification_type == NotificationType.PRS_READY, before)
 
 
 async def _released_holds(session: AsyncSession) -> int:

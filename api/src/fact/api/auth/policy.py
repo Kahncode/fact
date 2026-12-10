@@ -6,7 +6,8 @@ A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `
 `listed()` (a list across projects, which the route narrows to what `listed` lets through: projects, search,
 notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
-`pool_writer()` (a runner of the path's pool, `/pools/{project}/{pool}`, or a factory admin: a pool's pause), `github_job()` (a GitHub runners
+`pool_writer()` (a runner of the path's pool, `/pools/{project}/{pool}`, an admin of the pool's project, or a
+factory admin: a pool's pause), `github_job()` (a GitHub runners
 job's OIDC token alone: the exchange for its run's credentials) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on a factory run's subject
@@ -132,7 +133,7 @@ class Policy:
         elif self.policy_type is PolicyType.STREAM and anonymous:
             await self._stream_project(request, viewer)
         elif self.policy_type is PolicyType.POOL_WRITER:
-            _pool_writer(viewer, path_pool(request))
+            await _pool_writer(request, viewer)
         elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, PolicyType.GITHUB_JOB}:
             _require(self.policy_type, viewer)
         request.state.viewer = viewer
@@ -205,14 +206,33 @@ def path_pool(request: Request) -> str:
     return pool_key(str(request.path_params.get("project", "")), str(request.path_params.get("pool", "")))
 
 
-def _pool_writer(viewer: Viewer, pool: str) -> None:
-    """Let a factory admin pass, and a runner only with a token of `pool` (the factory's own credential reaches any)."""
+async def _pool_writer(request: Request, viewer: Viewer) -> None:
+    """
+    Let a factory admin, a runner of the path's pool, or an admin of the pool's project pass.
+
+    A runner passes only with a token of the pool (the factory's own credential reaches any); a person who is an admin
+    of the pool's project (`<project>` of `/pools/{project}/{pool}`) passes too.
+
+    A person who may not read that project gets 404, one who reads it with a lower role 403, as on a project route.
+    """
+    pool, found = path_pool(request), None
+    if viewer.principal is Principal.USER:
+        async with request.app.state.sessions() as session:
+            found = await find_project(session, str(request.path_params.get("project", "")))
+        if found is not None:
+            request.state.project = found  # the audit log records the project acted on
     if is_factory_admin(viewer):
         return
     if viewer.principal is Principal.RUNNER and (viewer.pools is None or pool in viewer.pools):
         return
     if viewer.principal is Principal.ANONYMOUS:
         raise unauthorized(SIGNED_OUT)
+    if viewer.principal is Principal.USER:
+        if found is None or not can(viewer, found, Action.READ):
+            raise not_found()
+        if can(viewer, found, Action.ADMIN):
+            return
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")
     held = ", ".join(sorted(viewer.pools or ())) or "none"
     raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pools {held} cannot write pool {pool}")
 

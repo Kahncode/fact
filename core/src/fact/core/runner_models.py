@@ -6,9 +6,10 @@ Heartbeats (`fact.api.capacity`), pools' pauses (`fact.api.pool_pauses`), GitHub
 """
 
 from datetime import datetime
+from typing import Any
 
 from fact.core.db import Base
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -17,7 +18,9 @@ class RunnerHeartbeat(Base):
     What a runner last advertised on one pool (`PUT /api/v1/runner/heartbeat`): one row per pool and machine.
 
     `free` is what it advertised; `taken` counts the starts `start_next` gave it since (`fact.api.capacity.take`), so
-    the pool's capacity is `free - taken` until its next heartbeat says again.
+    the pool's capacity is `free - taken` until its next heartbeat says again. `runs` are the ids of the runs holding
+    one of its slots, `version` the runner's fact version, `missing_secrets` the names of the secrets its project's
+    harnesses reference that it lacks (names only, never a value); None from a runner that predates them.
     """
 
     __tablename__ = "runner_heartbeats"
@@ -30,14 +33,18 @@ class RunnerHeartbeat(Base):
     hold: Mapped[str | None] = mapped_column(Text, nullable=True)  # why it advertises no free slot (Docker down)
     type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # how it runs the pool, `docker` or `local`
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    runs: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    missing_secrets: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class PoolPause(Base):
     """
     A runner pool paused until a time (`PUT /api/v1/pools/{project}/{pool}/pause`): one row per pool, `fact.core.pool_pause`.
 
-    A runner only moves `paused_until` later; a person clears it (`DELETE`). A row whose `paused_until` has passed
-    holds nothing and stays until the next pause replaces it.
+    A runner only moves `paused_until` later; a person's pause has no end (`no_end`, with `paused_until` at `NO_END`,
+    `fact.core.pool_pause`) and lasts until a person clears it (`DELETE`). A row whose `paused_until` has passed holds
+    nothing and stays until the next pause replaces it.
     """
 
     __tablename__ = "pool_pauses"
@@ -47,6 +54,7 @@ class PoolPause(Base):
     reason: Mapped[str] = mapped_column(Text)
     set_by: Mapped[str] = mapped_column(String(300))  # `runner <machine id>`, or `person <who>`
     set_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    no_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class GitHubDispatch(Base):
