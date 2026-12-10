@@ -22,6 +22,29 @@ class Hello(Base):
     async def steps(self) -> None:
         return None
 '''
+ROUTE_FILE = ".fact/hooks/route.py"
+# the `route` hook of a home: any workflow its version defines
+ROUTE = """
+from fact.sdk import TaskInfo, Workflow, route
+
+from .. import workflows
+
+
+@route
+def route(task: TaskInfo) -> type[Workflow]:
+    for module in list(vars(workflows).values()):
+        for value in list(getattr(module, "__dict__", {}).values()):
+            if isinstance(value, type) and "__temporal_workflow_definition" in vars(value):
+                return value
+    raise LookupError(task.key)
+"""
+
+
+def with_route(files: dict[str, str]) -> dict[str, str]:
+    """Add the `route` hook to files that write `.fact/`, unless they hold one."""
+    if any(rel.startswith(".fact/") for rel in files):
+        return {ROUTE_FILE: ROUTE, **files}
+    return files
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -41,7 +64,8 @@ class HomeRepo:
         _git("config", "user.email", "seed@example.com", cwd=self.seed)
 
     def push(self, files: dict[str, str]) -> str:
-        for rel, text in files.items():
+        """Commit and push `files` (with the `route` hook, `with_route`); the new head."""
+        for rel, text in with_route(files).items():
             path = self.seed / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")

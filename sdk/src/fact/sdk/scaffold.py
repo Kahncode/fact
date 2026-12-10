@@ -8,11 +8,11 @@ names, its result (`ScaffoldResult`) goes to `FACT_RESULT`.
 
 It writes `.fact/project.yaml` from the choices (the home its one repository, its issues the tasks or none, one runner
 pool `default` run as chosen; with `workflows.plan: plan` and the default `planning.direct_paths`), `.fact/repo.yaml`, and the stock
-`standard` workflow (its `ship`'s `on_green` and its `harness` from the choices too) and `plan` workflow with their settings and prompts (`template/`, beside
-this module), each file only where the clone has none (but
+`standard` workflow (its `ship`'s `on_green` and its `harness` from the choices too) and `plan` workflow with their settings and prompts, and the
+`route` hook sending every task to `standard` (`template/`, beside this module), each file only where the clone has none (but
 `project.yaml` again when the default branch has none: its choices were answered in this run, while a restarted run
 resumes from the branch an earlier run pushed, whose `project.yaml` holds the earlier choices), so a `.fact/` a
-person wrote keeps every file of its own; one with workflows of its own gets no stock workflow or prompt. It commits what it wrote and returns the files and the diff of `.fact/`
+person wrote keeps every file of its own; one with workflows of its own gets no stock workflow, prompt or `route` hook. It commits what it wrote and returns the files and the diff of `.fact/`
 against the default branch, which the `review` gate shows; no diff means the default branch's `.fact/` is the whole
 config already. With `diff_only` in its input it writes nothing and returns that diff alone: the `onboard` workflow
 asks for it again once its agents changed the branch.
@@ -108,10 +108,10 @@ def template_files(spec: ScaffoldInput) -> dict[str, str]:
 
 
 def wanted(clone: Path, files: dict[str, str]) -> dict[str, str]:
-    """Leave out the stock workflow and its prompts when the clone's `.fact/` has workflows of its own."""
+    """Leave out the stock workflows, their prompts and the stock `route` (which names them) when the clone has workflows."""
     if not any((clone / FACT_DIR / "workflows").glob("*.py")):
         return files
-    return {name: text for name, text in files.items() if not name.startswith(("workflows/", "prompts/"))}
+    return {name: text for name, text in files.items() if not name.startswith(("workflows/", "prompts/", "hooks/"))}
 
 
 def write_missing(clone: Path, files: dict[str, str], rewrite: frozenset[str] = frozenset()) -> list[str]:
