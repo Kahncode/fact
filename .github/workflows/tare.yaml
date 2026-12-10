@@ -26,6 +26,6 @@ jobs:
       name: github-pages
       url: ${{ steps.tare.outputs.page-url }}
     steps:
-      # pinned to a commit of tare's main, the one fact last ran, until tare tags its first release
+      # follows tare's main on purpose, so each daily run uses the latest tare
       - id: tare
-        uses: Kahncode/tare@948496adef26203dd6f83e639ad7edb6befdbb69
+        uses: Kahncode/tare@main
