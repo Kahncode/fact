@@ -31,6 +31,7 @@ class RunnerHeartbeat(Base):
     free: Mapped[int] = mapped_column(Integer)
     taken: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
     hold: Mapped[str | None] = mapped_column(Text, nullable=True)  # why it advertises no free slot (Docker down)
+    type: Mapped[str | None] = mapped_column(String(20), nullable=True)  # how it runs the pool, `docker` or `local`
     last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     runs: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)

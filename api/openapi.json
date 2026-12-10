@@ -2956,6 +2956,22 @@
             "title": "Slots",
             "type": "integer"
           },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "docker",
+                  "github"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
           "version": {
             "anyOf": [
               {
@@ -6179,6 +6195,22 @@
           "slots": {
             "title": "Slots",
             "type": "integer"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "local",
+                  "docker",
+                  "github"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           },
           "version": {
             "anyOf": [
