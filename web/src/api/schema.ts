@@ -311,7 +311,7 @@ export interface paths {
         post?: never;
         /**
          * Clear Pool Pause
-         * @description Clear the pool's pause, then fill it and the pools it blocks.
+         * @description Clear the pool's pause, then fill it.
          */
         delete: operations["clear_pool_pause_api_v1_pools__project___pool__pause_delete"];
         options?: never;
@@ -4680,11 +4680,6 @@ export interface components {
          *     and arguments. `workflow` means something only there.
          */
         RunnerPoolSettings: {
-            /**
-             * Blocks
-             * @default []
-             */
-            blocks: string[];
             /**
              * Cpus
              * @default 4

@@ -93,7 +93,7 @@ class PoolLoad(_Model):
     projects: list[str] = Field(default_factory=list)  # the registered projects naming it
     runners: list[RunnerSeen] = Field(default_factory=list)  # its connected runners, as their heartbeats say
     hold: str = ""  # why its runners take no new run (`capacity_hold`): none connected, none free
-    pause: PoolPause | None = None  # the pause that holds it now, its own or a blocking pool's (`fact.core.pool_pause`)
+    pause: PoolPause | None = None  # its pause, while it holds (`fact.core.pool_pause`)
 
 
 class SlotRequest(_Model):
@@ -221,7 +221,7 @@ class _Slots:
     def take(self, task: ReadyTask) -> PlannedTask:
         pool = self.pool_of.get(task.project, "")
         if (pause := self.pauses.get(pool)) is not None:
-            return PlannedTask(task=task, hold=Hold.POOL_PAUSED, detail=pause.detail(pool))
+            return PlannedTask(task=task, hold=Hold.POOL_PAUSED, detail=pause.detail())
         if self.free.get(pool, 0) > 0 and self.capacity.get(pool, 0) <= 0:
             runners = self.runners.get(pool, [])
             detail = capacity_hold(pool, runners, taken=free_slots(runners))

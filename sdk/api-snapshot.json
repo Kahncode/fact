@@ -744,13 +744,6 @@
       "RunnerPoolSettings": {
         "additionalProperties": false,
         "properties": {
-          "blocks": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "cpus": {
             "default": 4,
             "exclusiveMinimum": 0,
@@ -1955,5 +1948,5 @@
       "passed": 0
     }
   },
-  "version": "0.16.2"
+  "version": "0.17.0"
 }
