@@ -46,7 +46,7 @@ export const NOTIFICATION_TYPE_FILTERS = {
   gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
   prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
   run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
-  task_held: { label: "Held", notificationTypes: ["task_held"] },
+  task_held: { label: "Needs human", notificationTypes: ["task_held"] },
 } as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
@@ -71,7 +71,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   prs_ready: "Review",
   run_failed: "Run failed",
   error: "Error",
-  task_held: "Held",
+  task_held: "Needs human",
   task_filed: "Filed",
   draft_saved: "Draft saved",
   run_finished: "Run finished",
