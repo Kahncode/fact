@@ -254,6 +254,14 @@ def wait_dropped(folder: Path, pool: str, *, timeout_s: float = LEAVE_WAIT_S) ->
         time.sleep(LEAVE_POLL_S)
 
 
+def pool_runs(folder: Path, pool: str) -> list[str]:
+    """Return the runs a running runner of `folder` holds a slot of `pool` for, by its heartbeats."""
+    if not runner_running(folder):
+        return []
+    beats = heartbeats(folder, datetime.now(UTC))
+    return sorted({r for b in beats for p in b.get("pools", []) if p.get("pool") == pool for r in p.get("runs", [])})
+
+
 def runner_running(folder: Path) -> bool:
     """Whether a runner (or `fact dev`) runs on this data folder now."""
     return DevLock(folder / LOCK_NAME).held()
@@ -358,9 +366,30 @@ def join(  # noqa: PLR0913 - its command-line options
         start_runner(home.folder)
 
 
-def leave(pool: Annotated[str, typer.Argument(help="The pool to leave, <project>/<pool>.")]) -> None:
-    """Leave a pool: revoke its token and remove it from the runner home; a running runner drops it within a minute."""
+def leave(
+    pool: Annotated[str, typer.Argument(help="The pool to leave, <project>/<pool>.")],
+    *,
+    force: Annotated[
+        bool, typer.Option("--force", help="Leave even while the pool has runs going on: they fail.")
+    ] = False,
+) -> None:
+    """
+    Leave a pool: revoke its token and remove it from the runner home; a running runner drops it within a minute.
+
+    A run going on reaches the API with its pool's token, so revoking it fails the run: `leave` refuses while the
+    pool has runs, unless `--force`.
+    """
     home = Home(runner_home())
+    if runs := pool_runs(home.folder, pool):
+        listed = f"{len(runs)} run(s) going on ({', '.join(runs)})"
+        if not force:
+            typer.echo(
+                f"error: {pool} has {listed}: leaving revokes the token they reach the API with, so they would fail. "
+                "Wait for them to end (`fact runner status`), or pass --force to end them.",
+                err=True,
+            )
+            raise typer.Exit(1)
+        typer.echo(f"Leaving {pool} ends its {listed}.")
 
     def wait() -> None:
         if runner_running(home.folder):

@@ -185,3 +185,35 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_where_to_add_a_mis
     assert "beta/box: not connected, docker, 1 slot(s), 0 run(s)" in lines
     missing = next(line for line in lines if "CODEX_API_KEY" in line)
     assert str(home / "pools" / "acme.docker.env") in missing
+
+
+@pytest.mark.usefixtures("started")
+def test_leave_refuses_while_the_pool_has_runs_unless_forced(
+    home: Path, api: StandInApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _join("--pool", "acme/docker", "--token", "tok-acme")
+    beat = {
+        "sent_at": datetime.now(UTC).isoformat(),
+        "ok": True,
+        "machine_id": "pc",
+        "pools": [{"pool": "acme/docker", "slots": 1, "runs": ["r-1"]}],
+    }
+    (home / HEARTBEATS_SUBDIR).mkdir(parents=True)
+    (home / HEARTBEATS_SUBDIR / "source.json").write_text(json.dumps(beat), encoding="utf-8")
+    monkeypatch.setattr(runner_home, "wait_dropped", lambda *_a, **_k: None)  # the runner would drop it at its read
+    lock = DevLock(home / LOCK_NAME)
+    lock.acquire()
+    try:
+        refused = CliRunner().invoke(app, ["runner", "leave", "acme/docker"])
+        assert refused.exit_code == 1
+        assert "r-1" in refused.output
+        assert "--force" in refused.output
+        assert api.revoked == []
+        assert [e["pool"] for e in _config(home)["runner"]["pools"]] == ["acme/docker"]
+
+        forced = CliRunner().invoke(app, ["runner", "leave", "acme/docker", "--force"])
+    finally:
+        lock.release()
+    assert forced.exit_code == 0, forced.output
+    assert "ends its 1 run(s) going on (r-1)" in forced.output
+    assert api.revoked == ["tok-acme"]

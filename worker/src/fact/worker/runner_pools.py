@@ -16,7 +16,9 @@ the API (`GET /api/v1/runner/pools`), as its project declares it, and its slots 
 The runner reads its settings again every minute (`reread`; `fact runner join` and `leave` edit the runner home,
 `fact.core.runner_home`): an entry added is served from then on, with its own slots, and one removed is no longer:
 its slots take no new run (held, so its workers send no poll), it leaves the heartbeat, and no version loaded since
-serves it. Its runs going on keep their workspaces until teardown. An entry joined again takes its slots back.
+serves it. Its runs going on keep their workspaces until teardown, but no longer reach the API with the pool's
+token, so they fail: `fact runner leave` refuses while the pool has runs, unless `--force`. An entry joined again
+takes its slots back.
 """
 
 from collections.abc import Callable
