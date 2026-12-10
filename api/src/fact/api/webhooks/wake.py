@@ -8,7 +8,7 @@ one Temporal no longer has is only logged: the run's own polls are the fallback.
 """
 
 from fact.api.run_counts import ACTIVE
-from fact.api.temporal import connect_temporal
+from fact.api.temporal import connect_temporal, workflow_namespaces
 from fact.api.webhooks.payloads import Payload, repository, wake_targets
 from fact.core.gates import GITHUB_EVENT, GitHubEvent, wake_target
 from fact.core.logging import get_logger
@@ -53,15 +53,16 @@ async def wake_runs(state: State, event: str, payload: Payload) -> list[str]:
         return []
     async with state.sessions() as session:
         runs = await waiting_runs(session, repo, numbers)
+        namespaces = await workflow_namespaces(session, state.settings, runs)
     if not runs:
-        return []
-    try:
-        client = await connect_temporal(state.temporal)
-    except HTTPException as exc:
-        log.warning("webhook_wake_failed", github_event=event, error=str(exc.detail))
         return []
     woken = []
     for workflow_id, found in runs.items():
+        try:
+            client = await connect_temporal(state.temporal, namespaces.get(workflow_id))  # the run's project's
+        except HTTPException as exc:
+            log.warning("webhook_wake_failed", github_event=event, error=str(exc.detail))
+            return woken
         for number in found:
             try:
                 await client.get_workflow_handle(workflow_id).signal(

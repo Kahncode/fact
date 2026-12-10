@@ -2,7 +2,8 @@
 `python -m fact.worker --role control`: the workflows and the control activities, no workspace.
 
 One workflow worker per served project version on `wf-<project>` (versioned and pinned, `deployments.py`), with the
-version's control activities on the `control` queue (`version_workers.py`). It loads the registered projects (the
+version's control activities on the `control` queue (`version_workers.py`), both in the project's own namespace
+(`namespaces.py`, which it registers first; `_factory`'s and `fire_schedule` in the factory's). It loads the registered projects (the
 project registry, read from the API, `registry.py`), checks that each sandbox a `docker` version names has its folder
 but builds no image and needs no Docker (the runners build them), makes their versions current (the newest
 generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/` versions
@@ -30,6 +31,7 @@ from fact.worker.config_versions import ConfigVersions
 from fact.worker.factory_worker import factory_worker, serve_while_current
 from fact.worker.generation import make_current, serve, still_newest
 from fact.worker.loader import factory_sha
+from fact.worker.namespaces import TemporalClients
 from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
@@ -57,7 +59,7 @@ async def run_scoped(
 async def run_control(generation: str | None = None) -> None:
     settings = get_settings()
     configure_logging(settings.env)
-    client = await connect(settings)
+    clients = TemporalClients(await connect(settings), settings.temporal)  # one per namespace, one connection
     log = get_logger("fact.worker")
     github = github_app(settings)
     local = LocalRunner(settings)  # its clone URLs only: the control worker prepares no workspace
@@ -72,7 +74,7 @@ async def run_control(generation: str | None = None) -> None:
             machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
             await notify_refused(http, settings.api_url, machine)
         workers = VersionWorkers(
-            client, settings, http, local, github, control=await run_scoped(stack, settings, http, github)
+            clients, settings, http, local, github, control=await run_scoped(stack, settings, http, github)
         )
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
@@ -80,18 +82,18 @@ async def run_control(generation: str | None = None) -> None:
         stack.push_async_callback(versions.aclose)
         homes = {ref.name: ref.home for ref in refs}  # each one watched, a refused one included
         await versions.start(projects, served.draining, homes, served.refused)
-        await make_current(client, served)
+        await make_current(clients, served)
         if served.current:
             for loaded in projects:
                 await resolve_refusals(http, settings.api_url, loaded.project)
         if generation is not None:  # `fact dev` takes a newest generation exiting before this for a failed upgrade
             generations.mark_started(generations.generations_dir(settings.data_dir), generation)
-        await delete_leftover_schedule(client)
+        await delete_leftover_schedule(clients.factory)
         queues = [CONTROL_QUEUE, *(p.task_queue for p in projects)]
         if served.current:  # an older generation only drains: the current control worker fires the schedules
             factory = asyncio.get_running_loop().create_task(
                 serve_while_current(
-                    factory_worker(client, settings.api_url, http),
+                    factory_worker(clients.factory, settings.api_url, http),
                     lambda: still_newest(settings, served),
                     settings.worker.config_poll_seconds,
                 )

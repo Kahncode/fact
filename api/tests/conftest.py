@@ -112,7 +112,7 @@ class NoTemporal:
 
     address = "no-temporal-in-tests"
 
-    async def client(self) -> None:
+    async def client(self, namespace: str | None = None) -> None:  # noqa: ARG002 - every namespace alike
         msg = "no Temporal in tests"
         raise RuntimeError(msg)
 

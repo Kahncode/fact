@@ -85,8 +85,10 @@ class _Connection:
 
     def __init__(self, client: Client) -> None:
         self._client = client
+        self.namespaces: set[str | None] = set()  # each namespace a call asked for: the run's project's
 
-    async def client(self) -> Client:
+    async def client(self, namespace: str | None = None) -> Client:
+        self.namespaces.add(namespace)
         return self._client
 
 
@@ -106,7 +108,7 @@ async def _run(client: AsyncClient, workflow_id: str, task_key: str = "task:M9-0
 async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
 ) -> None:
-    app.state.temporal = _Connection(env.client)
+    app.state.temporal = connection = _Connection(env.client)
     run_id = await _run(client, "run-session-1")
     base = f"/api/v1/runs/{run_id}/session"
     async with Worker(env.client, task_queue=QUEUE, workflows=[OneSession]):
@@ -140,6 +142,7 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
             "apply:you:",
             "finish:you:",
         ]
+    assert connection.namespaces == {"fact-fact"}  # `send_message` and the status query: the run's namespace
 
 
 async def test_a_run_not_in_an_interactive_step_has_no_session(

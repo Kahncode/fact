@@ -21,6 +21,7 @@ from fact.core.generations import Generation, version_id, worker_names
 from fact.core.models import Project, Run
 from fact.core.process_records import ProcessRecord
 from fact.core.settings import Settings
+from fact.core.temporal_namespaces import deployment_namespace
 from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -123,15 +124,18 @@ async def _describe(client: Client, version: Version) -> VersionState:
     return state_of(response)
 
 
-def temporal_drainage(connection: Callable[[], TemporalConnection]) -> DrainageLookup:
-    """Return a lookup of each version's state in Temporal; it raises while Temporal cannot be asked."""
+def temporal_drainage(connection: Callable[[], TemporalConnection], settings: Settings) -> DrainageLookup:
+    """Return a lookup of each version's state in its project's namespace; it raises while Temporal cannot be asked."""
 
     async def lookup(versions: Sequence[Version]) -> dict[Version, VersionState]:
         if not versions:
             return {}
         async with asyncio.timeout(TEMPORAL_TIMEOUT_S):
-            client = await connection().client()
-            return {v: await _describe(client, v) for v in versions}
+            found = {}
+            for version in versions:
+                client = await connection().client(deployment_namespace(settings.temporal, version[0]))
+                found[version] = await _describe(client, version)
+            return found
 
     return lookup
 

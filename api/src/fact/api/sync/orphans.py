@@ -2,11 +2,12 @@
 Terminate each open Temporal workflow no run row holds: the factory database was restored older than Temporal.
 
 The factory database is the record and Temporal is derived from it (`docs/spec/19-cloud.md`, Backup and recovery). Once
-per sync pass, Temporal's open workflows started over `GRACE` ago are listed (a visibility query on the namespace the
-API uses), and each whose workflow id is in no `runs` row is terminated with reason `ORPHAN`: no run of the factory
+per sync pass, Temporal's open workflows started over `GRACE` ago are listed (a visibility query on each registered
+project's namespace and the factory's, `fact.core.temporal_namespaces`), and each whose workflow id is in no `runs` row is terminated with reason `ORPHAN`: no run of the factory
 would ever be recorded for it, and its task, if still ready, is the scheduler's again. A start reserves its run row
 before it reaches Temporal, so a workflow of a run always has its row; the grace covers visibility's lag. The factory's
-own `fire_schedule` workflows have no run row and are never terminated. A listing that fails changes nothing.
+own `fire_schedule` workflows have no run row and are never terminated. A listing that fails changes nothing in that
+namespace.
 """
 
 from datetime import UTC, datetime
@@ -14,8 +15,10 @@ from datetime import UTC, datetime
 from fact.api.sync.closed_runs import GRACE
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import FIRE_SCHEDULE
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
-from fact.core.models import Run
+from fact.core.models import Project, Run
+from fact.core.temporal_namespaces import namespaces
 from fastapi import HTTPException
 from sqlalchemy import select
 from starlette.datastructures import State
@@ -29,12 +32,22 @@ BATCH = 500  # workflow ids looked up in the runs table at once
 
 
 async def terminate_orphans(state: State, now: datetime) -> list[str]:
-    """Terminate the open workflows over `GRACE` old (at `now`) with no run row; return their workflow ids."""
+    """Terminate the open workflows over `GRACE` old (at `now`) with no run row, in every namespace; their ids."""
+    async with state.sessions() as session:
+        projects = list(await session.scalars(select(Project.name)))
+    terminated: list[str] = []
+    for namespace in namespaces(state.settings.temporal, [FACTORY_PROJECT, *projects]):
+        terminated += await _terminate_in(state, namespace, now)
+    return terminated
+
+
+async def _terminate_in(state: State, namespace: str, now: datetime) -> list[str]:
+    """Terminate the orphans of one namespace; return their workflow ids."""
     try:
-        client = await connect_temporal(state.temporal)
+        client = await connect_temporal(state.temporal, namespace)
         open_ids = await _open_workflows(client, now)
     except (HTTPException, RPCError) as exc:
-        log.warning("workflow_orphans_skipped", error=str(getattr(exc, "detail", exc)))
+        log.warning("workflow_orphans_skipped", namespace=namespace, error=str(getattr(exc, "detail", exc)))
         return []
     terminated: list[str] = []
     for workflow_id in await _without_run(state, open_ids):

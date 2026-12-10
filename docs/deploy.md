@@ -432,7 +432,9 @@ project (fact 0.16.0) name a pool no one declares any more: create new ones and 
 
 - `https://api.sofact.dev/health` answers `{"status":"ok"}`, and the UI loads signed in.
 - The `temporal` log ends with the `default` namespace registered.
-- The `control-worker` log shows `worker_started`, and no `workflow_load_failed` for the project.
+- The `control-worker` log shows `worker_started`, and no `workflow_load_failed` for the project; the first start
+  of a project logs `temporal_namespace_registered` for its namespace, `fact-<project>` (each project has its own; the
+  API registers it when the project is registered too).
 - The `sync` cron's last run ended `task_sync_done` (or start it with **Run now**).
 - `uv run --group deploy python scripts/railway_config.py plan` says the configuration is up to date: nothing was
   changed on the dashboard.
@@ -519,8 +521,9 @@ project is `.railway/railway.py`.
 
 **Bring up an empty Temporal** (`temporal-db` lost or corrupt): redeploy `temporal-db` empty (or restore its own
 backup when it is minutes old, after a disk fault), then redeploy `temporal`: `deploy/temporal/start.py` creates the
-schemas and registers the `default` namespace itself. Then redeploy `control-worker` and leave the runners on: they
-register their worker deployment versions again.
+schemas and registers the `default` namespace itself. Then redeploy `control-worker`, which registers each project's
+namespace (`fact-<project>`) again before serving it, and leave the runners on: they register their worker deployment
+versions again.
 
 **Then wait one task sync pass**, or click **Run now** on the `sync` cron. The pass reconciles the two databases
 (`fact.api.sync.closed_runs`, `lost_runs`, `orphans`), acting only on runs and workflows over 5 minutes old and only

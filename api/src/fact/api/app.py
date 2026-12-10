@@ -97,7 +97,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
         # restart loses it along with the connections it counted, so it changes nothing but the cap.
         app.state.anonymous_streams = 0
         app.state.temporal_jwt = jwt_signer(settings)  # runners' Temporal JWTs (`fact.api.temporal_jwt`)
-        app.state.drainage = temporal_drainage(lambda: app.state.temporal)  # tests replace the connection
+        app.state.drainage = temporal_drainage(lambda: app.state.temporal, settings)  # tests replace the connection
         app.state.factory_version = (sha := await asyncio.to_thread(factory_sha), VERSION)  # `GET /version`
         if sha != UNKNOWN:
             await record_current(app.state.sessions, sha, VERSION)

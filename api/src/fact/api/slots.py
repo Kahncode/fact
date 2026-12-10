@@ -8,7 +8,7 @@ row) before it starts any new task. A run ending gives its slot back (`PATCH /ru
 the task sync pass frees whatever an ended run still holds (`free_ended`: a forced stop, a lost update).
 """
 
-from fact.api.temporal import connect_temporal
+from fact.api.temporal import run_client
 from fact.core.enums import RunStatus
 from fact.core.gates import SLOT_GRANTED
 from fact.core.logging import get_logger
@@ -42,7 +42,7 @@ async def grant(state: State, request: SlotRequest) -> str:
         if run is None or run.wants_slot_at is None or run.holds_slot or run.status == RunStatus.FINISHED:
             return "no longer asks for a slot"
         try:
-            client = await connect_temporal(state.temporal)
+            client = await run_client(state.temporal, session, state.settings, run)  # its project's namespace
             await client.get_workflow_handle(run.workflow_id).signal(SLOT_GRANTED)
         except (HTTPException, RPCError) as exc:
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)

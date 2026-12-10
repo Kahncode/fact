@@ -9,19 +9,37 @@ import (
 	"go.temporal.io/server/common/authorization"
 )
 
-func decide(t *testing.T, role authorization.Role, api string, request any) authorization.Decision {
+// call is one call of a JWT whose `<held>:<role>` permission is its only one, on namespace `on`.
+type call struct {
+	held, on         string
+	role             authorization.Role
+	api              string
+	request          any
+	projectWorkflows bool
+}
+
+func (c call) decide(t *testing.T) authorization.Decision {
 	t.Helper()
-	claims := &authorization.Claims{Namespaces: map[string]authorization.Role{"default": role}}
-	target := &authorization.CallTarget{APIName: workflowService + api, Namespace: "default", Request: request}
-	result, err := newFactAuthorizer().Authorize(context.Background(), claims, target)
+	claims := &authorization.Claims{Namespaces: map[string]authorization.Role{c.held: c.role}}
+	target := &authorization.CallTarget{APIName: workflowService + c.api, Namespace: c.on, Request: c.request}
+	result, err := newFactAuthorizer(c.projectWorkflows).Authorize(context.Background(), claims, target)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return result.Decision
 }
 
+func decide(t *testing.T, role authorization.Role, api string, request any) authorization.Decision {
+	t.Helper()
+	return call{held: "default", on: "default", role: role, api: api, request: request}.decide(t)
+}
+
+func pollIn(namespace, queue string) *workflowservice.PollActivityTaskQueueRequest {
+	return &workflowservice.PollActivityTaskQueueRequest{Namespace: namespace, TaskQueue: &taskqueuepb.TaskQueue{Name: queue}}
+}
+
 func poll(queue string) *workflowservice.PollActivityTaskQueueRequest {
-	return &workflowservice.PollActivityTaskQueueRequest{Namespace: "default", TaskQueue: &taskqueuepb.TaskQueue{Name: queue}}
+	return pollIn("default", queue)
 }
 
 func TestWorkerPollsAndCompletesRunnerActivities(t *testing.T) {
@@ -68,5 +86,70 @@ func TestOtherRolesKeepTheDefaultAuthorizer(t *testing.T) {
 	}
 	if got := decide(t, authorization.RoleWorker|authorization.RoleWriter, "StartWorkflowExecution", nil); got != authorization.DecisionAllow {
 		t.Errorf("worker+writer start: got %v, want allow", got)
+	}
+}
+
+func TestWorkerJwtOfOneNamespaceIsRefusedOnAnother(t *testing.T) {
+	for _, on := range []string{"fact-beta", "default"} {
+		for _, c := range []call{
+			{api: "PollActivityTaskQueue", request: pollIn(on, "runner-beta.docker")},
+			{api: "RespondActivityTaskCompleted", request: &workflowservice.RespondActivityTaskCompletedRequest{}},
+			{api: "PollWorkflowTaskQueue", request: &workflowservice.PollWorkflowTaskQueueRequest{}, projectWorkflows: true},
+		} {
+			c.held, c.on, c.role = "fact-alpha", on, authorization.RoleWorker
+			if got := c.decide(t); got != authorization.DecisionDeny {
+				t.Errorf("fact-alpha:worker %s on %s: got %v, want deny", c.api, on, got)
+			}
+		}
+	}
+	own := call{held: "fact-alpha", on: "fact-alpha", role: authorization.RoleWorker,
+		api: "PollActivityTaskQueue", request: pollIn("fact-alpha", "runner-alpha.docker")}
+	if got := own.decide(t); got != authorization.DecisionAllow {
+		t.Errorf("fact-alpha:worker poll on fact-alpha: got %v, want allow", got)
+	}
+}
+
+func workflowTaskCalls(namespace string) []call {
+	return []call{
+		{api: "PollWorkflowTaskQueue", request: &workflowservice.PollWorkflowTaskQueueRequest{}},
+		{api: "RespondWorkflowTaskCompleted", request: &workflowservice.RespondWorkflowTaskCompletedRequest{}},
+		{api: "RespondQueryTaskCompleted", request: &workflowservice.RespondQueryTaskCompletedRequest{}},
+		{api: "PollActivityTaskQueue", request: pollIn(namespace, ControlQueue)},
+	}
+}
+
+func TestProjectWorkflowsLetAWorkerRunItsOwnNamespacesWorkflowTasks(t *testing.T) {
+	for _, c := range workflowTaskCalls("fact-alpha") {
+		c.held, c.on, c.role, c.projectWorkflows = "fact-alpha", "fact-alpha", authorization.RoleWorker, true
+		if got := c.decide(t); got != authorization.DecisionAllow {
+			t.Errorf("project workflows on, fact-alpha:worker %s: got %v, want allow", c.api, got)
+		}
+	}
+	never := []call{
+		{api: "StartWorkflowExecution", request: &workflowservice.StartWorkflowExecutionRequest{}},
+		{api: "SignalWorkflowExecution", request: &workflowservice.SignalWorkflowExecutionRequest{}},
+		{api: "PollActivityTaskQueue", request: pollIn("fact-alpha", "factory")},
+	}
+	for _, c := range never {
+		c.held, c.on, c.role, c.projectWorkflows = "fact-alpha", "fact-alpha", authorization.RoleWorker, true
+		if got := c.decide(t); got != authorization.DecisionDeny {
+			t.Errorf("project workflows on, fact-alpha:worker %s: got %v, want deny", c.api, got)
+		}
+	}
+}
+
+func TestWorkflowTasksStayTheControlWorkersWithoutTheSettingOrOutsideAProjectNamespace(t *testing.T) {
+	for _, setting := range []struct {
+		namespace        string
+		projectWorkflows bool
+	}{{"fact-alpha", false}, {"default", true}} {
+		for _, c := range workflowTaskCalls(setting.namespace) {
+			c.held, c.on, c.role = setting.namespace, setting.namespace, authorization.RoleWorker
+			c.projectWorkflows = setting.projectWorkflows
+			if got := c.decide(t); got != authorization.DecisionDeny {
+				t.Errorf("%s:worker %s (project workflows %v): got %v, want deny",
+					setting.namespace, c.api, setting.projectWorkflows, got)
+			}
+		}
 	}
 }

@@ -184,7 +184,7 @@ class _Connection:
     temporal: _Schedules
     address: str = "fake"
 
-    async def client(self) -> _Schedules:
+    async def client(self, namespace: str | None = None) -> _Schedules:  # noqa: ARG002 - every namespace alike
         return self.temporal
 
 

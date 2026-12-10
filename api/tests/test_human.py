@@ -64,8 +64,10 @@ class _Connection:
 
     def __init__(self, client: Client) -> None:
         self._client = client
+        self.namespaces: set[str | None] = set()  # each namespace a call asked for: the run's project's
 
-    async def client(self) -> Client:
+    async def client(self, namespace: str | None = None) -> Client:
+        self.namespaces.add(namespace)
         return self._client
 
 
@@ -87,7 +89,7 @@ async def _touches(client: AsyncClient, run_id: str) -> Any:  # noqa: ANN401
 
 
 async def test_gate_steer_and_status(app: FastAPI, client: AsyncClient, env: WorkflowEnvironment) -> None:
-    app.state.temporal = _Connection(env.client)
+    app.state.temporal = connection = _Connection(env.client)
     run_id = await _run(client, "run-gate-1")
     async with Worker(env.client, task_queue=QUEUE, workflows=[OneGate]):
         handle = await env.client.start_workflow(OneGate.run, id="run-gate-1", task_queue=QUEUE)
@@ -116,6 +118,7 @@ async def test_gate_steer_and_status(app: FastAPI, client: AsyncClient, env: Wor
         assert await handle.result() == ["approve", "ship it", "use the fixture"]
 
     assert await _touches(client, run_id) == 2  # noqa: PLR2004 - one answer, one instruction; refusals don't count
+    assert connection.namespaces == {"fact-fact"}  # status, gate answers and steering: the run's project's namespace
 
 
 async def test_finished_workflow_is_a_conflict(app: FastAPI, client: AsyncClient, env: WorkflowEnvironment) -> None:

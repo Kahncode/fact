@@ -1469,7 +1469,7 @@ export interface paths {
         put?: never;
         /**
          * Temporal Token
-         * @description Issue a `<namespace>:worker` Temporal JWT to the runner asking.
+         * @description Issue the runner asking a Temporal JWT: `<namespace>:worker` for each namespace its pools' runs live in.
          */
         post: operations["temporal_token_api_v1_runner_temporal_token_post"];
         delete?: never;

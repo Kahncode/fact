@@ -70,7 +70,7 @@ def github(app: FastAPI, key: rsa.RSAPrivateKey) -> None:
     pem = key.private_bytes(
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
     ).decode()
-    app.state.temporal_jwt = TemporalJwtSigner(pem, "default", timedelta(minutes=10))
+    app.state.temporal_jwt = TemporalJwtSigner(pem, timedelta(minutes=10))
 
 
 def _oidc(key: rsa.RSAPrivateKey, **claims: Any) -> dict[str, str]:  # noqa: ANN401
@@ -117,7 +117,10 @@ async def test_the_dispatched_job_gets_its_runs_credentials_which_reach_that_run
     assert (body["run_id"], body["project"]) == (run_id, "fact")
     assert "harness" not in body  # no harness credential: the job's are the project's Actions secrets
     claims = jwt.decode(body["temporal"]["token"], key.public_key(), algorithms=["RS256"])
-    assert (claims["sub"], claims["permissions"]) == (f"run:{run_id}", ["default:worker"])
+    assert (claims["sub"], claims["permissions"]) == (
+        f"run:{run_id}",
+        ["fact-fact:worker"],
+    )  # its run's namespace alone
     # the OIDC token is good for the exchange alone
     assert (await client.post("/api/v1/runner/temporal-token", headers=oidc)).status_code == HTTPStatus.FORBIDDEN
 

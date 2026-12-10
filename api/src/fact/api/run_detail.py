@@ -10,6 +10,7 @@ import asyncio
 from fact.api.run_rows import merge_reviews, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
+from fact.api.temporal import run_namespace
 from fact.api.tracker_links import task_url
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.models import MirroredTask, Run
@@ -38,7 +39,7 @@ async def run_extras(
     return RunExtras(
         task_title=title,
         task_url=task_url(run.task_key),
-        temporal_url=temporal_link(settings, run.workflow_id),
+        temporal_url=temporal_link(settings, await run_namespace(session, settings, run), run.workflow_id),
         prs=prs_of(outputs, review),
         handoff_ref=note if await asyncio.to_thread(store.exists, note) else None,
     )

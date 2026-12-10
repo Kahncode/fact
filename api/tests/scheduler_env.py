@@ -108,9 +108,12 @@ class FakeTemporal:
         self.signals: list[tuple[str, str]] = []  # (workflow id, signal name)
         self.closed: dict[str, Closed] = {}  # workflow id -> how it closed; any other is open
         self.errors: dict[str, RPCError] = {}  # workflow id -> what describing it raises (not found: a lost workflow)
+        self.namespaces: list[str | None] = []  # the namespace each use asked for (None: the factory's)
+        self.described: list[tuple[str | None, str]] = []  # (the namespace asked last, workflow id) per describe
 
-    async def client(self) -> FakeTemporal:
+    async def client(self, namespace: str | None = None) -> FakeTemporal:
         assert not self.forbid, "the tick touched Temporal"
+        self.namespaces.append(namespace)
         return self
 
     async def start_workflow(
@@ -144,6 +147,7 @@ class FakeHandle:
         self.temporal.signals.append((self.workflow_id, name))
 
     async def describe(self) -> Closed:
+        self.temporal.described.append((self.temporal.namespaces[-1], self.workflow_id))
         if (error := self.temporal.errors.get(self.workflow_id)) is not None:
             raise error
         return self.temporal.closed.get(self.workflow_id, Closed(WorkflowExecutionStatus.RUNNING, None))

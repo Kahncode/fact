@@ -40,12 +40,16 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
 
 
 class Connection:
+    """`app.state.temporal` handing out one client for every namespace, recording which namespace each call asked for."""
+
     address = "test"
 
     def __init__(self, client: Client | None) -> None:
         self._client = client
+        self.namespaces: list[str | None] = []
 
-    async def client(self) -> Client:
+    async def client(self, namespace: str | None = None) -> Client:
+        self.namespaces.append(namespace)
         if self._client is None:
             msg = "no Temporal in this test"
             raise RuntimeError(msg)
