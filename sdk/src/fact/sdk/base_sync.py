@@ -48,6 +48,7 @@ def unresolved(run: Run, summary: str) -> RunEnded:
 class BaseSyncSteps(Component):
     catching_up = False  # `catch_up` is running: its merges are checked for what they changed of setup's inputs
     setup_inputs_changed = False  # a merge during `catch_up` changed a file setup reads (its `outputs.setup_inputs`)
+    base_merges = 0  # how many times `catch_up` merged the base: a caller compares it to see the branch moved under it
 
     async def catch_up(self) -> bool:
         """
@@ -58,7 +59,7 @@ class BaseSyncSteps(Component):
         merge needs setup to run again only when it changed a file setup reads (a manifest, a lockfile, `repo.yaml`
         or a file its commands name), read from the merge itself (`sync_base`'s `outputs.setup_inputs`). Nothing is
         pushed here (the next step that writes does). Conflicts still unresolved after the resolve sessions end the
-        run `needs_human`.
+        run `needs_human`. A merge counts in `base_merges`, so a caller can tell the branch moved under it.
         """
         handle = self.run.handle
         if handle is None or not handle.behind_base:
@@ -72,6 +73,8 @@ class BaseSyncSteps(Component):
         if synced == "needs_human":
             msg = "the task branch conflicts with the base branch, still unresolved after the resolve sessions"
             raise unresolved(self.run, msg)
+        if synced != "up_to_date":
+            self.base_merges += 1
         return synced != "up_to_date" and self.setup_inputs_changed
 
     async def sync_base(self, stage_id: str = SYNC_STAGE, *, verify_only: bool = False) -> StepResult:
