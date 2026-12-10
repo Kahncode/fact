@@ -35,6 +35,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.proposal import ApplyResult, Proposal
     from fact.core.types import PRRef, RunInput, RunResult
     from fact.sdk.failures import CONTEXT_MAX_BYTES, failure_context
+    from fact.sdk.human import PendingGate
     from fact.sdk.library_stages import ASKING_STAGES, PLANNING_STAGES, RUNNER_STAGES, WORKSPACE_STAGES
     from fact.sdk.outcomes import needs_human
     from fact.sdk.review import Review
@@ -142,6 +143,15 @@ class FactWorkflow:
     async def gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer:
         """Open a gate at `stage` and wait for a person's answer (`fact.sdk.human`)."""
         return await self.fact_run.human.gate(stage, details)
+
+    async def open_gate(self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate:
+        """
+        Open a gate at `stage` beside the run's other stages, which go on; `await gate.wait()` waits on it later.
+
+        Onboarding's `connect` (`fact.sdk.human.PendingGate`): its answer is recorded as soon as it comes, and `wait`
+        returns it, waiting for it as `gate` does when it has not come yet.
+        """
+        return await self.fact_run.human.open_beside(stage, details)
 
     # Temporal handlers for people (`fact.core.gates`): they reach the run's `human` component.
     @workflow.update(name=ANSWER_GATE)
