@@ -265,7 +265,8 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
 
     `ValueError` for tokens not one per pool, or a pool not `<project>/<pool>`. A pool named here with a token replaces
     its entry's token; without one it keeps its entry's (its `token_env`); either keeps how the entry runs the pool
-    (`type`, limits, slots). The others stay.
+    (`type`, limits, slots). The others stay when they have a token: one without (such as `fact.yaml`'s entry of a
+    factory pool, whose token only `fact dev` makes) is dropped, so it does not stop the runner serving the named ones.
     """
     if tokens and len(tokens) != len(pools):
         msg = f"{len(tokens)} --token for {len(pools)} --pool: give one token per pool, in the same order"
@@ -280,7 +281,7 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
         except ValidationError as exc:
             msg = f"--pool names a pool as <project>/<pool>: {', '.join(pools)}"
             raise ValueError(msg) from exc
-        kept = [e for e in settings.runner.pools if e.pool not in set(pools)]
+        kept = [e for e in settings.runner.pools if e.pool not in set(pools) and e.pool_token() is not None]
         update["runner"] = settings.runner.model_copy(update={"pools": [*kept, *named]})
     return settings.model_copy(update=update) if update else settings
 
