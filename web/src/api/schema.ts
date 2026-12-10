@@ -3612,6 +3612,8 @@ export interface components {
             runs?: string[];
             /** Slots */
             slots: number;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
             /** Version */
             version?: string | null;
         };
@@ -4782,6 +4784,8 @@ export interface components {
             runs?: string[];
             /** Slots */
             slots: number;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
             /** Version */
             version?: string | null;
         };

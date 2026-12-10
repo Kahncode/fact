@@ -31,8 +31,8 @@ def _entry(pool: dict[str, object]) -> dict[str, object]:
     return {"project": pool["project"], "settings": settings}
 
 
-def _settings(tmp_path: Path, *pools: tuple[str, int]) -> Settings:
-    entries = [RunnerPool(pool=key, slots=slots, token=SecretStr(f"token-{key}")) for key, slots in pools]
+def _settings(tmp_path: Path, *pools: tuple[str, int | None], **how: object) -> Settings:
+    entries = [RunnerPool(pool=key, slots=slots, token=SecretStr(f"token-{key}"), **how) for key, slots in pools]
     return Settings(data_dir=tmp_path, api={"url": API}, runner=RunnerSettings(pools=entries))
 
 
@@ -49,13 +49,52 @@ async def test_two_pools_with_their_own_tokens_hold_their_own_slots_and_a_full_o
         await pools.start()
 
     acme, beta = pools.slots["acme/local"], pools.slots["beta/box"]
-    assert (acme.size, beta.size, pools.docker) == (1, 2, ["beta/box"])
+    assert (acme.size, beta.size) == (1, 2)
     assert acme.claim("r-1", "wf-1")
     assert (acme.free(), acme.try_reserve()) == (0, None)  # acme's pool is full
     assert beta.free() == beta.size  # beta's is not: it claims on
     assert beta.claim("r-2", "wf-2")
     assert beta.claim("r-3", "wf-3")
     assert (acme.free(), beta.free()) == (0, 0)
+
+
+async def test_an_entry_runs_its_pool_as_it_says_whatever_the_project_declares(tmp_path: Path) -> None:
+    declared = [
+        {"project": "acme", "name": "box", "type": "docker", "memory": "16g", "run_args": ["--privileged"]},
+        {"project": "beta", "name": "local", "type": "local", "max_concurrent_runs": 5},
+    ]
+    local = RunnerPool(pool="acme/box", type="local", token=SecretStr("t-1"))
+    docker = RunnerPool(
+        pool="beta/local", memory="2g", cpus=1, pids=64, run_args=["--network=none"], token=SecretStr("t-2")
+    )
+    settings = Settings(data_dir=tmp_path, api={"url": API}, runner=RunnerSettings(pools=[local, docker]))
+    async with _api(declared) as http:
+        pools = RunnerPools(http, settings, None)
+        await pools.start()
+
+    acme, beta = pools.pools["acme/box"], pools.pools["beta/local"]
+    assert (acme.type, acme.memory, acme.run_args) == ("local", "8g", [])  # the project's limits never reach it
+    assert (beta.type, beta.memory, beta.cpus, beta.pids, beta.run_args) == ("docker", "2g", 1, 64, ["--network=none"])
+    assert pools.docker == ["beta/local"]  # only it is held while Docker is down
+    assert {key: s.size for key, s in pools.slots.items()} == {"acme/box": 1, "beta/local": 1}  # not the pool's cap
+
+
+async def test_an_entry_without_slots_takes_slots_else_one_and_a_pool_without_entry_its_project_s(
+    tmp_path: Path,
+) -> None:
+    declared = [
+        {"project": "acme", "name": "box", "type": "docker", "max_concurrent_runs": 5},
+        {"project": "beta", "name": "local", "type": "local", "max_concurrent_runs": 3},
+    ]
+    async with _api(declared) as http:
+        with_slots = RunnerPools(http, _settings(tmp_path, ("acme/box", None)), None, slots=4)
+        await with_slots.start()
+        bare = RunnerPools(http, _settings(tmp_path, ("acme/box", None)), None, named=("beta/local",))
+        await bare.start()
+
+    assert {key: s.size for key, s in with_slots.slots.items()} == {"acme/box": 4}
+    assert {key: s.size for key, s in bare.slots.items()} == {"acme/box": 1, "beta/local": 3}
+    assert (bare.pools["beta/local"].type, bare.docker) == ("local", ["acme/box"])  # no entry: as the API says
 
 
 async def test_a_pool_the_api_does_not_let_its_token_serve_is_refused(tmp_path: Path) -> None:

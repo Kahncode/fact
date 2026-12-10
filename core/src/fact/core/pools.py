@@ -37,6 +37,8 @@ GITHUB_POOL = "github"  # a pool whose runs each dispatch a GitHub Actions job, 
 RUNNER_WORKFLOW = "fact-runner.yaml"  # the runner workflow a `github` pool dispatches, under `.github/workflows/`
 GITHUB_JOB_LIMIT = timedelta(hours=6)  # GitHub's limit on a hosted runner's job: GitHub kills the job past it
 JOB_DEADLINE_MARGIN = timedelta(minutes=30)  # a `github` pool's default: its runs start no step this close to the limit
+MEMORY = r"^[0-9]+[bkmgBKMG]?$"  # a container's `docker run --memory`, such as `8g`
+DEFAULT_MEMORY, DEFAULT_CPUS, DEFAULT_PIDS = "8g", 4, 4096  # a `docker` run's limits unless its runner says others
 
 
 class RunnerPoolSettings(BaseModel):
@@ -54,9 +56,9 @@ class RunnerPoolSettings(BaseModel):
     name: str = Field(pattern=POOL_NAME)  # unique in its project; `keyed`: its key `<project>/<pool>`
     type: PoolType = "local"
     max_concurrent_runs: int = Field(default=2, ge=1)  # its runs holding a slot, on every machine of the pool
-    memory: str = Field(default="8g", pattern=r"^[0-9]+[bkmgBKMG]?$")  # `docker run --memory`
-    cpus: float = Field(default=4, gt=0)
-    pids: int = Field(default=4096, ge=1)  # `docker run --pids-limit`
+    memory: str = Field(default=DEFAULT_MEMORY, pattern=MEMORY)  # `docker run --memory`
+    cpus: float = Field(default=DEFAULT_CPUS, gt=0)
+    pids: int = Field(default=DEFAULT_PIDS, ge=1)  # `docker run --pids-limit`
     run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
     workflow: str = Field(default=RUNNER_WORKFLOW, pattern=r"^[A-Za-z0-9_.-]+\.ya?ml$")

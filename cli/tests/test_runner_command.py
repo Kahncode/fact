@@ -85,3 +85,31 @@ def test_a_pool_named_without_its_token_keeps_the_variable_its_settings_name(
     joined = runner.with_credential(configured, API, ["fact/docker"], [])
     assert [(e.pool, e.token_env) for e in joined.runner.pools] == [("_factory/docker", None), ("fact/docker", ENV)]
     assert runner_headers(joined, "pc")["Authorization"] == f"Bearer {TOKEN}"
+
+
+def test_a_followed_versions_runner_runs_each_pool_as_its_entry_says_and_a_token_keeps_it(
+    settings: Settings, tmp_path: Path
+) -> None:
+    entries = [
+        RunnerPool(pool="fact/docker", slots=2, memory="2g", cpus=1, pids=64, run_args=["--network=none"]),
+        RunnerPool(pool="acme/local", type="local", token_env=ENV),
+    ]
+    configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
+    joined = runner.with_credential(configured, API, ["fact/docker"], [TOKEN])  # a new token, the same entry
+    (child,) = runner.pinned_worker(joined, "runner", [], tmp_path / "abc", Generation("1-abc", "abc"))
+    passed = {p["pool"]: p for p in json.loads(child.env[RUNNER_POOLS_VAR])}
+    assert passed["fact/docker"] == {
+        "pool": "fact/docker",
+        "slots": 2,
+        "memory": "2g",
+        "cpus": 1.0,
+        "pids": 64,
+        "run_args": ["--network=none"],
+        "token": TOKEN,
+    }
+    assert passed["acme/local"] == {"pool": "acme/local", "slots": None, "type": "local"}
+    read = RunnerSettings.model_validate({"pools": list(passed.values())}).pools  # as the followed version reads them
+    assert [(e.pool, e.type, e.memory) for e in read] == [
+        ("acme/local", "local", "8g"),
+        ("fact/docker", "docker", "2g"),
+    ]
