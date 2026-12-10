@@ -200,7 +200,7 @@ export function EditEnded({
         canSend
         sending={start.isPending}
         sendPrimary
-        placeholder="What should change in .fact/?"
+        placeholder="What would you improve in this project's workflows?"
         error={error}
         before={draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
       />

@@ -183,7 +183,7 @@ export function PlanPage({ project, taskKey }: { project: string; taskKey: strin
   const task = useTask(project, taskKey);
   return (
     <SessionMain>
-      {task.isPending && <Loading label="Loading the planning…" size="page" />}
+      {task.isPending && <Loading label="Loading the planning session…" size="page" />}
       {task.isError && (
         <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
       )}

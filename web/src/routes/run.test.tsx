@@ -383,7 +383,7 @@ test("the task's newest run, failed, starts the task again with Run now", async 
 
   fireEvent.click(await screen.findByRole("button", { name: "Run now" }));
   const form = await screen.findByRole("form", { name: "Run now" });
-  fireEvent.change(within(form).getByRole("textbox", { name: "Instructions for the next run" }), {
+  fireEvent.change(within(form).getByRole("textbox", { name: /^Instructions for the next run/ }), {
     target: { value: "  The flaky test is fixed on main.  " },
   });
   fireEvent.click(within(form).getByRole("button", { name: "Start" }));

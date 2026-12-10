@@ -11,7 +11,8 @@ no connected runner before, it keeps its project's Inbox items of its problems (
 `fact.api.project_problems.keep_soon`). A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
-call with it from another machine is refused (403).
+call with it from another machine is refused (403). A heartbeat of an onboarding project's pool answers the open
+`connect` gate of its onboarding run after the response, its data the machine id (`fact.api.onboarding_connect`).
 
 `DELETE /api/v1/runner/token`: revokes the pool token sent as the Bearer token, and that one alone (`fact runner leave`
 and `uninstall`), so the runner is listed no more.
@@ -25,6 +26,7 @@ from fact.api.auth import RUNNER, pool_tokens
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
 from fact.api.deps import get_session
+from fact.api.onboarding_connect import answer_connect, onboarding_owners
 from fact.api.project_problems import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
@@ -78,6 +80,8 @@ async def runner_heartbeat(
     if joined := [p.pool for p in body.pools if not before.get(p.pool)]:
         state = request.app.state
         background.add_task(keep_soon, state.settings, state.sessions, [pool_owner(p) for p in joined])
+    for project in await onboarding_owners(session, [p.pool for p in body.pools]):  # its runner is connected
+        background.add_task(answer_connect, request.app.state, project, body.machine_id)
     return RunnerHeartbeatOut(woke=woke)
 
 

@@ -4,13 +4,18 @@ The person in the loop, a component of the run: gates, status, steering, notific
 A gate waits on workflow state only, with no timer and no activity, so it costs nothing however long it stays open
 and survives worker restarts. Its step (executor `gate`) is recorded through control activities, best effort: an API
 outage must not lose a person's answer. Opening a gate also creates a `gate_waiting` notification, once per gate, and
-reports `gate_opened` to the task's source (`fact:needs-human`); answering it reports `gate_answered`.
+reports `gate_opened` to the task's source (`fact:needs-human`); answering the last open one reports `gate_answered`.
+
+A gate opened beside the run's other stages (`open_beside`, a `PendingGate`: onboarding's `connect`) leaves the run
+`running` while they go on, and records its answer as soon as it comes; `PendingGate.wait` is where the run waits on
+it, a long wait like any gate's.
 
 `FactWorkflow` holds the Temporal handlers (the `answer_gate` update, the `status` query, the `steer` signal), which
 call `answer`, `validate_answer`, `status` and `steer` here. `HumanSteps` uses the run's `input`, `next_attempt`,
 `activity` and `tasks.report`.
 """
 
+import asyncio
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -75,14 +80,24 @@ class HumanSteps(Component):
         await workflow.wait_condition(lambda: gate.gate_id in self._answers)
         return await self.close_gate(gate, step_id)
 
+    async def open_beside(self, stage: str | Stage, details: dict[str, Any] | None = None) -> PendingGate:
+        """
+        Open a gate the run does not wait on yet: its other stages go on, and `PendingGate.wait` waits on it later.
+
+        The run stays `running` meanwhile (the gate's step `waits` false); its answer is recorded as soon as it comes.
+        """
+        gate, step_id = await self.open_gate(stage, details, waits=False)
+        return PendingGate(self, gate, step_id)
+
     async def open_gate(
-        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = ""
+        self, stage: str | Stage, details: dict[str, Any] | None = None, need: str = "", *, waits: bool = True
     ) -> tuple[OpenGate, str | None]:
         """
         Open a gate without waiting: record its step, notify, report `gate_opened`; return it and its step id.
 
         `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
-        `gate_answered(gate.gate_id)`, then call `close_gate`.
+        `gate_answered(gate.gate_id)`, then call `close_gate`. `waits` false leaves the run `running`: its other stages
+        go on.
         """
         stage_id = stage if isinstance(stage, str) else stage.id
         attempt = self.run.next_attempt(stage_id)
@@ -96,7 +111,7 @@ class HumanSteps(Component):
         )
         self._open_gates[gate.gate_id] = gate
         workflow.logger.info("gate %s (%s) is open", gate.gate_id, stage_id)
-        step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate), str)
+        step_id = await self.record_gate(RECORD_GATE_OPENED, self.opened_input(gate, waits=waits), str)
         await self._notify_gate(gate)
         await self.run.tasks.report("gate_opened", detail=need or self._gate_need(gate), event_key=gate.gate_id)
         return gate, step_id
@@ -109,13 +124,19 @@ class HumanSteps(Component):
         if self._open_gates.pop(answer.gate_id, None) is not None:
             self._answers[answer.gate_id] = answer
 
-    async def close_gate(self, gate: OpenGate, step_id: str | None) -> GateAnswer:
-        """Record the answer of an answered gate and report `gate_answered`; return the answer."""
+    async def close_gate(self, gate: OpenGate, step_id: str | None, *, waits: bool = True) -> GateAnswer:
+        """
+        Record the answer of an answered gate; return the answer.
+
+        Reports `gate_answered` once no other gate is open (one opened beside may still wait on a person).
+        """
         answer = self._answers[gate.gate_id]
         outcome = StepOutcome.PASSED if answer.decision == GateDecision.APPROVE else StepOutcome.NEEDS_HUMAN
         self.note_outcome(gate.stage_id, gate.attempt, outcome)
-        await self.record_gate(RECORD_GATE_ANSWERED, self.answered_input(gate, answer, step_id, outcome), type(None))
-        await self.run.tasks.report("gate_answered")
+        answered = self.answered_input(gate, answer, step_id, outcome).model_copy(update={"waits": waits})
+        await self.record_gate(RECORD_GATE_ANSWERED, answered, type(None))
+        if not self._open_gates:
+            await self.run.tasks.report("gate_answered")
         return answer
 
     async def notify(  # noqa: PLR0913 - the notification's fields
@@ -184,7 +205,7 @@ class HumanSteps(Component):
             raise ValueError(self._not_open(answer.gate_id))
 
     def status(self) -> WorkflowStatus:
-        gate = next(iter(self._open_gates.values()), None)
+        gate = next(reversed(self._open_gates.values()), None)  # the latest: one opened beside waits behind it
         return WorkflowStatus(
             stage=self._stage,
             attempt=self._stage_attempt,
@@ -240,7 +261,7 @@ class HumanSteps(Component):
         open_ids = ", ".join(self._open_gates) or "none"
         return f"unknown gate {gate_id!r}; open gates: {open_ids}"
 
-    def opened_input(self, gate: OpenGate) -> GateOpenedInput:
+    def opened_input(self, gate: OpenGate, *, waits: bool = True) -> GateOpenedInput:
         return GateOpenedInput(
             run_id=self.run.input.run_id,
             stage_id=gate.stage_id,
@@ -249,6 +270,7 @@ class HumanSteps(Component):
             stage=gate.stage,
             details=gate.details,
             opened_at=gate.opened_at,
+            waits=waits,
         )
 
     def answered_input(
@@ -280,3 +302,41 @@ class HumanSteps(Component):
         except ActivityError as exc:
             workflow.logger.warning("%s failed for gate %s: %s", name, arg.gate_id, exc.cause or exc)
             return None
+
+
+class PendingGate:
+    """
+    A gate opened beside the run's other stages (`HumanSteps.open_beside`, `FactWorkflow.open_gate`).
+
+    Its answer is recorded as soon as it comes, so its step ends then, while the run goes on. `wait` returns the
+    answer, and when it has not come yet waits for it as `gate` does: the run `waiting`, its slot and workspace given
+    back (a long wait).
+    """
+
+    def __init__(self, human: HumanSteps, gate: OpenGate, step_id: str | None) -> None:
+        self.gate = gate
+        self._human = human
+        self._step_id = step_id
+        self._waits = False  # the run waits on it (`wait`): its answer marks the run `running` again
+        self._marking = False  # `wait` is marking the step and the run waiting: the answer is recorded after
+        self._closed = asyncio.ensure_future(self._close_once_answered())
+
+    @property
+    def answered(self) -> bool:
+        """Whether a person (or the API on their behalf) answered it."""
+        return self._human.gate_answered(self.gate.gate_id)
+
+    async def wait(self) -> GateAnswer:
+        """Return the gate's answer, waiting for it (a long wait, the run `waiting`) if it has not come yet."""
+        if not self.answered:
+            self._waits, self._marking = True, True
+            try:
+                await self._human.record_gate(RECORD_GATE_OPENED, self._human.opened_input(self.gate), str)
+            finally:
+                self._marking = False
+            await self._human.run.long_waits.enter()
+        return await self._closed
+
+    async def _close_once_answered(self) -> GateAnswer:
+        await workflow.wait_condition(lambda: self.answered and not self._marking)
+        return await self._human.close_gate(self.gate, self._step_id, waits=self._waits)

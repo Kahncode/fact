@@ -124,7 +124,7 @@ function TemplateOptions({
 }) {
   const config = useQuery(repositoryConfigQuery(home));
   if (config.isPending) {
-    return <Loading label={`Reading whether ${home} has a .fact/ folder…`} />;
+    return <Loading label={`Checking ${home} for a .fact/ folder…`} />;
   }
   if (config.isError) {
     return (

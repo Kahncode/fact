@@ -152,7 +152,7 @@ export function CardEditForm({
           }}
         />
       </Field>
-      <Field label="Acceptance criteria, one per line">
+      <Field label="Acceptance criteria" help="One criterion per line.">
         <Textarea
           rows={3}
           value={criteria}

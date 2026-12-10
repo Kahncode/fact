@@ -157,7 +157,8 @@ export function askOf(item: Notification): string {
       return number ? `PR #${number} waits for your review` : "its PRs wait for your review";
     }
     case "task_held":
-      return heldReason(item.title) ?? "reschedule it, or mark it done";
+      // a run-less hold (a task a person does) says what it needs in its body
+      return heldReason(item.title) ?? (body || "reschedule it, or mark it done");
     case "task_filed":
       return "a run filed it";
     default:
