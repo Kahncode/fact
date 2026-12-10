@@ -3,7 +3,7 @@ Internal tasks fact creates itself (`05-domain-model.md`, internal task): a body
 
 `create_internal_task` adds one to a project's task mirror as `fact:<project>/<name>`, its row its truth. It is ready
 from its creation until it is closed (`fact.api.mirror.compute.is_ready`), and has no cron, which is what tells it from
-a scheduled task: every run of it shares the task's branch and gets the handoff note a stopped run left, as an issue's
+a scheduled task: every run of it shares the task's branch and gets the handoff note its last run left, as an issue's
 do, and the task sync never touches its row. Its *subject* is the project it works on when not its own (the factory
 project's tasks): its runs clone the subject's repositories (`fact.api.run_start`). There is no route for it yet.
 """
