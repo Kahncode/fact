@@ -4923,6 +4923,11 @@ export interface components {
             avatar_url?: string | null;
             /** Email */
             email?: string | null;
+            /**
+             * Factory Admin
+             * @default false
+             */
+            factory_admin: boolean;
             /** Name */
             name?: string | null;
             /** Provider */

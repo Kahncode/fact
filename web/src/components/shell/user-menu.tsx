@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { sessionQuery } from "@/api/queries";
@@ -12,8 +13,9 @@ import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-// The header's user menu: the avatar at the top right opens who is signed in, the theme (Light, Dark or System), the
-// keyboard shortcuts and Sign out.
+// The header's user menu: the avatar at the top right opens who is signed in, Admin (a factory admin's only, the local
+// `fact dev` session's too: `SessionOut.factory_admin`), the theme (Light, Dark or System), the keyboard shortcuts and
+// Sign out.
 // Its entries are lists, so one more (a user's own settings, say) is one more line.
 
 type Session = components["schemas"]["SessionOut"];
@@ -29,7 +31,7 @@ const SHORTCUTS: MenuEntry[] = [
   { label: "Keyboard shortcuts", icon: "shortcuts", kbd: "?", onSelect: openShortcutsHelp },
 ];
 
-/** The menu's groups: Sign out, or for a visitor not signed in (a public project's page), Sign in, back here. */
+/** The menu's groups after the theme: Sign out, or for a visitor not signed in (a public project's page), Sign in, back here. */
 function groups(signedOut: boolean): MenuEntry[][] {
   const session: MenuEntry = signedOut
     ? {
@@ -125,6 +127,28 @@ function ThemeChoices() {
   );
 }
 
+/** A group of entries, after a separator; each closes the menu, then does its thing. */
+function EntryGroup({ entries, onClose }: { entries: MenuEntry[]; onClose: () => void }) {
+  return (
+    <div role="group" className="flex flex-col gap-0.5">
+      <MenuSeparator />
+      {entries.map((entry) => (
+        <MenuItem
+          key={entry.label}
+          icon={entry.icon}
+          kbd={entry.kbd}
+          onClick={() => {
+            onClose();
+            entry.onSelect();
+          }}
+        >
+          {entry.label}
+        </MenuItem>
+      ))}
+    </div>
+  );
+}
+
 /** The avatar button at the header's top right and the menu it opens. */
 export function UserMenu() {
   const [open, setOpen] = useState(false);
@@ -134,6 +158,12 @@ export function UserMenu() {
     setOpen(false);
   }, []);
   const who = describe(session, signedOut);
+  const navigate = useNavigate();
+  const admin: MenuEntry = {
+    label: "Admin",
+    icon: "admin",
+    onSelect: () => void navigate({ to: "/admin/pools" }),
+  };
   const menu = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (open) menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
@@ -172,25 +202,11 @@ export function UserMenu() {
               <div className="truncate text-xs text-ink-muted">{who.detail}</div>
             </div>
           </div>
+          {session?.factory_admin && !signedOut && <EntryGroup entries={[admin]} onClose={close} />}
           <MenuSeparator />
           <ThemeChoices />
           {groups(signedOut).map((group) => (
-            <div key={group[0]?.label} role="group" className="flex flex-col gap-0.5">
-              <MenuSeparator />
-              {group.map((entry) => (
-                <MenuItem
-                  key={entry.label}
-                  icon={entry.icon}
-                  kbd={entry.kbd}
-                  onClick={() => {
-                    close();
-                    entry.onSelect();
-                  }}
-                >
-                  {entry.label}
-                </MenuItem>
-              ))}
-            </div>
+            <EntryGroup key={group[0]?.label} entries={group} onClose={close} />
           ))}
         </Menu>
       </div>

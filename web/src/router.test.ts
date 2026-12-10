@@ -62,3 +62,8 @@ test("a project is not at the root, and there is no `/inbox`", () => {
     expect(router.matchRoutes(path, {}).at(-1)?.routeId, path).toBe("__root__");
   }
 });
+
+test("Admin's pages are fixed words under `/admin`, Pools first", () => {
+  expect(router.matchRoutes("/admin/pools", {}).at(-1)?.routeId).toBe("/admin/pools");
+  expect(router.matchRoutes("/admin", {}).at(-1)?.routeId).toBe("/admin/");
+});
