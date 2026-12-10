@@ -1,5 +1,6 @@
 """The interactive step's helpers: a turn's schema, an Apply's text, the `proposal` output and its resumption, refusals."""
 
+import json
 from datetime import timedelta
 from typing import Any
 
@@ -8,23 +9,43 @@ from fact.core.proposal import ApplyResult, Proposal, subject_refusal
 from fact.core.types import PROPOSAL_KEY, RunOutput
 from pydantic import BaseModel, ValidationError
 
-REPLY_PROPERTY = {
-    "type": "string",
-    "description": "Your reply to the person, in markdown: what you found, did or propose, and your questions.",
-}
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
 
 
 def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
-    """Return what a turn's answer adds to the prompt's schema: `reply`, and `output` as the step's model."""
-    properties: dict[str, Any] = {"reply": REPLY_PROPERTY}
-    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
+    """
+    Return what a turn's answer adds to the prompt's schema: `output` as the step's model, none without one.
+
+    The reply is no field of the answer: it is the agent's final text, written before the answer (`StepResult.final_message`),
+    so the person reads it as it is written.
+    """
+    properties: dict[str, Any] = {}
+    extra: dict[str, Any] = {"properties": properties}
     if output is not None:
         schema = output.model_json_schema()
         if defs := schema.pop("$defs", None):
             extra["$defs"] = defs
         properties["output"] = {**schema, "description": OUTPUT_DESCRIPTION}
     return extra
+
+
+NO_REPLY = "(No reply this turn: the agent gave only its structured answer.)"
+
+
+def turn_reply(final_message: str, outputs: dict[str, Any]) -> str:
+    """
+    Return a turn's reply: the agent's final text, unless that text is the structured answer itself.
+
+    A harness whose answer is the agent's last message (Codex's `--output-schema`) gives the answer as its final
+    message when the agent wrote no text before it: never a reply to show.
+    """
+    try:
+        parsed = json.loads(final_message)
+    except ValueError:
+        parsed = None
+    if final_message.strip() and not isinstance(parsed, dict):
+        return final_message
+    return str(outputs.get("question") or NO_REPLY)
 
 
 def applied_text(result: object) -> str:
@@ -103,8 +124,26 @@ def resumed_proposal(
     return output, f"{context}\n\n{note}".strip()
 
 
-def commit_refusal(output: BaseModel | None, *, plan_complete: bool, task_key: str) -> str | None:
-    """Say why Commit plan cannot run now: no output, a plan its agent did not call complete, a subject left an idea."""
+def commit_refusal(  # noqa: PLR0911 - one refusal per reason
+    output: BaseModel | None,
+    *,
+    plan_complete: bool,
+    task_key: str,
+    check: tuple[str, bool | None, str] | None = None,
+) -> str | None:
+    """
+    Say why the commit cannot run now: no output, a plan its agent did not call complete, a subject left an idea.
+
+    With `check` (its label, whether its last run passed, what it said: `Interactive.check`), the check passing
+    replaces the agent's word that the plan is complete.
+    """
+    if check is not None:
+        label, passed, summary = check
+        if passed is None:
+            return f"{label} has not run yet: it runs after the agent's next turn"
+        if not passed:
+            return f"the last {label} did not pass: {summary}".strip().removesuffix(":")
+        return None if output is not None else "the agent has written no output to commit yet"
     if output is None:
         return "there is no proposal to commit yet"
     if not plan_complete:

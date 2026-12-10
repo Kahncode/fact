@@ -7,8 +7,8 @@ import {
 } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
-import { isInternalKey } from "@/lib/task-key";
-import { isScheduleOff } from "@/lib/task-status";
+import { isInternalKey, isSessionTaskKey } from "@/lib/task-key";
+import { isScheduleOff, taskStatus } from "@/lib/task-status";
 import { trackerSearch, type TasksSearch } from "@/lib/tasks-search";
 
 // The Tasks page's reads and actions. The keys start with `tasks`, so a run hint on the stream refetches them (a run
@@ -60,15 +60,26 @@ export function taskQuery(project: string, key: string) {
   return queryOptions({
     queryKey: ["tasks", project, "one", key],
     queryFn: async () => {
-      const { data, error } = await api.GET("/api/v1/projects/{project}/tasks/{key}", {
+      const { data, error, response } = await api.GET("/api/v1/projects/{project}/tasks/{key}", {
         params: { path: { project, key } },
       });
       if (error) {
-        throw new Error(`could not load task ${key}`, { cause: error });
+        throw new TaskReadError(key, response.status, error);
       }
       return data;
     },
+    // a refusal (an unknown or malformed key, no access) answers the same again: shown at once, not after the backoff
+    retry: (failures, error) => !(error instanceof TaskReadError && error.refused) && failures < 3,
   });
+}
+
+/** A task the API would not give: `refused` when it answered 4xx, which asking again will not change. */
+export class TaskReadError extends Error {
+  readonly refused: boolean;
+  constructor(key: string, status: number, cause: unknown) {
+    super(`could not load task ${key}`, { cause });
+    this.refused = status >= 400 && status < 500;
+  }
 }
 
 /** The task as a list of the mirror has it, from whichever list of the project is in the cache. */
@@ -198,6 +209,26 @@ export function useReleaseTask(project: string) {
   });
 }
 
+/**
+ * Drop the task: close it as not planned (an issue `not_planned` with fact[bot]'s comment, an internal task `dropped`),
+ * with the person's optional note. The API refuses (409) a task Drop is not offered on.
+ */
+export function useDropTask(project: string) {
+  const refetch = useRefetchTasks();
+  return useMutation({
+    /** Drop `key`, with why (empty: no note). */
+    mutationFn: async ({ key, note }: { key: string; note: string }) => {
+      const { data, error, response } = await api.POST(
+        "/api/v1/projects/{project}/tasks/{key}/drop",
+        { params: { path: { project, key } }, body: { note } },
+      );
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
 const READY_LABEL = "fact:ready";
 const IDEA_LABEL = "fact:idea";
 
@@ -230,6 +261,19 @@ export function isIdea(task: Pick<Task, "labels">): boolean {
 export function canMarkReady(task: Pick<Task, "state" | "labels" | "schedule">): boolean {
   if (task.schedule) return isScheduleOff(task);
   return task.state !== "closed" && !marked(task) && !isIdea(task);
+}
+
+/** The states Drop is offered in (docs/spec/11-ui-and-notifications.md, Drop): a hold is a ready task's detail. */
+const DROPPABLE = new Set(["idea", "planned", "ready"]);
+
+/**
+ * Whether Drop is offered on the task: an `Idea`, `Planned` or `Ready` one (so no run going, no planning run open,
+ * not held for a person, not in review, not closed), never a scheduled task (its Ready switch turns it off) nor a
+ * planning session task (Discard ends it). The API checks it again, afresh.
+ */
+export function canDrop(task: Task): boolean {
+  if (task.schedule || isSessionTaskKey(task.key)) return false;
+  return DROPPABLE.has(taskStatus(task).state);
 }
 
 /** Why Run now cannot start the task, in a few words; undefined when it can. */

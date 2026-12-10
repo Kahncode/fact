@@ -18,7 +18,9 @@ export function runPullRequests(run: Pick<Run, "outputs">): PR[] {
     .flatMap((output) => {
       const prs: unknown = output.data.prs;
       return Array.isArray(prs)
-        ? prs.filter(isPullRequest).map((pr) => ({ ...pr, state: output.state, label: null }))
+        ? prs
+            .filter(isPullRequest)
+            .map((pr) => ({ ...pr, state: output.state, merge_review: null }))
         : [];
     });
 }

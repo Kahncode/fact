@@ -1,13 +1,13 @@
 import type { Schemas } from "@/api/client";
 import { isSessionTaskKey } from "@/lib/task-key";
-import { CLOSED_STATUSES, TASK_STATUSES, type TaskStatusName } from "@/lib/task-states";
+import { CLOSED_STATUSES, FILTER_STATUSES, type TaskStatusName } from "@/lib/task-states";
 import { taskStatus } from "@/lib/task-status";
 
 // The Tasks tab's view and, in All tasks, its search and filters, kept in the URL (docs/spec/11-ui-and-notifications.md,
 // Pages, refined: Tasks): `?view=all&state=needs_you&label=fact:ready&type=bug&priority=high&text=login`, `&closed=true`
-// for the closed tasks. `state` is the Status filter, on the task's one state (`TASK_STATUSES`, `@/lib/task-states`);
-// `done` and `closed` list closed tasks only, the others open ones. A closed planning session task (New task's,
-// `fact:<project>/plan-<n>`, the record of its session) shows only under Done or Closed.
+// for the closed tasks. `state` is the Status filter, on the task's one state (`FILTER_STATUSES`, `@/lib/task-states`);
+// `done` and `dropped` list closed tasks only, the others open ones. A closed planning session task (New task's,
+// `fact:<project>/plan-<n>`, the record of its session) shows only under Done or Dropped.
 // Queue (the default) is the whole queue, without filters. All tasks lists every task of fact's copy (the task mirror),
 // open or closed, so the search and filters apply in the page. Finished (`?view=finished&type=bug`) lists the closed
 // tasks, newest closed first, with the same search and filters (no state or order), applied by the API. Scheduled
@@ -61,7 +61,7 @@ export function parseTasksSearch(search: Record<string, unknown>): TasksSearch {
   const parsed: TasksSearch = {
     view: oneOf(["scheduled", "all", "finished"] as const, search.view),
     closed: search.closed === true || search.closed === "true" ? true : undefined,
-    state: oneOf(TASK_STATUSES, search.state),
+    state: oneOf(FILTER_STATUSES, search.state),
     label: text(search.label),
     type: oneOf(TASK_TYPES, search.type),
     complexity: oneOf(COMPLEXITIES, search.complexity),
@@ -92,7 +92,7 @@ export function matchesSearch(task: Task, search: TasksSearch): boolean {
   return !wanted || `${task.key}\n${task.title}`.toLowerCase().includes(wanted);
 }
 
-/** Whether the search lists the closed tasks: the Open / Closed toggle, or a closed state (Done, Closed) picked. */
+/** Whether the search lists the closed tasks: the Open / Closed toggle, or a closed state (Done, Dropped) picked. */
 export function showsClosed(search: TasksSearch): boolean {
   return (
     Boolean(search.closed) || (search.state !== undefined && CLOSED_STATUSES.includes(search.state))

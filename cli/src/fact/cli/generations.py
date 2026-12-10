@@ -54,11 +54,17 @@ class Generations:
         ready: Callable[[Path], bool],
         log: Callable[[str], None],
         clock: Callable[[], float] = time.monotonic,
+        locate: Callable[[str], Path] | None = None,
+        current: Callable[[], Path] | None = None,
     ) -> None:
         self._settings, self._worker_spec, self._api_spec = settings, worker_spec, api_spec
         self._in_use, self._ready, self._log, self._clock = in_use, ready, log, clock
+        # where a factory SHA's code is, and the one `current` names: `fact use`'s pins, or `fact runner`'s venvs
+        self._locate = locate or (lambda sha: factory_checkout(settings, sha))
+        self._current = current or (lambda: current_pin(settings))
         self.directory = generations.generations_dir(settings.data_dir)
         self.running: set[str] = set()  # ids of the generations with a worker spec in the supervisor
+        self.drained: set[str] = set()  # ids of the older generations the last drainage check found not needed
         self._next = 0.0
         self._missing: set[str] = set()  # pins already reported missing
         self._api_build: str | None = None  # the pin the API runs from
@@ -98,7 +104,7 @@ class Generations:
         return changes or None
 
     def _spec(self, generation: Generation) -> list[ChildSpec] | None:
-        checkout = factory_checkout(self._settings, generation.factory)
+        checkout = self._locate(generation.factory)
         if self._ready(checkout):
             return self._worker_spec(checkout, generation)
         if generation.id not in self._missing:
@@ -162,7 +168,7 @@ class Generations:
     def _upgrade(self, start: list[ChildSpec]) -> None:
         """Start a new generation (and the API from its pin) once `pinned/current` names another pin."""
         try:
-            checkout = current_pin(self._settings)
+            checkout = self._current()
         except PinError:
             return
         latest = generations.newest(self.directory)
@@ -185,6 +191,7 @@ class Generations:
         if in_use is None:
             return []
         stop: list[str] = []
+        drained: set[str] = set()
         latest = found[-1] if found else None
         for generation in older:
             # one with the newest's versions (a home commit outside `.fact/`) leaves them to the newest's worker
@@ -192,6 +199,8 @@ class Generations:
                 latest is not None and generations.started(self.directory, latest.id) and latest.supersedes(generation)
             )
             needed = not superseded and any(v in in_use for v in generation.versions())
+            if not needed:
+                drained.add(generation.id)
             if needed and generation.id not in self.running and (spec := self._spec(generation)) is not None:
                 self._log(f"generation {generation.id} still has runs: starting its workers")
                 start += spec
@@ -201,4 +210,5 @@ class Generations:
                 self._log(f"generation {generation.id} {why}: stopping its workers")
                 stop += worker_names(generation)
                 self.running.discard(generation.id)
+        self.drained = drained
         return stop

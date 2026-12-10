@@ -49,6 +49,22 @@ export function resolve(link: string, all: Record<string, string>): string | und
   return url === "" ? undefined : url;
 }
 
+/** The donation links of src/data/links.yaml: one card each on /sponsor, shown once it is set. */
+export const DONATION_LINKS = ["github_sponsors", "kofi"] as const;
+
+/**
+ * Whether the site asks for sponsors: once any donation link is set. Until then the /sponsor page is not built, and
+ * the "Not happy? Fork it." button and the footer link to it are hidden rather than shown disabled.
+ */
+export function sponsoring(all: Record<string, string>): boolean {
+  return DONATION_LINKS.some((key) => Boolean(all[key]));
+}
+
+/** Whether a link is left out of the page: the link to /sponsor while no donation link is set. */
+export function hidden(link: string, all: Record<string, string>): boolean {
+  return link === "sponsor" && !sponsoring(all);
+}
+
 /** The figures src/data/facts.json holds (written by scripts/site_facts.py); none when the file does not exist. */
 export async function facts(): Promise<Partial<Record<string, string | number>>> {
   // looked up in the collection rather than by `getEntry`, which warns about an entry that does not exist yet

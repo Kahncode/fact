@@ -99,8 +99,14 @@ class SessionStatus(_Model):
     applied: dict[str, Any] | None = None  # what the last Apply wrote, as JSON data (a model's result); None before
     conflict: str | None = None  # the last planning checkpoint's merge conflict, left for the agent's next turn
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
-    can_commit: bool = False  # a planning session with an output its last answer called complete: Commit plan is on
+    # a planning session with an output its last answer called complete (or, with a check, whose last check passed):
+    # Commit plan (Open PR) is on
+    can_commit: bool = False
     commit_error: str | None = None  # why the last commit failed, until the next action; committing again retries
+    # a step with a check run after each turn (`Interactive(check=...)`, AI edit's `fact-check`): whether the last one
+    # passed, None before the first; Commit (Open PR) is refused until it did
+    check_passed: bool | None = None
+    check_summary: str | None = None  # what the last check said; None before the first
 
 
 class WorkflowStatus(_Model):

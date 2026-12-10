@@ -5,9 +5,9 @@ A scheduled task (`.fact/schedules/<name>.yaml`) is one, and so is a task fact c
 such as a project's onboarding), which has a body and may have a subject. Its row in the task mirror is its truth, not
 a cache, so the write-backs that do anything are its labels (`fact:needs-human`, the hold) and its closing, which
 `InternalTasks` writes on the row: in the API on the database, in the worker through the API. There is no tracker to
-comment on, no status, no context section and no PR links. A scheduled task is never closed: `InternalTasks.close`
+comment on, no status and no PR links. A scheduled task is never closed: `InternalTasks.close`
 leaves its row open (a `merged` end leaves it free for its next fire), and it is closed only once its row is gone. A
-created task's `close` closes its row with the reason. `fact:running` is retired and never written here.
+created task's `close` closes its row with the reason.
 """
 
 from collections.abc import Collection
@@ -16,13 +16,11 @@ from typing import Protocol
 
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.tasks.base import TaskStatus
+from fact.core.tasks.base import DROPPED, TaskStatus
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import PRRef, Task
 
 log = get_logger(__name__)
-
-RUNNING = "fact:running"  # `fact.core.tasks.events.RUNNING`, which imports this package
 
 
 @dataclass(frozen=True)
@@ -108,14 +106,8 @@ class InternalTaskSource:
         log.info("task_write_back_skipped", source="internal", action="comment", task_key=key)
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None:
-        kept = [n for n in add if n.lower() != RUNNING]
-        dropped = [n for n in remove if n.lower() != RUNNING]
-        if kept or dropped:
-            await self._tasks.set_labels(key, kept, dropped)
-
-    async def write_context(self, key: str, section: str) -> None:
-        del section
-        log.info("task_write_back_skipped", source="internal", action="write_context", task_key=key)
+        if add or remove:
+            await self._tasks.set_labels(key, add, remove)
 
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         log.info("task_write_back_skipped", source="internal", action="advance_status", task_key=key, status=status)
@@ -126,3 +118,8 @@ class InternalTaskSource:
     async def close(self, key: str, reason: str = "completed") -> None:
         """Close a created task's row with `reason`; a scheduled task is never closed (its rows leave it open)."""
         await self._tasks.close(key, reason)
+
+    async def drop(self, key: str, comment: str) -> None:
+        """Close a created task's row `dropped`: it has no comments, so `comment` is only logged."""
+        log.info("task_write_back_skipped", source="internal", action="drop_comment", task_key=key, chars=len(comment))
+        await self._tasks.close(key, DROPPED)

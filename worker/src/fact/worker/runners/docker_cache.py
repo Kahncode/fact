@@ -4,7 +4,8 @@ fact's own refresh of a `docker` pool's repository cache, in a short-lived conta
 A run's sandbox mounts the cache volume read-only (`docker_cli.run_args`), so only this step writes it: before the
 run's container starts, the cache container (`fact-run-<run_id>-cache`, the run's image and hardening, the pool's
 `run_args`, the cache volume writable at `/repos` and nothing else) runs `repo_cache.refresh` for each repository,
-then is removed, holding the volume's lock on the host (`cache_lock`) so refreshes of one volume take turns. The
+then is removed, holding the volume's lock on the host (`lock`) so refreshes of one volume take turns; the runner
+holds it again while it clones the cache in the run's sandbox (`repo_cache.clone`), so no refresh resets it then. The
 fetch alone gets the run's read token, as `GITHUB_TOKEN` in its own `docker exec` and read by a credential helper
 passed with `-c` to that one command; the container's git config holds nothing.
 """
@@ -21,6 +22,7 @@ from fact.worker.runners.base import ExecLine, RunnerError
 from fact.worker.runners.repo_cache import CachedCheckout, cache_name
 from fact.worker.runners.repo_cache import refresh as refresh_cache
 from fact.worker.runners.workspace_files import cache_lock, folder
+from filelock import AsyncFileLock
 
 TIMEOUT = 600.0
 TOKEN_ENV = "GITHUB_TOKEN"  # noqa: S105 - the variable's name, not a token
@@ -68,6 +70,11 @@ class ContainerCache:
         await run(self.container, ["sh", "-c", _RESET, str(cache)], docker_cli.REPOS, {})
 
 
+def lock(lock_dir: Path, volume: str) -> AsyncFileLock:
+    """Return the cache volume's lock under `lock_dir`, held by each refresh of it and each clone of it (`repo_cache`)."""
+    return cache_lock(lock_dir / volume)
+
+
 def cached_checkout(spec: WorkspaceSpec, repo: RepoCheckout, url: str) -> CachedCheckout:
     """Return a light workspace's repository: its cache under `/repos` and the run's clone under `/workspace`."""
     cache, clone = docker_cli.REPOS / cache_name(repo.full_name), docker_cli.WORKSPACE / folder(repo.full_name)
@@ -88,14 +95,14 @@ async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
 
     Each repository's cache is refreshed in the run's cache container, removed after; return the volume and whether
     each repository (`owner/repo`) is blobless. Refreshes of one volume take turns on its lock under `lock_dir`
-    (`cache_lock`): a refresh deletes the config it and a concurrent one read.
+    (`lock`): a refresh deletes the config it, a concurrent one and a clone read.
     """
     full_names = [repo.full_name for repo in spec.repos]
     volume = repos_volume(pool.name, full_names)
     await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_REPOS}=true", volume])
     checkouts = [cached_checkout(spec, repo, remote_url(repo.full_name)) for repo in spec.repos]
     container = docker_cli.cache_container(spec.run_id)
-    async with cache_lock(lock_dir / volume):
+    async with lock(lock_dir, volume):
         await docker_cli.docker_ok(["rm", "--force", container])  # an earlier attempt's
         await docker_cli.docker_ok(docker_cli.cache_run_args(spec.run_id, image, pool, volume))
         try:

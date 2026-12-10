@@ -67,7 +67,7 @@ class AgentStepInput(_Input):
     permission_mode: str | None = None  # None: the harness's default
     home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
     resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
-    handoff_ref: str | None = None  # artifact key of a stopped run's handoff note, `$handoff` in the prompt
+    handoff_ref: str | None = None  # artifact key of a stopped run's handoff note, in the task block
     writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
     # with `resume_session_id`: `context` is the resumed session's prompt as is (a person's message in an interactive
     # step), not the resume prompt
@@ -77,6 +77,9 @@ class AgentStepInput(_Input):
     output_schema: dict[str, Any] | None = None
     # when the person's message was taken (workflow time): the step logs how long it took to its first answer
     message_at: datetime | None = None
+    # an interactive turn on a harness declaring `live_session`: keep the agent alive this long after the turn (the
+    # step's `idle_stop`), for the next turn to reach (`HarnessRequest.keep_alive_s`); None: a batch session
+    keep_alive_s: float | None = None
     # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
     # from the workspace: a run of the factory project works on another project's repository
     factory_prompts: bool = False
@@ -98,11 +101,15 @@ class ScriptStepInput(_Input):
 
     `repo` is the clone it runs in (a key of `handle.repos`); None runs it without a checkout, in the step's own
     folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.
+    `project` and `task` are the run's, filled by the SDK and never by the workflow: with the run, stage and attempt
+    they make the run context the worker writes to the file `FACT_CONTEXT` names (`fact.core.step_protocol`).
     """
 
     run_id: str
     stage_id: str
     attempt: int
+    project: str
+    task: Task
     handle: WorkspaceHandle
     argv: list[str] = Field(min_length=1)
     input: dict[str, Any] = Field(default_factory=dict)
@@ -175,7 +182,8 @@ class CheckpointInput(_Input):
     `allowed_paths`: the checkpoint of a step limited to these paths (`Agent(paths=...)`, globs matched whole,
     `fact.core.project_config.path_allowed`): before any push, a commit since `since` (full name -> the clone's head
     at the step's start) or an uncommitted or untracked file touching another path restores every clone to its head
-    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. Not with `planning`.
+    in `since` and pushes nothing (`CheckpointResult.outside`). Empty: no limit. With `planning` too (an AI edit's
+    session, `.fact/**`): checked before the clones' changes are committed.
 
     `read_only`: the checkpoint of a step that may change no path at all (a `converse` session): as `allowed_paths`
     with none allowed, so any commit since `since` or any change to the clone's files is refused. With

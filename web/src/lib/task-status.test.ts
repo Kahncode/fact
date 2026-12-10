@@ -12,7 +12,7 @@ const PR = {
   repo: "acme/app",
   number: 252,
   url: "https://github.com/acme/app/pull/252",
-  label: null,
+  merge_review: null,
 };
 
 function run(fields: Partial<Run>): Run {
@@ -262,8 +262,26 @@ test.each<[string, Task, string, StatusDetail | undefined]>([
     { lineType: "pr", pr: { ...PR, state: "merged" } },
   ],
   [
-    "closed",
+    "dropped",
     task({ state: "closed", queue: null, close_reason: "not_planned" }),
+    "Dropped",
+    undefined,
+  ],
+  [
+    "a duplicate",
+    task({ state: "closed", queue: null, close_reason: "duplicate" }),
+    "Dropped",
+    undefined,
+  ],
+  [
+    "dropped from fact (an internal task, a discarded session task)",
+    task({ key: "fact:acme/plan-2", state: "closed", queue: null, close_reason: "dropped" }),
+    "Dropped",
+    undefined,
+  ],
+  [
+    "deleted or moved by its tracker",
+    task({ state: "closed", queue: null, close_reason: "transferred" }),
     "Closed",
     undefined,
   ],

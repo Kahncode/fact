@@ -128,6 +128,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/github/repositories/{owner}/{name}/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repository Config
+         * @description Say whether the repository's default branch has `.fact/project.yaml`; 422 when the App cannot read it.
+         */
+        get: operations["repository_config_api_v1_github_repositories__owner___name__config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/webhook": {
         parameters: {
             query?: never;
@@ -444,6 +464,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Edit
+         * @description Read the project's current AI edit: none, a draft, an open PR, or running.
+         */
+        get: operations["read_edit_api_v1_projects__project__edit_get"];
+        put?: never;
+        /**
+         * Start Edit
+         * @description Start or continue the project's AI edit (module docstring); 409 while it runs.
+         */
+        post: operations["start_edit_api_v1_projects__project__edit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/edit/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Edit
+         * @description Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).
+         *
+         *     Its run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409
+         *     with no draft or with its PR open.
+         */
+        post: operations["discard_edit_api_v1_projects__project__edit_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/github/check": {
         parameters: {
             query?: never;
@@ -562,6 +629,46 @@ export interface paths {
          * @description Return the project's onboarding task and its latest run; 404 when the project or the task is unknown.
          */
         get: operations["get_onboarding_api_v1_projects__project__onboarding_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/onboarding/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart Onboarding
+         * @description Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.
+         */
+        post: operations["restart_onboarding_api_v1_projects__project__onboarding_restart_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/open-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Open Tasks
+         * @description List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.
+         */
+        get: operations["list_open_tasks_api_v1_projects__project__open_tasks_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -772,6 +879,29 @@ export interface paths {
          * @description Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR.
          */
         post: operations["discard_draft_api_v1_projects__project__tasks__key__draft_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/tasks/{key}/drop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drop Task
+         * @description Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).
+         *
+         *     Refused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and
+         *     neither a scheduled task nor a planning session task. The mirror holds it closed when this answers.
+         */
+        post: operations["drop_task_api_v1_projects__project__tasks__key__drop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1321,9 +1451,6 @@ export interface paths {
         /**
          * Answer Gate
          * @description Answer an open gate; 409 with the workflow's message when that gate is not open.
-         *
-         *     An onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming
-         *     it; `fact.api.repository_admins`), before the workflow sees it.
          */
         post: operations["answer_gate_api_v1_runs__run_id__gates__gate_id__post"];
         delete?: never;
@@ -2258,16 +2385,6 @@ export interface components {
              */
             auto_merge: boolean | null;
             /**
-             * @default {
-             *       "always_review_paths": [],
-             *       "api_paths": [],
-             *       "review_before_merge_paths": [],
-             *       "review_spec_ambiguous": true,
-             *       "schema_paths": []
-             *     }
-             */
-            classify: components["schemas"]["ClassifyRules"] | null;
-            /**
              * Merge Method
              * @default squash
              */
@@ -2280,29 +2397,6 @@ export interface components {
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
-        /**
-         * ClassifyRules
-         * @description A `ChangeSet`'s classify rules.
-         *
-         *     Path globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an
-         *     ambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews
-         *     it, whatever the step's `on_green`.
-         */
-        ClassifyRules: {
-            /** Always Review Paths */
-            always_review_paths?: string[];
-            /** Api Paths */
-            api_paths?: string[];
-            /** Review Before Merge Paths */
-            review_before_merge_paths?: string[];
-            /**
-             * Review Spec Ambiguous
-             * @default true
-             */
-            review_spec_ambiguous: boolean;
-            /** Schema Paths */
-            schema_paths?: string[];
-        };
         /** Closing */
         Closing: {
             /**
@@ -2315,6 +2409,22 @@ export interface components {
         CrawlStarted: {
             /** Repo */
             repo: string;
+        };
+        /**
+         * CurrentEdit
+         * @description A project's current AI edit: its state, its session task, its last run and the PR it opened.
+         */
+        CurrentEdit: {
+            /** Key */
+            key?: string | null;
+            pr?: components["schemas"]["EditPR"] | null;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "draft" | "open_pr" | "running";
         };
         /**
          * CurrentStage
@@ -2395,7 +2505,7 @@ export interface components {
         };
         /**
          * DayMerges
-         * @description The PRs merged on one UTC day, by whether a person acted on their run before the merge.
+         * @description The change sets merged on one UTC day, by whether a person acted on their run before the merge.
          */
         DayMerges: {
             /**
@@ -2453,6 +2563,42 @@ export interface components {
             deleted_branches: string[];
             /** Run Id */
             run_id: string;
+        };
+        /**
+         * DropIn
+         * @description Why the person drops the task, if they say.
+         */
+        DropIn: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** EditIn */
+        EditIn: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+        };
+        /** EditPR */
+        EditPR: {
+            /** Number */
+            number: number;
+            /** Repo */
+            repo: string;
+            /** Url */
+            url: string;
+        };
+        /** EditStarted */
+        EditStarted: {
+            /** Key */
+            key: string;
+            /** Resumed */
+            resumed: boolean;
+            run: components["schemas"]["RunStarted"];
         };
         /**
          * Figures
@@ -2783,13 +2929,13 @@ export interface components {
         };
         /**
          * Merge
-         * @description A change set's classification: the label classify put on its PRs.
+         * @description How a merged change set merged, the Runs filter Insights links to: `MergeReview`'s values.
          * @enum {string}
          */
         Merge: "auto_merged" | "human_review";
         /**
          * MergedBy
-         * @description Whether a person acted on a run before its change set merged, as PRs merged per day splits it.
+         * @description Whether a person acted on a run before its change set merged, as Insights' change sets merged per day splits it.
          * @enum {string}
          */
         MergedBy: "person" | "no_person";
@@ -2991,6 +3137,38 @@ export interface components {
             status: string;
             task: components["schemas"]["OnboardingTask"];
         };
+        /**
+         * OnboardingChoices
+         * @description New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         *
+         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+         */
+        OnboardingChoices: {
+            /**
+             * Harness
+             * @default claude_code
+             * @enum {string}
+             */
+            harness: "claude_code" | "codex" | "pi";
+            /**
+             * Merging
+             * @default wait
+             * @enum {string}
+             */
+            merging: "wait" | "merge";
+            /**
+             * Runner Pool
+             * @default docker
+             * @enum {string}
+             */
+            runner_pool: "docker" | "local";
+            /**
+             * Task Source
+             * @default github
+             * @enum {string}
+             */
+            task_source: "github" | "internal";
+        };
         /** OnboardingTask */
         OnboardingTask: {
             /** Close Reason */
@@ -3023,6 +3201,46 @@ export interface components {
             stage: string;
             /** Stage Id */
             stage_id: string;
+        };
+        /**
+         * OpenTask
+         * @description One open task of the project, from the API's mirror, as the `dedupe` session reads it.
+         *
+         *     `state` comes from its `fact:*` label; `body_start` is the start of its body, `body_cut` whether the body goes on.
+         */
+        OpenTask: {
+            /**
+             * Body Cut
+             * @default false
+             */
+            body_cut: boolean;
+            /**
+             * Body Start
+             * @default
+             */
+            body_start: string;
+            /** Key */
+            key: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idea" | "planned" | "ready";
+            /** Title */
+            title: string;
+        };
+        /**
+         * OpenTasks
+         * @description The open tasks, most recently updated first; `omitted` counts those left out past the API's limit.
+         */
+        OpenTasks: {
+            /**
+             * Omitted
+             * @default 0
+             */
+            omitted: number;
+            /** Tasks */
+            tasks?: components["schemas"]["OpenTask"][];
         };
         /**
          * OpenVersionOut
@@ -3285,6 +3503,7 @@ export interface components {
         };
         /** ProjectCreate */
         ProjectCreate: {
+            choices?: components["schemas"]["OnboardingChoices"];
             /** Home */
             home: string;
             /** Name */
@@ -3682,7 +3901,7 @@ export interface components {
             ok: boolean;
         };
         /** RepositoryConfig */
-        RepositoryConfig: {
+        "RepositoryConfig-Input": {
             /**
              * Default Branch
              * @default main
@@ -3967,11 +4186,10 @@ export interface components {
         RunOutcome: "succeeded" | "nothing_to_do" | "failed" | "needs_human" | "stopped";
         /**
          * RunPR
-         * @description One PR of the run's change set, with the change set's state and the classification label on it.
+         * @description One PR of the run's change set, with the change set's state and, once it merged, how it merged.
          */
         RunPR: {
-            /** Label */
-            label: string | null;
+            merge_review: components["schemas"]["Merge"] | null;
             /** Number */
             number: number;
             /** Repo */
@@ -4349,6 +4567,10 @@ export interface components {
              * @default false
              */
             can_commit: boolean;
+            /** Check Passed */
+            check_passed?: boolean | null;
+            /** Check Summary */
+            check_summary?: string | null;
             /** Commit Error */
             commit_error?: string | null;
             /** Conflict */
@@ -5133,9 +5355,14 @@ export interface components {
             open: components["schemas"]["OpenVersionOut"][];
         };
         /** VersionRepositories */
-        VersionRepositories: {
+        "VersionRepositories-Input": {
             /** Repositories */
-            repositories: components["schemas"]["RepositoryConfig"][];
+            repositories: components["schemas"]["RepositoryConfig-Input"][];
+        };
+        /** VersionRepositories */
+        "VersionRepositories-Output": {
+            /** Repositories */
+            repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
         };
         /** VersionStage */
         VersionStage: {
@@ -5276,6 +5503,13 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** RepositoryConfig */
+        fact__api__routers__onboarding__RepositoryConfig: {
+            /** Full Name */
+            full_name: string;
+            /** Has Config */
+            has_config: boolean;
+        };
         /**
          * OutputIn
          * @description What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.
@@ -5295,6 +5529,23 @@ export interface components {
             state?: string | null;
             /** Url */
             url?: string | null;
+        };
+        /** RepositoryConfig */
+        fact__core__project_config__RepositoryConfig: {
+            /**
+             * Default Branch
+             * @default main
+             */
+            default_branch: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Merge Order
+             * @default 0
+             */
+            merge_order: number;
+            /** Role */
+            role: string;
         };
     };
     responses: never;
@@ -5563,6 +5814,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReachableRepositories"];
+                };
+            };
+        };
+    };
+    repository_config_api_v1_github_repositories__owner___name__config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                owner: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["fact__api__routers__onboarding__RepositoryConfig"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6177,6 +6460,103 @@ export interface operations {
             };
         };
     };
+    read_edit_api_v1_projects__project__edit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentEdit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_edit_api_v1_projects__project__edit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    discard_edit_api_v1_projects__project__edit_discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
@@ -6376,6 +6756,68 @@ export interface operations {
             };
         };
     };
+    restart_onboarding_api_v1_projects__project__onboarding_restart_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_open_tasks_api_v1_projects__project__open_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenTasks"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     pause_project_api_v1_projects__project__pause_post: {
         parameters: {
             query?: never;
@@ -6453,7 +6895,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["VersionRepositories"];
+                "application/json": components["schemas"]["VersionRepositories-Input"];
             };
         };
         responses: {
@@ -6463,7 +6905,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VersionRepositories"];
+                    "application/json": components["schemas"]["VersionRepositories-Output"];
                 };
             };
             /** @description Validation Error */
@@ -6726,6 +7168,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DraftDiscarded"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_task_api_v1_projects__project__tasks__key__drop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DropIn"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskOut"];
                 };
             };
             /** @description Validation Error */

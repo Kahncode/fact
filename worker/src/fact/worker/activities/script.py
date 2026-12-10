@@ -2,7 +2,8 @@
 `script_step`: run a project's `Script` step in the run's runner by the step protocol, as a reported step.
 
 The script runs in the clone of `spec.repo`, or with `repo` None in the attempt's own folder, never in a factory
-process: through `Runner.exec`, so on `docker` in the run's container. Its input is in `FACT_INPUT`, its result goes
+process: through `Runner.exec`, so on `docker` in the run's container. Its input is in `FACT_INPUT`, the run context
+(`fact.core.step_protocol.RunContext`: the run, stage, attempt, project and task) in `FACT_CONTEXT`, its result goes
 to `FACT_RESULT` and its events to `FACT_EVENTS` (`fact.worker.step_protocol`); stdout and stderr are the step's
 log. The exit code is the outcome: `0` passed, `2` `needs_human`, anything else (or a timeout) `failed_error`.
 
@@ -18,12 +19,13 @@ from collections import deque
 
 from fact.core.activity_contract import SCRIPT_STEP, ScriptStepInput
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV
+from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV, run_context
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.step_inputs import record_script
 from fact.worker.step_protocol import (
+    CONTEXT_FILE,
     EVENTS_FILE,
     RESULT_FILE,
     Events,
@@ -31,6 +33,7 @@ from fact.worker.step_protocol import (
     prepare_folder,
     protocol_env,
     step_folder,
+    write_file,
 )
 from fact.worker.workspace_git import branch_heads, moved_warning
 from fact.worker.workspace_read import read_text
@@ -68,6 +71,8 @@ class ScriptActivities:
         folder = step_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
             await prepare_folder(self._runner, spec.handle, folder, json.dumps(spec.input))
+            context = run_context(spec).model_dump_json()
+            await write_file(self._runner, spec.handle, folder, CONTEXT_FILE, context)
         except RunnerError as exc:
             raise ApplicationError(str(exc)) from exc  # the runner's trouble: retried
         await record_script(step, spec)  # the step's Inputs

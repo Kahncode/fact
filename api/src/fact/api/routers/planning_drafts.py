@@ -134,19 +134,16 @@ async def _cancel(request: Request, run: Run) -> None:
         log.debug("draft_run_ended", run_id=run.id, error=str(exc))
 
 
-@router.post("/projects/{project}/tasks/{key:path}/draft/discard", dependencies=[project("write", by_task())])
-async def discard_draft(project: str, key: str, request: Request, session: Session) -> DraftDiscarded:
-    """Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR."""
-    try:
-        parse_key(key)
-    except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    row = await session.scalar(select(Project).where(Project.name == project))
-    if row is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
-    run = await _draft_run(session, row.id, key)
-    repos = list(await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id)))
-    repos = list(dict.fromkeys([row.home_repo, *repos]))
+async def discard(
+    request: Request, session: AsyncSession, project_id: int, key: str, repos: list[str]
+) -> DraftDiscarded:
+    """
+    Discard the draft of task `key`, whose runs are in project `project_id`, its work branch in `repos`; not committed.
+
+    The module docstring's steps, for planning's Discard and AI edit's (`fact.api.routers.ai_edit`): 409 when the task
+    has no draft or its work branch has an open PR; the caller audits and commits.
+    """
+    run = await _draft_run(session, project_id, key)
     branch, app = branch_name(key), _app(request)
     await _refuse_open_pr(app, repos, branch)  # before anything changes
     cancelled = run.status in ACTIVE_STATUSES
@@ -161,7 +158,24 @@ async def discard_draft(project: str, key: str, request: Request, session: Sessi
     if task is not None and task.state == "open":
         await close_session_task(session, task, DROPPED)
     await draft_resolved(session, key)
-    await audit.record(session, request, "task.discard", key, detail={"run_id": run.id, "deleted": deleted})
-    await session.commit()
     log.info("draft_discarded", task_key=key, run_id=run.id, cancelled=cancelled, deleted=deleted)
     return DraftDiscarded(run_id=run.id, cancelled=cancelled, deleted_branches=deleted)
+
+
+@router.post("/projects/{project}/tasks/{key:path}/draft/discard", dependencies=[project("write", by_task())])
+async def discard_draft(project: str, key: str, request: Request, session: Session) -> DraftDiscarded:
+    """Discard the task's planning draft (module docstring); 409 when it has none or its work branch has an open PR."""
+    try:
+        parse_key(key)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
+    row = await session.scalar(select(Project).where(Project.name == project))
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    repos = list(await session.scalars(select(Repository.full_name).where(Repository.project_id == row.id)))
+    repos = list(dict.fromkeys([row.home_repo, *repos]))
+    discarded = await discard(request, session, row.id, key, repos)
+    detail = {"run_id": discarded.run_id, "deleted": discarded.deleted_branches}
+    await audit.record(session, request, "task.discard", key, detail=detail)
+    await session.commit()
+    return discarded

@@ -1,16 +1,8 @@
-# Read the answer to a question on $task_id: $task_title
+# Read the answer to a question on the task above
 
-You are reading a person's answer in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. A session of this run, working on the task below, was blocked and asked a question on the task's issue. People with write access to the repository answered by mentioning the App in comments. You read their comments and decide how the run goes on. You do not do the work yourself: if the run continues, the blocked session is resumed with your instructions.
+You are reading a person's answer in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. A session of this run, working on the task above, was blocked and asked a question on the task's issue. People with write access to the repository answered by mentioning the App in comments. You read their comments and decide how the run goes on. You do not do the work yourself: if the run continues, the blocked session is resumed with your instructions.
 
 **Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. You have no GitHub access: fact posts your reply for you.
-
-## Task
-
-$task_body
-
-## Acceptance criteria
-
-$acceptance_criteria
 
 $context
 

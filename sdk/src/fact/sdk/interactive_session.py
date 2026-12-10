@@ -1,6 +1,6 @@
 """The `Interactive` step type (run by `fact.sdk.interactive`), the state of the one a run is in, and its refusals."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +12,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
     from fact.core.harness_spec import Harness
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal
+    from fact.sdk.script import Script
     from fact.sdk.steps import Step
 
 if TYPE_CHECKING:
@@ -26,12 +27,18 @@ class Interactive[O: BaseModel](Step):
     A conversation between a person and an agent on `.fact/prompts/<prompt>.md`, until the person finishes it.
 
     Each turn resumes the same session, so its harness (`harness`, else the workflow's) must declare `resume`.
+
+    `paths` limits what its turns may change, as `Agent(paths=...)` does: a turn that changed another path has its
+    clones restored to their heads at the turn's start and pushes nothing, and the person and the agent are told.
+    `check`, a `Script` the workflow declares as a stage too, runs after each turn (its checkpoint done): whether it
+    passed is on the session's status, and a commit is refused until the last one passed (instead of the agent saying
+    its plan is complete). `commit_label` names the commit to the person (`Commit plan`, AI edit's `Open PR`).
     """
 
     needs_workspace = True
     needs_resume = True  # every turn after the first resumes the session (`fact.sdk.check`)
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the step's options, each a keyword
         self,
         label: str,
         *,
@@ -39,12 +46,27 @@ class Interactive[O: BaseModel](Step):
         output: type[O] | None = None,
         writes: bool = True,
         harness: Harness | None = None,
+        paths: Sequence[str] | None = None,
+        check: Script[Any, Any] | None = None,
+        commit_label: str = "Commit plan",
     ) -> None:
         super().__init__(label, StepExecutor.AGENT)
+        if paths is not None and (isinstance(paths, str) or not all(isinstance(p, str) and p.strip() for p in paths)):
+            msg = f"Interactive {label!r}: `paths` is a list of glob patterns, such as ['.fact/**']"
+            raise TypeError(msg)
+        if paths and not writes:
+            msg = f"Interactive {label!r}: `paths` limits what a step writes; a `writes=False` step checkpoints nothing"
+            raise TypeError(msg)
+        if check is not None and not isinstance(check, Script):
+            msg = f"Interactive {label!r}: `check` is a `Script` the workflow declares, such as fact-check"
+            raise TypeError(msg)
         self._prompt = prompt
         self.output = output
         self.writes = writes  # each turn ends with a checkpoint, as an `Agent` session does
         self.harness = harness  # its turns' harness (`fact.sdk.harness`); None: the workflow's
+        self.paths = tuple(paths or ())  # the only paths its turns may change; empty: any
+        self.check = check  # run after each turn; a commit waits for it to pass
+        self.commit_label = commit_label
 
     @property
     def prompt(self) -> str:
@@ -73,6 +95,18 @@ class Session:
     notes: list[str] = field(default_factory=list)  # for the agent, with the next message: Applies, bad outputs
     plan_complete: bool = False  # the agent's last answer said its plan is complete; a person's message clears it
     commit_error: str | None = None  # why the last commit failed, until the next action
+    check_passed: bool | None = None  # the last check after a turn passed (`Interactive.check`); None: not run yet
+    check_summary: str | None = None
+
+    def refusal(self, task_key: str) -> str | None:
+        """Say why the commit cannot run now; None when it can."""
+        check = self.step.check
+        return commit_refusal(
+            self.output,
+            plan_complete=self.plan_complete,
+            task_key=task_key,
+            check=None if check is None else (check.label, self.check_passed, self.check_summary or ""),
+        )
 
     def status(self, task_key: str) -> SessionStatus:
         return SessionStatus(
@@ -85,9 +119,10 @@ class Session:
             can_apply=self.apply is not None and self.output is not None,
             applied=self.applied,
             plan_complete=self.plan_complete,
-            can_commit=self.commit is not None
-            and commit_refusal(self.output, plan_complete=self.plan_complete, task_key=task_key) is None,
+            can_commit=self.commit is not None and self.refusal(task_key) is None,
             commit_error=self.commit_error,
+            check_passed=self.check_passed,
+            check_summary=self.check_summary,
         )
 
 
@@ -103,9 +138,9 @@ def action_refusal(session: Session, action: SessionAction, task_key: str) -> st
         case SessionActionType.COMMIT if session.commit is None:
             return f"{session.step.id} has nothing to commit"
         case SessionActionType.COMMIT:
-            return commit_refusal(session.output, plan_complete=session.plan_complete, task_key=task_key)
+            return session.refusal(task_key)
         case SessionActionType.APPLY | SessionActionType.FINISH if session.commit is not None:
-            return "a planning session ends with Commit plan: it takes no Apply or Finish"
+            return f"a planning session ends with {session.step.commit_label}: it takes no Apply or Finish"
         case SessionActionType.APPLY if session.apply is None:
             return f"{session.step.id} has nothing to apply"
         case SessionActionType.APPLY if session.output is None:

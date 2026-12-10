@@ -57,7 +57,10 @@ class HarnessRequest(_Model):
     harness's own names and rules (Claude Code's `Read`, `Bash(git:*)`): it has these and nothing else; empty, every
     tool. `arguments` are added to the agent CLI's own. `resume_session_id` resumes that session (its files are back
     where the result that named them said) rather than starting one. `permission_mode` is the harness's own mode
-    name, None for its default.
+    name, None for its default. `keep_alive_s` (an interactive turn, on a harness declaring `live_session`) asks the
+    harness to keep the session's agent alive this long after the turn, for the next turn to reach instead of resuming
+    it (`fact.core.live_sessions`); None runs the session as a batch, as every other step does. Either way the result,
+    events and session files are the same.
     """
 
     prompt: str
@@ -69,6 +72,7 @@ class HarnessRequest(_Model):
     resume_session_id: str | None = None
     permission_mode: str | None = None
     isolation: Isolation = "none"
+    keep_alive_s: float | None = Field(default=None, gt=0)
 
 
 class _Event(_Model):
@@ -81,6 +85,19 @@ class MessageEvent(_Event):
     event: Literal["message"] = "message"
     role: Literal["user", "assistant"]
     text: str
+    parent_id: str | None = None  # the tool call a subagent writing it runs under; None: the session's own
+
+
+class TextDeltaEvent(_Event):
+    """
+    Text the agent is writing, as it comes: appended to the assistant message it grows until that `message` arrives.
+
+    The complete `message` replaces the deltas before it (a reader shows the growing text meanwhile); a harness that
+    sends none is read the same way, its messages arriving whole.
+    """
+
+    event: Literal["text_delta"] = "text_delta"
+    text: str
 
 
 class ToolCallEvent(_Event):
@@ -88,6 +105,7 @@ class ToolCallEvent(_Event):
     id: str
     name: str
     input: dict[str, Any] = Field(default_factory=dict)
+    parent_id: str | None = None  # the tool call a subagent making it runs under; None: the session's own
 
 
 class ToolResultEvent(_Event):
@@ -95,6 +113,7 @@ class ToolResultEvent(_Event):
     id: str  # the call's
     output: str = ""
     is_error: bool = False
+    parent_id: str | None = None  # the tool call the subagent that made the call runs under; None: the session's own
 
 
 class UsageEvent(_Event):
@@ -105,10 +124,15 @@ class UsageEvent(_Event):
 
 
 class SessionEvent(_Event):
-    """The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it."""
+    """
+    The session's id, as soon as it is known: a session cut short by fact's worker is resumed by it.
+
+    `cwd` is the folder it runs in, the workspace root, when the harness knows it: tool paths under it show relative.
+    """
 
     event: Literal["session"] = "session"
     session_id: str
+    cwd: str | None = None
 
 
 class ProgressEvent(_Event):
@@ -119,12 +143,13 @@ class ProgressEvent(_Event):
 
 
 HarnessEvent = Annotated[
-    MessageEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
+    MessageEvent | TextDeltaEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
     Field(discriminator="event"),
 ]
 EVENT_ADAPTER: TypeAdapter[HarnessEvent] = TypeAdapter(HarnessEvent)
 EVENT_MODELS: dict[str, type[_Event]] = {
     "message": MessageEvent,
+    "text_delta": TextDeltaEvent,
     "tool_call": ToolCallEvent,
     "tool_result": ToolResultEvent,
     "usage": UsageEvent,

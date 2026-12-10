@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from fact.api.run_predicates import Merge
 from fact.core.enums import (
     OutputType,
     RunOutcome,
@@ -179,13 +180,14 @@ class CurrentStage(BaseModel):
 
 
 class RunPR(BaseModel):
-    """One PR of the run's change set, with the change set's state and the classification label on it."""
+    """One PR of the run's change set, with the change set's state and, once it merged, how it merged."""
 
     repo: str
     number: int
     url: str
     state: str | None  # the change set's `ChangeSetState`: `open`, `merged` or `closed`
-    label: str | None  # `fact:auto-merge` or `fact:needs-review` once classified, else None
+    # how the change set merged (`MergeReview`: `auto_merged` or `human_review`, from its output); None unless merged
+    merge_review: Merge | None
 
 
 class RunRow(RunOut):

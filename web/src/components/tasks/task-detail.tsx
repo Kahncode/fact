@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { DetailHeader, Figure } from "@/components/detail-header";
@@ -7,6 +7,7 @@ import { PullRequestLink, TaskLink } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { Loading } from "@/components/states";
+import { DropForm } from "@/components/tasks/drop-task";
 import { RunNowForm } from "@/components/tasks/run-now-form";
 import { TaskPageActions } from "@/components/tasks/task-actions";
 import { TaskRuns } from "@/components/tasks/task-runs";
@@ -67,14 +68,36 @@ function Header({
   now: Date;
 }) {
   const runNow = useRunNow(project, task);
+  const [dropping, setDropping] = useState(false);
+  const closeDrop = () => {
+    setDropping(false);
+  };
   return (
     <DetailHeader
       above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
-      actions={<TaskPageActions project={project} task={task} runNow={runNow} />}
+      actions={
+        <TaskPageActions
+          project={project}
+          task={task}
+          runNow={runNow}
+          onDrop={() => {
+            runNow.close();
+            setDropping(true);
+          }}
+        />
+      }
       below={
         <>
           <RunNowForm runNow={runNow} />
+          {dropping && task.state !== "closed" && (
+            <DropForm
+              project={project}
+              taskKey={task.key}
+              onDone={closeDrop}
+              onCancel={closeDrop}
+            />
+          )}
           {note}
         </>
       }

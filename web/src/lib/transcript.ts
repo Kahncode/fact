@@ -1,9 +1,14 @@
 // An agent step's transcript (fact's transcript events, one per line of `events.jsonl`: the harness protocol's
-// `message`, `tool_call`, `tool_result`, `usage`, `session` and `progress`; docs/spec/09-runners-and-harnesses.md,
+// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session` and `progress`; docs/spec/09-runners-and-harnesses.md,
 // Harnesses) as what the Step output view shows (docs/spec/11-ui-and-notifications.md, Pages, refined: Step output):
 // the session's messages in full, the tool activity between two messages folded into one work row, and the usage it
 // reported last. Every harness writes the same events, so every session shows the same way; the harness's own output
 // is the raw transcript, a download for debugging. `session` and `progress` show nothing here (progress is the log's).
+// A `text_delta` grows the agent's message being written until that `message` arrives and replaces it in
+// place, under the same key; the stored file keeps no deltas, only a step followed live sends them.
+// A subagent's `message`, `tool_call` and `tool_result` name the tool call it runs under (`parent_id`): the first one
+// turns that call into a `subagent` item in its agent's items, its own transcript nested to any depth. The `session`
+// event's `cwd` is the workspace root, which Files edited shows paths relative to.
 
 export type TranscriptEvent = Record<string, unknown>;
 
@@ -98,14 +103,26 @@ function toUsage(usage: Record<string, unknown>): SessionUsage {
 
 class Builder {
   readonly main: Agent = { id: "", name: "Main", task: "", call: undefined, items: [] };
-  private readonly calls = new Map<string, ToolCall>();
-  private open: ToolCall[] | undefined; // the work row still taking calls
+  private readonly agents = new Map<string, Agent>([["", this.main]]);
+  private readonly calls = new Map<string, { call: ToolCall; agent: Agent }>();
+  private readonly open = new Map<Agent, ToolCall[]>(); // each agent's work row still taking calls
+  private growing: (Item & { itemType: "text" }) | undefined; // the main agent's message its deltas are writing
   private keys = 0;
 
   add(event: TranscriptEvent) {
     switch (event.event) {
-      case "message":
-        this.text(event.role === "user" ? "user" : "agent", str(event.text) ?? "");
+      case "session":
+        this.main.cwd ??= str(event.cwd);
+        break;
+      case "message": {
+        const role = event.role === "user" ? "user" : "agent";
+        const agent = this.agent(event);
+        if (agent === this.main) this.text(role, str(event.text) ?? "");
+        else this.push(agent, role, str(event.text) ?? "");
+        break;
+      }
+      case "text_delta":
+        this.delta(str(event.text) ?? "");
         break;
       case "tool_call":
         this.toolCall(event);
@@ -125,13 +142,88 @@ class Builder {
     return String(this.keys++);
   }
 
-  private text(role: "agent" | "user", text: string) {
+  /** The agent an event belongs to: the subagent its `parent_id` names, made on its first event. */
+  private agent(event: TranscriptEvent): Agent {
+    const id = str(event.parent_id) ?? "";
+    let agent = this.agents.get(id);
+    if (agent) return agent;
+    const parent = this.calls.get(id);
+    const input = parent?.call.input ?? {};
+    agent = {
+      id,
+      name: str(input.subagent_type) ?? "Subagent",
+      task: str(input.description) ?? str(input.prompt)?.split("\n")[0] ?? "",
+      call: parent?.call,
+      items: [],
+    };
+    this.agents.set(id, agent);
+    const item: Item = { itemType: "subagent", key: this.key(), agent };
+    if (parent) this.nest(parent.agent, parent.call, item);
+    else {
+      this.open.delete(this.main);
+      this.main.items.push(item);
+    }
+    return agent;
+  }
+
+  /** Put `item` in place of `call` in its work row, the calls after it in a row of their own. */
+  private nest(owner: Agent, call: ToolCall, item: Item) {
+    const index = owner.items.findIndex(
+      (row) => row.itemType === "work" && row.calls.includes(call),
+    );
+    const row = owner.items[index];
+    if (row?.itemType !== "work") {
+      owner.items.push(item);
+      return;
+    }
+    const at = row.calls.indexOf(call);
+    const after = row.calls.splice(at);
+    after.shift();
+    const replaced: Item[] = [item];
+    if (after.length) replaced.push({ itemType: "work", key: this.key(), calls: after });
+    owner.items.splice(row.calls.length ? index + 1 : index, row.calls.length ? 0 : 1, ...replaced);
+    if (this.open.get(owner) === row.calls) {
+      if (after.length) this.open.set(owner, after);
+      else this.open.delete(owner);
+    }
+  }
+
+  /** A whole message of a subagent (deltas are the main agent's alone). */
+  private push(agent: Agent, role: "agent" | "user", text: string) {
     if (!text.trim()) return;
-    this.open = undefined;
-    this.main.items.push({ itemType: "text", key: this.key(), role, text });
+    this.open.delete(agent);
+    agent.items.push({ itemType: "text", key: this.key(), role, text });
+  }
+
+  private text(role: "agent" | "user", text: string) {
+    const growing = this.growing;
+    this.growing = undefined;
+    if (growing && role === "agent") {
+      // the whole message replaces its deltas, in place
+      const index = this.main.items.indexOf(growing);
+      if (text.trim()) this.main.items[index] = { itemType: "text", key: growing.key, role, text };
+      else this.main.items.splice(index, 1);
+      return;
+    }
+    this.push(this.main, role, text);
+  }
+
+  private delta(text: string) {
+    if (this.growing) {
+      const grown = { ...this.growing, text: this.growing.text + text };
+      this.main.items[this.main.items.indexOf(this.growing)] = grown;
+      this.growing = grown;
+      return;
+    }
+    if (!text) return;
+    this.open.delete(this.main);
+    this.growing = { itemType: "text", key: this.key(), role: "agent", text };
+    this.main.items.push(this.growing);
   }
 
   private toolCall(event: TranscriptEvent) {
+    const agent = this.agent(event);
+    if (agent === this.main) this.growing = undefined; // a session cut short in its text keeps what it wrote
     const id = str(event.id);
     const call: ToolCall = {
       id: id === undefined || id === "" ? this.key() : id,
@@ -139,16 +231,18 @@ class Builder {
       input: record(event.input) ?? {},
       at: time(event),
     };
-    this.calls.set(call.id, call);
-    if (this.open) this.open.push(call);
+    this.calls.set(call.id, { call, agent });
+    const row = this.open.get(agent);
+    if (row) row.push(call);
     else {
-      this.open = [call];
-      this.main.items.push({ itemType: "work", key: this.key(), calls: this.open });
+      const calls = [call];
+      this.open.set(agent, calls);
+      agent.items.push({ itemType: "work", key: this.key(), calls });
     }
   }
 
   private toolResult(event: TranscriptEvent) {
-    const call = this.calls.get(str(event.id) ?? "");
+    const call = this.calls.get(str(event.id) ?? "")?.call;
     if (call)
       call.result = {
         text: str(event.output) ?? "",

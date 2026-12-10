@@ -4,7 +4,8 @@ Waiting for review, a component of the run, GitHub's review flow (`07-reference-
 `until_reviewed` follows every PR of the change set until each is merged or closed, handing each approval, each
 review requesting changes and each Comment review to the workflow; a PR fact merges is seen merged by the next wait.
 `wait_for_review` waits until something happens on the open PRs and returns it, at most one event per PR: `merged`,
-`closed`, `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
+`closed`, `taken_over` (the PR's head is a commit the run did not push: the run ends `needs_human` before any review
+event is acted on, `fact.sdk.heads`), `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
 `CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
 comments, answered by a reply-only round; an approval overtakes those submitted before it). `merged`, `approved` and
 `commented` end the wait's step passed, anything else `needs_human`.
@@ -12,7 +13,7 @@ Every review it returns (and every `COMMENTED` review an approval overtakes) is 
 review never starts a second round or a second merge attempt; reviews submitted before the run started are ignored,
 so a new run on a PR an earlier run opened does not answer that run's reviews again. All of a run's waits share `REVIEW_TIMEOUT` (30 days); each attempt of the activity is one round of polls, and Temporal's retry timer
 waits between rounds (`POLL_RETRY`), so no activity is held for the wait. With webhooks on, a `github_event` signal on
-one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`), and the timer is the 10-minute fallback.
+one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`); the timer stays 60 s either way.
 `review_reply` runs one round's conversation (`converse` with the `review_reply` prompt) over the review and every
 comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
 `reply` for a Comment review; `request_review` asks the reviewer to look again;
@@ -32,7 +33,6 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
-        FALLBACK_POLL_RETRY,
         POST_COMMENT,
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
@@ -76,7 +76,8 @@ class ReviewWaitSteps(Component):
         """
         Wait for review until every PR of `prs` is merged or closed; then record the change set and return None.
 
-        The change set is recorded `merged` if all were merged, else `closed`. `on_review` acts on an `approved`,
+        The change set is recorded `merged` if all were merged, else `closed`; a PR merged by someone other than fact
+        (not in `Run.fact_merged`) makes it a human review (`Run.human_review`). `on_review` acts on an `approved`,
         `changes_requested` or `commented` event: None to wait again, or the run's end, which
         this returns. The PRs are waited for at their latest pushed head (`prs`); with no PR there is nothing to wait
         for.
@@ -88,6 +89,11 @@ class ReviewWaitSteps(Component):
             for event in await self.wait_for_review(waiting):
                 if event.review_event_type in {"merged", "closed"}:
                     ended[event.pr.repo, event.pr.number] = event.review_event_type
+                    if (
+                        event.review_event_type == "merged"
+                        and (event.pr.repo, event.pr.number) not in self.run.fact_merged
+                    ):
+                        self.run.human_review = True  # a person merged it themselves
                 elif (end := await on_review(event)) is not None:
                     return end
             waiting = [pr for pr in self.run.prs if (pr.repo, pr.number) in keys - ended.keys()]
@@ -124,6 +130,7 @@ class ReviewWaitSteps(Component):
             prs=list(prs),
             handled_reviews=list(self.handled_reviews),
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
+            own_heads=self.run.heads.owned(),
         )
         await self.run.long_waits.enter()  # a long wait: a review asking for changes asks for a slot and a workspace
         try:
@@ -138,19 +145,21 @@ class ReviewWaitSteps(Component):
         passed = all(e.review_event_type in PASSING_EVENTS for e in events)
         note = ", ".join(f"{e.pr.url}: {e.review_event_type}" for e in events)
         await self._end_review(gate, step_id, GateDecision.APPROVE if passed else GateDecision.REJECT, note)
+        for event in events:  # a PR pushed to by someone else ends the run before any review is acted on
+            if event.review_event_type == "taken_over":
+                self.run.heads.check_pr(event.pr, event.head)
         return events
 
     async def _poll(self, spec: WaitForReviewInput) -> list[ReviewEvent]:
         """
         Poll until something happened, within what is left of the run's 30 days: the `wait_for_review` activity.
 
-        Its retry timer polls every 60 s, or with webhooks on every 10 minutes (`FALLBACK_POLL_RETRY`): a webhook
-        delivery wakes the wait first (`fact.sdk.wakes`), which cancels this and polls again at once.
+        Its retry timer polls every 60 s (`POLL_RETRY`); a webhook delivery may wake the wait sooner
+        (`fact.sdk.wakes`), which cancels this and polls again at once.
         """
         assert self._review_deadline is not None  # noqa: S101 - set by `wait_for_review` before it polls
         left = max(self._review_deadline - workflow.now(), MIN_WAIT)
-        retry = FALLBACK_POLL_RETRY if self.run.input.webhooks else None
-        return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left, retry=retry)
+        return await self.run.activity(WAIT_FOR_REVIEW, spec, list[ReviewEvent], max_duration=left)
 
     async def review_reply(
         self, event: ReviewEvent, stage_id: str = REVIEW_REPLY_STAGE, prompt: str = "review_reply"

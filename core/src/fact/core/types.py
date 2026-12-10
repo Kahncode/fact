@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
 from fact.core.conversation import RunInstruction
-from fact.core.enums import ChangeSetState, OutputType, RunOutcome, StartedBy, StepOutcome
+from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.run_end import RunEnd
@@ -135,6 +135,20 @@ class WorkspaceSpec(_Model):
     light: bool = False
 
 
+class BranchHead(_Model):
+    """
+    The commit a task branch (or its PR) points at, as read, and who made it.
+
+    `author` is the commit's author as its source reports it (GitHub's login, else the git author's name), read only
+    when the commit may not be the run's own; empty when not read.
+    """
+
+    repo: str  # GitHub "owner/repo"
+    branch: str
+    sha: str
+    author: str = ""
+
+
 class WorkspaceHandle(_Model):
     run_id: str
     root: str
@@ -144,6 +158,8 @@ class WorkspaceHandle(_Model):
     branches: dict[str, str] = Field(default_factory=dict)
     # full names whose branch, as prepared, lacks its default branch's head: a resumed branch `main` moved past
     behind_base: list[str] = Field(default_factory=list)
+    # full name -> the remote task branch's head as prepared (`origin/<branch>`), absent when not pushed yet
+    remote_heads: dict[str, BranchHead] = Field(default_factory=dict)
     # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
     job_started_at: datetime | None = None
 
@@ -176,6 +192,7 @@ class StepResult(_Model):
     transcript_ref: ArtifactRef | None = None
     usage: Usage = Field(default_factory=Usage)
     session_id: str | None = None  # agent steps: the harness session, to resume it
+    final_message: str = ""  # agent steps that answered: the agent's final text, an interactive turn's reply
 
     @field_validator("summary")
     @classmethod
@@ -254,7 +271,6 @@ class RunInput(_Model):
     # a `github` pool's `job_deadline_margin`: this close to the job's limit the run starts no step and ends `needs_human`
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
-    webhooks: bool = False  # GitHub's webhooks wake the run's waits (`github_event`), so its polls are a slow fallback
     # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
     idle_stop: timedelta = timedelta(minutes=30)
     # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
@@ -262,6 +278,12 @@ class RunInput(_Model):
     resumed_session: SavedSession | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
+    # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI
+    # edit continuing its open PR gets the conversation, the PR and its review comments (`fact.api.ai_edit.continuation`)
+    opening_context: str = ""
+    # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
+    # which the `onboard` workflow parses); None for any other run
+    onboarding_choices: dict[str, Any] | None = None
 
 
 class RunOutput(_Model):
@@ -284,20 +306,28 @@ class RunOutput(_Model):
 
 
 CHANGE_SET_KEY = "change_set"
+MERGE_REVIEW_FIELD = "merge_review"  # a merged change set output's data: how it merged (`MergeReview`)
 TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
 PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
 DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
 SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
 
 
-def change_set_output(prs: list[PRRef], state: ChangeSetState) -> RunOutput:
-    """Return the run's change set as an output: its PRs, at their latest pushed head, and its state."""
+def change_set_output(prs: list[PRRef], state: ChangeSetState, *, merge_review: MergeReview | None = None) -> RunOutput:
+    """
+    Return the run's change set as an output: its PRs, at their latest pushed head, and its state.
+
+    A merged change set also says how it merged (`merge_review`, in its data's `MERGE_REVIEW_FIELD`).
+    """
+    data: dict[str, Any] = {"prs": [pr.model_dump() for pr in prs]}
+    if merge_review is not None:
+        data[MERGE_REVIEW_FIELD] = merge_review.value
     return RunOutput(
         output_type=OutputType.CHANGE_SET,
         key=CHANGE_SET_KEY,
         state=state,
         url=prs[0].url if prs else None,
-        data={"prs": [pr.model_dump() for pr in prs]},
+        data=data,
     )
 
 

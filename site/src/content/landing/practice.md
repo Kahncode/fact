@@ -1,5 +1,5 @@
 ---
-title: Code controls the agents.
+title: Harness the harnesses.
 eyebrow: Fighting AI slop
 soon: soon
 lead: Claude can't fix it!

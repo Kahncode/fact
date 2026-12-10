@@ -10,6 +10,9 @@ from fact.core.settings import Settings
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/health", "GET"): ["test_app.test_health_is_up_and_not_logged"],
+    ("/api/v1/projects/{project}/open-tasks", "GET"): [
+        "test_open_tasks.test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first"
+    ],
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
@@ -99,6 +102,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
         "test_onboarding.test_reachable_repositories_say_when_the_app_is_not_configured",
     ],
+    ("/api/v1/github/repositories/{owner}/{name}/config", "GET"): [
+        "test_onboarding.test_a_repository_says_whether_its_default_branch_has_a_project_yaml",
+        "test_onboarding.test_a_person_who_does_not_admin_the_repository_is_not_told",
+    ],
+    ("/api/v1/projects/{project}/onboarding/restart", "POST"): [
+        "test_onboarding_choices.test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them",
+        "test_onboarding_choices.test_the_registrant_answers_the_onboarding_gate_and_stops_the_run",
+    ],
     ("/api/v1/projects/{project}/onboarding", "GET"): [
         "test_project_onboarding.test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_task",
         "test_project_onboarding.test_abandon_stops_the_run_closes_its_pr_and_task_and_frees_the_name",
@@ -142,7 +153,7 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_run_list.test_each_filter_narrows_the_list",
         "test_run_list.test_active_runs_come_first_then_the_newest",
         "test_run_list.test_paging_walks_every_run_once_in_order",
-        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_labelled_prs",
+        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged",
     ],
     ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
@@ -218,6 +229,22 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
+    ],
+    ("/api/v1/projects/{project}/edit", "POST"): [
+        "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit", "GET"): [
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit/discard", "POST"): [
+        "test_ai_edit.test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/drop", "POST"): [
+        "test_project_task_drop.test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept",
+        "test_project_task_drop.test_a_planned_task_drops_without_a_note",
+        "test_project_task_drop.test_a_task_drop_is_not_offered_on_is_refused_and_nothing_closes",
+        "test_project_task_drop.test_a_created_internal_task_closes_dropped_and_a_scheduled_or_session_task_is_refused",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
         "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",

@@ -3,9 +3,11 @@ import { HttpResponse } from "msw";
 import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { SettingsPage } from "@/routes/settings";
 import { task } from "@/test/fixtures";
-import { renderWithQuery } from "@/test/render";
+import { asSignedIn, expectReadOnly } from "@/test/read-only";
+import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 const SETTINGS = {
@@ -21,6 +23,8 @@ interface State {
   visibility?: Schemas["ProjectDetail"]["visibility"];
   /** The repositories the API finds not public when asked to make the project public. */
   privateRepos?: string[];
+  /** The project's current AI edit. */
+  edit?: Schemas["CurrentEdit"];
   calls: string[];
 }
 
@@ -73,13 +77,6 @@ const WORKFLOWS: Schemas["ProjectWorkflows"] = {
           step: "ship",
           merge_method: "rebase",
           auto_merge: false,
-          classify: {
-            schema_paths: ["core/migrations/**"],
-            api_paths: [],
-            always_review_paths: [],
-            review_spec_ambiguous: true,
-            review_before_merge_paths: [".railway/**"],
-          },
         },
       ],
       lines: { start: 1, end: 9 },
@@ -135,6 +132,21 @@ function serve(state: State) {
       state.visibility = visibility;
       return response(200).json(current());
     }),
+    http.get("/api/v1/projects/{project}/edit", ({ response }) =>
+      response(200).json(state.edit ?? { state: "none" }),
+    ),
+    http.post("/api/v1/projects/{project}/edit", async ({ request, response }) => {
+      const { message } = await request.json();
+      state.calls.push(`edit "${message}"`);
+      const run = {
+        run_id: "r-edit",
+        workflow_id: "w",
+        workflow_type: "edit",
+        project: "_factory",
+        temporal_url: "",
+      };
+      return response(201).json({ key: "fact:_factory/edit-1", run, resumed: false });
+    }),
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),
@@ -157,7 +169,7 @@ const NO_DELETE = () => {
 test("the danger zone pauses the project, then resumes it", async () => {
   const state = { paused: false, calls: [] as string[] };
   serve(state);
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Pause project" }));
   fireEvent.click(await screen.findByRole("button", { name: "Resume project" }));
@@ -170,7 +182,7 @@ test("with no open run, typing the project's name enables Delete, which deletes 
   const state: State = { paused: false, calls: [] };
   serve(state);
   const onDeleted = vi.fn();
-  renderWithQuery(<SettingsPage project="acme" onDeleted={onDeleted} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={onDeleted} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Delete project" }));
   const dialog = screen.getByRole("dialog", { name: "Delete acme" });
@@ -194,7 +206,7 @@ test("with no open run, typing the project's name enables Delete, which deletes 
 test("with open runs, the delete row pauses the project, then offers a disabled Delete", async () => {
   const state: State = { paused: false, openRuns: 2, calls: [] };
   serve(state);
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const row = await screen.findByRole("group", { name: "Delete this project" });
   expect(
@@ -216,7 +228,7 @@ test("with open runs, the delete row pauses the project, then offers a disabled 
 test("Make public says what becomes readable, needs the name typed, then the row offers Make private", async () => {
   const state: State = { paused: false, calls: [] };
   serve(state);
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Make public" }));
   const dialog = screen.getByRole("dialog", { name: "Make acme public" });
@@ -241,7 +253,7 @@ test("Make public says what becomes readable, needs the name typed, then the row
 test("a refused Make public shows the repositories that are not public in the dialog", async () => {
   const state: State = { paused: false, privateRepos: ["acme/home", "acme/api"], calls: [] };
   serve(state);
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Make public" }));
   const dialog = screen.getByRole("dialog", { name: "Make acme public" });
@@ -254,14 +266,14 @@ test("a refused Make public shows the repositories that are not public in the di
 
 test("the header edits the project file on GitHub; each pencil shows its section's lines", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
   expect(screen.getByRole("link", { name: "Edit .fact/project.yaml on GitHub" })).toHaveAttribute(
     "href",
     "https://github.com/acme/home/edit/trunk/.fact/project.yaml",
   );
-  expect(screen.getByRole("button", { name: "AI edit" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "AI edit" })).toBeEnabled();
   const repositories = screen.getByRole("region", { name: "Repositories" });
   expect(
     within(repositories).getByRole("link", {
@@ -284,9 +296,48 @@ test("the header edits the project file on GitHub; each pencil shows its section
   expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
 });
 
+test("AI edit starts the project's edit and opens its page, where the agent speaks first", async () => {
+  const state: State = { paused: false, calls: [] };
+  serve(state);
+  const { router } = renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "AI edit" }));
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe("/projects/acme/edit");
+  });
+  expect(state.calls).toEqual(['edit ""']);
+});
+
+test("while an edit's PR is open the header says so, and AI edit continues it", async () => {
+  const pr = { repo: "acme/home", number: 12, url: "https://github.com/acme/home/pull/12" };
+  const state: State = { paused: false, calls: [], edit: { state: "open_pr", key: "k", pr } };
+  serve(state);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+
+  expect(await screen.findByRole("link", { name: "Edit in review: PR #12" })).toHaveAttribute(
+    "href",
+    pr.url,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "AI edit" }));
+  await vi.waitFor(() => {
+    expect(state.calls).toEqual(['edit ""']);
+  });
+});
+
+test("a draft edit shows beside AI edit; a member sees AI edit off, saying why", async () => {
+  serve({ paused: false, calls: [], edit: { state: "draft", key: "k", run_id: "r1" } });
+  renderWithRouter(asSignedIn("write", <SettingsPage project="acme" onDeleted={NO_DELETE} />));
+
+  expect(await screen.findByRole("link", { name: "Draft edit" })).toHaveAttribute(
+    "href",
+    "/projects/acme/edit",
+  );
+  await expectReadOnly(screen.getByRole("button", { name: "AI edit" }), AI_EDIT_ADMINS);
+});
+
 test("the factory project's settings are read-only: no edit action and no danger zone", async () => {
   serve({ name: "_factory", paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="_factory" onDeleted={NO_DELETE} />);
 
   expect(await screen.findByLabelText("Task tracker")).toHaveTextContent("acme/home");
   expect(screen.queryByRole("link", { name: /on GitHub/ })).not.toBeInTheDocument();
@@ -296,22 +347,22 @@ test("the factory project's settings are read-only: no edit action and no danger
   expect(screen.queryByRole("heading", { name: "Danger zone" })).not.toBeInTheDocument();
 });
 
-test("merging and classify rules show under the workflow's change set, not the project", async () => {
+test("merging shows under the workflow's change set, not the project, and no classify rules", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const step = await screen.findByRole("region", { name: "Change set ship" });
   expect(within(screen.getByRole("article", { name: "standard" })).getByRole("region")).toBe(step);
   expect(within(step).getByLabelText("Merge method")).toHaveTextContent("rebase");
   expect(within(step).getByLabelText("Auto-merge")).toHaveTextContent("Off");
-  expect(within(step).getByLabelText("Schema paths")).toHaveTextContent("core/migrations/**");
+  expect(within(step).queryByLabelText("Schema paths")).not.toBeInTheDocument(); // the project's own code
   const general = screen.getByRole("region", { name: "General" });
   expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
 });
 
 test("the runner pool shows by name with its cap and the load of every project on it", async () => {
   serve({ paused: false, calls: [] });
-  renderWithQuery(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
 
   const pool = await screen.findByRole("region", { name: "Runner pool" });
   expect(within(pool).getByLabelText("Pool")).toHaveTextContent("docker");

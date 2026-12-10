@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 
@@ -214,6 +215,42 @@ async def test_live_output_sends_a_larger_file_less_often(client: AsyncClient, r
     now[0] = 10.0
     await live.flush()
     assert (await client.get(f"/api/v1/artifacts/{key}")).content == local.read_bytes()
+
+
+async def test_a_retired_key_takes_no_live_upload_after_the_one_in_flight(
+    client: AsyncClient, run_id: str, tmp_path: Path
+) -> None:
+    """
+    Regression: a live upload of the transcript, in flight when its final upload went, landed after it and emptied it.
+
+    `retire` waits for the live upload in flight, and the live output never sends that key again.
+    """
+    key = f"runs/{run_id}/implement/1/transcript.jsonl"
+    local = tmp_path / "transcript.jsonl"
+    local.write_bytes(b'{"type": "system"}\n')
+    in_flight, release = asyncio.Event(), asyncio.Event()
+
+    async def hold(request: httpx.Request) -> None:
+        if request.method == "PUT":
+            in_flight.set()
+            await release.wait()
+
+    client.event_hooks["request"].append(hold)
+    live = LiveOutput(client, f"{BASE}/api/v1", {key: ScrubbedCopy(local, dict)}, interval=1)
+    sending = asyncio.create_task(live.flush())
+    await asyncio.wait_for(in_flight.wait(), 5)
+    retiring = asyncio.create_task(live.retire(key))
+    done, _ = await asyncio.wait([retiring], timeout=0.05)
+    assert not done  # the live upload has not landed yet
+    release.set()
+    await asyncio.wait_for(asyncio.gather(sending, retiring), 5)
+    client.event_hooks["request"].remove(hold)
+
+    final = b'{"type": "system"}\n{"type": "result"}\n'
+    await client.put(f"/api/v1/artifacts/{key}", content=final)  # the final upload
+    local.write_bytes(final + b'{"type": "late"}\n')
+    await live.flush(final=True)
+    assert (await client.get(f"/api/v1/artifacts/{key}")).content == final
 
 
 GITHUB_TOKEN = "ghp_" + "Zx9Qw3Er7Ty1Ui5Op2As6Df0Gh4Jk8Lm3Nb7Vc"[:36]  # made up

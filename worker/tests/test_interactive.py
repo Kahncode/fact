@@ -27,7 +27,7 @@ from fact.core.enums import StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
-from interactive_workflows import LightPlanning, Planning
+from interactive_workflows import LightPlanning, OwnHarnessPlanning, Planning
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import run_input
@@ -52,9 +52,13 @@ class Turns:
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
-        outputs = {"status": "done", "summary": "turn", **TURNS[len(self.specs)]}
+        answer = dict(TURNS[len(self.specs)])
+        reply = answer.pop("reply", "")  # the final text, never a field of the answer
+        outputs = {"status": "done", "summary": "turn", **answer}
         self.specs.append(spec)
-        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
+        return StepResult(
+            outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1", final_message=reply
+        )
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
@@ -107,6 +111,8 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
     assert "an idea" in opening.context
     assert "output" in (opening.output_schema or {})["properties"]
     assert [(t.resume_session_id, t.message) for t in replies] == [("s-1", True)] * 3
+    # Claude Code keeps the session's agent alive for the idle window, from the opening turn on
+    assert {t.keep_alive_s for t in turns.specs} == {run_input().idle_stop.total_seconds()}
     assert [t.context for t in replies[:2]] == ["Plan the widget", "Split it"]
     assert "created a, b" in replies[2].context  # the agent hears of the Apply with the next message
     assert replies[2].context.endswith("One more")
@@ -319,3 +325,26 @@ async def test_a_checkpoints_merge_conflict_is_said_after_the_reply_and_to_the_a
     assert (reply.author_type, note.author_type) == (AuthorType.AGENT, AuthorType.FACT)
     assert "docs/spec.md conflicts" in note.body
     assert "docs/spec.md conflicts" in turns.specs[1].context
+
+
+async def test_a_harness_that_keeps_no_session_alive_runs_each_turn_as_a_batch_session() -> None:
+    turns = Turns()
+    env = await time_skipping_env()
+    real = [turns.agent_step, turns.record_message]
+    async with workers(env.client, FakeActivities(), OwnHarnessPlanning, real=real):
+        handle = await env.client.start_workflow(
+            OwnHarnessPlanning.run, run_input(), id="run-own-harness", task_queue=WORKFLOW_QUEUE, result_type=RunResult
+        )
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.SEND, "Plan the widget")
+            await _waiting(handle, 2)
+            await _act(handle, SessionActionType.FINISH)
+            await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert [(t.harness.name, t.resume_session_id, t.keep_alive_s) for t in turns.specs] == [
+        ("my-agent", None, None),
+        ("my-agent", "s-1", None),
+    ]

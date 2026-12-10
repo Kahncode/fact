@@ -9,8 +9,9 @@ import { serveOutput } from "@/test/output";
 import { http, server } from "@/test/server";
 import events from "@/test/events.jsonl?raw";
 
-// A recorded transcript of fact's events: the agent reads code, runs the tests (which fail), and answers; its usage
-// comes in `usage` events, its answer is the step's outputs. The step's prompt is its input.
+// A recorded transcript of fact's events: the agent reads code, has a subagent find the widget's callers while it runs
+// the tests (which fail), and answers; its usage comes in `usage` events, its answer is the step's outputs. The step's
+// prompt is its input; its session ran in `/workspace`.
 
 const STEP: Schemas["StepOut"] = {
   id: "s1",
@@ -107,6 +108,25 @@ test("tool calls between two messages fold into one line that opens on each call
   expect(within(calls).getByText(/assert widget\(\) == 1/)).toBeInTheDocument();
 });
 
+test("a subagent's messages show in its own pane under the call that started it, not in the main transcript", async () => {
+  showTranscript();
+
+  const main = await screen.findByRole("list", { name: "Transcript" });
+  expect(screen.queryByText("Searching for callers of widget().")).not.toBeInTheDocument();
+  // the Bash call beside the Agent one keeps its own row
+  expect(
+    within(main).getByRole("button", { name: "Worked 2s · ran 1 command" }),
+  ).toBeInTheDocument();
+
+  fireEvent.click(within(main).getByRole("button", { name: /Explore.*Find the widget's callers/ }));
+
+  const pane = screen.getByRole("region", { name: "Subagent Explore" });
+  expect(within(pane).getByText("Searching for callers of widget().")).toBeInTheDocument();
+  expect(within(pane).getByText("Only the test calls it.")).toBeInTheDocument();
+  expect(within(pane).getByText("Only src/test_widget.py calls widget().")).toBeInTheDocument(); // what it returned
+  expect(within(main).queryByText("Only the test calls it.")).not.toBeInTheDocument();
+});
+
 test("a live transcript follows new events, its bar showing the usage they reported last", async () => {
   const stream = serveOutput(
     "transcript",
@@ -182,8 +202,9 @@ test("files edited lists each file with its lines, and a file opens its call in 
   fireEvent.click(await screen.findByRole("tab", { name: "Files edited" }));
   const files = screen.getByRole("list", { name: "Files edited" });
   const [widget, notes] = within(files).getAllByRole("button");
-  expect(widget).toHaveTextContent(/^\/workspace\/src\/widget\.py1 edit\+2−1$/);
-  expect(notes).toHaveTextContent(/^\/workspace\/notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
+  // relative to the session's folder
+  expect(widget).toHaveTextContent(/^src\/widget\.py1 edit\+2−1$/);
+  expect(notes).toHaveTextContent(/^notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
 
   if (!widget) throw new Error("no file row");
   fireEvent.click(widget);

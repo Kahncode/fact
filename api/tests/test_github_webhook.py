@@ -187,6 +187,18 @@ async def test_a_review_wakes_the_open_run_whose_change_set_holds_the_pr(
     assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
 
 
+async def test_a_push_to_the_pr_wakes_its_run_and_an_edit_does_not(
+    client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
+) -> None:
+    await _open_run_on_pr(client, 1, "waiting")
+
+    await _deliver(github_client, "pull_request", "d-1", {"action": "edited", "pull_request": {"number": 40}})
+    await _deliver(github_client, "pull_request", "d-2", {"action": "synchronize", "pull_request": {"number": 40}})
+
+    expected = GitHubEvent(repo=REPO, number=40, event="pull_request")
+    assert temporal.signals == [("run-1", GITHUB_EVENT, expected)]
+
+
 async def test_a_redelivery_of_a_delivery_whose_handling_failed_is_handled(
     client: AsyncClient, github_client: AsyncClient, temporal: SignalTemporal
 ) -> None:

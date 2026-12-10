@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
-import { ClassificationSection } from "@/components/run/classification";
+import { AssumptionsSection } from "@/components/run/assumptions";
 import { QueuedInstructions } from "@/components/run/run-actions";
 import { useRunActions } from "@/components/run/use-run-actions";
 import { RunAgain } from "@/components/run/run-again";
@@ -28,7 +28,7 @@ type Run = Schemas["RunDetail"];
 
 // The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
 // and outputs first, its actions at the header's right, then the graph, the steps table and their usage, the details
-// (in the window's right margin when it has room and no step is open), and lower the folded classification. The
+// (in the window's right margin when it has room and no step is open), and lower the folded assumptions. The
 // selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across
 // the whole window (`StepLayout`). Closing it (its button, Escape, or a click on its node or row again) brings the page
 // back to its usual width.
@@ -81,7 +81,7 @@ function MainColumn({
       <UsageSection run={run} onSelect={onSelect} />
       <RunSummary run={run} beside={selected === undefined} />
       {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
-      <ClassificationSection run={run} />
+      <AssumptionsSection run={run} />
       <PreviousRuns run={run} project={project} now={now} />
     </div>
   );

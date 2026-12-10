@@ -2,7 +2,6 @@
 
 import pytest
 from fact.api.workflow_steps import ChangeSetSettings, WorkflowCode, change_set_settings, workflow_change_sets
-from fact.core.classification import ClassifyRules
 
 HEAD = '@workflow("standard")\nclass Standard(Workflow):\n    ship = '
 
@@ -13,13 +12,13 @@ HEAD = '@workflow("standard")\nclass Standard(Workflow):\n    ship = '
         ("ChangeSet()", ChangeSetSettings(step="ship")),  # the step's defaults
         (
             "ChangeSet(auto_merge=OFF, classify=ClassifyRules(review_spec_ambiguous=False))",
-            ChangeSetSettings(step="ship", auto_merge=False, classify=ClassifyRules(review_spec_ambiguous=False)),
+            ChangeSetSettings(step="ship", auto_merge=False),  # how it asks for review is not shown
         ),
         (  # code the page cannot read: said as unknown, never as the default
             "ChangeSet(merge_method=pick(), classify=RULES)",
-            ChangeSetSettings(step="ship", merge_method=None, classify=None),
+            ChangeSetSettings(step="ship", merge_method=None),
         ),
-        ("ChangeSet(**options)", ChangeSetSettings(step="ship", merge_method=None, auto_merge=None, classify=None)),
+        ("ChangeSet(**options)", ChangeSetSettings(step="ship", merge_method=None, auto_merge=None)),
     ],
 )
 def test_a_change_set_declaration_is_read_without_running_the_code(
@@ -59,5 +58,5 @@ class Made(Standard):
     )
     assert found["overrides"].change_sets == [ChangeSetSettings(step="ship", auto_merge=False)]
     assert found["made"].change_sets == [  # set by code the page cannot read: unknown, never the base's
-        ChangeSetSettings(step="ship", merge_method=None, auto_merge=None, classify=None)
+        ChangeSetSettings(step="ship", merge_method=None, auto_merge=None)
     ]

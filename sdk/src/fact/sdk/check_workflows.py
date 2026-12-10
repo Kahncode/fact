@@ -160,7 +160,7 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
     return found
 
 
-def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901 - one rule per step type
+def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, PLR0912 - one rule per step type
     """Say what is wrong with the workflow's step declarations, each as a sentence."""
     found: list[str] = []
     if cls.steps is FactWorkflow.steps:
@@ -173,6 +173,8 @@ def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901 - 
             found.append(f"{d.id}: `answer` must be a pydantic model")
         if isinstance(d, Interactive) and not _is_model(d.output):
             found.append(f"{d.id}: `output` must be a pydantic model")
+        if isinstance(d, Interactive) and d.check is not None and all(x is not d.check for x in declarations(cls)):
+            found.append(f"{d.id}: its `check` must be a `Script` the workflow declares as a stage too")
         if isinstance(d, Checks):
             found += [f"{d.id}: unknown check {c!r}, one of {sorted(CHECKS)}" for c in d.checks if c not in CHECKS]
             if not d.checks and d.script is None:

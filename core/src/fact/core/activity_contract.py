@@ -61,7 +61,7 @@ from fact.core.change_set_inputs import (
     WaitForCIInput,
 )
 from fact.core.conversation import RecordMessageInput
-from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTasks, OpenTasksInput
 from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
@@ -101,8 +101,6 @@ __all__ = [
     "DISPATCH_GITHUB_RUNNER",
     "FACTORY_QUEUE",
     "FACT_DIR_CHANGED",
-    "FALLBACK_POLL",
-    "FALLBACK_POLL_RETRY",
     "FILE_FOLLOW_UPS",
     "FIRE_SCHEDULE",
     "FIRE_SCHEDULED_TASK",
@@ -125,6 +123,7 @@ __all__ = [
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
+    "READ_OPEN_TASKS",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
     "RECORD_MESSAGE",
@@ -193,6 +192,8 @@ __all__ = [
     "OpenChangeSetInput",
     "OpenPlanPRInput",
     "OpenPlanPRResult",
+    "OpenTasks",
+    "OpenTasksInput",
     "PRDescription",
     "PostCommentInput",
     "PostCostCommentInput",
@@ -282,6 +283,8 @@ REPORT_STATUS = "report_status"
 APPLY_PROPOSAL = "apply_proposal"
 # file the follow-ups a run's agents left as one idea task, at its end (`fact.core.follow_ups`)
 FILE_FOLLOW_UPS = "file_follow_ups"
+# read the project's open tasks from the API's mirror, for the `dedupe` session that checks the follow-ups against them
+READ_OPEN_TASKS = "read_open_tasks"
 CLASSIFY_SIGNALS = "classify_signals"
 LABEL_CHANGE_SET = "label_change_set"
 COLLECT_COMMENTS = "collect_comments"
@@ -338,10 +341,6 @@ REVIEW_POLL = timedelta(seconds=60)  # between two rounds of `wait_for_review`
 # timer waits for the next poll on the server, holding no worker slot and adding nothing to the run's history
 POLL_RETRY = Retry(maximum_attempts=0, initial_interval=REVIEW_POLL, maximum_interval=REVIEW_POLL)
 NOTHING_YET = "NothingYet"  # the error type of a poll that found nothing yet
-# With webhooks on, a `github_event` signal wakes the waits, and their polls are only a fallback for a lost delivery
-# (`19-cloud.md`, Webhooks): reviews and answers every 10 minutes, CI every 60 s (`fact.sdk.pull_requests`)
-FALLBACK_POLL = timedelta(minutes=10)
-FALLBACK_POLL_RETRY = Retry(maximum_attempts=0, initial_interval=FALLBACK_POLL, maximum_interval=FALLBACK_POLL)
 
 
 @dataclass(frozen=True)
@@ -410,6 +409,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     REPORT_STATUS: _CONTROL,
     APPLY_PROPOSAL: _CONTROL,  # idempotent: a retry finds what an earlier attempt created
     FILE_FOLLOW_UPS: _CONTROL,  # idempotent, like `apply_proposal`
+    READ_OPEN_TASKS: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _CONTROL,
     POST_COMMENT: _CONTROL,

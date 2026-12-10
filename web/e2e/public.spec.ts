@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // The public view against the seeded API (`scripts/seeded_api.py`): `demo` is public, so a visitor who is not signed
 // in reads it, read only, with every call to action shown but off, its Inbox included; `widgets` (onboarding) is
@@ -26,11 +26,11 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("button", { name: "New task" })).toBeDisabled();
   await page.goto("/projects/demo/runs");
 
-  // a run going: its actions are there, and off (its gate may be answered by now: `inbox.spec.ts` approves it)
+  // a run going, waiting at its gate: its actions are there, and off
   const row = page
     .getByRole("table", { name: "Runs" })
     .getByRole("row")
-    .filter({ hasText: "task:seed-running" });
+    .filter({ hasText: "gh:example/demo#2" });
   await row.getByRole("cell").last().click();
   await expect(page).toHaveURL(/\/projects\/demo\/runs\/[^/?]+/);
   const stop = page.getByRole("button", { name: "Stop", exact: true });
@@ -51,7 +51,8 @@ test("signed out, a public project's Inbox opens read only: a review's card writ
   page,
 }) => {
   await page.goto("/projects/demo/inbox");
-  await expect(page).toHaveURL(/\/projects\/demo\/inbox/);
+  // the inbox opens its first item once its list loads: wait for it, or it replaces the item clicked below
+  await expect(page).toHaveURL(/\/projects\/demo\/inbox\?item=\d+$/);
   await expect(
     page.getByRole("status").filter({ hasText: "Public view, read only." }),
   ).toBeVisible();

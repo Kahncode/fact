@@ -26,11 +26,12 @@ def _step(run: str, stage: str, seconds: float, cost: str | None = None, **field
 
 
 def _classified(run: str, route: str) -> Step:
+    """Return a classify step with its route: the workflow's own prediction, which Insights never reads."""
     return _step(run, "open_pr", 0, executor="github", outputs={"classification": {"route": route}})
 
 
-def _merged(run: str, day: int = 1, prs: int = 1) -> RunOutputRow:
-    data = {"prs": [{"repo": "example/fact", "number": n} for n in range(prs)]}
+def _merged(run: str, review: str, day: int = 1, prs: int = 1) -> RunOutputRow:
+    data = {"prs": [{"repo": "example/fact", "number": n} for n in range(prs)], "merge_review": review}
     merged_at = DAY1 + timedelta(days=day - 1, hours=5)
     return RunOutputRow(
         run_id=run, key="change_set", output_type="change_set", state="merged", data=data, updated_at=merged_at
@@ -51,7 +52,9 @@ async def seeded(app: FastAPI) -> None:
     """
     Six runs in the window and one before it.
 
-    r1 auto merged (implement retried) with two PRs on day 1, r2 merged after review on day 3, touched, r3 failed at checks after a touch, r4 stopped
+    r1 auto merged (implement retried) with two PRs on day 1: classify routed it to review, and `merge_all` merged it
+    with no one's review; r2 merged after a maintainer's approval on day 3 (classify had routed it `auto_merge`),
+    touched; r3 failed at checks after a touch, r4 stopped
     (`plan` workflow), r5 still running with a finished agent step that reported no cost, r6 (`plan` workflow)
     succeeded after a question answered on the task, with no touch.
     """
@@ -84,11 +87,11 @@ async def seeded(app: FastAPI) -> None:
                 _step("r0", "implement", 999, "9"),
                 _step("r1", "implement", 100, "1", model="sonnet", **R1_TOKENS),
                 _step("r1", "implement", 60, "0.5", attempt=2, hour=1),
-                _classified("r1", "auto_merge"),
-                _merged("r1", prs=2),
+                _classified("r1", "human_review"),
+                _merged("r1", "auto_merged", prs=2),
                 _step("r2", "implement", 200, "2"),
-                _classified("r2", "human_review"),
-                _merged("r2", day=3),
+                _classified("r2", "auto_merge"),
+                _merged("r2", "human_review", day=3),
                 _step("r3", "implement", 50, "1"),
                 _step("r3", "checks", 30, executor="shell", outcome="failed_checks", hour=1),
                 _step("r5", "plan", 10, harness="claude", tokens_in=50, tokens_out=5),
@@ -143,7 +146,8 @@ async def test_project_insights_count_each_number(client: AsyncClient) -> None:
     # of the two merged, fact merged r1
     assert (body["needed_person_share"], body["auto_merged_share"]) == (0.8, 0.5)
     assert [_stage(s) for s in body["stages"]] == [*EXPECTED_STAGES[:3], GATE_STAGE, EXPECTED_STAGES[3]]
-    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    # r1 merged two PRs, one change set
+    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
 async def _runs_total(client: AsyncClient, **params: Any) -> int:  # noqa: ANN401
@@ -167,6 +171,8 @@ async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client:
         "day's other": (body["days"][1]["other"], {"bucket": "other", **day2}),
         "auto merged": (sum(d["auto_merged"] for d in body["days"]), {"bucket": "auto_merged"}),
         "human review": (sum(d["human_review"] for d in body["days"]), {"bucket": "human_review"}),
+        # the tile's Auto merged links to the merge filter: the `merge_all` run classify routed to review is there
+        "auto merged tile": (round(body["auto_merged_share"] * 2), {"merge": "auto_merged"}),
         "needed a person": (round(body["needed_person_share"] * finished), {"needed_person": True}),
         "failed at checks": (stages["checks"]["failed_runs"], {"failed_stage": "checks"}),
         "implement once": (implement["once"], {"stage": "implement", "attempts": 1}),
@@ -181,7 +187,14 @@ async def test_each_count_is_the_total_of_runs_filtered_as_its_link_does(client:
     totals = {name: await _runs_total(client, **params) for name, (_, params) in counts.items()}
 
     assert totals == {name: count for name, (count, _) in counts.items()}
-    assert list(totals.values()) == [1, 1, 1, 1, 4, 1, 3, 1, 1, 1]  # none of them vacuous
+    assert list(totals.values()) == [1, 1, 1, 1, 1, 4, 1, 3, 1, 1, 1]  # none of them vacuous
+    assert await _ids(client, merge="auto_merged") == ["r1"]
+
+
+async def _ids(client: AsyncClient, **params: Any) -> list[str]:  # noqa: ANN401
+    window = {"since": WINDOW["from"], "until": WINDOW["to"]}
+    response = await client.get("/api/v1/projects/fact/runs", params=window | params)
+    return [row["id"] for row in response.json()]
 
 
 def _tokens(found: dict[str, Any]) -> tuple[int, ...]:
@@ -222,7 +235,8 @@ async def test_workflow_insights_count_its_runs_and_give_the_latest_manifest(cli
     assert [_stage(s) for s in body["stages"]] == EXPECTED_STAGES
     assert body["manifest"] == [{**s, "loops_to": None} for s in MANIFEST_NEW]
     assert [d["other"] for d in body["days"]] == [0, 0, 1]  # r5, still running
-    assert _merges(body) == [("2026-01-01", 2, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
+    # r1 merged two PRs, one change set
+    assert _merges(body) == [("2026-01-01", 1, 0), ("2026-01-02", 0, 0), ("2026-01-03", 0, 1)]
 
 
 @pytest.mark.usefixtures("seeded")
@@ -271,3 +285,21 @@ async def test_unknown_project_and_bad_window_are_refused(
     client: AsyncClient, path: str, params: dict[str, str], expected: HTTPStatus
 ) -> None:
     assert (await client.get(path, params=params)).status_code == expected
+
+
+async def test_an_ai_edit_counts_toward_the_project_it_edits_and_not_the_factory(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    async with app.state.sessions() as session:
+        fact = await session.scalar(select(Project.id).where(Project.name == "fact"))
+        factory = await session.scalar(select(Project.id).where(Project.name == "_factory"))
+        session.add(_run("e1", 2, "0.5", outcome="succeeded", project_id=factory, for_project_id=fact))
+        session.add(_step("e1", "edit", 60, "0.5", hour=24))
+        await session.commit()
+
+    edited = (await client.get("/api/v1/projects/fact/insights", params=WINDOW)).json()
+    factory_insights = (await client.get("/api/v1/projects/_factory/insights", params=WINDOW)).json()
+
+    assert (edited["runs"], Decimal(edited["cost_usd"])) == (1, Decimal("0.5"))
+    assert [Decimal(d["cost_usd"]) for d in edited["cost_days"]] == [Decimal(0), Decimal("0.5"), Decimal(0)]
+    assert factory_insights["runs"] == 0

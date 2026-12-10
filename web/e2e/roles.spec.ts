@@ -1,6 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { type Page } from "@playwright/test";
 
-import { roleCookie, type Role } from "./auth";
+import { expect, roleCookie, test, type Role, type SeededApi } from "./fixtures";
 
 // Each role on the private project `vault` against the seeded API (`scripts/seeded_roles.py`): a viewer reads it, its
 // Inbox included, with every call to action off and the viewer's banner; a member acts but has no Settings; an admin
@@ -11,8 +11,8 @@ test.use({ storageState: { cookies: [], origins: [] } });
 const VIEWER_HINT =
   "You can view this project, not change it: that needs write access to its repository on GitHub.";
 
-async function signInAs(page: Page, role: Role, baseURL: string | undefined) {
-  await page.context().addCookies([roleCookie(role, baseURL ?? "")]);
+async function signInAs(page: Page, role: Role, api: SeededApi) {
+  await page.context().addCookies([roleCookie(api, role)]);
 }
 
 function tabs(page: Page) {
@@ -21,9 +21,9 @@ function tabs(page: Page) {
 
 test("a viewer reads vault: the viewer's banner, no Settings, New task off", async ({
   page,
-  baseURL,
+  seededApi,
 }) => {
-  await signInAs(page, "viewer", baseURL);
+  await signInAs(page, "viewer", seededApi);
   await page.goto("/projects/vault");
   await expect(page).toHaveURL(/\/projects\/vault$/);
   await expect(page.getByRole("status").filter({ hasText: "Read only." })).toContainText(
@@ -52,9 +52,9 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
 
 test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
   page,
-  baseURL,
+  seededApi,
 }) => {
-  await signInAs(page, "viewer", baseURL);
+  await signInAs(page, "viewer", seededApi);
   await page.goto("/projects/vault/inbox");
   await expect(page).toHaveURL(/\/projects\/vault\/inbox/);
   // the one item opens by itself
@@ -70,8 +70,8 @@ test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
   }).toPass();
 });
 
-test("a member acts on vault: the Inbox, New task on, no Settings", async ({ page, baseURL }) => {
-  await signInAs(page, "member", baseURL);
+test("a member acts on vault: the Inbox, New task on, no Settings", async ({ page, seededApi }) => {
+  await signInAs(page, "member", seededApi);
   await page.goto("/projects/vault");
   await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
   await page.goto("/projects/vault/tasks");
@@ -82,8 +82,8 @@ test("a member acts on vault: the Inbox, New task on, no Settings", async ({ pag
   await expect(page).toHaveURL(/\/projects\/vault$/);
 });
 
-test("an admin of vault has Settings and its Danger zone", async ({ page, baseURL }) => {
-  await signInAs(page, "admin", baseURL);
+test("an admin of vault has Settings and its Danger zone", async ({ page, seededApi }) => {
+  await signInAs(page, "admin", seededApi);
   await page.goto("/projects/vault");
   await expect(tabs(page)).toHaveText(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
   await tabs(page).filter({ hasText: "Settings" }).click();

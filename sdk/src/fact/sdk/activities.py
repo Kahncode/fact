@@ -77,21 +77,19 @@ async def call_activity[T](  # noqa: PLR0913 - the options are keyword-only
     handle: WorkspaceHandle | None,
     pool: str | None = None,
     max_duration: timedelta | None = None,
-    retry: Retry | None = None,
     run_queue: str | None = None,
 ) -> T:
     """
     Schedule activity `name` as its spec says and return its result; `max_duration` replaces the spec's default.
 
-    `retry` replaces the spec's retry policy: a poll's slower fallback interval once webhooks wake it. `run_queue`: the
-    queue of the run's own runner, where `prepare_workspace` goes (`task_queue`).
+    `run_queue`: the queue of the run's own runner, where `prepare_workspace` goes (`task_queue`).
 
     The maximum duration bounds each attempt; with unlimited retries (`maximum_attempts` 0) it bounds them all, and
     the spec's `attempt_duration` (when set) each attempt.
     """
     spec = spec_for(name)
     duration = max_duration or spec.max_duration
-    retry = retry or spec.retry
+    retry = spec.retry
     return await workflow.execute_activity(
         name,
         arg,

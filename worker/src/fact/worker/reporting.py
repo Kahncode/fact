@@ -77,6 +77,7 @@ class StepContext:
         # raises or never calls `finish`
         self.reported_usage: Usage | None = None
         self.live: asyncio.Task[None] | None = None  # sends the log and transcript while the step runs
+        self.live_output: LiveOutput | None = None  # what `live` runs; a final upload retires its key from it
         self.scrubbed: list[ScrubbedField] = []  # what the GitHub client scrubbed from the step's posts
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
@@ -84,6 +85,10 @@ class StepContext:
 
     def scrub(self, text: str) -> str:
         return scrub_held(text, self.held)
+
+    def held_now(self) -> Held:
+        """Return every exact secret scrubbed from the step's outputs: the runner's now, and its command's."""
+        return {**self._reporter.held(), **self.held}
 
     def scrub_data(self, value: Any) -> Any:  # noqa: ANN401 - any JSON value
         """Return JSON data with every string in it scrubbed."""
@@ -107,6 +112,8 @@ class StepContext:
 
     async def upload(self, key: str, path: Path) -> bool:
         """Upload one of the step's outputs as its scrubbed copy, every line; any other file scrubbed whole."""
+        if self.live_output is not None:  # this upload is the key's final one: no live upload may land after it
+            await self.live_output.retire(key)
         copy = self.outputs.get(path.name)
         if copy is None or copy.raw != path:
             return await self._reporter.upload(key, path)
@@ -221,7 +228,8 @@ class StepReporter:
         if inputs is not None:
             await ctx.record_inputs(inputs)
         if ctx.step_id is not None:
-            ctx.live = asyncio.create_task(self._live(ctx).run())
+            ctx.live_output = self._live(ctx)
+            ctx.live = asyncio.create_task(ctx.live_output.run())
         try:
             with bind_run(run_id, ctx.step_id), scrubbed_posts() as ctx.scrubbed:
                 try:

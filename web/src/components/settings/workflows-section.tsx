@@ -62,9 +62,11 @@ function onOff(value: boolean | null) {
   return value ? "On" : "Off";
 }
 
-/** How a `ChangeSet` step merges and classifies, as the workflow's code declares it. */
+/**
+ * How a `ChangeSet` step merges, as the workflow's code declares it. How the workflow decides to ask for a review (its
+ * classify rules) is the project's own code, not shown.
+ */
 function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
-  const classify = step.classify;
   return (
     <section aria-label={`Change set ${step.step}`} className="flex flex-col gap-2">
       <h4 className="text-sm font-medium">
@@ -73,27 +75,6 @@ function ChangeSetFields({ step }: { step: ChangeSetSettings }) {
       <Fields>
         <Field term="Auto-merge">{onOff(step.auto_merge)}</Field>
         <Field term="Merge method">{step.merge_method ?? IN_CODE}</Field>
-        {classify ? (
-          <>
-            <Field term="Schema paths">
-              <CodeList items={classify.schema_paths ?? []} />
-            </Field>
-            <Field term="API paths">
-              <CodeList items={classify.api_paths ?? []} />
-            </Field>
-            <Field term="Always review">
-              <CodeList items={classify.always_review_paths ?? []} />
-            </Field>
-            <Field term="Review before merge">
-              <CodeList items={classify.review_before_merge_paths ?? []} />
-            </Field>
-            <Field term="Review an ambiguous spec">
-              {classify.review_spec_ambiguous ? "Yes" : "No"}
-            </Field>
-          </>
-        ) : (
-          <Field term="Classify rules">{IN_CODE}</Field>
-        )}
       </Fields>
     </section>
   );
@@ -132,8 +113,8 @@ function WorkflowCard({
 }
 
 /**
- * Each workflow file's settings (`.fact/workflows/<name>.yaml`) and how its `ChangeSet` steps merge and classify (from
- * its code's declarations), read-only; edits go through GitHub.
+ * Each workflow file's settings (`.fact/workflows/<name>.yaml`) and how its `ChangeSet` steps merge (from its code's
+ * declarations), read-only; edits go through GitHub.
  */
 export function WorkflowsSection({ project }: { project: Schemas["ProjectDetail"] }) {
   const workflows = useQuery(projectWorkflowsQuery(project.name));

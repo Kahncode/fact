@@ -56,8 +56,8 @@ class TaskEdit(BaseModel):
     """
     Changes to an existing task: only the fields set change.
 
-    `body` replaces the person's text (the factory's context section stays); `acceptance_criteria` replaces the body's
-    `Acceptance criteria` section; `parent` and `depends_on` add a parent link and blocked-by links, never remove one.
+    `body` replaces the person's text; `acceptance_criteria` replaces the body's `Acceptance criteria` section; `parent`
+    and `depends_on` add a parent link and blocked-by links, never remove one.
     """
 
     model_config = ConfigDict(frozen=True)

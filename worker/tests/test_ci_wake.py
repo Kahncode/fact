@@ -2,8 +2,8 @@
 A webhook wake during a `wait_for_ci` poll: a `check_suite` signal that arrives while the poll runs still counts.
 
 The poll read 'pending' just before CI finished, and the signal came before the poll returned: the wait polls again
-at once instead of sitting out `CI_FALLBACK_POLL` (on the time-skipping server, so the 60 s would be skipped, not
-waited, and the poll times show which happened).
+at once instead of sitting out `CI_POLL` (on the time-skipping server, so the 30 s would be skipped, not waited, and
+the poll times show which happened).
 """
 
 from datetime import datetime
@@ -12,7 +12,7 @@ from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.types import RunResult, StepResult
-from fact.sdk.pull_requests import CI_FALLBACK_POLL
+from fact.sdk.pull_requests import CI_POLL
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers
 from standard_inputs import run_input
@@ -43,7 +43,7 @@ class GitHubCI:
 async def test_a_check_suite_event_during_a_poll_cuts_the_next_sleep_short() -> None:
     env = await time_skipping_env()
     github = GitHubCI(env)
-    run = run_input().model_copy(update={"webhooks": True})
+    run = run_input()
     async with workers(env.client, FakeActivities(), WaitsForCI, real=[github.wait_for_ci]):
         handle = await env.client.start_workflow(
             WaitsForCI.run, run, id="run-ci-wake", task_queue=WORKFLOW_QUEUE, result_type=RunResult
@@ -54,4 +54,4 @@ async def test_a_check_suite_event_during_a_poll_cuts_the_next_sleep_short() -> 
             await terminate_if_running(handle)
 
     first, second = github.polls  # pending, then passed
-    assert second - first < CI_FALLBACK_POLL
+    assert second - first < CI_POLL

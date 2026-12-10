@@ -9,8 +9,9 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
 - **The head-SHA guard**: a PR merges only at the head CI passed on; a push on the way needs CI again.
 - **An approval holds through fact's pushes**: an approved PR is merged, synced with its base and fixed for CI without
   asking for a new approval, up to `max_approved_syncs` base merges, then the run ends `needs_human`; fact comments
-  what it pushed after the approval. A head fact did not push (someone else took the branch over) ends the run
-  `needs_human` before fact acts on an approval or a review.
+  what it pushed after the approval. A head that is not one of the run's own commits (someone else took the branch
+  over) ends the run `needs_human` (`fact.sdk.heads`): at the CI poll or the review round that reads it, and before
+  fact acts on an approval or a review.
 - **Merge all, review after**: with `on_green="merge_all"`, a change set classify routed `human_review` is merged as an
   auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
   the reasons, so they review it after the fact. A change set touching one of the rules' `review_before_merge_paths`
@@ -222,7 +223,7 @@ class ChangeSetFlow:
 
     async def on_review(self, event: ReviewEvent) -> None:
         """Merge an approved PR alone (`merge_approved`); a review requesting changes or a Comment review gets a round."""
-        self.own_head(event.pr)
+        self.run.heads.check_pr(event.pr, event.head)  # someone else's push: the run ends before acting on a review
         if event.review_event_type == "approved":
             await self.merge_approved(event)
         elif event.review_event_type == "commented":
@@ -230,19 +231,15 @@ class ChangeSetFlow:
         else:
             await self.review_round(event)
 
-    def own_head(self, pr: PRRef) -> None:
-        """End the run `needs_human` if the PR's head is a commit no push of this run left there."""
-        if pr.head_sha not in self.run.pushed_heads:
-            msg = f"{pr.url} has a head fact did not push (`{pr.head_sha}`): the branch was taken over"
-            raise needs_human(msg)
-
     async def merge_approved(self, event: ReviewEvent) -> None:
         """
         Merge an approved PR once CI is green on its head; the approval holds through every push fact makes on the way.
 
-        A merge refused as out of date, or a conflict CI sees, takes the base: at most `max_approved_syncs` base merges
+        The change set it completes is recorded `human_review` (`Run.human_review`). A merge refused as out of date, or
+        a conflict CI sees, takes the base: at most `max_approved_syncs` base merges
         in all, then the run ends `needs_human`. Any other refusal tells a person and waits.
         """
+        self.run.human_review = True  # a maintainer approved before fact merges: whatever merges now had a review
         key = (event.pr.repo, event.pr.number)
         left = self.step.max_approved_syncs  # every base merge after the approval counts, a conflict CI saw too
         while True:

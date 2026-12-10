@@ -252,23 +252,6 @@
             "default": true,
             "title": "Auto Merge"
           },
-          "classify": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ClassifyRules"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": {
-              "always_review_paths": [],
-              "api_paths": [],
-              "review_before_merge_paths": [],
-              "review_spec_ambiguous": true,
-              "schema_paths": []
-            }
-          },
           "merge_method": {
             "anyOf": [
               {
@@ -302,47 +285,6 @@
         "title": "ChangeType",
         "type": "string"
       },
-      "ClassifyRules": {
-        "additionalProperties": false,
-        "description": "A `ChangeSet`'s classify rules.\n\nPath globs (repository-relative, `**` spans folders) whose change raises a signal with no LLM, and whether an\nambiguous spec forces a review. A change to `review_before_merge_paths` is never merged before a person reviews\nit, whatever the step's `on_green`.",
-        "properties": {
-          "always_review_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Always Review Paths",
-            "type": "array"
-          },
-          "api_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Api Paths",
-            "type": "array"
-          },
-          "review_before_merge_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Review Before Merge Paths",
-            "type": "array"
-          },
-          "review_spec_ambiguous": {
-            "default": true,
-            "title": "Review Spec Ambiguous",
-            "type": "boolean"
-          },
-          "schema_paths": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Schema Paths",
-            "type": "array"
-          }
-        },
-        "title": "ClassifyRules",
-        "type": "object"
-      },
       "Closing": {
         "properties": {
           "reason": {
@@ -366,6 +308,58 @@
           "repo"
         ],
         "title": "CrawlStarted",
+        "type": "object"
+      },
+      "CurrentEdit": {
+        "description": "A project's current AI edit: its state, its session task, its last run and the PR it opened.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "pr": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EditPR"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "state": {
+            "enum": [
+              "none",
+              "draft",
+              "open_pr",
+              "running"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "CurrentEdit",
         "type": "object"
       },
       "CurrentStage": {
@@ -472,7 +466,7 @@
         "type": "object"
       },
       "DayMerges": {
-        "description": "The PRs merged on one UTC day, by whether a person acted on their run before the merge.",
+        "description": "The change sets merged on one UTC day, by whether a person acted on their run before the merge.",
         "properties": {
           "day": {
             "format": "date",
@@ -555,6 +549,76 @@
           "deleted_branches"
         ],
         "title": "DraftDiscarded",
+        "type": "object"
+      },
+      "DropIn": {
+        "description": "Why the person drops the task, if they say.",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "title": "DropIn",
+        "type": "object"
+      },
+      "EditIn": {
+        "properties": {
+          "message": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "EditIn",
+        "type": "object"
+      },
+      "EditPR": {
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "repo": {
+            "title": "Repo",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "number",
+          "url"
+        ],
+        "title": "EditPR",
+        "type": "object"
+      },
+      "EditStarted": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "resumed": {
+            "title": "Resumed",
+            "type": "boolean"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunStarted"
+          }
+        },
+        "required": [
+          "key",
+          "run",
+          "resumed"
+        ],
+        "title": "EditStarted",
         "type": "object"
       },
       "Figures": {
@@ -1447,7 +1511,7 @@
         "type": "object"
       },
       "Merge": {
-        "description": "A change set's classification: the label classify put on its PRs.",
+        "description": "How a merged change set merged, the Runs filter Insights links to: `MergeReview`'s values.",
         "enum": [
           "auto_merged",
           "human_review"
@@ -1456,7 +1520,7 @@
         "type": "string"
       },
       "MergedBy": {
-        "description": "Whether a person acted on a run before its change set merged, as PRs merged per day splits it.",
+        "description": "Whether a person acted on a run before its change set merged, as Insights' change sets merged per day splits it.",
         "enum": [
           "person",
           "no_person"
@@ -2119,6 +2183,51 @@
         "title": "Onboarding",
         "type": "object"
       },
+      "OnboardingChoices": {
+        "additionalProperties": false,
+        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "properties": {
+          "harness": {
+            "default": "claude_code",
+            "enum": [
+              "claude_code",
+              "codex",
+              "pi"
+            ],
+            "title": "Harness",
+            "type": "string"
+          },
+          "merging": {
+            "default": "wait",
+            "enum": [
+              "wait",
+              "merge"
+            ],
+            "title": "Merging",
+            "type": "string"
+          },
+          "runner_pool": {
+            "default": "docker",
+            "enum": [
+              "docker",
+              "local"
+            ],
+            "title": "Runner Pool",
+            "type": "string"
+          },
+          "task_source": {
+            "default": "github",
+            "enum": [
+              "github",
+              "internal"
+            ],
+            "title": "Task Source",
+            "type": "string"
+          }
+        },
+        "title": "OnboardingChoices",
+        "type": "object"
+      },
       "OnboardingTask": {
         "properties": {
           "close_reason": {
@@ -2204,6 +2313,64 @@
           "opened_at"
         ],
         "title": "OpenGate",
+        "type": "object"
+      },
+      "OpenTask": {
+        "description": "One open task of the project, from the API's mirror, as the `dedupe` session reads it.\n\n`state` comes from its `fact:*` label; `body_start` is the start of its body, `body_cut` whether the body goes on.",
+        "properties": {
+          "body_cut": {
+            "default": false,
+            "title": "Body Cut",
+            "type": "boolean"
+          },
+          "body_start": {
+            "default": "",
+            "title": "Body Start",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "idea",
+              "planned",
+              "ready"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "state"
+        ],
+        "title": "OpenTask",
+        "type": "object"
+      },
+      "OpenTasks": {
+        "description": "The open tasks, most recently updated first; `omitted` counts those left out past the API's limit.",
+        "properties": {
+          "omitted": {
+            "default": 0,
+            "title": "Omitted",
+            "type": "integer"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/OpenTask"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "title": "OpenTasks",
         "type": "object"
       },
       "OpenVersionOut": {
@@ -2822,6 +2989,9 @@
       },
       "ProjectCreate": {
         "properties": {
+          "choices": {
+            "$ref": "#/components/schemas/OnboardingChoices"
+          },
           "home": {
             "maxLength": 300,
             "title": "Home",
@@ -3877,7 +4047,7 @@
         "title": "RepositoryAccess",
         "type": "object"
       },
-      "RepositoryConfig": {
+      "RepositoryConfig-Input": {
         "additionalProperties": false,
         "properties": {
           "default_branch": {
@@ -4712,18 +4882,17 @@
         "type": "string"
       },
       "RunPR": {
-        "description": "One PR of the run's change set, with the change set's state and the classification label on it.",
+        "description": "One PR of the run's change set, with the change set's state and, once it merged, how it merged.",
         "properties": {
-          "label": {
+          "merge_review": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/Merge"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Label"
+            ]
           },
           "number": {
             "title": "Number",
@@ -4754,7 +4923,7 @@
           "number",
           "url",
           "state",
-          "label"
+          "merge_review"
         ],
         "title": "RunPR",
         "type": "object"
@@ -5852,6 +6021,28 @@
             "default": false,
             "title": "Can Commit",
             "type": "boolean"
+          },
+          "check_passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Passed"
+          },
+          "check_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Summary"
           },
           "commit_error": {
             "anyOf": [
@@ -8197,11 +8388,28 @@
         "title": "VersionOut",
         "type": "object"
       },
-      "VersionRepositories": {
+      "VersionRepositories-Input": {
         "properties": {
           "repositories": {
             "items": {
-              "$ref": "#/components/schemas/RepositoryConfig"
+              "$ref": "#/components/schemas/RepositoryConfig-Input"
+            },
+            "maxItems": 50,
+            "title": "Repositories",
+            "type": "array"
+          }
+        },
+        "required": [
+          "repositories"
+        ],
+        "title": "VersionRepositories",
+        "type": "object"
+      },
+      "VersionRepositories-Output": {
+        "properties": {
+          "repositories": {
+            "items": {
+              "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
             },
             "maxItems": 50,
             "title": "Repositories",
@@ -8652,6 +8860,24 @@
         "title": "OutputIn",
         "type": "object"
       },
+      "fact__api__routers__onboarding__RepositoryConfig": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "has_config": {
+            "title": "Has Config",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "full_name",
+          "has_config"
+        ],
+        "title": "RepositoryConfig",
+        "type": "object"
+      },
       "fact__api__run_schemas__OutputIn": {
         "description": "What a run produced, as its step records it (`fact.core.types.RunOutput`); the key is in the path.",
         "properties": {
@@ -8696,6 +8922,35 @@
           "output_type"
         ],
         "title": "OutputIn",
+        "type": "object"
+      },
+      "fact__core__project_config__RepositoryConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "default_branch": {
+            "default": "main",
+            "title": "Default Branch",
+            "type": "string"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "merge_order": {
+            "default": 0,
+            "title": "Merge Order",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "full_name",
+          "role"
+        ],
+        "title": "RepositoryConfig",
         "type": "object"
       }
     }
@@ -8979,6 +9234,59 @@
           }
         },
         "summary": "Reachable Repositories"
+      }
+    },
+    "/api/v1/github/repositories/{owner}/{name}/config": {
+      "get": {
+        "description": "Say whether the repository's default branch has `.fact/project.yaml`; 422 when the App cannot read it.",
+        "operationId": "repository_config_api_v1_github_repositories__owner___name__config_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/fact__api__routers__onboarding__RepositoryConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Repository Config"
       }
     },
     "/api/v1/github/webhook": {
@@ -9853,6 +10161,134 @@
         "summary": "Activate Project"
       }
     },
+    "/api/v1/projects/{project}/edit": {
+      "get": {
+        "description": "Read the project's current AI edit: none, a draft, an open PR, or running.",
+        "operationId": "read_edit_api_v1_projects__project__edit_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentEdit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Edit"
+      },
+      "post": {
+        "description": "Start or continue the project's AI edit (module docstring); 409 while it runs.",
+        "operationId": "start_edit_api_v1_projects__project__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Edit"
+      }
+    },
+    "/api/v1/projects/{project}/edit/discard": {
+      "post": {
+        "description": "Discard the project's AI edit draft, as planning's Discard does (`planning_drafts.discard`).\n\nIts run is cancelled if open, its work branch deleted from the home and its session task closed `dropped`; 409\nwith no draft or with its PR open.",
+        "operationId": "discard_edit_api_v1_projects__project__edit_discard_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftDiscarded"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Discard Edit"
+      }
+    },
     "/api/v1/projects/{project}/github/check": {
       "post": {
         "description": "Mint a token for the home and each repository of the project; say what the App reached (never the token).\n\nOn a `github` pool, also whether the App can dispatch the runner workflow (`runner`).",
@@ -10214,6 +10650,86 @@
         "summary": "Get Onboarding"
       }
     },
+    "/api/v1/projects/{project}/onboarding/restart": {
+      "post": {
+        "description": "Start a new run of the onboarding task, with its stored choices, as Run now does; 409 once it is not onboarding.",
+        "operationId": "restart_onboarding_api_v1_projects__project__onboarding_restart_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restart Onboarding"
+      }
+    },
+    "/api/v1/projects/{project}/open-tasks": {
+      "get": {
+        "description": "List the project's open ideas, planned and ready tasks from the mirror, most recently updated first.",
+        "operationId": "list_open_tasks_api_v1_projects__project__open_tasks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTasks"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Open Tasks"
+      }
+    },
     "/api/v1/projects/{project}/pause": {
       "post": {
         "description": "Start none of the project's tasks by the scheduler; runs already going continue, and Run now still starts.",
@@ -10323,7 +10839,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VersionRepositories"
+                "$ref": "#/components/schemas/VersionRepositories-Input"
               }
             }
           },
@@ -10334,7 +10850,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionRepositories"
+                  "$ref": "#/components/schemas/VersionRepositories-Output"
                 }
               }
             },
@@ -11208,6 +11724,72 @@
           }
         },
         "summary": "Discard Draft"
+      }
+    },
+    "/api/v1/projects/{project}/tasks/{key}/drop": {
+      "post": {
+        "description": "Drop the task: close it as not planned (an issue `not_planned` with a comment, an internal task `dropped`).\n\nRefused (409) unless it is an open idea, planned or ready task with no run going and no change set open, and\nneither a scheduled task nor a planning session task. The mirror holds it closed when this answers.",
+        "operationId": "drop_task_api_v1_projects__project__tasks__key__drop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/DropIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Drop Task"
       }
     },
     "/api/v1/projects/{project}/tasks/{key}/labels": {
@@ -12812,7 +13394,7 @@
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
       "post": {
-        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.\n\nAn onboarding run's `configure` answer choosing a repository the person is not `admin` on is refused (422, naming\nit; `fact.api.repository_admins`), before the workflow sees it.",
+        "description": "Answer an open gate; 409 with the workflow's message when that gate is not open.",
         "operationId": "answer_gate_api_v1_runs__run_id__gates__gate_id__post",
         "parameters": [
           {

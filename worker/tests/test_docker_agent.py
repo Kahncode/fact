@@ -26,6 +26,7 @@ from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
+from fact.worker.prompts import task_block
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecLine
 from fact.worker.runners.docker_cli import container_name, volume_name
@@ -90,7 +91,7 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     _run("git", "init", "-b", "main", str(seed))
     prompts = seed / ".fact" / "prompts"
     prompts.mkdir(parents=True)
-    (prompts / "implement.md").write_text("Implement $task_id in $workspace\n", encoding="utf-8")
+    (prompts / "implement.md").write_text("Implement it in $workspace\n", encoding="utf-8")
     (seed / ".fact" / "repo.yaml").write_text(REPO_YAML, encoding="utf-8")
     _run("git", "-C", str(seed), "add", ".")
     _run("git", "-C", str(seed), "-c", "user.name=seed", "-c", "user.email=seed@example.com", "commit", "-m", "init")
@@ -176,7 +177,9 @@ async def test_an_agent_step_runs_its_harness_in_the_container_and_records_its_r
 
     records = await sandbox.out(handle, "cat", RECORD)
     (record,) = [json.loads(line) for line in records.splitlines()]
-    assert record["request"]["prompt"] == "Implement 148 in /workspace\n"  # the prompt from the clone in the container
+    assert (
+        record["request"]["prompt"] == f"{task_block(TASK)}Implement it in /workspace\n"
+    )  # the clone's prompt, in the container
     assert (record["request"]["isolation"], record["cwd"]) == ("container", "/workspace")
     assert record["env"]["CLAUDE_CODE_OAUTH_TOKEN"] == OAUTH
     assert record["env"]["FACT_HARNESS_REQUEST"] == "/workspace/.fact-harness/implement-1/request.json"

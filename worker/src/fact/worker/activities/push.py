@@ -83,12 +83,13 @@ class PushActivities(PlanPushActivities):
             self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
         ):
             git = WorkspaceGit(self._runner, spec.handle, worktree)
-            held = await self._run_held(spec.run_id, list(spec.handle.repos))
+            held = self._run_held(spec.run_id)
             found = step.pushed_secrets.extend
             try:
                 sha = await push_branch(
                     git,
                     spec.branch,
+                    url=self._runner.remote_url(spec.repo),
                     default_branch=spec.default_branch,
                     token=token,
                     log=step.log,
@@ -154,13 +155,10 @@ class PushActivities(PlanPushActivities):
 
     async def _push_all(self, spec: CheckpointInput, branches: list[Branch], step: StepContext) -> CheckpointResult:
         async with self._push_token(spec.run_id, list(spec.handle.repos), step) as token:
-            return await self._push_each(
-                branches, step, token, await self._run_held(spec.run_id, list(spec.handle.repos))
-            )
+            return await self._push_each(branches, step, token, self._run_held(spec.run_id))
 
-    @staticmethod
     async def _push_each(
-        branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]
+        self, branches: list[Branch], step: StepContext, token: str | None, held: dict[str, str]
     ) -> CheckpointResult:
         pushed: dict[str, str] = {}
         for branch in branches:
@@ -169,6 +167,7 @@ class PushActivities(PlanPushActivities):
                 pushed[branch.repo.full_name] = await push_branch(
                     branch.git,
                     branch.name,
+                    url=self._runner.remote_url(branch.repo.full_name),
                     default_branch=branch.repo.default_branch,
                     token=token,
                     log=step.log,

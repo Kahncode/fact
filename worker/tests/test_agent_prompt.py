@@ -76,7 +76,7 @@ async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
     env.handle = env.handle.model_copy(update={"repos": {HOME: env.handle.repos[HOME], "acme/other": str(other)}})
     harness = FakeHarness()
     await env.run(harness, home_repo="acme/other")
-    assert harness.requests[0].prompt == "from other"
+    assert harness.requests[0].prompt.endswith("---\n\nfrom other")
 
 
 async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
@@ -95,7 +95,8 @@ async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
     await env.run(harness, prompt_name="repair", factory_prompts=True, harness=tools)
 
     [request] = harness.requests
-    assert request.prompt.startswith("Repair ctx here against\n{")
+    assert request.prompt.startswith("# Task ")  # the task block, then the factory's prompt
+    assert "---\n\nRepair ctx here against\n{" in request.prompt
     assert f'"version": "{VERSION}"' in request.prompt  # the SDK API snapshot
     assert request.answer_schema is not None
     assert "notes" in request.answer_schema["properties"]
@@ -113,6 +114,7 @@ async def test_resume_sends_the_resume_prompt_and_keeps_the_schema(env: Env) -> 
     (request,) = harness.requests
     assert request.resume_session_id == "s-0"
     assert "the fact worker running it stopped." in request.prompt  # the cause reaches the session
+    assert "# Task " not in request.prompt  # the session already has the task block
     assert request.answer_schema is not None
     assert "title" in request.answer_schema["properties"]
 

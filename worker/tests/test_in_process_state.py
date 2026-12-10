@@ -26,6 +26,10 @@ ALLOWED: dict[str, str] = {
         "references to the worker process's own background tasks (the stop-file watch), so they are not garbage"
         " collected while they run; no run's state is in it"
     ),
+    "worker/src/fact/worker/live_output.py::self._sending": (
+        "orders one step attempt's live uploads before its final ones, and lives as long as that attempt; a restart"
+        " ends the attempt and its uploads with it, and the retry uploads every output again"
+    ),
     "worker/src/fact/worker/runners/sandbox_harness.py::_FAILED": (
         "the harness volumes whose fill failed in this worker, so later prepares skip a fill that would fail again;"
         " losing it costs one more try of the fill, and a run without the volume runs uvx as before"

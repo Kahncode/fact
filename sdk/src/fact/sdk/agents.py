@@ -21,7 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
-    from fact.core.harness_spec import RESUME, Harness
+    from fact.core.harness_spec import LIVE_SESSION, RESUME, Harness
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
@@ -53,6 +53,7 @@ class _Options:
     turn: Turn | None = None
     message: bool = False  # `context` is the person's message to the resumed session
     harness: Harness | None = None  # the step's own (`Agent(harness=...)`); None: its workflow's, else the SDK's
+    set_up: bool = True  # False: the checkout without the repositories' setup (`Run.checkout`)
 
 
 class AgentSteps(Component):
@@ -66,6 +67,7 @@ class AgentSteps(Component):
         ask: bool = True,
         writes: bool = True,
         harness: Harness | None = None,
+        set_up: bool = True,
     ) -> StepResult:
         """
         Run an agent session on `.fact/prompts/<prompt>.md` and return its last step's result: branch on its outcome.
@@ -81,9 +83,10 @@ class AgentSteps(Component):
         by the `steer` signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
         branch head gets a warning on its step. `harness` is the step's own (`fact.sdk.harness`); None, its workflow's,
         else the SDK's default (`Run.harness`). A harness without `resume` never resumes: a retry starts the session
-        over with its first context.
+        over with its first context. Without `set_up`, the session runs in the run's checkout without the repositories'
+        `setup` (`Run.checkout`): a framework session that reads only its context and the prompts.
         """
-        options = _Options(writes=writes, harness=harness)
+        options = _Options(writes=writes, harness=harness, set_up=set_up)
         result = await self._resumed(stage_id, prompt, context, None, options)
         while ask and (question := question_of(result)) is not None:
             answered = await self.run.asking.ask_person(stage_id, question, result.session_id)
@@ -161,8 +164,11 @@ class AgentSteps(Component):
         self, stage_id: str, prompt: str, context: str, resume: str | None, options: _Options
     ) -> StepResult:
         run = self.run.input
-        handle = await self.run.workspace()
+        handle = await self.run.workspace() if options.set_up else await self.run.checkout()
         limits = resolve(run.step_defaults).agent
+        harness = self.run.harness(options.harness)
+        # an interactive turn keeps its agent alive for the step's idle window, where the harness can
+        live = options.turn is not None and harness.can(LIVE_SESSION)
         spec = AgentStepInput(
             run_id=run.run_id,
             stage_id=stage_id,
@@ -173,7 +179,7 @@ class AgentSteps(Component):
             context=self.run.human.with_steering(
                 context if resume else with_run_instructions(context, run.instructions)
             ),
-            harness=self.run.harness(options.harness),
+            harness=harness,
             max_turns=limits.max_turns,
             permission_mode=limits.permission_mode,
             home_repo=run.home_repo,
@@ -184,6 +190,7 @@ class AgentSteps(Component):
             output_schema=options.turn.output_schema if options.turn else None,
             message_at=options.turn.message_at if options.turn and options.message else None,
             factory_prompts=is_factory(run.project),
+            keep_alive_s=run.idle_stop.total_seconds() if live else None,
         )
         duration = timedelta(seconds=timeout_s(limits))
         result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)

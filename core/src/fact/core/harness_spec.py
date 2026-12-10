@@ -3,7 +3,7 @@ A harness as a value: what an agent step runs its session with (`docs/spec/09-ru
 
 A project chooses each agent step's harness in its code (`fact.sdk.harness`, `fact.sdk.claude_code`): the command to
 run in the sandbox by the harness protocol (`fact.core.harness_protocol`), its environment, its arguments, its model,
-its tools in the harness's own names and the capabilities it declares (`resume`). The value travels as data on
+its tools in the harness's own names and the capabilities it declares (`resume`, `live_session`). The value travels as data on
 `AgentStepInput`: an environment value that is a secret is a `Secret`, its name only, filled by the runner from the
 environment its pool supplies when it starts that command (`fact.worker.secrets`); its value is never in a payload.
 
@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 FACT_HARNESS = "fact-harness"  # the command of the harnesses fact ships: `fact-harness <name>`
 RESUME = "resume"  # the capability of a harness that can resume a session it started
+# the capability of a harness that keeps an interactive session's agent alive between turns (`fact.core.live_sessions`)
+LIVE_SESSION = "live_session"
 ENV_NAME = r"^[A-Za-z_][A-Za-z0-9_]*$"  # an environment variable's name
 
 

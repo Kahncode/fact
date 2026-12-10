@@ -6,7 +6,8 @@ run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome
 `lifecycle.record_output`, `follow_up_steps.remember`, and the `pr_title`, `pr_summary`, `pr_fallback`, `assumptions`, `spec_ambiguous`, `prs`,
 `pushed_heads`, `pushed_at` and `change_set` it holds. A push fact refused because its commits hold a secret the runner
 holds (`PUSH_SECRET_REFUSED`) ends the run `needs_human`. Every push records the change set as the run's output (`record_output`),
-`open`; a merge of all its PRs records it `merged`. Waiting for review is in `fact.sdk.review_wait`.
+`open`; a merge of all its PRs records it `merged`, saying how it merged (`MergeReview`: `human_review` once the
+run acted on a maintainer's approval or a person merged a PR, `Run.human_review`; else `auto_merged`). Waiting for review is in `fact.sdk.review_wait`.
 """
 
 import itertools
@@ -32,7 +33,7 @@ with workflow.unsafe.imports_passed_through():
         PRDescription,
         WaitForCIInput,
     )
-    from fact.core.enums import ChangeSetState, StepOutcome
+    from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.types import PRRef, StepResult, change_set_output
     from fact.sdk.change_set import (
@@ -51,8 +52,7 @@ OPEN_PR_STAGE = "open_pr"
 CI_STAGE = "wait_for_ci"
 FIX_CI_STAGE = "fix_ci"
 CI_TIMEOUT = timedelta(minutes=60)  # give up on checks still running after this long
-CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer
-CI_FALLBACK_POLL = timedelta(seconds=60)  # with webhooks on: a check suite's completion wakes the wait first
+CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workflow timer a webhook cuts short
 
 
 class PullRequestSteps(Component):
@@ -122,8 +122,17 @@ class PullRequestSteps(Component):
         return run.prs
 
     async def record_change_set(self, state: ChangeSetState) -> None:
-        """Record the change set as the run's output: its PRs at their latest pushed head, and `state`."""
-        await self.run.lifecycle.record_output(change_set_output(list(self.run.prs), state))
+        """
+        Record the change set as the run's output: its PRs at their latest pushed head, and `state`.
+
+        A merged one says how it merged: `human_review` when the run acted on a maintainer's approval or a person
+        merged a PR (`Run.human_review`), else `auto_merged` (fact merged it with no one's review).
+        """
+        run = self.run
+        review = None
+        if state == ChangeSetState.MERGED:
+            review = MergeReview.HUMAN_REVIEW if run.human_review else MergeReview.AUTO_MERGED
+        await run.lifecycle.record_output(change_set_output(list(run.prs), state, merge_review=review))
 
     async def post_cost_comment(self, prs: Sequence[PRRef]) -> None:
         """Comment the run's time and cost per step and per model on each PR, or update it; best effort."""
@@ -135,11 +144,12 @@ class PullRequestSteps(Component):
         Wait for CI on the PR's head commit: `passed` or `failed_checks` (`outputs.timed_out` if it never ended).
 
         One step, polled every `CI_POLL` by a short `wait_for_ci` activity with a workflow timer in between, so no
-        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). With
-        webhooks on, the timer is `CI_FALLBACK_POLL`, and a `github_event` on the PR cuts it short (`fact.sdk.wakes`).
+        activity is held for the wait; each poll says whether it ends the wait (`fact.worker.activities.ci`). Each poll
+        also reads the PR's head: a commit the run did not push ends the run `needs_human` (`fact.sdk.heads`), the
+        poll's step ended `needs_human` too. A `github_event` on the PR (webhooks on: a push to it, a check suite done)
+        cuts the timer short (`fact.sdk.wakes`).
         """
         run = self.run
-        interval = CI_FALLBACK_POLL if run.input.webhooks else CI_POLL
         attempt = run.next_attempt(stage_id)
         started = workflow.now()
         done = False
@@ -154,15 +164,19 @@ class PullRequestSteps(Component):
                 waited_s=(workflow.now() - started).total_seconds(),
                 done_before=done,
                 timeout_s=CI_TIMEOUT.total_seconds(),
+                own_heads=run.heads.owned(),
             )
             targets = [wake_target(pr.repo, pr.number)]
             mark = run.wakes.mark(targets)  # before the poll, so a wake during it cuts the sleep short
             polled = await run.activity(WAIT_FOR_CI, spec, CIPoll)
             if polled.result is not None:
                 run.human.note_outcome(stage_id, attempt, polled.result.outcome)
+            if polled.head is not None:  # pushed to by someone else: the run ends, CI green or red
+                run.heads.check(polled.head)
+            if polled.result is not None:
                 return polled.result
             done = polled.done
-            await run.wakes.sleep(targets, interval, since=mark)
+            await run.wakes.sleep(targets, CI_POLL, since=mark)
         raise AssertionError  # unreachable: `itertools.count` never ends
 
     async def merge_change_set(self, prs: Sequence[PRRef], method: MergeMethod = "squash") -> MergeResult:
@@ -179,6 +193,8 @@ class PullRequestSteps(Component):
         spec = MergeChangeSetInput(run_id=run.input.run_id, prs=list(prs), method=method)
         merged: MergeResult = await run.activity(MERGE_CHANGE_SET, spec, str)  # type: ignore[assignment]
         run.merged_by_fact = run.merged_by_fact or merged == "merged"
+        if merged == "merged":
+            run.fact_merged |= {(pr.repo, pr.number) for pr in prs}
         if merged == "merged" and {(pr.repo, pr.number) for pr in run.prs} <= {(pr.repo, pr.number) for pr in prs}:
             await self.record_change_set(ChangeSetState.MERGED)
         return merged

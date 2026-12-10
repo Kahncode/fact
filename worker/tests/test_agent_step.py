@@ -28,7 +28,7 @@ from fact.sdk import harness as harness_value
 from fact.sdk import secret
 from fact.sdk.sessions import interrupted_session
 from fact.worker.heartbeats import heartbeating
-from fact.worker.prompts import BASE_OUTPUT_SCHEMA
+from fact.worker.prompts import BASE_OUTPUT_SCHEMA, task_block
 from fact.worker.reporting import StepContext
 from httpx import AsyncClient
 from temporalio.activity import ActivityCancellationDetails
@@ -53,7 +53,7 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
     assert request.model == "opus"
     assert (request.max_turns, request.permission_mode, request.isolation) == (100, "auto", "none")
     assert request.answer_schema == BASE_OUTPUT_SCHEMA
-    assert request.prompt == f"Implement T-1: Add a thing in {env.handle.root}\nctx here"
+    assert request.prompt == f"{task_block(env.input().task)}Implement it in {env.handle.root}\nctx here"
 
     step = await env.step()
     assert (step["executor"], step["harness"], step["model"]) == ("agent", "claude-code", "opus")
@@ -159,6 +159,14 @@ async def test_a_secret_missing_from_the_pool_fails_the_step_as_a_factory_error(
 def _written(path: Path, script: dict[str, Any]) -> Path:
     path.write_text(json.dumps(script), encoding="utf-8")
     return path
+
+
+async def test_an_interactive_turns_keep_alive_reaches_the_harness_request(env: Env) -> None:
+    fake = FakeHarness()
+    await env.run(fake, keep_alive_s=1800.0)
+    await env.run(fake, attempt=2)  # any other step: a batch session
+
+    assert [r.keep_alive_s for r in fake.requests] == [1800.0, None]
 
 
 async def test_step_is_named_after_its_prompt(env: Env) -> None:

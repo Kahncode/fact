@@ -3,13 +3,14 @@ Onboarding a project (`docs/spec/12-integrations.md`, Onboarding a project): its
 
 New project (`POST /api/v1/projects`, `fact.api.routers.project_onboarding`) registers the project `onboarding` with
 its home as its one repository (its default branch read from GitHub, nothing of its `.fact/` read), opens the factory
-project's internal task `fact:_factory/onboard-<name>` (`open_task`: work type `onboard`, the new project its subject)
-and starts it as Run now does. A task left closed by an earlier onboarding of the same name (abandoned) is opened
+project's internal task `fact:_factory/onboard-<name>` (`open_task`: work type `onboard`, the new project its subject,
+New project's choices stored on it, which every run of it takes) and starts it as Run now does. A task left closed by an earlier onboarding of the same name (abandoned) is opened
 again, so the name can be onboarded again; its runs keep counting from the earlier ones.
 
 `activate` makes the project `active` with the repositories its home's `.fact/project.yaml` names, once one of the
-project's admins is `admin` on each of them on GitHub (`fact.api.repository_admins`); the `onboard` workflow calls it
-once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
+project's admins is `admin` on each of them on GitHub (`fact.api.repository_admins`), and creates fact's labels on its
+task repository when its tasks are GitHub issues (`create_labels`, Settings' label sync); the `onboard` workflow calls
+it once its PR merged. Abandon closes the onboarding PRs a run of the task left open (`open_prs`,
 `close_prs`), closes the task as not planned and deletes the project.
 """
 
@@ -26,7 +27,14 @@ from fact.api.projects import ref_of, set_repositories
 from fact.api.repository_admins import check_listed
 from fact.core.enums import ChangeSetState, OutputType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.github import GitHubAppConfigError, GitHubError, GitHubNotFoundError, split_full_name
+from fact.core.github import (
+    GitHubAppConfigError,
+    GitHubError,
+    GitHubNotFoundError,
+    LabelAction,
+    split_full_name,
+    sync_labels,
+)
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Repository, Run, RunOutputRow
@@ -91,21 +99,27 @@ async def register(session: AsyncSession, settings: Settings, name: str, home: s
     return project
 
 
-async def open_task(session: AsyncSession, project: str, home: str) -> MirroredTask:
-    """Create the project's onboarding task in the factory project, or open again the one an abandon closed; commit."""
+async def open_task(session: AsyncSession, project: str, home: str, choices: OnboardingChoices) -> MirroredTask:
+    """
+    Create the project's onboarding task in the factory project, or open again the one an abandon closed; commit.
+
+    New project's `choices` are stored on it (replacing an abandoned onboarding's), for every run of it to take.
+    """
     key, body = task_key(project), task_body(project, home)
     title = f"Onboard {project}"
     row = await find(session, key)
     if row is None or row.minimal:
-        return await create_internal_task(
+        row = await create_internal_task(
             session, FACTORY_PROJECT, f"{ONBOARD}-{project}", title=title, body=body, work_type=ONBOARD, subject=project
         )
-    row.title, row.body, row.subject, row.work_type = title, body, project, ONBOARD
-    row.state, row.close_reason, row.closed_at = "open", None, None
-    row.synced_at = datetime.now(UTC)
-    await refresh(session)
+    else:
+        row.title, row.body, row.subject, row.work_type = title, body, project, ONBOARD
+        row.state, row.close_reason, row.closed_at = "open", None, None
+        row.synced_at = datetime.now(UTC)
+        await refresh(session)
+        log.info("onboarding_task_reopened", task_key=key)
+    row.onboarding_choices = choices.model_dump(mode="json")
     await session.commit()
-    log.info("onboarding_task_reopened", task_key=key)
     return row
 
 
@@ -170,22 +184,22 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
     project.status = ProjectStatus.ACTIVE
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))
+    if config.task_source is not None:
+        await create_labels(settings, config.task_source.repo)
 
 
-async def chosen_repositories(session: AsyncSession, run: Run, data: dict) -> list[str]:
+async def create_labels(settings: Settings, repo: str) -> None:
     """
-    Return the other repositories a gate answer of an onboarding run chooses (`OnboardingChoices.repositories`).
+    Create fact's labels on the task repository, as Settings' Sync labels does, once the project is active.
 
-    Empty for any other run, and for choices that do not parse, which the workflow refuses and asks again; the subject's
-    home is left out, its `admin` checked at registering.
+    A failure only logs: the project is active already, and Settings' Repository setup syncs them again.
     """
-    task = await find(session, run.task_key)
-    if task is None or task.work_type != ONBOARD or task.subject is None or not data:
-        return []
     try:
-        choices = OnboardingChoices.model_validate(data)
-    except ValueError:
-        return []
-    home = await session.scalar(select(Project.home_repo).where(func.lower(Project.name) == task.subject.lower()))
-    names = (r.full_name for r in choices.repositories)
-    return list(dict.fromkeys(n for n in names if home is None or n.lower() != home.lower()))
+        app = github_app.shared_app(settings)
+        token = await app.installation_token(repo)
+        async with app.api_client(token.token) as client:
+            changes = await sync_labels(client, repo)
+    except (GitHubAppConfigError, GitHubError, httpx.HTTPError) as exc:
+        log.warning("onboarding_labels_not_created", repo=repo, error=str(exc))
+        return
+    log.info("onboarding_labels_created", repo=repo, created=sum(c.action is LabelAction.CREATED for c in changes))

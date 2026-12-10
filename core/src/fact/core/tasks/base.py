@@ -28,7 +28,9 @@ _GITHUB_KEY_RE = re.compile(r"^gh:([A-Za-z0-9-]+/(?!\.{1,2}#)[A-Za-z0-9._-]+)#([
 _INTERNAL_KEY_RE = re.compile(r"^fact:([A-Za-z0-9_][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)$")
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
 SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
-_SESSION_TASK_RE = re.compile(r"^fact:[^/]+/plan-([1-9]\d*)$")
+EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the factory project: `edit-<n>`
+_SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
+_EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -86,10 +88,11 @@ def internal_key(project: str, name: str) -> str:
 
 def session_task_number(key: str) -> int | None:
     """
-    Return the `n` of session task `fact:<project>/plan-<n>`, or None when `key` names no session task.
+    Return the `n` of session task `fact:<project>/plan-<n>` (or `edit-<n>`), or None when `key` names no session task.
 
     A session task is the internal task of a planning session started from scratch (New task), created with the
-    person's first message and kept, closed, as the record of what it created (`08-planning.md`, The planner).
+    person's first message and kept, closed, as the record of what it created (`08-planning.md`, The planner). An AI
+    edit's is one too, `fact:_factory/edit-<n>`, its subject the project it edits (`16-decisions.md`, AI edit).
     """
     m = _SESSION_TASK_RE.fullmatch(key)
     return int(m.group(1)) if m else None
@@ -98,6 +101,11 @@ def session_task_number(key: str) -> int | None:
 def is_session_task(key: str) -> bool:
     """Whether `key` names a planning session task (`session_task_number`): it runs only its planning, never queues."""
     return session_task_number(key) is not None
+
+
+def is_edit_task(key: str) -> bool:
+    """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`), a session task of the factory's."""
+    return _EDIT_TASK_RE.fullmatch(key) is not None
 
 
 def is_issue(key: str) -> bool:
@@ -184,10 +192,6 @@ class TaskSource(Protocol):
 
     async def set_labels(self, key: str, add: list[str], remove: list[str]) -> None: ...
 
-    async def write_context(self, key: str, section: str) -> None:
-        """Replace the factory's own section of the task (never the person's text) with `section`."""
-        ...
-
     async def advance_status(self, key: str, status: TaskStatus) -> None:
         """
         Move the task's status forward to `status`, never back nor over one further on; best effort, never raises.
@@ -201,6 +205,23 @@ class TaskSource(Protocol):
     async def close(self, key: str) -> None:
         """Close the task as done; a source whose task is never closed (a scheduled task) only logs it."""
         ...
+
+    async def drop(self, key: str, comment: str) -> None:
+        """
+        Close the task as not planned, a person's Drop (`drop_comment`); its labels stay as they were.
+
+        A source with comments posts `comment` first; one without (an internal task) closes its row `dropped`.
+        """
+        ...
+
+
+DROPPED = "dropped"  # an internal task's close reason when a person dropped it (an issue's is `not_planned`)
+
+
+def drop_comment(author: str, note: str = "") -> str:
+    """Write the comment a dropped task gets: who dropped it from fact, then the person's note when there is one."""
+    said = f"Dropped by `{author}` from fact."
+    return f"{said}\n\n{note.strip()}" if note.strip() else said
 
 
 def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubApp | None = None) -> TaskSource | None:

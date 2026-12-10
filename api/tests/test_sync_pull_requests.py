@@ -5,8 +5,11 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api.internal_tasks import create_internal_task
+from fact.api.mirror.store import find
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.models import Notification
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
@@ -26,9 +29,11 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
     reset_settings()
 
 
-async def _ended_with_prs_open(client: AsyncClient, *numbers: int, outcome: str = "succeeded") -> str:
+async def _ended_with_prs_open(
+    client: AsyncClient, *numbers: int, outcome: str = "succeeded", run: dict[str, str] = RUN
+) -> str:
     """Record a run that ended with its change set open; one that `succeeded` sent its `prs_ready`, any other not."""
-    run_id = (await client.post("/api/v1/run-records", json=RUN)).json()["id"]
+    run_id = (await client.post("/api/v1/run-records", json=run)).json()["id"]
     prs = [{"repo": "acme/app", "number": n, "url": f"https://github.test/pr/{n}", "head_sha": "abc"} for n in numbers]
     output = {"output_type": "change_set", "state": "open", "data": {"prs": prs}}
     assert (await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)).status_code == HTTPStatus.OK
@@ -66,6 +71,8 @@ async def test_prs_ready_resolves_once_every_pr_ended_on_github(
     github.pulls[6] = second
     await _sync(app, github)
     assert await _state(client, run_id) == (ended, 0)
+    merge_review = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()[0]["data"].get("merge_review")
+    assert merge_review == ("human_review" if ended == "merged" else None)  # a person merged it, outside the run
 
 
 async def test_a_change_set_recorded_ended_is_not_read_again_and_its_prs_ready_stays_resolved(
@@ -106,3 +113,26 @@ async def test_a_run_that_ended_before_asking_for_review_has_its_change_set_end_
     github.requests.clear()
     await _sync(app, github)
     assert not github.paths("GET", "/repos/acme/app/pulls/5")  # recorded ended: not read again
+
+
+@pytest.mark.parametrize(("ended", "reason"), [("merged", "completed"), ("closed", "dropped")])
+async def test_an_ai_edits_session_task_closes_once_its_pr_merged_or_closed(
+    app: FastAPI, client: AsyncClient, *, ended: str, reason: str
+) -> None:
+    key = f"fact:{FACTORY_PROJECT}/edit-1"
+    async with app.state.sessions() as session:
+        await create_internal_task(
+            session, FACTORY_PROJECT, "edit-1", title="Edit", body="", work_type="chore", subject="issues"
+        )
+    github = MirrorGitHub(pulls={5: "open"})
+    edit = {"workflow_id": "wf-edit", "project": FACTORY_PROJECT, "task_key": key, "workflow_type": "edit"}
+    await _ended_with_prs_open(client, 5, run=edit)
+    await _sync(app, github)  # its PR open: the task stays open
+
+    github.pulls[5] = ended
+    await _sync(app, github)
+
+    async with app.state.sessions() as session:
+        row = await find(session, key)
+        assert row is not None
+        assert (row.state, row.close_reason) == ("closed", reason)

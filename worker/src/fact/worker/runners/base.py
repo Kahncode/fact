@@ -107,6 +107,9 @@ class Runner(Protocol):
     task_queue: str  # the queue its handles name: the workers that reach its workspaces poll it
     fact_git: FactGit  # how fact runs its own git commands in its workspaces (`fact.worker.workspace_git`)
     fact_betterleaks: Callable[[], FactBetterleaks]  # how it runs betterleaks there (the push check)
+    # the URL each repository (`owner/repo`) is cloned from, its clones' `origin`: the only one a push with the write
+    # token goes to (`fact.worker.git_push`)
+    remote_url: Callable[[str], str]
 
     async def prepare(self, spec: WorkspaceSpec) -> WorkspaceHandle:
         """Create the run's workspace: one checkout per repository on its task branch."""

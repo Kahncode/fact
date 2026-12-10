@@ -125,7 +125,7 @@ test("a run change on the stream refreshes its row", async () => {
                       number: 7,
                       url: "https://github.com/Kahncode/fact/pull/7",
                       state: "merged",
-                      label: "fact:auto-merge",
+                      merge_review: "auto_merged",
                     },
                   ],
                 }
@@ -157,7 +157,7 @@ test("a run change on the stream refreshes its row", async () => {
   const row = within(table).getByRole("row", { name: /Succeeded/ });
   expect(row).toHaveTextContent("5m 00s");
   expect(
-    within(row).getByRole("link", { name: "Pull request Kahncode/fact#7 · merged · auto merge" }),
+    within(row).getByRole("link", { name: "Pull request Kahncode/fact#7 · merged · Auto merged" }),
   ).toHaveTextContent("#7");
 });
 

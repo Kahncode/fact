@@ -25,6 +25,17 @@
             "default": "message",
             "type": "string"
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "role": {
             "enum": [
               "user",
@@ -84,6 +95,17 @@
             ],
             "default": null
           },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "event": {
             "const": "session",
             "default": "session",
@@ -95,6 +117,34 @@
         },
         "required": [
           "session_id"
+        ],
+        "type": "object"
+      },
+      "text_delta": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "text_delta",
+            "default": "text_delta",
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -126,6 +176,17 @@
           },
           "name": {
             "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -163,6 +224,17 @@
           "output": {
             "default": "",
             "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -286,6 +358,18 @@
             "container"
           ],
           "type": "string"
+        },
+        "keep_alive_s": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "max_turns": {
           "anyOf": [
@@ -1187,7 +1271,7 @@
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, state: <enum 'HomeState'>, reason: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', pr: fact.core.types.PRRef | None = None, registered: str | None = None, range_ok: <class 'bool'> = True, choices: <class 'fact.core.onboarding.OnboardingChoices'> = <factory>) -> None"
+      "signature": "(*, state: <enum 'HomeState'>, reason: <class 'str'>, home: <class 'str'>, default_branch: <class 'str'> = 'main', pr: fact.core.types.PRRef | None = None, registered: str | None = None, range_ok: <class 'bool'> = True, task_repository: str | None = None) -> None"
     },
     "HomeState": {
       "entry_type": "enum",
@@ -1215,7 +1299,7 @@
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None"
       },
-      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None) -> None"
+      "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan') -> None"
     },
     "OnboardingChoices": {
       "entry_type": "class",
@@ -1246,10 +1330,11 @@
         "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
         "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
         "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "task_repository": "def (self, home: str) -> str | None",
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, repositories: list[fact.core.onboarding.RepoChoice] = <factory>, home_role: typing.Annotated[str, MaxLen(max_length=50)] = 'app', task_source: str | None = None, runner_pool: <class 'str'> = 'local') -> None"
+      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github', merging: typing.Literal['wait', 'merge'] = 'wait', harness: typing.Literal['claude_code', 'codex', 'pi'] = 'claude_code', runner_pool: typing.Literal['docker', 'local'] = 'docker') -> None"
     },
     "PRDescription": {
       "entry_type": "class",
@@ -1528,7 +1613,7 @@
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, home: Home, choices: OnboardingChoices) -> RepositorySetupResult"
+        "run_on": "async def (self, run: Run, home: Home, task_repository: str | None) -> RepositorySetupResult"
       },
       "signature": "(label: str = 'Repository setup') -> None"
     },
@@ -1567,6 +1652,7 @@
         "answer_gate": "def (self, answer: GateAnswer) -> None",
         "apply_proposal": "async def (self, proposal: Proposal, *, notify: bool = False) -> ApplyResult",
         "commit_plan": "async def (self, proposal: Proposal) -> ApplyResult",
+        "commit_pr": "async def (self, description: PRDescription) -> str",
         "experiments": "property -> RunExperiments",
         "fact_run": "attribute: cached_property",
         "gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> GateAnswer",
@@ -1624,8 +1710,69 @@
     }
   },
   "step_protocol": {
+    "context": {
+      "$defs": {
+        "TaskContext": {
+          "properties": {
+            "acceptance_criteria": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "body": {
+              "default": "",
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "labels": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "key",
+            "title"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "attempt": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "stage_id": {
+          "type": "string"
+        },
+        "task": {
+          "$ref": "#/$defs/TaskContext"
+        }
+      },
+      "required": [
+        "run_id",
+        "stage_id",
+        "attempt",
+        "project",
+        "task"
+      ],
+      "type": "object"
+    },
     "env": [
       "FACT_INPUT",
+      "FACT_CONTEXT",
       "FACT_RESULT",
       "FACT_EVENTS"
     ],
@@ -1727,5 +1874,5 @@
       "passed": 0
     }
   },
-  "version": "0.13.2"
+  "version": "0.15.0"
 }

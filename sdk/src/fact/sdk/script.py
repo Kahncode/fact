@@ -11,10 +11,12 @@ class Standard(Workflow):
 ```
 
 A call runs the `script_step` activity in the run's runner, never in a factory process, by the step protocol
-(`worker/README.md`, Step protocol): the input as JSON in the file `FACT_INPUT` names, the result the script writes to
-`FACT_RESULT`, validated here against `output`, and its events in `FACT_EVENTS`, whose outputs join the run's and whose
-notifications are sent. Exit code `0` passes, `2` ends the run `needs_human`, anything else ends it `failed`, and so
-does a result that does not match `output`, which is recorded on the step too (`record_step_outcome`).
+(`worker/README.md`, Step protocol): the input as JSON in the file `FACT_INPUT` names, the run context (the run,
+stage, attempt, project and task, given by the framework: the workflow passes nothing for it) in `FACT_CONTEXT`, the
+result the script writes to `FACT_RESULT`, validated here against `output`, and its events in `FACT_EVENTS`, whose
+outputs join the run's and whose notifications are sent. Exit code `0` passes, `2` ends the run `needs_human`,
+anything else ends it `failed`, and so does a result that does not match `output`, which is recorded on the step too
+(`record_step_outcome`).
 
 It runs in the home repository's clone, so `run` names files of the repository; `workspace=False` runs it in the
 runner without a checkout, in the step's own folder of the run's workspace (`Run.runner()`: prepared with the checkout
@@ -117,6 +119,8 @@ class Script[I: BaseModel, O: BaseModel](Step):
             run_id=run.input.run_id,
             stage_id=self.id,
             attempt=run.next_attempt(self.id),
+            project=run.input.project,
+            task=run.input.task,
             handle=handle,
             argv=self.argv,
             input=data,

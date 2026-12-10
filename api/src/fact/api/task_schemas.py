@@ -84,8 +84,9 @@ class TaskOut(BaseModel):
     gated_by: str | None = None  # its nearest ancestor not marked ready (from the mirror)
     failed_runs: int = 0  # its failed runs in a row, toward the failure cap, while it is in the scheduler's preview
     max_failed_runs: int | None = None  # the failure cap, with `failed_runs`
-    # a closed task's, from the mirror (the list only): `completed`, `not_planned` or `duplicate`, and when its tracker
-    # closed it (None for an internal task, and for a row mirrored before fact kept it)
+    # a closed task's, from the mirror: `completed`, `not_planned`, `duplicate`, `dropped` (an internal task's), or
+    # `deleted` and `transferred` (its tracker no longer has it), and when it closed (None for a row mirrored before
+    # fact kept it)
     close_reason: str | None = None
     closed_at: datetime | None = None
     schedule: TaskSchedule | None = None  # a scheduled task's (`fact:<project>/<name>`); None for any other task

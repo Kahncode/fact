@@ -91,6 +91,8 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
    `FACT_SUPABASE__API_KEY`. The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
    (`/auth/v1/user`, the account's `identities`, which the person cannot write): without it Supabase refuses that read,
    so a GitHub account gets no role (and no session unless it is a factory admin).
+4. **Database > Backups**: the day after the project is created, check that a daily backup is listed (Pro keeps
+   7). It is the factory's one backup (Backup and recovery, below); nothing else needs turning on.
 
 ### Artifacts: Supabase Storage
 
@@ -171,8 +173,10 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
    certificate is set, and `api` until its database URL is: their first deploys fail, which is expected.
-6. **temporal-db**: turn its backups on (**Backups**, daily). Nothing but `temporal` uses it, and it holds every run in
-   flight.
+6. **temporal-db**: turn on Railway's daily backups (**Backups**, daily) and nothing more: no other schedule, no
+   copy elsewhere. Nothing but `temporal` uses it; it holds the runs in flight, but recovery never depends on it (Backup
+   and recovery, below): an empty one is fine, and a backup only spares the restart of the runs in flight after a disk
+   fault.
 
 Once the variables are set the services come up in this order by themselves: `temporal-db`, `temporal` (its log ends
 with the `default` namespace registered), `api` (the pre-deploy migrations, then `/health` answers), `control-worker`
@@ -239,8 +243,9 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
 5. Check the App is installed on every repository the projects use.
 
 Hosted, the deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`, Webhooks); GitHub
-stays the state, and the task sync and the runs' polls stay as slow fallbacks. `github_webhooks` is on in
-`fact.production.yaml`: the API accepts deliveries, and runs started poll at the fallback intervals. A delivery whose
+stays the state, and the task sync and the runs' polls recover a lost delivery. `github_webhooks` is on in
+`fact.production.yaml`: the API accepts deliveries; a run's waits poll at the same intervals either way (CI every
+30 s, reviews and answers every 60 s), and a delivery only wakes them sooner. A delivery whose
 signature does not match is refused (401). GitHub does not redeliver a failed delivery by itself: **Advanced > Recent
 Deliveries** redelivers one with the same delivery id. A delivery the API never received, or one whose handling failed
 (GitHub or Temporal was down: the API forgets its id, `webhook_failed` in its log), is handled again; one already handled
@@ -482,3 +487,50 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
 
 A first run: **Run now** on a task of the project (its Tasks tab); its run page shows the steps the runner runs.
+
+## Backup and recovery
+
+The factory database is the record: it is the one store backed up for recovery, and everything else is rebuilt from
+it, from GitHub and from the repositories (`docs/spec/19-cloud.md`, Backup and recovery; no point-in-time recovery and
+no copy on another provider, `16-decisions.md`).
+
+| Store | Holds | Backup | Losing it |
+| --- | --- | --- | --- |
+| Factory database (Supabase) | The registry, access roles, pool tokens, pending instructions, planning drafts, the audit log, runs, steps, costs and outputs | Supabase Pro's daily backups, kept 7 days | Up to 24 h: what changed since the backup. Tasks come back from GitHub, PR states from the task sync; notifications and costs since then are lost; a project registered or a pool token created since is redone by hand |
+| Temporal's database (`temporal-db`) | Open runs' histories, closed workflows for 14 days, the scheduled tasks' Temporal Schedules, worker deployment versions | Railway's daily backups only, kept about a week; recovery never depends on them | The runs in flight, which restart |
+| Artifacts (Supabase Storage) | Logs, transcripts, saved agent sessions, handoff notes | None: Storage is durable | History; a run whose saved session is missing opens a new one, its work being on its task branch |
+| The `api` volume | Caches and tools only once the artifact store is S3 | None | Nothing |
+
+Secrets are in Railway and in your password manager (the steps above say where each comes from), and the Railway
+project is `.railway/railway.py`.
+
+**Restore the factory database** (lost, or a bad change to undo):
+
+1. Supabase, **Database > Backups**: restore the newest daily backup that predates the problem, into the same
+   project (its URL, keys and `FACT_DATABASE_URL` stay as they are). The API's requests fail while it restores.
+2. Redeploy `api` (its pre-deploy migrations bring the restored schema up to the deployed version), then
+   `control-worker`.
+
+**Bring up an empty Temporal** (`temporal-db` lost or corrupt): redeploy `temporal-db` empty (or restore its own
+backup when it is minutes old, after a disk fault), then redeploy `temporal`: `deploy/temporal/start.py` creates the
+schemas and registers the `default` namespace itself. Then redeploy `control-worker` and leave the runners on: they
+register their worker deployment versions again.
+
+**Then wait one task sync pass**, or click **Run now** on the `sync` cron. The pass reconciles the two databases
+(`fact.api.sync.closed_runs`, `lost_runs`, `orphans`), acting only on runs and workflows over 5 minutes old and only
+on Temporal's definite *not found*:
+
+- a run open in the database whose workflow Temporal no longer has is recorded `stopped` (reason `lost`, logged
+  `run_lost`) and its task started again as a manual start, which resumes its task branch and reuses its PR; a
+  planning run keeps its draft for Resume planning instead, a closed or dropped task is not started, and a restart
+  lost in turn holds its task (`fact:needs-human`) rather than starting again;
+- an open workflow no run row holds (the database restored older than Temporal) is terminated (logged
+  `workflow_orphan_terminated`), except the factory's own `fire_schedule`.
+
+**What heals by itself:** tasks (the crawl and hydrate read them again from GitHub), PR states (the pull requests
+phase), the scheduled tasks' Temporal Schedules (recreated by the pass), worker deployment versions (registered again
+by the workers).
+
+**What you redo by hand,** after restoring the factory database: register again each project registered since the
+backup (New project), create again each pool token created since (step 10) and give its runners the new token
+(`FACT_POOL_TOKEN` or `--token`, step 12); a token revoked since the backup is valid again, so revoke it again.

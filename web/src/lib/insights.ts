@@ -2,7 +2,8 @@ import type { Schemas } from "@/api/client";
 import { formatDuration, formatUsd } from "@/lib/format";
 
 // The Insights tab's model (docs/spec/11-ui-and-notifications.md, Insights): the time range and the view in the URL
-// (`?range=7d&workflow=standard&version=2`), the buckets of the runs-per-day and PRs-merged-per-day charts, and the numbers each stage shows.
+// (`?range=7d&workflow=standard&version=2`), the buckets of the runs-per-day and change-sets-merged-per-day charts, and
+// the numbers each stage shows.
 
 type DayRuns = Schemas["DayRuns"];
 type DayMerges = Schemas["DayMerges"];

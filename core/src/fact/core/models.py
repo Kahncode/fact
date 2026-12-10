@@ -28,6 +28,7 @@ from fact.core.enums import (
     StartedBy,
     StepStatus,
 )
+from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
     PoolPause,
@@ -152,6 +153,9 @@ class Run(Base):
     workflow_id: Mapped[str] = mapped_column(String(200), unique=True)
     project_id: Mapped[int] = mapped_column(ForeignKey("projects.id"), index=True)
     task_key: Mapped[str] = mapped_column(String(200), index=True)
+    # the project the run works for when it is not its own (AI edit, a factory project's run on another project's
+    # `.fact/`): its runner pool, its cost (that project's Insights) and who may see and act on it are that project's
+    for_project_id: Mapped[int | None] = mapped_column(ForeignKey("projects.id"), index=True)
     workflow_type: Mapped[str] = mapped_column(String(200))
     status: Mapped[str] = mapped_column(String(20), default=RunStatus.QUEUED, index=True)
     outcome: Mapped[str | None] = mapped_column(String(20))
@@ -253,6 +257,9 @@ class MirroredTask(Base):
     # an internal task fact created (no cron): the project it works on when not its own, whose repositories its runs
     # clone; None: its own project
     subject: Mapped[str | None] = mapped_column(String(200))
+    # a project's onboarding task's: New project's choices (`fact.core.onboarding.OnboardingChoices`), which its runs
+    # (Restart's too) take as `RunInput.onboarding_choices`; None on any other task
+    onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
 class TaskCursor(Base):

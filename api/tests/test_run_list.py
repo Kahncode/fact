@@ -103,7 +103,9 @@ async def test_paging_walks_every_run_once_in_order(client: AsyncClient, app: Fa
     assert pages == [["r4", "r1", "r6"], ["r5", "r3", "r2"], ["r0"], []]
 
 
-async def test_a_row_shows_its_task_title_current_stage_and_labelled_prs(client: AsyncClient, app: FastAPI) -> None:
+async def test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged(
+    client: AsyncClient, app: FastAPI
+) -> None:
     run_id = await _run(client, "a")
     manifest = [
         {"id": "implement", "label": "Implement", "executor": "agent"},
@@ -129,14 +131,19 @@ async def test_a_row_shows_its_task_title_current_stage_and_labelled_prs(client:
     pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7", "head_sha": "abc"}
     output = {"output_type": "change_set", "state": "open", "url": pr["url"], "data": {"prs": [pr]}}
     await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=output)
+    shown = {k: pr[k] for k in ("repo", "number", "url")}
 
     row = (await client.get("/api/v1/runs")).json()[0]
 
     assert row["task_title"] == "Do the thing"
     assert row["current_stage"] == {"id": "implement", "label": "Implement", "status": "running"}
-    assert row["prs"] == [
-        {**{k: pr[k] for k in ("repo", "number", "url")}, "state": "open", "label": "fact:needs-review"}
-    ]
+    assert row["prs"] == [{**shown, "state": "open", "merge_review": None}]  # not merged: nothing to say yet
+
+    merged = {**output, "state": "merged", "data": {"prs": [pr], "merge_review": "auto_merged"}}
+    await client.put(f"/api/v1/runs/{run_id}/outputs/change_set", json=merged)
+    row = (await client.get("/api/v1/runs")).json()[0]
+    # what happened, not what classify predicted (`human_review` above)
+    assert row["prs"] == [{**shown, "state": "merged", "merge_review": "auto_merged"}]
 
 
 async def test_a_malformed_change_set_or_classification_does_not_break_the_list(client: AsyncClient) -> None:
@@ -166,11 +173,13 @@ def _step(run: str, stage: str, hour: int, attempt: int = 1, **fields: Any) -> S
     return Step(run_id=run, stage_id=stage, attempt=attempt, started_at=at, ended_at=at, **values)
 
 
-def _change_set(run: str, route: str) -> list[Any]:
+def _change_set(run: str, route: str, review: str) -> list[Any]:
+    """Return a change set classify routed `route` (never read) that merged as `review`."""
     classified = {"classification": {"route": route}}
+    data = {"prs": [], "merge_review": review}
     return [
         _step(run, "label_prs", 1, executor="github", outputs=classified),
-        RunOutputRow(run_id=run, key="change_set", output_type="change_set", state="merged", data={"prs": []}),
+        RunOutputRow(run_id=run, key="change_set", output_type="change_set", state="merged", data=data),
     ]
 
 
@@ -179,7 +188,7 @@ async def drill(app: FastAPI) -> None:
     """
     Make runs `m` (oldest) to `r` that Insights tells apart.
 
-    `m` merged auto, `h` merged after review with implement retried, `f` failed at checks after three attempts, `g`
+    `m` merged auto (classify routed it to review: `merge_all` merged it unreviewed), `h` merged after review with implement retried, `f` failed at checks after three attempts, `g`
     answered a gate, `r` still running. `m` and `h` run version 1 of `task`, the others version 2.
     """
     runs = {
@@ -212,10 +221,10 @@ async def drill(app: FastAPI) -> None:
         session.add_all(
             [
                 _step("m", "implement", 0),
-                *_change_set("m", "auto_merge"),
+                *_change_set("m", "human_review", "auto_merged"),
                 _step("h", "implement", 0),
                 _step("h", "implement", 0, attempt=2),
-                *_change_set("h", "human_review"),
+                *_change_set("h", "human_review", "human_review"),
                 _step("f", "implement", 0),
                 *(_step("f", "checks", n, attempt=n, executor="shell", outcome="failed_checks") for n in (1, 2, 3)),
                 _step("g", "approve", 0, executor="gate"),
