@@ -154,6 +154,12 @@ def test_a_runner_workflow_is_refused_off_a_github_pool() -> None:
         RunnerPoolSettings(name="pc", type="docker", workflow="runner.yaml")
 
 
+@pytest.mark.parametrize("pool_type", ["local", "docker", "github"])
+def test_a_pool_validates_again_from_its_full_dump(pool_type: str) -> None:
+    pool = RunnerPoolSettings(name="p", type=pool_type)  # the API answers every field, defaults included
+    assert RunnerPoolSettings.model_validate(pool.model_dump(mode="json")) == pool
+
+
 def test_planning_paths_match_whole_paths() -> None:
     globs = ["docs/**", "*.md"]
     allowed = ["docs/spec/08-planning.md", "AGENTS.md"]

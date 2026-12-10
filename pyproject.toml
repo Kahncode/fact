@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.16.0"
+version = "0.16.1"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
