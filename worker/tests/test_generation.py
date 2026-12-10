@@ -21,6 +21,7 @@ from fact.worker.generation import (
 )
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
+from home_repo import ROUTE, ROUTE_FILE
 
 HELLO = """
 from fact.sdk import Workflow, workflow
@@ -54,6 +55,9 @@ class Home:
         path = self.seed / ".fact" / "workflows" / "hello.py"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(HELLO.replace("{text}", text), encoding="utf-8")
+        route = self.seed / ROUTE_FILE
+        route.parent.mkdir(parents=True, exist_ok=True)
+        route.write_text(ROUTE, encoding="utf-8")
         _git("add", ".", cwd=self.seed)
         _git("commit", "-m", text, cwd=self.seed)
         _git("push", "origin", "HEAD:main", cwd=self.seed)
