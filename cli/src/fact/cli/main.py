@@ -15,7 +15,7 @@ from fact.cli import cleanup, dev, reset, runner, scheduler, shutdown, use, vers
 app = typer.Typer(name="fact", no_args_is_help=True, help="fact: turn tasks into reviewed GitHub PRs.")
 app.command("dev")(dev.dev)
 app.command("use")(use.use)
-app.command("runner")(runner.runner)
+app.add_typer(runner.app, name="runner")
 app.command("control")(runner.control)
 app.command("shutdown")(shutdown.shutdown)
 app.command("cleanup")(cleanup.cleanup)

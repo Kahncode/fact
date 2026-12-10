@@ -19,6 +19,7 @@ from typing import Any, Literal
 
 from dotenv import dotenv_values
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools
+from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunnerSettings
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import (
@@ -191,10 +192,31 @@ class ProjectRef(_Section):
     path: Path | None = None  # optional local checkout
 
 
+def runs_from_checkout() -> bool:
+    """Whether fact runs from a checkout (its `fact.yaml` at the repository root), not installed packages."""
+    return (REPO_ROOT / "fact.yaml").is_file()
+
+
 def config_file() -> Path:
-    """Path of fact.yaml: `FACT_CONFIG` if set, else the one at the repository root."""
+    """
+    Path of fact.yaml: `FACT_CONFIG` if set, else the one at the repository root.
+
+    Installed (no checkout, `fact-cli` installed with uv): the runner home's (`fact.core.runner_home`).
+    """
     override = os.environ.get(CONFIG_VAR)
-    return Path(override).expanduser() if override else REPO_ROOT / "fact.yaml"
+    if override:
+        return Path(override).expanduser()
+    return REPO_ROOT / "fact.yaml" if runs_from_checkout() else runner_home() / "fact.yaml"
+
+
+def reads_runner_home() -> bool:
+    """Whether the settings are the runner home's `fact.yaml` (`fact runner join`), which the runner reads again."""
+    return config_file().resolve().parent == runner_home().resolve()
+
+
+def _default_data_dir() -> Path:
+    """`~/.fact` from a checkout; installed, the runner home, which holds the versions too."""
+    return Path("~/.fact") if runs_from_checkout() else runner_home()
 
 
 def project_path(ref: ProjectRef) -> Path | None:
@@ -212,6 +234,12 @@ def _dotenv_path() -> Path:
 def dotenv_values_here() -> dict[str, str]:
     """Return the variables the settings' `.env` sets (beside `fact.yaml`), those without a value left out."""
     return {k: v for k, v in dotenv_values(_dotenv_path()).items() if v is not None}
+
+
+def pool_dotenv_values(pool: str) -> dict[str, str]:
+    """Return the variables `pools/<project>.<pool>.env` beside `fact.yaml` sets for that pool alone (none: no file)."""
+    path = pool_env_file(config_file().parent, pool)
+    return {k: v for k, v in dotenv_values(path).items() if v is not None} if path.is_file() else {}
 
 
 _VAR_PATTERN = re.compile(r"\$\{([^}]+)\}")
@@ -265,7 +293,7 @@ class Settings(BaseSettings):
     env: AppEnv = AppEnv.LOCAL
     log_level: LogLevel | None = None  # None: DEBUG in local and dev, INFO elsewhere
     log_gcp: bool = False  # JSON logs shaped for Google Cloud Logging
-    data_dir: Path = Path("~/.fact")
+    data_dir: Path = Field(default_factory=_default_data_dir)
     # The factory DB on Postgres (`postgresql+asyncpg://...`, hosted: Supabase's pooler in session mode); None: SQLite
     # at `db_path`. A secret (it carries the password), so it belongs in `.env` as `FACT_DATABASE_URL`.
     database_url: SecretStr | None = None

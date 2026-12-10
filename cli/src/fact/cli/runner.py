@@ -47,7 +47,7 @@ from typing import Annotated
 
 import httpx
 import typer
-from fact.cli import drainage, version_venvs
+from fact.cli import drainage, runner_home, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
@@ -68,8 +68,12 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, get_settings
 from pydantic import SecretStr, ValidationError
 
+app = typer.Typer(help="Run this machine's runner, or join, leave and show the pools it serves.")
 
+
+@app.callback(invoke_without_command=True)
 def runner(  # noqa: PLR0913 - its command-line options
+    ctx: typer.Context,
     *,
     pool: Annotated[
         list[str] | None,
@@ -107,6 +111,41 @@ def runner(  # noqa: PLR0913 - its command-line options
     launcher: Annotated[int | None, typer.Option("--launcher", hidden=True)] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
+    if ctx.invoked_subcommand is not None:  # `join`, `leave`, `status`
+        return
+    run_runner(
+        pool=pool,
+        slots=slots,
+        machine_id=machine_id,
+        follow=follow,
+        api=api,
+        token=token,
+        github_run=github_run,
+        job=job,
+        in_version=in_version,
+        launcher=launcher,
+    )
+
+
+app.command("join")(runner_home.join)
+app.command("leave")(runner_home.leave)
+app.command("status")(runner_home.status)
+
+
+def run_runner(  # noqa: PLR0913 - the command line's options
+    *,
+    pool: list[str] | None = None,
+    slots: int | None = None,
+    machine_id: str | None = None,
+    follow: bool = True,
+    api: str | None = None,
+    token: list[str] | None = None,
+    github_run: str | None = None,
+    job: tuple[str, str] | None = None,
+    in_version: bool = False,
+    launcher: int | None = None,
+) -> None:
+    """Run the runner (`fact runner`'s options); exits with its code (`typer.Exit`)."""
     if github_run is not None:
         raise typer.Exit(github_job(api, github_run, job))
     settings = _runner_settings(api, pool or [], token or [])
