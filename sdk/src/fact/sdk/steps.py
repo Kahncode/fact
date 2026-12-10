@@ -51,6 +51,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.harness_spec import Harness
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.stages import Stage
@@ -173,7 +174,7 @@ class Agent[A: BaseModel](Step):
             await self.then.run_on(run)
         return result
 
-    async def session(
+    async def session(  # noqa: PLR0913 - the session's options, each a keyword
         self,
         run: Run,
         context: str = "",
@@ -181,12 +182,15 @@ class Agent[A: BaseModel](Step):
         prompt: str | None = None,
         pr_text: bool | None = None,
         required: bool = True,
+        supersede_on_base_merge: bool = False,
     ) -> AgentResult[A]:
         """
         Run one session at this stage (with `prompt` instead of the step's, for a fix) and parse its answer.
 
         Not `required`, an activity that failed gives a `failed_error` result instead of failing the run. A step that
-        `writes` checkpoints at the end, whatever happened, a stop included.
+        `writes` checkpoints at the end, whatever happened, a stop included. With `supersede_on_base_merge` (a CI fix),
+        a question answered across a base merge ends the session `superseded` instead of resuming it
+        (`AgentSteps.session`).
         """
         pr_text = self.pr_text if pr_text is None else pr_text
         outside: dict[str, list[str]] = {}
@@ -195,7 +199,14 @@ class Agent[A: BaseModel](Step):
                 await run.checkpoints.limit_to(self.paths)
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
             step = await run.agents.session(
-                self.id, prompt, context, pr_text=pr_text, ask=self.ask, writes=self.writes, harness=self.harness
+                self.id,
+                prompt,
+                context,
+                pr_text=pr_text,
+                ask=self.ask,
+                writes=self.writes,
+                harness=self.harness,
+                supersede_on_base_merge=supersede_on_base_merge,
             )
         except ActivityError as exc:  # timed out, interrupted twice, or the step could not start
             run.raise_if_stopped()
@@ -214,8 +225,8 @@ class Agent[A: BaseModel](Step):
         return self.parse(step)
 
     def parse(self, step: StepResult) -> AgentResult[A]:
-        """Parse a passed step's answer; one that does not parse makes the step `failed_error`."""
-        if self.answer is None or step.outcome != StepOutcome.PASSED:
+        """Parse a passed step's answer; one that does not parse makes the step `failed_error`. A superseded one has none."""
+        if self.answer is None or step.outcome != StepOutcome.PASSED or is_superseded(step):
             return AgentResult(step=step)
         try:
             answer = self.answer.model_validate({k: step.outputs.get(k) for k in self.answer.model_fields})
