@@ -50,6 +50,21 @@ def test_a_day_holds_the_numbers_of_each_section() -> None:
     assert found["layout"]["languages"] == {"Python": 3}
 
 
+def test_a_day_holds_its_matured_rework_windows_for_the_series_and_tables() -> None:
+    fate = {"added": 10, "survived": 6, "moved": 1, "reworked": 3}
+    window = {"end": "b" * 40, **fate, "modules": {"api": fate}, "files": {"api/app.py": fate}}
+
+    found = point({"date": "2026-01-01", "rework": {"30": window, "14": window}})
+
+    assert list(found["rework"]) == ["14", "30"]
+    assert found["rework"]["14"] == {
+        **fate,
+        "modules": {"api": {"added": 10, "reworked": 3}},
+        "files": {"api/app.py": 3},
+    }
+    assert point({"date": "2026-01-02"})["rework"] == {}
+
+
 def test_a_metric_a_day_does_not_hold_is_none_not_zero() -> None:
     found = point({"date": "2026-01-01", "lines": {"by_category": {"app": {"code": 0}}}})
 
@@ -73,6 +88,7 @@ def test_the_site_holds_every_day_in_order_and_is_the_same_when_built_again(tmp_
     payload = json.loads(first["data.json"])
     assert [day["date"] for day in payload["days"]] == ["2026-01-01", "2026-01-02"]
     assert b"<h1>owner/&lt;repo&gt;</h1>" in first["index.html"]
+    assert b'id="rework-tables"' in first["index.html"]
 
 
 def test_the_command_titles_the_page_and_refuses_a_missing_data_folder(tmp_path: Path) -> None:

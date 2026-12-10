@@ -1,6 +1,9 @@
 """
 Fill the store: measure every missing day, from the first commit (or `since`) to today.
 
+Then every stored day whose rework windows (14 and 30 days) have matured since gets them: a window is written once its
+last day is whole (before today, and not after `until`), so the daily run fills those that matured since the last.
+
 A day's record is the last commit of that UTC day on the branch's first-parent history, or the last one before it on
 a day without commits. Each commit is checked out in a temporary worktree; a day whose commit is the previous day's
 reuses its metrics. Each day is written as it is measured, so a stopped run resumes where it stopped, and a stored day
@@ -17,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from tare import __version__, store, tools
+from tare.collectors import rework
 from tare.config import Config
 from tare.gitutil import git
 from tare.snapshot import day_git, measure_tree, snapshot
@@ -29,6 +33,7 @@ TREE_KEYS = ("layout", "lines", "functions", "duplication", "markdown", "plugins
 class Result:
     measured: list[date] = field(default_factory=list)
     reused: list[date] = field(default_factory=list)
+    rework: list[tuple[date, int]] = field(default_factory=list)
 
 
 def today() -> date:
@@ -127,4 +132,37 @@ def collect(  # noqa: PLR0913 (the command's options)
     result = Result()
     if missing:
         Backfill(repo, data, sha, config, versions(), measure, report).run(missing, result)
+    fill_rework(repo, data, sha, config, last_whole=min(end, today() - timedelta(days=1)), result=result, report=report)
     return result
+
+
+def fill_rework(  # noqa: PLR0913 (what filling needs)
+    repo: Path,
+    data: Path,
+    ref: str,
+    config: Config,
+    *,
+    last_whole: date,
+    result: Result,
+    report: Callable[[date, str], None] = lambda _day, _what: None,
+) -> None:
+    """Write each stored day's rework windows that have matured by `last_whole` and are not stored yet."""
+    for day in store.days(data):
+        if day + timedelta(days=min(rework.WINDOWS)) > last_whole:
+            break
+        record = store.read(data, day)
+        if record is None or "commit" not in record:
+            continue
+        windows = record.setdefault("rework", {})
+        due = [w for w in rework.WINDOWS if str(w) not in windows and day + timedelta(days=w) <= last_whole]
+        for window in due:
+            end = commit_of(repo, ref, day + timedelta(days=window))
+            if end is None:
+                continue
+            day_sha = record["commit"]["sha"]
+            layout = record.get("layout", {})
+            windows[str(window)] = rework.collect(repo, day_sha, day, end["sha"], layout=layout, config=config)
+            result.rework.append((day, window))
+            report(day, f"rework at {window} days")
+        if due:
+            store.write(data, day, record)
