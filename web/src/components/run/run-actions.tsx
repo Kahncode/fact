@@ -181,11 +181,11 @@ export function QueuedInstructions({ instructions }: { instructions: readonly st
       </Heading>
       <ul className="flex flex-col gap-1">
         {instructions.map((text, index) => (
-          <li
-            key={index}
-            className="reading rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre-wrap"
-          >
-            <LinkifiedText text={text} />
+          // the card spans the column, as the page's other cards; its text keeps a reading width
+          <li key={index} className="rounded-md border border-dashed bg-card px-3 py-2">
+            <p className="reading wrap-anywhere whitespace-pre-wrap">
+              <LinkifiedText text={text} />
+            </p>
           </li>
         ))}
       </ul>
