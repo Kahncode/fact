@@ -1,30 +1,48 @@
 """
 Pool tokens: shown once and stored hashed, refused once revoked, and reaching only their own pool's runs.
 
-Project `fact` of the test settings names pool `docker` in its `.fact/project.yaml`; `local` is the settings' pool.
+A pool is keyed `<project>/<pool>`. Project `fact` of the test settings declares its pool `docker` in its
+`.fact/project.yaml` (`fact/docker`); `acme`, registered here too, declares a pool `docker` of its own
+(`acme/docker`), and the factory's own pool is the settings' `local` (`_factory/local`).
 """
 
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 
+import pytest
 from fact.api.auth import pool_tokens
 from fact.core.auth_models import PoolToken
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select
+from task_repo import PROJECT_YAML, write
 
 MACHINE = {"X-Fact-Machine-Id": "machine-1"}
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
 STEP = {"stage_id": "implement", "executor": "agent", "attempt": 1, "queued_at": T0.isoformat()}
+FACT_POOL, ACME_POOL, FACTORY_POOL = "fact/docker", "acme/docker", "_factory/local"
 
 
-def _as_runner(token: str) -> dict[str, str]:
-    return {"Authorization": f"Bearer {token}", **MACHINE}
+@pytest.fixture
+def more_projects(tmp_path: Path) -> str:
+    """Project `acme`, with a pool `docker` of its own: the same name as fact's, another owner."""
+    acme = tmp_path / "acme"
+    pools = "pools:\n  - {name: docker, type: docker}\nrunner_pool: docker\n"
+    write(acme, {".fact/project.yaml": PROJECT_YAML.replace("runner_pool: local\n", pools)})
+    return f"  - name: acme\n    home: acme/home\n    path: {acme.as_posix()}\n"
 
 
-async def _run(client: AsyncClient) -> str:
-    body = {"workflow_id": "wf-1", "project": "fact", "task_key": "M1-03", "workflow_type": "task"}
+def _as_runner(*tokens: str) -> dict[str, str]:
+    headers = {"Authorization": f"Bearer {tokens[0]}", **MACHINE}
+    if len(tokens) > 1:
+        headers["X-Fact-Pool-Tokens"] = ",".join(tokens[1:])
+    return headers
+
+
+async def _run(client: AsyncClient, project: str = "fact") -> str:
+    body = {"workflow_id": f"wf-{project}", "project": project, "task_key": "M1-03", "workflow_type": "task"}
     response = await client.post("/api/v1/run-records", json=body)
     assert response.status_code == HTTPStatus.CREATED, response.text
     return response.json()["id"]
@@ -40,26 +58,32 @@ async def _rows(app: FastAPI) -> list[PoolToken]:
         return list(await session.scalars(select(PoolToken)))
 
 
-def _local_tokens(listed: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return next(p for p in listed if p["name"] == "local")["tokens"]
+def _tokens(listed: list[dict[str, Any]], pool: str) -> list[dict[str, Any]]:
+    return next(p for p in listed if p["name"] == pool)["tokens"]
 
 
 async def test_a_token_is_shown_once_and_only_its_hash_is_stored(app: FastAPI, client: AsyncClient) -> None:
-    created = await client.post("/api/v1/pools/local/tokens", json={"name": "my pc"})
+    created = await client.post("/api/v1/pools/fact/docker/tokens", json={"name": "my pc"})
     assert created.status_code == HTTPStatus.CREATED
     token = created.json()["token"]
     (row,) = await _rows(app)
-    assert row.token_hash == pool_tokens.token_hash(token)
+    assert (row.pool, row.token_hash) == (FACT_POOL, pool_tokens.token_hash(token))
     assert token not in {row.name, row.pool, row.token_hash}
     listed = await client.get("/api/v1/pools")
     assert token not in listed.text
-    assert _local_tokens(listed.json()) == [created.json()["record"]]
-    assert (await client.post("/api/v1/pools/nowhere/tokens", json={"name": "x"})).status_code == HTTPStatus.NOT_FOUND
+    assert _tokens(listed.json(), FACT_POOL) == [created.json()["record"]]
+    assert _tokens((await client.get("/api/v1/pools/fact")).json(), FACT_POOL) == [created.json()["record"]]
+    assert {p["name"] for p in (await client.get("/api/v1/pools/acme")).json()} == {ACME_POOL}  # its own alone
+    for pool in ("nowhere", "local"):  # no such pool, and the factory's pool, which fact does not own
+        missing = await client.post(f"/api/v1/pools/fact/{pool}/tokens", json={"name": "x"})
+        assert missing.status_code == HTTPStatus.NOT_FOUND
+    factory = await client.post("/api/v1/pools/_factory/local/tokens", json={"name": "pc"})  # a factory admin's
+    assert (factory.status_code, factory.json()["record"]["pool"]) == (HTTPStatus.CREATED, FACTORY_POOL)
 
 
 async def test_a_used_token_records_when_and_a_revoked_one_is_refused(app: FastAPI, client: AsyncClient) -> None:
     run_id = await _run(client)
-    token = await _token(app, "docker")
+    token = await _token(app, FACT_POOL)
     (row,) = await _rows(app)
     assert row.last_used_at is None
     used = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=_as_runner(token))
@@ -71,19 +95,20 @@ async def test_a_used_token_records_when_and_a_revoked_one_is_refused(app: FastA
         await client.post("/api/v1/runner/temporal-token", headers=no_machine)
     ).status_code == HTTPStatus.BAD_REQUEST
 
-    revoked = await client.delete(f"/api/v1/pools/docker/tokens/{row.id}")
+    assert (await client.delete(f"/api/v1/pools/acme/docker/tokens/{row.id}")).status_code == HTTPStatus.NOT_FOUND
+    revoked = await client.delete(f"/api/v1/pools/fact/docker/tokens/{row.id}")
     assert revoked.status_code == HTTPStatus.NO_CONTENT
     again = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=_as_runner(token))
     assert again.status_code == HTTPStatus.UNAUTHORIZED
     listed = (await client.get("/api/v1/pools")).json()
     assert all(not p["tokens"] for p in listed)
-    assert (await client.delete(f"/api/v1/pools/docker/tokens/{row.id}")).status_code == HTTPStatus.NOT_FOUND
+    assert (await client.delete(f"/api/v1/pools/fact/docker/tokens/{row.id}")).status_code == HTTPStatus.NOT_FOUND
 
 
 async def test_a_token_reaches_only_its_own_pools_runs(app: FastAPI, client: AsyncClient) -> None:
     run_id = await _run(client)
-    other = _as_runner(await _token(app, "local"))
-    own = _as_runner(await _token(app, "docker"))
+    other = _as_runner(await _token(app, FACTORY_POOL))
+    own = _as_runner(await _token(app, FACT_POOL))
     refused = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=other)
     assert refused.status_code == HTTPStatus.FORBIDDEN
     step = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=own)
@@ -98,9 +123,53 @@ async def test_a_token_reaches_only_its_own_pools_runs(app: FastAPI, client: Asy
     assert (await client.get("/api/v1/pools", headers=own)).status_code == HTTPStatus.FORBIDDEN  # a user route
 
 
+async def test_a_token_of_one_projects_pool_is_refused_for_another_projects_pool_and_runs(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """`acme/docker` and `fact/docker` share a name but not an owner: a token of one reaches nothing of the other."""
+    fact_run = await _run(client)
+    acme = _as_runner(await _token(app, ACME_POOL))
+
+    assert (
+        await client.post(f"/api/v1/runs/{fact_run}/steps", json=STEP, headers=acme)
+    ).status_code == 403  # noqa: PLR2004
+    beat = {"machine_id": "machine-1", "pools": [{"pool": FACT_POOL, "slots": 1, "free": 1}]}
+    assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=acme)).status_code == 403  # noqa: PLR2004
+    pause = {"until": "2099-01-01T00:00:00Z", "reason": "five_hour at 91%"}
+    assert (
+        await client.put("/api/v1/pools/fact/docker/pause", json=pause, headers=acme)
+    ).status_code == 403  # noqa: PLR2004
+    assert {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=acme)).json()} == {
+        "acme",
+        "_factory",  # the factory project is on every pool: its AI edit runs on its subject's
+    }
+    assert [p["key"] for p in (await client.get("/api/v1/runner/pools", headers=acme)).json()] == [ACME_POOL]
+    own = {"machine_id": "machine-1", "pools": [{"pool": ACME_POOL, "slots": 1, "free": 1}]}
+    assert (await client.put("/api/v1/runner/heartbeat", json=own, headers=acme)).status_code == HTTPStatus.OK
+
+
+async def test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    fact_run, acme_run = await _run(client), await _run(client, "acme")
+    both = _as_runner(await _token(app, FACT_POOL), await _token(app, ACME_POOL))
+    for run_id in (fact_run, acme_run):
+        step = await client.post(f"/api/v1/runs/{run_id}/steps", json=STEP, headers=both)
+        assert step.status_code == HTTPStatus.CREATED, step.text
+    pools = [{"pool": FACT_POOL, "slots": 1, "free": 0}, {"pool": ACME_POOL, "slots": 2, "free": 2}]
+    beat = await client.put("/api/v1/runner/heartbeat", json={"machine_id": "machine-1", "pools": pools}, headers=both)
+    assert beat.status_code == HTTPStatus.OK
+    assert sorted(p["key"] for p in (await client.get("/api/v1/runner/pools", headers=both)).json()) == [
+        ACME_POOL,
+        FACT_POOL,
+    ]
+    revoked = both | {"X-Fact-Pool-Tokens": "fact_pool_unknown"}  # any token not valid refuses the request
+    assert (await client.get("/api/v1/runner/pools", headers=revoked)).status_code == HTTPStatus.UNAUTHORIZED
+
+
 async def test_last_used_moves_at_most_every_touch_interval(app: FastAPI) -> None:
-    token = await _token(app, "local")
-    assert await pool_tokens.pool_of(app.state.sessions, token, now=T0) == "local"
+    token = await _token(app, FACT_POOL)
+    assert await pool_tokens.pool_of(app.state.sessions, token, now=T0) == FACT_POOL
     await pool_tokens.pool_of(app.state.sessions, token, now=T0 + timedelta(seconds=1))
     (row,) = await _rows(app)
     assert pool_tokens.aware(row.last_used_at) == T0

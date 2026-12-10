@@ -14,7 +14,7 @@ from fact.core.activity_contract import (
     spec_for,
 )
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.pools import RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import Settings
 from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
@@ -86,15 +86,17 @@ async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepar
 
 
 async def test_a_runner_serves_the_factory_project_on_every_pool_it_serves(tmp_path: Path) -> None:
-    pools = [RunnerPoolSettings(name="e"), RunnerPoolSettings(name="f"), RunnerPoolSettings(name="gh", type="github")]
-    settings = Settings(data_dir=tmp_path, pools=pools)
+    own = [("a", RunnerPoolSettings(name="e")), ("b", RunnerPoolSettings(name="f"))]
+    pools = [keyed(*pair) for pair in [*own, ("a", RunnerPoolSettings(name="gh", type="github"))]]
+    settings = Settings(data_dir=tmp_path)
     env = await time_skipping_env()
-    slots = {name: Slots(name, 1, tmp_path / f"{name}.json") for name in ("e", "f", "gh")}
+    slots = {p.name: Slots(p.name, 1, tmp_path / f"{p.name.replace('/', '.')}.json") for p in pools}
+    machine = Machine("m9", slots, pools={p.name: p for p in pools})
     async with httpx.AsyncClient() as http:
-        workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, Machine("m9", slots))
+        workers = VersionWorkers(env.client, settings, http, LocalRunner(settings), None, machine)
         factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=pools[0])
 
         queues = sorted(w.task_queue for w in workers._workers(factory))  # noqa: SLF001 - what `run` enters
 
     # AI edit runs on its subject's pool; a `github` pool's job loads its own version
-    assert queues == ["past-cap-e", "past-cap-f", "runner-e", "runner-e-m9", "runner-f", "runner-f-m9"]
+    assert queues == ["past-cap-a.e", "past-cap-b.f", "runner-a.e", "runner-a.e-m9", "runner-b.f", "runner-b.f-m9"]

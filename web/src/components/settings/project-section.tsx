@@ -12,7 +12,7 @@ import { spanOf } from "@/lib/github";
 interface ProjectSettings {
   task_source: { type: "github"; repo: string } | null; // null: internal tasks only
   repositories: { full_name: string; role: string; default_branch: string }[];
-  runner_pool: string; // a runner pool of the factory settings, by name
+  runner_pool: string; // one of the pools it declares (`pools`), by name
   experiments?: Record<string, { variants: Record<string, { probability: number }> }>;
 }
 
@@ -92,15 +92,13 @@ export function RepositoriesSection({ project }: { project: Project }) {
   );
 }
 
-/** The runner pool the project names (a pool of the factory settings) with its cap and load, from `project.pool`. */
+/** The project's runner pool (one it declares, keyed `<project>/<pool>`) with its cap and load, from `project.pool`. */
 export function RunnerPoolSection({ project }: { project: Project }) {
   const name = settingsOf(project)?.runner_pool;
   if (name === undefined) return null;
   const pool = project.pool;
-  const projects = pool?.projects ?? [];
-  const others = projects.length > 1 ? ` · shared by ${projects.join(", ")}` : "";
   return (
-    <FileSection title="Runner pool" project={project} keys={["runner_pool"]}>
+    <FileSection title="Runner pool" project={project} keys={["pools", "runner_pool"]}>
       <Fields>
         {pool ? (
           <>
@@ -111,12 +109,11 @@ export function RunnerPoolSection({ project }: { project: Project }) {
             <Field term="Max concurrent runs">{pool.max_concurrent_runs}</Field>
             <Field term="Active runs">
               {pool.active} of {pool.max_concurrent_runs}
-              {others}
             </Field>
           </>
         ) : (
           <Field term="Pool">
-            <code>{name}</code> (not defined in the factory settings)
+            <code>{name}</code> (its settings not read yet)
           </Field>
         )}
       </Fields>

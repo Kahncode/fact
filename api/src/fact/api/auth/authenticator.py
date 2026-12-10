@@ -3,7 +3,9 @@ Who a request is: the class of its credential, from its Bearer token or, without
 
 `app.state.auth` holds it. Tokens map to their class (locally `fact dev`'s token is `service`, accepted only in
 `local`, `test` and `dev`); a pool token (`pool_tokens`, stored hashed) is a `runner` credential limited to its pool,
-and its runner names its machine in `X-Fact-Machine-Id` on every call. A GitHub runners job's OIDC token
+and its runner names its machine in `X-Fact-Machine-Id` on every call. A runner serving several pools sends the
+token of each: the first as its Bearer token, the others in `X-Fact-Pool-Tokens` (comma-separated); it reaches the
+pools of all of them, and any one not valid refuses the request. A GitHub runners job's OIDC token
 (`fact.core.github.oidc`, verified against GitHub's JWKS with fact's audience) is a `runner` credential that only the
 exchange route takes (`Caller.github_job`), and the run token it gets there one limited to its run (`Caller.run_id`,
 `run_tokens`). A Supabase Auth JWT is no credential here: `POST /api/v1/auth/session` verifies it once (`supabase`) and sets the session cookie, which is.
@@ -26,7 +28,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 BEARER = "bearer"
 MACHINE_HEADER = "x-fact-machine-id"  # a pool token's runner names its machine with it on every call
+POOL_TOKENS_HEADER = "x-fact-pool-tokens"  # a runner's other pools' tokens, beside its Bearer one, comma-separated
 MACHINE_ID_MAX = 200
+POOL_TOKENS_MAX = 50  # pools one runner serves, at most
 
 
 @dataclass(frozen=True)
@@ -35,7 +39,8 @@ class Caller:
 
     auth_class: AuthClass
     cookie: bool = False
-    pool: str | None = None  # a pool token's pool: the only pool whose runs it reaches (None: any)
+    # the pools of a runner's pool tokens (`<project>/<pool>`): the only pools whose runs it reaches (None: any)
+    pools: frozenset[str] | None = None
     machine_id: str | None = None  # the runner's machine, with a pool token
     identity: Identity | None = None  # who signed in, with the session cookie (all None for a local sign-in)
     run_id: str | None = None  # a run token's run: the only run it reaches, on `runner(run=True)` routes only
@@ -81,13 +86,26 @@ class Authenticator:
                 raise BadCredentialError from None
         if not token.startswith(pool_tokens.PREFIX) or self.pool_sessions is None:
             raise BadCredentialError
-        pool = await pool_tokens.pool_of(self.pool_sessions, token)
-        if pool is None:
-            raise BadCredentialError
+        pools = await self._pools([token, *_more_tokens(request)])
         machine_id = request.headers.get(MACHINE_HEADER, "").strip()
         if not machine_id or len(machine_id) > MACHINE_ID_MAX:
             raise NoMachineIdError
-        return Caller(AuthClass.RUNNER, pool=pool, machine_id=machine_id)
+        return Caller(AuthClass.RUNNER, pools=pools, machine_id=machine_id)
+
+    async def _pools(self, tokens: list[str]) -> frozenset[str]:
+        """Return the pools of the runner's pool tokens; `BadCredentialError` for any one not valid."""
+        assert self.pool_sessions is not None  # noqa: S101 - checked by the caller
+        if len(tokens) > POOL_TOKENS_MAX:
+            raise BadCredentialError
+        found: set[str] = set()
+        for token in tokens:
+            pool = (
+                await pool_tokens.pool_of(self.pool_sessions, token) if token.startswith(pool_tokens.PREFIX) else None
+            )
+            if pool is None:
+                raise BadCredentialError
+            found.add(pool)
+        return frozenset(found)
 
     async def identify(self, request: Request) -> Caller | None:
         """
@@ -109,6 +127,11 @@ class Authenticator:
         if identity is None:
             raise BadCredentialError
         return Caller(AuthClass.USER, cookie=True, identity=identity)
+
+
+def _more_tokens(request: Request) -> list[str]:
+    """Return the pool tokens a runner sends beside its Bearer one (`X-Fact-Pool-Tokens`)."""
+    return [t.strip() for t in request.headers.get(POOL_TOKENS_HEADER, "").split(",") if t.strip()]
 
 
 class AuthConfigError(Exception):

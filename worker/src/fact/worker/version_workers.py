@@ -2,10 +2,11 @@
 The Temporal workers of one project version in this process, by its role, all of the version's build.
 
 The control worker (`VersionWorkers.machine` None) runs each version's workflow worker and its control activities. A
-runner (`Machine`: its id and its slots per pool) runs the workspace activities of the versions on the pools it
-serves: a runner for the pool the version names (`local`: the process's `LocalRunner`, `docker`: one with the
-version's images) whose handles name the machine's queue `runner-<pool>-<machine id>`, every workspace activity on
-that queue and `prepare_workspace` on the pool's `runner-<pool>` too, polled while a slot is free
+runner (`Machine`: its id, and its slots and settings per pool it serves, by key `<project>/<pool>`) runs the workspace
+activities of the versions on the pools it serves: a runner for the pool the version names (`local`: the process's
+`LocalRunner`, `docker`: one with the version's images) whose handles name the machine's queue
+`runner-<project>.<pool>-<machine id>`, every workspace activity on that queue and `prepare_workspace` on the pool's
+`runner-<project>.<pool>` too, polled while a slot is free
 (`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
 not only its own: an AI edit, a factory run, runs on its subject project's pool. Every worker joins the version's
 deployment version (`deployments.py`).
@@ -13,7 +14,7 @@ deployment version (`deployments.py`).
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
@@ -21,7 +22,7 @@ from fact.core.claude_usage import ClaudeUsage
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.pools import RUNNER_POOLS
+from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings
 from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.sdk.experiments import ExperimentsInterceptor
@@ -206,14 +207,16 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
 @dataclass(frozen=True)
 class Machine:
     """
-    A runner: its machine id and its slots on each pool it serves (a pool it does not serve is not in `slots`).
+    A runner: its machine id and its slots on each pool it serves, by key (a pool it does not serve is not in `slots`).
 
+    `pools`: the settings of each pool it serves, keyed (`fact.core.pools.keyed`), as the API gave them.
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
     """
 
     id: str
     slots: Mapping[str, Slots]
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
+    pools: Mapping[str, RunnerPoolSettings] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -248,7 +251,7 @@ class VersionWorkers:
             return [project]
         found: list[ProjectWorkflows] = []
         for name in machine.slots:
-            pool = project.pool if name == project.pool.name else self.settings.pool(name)
+            pool = project.pool if name == project.pool.name else machine.pools.get(name)
             if pool is None or pool.type not in RUNNER_POOLS:  # a `github` pool's job loads its own version
                 continue
             found.append(replace(project, pool=pool))

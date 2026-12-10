@@ -4,7 +4,8 @@ Every route a runner calls passes its pool token, scoped to its own pool, and re
 Another pool's token is refused (403) on each route about a run or a project; the runner's project list holds only
 its pool's projects.
 
-Project `fact` of the test settings names pool `docker` in its `.fact/project.yaml`; `local` is another pool.
+Project `fact` of the test settings runs on its own pool `docker` (`fact/docker`, its `.fact/project.yaml`); the
+factory's `_factory/local` is another pool.
 """
 
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ REFUSAL = {
     "dedupe_key": "version_refused:fact:abc:dev",
 }
 Call = tuple[str, str, dict[str, Any] | None]  # method, path, JSON body
+OWN, OTHER = "fact/docker", "_factory/local"
 
 
 def _scoped(run_id: str, step_id: int) -> list[Call]:
@@ -41,7 +43,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("HEAD", log, None),
         ("POST", "/api/v1/artifact-urls", {"key": log.removeprefix("/api/v1/artifacts/"), "method": "PUT"}),
         ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
-        ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": "docker", "slots": 1, "free": 1}]}),
+        ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]}),
         ("POST", "/api/v1/runner/notifications", REFUSAL),
     ]
 
@@ -52,6 +54,7 @@ def _unscoped() -> list[Call]:
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
         ("GET", "/api/v1/runner/projects", None),
+        ("GET", "/api/v1/runner/pools", None),
         ("GET", "/api/v1/runner/active-runs", None),
     ]
 
@@ -80,23 +83,23 @@ async def _send(client: AsyncClient, call: Call, headers: dict[str, str]) -> int
 async def test_another_pools_token_is_refused_on_each_route_about_a_run_or_project(
     app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]
 ) -> None:
-    other = await _runner(app, "local")
+    other = await _runner(app, OTHER)
     answered = {(c[0], c[1]): await _send(client, c, other) for c in _scoped(*run_and_step)}
     assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)
     listed = await client.get("/api/v1/runner/projects", headers=other)
     assert [p["name"] for p in listed.json()] == [
         FACTORY_PROJECT
-    ]  # none of its pool's but the factory project, on `local` by default
+    ]  # none of its pool's but the factory project, whose own pool it is
     assert (await client.get("/api/v1/runner/active-runs", headers=other)).json() == {"active": 0}
 
 
 async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(
     app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]
 ) -> None:
-    own = await _runner(app, "docker")
+    own = await _runner(app, OWN)
     async with app.state.sessions() as session:
         (row,) = await session.scalars(select(PoolToken))
-    assert (await client.delete(f"/api/v1/pools/docker/tokens/{row.id}")).status_code == HTTPStatus.NO_CONTENT
+    assert (await client.delete(f"/api/v1/pools/fact/docker/tokens/{row.id}")).status_code == HTTPStatus.NO_CONTENT
     calls = [*_scoped(*run_and_step), *_unscoped()]
     answered = {(c[0], c[1]): await _send(client, c, own) for c in calls}
     assert answered == dict.fromkeys(answered, HTTPStatus.UNAUTHORIZED)
@@ -105,7 +108,7 @@ async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(
 async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once(
     app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]  # noqa: ARG001 - an active run of its pool
 ) -> None:
-    own = await _runner(app, "docker")
+    own = await _runner(app, OWN)
     listed = await client.get("/api/v1/runner/projects", headers=own)
     # not `remote`, whose settings it cannot read; the factory project on every pool (AI edit runs on its subject's)
     assert [p["name"] for p in listed.json()] == ["_factory", "fact"]

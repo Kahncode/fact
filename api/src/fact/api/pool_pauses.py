@@ -3,8 +3,9 @@ Each runner pool's pause (`pool_pauses`, `fact.core.pool_pause`): stored, moved 
 
 `set_pause` stores a pool's pause; a runner's (`only_later`) never moves `paused_until` earlier, so a stale sender (an
 older worker generation, a runner whose window already reset) cannot reopen a pool another one paused. `clear` (a
-person) removes it. `effective_pauses` gives, for each pool of the factory settings, the pause that holds it now: its
-own or that of a pool whose `blocks` names it, while its `paused_until` is in the future. Times come from `utcnow`, which
+person) removes it. `effective_pauses` gives, for each pool it is given (keyed `<project>/<pool>`, `fact.api.pools`),
+the pause that holds it now: its own or that of a pool whose `blocks` names it, while its `paused_until` is in the
+future. Times come from `utcnow`, which
 tests replace to move the clock.
 """
 
@@ -12,8 +13,8 @@ from datetime import UTC, datetime
 
 from fact.core.models import utcnow
 from fact.core.pool_pause import PoolPause, effective
+from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import PoolPause as PoolPauseRow
-from fact.core.settings import Settings
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,11 +41,11 @@ async def stored(session: AsyncSession) -> list[PoolPause]:
 
 
 async def effective_pauses(
-    settings: Settings, session: AsyncSession, at: datetime | None = None
+    pools: list[RunnerPoolSettings], session: AsyncSession, at: datetime | None = None
 ) -> dict[str, PoolPause]:
-    """Return the pause that holds each pool of the factory settings now; a pool nothing holds is not in it."""
+    """Return the pause that holds each of the (keyed) `pools` now, by key; a pool nothing holds is not in it."""
     at, pauses = at or now(), await stored(session)
-    found = {p.name: effective(p.name, pauses, settings.pools, at) for p in settings.pools}
+    found = {p.name: effective(p.name, pauses, pools, at) for p in pools}
     return {pool: pause for pool, pause in found.items() if pause is not None}
 
 

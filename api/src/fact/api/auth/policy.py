@@ -6,7 +6,7 @@ A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `
 `listed()` (a list across projects, which the route narrows to what `listed` lets through: projects, search,
 notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
-`pool_writer()` (a runner of the path's `{pool}`, or a factory admin: a pool's pause), `github_job()` (a GitHub runners
+`pool_writer()` (a runner of the path's pool, `/pools/{project}/{pool}`, or a factory admin: a pool's pause), `github_job()` (a GitHub runners
 job's OIDC token alone: the exchange for its run's credentials) or `project(read|write|admin, resolver)`. Each is a `Policy` (policy type, action, resolver) a test reads from the
 route's dependency tree (`route_policies`), and each enforces itself: it resolves the `Viewer` with the API's
 credential code (a person with their factory admin flag and roles, `access.load_access`), and a project policy resolves the project and asks `can` (`fact.api.auth.access`; a `write` on a factory run's subject
@@ -45,6 +45,7 @@ from fact.api.auth.guard import (
 from fact.api.auth.resolvers import Resolver, find_project, not_found
 from fact.api.auth.viewer import lenient_viewer, resolve_viewer, with_access
 from fact.core.models import Project
+from fact.core.pools import pool_key
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
 from fastapi.dependencies.models import Dependant
 from fastapi.params import Depends as DependsParam
@@ -131,7 +132,7 @@ class Policy:
         elif self.policy_type is PolicyType.STREAM and anonymous:
             await self._stream_project(request, viewer)
         elif self.policy_type is PolicyType.POOL_WRITER:
-            _pool_writer(viewer, str(request.path_params.get("pool", "")))
+            _pool_writer(viewer, path_pool(request))
         elif self.policy_type not in {PolicyType.PUBLIC, PolicyType.PRESIGNED, PolicyType.GITHUB_JOB}:
             _require(self.policy_type, viewer)
         request.state.viewer = viewer
@@ -199,15 +200,21 @@ def _require(policy_type: PolicyType, viewer: Viewer) -> None:
     raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {policy_type} route")
 
 
+def path_pool(request: Request) -> str:
+    """Return the key of the pool a route's path names, `/pools/{project}/{pool}/...`: `<project>/<pool>`."""
+    return pool_key(str(request.path_params.get("project", "")), str(request.path_params.get("pool", "")))
+
+
 def _pool_writer(viewer: Viewer, pool: str) -> None:
     """Let a factory admin pass, and a runner only with a token of `pool` (the factory's own credential reaches any)."""
     if is_factory_admin(viewer):
         return
-    if viewer.principal is Principal.RUNNER and viewer.pool in {None, pool}:
+    if viewer.principal is Principal.RUNNER and (viewer.pools is None or pool in viewer.pools):
         return
     if viewer.principal is Principal.ANONYMOUS:
         raise unauthorized(SIGNED_OUT)
-    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pool {viewer.pool} cannot write pool {pool}")
+    held = ", ".join(sorted(viewer.pools or ())) or "none"
+    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pools {held} cannot write pool {pool}")
 
 
 def public() -> DependsParam:

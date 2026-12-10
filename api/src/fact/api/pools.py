@@ -1,16 +1,16 @@
 """
-The runner pools as the scheduler sees them: which registered projects name each pool, and its load against its cap.
+The runner pools as the scheduler sees them: each registered project's own pools, and each pool's load against its cap.
 
-A pool is a factory resource (`Settings.pools`); a project names the one it runs on (`runner_pool` in its
-`.fact/project.yaml`, read from its checkout or its home on GitHub). Every run of a pool's projects holding a slot
-(`runs.holds_slot`: from its start until a long wait gives it back, `fact.api.slots`) counts against its
-`max_concurrent_runs`. A project naming a pool the factory settings do not
-define is on none, its tasks held `factory` (a factory problem, as is a `fact` range only a newer fact satisfies).
+A pool belongs to one project: declared in its `.fact/project.yaml` (read from its checkout or its home on GitHub),
+which names the one its runs use in `runner_pool`; the factory's own pool is a factory setting (`Settings.pools`) and
+serves only the factory project (`fact.core.pools`). Every pool is keyed `<project>/<pool>`, so no pool serves two
+projects. Every run of a pool's project holding a slot (`runs.holds_slot`: from its start until a long wait gives it
+back, `fact.api.slots`) counts against its `max_concurrent_runs`.
 
 A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
 the members on every pass, and each event (hydrate, run end, sync) runs several. A project whose config cannot be read
-stays on the pool it last named, its active runs counted there and its tasks held; one never read is on no pool,
-and its active runs count against every pool's cap until it is read (they may be on any).
+stays on the pool it last named, with the pools it last declared, its active runs counted there and its tasks held;
+one never read is on no pool, and declares none.
 """
 
 import asyncio
@@ -21,36 +21,40 @@ from datetime import UTC, datetime
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.project_home import HomeError, project_settings
-from fact.api.projects import paused_projects, registered
+from fact.api.projects import paused_projects, ref_of, registered
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.capacity import RunnerSeen, capacity_hold
+from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
+from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import DEFAULT_POOL
-from fact.core.project_config import ConfigError, ProjectConfig, incompatible, project_pool
-from fact.core.scheduler import PoolLoad, ProjectLoad
+from fact.core.pools import RunnerPoolSettings, find_pool, keyed
+from fact.core.project_config import ProjectConfig, incompatible, project_pool, project_pools
+from fact.core.scheduler import Hold, PoolLoad, ProjectLoad
 from fact.core.settings import ProjectRef, Settings, project_path
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
 
 HOME_TTL = 30.0  # seconds a config read from a project's home on GitHub is reused
 _home_configs: dict[tuple[str, str], tuple[float, ProjectConfig]] = {}  # (project, home): (read at, config)
-_last_pool: dict[str, str] = {}  # project: the pool its config last named
+# project: the key of the pool its config last named, and the pools it last declared (keyed)
+_last_pools: dict[str, tuple[str, tuple[RunnerPoolSettings, ...]]] = {}
 UNKNOWN = ""  # the pool of a project whose config was never read
 
 
 @dataclass(frozen=True)
 class Member:
-    """A project as its runner pool's scheduler sees it: the pool it names, and why it runs nothing, if it does not."""
+    """A project as the scheduler sees it: the key of its runs' pool, the pools it declares, and why it runs nothing."""
 
     project: str
-    pool: str = DEFAULT_POOL
+    pool: str = UNKNOWN  # `<project>/<pool>`, its `runner_pool`
     incompatible: str = ""
     paused: bool = False  # the scheduler starts none of its tasks
-    # `incompatible` is a factory problem (a pool the settings lack, a range only a newer fact satisfies): see Home
+    # `incompatible` is a factory problem (a range only a newer fact satisfies): see Home
     factory_problem: bool = False
+    pools: tuple[RunnerPoolSettings, ...] = ()  # every pool it declares, keyed (`fact.core.pools.keyed`)
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
@@ -69,29 +73,27 @@ async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
 def forget_configs() -> None:
     """Drop the cached home configs and last known pools (each test starts from none)."""
     _home_configs.clear()
-    _last_pool.clear()
+    _last_pools.clear()
 
 
 async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = False) -> Member:
     """
-    Read the pool the project names from its `.fact/project.yaml`.
+    Read the pools the project declares, and the one it names, from its `.fact/project.yaml`.
 
-    When it cannot be read, the project stays on the pool it last named (on none if never read), its tasks held.
+    When it cannot be read, the project stays on the pools it last declared (on none if never read), its tasks held.
     """
     try:
         config = await project_config(settings, ref)
     except HomeError as exc:
         log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
-        return Member(ref.name, _last_pool.get(ref.name, UNKNOWN), f"cannot read its settings: {exc}", paused)
-    _last_pool[ref.name] = config.runner_pool
-    try:
-        project_pool(config, settings)
-    except ConfigError as exc:
-        return Member(ref.name, config.runner_pool, str(exc), paused, factory_problem=True)
+        pool, pools = _last_pools.get(ref.name, (UNKNOWN, ()))
+        return Member(ref.name, pool, f"cannot read its settings: {exc}", paused, pools=pools)
+    pool, pools = project_pool(ref.name, config).name, tuple(project_pools(ref.name, config))
+    _last_pools[ref.name] = (pool, pools)
     mismatch = incompatible(config)
     refused = str(mismatch) if mismatch else refused_incompatible(settings.data_dir, ref.name)
     above = mismatch is not None and mismatch.direction == "above"
-    return Member(ref.name, config.runner_pool, refused, paused, factory_problem=above)
+    return Member(ref.name, pool, refused, paused, factory_problem=above, pools=pools)
 
 
 async def members(settings: Settings, session: AsyncSession) -> list[Member]:
@@ -100,14 +102,54 @@ async def members(settings: Settings, session: AsyncSession) -> list[Member]:
     return list(await asyncio.gather(*(read_member(settings, ref, paused=ref.name in paused) for ref in refs)))
 
 
+def factory_pools(settings: Settings) -> list[RunnerPoolSettings]:
+    """Return the factory's own pools (`Settings.pools`), keyed `_factory/<pool>`: they serve the factory project alone."""
+    return [keyed(FACTORY_PROJECT, p) for p in settings.pools]
+
+
+def catalog(settings: Settings, found: list[Member]) -> list[RunnerPoolSettings]:
+    """Return every pool, keyed: the factory's own, then each project's, in the order of `found`."""
+    pools = {p.name: p for p in factory_pools(settings)}
+    for member in found:
+        if member.project != FACTORY_PROJECT:  # its pools are the factory's, above
+            pools.update({p.name: p for p in member.pools})
+    return list(pools.values())
+
+
+async def all_pools(settings: Settings, session: AsyncSession) -> list[RunnerPoolSettings]:
+    """Return every pool of the factory and of its registered projects, keyed (`catalog`)."""
+    return catalog(settings, await members(settings, session))
+
+
+async def every_pool(settings: Settings, sessions: async_sessionmaker[AsyncSession]) -> list[str]:
+    """Return the key of every pool: the factory's and each registered project's."""
+    async with sessions() as session:
+        return [p.name for p in await all_pools(settings, session)]
+
+
+async def run_pools(settings: Settings, session: AsyncSession, run: Run) -> list[RunnerPoolSettings]:
+    """Return the pools `run`'s project declares (the factory's own for `_factory`), keyed; none for an unknown one."""
+    project = await session.get(Project, run.project_id)
+    if project is None:
+        return []
+    if project.name == FACTORY_PROJECT:
+        return factory_pools(settings)
+    return list((await read_member(settings, ref_of(project))).pools)
+
+
+async def pool_by_key(settings: Settings, session: AsyncSession, key: str) -> RunnerPoolSettings | None:
+    """Return the pool of `key` (`<project>/<pool>`); None when neither the factory nor that project declares it."""
+    return find_pool(await all_pools(settings, session), key)
+
+
 def in_pool(found: list[Member], pool: str) -> list[Member]:
-    """Return the projects naming `pool` (a pool the factory settings do not define has no `start_next`)."""
+    """Return the projects whose runs use `pool`: its owner, when it names it in `runner_pool`."""
     return [m for m in found if m.pool == pool]
 
 
 def counted(found: list[Member], pool: str) -> list[Member]:
-    """Return the projects whose runs count against `pool`'s cap: its own, and those on an unknown pool."""
-    return [m for m in found if m.pool in (pool, UNKNOWN)]
+    """Return the projects whose runs count against `pool`'s cap: the one using it (a pool serves its owner alone)."""
+    return in_pool(found, pool)
 
 
 def loads(  # noqa: PLR0913 - what a pool's load is made of
@@ -122,7 +164,7 @@ def loads(  # noqa: PLR0913 - what a pool's load is made of
     """Return each pool's cap, active runs, slots held, connected runners and pause, and each project's active runs."""
     projects = [ProjectLoad(project=m.project, pool=m.pool, active=active.get(m.project, 0)) for m in found]
     pools = []
-    for pool in settings.pools:
+    for pool in catalog(settings, found):
         names = sorted(m.project for m in found if m.pool == pool.name)
         pools.append(
             PoolLoad(
@@ -147,8 +189,28 @@ async def pool_load(settings: Settings, session: AsyncSession, pool: str) -> int
 
 
 async def project_pool_load(settings: Settings, session: AsyncSession, pool: str) -> PoolLoad | None:
-    """Return the load of the pool a project names, for its Settings page; None when the factory defines none."""
+    """Return the load of the pool (by key) a project names, for its Settings page; None when none is declared."""
     found = await members(settings, session)
     active, held = await active_by_project(session), await held_by_project(session)
-    runners, pauses = await connected(session, datetime.now(UTC)), await effective_pauses(settings, session)
+    runners = await connected(session, datetime.now(UTC))
+    pauses = await effective_pauses(catalog(settings, found), session)
     return next((p for p in loads(settings, found, active, held, runners, pauses=pauses)[0] if p.pool == pool), None)
+
+
+async def pool_held(
+    session: AsyncSession, pool: RunnerPoolSettings, pools: list[RunnerPoolSettings]
+) -> tuple[str, Hold | None] | None:
+    """
+    Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
+
+    A `github` pool has no runners waiting for work: each run dispatches its own job, so only its cap holds it.
+    """
+    pause = (await effective_pauses(pools, session)).get(pool.name)
+    if pause is not None:
+        return pause.detail(pool.name), Hold.POOL_PAUSED
+    if pool.runner_workflow is not None:
+        return None
+    runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
+    if hold := capacity_hold(pool.name, runners):
+        return hold, None
+    return None

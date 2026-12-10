@@ -12,7 +12,7 @@ from typing import Any
 
 from fact.api.auth import PUBLIC, RUNNER
 from fact.api.auth.policy import public, runner
-from fact.api.auth.scope import caller_pool
+from fact.api.auth.scope import caller_pools
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -42,6 +42,6 @@ async def temporal_token(request: Request) -> TemporalTokenOut:
     signer = _signer(request)
     if signer is None:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, "the API has no Temporal JWT key (FACT_TEMPORAL_JWT_KEY)")
-    pool = caller_pool(request)
-    issued = signer.issue(f"pool:{pool}" if pool is not None else "service")
+    pools = caller_pools(request)
+    issued = signer.issue(f"pool:{','.join(sorted(pools))}" if pools is not None else "service")
     return TemporalTokenOut(token=issued.token, expires_at=issued.expires_at)

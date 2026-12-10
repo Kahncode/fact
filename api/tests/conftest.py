@@ -75,8 +75,18 @@ def _database(migrated_postgres: str | None, monkeypatch: pytest.MonkeyPatch) ->
 
 
 @pytest.fixture
+def more_projects() -> str:
+    """More of the test settings' `projects` entries, YAML (a module overrides it): none by default."""
+    return ""
+
+
+@pytest.fixture
 def settings(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, migrated_postgres: str | None, sqlite_template: Path
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    migrated_postgres: str | None,
+    sqlite_template: Path,
+    more_projects: str,
 ) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"
     config.write_text(
@@ -84,7 +94,7 @@ def settings(
         "projects:\n"
         "  - name: fact\n    home: Kahncode/fact\n"
         f"    path: {REPO_ROOT.as_posix()}\n"
-        "  - name: remote\n    home: Kahncode/remote\n",
+        "  - name: remote\n    home: Kahncode/remote\n" + more_projects,
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))

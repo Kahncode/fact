@@ -415,18 +415,24 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
         "test_pool_pauses.test_a_pool_a_paused_pools_blocks_name_is_held_and_the_preview_and_pools_say_who_and_until",
     ],
-    ("/api/v1/pools/{pool}/pause", "PUT"): [
+    ("/api/v1/pools/{project}", "GET"): [
+        "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
+    ],
+    ("/api/v1/pools/{project}/{pool}/pause", "PUT"): [
         "test_pool_pauses.test_a_runner_of_the_pool_pauses_it_and_only_ever_moves_the_end_later",
         "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
     ],
-    ("/api/v1/pools/{pool}/pause", "DELETE"): [
+    ("/api/v1/pools/{project}/{pool}/pause", "DELETE"): [
         "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
     ],
-    ("/api/v1/pools/{pool}/tokens", "POST"): [
+    ("/api/v1/pools/{project}/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
     ],
-    ("/api/v1/pools/{pool}/tokens/{token_id}", "DELETE"): [
+    ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "DELETE"): [
         "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
+    ],
+    ("/api/v1/runner/pools", "GET"): [
+        "test_pool_tokens.test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both",
     ],
     ("/api/v1/upgrade/runs", "GET"): [
         "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"

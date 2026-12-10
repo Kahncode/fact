@@ -36,7 +36,7 @@ from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Repository, Run
-from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig
+from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig, project_pool
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
@@ -343,7 +343,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
     """
     Build the workflow input; `number` is the run's `n` (`run-<key>-<n>`), which a scheduled task's branch takes.
 
-    `runner_pool`: the pool it runs on when not its project's (an AI edit's, its subject's).
+    `runner_pool`: the key of the pool it runs on when not its project's (an AI edit's, its subject's).
 
     The repositories are the task's subject's when it has one, else its project's. `runner_workflow`: the runner
     workflow of the project's pool when it is a `github` one (`RunnerPoolSettings.runner_workflow`), and
@@ -371,7 +371,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         handoff_ref=handoff_ref,
         experiments=run_experiments(found, run_id),
         started_by=started_by,
-        runner_pool=runner_pool or found.config.runner_pool,
+        runner_pool=runner_pool or project_pool(found.ref.name, found.config).name,
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
         proposal=proposal,

@@ -14,7 +14,6 @@ from fact.core.github import FACT_LABELS, GitHubAppConfigError, GitHubNotFoundEr
 from fact.core.github import app as github_app
 from fact.core.github.app import AppInfo, Installation, InstallationToken
 from fact.core.models import Project, Repository
-from fact.core.pools import RunnerPoolSettings
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import update
@@ -22,7 +21,7 @@ from sqlalchemy import update
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)
 PROJECT_YAML = f"""name: remote
-fact: "~0.15"
+fact: "~0.16"
 repositories:
   - full_name: {HOME}
     role: backend
@@ -232,19 +231,14 @@ async def test_the_access_check_reports_each_repository_never_the_token(
         ),
     ],
 )
-async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(  # noqa: PLR0913, PLR0917 - the cases' fields
-    app: FastAPI,
+async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(
     client: AsyncClient,
     github: FakeGitHub,
     permissions: dict[str, str],
     files: list[str],
     problems: list[str],
 ) -> None:
-    settings = app.state.settings
-    app.state.settings = settings.model_copy(
-        update={"pools": [*settings.pools, RunnerPoolSettings(name="actions", type="github")]}
-    )
-    github.files[".fact/project.yaml"] = PROJECT_YAML + "runner_pool: actions\n"
+    github.files[".fact/project.yaml"] = PROJECT_YAML + "pools: [{name: actions, type: github}]\nrunner_pool: actions\n"
     github.files |= dict.fromkeys(files, "on: workflow_dispatch\n")
     github.permissions = permissions
 
@@ -252,7 +246,7 @@ async def test_the_access_check_names_what_a_github_pool_lacks_to_dispatch(  # n
 
     assert runner["problems"] == problems
     assert (runner["actions_write"], runner["workflow_found"]) == (not problems, not problems)
-    assert (runner["pool"], runner["repository"], runner["branch"]) == ("actions", HOME, "main")
+    assert (runner["pool"], runner["repository"], runner["branch"]) == ("remote/actions", HOME, "main")
 
 
 async def test_labels_are_synced_on_the_task_repository(client: AsyncClient, github: FakeGitHub) -> None:

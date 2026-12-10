@@ -4,8 +4,8 @@ Load each project's workflows from its home repository, pinned to one SHA.
 For a project: ask the home repository for its default branch's SHA (`git ls-remote`), clone it and check that SHA
 out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already there), and import
 `.fact/workflows/*.py` under module names unique to the project and SHA. The modules are found by a meta path finder,
-so the workflow sandbox can import them again by name. A version's `runner_pool` names a pool of the factory settings
-(`pools`); one naming a pool they do not define is refused like an incompatible one. When its pool is `docker`, build
+so the workflow sandbox can import them again by name. A version's `runner_pool` names one of its own pools (`pools`,
+keyed `<project>/<pool>`; the factory project's are the factory settings'). When its pool is `docker`, build
 the sandbox images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken
 workflow.
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
@@ -38,6 +38,7 @@ from fact.core.project_config import (
     ProjectConfig,
     RepositoryConfig,
     for_project,
+    project_pool,
 )
 from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings, get_settings
@@ -70,7 +71,7 @@ class ProjectWorkflows:
     checkout: Path
     version: str  # `<factory SHA[:12]>+<config version>`: the worker deployment build id
     workflows: tuple[type[FactWorkflow], ...]
-    # the factory pool the version's `.fact/project.yaml` names, and its own default sandbox
+    # the project's own pool its `.fact/project.yaml` names, keyed `<project>/<pool>`, and its own default sandbox
     pool: RunnerPoolSettings = field(default_factory=lambda: RunnerPoolSettings(name=DEFAULT_POOL))
     sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (`docker` pool)
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
@@ -237,8 +238,8 @@ async def load_project(  # noqa: PLR0913
     """
     Load `project`'s workflows from a checkout of its home repository at `sha`.
 
-    Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). The
-    pool it names is one of `settings.pools` (the process's settings by default). On a `docker` pool a runner
+    Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). Its
+    pool is the one of its own pools its config names (the factory project's: the factory's). On a `docker` pool a runner
     (`build_sandboxes`) builds or finds its sandbox images; the control worker never runs a container, so it only
     checks each sandbox's folder exists and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
     """
@@ -287,7 +288,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         if config is not None:
             config = for_project(project, config, settings or get_settings())
         check_range(config)
-        pool = pool_of(config, settings or get_settings())
+        pool = pool_of(project, config)
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
         if secrets is not None or build_sandboxes:
@@ -297,7 +298,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
             names = sandbox_names(project, checkout, default_sandbox, workflows)
             images = await sandbox_images(project, checkout, names) if build_sandboxes and pool.type == "docker" else {}
     except WorkflowLoadError as exc:
-        exc.pool = exc.pool or (config.runner_pool if config is not None else DEFAULT_POOL)
+        exc.pool = exc.pool or (project_pool(project, config).name if config is not None else "")
         raise
     names = [cls.__name__ for cls in workflows]
     log.info(
