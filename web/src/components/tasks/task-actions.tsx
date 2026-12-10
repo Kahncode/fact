@@ -123,7 +123,7 @@ function GoingRun({
 
 /**
  * A task page's actions, at the right of its header: Run now (or where its run going is followed), Plan, Mark ready,
- * Drop (on an idea, a planned or a ready task, `canDrop`), Open in task tracker. Run now stays on a scheduled task
+ * Drop (on an idea, a planned or a ready task, `canDrop`); the key above its title opens it in its tracker. Run now stays on a scheduled task
  * switched off. `runNow` is the page's (`useRunNow`): the header shows the form its button opens under itself
  * (`RunNowForm`), as it does Drop's (`onDrop` opens it, `DropForm`). Drop is not in the command box either.
  */
@@ -160,14 +160,6 @@ export function TaskPageActions({
           </Button>
         )}
         {canDrop(task) && <DropButton onClick={onDrop} />}
-        {task.url && (
-          <Button variant="secondary" asChild>
-            <a href={task.url} target="_blank" rel="noreferrer">
-              Open in task tracker
-              <Icon name="external" />
-            </a>
-          </Button>
-        )}
       </div>
       {error && (
         <p role="alert" className="text-sm text-status-failed">

@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import type { Schemas } from "@/api/client";
 import { DetailHeader, Figure } from "@/components/detail-header";
 import { Icon } from "@/components/icons";
-import { PullRequestLink, TaskLink } from "@/components/links";
+import { PullRequestLink, TaskOriginKey } from "@/components/links";
 import { Markdown } from "@/components/markdown";
 import { TaskNeedsYou } from "@/components/needs-you/task-needs";
 import { Loading } from "@/components/states";
@@ -74,7 +74,7 @@ function Header({
   };
   return (
     <DetailHeader
-      above={<TaskLink project={project} taskKey={task.key} url={task.url} />}
+      above={<TaskOriginKey taskKey={task.key} url={task.url} />}
       title={task.title || task.key}
       actions={
         <TaskPageActions
