@@ -23,7 +23,7 @@ from typing import Any
 import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.github import ETagCache, GitHubApp, GitHubError
+from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, cut_text, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks, required_checks, trusted
 from fact.worker.poll_cache import PollCache
@@ -95,7 +95,7 @@ def _taken_over(head: BranchHead) -> Ending:
 class CIActivities:
     """Control zone: reads CI with the GitHub App and reports the wait as a step."""
 
-    def __init__(self, github: GitHubApp | None, reporter: StepReporter) -> None:
+    def __init__(self, github: GitHubAccess | None, reporter: StepReporter) -> None:
         self._github = github
         self._reporter = reporter
         self._etags: PollCache[tuple[str, str, str], ETagCache] = PollCache(lambda _: ETagCache())
@@ -112,7 +112,7 @@ class CIActivities:
                 raise _non_retryable(str(exc)) from exc
             raise
 
-    async def _once(self, github: GitHubApp, spec: WaitForCIInput) -> CIPoll:
+    async def _once(self, github: GitHubAccess, spec: WaitForCIInput) -> CIPoll:
         pr = spec.pr
         if spec.poll == 1:
             await self._reporter.open_step(
@@ -150,7 +150,9 @@ class CIActivities:
         return CIPoll(result=step.result, done=True)
 
     @staticmethod
-    async def _head(github: GitHubApp, spec: WaitForCIInput, notes: list[str], etags: ETagCache) -> BranchHead | None:
+    async def _head(
+        github: GitHubAccess, spec: WaitForCIInput, notes: list[str], etags: ETagCache
+    ) -> BranchHead | None:
         """Read the PR's head (`fact.worker.pr_heads`); None without `own_heads` to check it against, or after a transient error."""
         pr = spec.pr
         if not spec.own_heads:
@@ -169,7 +171,7 @@ class CIActivities:
         return None
 
     @staticmethod
-    async def _no_checks(github: GitHubApp, spec: WaitForCIInput, notes: list[str]) -> Ending | None:
+    async def _no_checks(github: GitHubAccess, spec: WaitForCIInput, notes: list[str]) -> Ending | None:
         """
         No check yet: end the wait if the PR conflicts with its base, or if no CI came within the grace; else None.
 
@@ -210,7 +212,7 @@ class CIActivities:
         return no_ci
 
     @staticmethod
-    async def _poll(github: GitHubApp, pr: PRRef, notes: list[str], etags: ETagCache) -> list[CICheck] | None:
+    async def _poll(github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache) -> list[CICheck] | None:
         """List the checks; None after a transient error, so one bad poll in an hour's wait does not end it."""
         try:
             token = await github.installation_token(pr.repo)  # cached until near expiry
@@ -227,7 +229,7 @@ class CIActivities:
 
     async def _finish(
         self,
-        github: GitHubApp,
+        github: GitHubAccess,
         spec: WaitForCIInput,
         step: StepContext,
         checks: list[CICheck] | None,

@@ -63,7 +63,7 @@ from temporalio import activity
 from temporalio.client import Client, WorkflowHandle, WorkflowHistory
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import WorkflowEnvironment
-from temporalio.worker import Worker
+from temporalio.worker import Interceptor, Worker
 
 
 @dataclass
@@ -262,16 +262,19 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
 
 
 @asynccontextmanager
-async def workers(
+async def workers(  # noqa: PLR0913 - the workflow, its activities and how they run
     client: Client,
     fakes: FakeActivities,
     workflow_cls: type,
     real: Sequence[Callable[..., Any]] = (),
     *,
     cached: bool = True,
+    control_interceptors: Sequence[Interceptor] = (),
 ) -> AsyncIterator[None]:
     """
     Run `workflow_cls` on the fakes, and on the `real` activities given instead of them.
+
+    `control_interceptors`: around the control activities, as the worker runs them (`RunScopeInterceptor`).
 
     Without `cached`, the workflow worker keeps no run in memory: each workflow task replays the run's history, as a
     restarted worker does, and a test may stop it and start another between two tasks.
@@ -330,7 +333,13 @@ async def workers(
             **({} if cached else {"max_cached_workflows": 0}),
         )
         await stack.enter_async_context(workflows)
-        control = Worker(client, task_queue=CONTROL_QUEUE, activities=zones["control"], **OPTIONS)
+        control = Worker(
+            client,
+            task_queue=CONTROL_QUEUE,
+            activities=zones["control"],
+            interceptors=list(control_interceptors),
+            **OPTIONS,
+        )
         await stack.enter_async_context(control)
         workspace = Worker(client, task_queue=RUNNER_QUEUE, activities=zones["workspace"], **OPTIONS)
         await stack.enter_async_context(workspace)

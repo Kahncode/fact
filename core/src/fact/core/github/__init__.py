@@ -1,5 +1,6 @@
 """GitHub access as the fact GitHub App."""
 
+from fact.core.github.access import GitHubAccess
 from fact.core.github.app import (
     AppInfo,
     BotIdentity,
@@ -38,6 +39,7 @@ __all__ = [
     "AppInfo",
     "BotIdentity",
     "ETagCache",
+    "GitHubAccess",
     "GitHubApp",
     "GitHubAppConfigError",
     "GitHubAuthError",

@@ -414,9 +414,10 @@ class StepReporter:
             try:
                 if storage is not None:
                     request = presigned.storage_request(self._http, method, path, *storage())
+                    response = await self._http.send(request, auth=None)  # the URL is its own credential
                 else:
                     request = self._http.build_request(method, self._base + path, **kwargs)
-                response = await self._http.send(request)
+                    response = await self._http.send(request)
                 response.raise_for_status()
             except (httpx.HTTPError, OSError) as exc:
                 log.warning("report_failed", what=what, attempt=retries + 1, error=str(exc) or type(exc).__name__)

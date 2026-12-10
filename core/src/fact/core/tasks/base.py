@@ -17,7 +17,7 @@ from fact.core.tasks.views import TaskView
 from fact.core.types import PRRef, Task
 
 if TYPE_CHECKING:
-    from fact.core.github.app import GitHubApp
+    from fact.core.github.access import GitHubAccess
     from fact.core.project_config import ProjectConfig
     from fact.core.settings import Settings
     from fact.core.tasks.issue_trust import Distrust
@@ -233,11 +233,11 @@ def drop_comment(author: str, note: str = "") -> str:
     return f"{said}\n\n{note.strip()}" if note.strip() else said
 
 
-def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubApp | None = None) -> TaskSource | None:
+def source_for(config: ProjectConfig, settings: Settings, *, app: GitHubAccess | None = None) -> TaskSource | None:
     """
     Return the task source the project's `.fact/project.yaml` names; None when it names none (internal tasks only).
 
-    A `github` source uses `app`, else the process's shared App (`GitHubAppConfigError` while it is not configured).
+    A `github` source uses `app` (a project run's control activities pass their run-scoped access), else the process's shared App (`GitHubAppConfigError` while it is not configured).
     """
     source = config.task_source
     if source is None:

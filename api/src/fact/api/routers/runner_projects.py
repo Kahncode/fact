@@ -25,7 +25,7 @@ from fact.api.deps import get_session
 from fact.api.notification_resolve import resolve
 from fact.api.pools import all_pools
 from fact.api.projects import registered, registered_ref
-from fact.api.routers.notifications import NotificationCreate, create_notification
+from fact.api.routers.notifications import NotificationCreate, record_notification
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
 from fact.core.enums import NotificationType
@@ -120,7 +120,7 @@ async def runner_notification(body: RunnerRefusal, request: Request, session: Se
     notification = NotificationCreate(
         notification_type=NotificationType.ERROR, **body.model_dump(exclude={"refusal"}), refusal=body.refusal
     )
-    await create_notification(notification, Response(), session)
+    await record_notification(notification, Response(), session)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

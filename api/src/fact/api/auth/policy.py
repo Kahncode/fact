@@ -19,8 +19,8 @@ project's pages make, and `stream()` for one public project's topic (`16-decisio
 other route it is 401. Every response about a public project is marked `no_store` on the request's state, which
 `fact.api.middleware.NoStoreMiddleware` turns into `Cache-Control: no-store`, so making it private takes effect at once.
 
-A credential limited to one run (a run token, `Caller.run_id`) passes only `runner(run=True)`, the routes that check
-the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
+A credential limited to one run (a run token, `Caller.run_id`: a GitHub runners job's, or a project run's control
+activities') passes only `runner(run=True)`, the routes that check the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
 
 `mount` refuses a router with a route that declares no policy, or two, as it refuses one with no class, and a `read`
 policy on a method other than GET or HEAD.
@@ -152,7 +152,7 @@ class Policy:
             and caller.run_id is not None
             and not (self.policy_type is PolicyType.RUNNER and self.run)
         ):
-            raise HTTPException(HTTPStatus.FORBIDDEN, "a run token reaches only its run's push tokens and artifacts")
+            raise HTTPException(HTTPStatus.FORBIDDEN, "a run token reaches only its own run's runner routes")
 
     async def _project(self, request: Request, viewer: Viewer) -> None:
         if self.resolver is None or self.action is None:

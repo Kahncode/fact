@@ -7,22 +7,24 @@ files any (`fact.sdk.follow_up_dedupe`). Each is an open issue of the project ca
 (`BODY_START_CHARS`, `body_cut` saying the body goes on): enough to tell whether a follow-up is the same work. Most
 recently updated first, at most `MAX_TASKS` of them, `omitted` counting the rest, so the answer fits the activity's
 payload. Internal tasks (`fact:<project>/<name>`) are left out: a follow-up never adds to one. The worker only, as the
-rest of the mirror's worker routes (`fact.api.routers.tasks`).
+rest of the mirror's worker routes (`fact.api.routers.tasks`), or a run token of a run of that project
+(`fact.api.auth.scope.require_run_project`).
 """
 
 from typing import Annotated
 
-from fact.api.auth import SERVICE
-from fact.api.auth.policy import service
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
+from fact.api.auth.scope import require_run_project
 from fact.api.deps import get_session
 from fact.core.follow_ups import OpenTask, OpenTasks, OpenTaskState
 from fact.core.models import MirroredTask
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter(prefix="/api/v1", dependencies=[SERVICE, service()])
+router = APIRouter(prefix="/api/v1", dependencies=[RUNNER, runner(run=True)])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 
@@ -53,8 +55,9 @@ def _open_task(row: MirroredTask, state: OpenTaskState) -> OpenTask:
 
 
 @router.get("/projects/{project}/open-tasks")
-async def list_open_tasks(project: str, session: Session) -> OpenTasks:
+async def list_open_tasks(project: str, request: Request, session: Session) -> OpenTasks:
     """List the project's open ideas, planned and ready tasks from the mirror, most recently updated first."""
+    await require_run_project(request, session, project)
     query = (
         select(MirroredTask)
         .where(MirroredTask.project == project, MirroredTask.state == "open", MirroredTask.repo.is_not(None))

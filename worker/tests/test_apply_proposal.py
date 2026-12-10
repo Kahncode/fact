@@ -80,7 +80,7 @@ async def test_it_writes_the_proposal_and_hydrates_each_task_written(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = FakeWriter()
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
     hydrated: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -136,7 +136,7 @@ REPORTED = Proposal(
 
 async def _apply(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: ApplyProposalInput) -> list[dict[str, object]]:
     """Apply `spec` twice (a retried Apply); return the bodies posted to the notifications API."""
-    monkeypatch.setattr(task_status, "source_for", lambda *_: NumberingWriter())
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: NumberingWriter())
     sent: list[dict[str, object]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -207,7 +207,7 @@ async def test_a_secret_scrubbed_from_an_issue_it_files_notifies_the_project_onc
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = PostingWriter()
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
     sent: list[dict[str, object]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:

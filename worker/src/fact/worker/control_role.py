@@ -4,9 +4,11 @@
 One workflow worker per served project version on `wf-<project>` (versioned and pinned, `deployments.py`), with the
 version's control activities on the `control` queue (`version_workers.py`). It loads the registered projects (the
 project registry, read from the API, `registry.py`), checks that each sandbox a `docker` version names has its folder
-but builds no image and needs no Docker (the runners build them), makes their versions current
-(the newest generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/`
-versions beside the old ones and drains the old ones (`config_versions.py`). With `--generation`, it records the
+but builds no image and needs no Docker (the runners build them), makes their versions current (the newest
+generation only), notifies the versions it refused, and while it runs loads each project's new `.fact/` versions
+beside the old ones and drains the old ones (`config_versions.py`). Each project's control activities run on the
+credentials of the run they act for (`run_scoped`, `fact.worker.run_scope`); the factory project's keep the App and
+this process's credential. With `--generation`, it records the
 home SHAs the generation's first start loads, then marks the generation started, which the generation's runner waits
 for. Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs in the API now. A worker
 that makes its versions current also serves the factory workflow, `fire_schedule`, unversioned on the `factory` queue
@@ -16,11 +18,13 @@ that makes its versions current also serves the factory workflow, `fire_schedule
 import asyncio
 from contextlib import AsyncExitStack
 
+import httpx
 from fact.core import generations
 from fact.core.activity_contract import CONTROL_QUEUE, FACTORY_QUEUE
+from fact.core.github import GitHubApp
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
-from fact.core.settings import get_settings
+from fact.core.settings import Settings, get_settings
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.factory_worker import factory_worker, serve_while_current
@@ -29,9 +33,25 @@ from fact.worker.loader import factory_sha
 from fact.worker.process import HTTP_TIMEOUT_S, github_app, stop_task, version_ops
 from fact.worker.refusals import notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
+from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
 from fact.worker.runners import LocalRunner
 from fact.worker.scheduler import delete_leftover_schedule
+from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import VersionWorkers
+
+
+async def run_scoped(
+    stack: AsyncExitStack, settings: Settings, http: httpx.AsyncClient, app: GitHubApp | None
+) -> ControlCredentials:
+    """
+    Return the run-scoped credentials of the projects' control activities (`fact.worker.run_scope`).
+
+    Their run tokens are asked with this process's credential (`http`); without the App here, no GitHub access either.
+    """
+    scoped = await stack.enter_async_context(run_http(RunTokens(http, settings.api_url), HTTP_TIMEOUT_S))
+    tokens = scoped_github(scoped, settings.api_url, settings.github_api_url)
+    github = RunScopedGitHub(tokens, api_url=settings.github_api_url) if app is not None else None
+    return ControlCredentials(scoped, github, tokens)
 
 
 async def run_control(generation: str | None = None) -> None:
@@ -51,7 +71,9 @@ async def run_control(generation: str | None = None) -> None:
         if not served.current:
             machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
             await notify_refused(http, settings.api_url, machine)
-        workers = VersionWorkers(client, settings, http, local, github)
+        workers = VersionWorkers(
+            client, settings, http, local, github, control=await run_scoped(stack, settings, http, github)
+        )
         versions = ConfigVersions(
             version_ops(workers, served, await factory_sha(), registry), watch=lambda: still_newest(settings, served)
         )

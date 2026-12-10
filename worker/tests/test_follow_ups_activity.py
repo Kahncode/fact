@@ -93,7 +93,7 @@ async def test_it_files_the_idea_and_lists_the_refused_answers(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = FakeWriter()
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
 
     result = await _activities(tmp_path, client).file_follow_ups(_spec(run_id, rejected=["Ship it (status: extra)"]))
 
@@ -111,7 +111,7 @@ async def test_it_files_the_idea_and_lists_the_refused_answers(
 async def test_a_failure_to_create_is_a_warning_on_a_passed_step(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(task_status, "source_for", lambda *_: FakeWriter(fail=RuntimeError("GitHub is down")))
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: FakeWriter(fail=RuntimeError("GitHub is down")))
 
     result = await _activities(tmp_path, client).file_follow_ups(_spec(run_id))
 
@@ -181,7 +181,7 @@ async def test_the_idea_sends_one_task_filed_and_a_retry_creates_no_second(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = MarkedWriter()
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
     sent = await _file_twice(tmp_path, client, _spec(run_id))
 
     assert len(writer.made) == 1  # the retry finds the idea again by its marker
@@ -209,14 +209,14 @@ async def test_no_follow_up_or_a_failed_create_sends_none(
     case: tuple[Proposal | None, FakeWriter],
 ) -> None:
     proposal, writer = case
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
     assert await _file_twice(tmp_path, client, _spec(run_id, proposal, rejected=["Ship it (status: extra)"])) == []
 
 
 async def test_a_failed_notification_leaves_the_step_passed(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(task_status, "source_for", lambda *_: MarkedWriter())
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: MarkedWriter())
     sent = await _file_twice(tmp_path, client, _spec(run_id), status=500)
 
     assert [n["task_key"] for n in sent] == ["gh:acme/widget#11"] * 2  # tried on each attempt, refused each time
@@ -257,7 +257,7 @@ async def test_an_append_goes_into_the_ideas_body_once_and_a_covered_one_is_only
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     writer = BodyWriter({IDEA_KEY: "The idea.\n\n<!-- fact:proposed r/follow-ups -->\n"})
-    monkeypatch.setattr(task_status, "source_for", lambda *_: writer)
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: writer)
     spec = _spec(run_id, None, appends=[APPEND], covered=[COVERED])
 
     sent = await _file_twice(tmp_path, client, spec)  # a retried activity
@@ -277,7 +277,7 @@ async def test_an_append_goes_into_the_ideas_body_once_and_a_covered_one_is_only
 async def test_the_dedupe_warning_is_the_steps(
     tmp_path: Path, client: httpx.AsyncClient, run_id: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(task_status, "source_for", lambda *_: FakeWriter())
+    monkeypatch.setattr(task_status, "source_for", lambda *_, **__: FakeWriter())
     spec = FileFollowUpsInput(
         run_id=run_id,
         project="acme",

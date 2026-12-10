@@ -47,6 +47,7 @@ from fact.api.routers import (
     runner_github,
     runner_heartbeat,
     runner_projects,
+    runner_runs,
     runs,
     scheduler,
     search,
@@ -151,6 +152,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
     mount(app, pool_pauses.router)
     mount(app, runner_heartbeat.router)
     mount(app, runner_github.router)
+    mount(app, runner_runs.router)
     mount(app, github_jobs.router)
     mount(app, github_dispatches.router)
     mount(app, runner_projects.router)

@@ -4,7 +4,7 @@ An interactive step, for the UI: send, edit, commit, pause (apply, finish anothe
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
 turn runs after the response, and the UI follows it through the session's state and the step's live transcript. A
 person's message carries who sent it, from their sign-in. Each message joins the task's conversation, which the
-workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, the `service` class).
+workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, `runner(run)`: a run token of that run).
 
 Discard, which ends a planning session and deletes its draft, is a task's route (`fact.api.routers.planning_drafts`).
 """
@@ -13,9 +13,10 @@ from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fact.api import audit
-from fact.api.auth import SERVICE, USER
-from fact.api.auth.policy import project, service
+from fact.api.auth import RUNNER, USER
+from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_run
+from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
@@ -177,12 +178,15 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
     return live.session
 
 
-@router.put("/runs/{run_id}/messages/{key}", dependencies=[SERVICE, service()])
-async def record_message(run_id: str, key: Key, body: RecordedMessageIn, session: Session) -> MessageOut:
+@router.put("/runs/{run_id}/messages/{key}", dependencies=[RUNNER, runner(run=True)])
+async def record_message(
+    run_id: str, key: Key, body: RecordedMessageIn, request: Request, session: Session
+) -> MessageOut:
     """Add a message to the run's task's conversation, once per key: recording it again returns the first."""
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
     row = await _message(session, run_id, key)
     if row is None:
         row = TaskMessage(project_id=run.project_id, task_key=run.task_key, run_id=run_id, key=key, **body.model_dump())
