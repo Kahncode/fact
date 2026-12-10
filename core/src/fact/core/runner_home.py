@@ -1,0 +1,50 @@
+"""
+The runner home: where a machine's runner keeps its settings, its secrets and its versions.
+
+It is the platform's user data folder (`%LOCALAPPDATA%/fact` on Windows, `~/Library/Application Support/fact` on
+macOS, `$XDG_DATA_HOME/fact` else `~/.local/share/fact` elsewhere); `FACT_DATA_DIR` overrides it, and the runner's
+`data_dir` is that same folder (`docs/spec/19-cloud.md`, Connecting a runner). It holds:
+
+- `fact.yaml`: `api.url` and `runner.pools`, each entry the pool `<project>/<pool>`, its slots, the variable holding
+  its token (`token_env`), how the runner runs it (`type`) and its sandbox limits; never a token value;
+- `.env`: the pool tokens (`FACT_POOL_TOKEN_<n>`) and the secrets every pool shares;
+- `pools/<project>.<pool>.env` (optional): any key it sets wins over `.env` for that pool alone.
+
+Both files are read through `Settings` (`fact.core.settings.config_file`: an installed `fact` reads this `fact.yaml`)
+and read again by the runner every minute, so a pool joined or left needs no restart (`fact runner join`, `leave`).
+"""
+
+import os
+import sys
+from pathlib import Path
+
+from fact.core.pools import pool_slug
+
+DATA_DIR_VAR = "FACT_DATA_DIR"
+APP_FOLDER = "fact"
+POOLS_DIR = "pools"  # `pools/<project>.<pool>.env`, beside `fact.yaml`
+HEARTBEATS_SUBDIR = "run/heartbeats"  # in `data_dir`, `<generation>.json`: each runner process's last heartbeat
+
+
+def platform_data_dir() -> Path:
+    """Return the platform's user data folder for fact, without `FACT_DATA_DIR`."""
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        base = Path(local) if local else Path.home() / "AppData" / "Local"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        xdg = os.environ.get("XDG_DATA_HOME")
+        base = Path(xdg) if xdg else Path.home() / ".local" / "share"
+    return base / APP_FOLDER
+
+
+def runner_home() -> Path:
+    """Return the runner home: `FACT_DATA_DIR` when set, else the platform's user data folder."""
+    override = os.environ.get(DATA_DIR_VAR)
+    return Path(override).expanduser() if override else platform_data_dir()
+
+
+def pool_env_file(folder: Path, pool: str) -> Path:
+    """Return the env file of `pool` (`<project>/<pool>`) in `folder` (the one holding `fact.yaml`)."""
+    return folder / POOLS_DIR / f"{pool_slug(pool)}.env"
