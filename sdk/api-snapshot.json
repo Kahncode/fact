@@ -1442,6 +1442,14 @@
       },
       "signature": "(*, title: <class 'str'>, body: <class 'str'>) -> None"
     },
+    "PendingGate": {
+      "entry_type": "class",
+      "members": {
+        "answered": "property -> bool",
+        "wait": "async def (self) -> GateAnswer"
+      },
+      "signature": "(human: HumanSteps, gate: OpenGate, step_id: str | None) -> None"
+    },
     "Proposal": {
       "entry_type": "class",
       "members": {
@@ -1733,6 +1741,7 @@
         "input": "property -> RunInput",
         "light_workspace": "attribute: ClassVar[bool]",
         "manifest": "classmethod () -> list[dict[str, Any]]",
+        "open_gate": "async def (self, stage: Stage | str, details: dict[str, Any] | None = None) -> PendingGate",
         "planning": "attribute: ClassVar[bool]",
         "prs": "property -> list[PRRef]",
         "rework": "async def (self, context: str) -> Review | None",
@@ -1946,5 +1955,5 @@
       "passed": 0
     }
   },
-  "version": "0.16.1"
+  "version": "0.16.2"
 }
