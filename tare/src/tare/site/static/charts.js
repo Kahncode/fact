@@ -86,6 +86,21 @@ const TareCharts = (() => {
       }));
   }
 
+  // A share (%) of the lines a bucket's days added that met one fate within a window: summed over its days, so a
+  // week weighs each day by what it added. None when no day of the bucket has the window matured.
+  const fateShare = (window, fate) => (bucket) => {
+    const found = bucket.days.map((day) => get(day, `rework.${window}`)).filter((value) => value != null);
+    const added = found.reduce((total, value) => total + value.added, 0);
+    if (!found.length || !added) return null;
+    return Math.round((1000 * found.reduce((total, value) => total + value[fate], 0)) / added) / 10;
+  };
+
+  const fateLines = (window) => () => [
+    { label: "survived", value: fateShare(window, "survived") },
+    { label: "moved", value: fateShare(window, "moved") },
+    { label: "reworked", value: fateShare(window, "reworked") },
+  ];
+
   // Every chart: its section, title, a note on what it measures, its form, and its lines (`series(allDays)`).
   // `log`: the scale control applies; `stacked`: bars stacked; `weekly`: always by week, whatever the resolution.
   const CHARTS = [
@@ -134,6 +149,15 @@ const TareCharts = (() => {
         { label: "median", value: spread(median) },
         { label: "smallest", value: spread((sizes) => Math.min(...sizes)) },
       ] },
+    { section: "rework", title: "Rework rate", note: "Lines added in a week then changed or deleted, % of them",
+      weekly: true, series: () => [
+        { label: "within 14 days", value: fateShare(14, "reworked") },
+        { label: "within 30 days", value: fateShare(30, "reworked") },
+      ] },
+    { section: "rework", title: "Fate at 14 days", note: "Lines added in a week, % survived, moved or reworked",
+      type: "bar", stacked: true, weekly: true, series: fateLines(14) },
+    { section: "rework", title: "Fate at 30 days", note: "Lines added in a week, % survived, moved or reworked",
+      type: "bar", stacked: true, weekly: true, series: fateLines(30) },
   ];
 
   return { CHARTS, buckets, get };

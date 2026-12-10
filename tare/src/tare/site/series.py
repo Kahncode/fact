@@ -81,6 +81,24 @@ def _layout(layout: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+REWORK_COUNTS = ("added", "survived", "moved", "reworked")
+
+
+def _rework(record: dict[str, Any]) -> dict[str, Any]:
+    """Each matured window: its line counts, per module, and the reworked lines of each file that has some."""
+    found = {}
+    for window, fate in sorted(record.get("rework", {}).items(), key=lambda pair: int(pair[0])):
+        found[window] = {
+            **{name: fate.get(name, 0) for name in REWORK_COUNTS},
+            "modules": {
+                name: {key: counts.get(key, 0) for key in ("added", "reworked")}
+                for name, counts in fate.get("modules", {}).items()
+            },
+            "files": {path: counts.get("reworked", 0) for path, counts in fate.get("files", {}).items()},
+        }
+    return found
+
+
 def point(record: dict[str, Any]) -> dict[str, Any]:
     """One day of the series: its commit and versions, and the numbers of each section of the page."""
     return {
@@ -91,5 +109,6 @@ def point(record: dict[str, Any]) -> dict[str, Any]:
         "growth": _growth(record.get("lines", {})),
         "slop": _slop(record),
         "structure": _structure(record),
+        "rework": _rework(record),
         "layout": _layout(record.get("layout", {})),
     }
