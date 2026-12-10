@@ -3740,6 +3740,18 @@
             ],
             "title": "Notification Id"
           },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
           "pool": {
             "anyOf": [
               {
@@ -3750,6 +3762,11 @@
               }
             ],
             "title": "Pool"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
           },
           "refusal": {
             "anyOf": [

@@ -102,6 +102,8 @@ class ProjectProblem(BaseModel):
     pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
     machine_id: str | None = None  # the runner it is about
     refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
+    paused_until: datetime | None = None  # a usage reserve's pause: when it ends (the UI shows it in local time)
+    reason: str = ""  # a pool pause's reason, as its sender wrote it
 
 
 @dataclass(frozen=True)
@@ -254,7 +256,17 @@ def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
             who = pause.set_by.removeprefix("person ")
             title = f'Runner pool `{name}` paused by {who}: "{pause.reason}"'
         key = f"{NotificationType.POOL_PAUSED}:{state.project}:{pause.pool}:{case}"
-        found.append(ProjectProblem(case=case, severity=severity, title=title, dedupe_key=key, pool=pause.pool))
+        found.append(
+            ProjectProblem(
+                case=case,
+                severity=severity,
+                title=title,
+                dedupe_key=key,
+                pool=pause.pool,
+                paused_until=pause.paused_until,
+                reason=pause.reason,
+            )
+        )
     return found
 
 

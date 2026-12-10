@@ -95,7 +95,7 @@ def test_rejecting_window_is_full_and_reasons_name_it() -> None:
     usage = ClaudeUsage(windows=(UsageWindow(name="five_hour", utilization=0.1, resets_at=RESET, rejected=True),))
     windows = reserve_windows(usage, ClaudeSettings())
     assert windows[0].full
-    assert full_reason(windows) == "five_hour 10% (reserve 10%) resets 2026-11-26 18:00 UTC"
+    assert full_reason(windows) == "five_hour 10% (reserve 10%)"
 
 
 def test_an_account_inside_its_reserve_is_paused_until_its_reset() -> None:
