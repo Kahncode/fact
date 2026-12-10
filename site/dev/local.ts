@@ -1,5 +1,5 @@
 // The signup with no accounts, for the local preview: the confirmation link printed to the console instead of mailed,
-// the list kept in site/.dev-contacts.json (git-ignored). Node only; never on Pages (src/signup/pages.ts).
+// the list kept in site/.dev-contacts.json (git-ignored). Node only; never on Cloudflare (src/signup/cloudflare.ts).
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { Contacts, Mail, Mailer } from "../src/signup/resend.ts";
 

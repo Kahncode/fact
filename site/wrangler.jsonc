@@ -1,7 +1,17 @@
-// Cloudflare Pages: the static build in dist/, Pages Functions from functions/ (the signup, docs/spec/20-site.md).
-// The Pages project is connected by a person; CI only builds.
+// Cloudflare Workers with static assets: the Worker src/worker.ts answers the signup under /api/ (docs/spec/20-site.md)
+// and serves the static build in dist/ for every other path. A person connects the Worker to the repository (Workers
+// Builds: build `pnpm build`, deploy `npx wrangler deploy`, site/README.md, Hosting); CI only builds.
 {
   "name": "fact-site",
+  "main": "./src/worker.ts",
   "compatibility_date": "2026-12-01",
-  "pages_build_output_dir": "./dist",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // only /api/ reaches the Worker first; every other path is answered from dist/ without running it
+    "run_worker_first": ["/api/*"],
+  },
+  // the signup's variables and secrets are set in the dashboard, never here: a deploy keeps them
+  "keep_vars": true,
+  "preview_urls": true,
 }
