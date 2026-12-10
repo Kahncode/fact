@@ -1,4 +1,7 @@
-"""The `tare` command: `tare detect` shows the layout tare finds, `tare collect` fills the store."""
+"""
+The `tare` command: `tare detect` shows the layout tare finds, `tare collect` fills the store, `tare build-site` writes
+the dashboard from it.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,7 @@ from tare import __version__, backfill, tools
 from tare.config import CONFIG_FILE, ConfigError, load
 from tare.detect import detect
 from tare.gitutil import GitError, is_repository, toplevel
+from tare.site.build import build
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -29,7 +33,21 @@ def _parser() -> argparse.ArgumentParser:
     collect.add_argument("--ref", default="HEAD", help="the branch measured (default: HEAD)")
     collect.add_argument("--force", action="store_true", help="measure the stored days again")
     collect.add_argument("--config", type=Path, help=f"the config to apply (default: the repository's {CONFIG_FILE})")
+    site = commands.add_parser("build-site", help="write the static dashboard of the store into a folder")
+    site.add_argument("--data", type=Path, default=Path("data"), help="the store's folder (default: ./data)")
+    site.add_argument("--out", type=Path, default=Path("site"), help="the site's folder (default: ./site)")
+    site.add_argument("--title", help="the page's title (default: the name of the repository here)")
     return parser
+
+
+def _build_site(args: argparse.Namespace) -> int:
+    if not args.data.is_dir():
+        print(f"error: {args.data} is not a folder", file=sys.stderr)
+        return 1
+    title = args.title or (toplevel(Path()).name if is_repository(Path()) else "tare")
+    out = build(args.data, args.out, title)
+    print(f"site written to {out}")
+    return 0
 
 
 def _detect(args: argparse.Namespace) -> int:
@@ -64,7 +82,8 @@ def _collect(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     try:
-        return _detect(args) if args.command == "detect" else _collect(args)
+        commands = {"detect": _detect, "collect": _collect, "build-site": _build_site}
+        return commands[args.command](args)
     except (ConfigError, GitError, tools.ToolError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1

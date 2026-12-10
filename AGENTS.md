@@ -52,7 +52,7 @@ fact/
 ├── factory/.fact/         the factory project's config and workflows (`_factory`, a system name), loaded from the factory's pin
 ├── docs/spec/             design, one file per section (start at README.md)
 ├── docs/brand/            brand: voice guidelines (voice.md), brandbook and discovery interview (README.md)
-├── .github/workflows/     CI (ci.yaml, which deploys a version bump of `main` to Railway) and railway-plan.yaml
+├── .github/workflows/     CI (ci.yaml, which deploys a version bump of `main` to Railway), railway-plan.yaml and tare.yaml (tare's daily dashboard on GitHub Pages, through the composite action `tare/action.yml`; data on the orphan branch `tare-data`)
 ├── .agents/skills/        shared agent skills (canonical)
 ├── .agents/agents/        subagent definitions (canonical)
 └── .claude/               hooks, settings; skills/ and agents/ are gitignored projections of .agents/

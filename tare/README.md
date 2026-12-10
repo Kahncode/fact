@@ -45,6 +45,7 @@ uv tool install ./tare        # or, inside tare/: uv sync, then uv run tare ...
 | `tare collect` | Measure every day not stored yet, from the first commit to today, into `./data/YYYY-MM-DD.json` |
 | `tare collect --since 2026-11-01` | The same from a given day (`--until` ends earlier, `--ref` measures another branch) |
 | `tare collect --force` | Measure the stored days of the range again |
+| `tare build-site` | Write the dashboard of `./data` into `./site` (`--data`, `--out`, `--title`, default the repository's name) |
 
 A day's record is the last commit of that UTC day on the branch's first-parent history (the last one before it on a
 day without commits), checked out in a temporary git worktree (LFS objects stay pointers). A day whose commit is the
@@ -58,7 +59,8 @@ stopped; a stored day is never measured again unless `--force` says so.
   installed), `schema`
 - `layout`: what detection found, as `tare detect` prints it
 - `lines` (scc): files, lines, code, comment, blank and bytes in total, per category (`app`, `test`, `docs`,
-  `generated`), per language (with its categories) and per module; excluded files are left out
+  `generated`), per language (with its categories) and per module, and `file_size`: the code lines per app and test
+  file (average, p95, max, distribution); excluded files are left out
 - `functions` (lizard): count, length and cyclomatic complexity (average, p95, max, distribution) of the app and test
   functions, also per category and per language; generated files are left out
 - `duplication` (jscpd, default thresholds): duplicated lines and their share of the code, the number of duplicated
@@ -67,6 +69,70 @@ stopped; a stored day is never measured again unless `--force` says so.
   they are) with its bytes, lines and estimated tokens (bytes / 4)
 - `git`: the day's commits (merges left out), lines added and removed, net growth, files changed, the largest commit
 - `plugins`: the metrics of each language plugin whose language the tree has files of
+
+## The dashboard
+
+`tare build-site` writes a static page (HTML, CSS, vanilla JS and Chart.js, loaded from jsDelivr with its integrity
+hash) and `data.json`, the stored days reduced to what the charts draw. Serve the folder over HTTP to open it
+(`python -m http.server -d site`; the page fetches `data.json`, which a `file://` page cannot). It is titled with the
+repository's name, follows the system's light or dark theme (or the one picked), and has controls for the range (all,
+90 days, 30 days), the resolution (daily, weekly: a level takes the week's last day, churn and net growth sum its days)
+and a log or linear scale. Its sections:
+
+- **Growth**: code lines of app, test and docs; the test ratio; code lines per module.
+- **Slop signals**: markdown lines; comment share; agent instruction files (tokens); duplication; churn per day; net
+  growth per week; suppressions.
+- **Structure**: cyclomatic and cognitive complexity (avg, p95, max) next to function length; the function length and
+  file size distributions; the modules count and the size of the largest, median and smallest module.
+- **Detected layout** of any day, and the tool versions per day.
+
+A metric a day does not hold (an older snapshot, a language without the plugin that measures it) leaves a gap. The
+site depends only on the data and the title: built again from the same data, it is the same, byte for byte.
+
+## Publish a dashboard on GitHub Pages
+
+The composite action `Kahncode/fact/tare` runs the whole daily cycle. It checks the repository out with its full
+history and its data branch (an orphan branch holding only the daily JSON files, `tare-data` unless `data-branch` says
+otherwise, created on the first run), installs this tare with its locked dependencies, scc and jscpd at pinned versions,
+measures every day not stored yet up to yesterday (UTC; so each stored day is whole, and a rerun the same day adds no
+file and deploys the same page), commits the new days to the data branch, builds the page and deploys it with GitHub
+Pages' deploy action. Nothing is committed to the measured branch, so the daily run starts no CI and leaves its history
+alone. The first run measures every day from the first commit, which takes a while on a long history.
+
+To adopt it in another repository:
+
+1. Turn GitHub Pages on, once: **Settings > Pages > Build and deployment > Source: GitHub Actions**.
+2. Add one workflow file, `.github/workflows/tare.yaml`:
+
+   ```yaml
+   name: tare
+   on:
+     schedule:
+       - cron: "17 3 * * *"   # once a day, UTC
+     workflow_dispatch:
+   permissions:
+     contents: write          # the data branch
+     pages: write
+     id-token: write          # GitHub Pages' deploy
+   concurrency:
+     group: tare
+     cancel-in-progress: false
+   jobs:
+     dashboard:
+       runs-on: ubuntu-latest
+       environment:
+         name: github-pages
+         url: ${{ steps.tare.outputs.page-url }}
+       steps:
+         - id: tare
+           uses: Kahncode/fact/tare@main   # or a commit SHA, to pin tare
+   ```
+
+3. Optionally, a `tare.yaml` at the repository's root (below) to correct what detection finds.
+
+Inputs: `data-branch` (default `tare-data`), `title` (default the repository, `owner/name`) and `token` (default the
+job's `GITHUB_TOKEN`). Output: `page-url`. fact runs its own dashboard this way (`.github/workflows/tare.yaml`, which
+checks out `tare/` and calls `uses: ./tare`).
 
 ## Detection
 
