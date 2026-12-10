@@ -76,7 +76,7 @@ Connecting a runner from onboarding and Settings' Runners section, with the runn
 
 | Item | Issue |
 |---|---|
-| Code quality monitoring, analysis and dashboards (Peter's dashboards): tare, the codebase metrics collector, its public dashboard and Action, and its move to its own repository | #777, #778, #779, #780, #784, #781 (needs you) |
+| Code quality monitoring, analysis and dashboards (Peter's dashboards): tare, the codebase metrics collector, its public dashboard and Action, and its move to its own repository (https://github.com/Kahncode/tare) | #777, #778, #779, #780, #784, #781 |
 | Docs website: SDK reference, `.fact/` authoring, runner setup | no issue |
 | AI edit: change a project's `.fact/` with an agent, a PR a person merges (`16-decisions.md`, AI edit); then Fix with AI #366 | #840, #841, #366 |
 
