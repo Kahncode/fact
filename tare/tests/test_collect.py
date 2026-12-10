@@ -39,6 +39,7 @@ def test_a_snapshot_holds_every_metric_with_no_config(tmp_path: Path) -> None:
     assert {"Python", "TypeScript", "Markdown"} <= set(lines["by_language"])
     assert set(lines["by_module"]) == {".", "web"}
     assert lines["by_category"]["test"]["files"] == 2
+    assert sum(lines["file_size"]["distribution"].values()) == lines["by_category"]["app"]["files"] + 2
     assert lines["by_language"]["Python"]["categories"]["app"]["code"] > 0
     assert found["functions"]["functions"] > 0
     assert found["functions"]["cyclomatic"]["max"] == 3

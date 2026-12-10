@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{{title}} · tare</title>
+    <link rel="stylesheet" href="style.css" />
+    <script
+      src="https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js"
+      integrity="sha384-15+MaZPOQzB6LgzespevqKOM2SRE6r5627BhWsFOtm0OQQS0adbw35Gsmt3mxPVE"
+      crossorigin="anonymous"
+      defer
+    ></script>
+    <script src="charts.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="heading">
+        <h1>{{title}}</h1>
+        <p class="subtitle" id="span">Codebase metrics over time, measured by tare</p>
+      </div>
+      <form class="controls" id="controls" aria-label="Chart controls">
+        <fieldset>
+          <legend>Range</legend>
+          <label><input type="radio" name="range" value="all" checked /> All</label>
+          <label><input type="radio" name="range" value="90" /> 90 days</label>
+          <label><input type="radio" name="range" value="30" /> 30 days</label>
+        </fieldset>
+        <fieldset>
+          <legend>Resolution</legend>
+          <label><input type="radio" name="resolution" value="daily" checked /> Daily</label>
+          <label><input type="radio" name="resolution" value="weekly" /> Weekly</label>
+        </fieldset>
+        <fieldset>
+          <legend>Scale</legend>
+          <label><input type="radio" name="scale" value="linear" checked /> Linear</label>
+          <label><input type="radio" name="scale" value="log" /> Log</label>
+        </fieldset>
+        <fieldset>
+          <legend>Theme</legend>
+          <label><input type="radio" name="theme" value="auto" checked /> Auto</label>
+          <label><input type="radio" name="theme" value="light" /> Light</label>
+          <label><input type="radio" name="theme" value="dark" /> Dark</label>
+        </fieldset>
+      </form>
+    </header>
+    <main>
+      <p class="empty" id="empty" hidden>No day is stored yet: run <code>tare collect</code>, then build the site again.</p>
+      <section id="growth" aria-labelledby="growth-title">
+        <h2 id="growth-title">Growth</h2>
+        <div class="grid" data-section="growth"></div>
+      </section>
+      <section id="slop" aria-labelledby="slop-title">
+        <h2 id="slop-title">Slop signals</h2>
+        <div class="grid" data-section="slop"></div>
+      </section>
+      <section id="structure" aria-labelledby="structure-title">
+        <h2 id="structure-title">Structure</h2>
+        <div class="grid" data-section="structure"></div>
+      </section>
+      <section id="layout" aria-labelledby="layout-title">
+        <h2 id="layout-title">Detected layout</h2>
+        <div class="card">
+          <label class="day-picker">Day <select id="day"></select></label>
+          <div class="layout-tables" id="layout-tables"></div>
+        </div>
+        <h2>Tool versions</h2>
+        <div class="card table-scroll" id="tools"></div>
+      </section>
+    </main>
+    <footer class="foot">
+      Built by <a href="https://github.com/Kahncode/fact/tree/main/tare">tare</a> from <a href="data.json">data.json</a>.
+    </footer>
+  </body>
+</html>
