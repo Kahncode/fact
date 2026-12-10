@@ -7,7 +7,8 @@ The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
   (`fact.api.project_access.sign_in`); an account with no role on any project and no factory admin flag gets 403 and
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
-  carried in the cookie; all null for a local sign-in or a service token); the UI sends a 401 to its login page
+  carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
+  UI's Admin entry; the local sign-in is one); the UI sends a 401 to its login page
 - `POST /api/v1/auth/logout` (`user`): clear the session cookie
 
 The JWT is that first route's credential: without one, or with one that is not valid (badly signed, expired, another
@@ -18,6 +19,7 @@ from dataclasses import replace
 from http import HTTPStatus
 
 from fact.api.auth import USER, AuthClass, Requires
+from fact.api.auth.access import is_factory_admin
 from fact.api.auth.authenticator import BEARER, Caller
 from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.policy import signed_in
@@ -38,6 +40,7 @@ class SessionOut(BaseModel):
     email: str | None = None
     avatar_url: str | None = None  # an https URL
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
+    factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
 
 
 class SupabaseJwt(Requires):
@@ -86,6 +89,7 @@ async def read_session(request: Request) -> SessionOut:
         email=identity.email,
         avatar_url=identity.avatar_url,
         provider=identity.provider,
+        factory_admin=is_factory_admin(request.state.viewer),
     )
 
 

@@ -6605,6 +6605,11 @@
             ],
             "title": "Email"
           },
+          "factory_admin": {
+            "default": false,
+            "title": "Factory Admin",
+            "type": "boolean"
+          },
           "name": {
             "anyOf": [
               {
