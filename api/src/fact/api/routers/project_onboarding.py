@@ -66,10 +66,11 @@ router = APIRouter(prefix="/api/v1")  # each route declares its class: `activate
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 ABANDONED = "abandoned"
+PROJECT_NAME_MAX_CHARS = 200
 
 
 class ProjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200, pattern=PROJECT_NAME)
+    name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX_CHARS, pattern=PROJECT_NAME)
     home: str = Field(max_length=300)  # GitHub "owner/repo", which will hold the project's `.fact/`
     # the template's options; a home with `.fact/project.yaml` keeps its own and uses only `runner_pool`'s answer
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)

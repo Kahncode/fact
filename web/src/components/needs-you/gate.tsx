@@ -8,6 +8,7 @@ import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { Field } from "@/components/ui/input";
+import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 import { Textarea } from "@/components/ui/textarea";
 
 // A gate's card: its question, a reply, then Approve or Reject. The inbox drives it (its `a`/`x` shortcuts and its own
@@ -29,13 +30,14 @@ export interface GateControls {
 export function GateCard({ question, controls }: { question: string; controls: GateControls }) {
   const { note, onNote, onDecide, answering, error, shortcuts = false } = controls;
   const form = useId();
+  const blocked = answering !== undefined || noteTooLong(note);
   const body = (
     <form
       id={form}
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        onDecide("approve");
+        if (!blocked) onDecide("approve");
       }}
     >
       {question && (
@@ -43,7 +45,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
           <LinkifiedText text={question} />
         </p>
       )}
-      <Field label="Your answer">
+      <Field label="Your answer" limit={{ value: note, max: GATE_NOTE_MAX }}>
         <Writes className="flex w-full flex-col">
           {(readOnly) => (
             <Textarea
@@ -67,7 +69,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         type="submit"
         form={form}
         size="sm"
-        disabled={answering !== undefined}
+        disabled={blocked}
         pending={answering === "approve"}
       >
         <Icon name="approve" />
@@ -78,7 +80,7 @@ export function GateCard({ question, controls }: { question: string; controls: G
         type="button"
         size="sm"
         variant="secondary"
-        disabled={answering !== undefined}
+        disabled={blocked}
         pending={answering === "reject"}
         onClick={() => {
           onDecide("reject");

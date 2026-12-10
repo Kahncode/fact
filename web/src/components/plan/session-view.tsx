@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { LIMITS } from "@/api/limits";
 import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader } from "@/components/plan/plan-header";
@@ -98,6 +99,7 @@ export function SessionView({
             <Composer
               guide={guide}
               value={model.composing}
+              max={LIMITS.MessageIn.text}
               onChange={model.setComposing}
               onSend={model.onSend}
               canSend={waiting}
@@ -153,6 +155,7 @@ export function FirstMessage({
   panel,
   commit,
   value,
+  max,
   onChange,
   onSend,
   pending,
@@ -162,6 +165,8 @@ export function FirstMessage({
   placeholder,
 }: Frame & {
   value: string;
+  /** The API's longest first message (`LIMITS`), of the call Send makes. */
+  max: number;
   onChange: (text: string) => void;
   onSend: (text: string) => void;
   pending: boolean;
@@ -198,6 +203,7 @@ export function FirstMessage({
           <Composer
             guide={guide}
             value={value}
+            max={max}
             onChange={onChange}
             onSend={onSend}
             canSend

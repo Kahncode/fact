@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { notificationQuery, runQuery } from "@/api/queries";
 import { useInboxActions, type Decision } from "@/components/inbox/actions";
 import { gateOf, type Notification } from "@/components/inbox/model";
+import { noteTooLong } from "@/lib/gate-note";
 
 /** Mark the opened item read once, when it is opened unread by one who may (read is the item's, for everyone). */
 function useMarkRead(
@@ -88,7 +89,7 @@ export function useOpened(
   // an open gate: what Approve and Reject answer
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
   const decide = (decision: Decision) => {
-    if (!opened?.run_id || !gateId || !decidable) {
+    if (!opened?.run_id || !gateId || !decidable || noteTooLong(note)) {
       return;
     }
     const id = opened.id;

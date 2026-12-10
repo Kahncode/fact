@@ -1,0 +1,72 @@
+import { expect, test } from "vitest";
+
+import { LIMITS } from "@/api/limits";
+
+// Every request field the API limits (`maxLength` in api/openapi.json, generated into `LIMITS`; `pnpm gen:api:check`
+// keeps it current) is either a UI field showing that limit (DESIGN.md, Components: Field, Limit) or listed here as one
+// no person types. A new limited field fails this test until it is one or the other.
+
+/** The source files whose field uses `LIMITS.<schema>.<field>`. */
+const TYPED: Record<string, string[]> = {
+  "DropIn.note": ["/src/components/tasks/drop-task.tsx"],
+  "EditIn.message": ["/src/components/plan/edit-parts.tsx"],
+  "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
+  "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
+  "MessageIn.text": ["/src/components/plan/session-view.tsx"],
+  "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
+  "PoolTokenCreate.name": ["/src/components/runners/connect-runner.tsx"],
+  "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],
+  "ReleaseIn.instructions": ["/src/components/needs-you/held.tsx"],
+  // Run now, and a message continuing an AI edit (its run's instructions)
+  "RunStart.instructions": [
+    "/src/components/tasks/run-now-form.tsx",
+    "/src/components/plan/edit-parts.tsx",
+  ],
+  "SessionIn.message": ["/src/routes/plan.tsx"],
+  "StopIn.reason": ["/src/components/run/run-actions.tsx"],
+};
+
+/** Limited fields no person types in the UI: picked, fixed, or sent by a runner, the worker or the service. */
+const NOT_TYPED = new Set([
+  "Closing.reason", // the worker's
+  "GitHubDispatchIn.repository", // the worker's
+  "NotificationCreate.dedupe_key", // the worker's
+  "NotificationCreate.title",
+  "ProjectCreate.home", // picked from the repositories the App reaches
+  "RecordedMessageIn.author", // the worker's
+  "RecordedMessageIn.stage_id",
+  "RefusalResolve.dedupe_key", // the worker's
+  "RouteHoldsRelease.build_id", // the control worker's
+  "RunTokenIn.project", // a runner's
+  "RunTokenIn.workflow_id",
+  "RunUpdate.config_version", // the worker's
+  "RunUpdate.fact_version",
+  "RunUpdate.home_sha",
+  "RunUpdate.worker_version",
+  "RunnerHeartbeatIn.machine_id", // a runner's
+  "RunnerRefusal.dedupe_key", // a runner's
+  "RunnerRefusal.title",
+  "RunnerResolve.dedupe_key", // a runner's
+  "StepCreate.name", // the worker's
+  "fact__api__run_schemas__OutputIn.state", // the worker's
+]);
+
+const SOURCES = import.meta.glob<string>(["/src/**/*.{ts,tsx}", "!/src/**/*.test.{ts,tsx}"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+const LIMITED = Object.entries(LIMITS).flatMap(([schema, fields]) =>
+  Object.keys(fields).map((field) => `${schema}.${field}`),
+);
+
+test("every limited request field is a UI field with its limit, or one no person types", () => {
+  expect([...Object.keys(TYPED), ...NOT_TYPED].sort()).toEqual([...LIMITED].sort());
+});
+
+test.each(Object.entries(TYPED))("%s: its field takes the generated limit", (field, files) => {
+  for (const file of files) {
+    expect(SOURCES[file], file).toContain(`LIMITS.${field}`);
+  }
+});

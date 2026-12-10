@@ -8,7 +8,13 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", "playwright-report", "test-results", "src/api/schema.ts"]),
+  globalIgnores([
+    "dist",
+    "playwright-report",
+    "test-results",
+    "src/api/schema.ts",
+    "src/api/limits.ts",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [

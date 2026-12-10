@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
 import { useStartEdit } from "@/api/edit-queries";
 import { Icon } from "@/components/icons";
 import { Composer } from "@/components/plan/composer";
@@ -181,6 +182,8 @@ export function EditEnded({
   const start = useStartEdit(project);
   const [composing, setComposing] = useState(message ?? "");
   const draft = edit.state === "draft";
+  // a message resuming a draft or continuing an open PR is its run's instructions, whose limit is lower
+  const continues = draft || edit.state === "open_pr";
   const go = (text: string) => {
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
     start.mutateAsync(text).then(onStarted, () => undefined);
@@ -195,6 +198,7 @@ export function EditEnded({
       <Composer
         guide={<Callout>{startWords(edit)}</Callout>}
         value={composing}
+        max={continues ? LIMITS.RunStart.instructions : LIMITS.EditIn.message}
         onChange={setComposing}
         onSend={go}
         canSend
