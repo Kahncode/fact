@@ -1,12 +1,14 @@
 """
 A runner pool's pause (`docs/spec/19-cloud.md`, A runner pool can be paused; `fact.api.pool_pauses`).
 
-- `PUT /api/v1/pools/{project}/{pool}/pause` (`until`, `reason`; class `pool`): a runner of the pool (keyed
-  `<project>/<pool>`), with its pool token (the factory's own credential locally), or a person. A runner only moves `until` later: an earlier one leaves the stored
-  pause as it is (`changed` false). Who set it is recorded: `runner <machine id>`, or `person <who>`. While it holds,
-  `start_next` starts no new task in the pool nor in the pools its `blocks` names.
-- `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only): clears it, then calls `start_ready` for the pool and the pools
-  it blocks, after the response.
+- `PUT /api/v1/pools/{project}/{pool}/pause` (`until`, `reason`; class `pool`, policy `pool_writer()`): a runner of
+  the pool (keyed `<project>/<pool>`), with its pool token (the factory's own credential locally), until `until`; or a
+  person, an admin of the pool's project or a factory admin, with no `until`: a person's pause has no end, it lasts
+  until a person resumes the pool. A runner only moves `until` later: an earlier one, or any while a person's pause
+  holds, leaves the stored pause as it is (`changed` false). Who set it is recorded: `runner <machine id>`, or
+  `person <who>`. While it holds, `start_next` starts no new task in the pool nor in the pools its `blocks` names.
+- `DELETE /api/v1/pools/{project}/{pool}/pause` (a person only: an admin of the pool's project or a factory admin):
+  clears it, a runner's too, then calls `start_ready` for the pool and the pools it blocks, after the response.
 
 The pause shows in `GET /api/v1/pools` and the scheduler preview (`PoolLoad.pause`).
 """
@@ -18,7 +20,7 @@ from fact.api import audit, pool_pauses
 from fact.api.auth import POOL, USER
 from fact.api.auth.authenticator import MACHINE_HEADER, Caller
 from fact.api.auth.classes import AuthClass
-from fact.api.auth.policy import factory_admin, pool_writer
+from fact.api.auth.policy import pool_writer
 from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.pools import all_pools
@@ -35,7 +37,7 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 
 class PauseIn(BaseModel):
-    until: datetime  # an offset-less time is UTC
+    until: datetime | None = None  # a runner's, required (an offset-less time is UTC); a person's pause has none
     reason: str = Field(min_length=1, max_length=2000)
 
 
@@ -64,19 +66,24 @@ async def _setter(request: Request, session: AsyncSession) -> tuple[str, bool]:
 
 @router.put("/pools/{project}/{pool}/pause", dependencies=[POOL, pool_writer()])
 async def pause_pool(project: str, pool: str, body: PauseIn, request: Request, session: Session) -> PauseSet:
-    """Pause the pool until `until`; a runner only moves the end later."""
+    """Pause the pool: a runner until `until`, only ever later; a person with no end."""
     key = pool_key(project, pool)
     await _defined(request, session, key)
     set_by, only_later = await _setter(request, session)
+    if only_later and body.until is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "a runner pauses a pool until a time: send `until`")
+    if not only_later and body.until is not None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "a person's pause has no end: send no `until`")
     pause, changed = await pool_pauses.set_pause(session, key, body.until, body.reason, set_by, only_later=only_later)
-    if changed:  # a person's (a runner is no actor: nothing recorded)
-        await audit.record(session, request, "pool.pause", key, detail={"until": pause.paused_until.isoformat()})
+    if changed:  # a person's is recorded (a runner is no actor: nothing recorded)
+        until = pause.paused_until.isoformat() if pause.paused_until is not None else None
+        await audit.record(session, request, "pool.pause", key, detail={"until": until, "reason": body.reason})
         await session.commit()
     return PauseSet(pause=pause, changed=changed)
 
 
 @router.delete(
-    "/pools/{project}/{pool}/pause", status_code=status.HTTP_204_NO_CONTENT, dependencies=[USER, factory_admin()]
+    "/pools/{project}/{pool}/pause", status_code=status.HTTP_204_NO_CONTENT, dependencies=[USER, pool_writer()]
 )
 async def clear_pool_pause(
     project: str, pool: str, request: Request, session: Session, background: BackgroundTasks

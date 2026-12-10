@@ -374,7 +374,12 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_notifications.test_unread_filter_newest_first_and_mark_read",
         "test_notifications.test_notification_errors",
     ],
+    ("/api/v1/runner/token", "DELETE"): [
+        "test_pool_tokens.test_a_runner_revokes_the_token_it_calls_with_and_nothing_else",
+    ],
     ("/api/v1/runner/heartbeat", "PUT"): [
+        "test_pool_tokens.test_a_tokens_first_heartbeat_binds_it_to_its_machine_and_another_machine_is_refused",
+        "test_pool_tokens.test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_never_used_as_waiting",
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
     ],
@@ -423,13 +428,16 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/pools/{project}", "GET"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
+        "test_pool_tokens.test_the_pools_read_shows_each_runner_from_its_heartbeat_and_a_token_never_used_as_waiting",
     ],
     ("/api/v1/pools/{project}/{pool}/pause", "PUT"): [
         "test_pool_pauses.test_a_runner_of_the_pool_pauses_it_and_only_ever_moves_the_end_later",
-        "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
+        "test_pool_pauses.test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_member_cannot",
+        "test_pool_pauses.test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_persons",
     ],
     ("/api/v1/pools/{project}/{pool}/pause", "DELETE"): [
-        "test_pool_pauses.test_a_person_moves_or_clears_a_pause_and_clearing_fills_the_pool_a_runner_cannot_clear",
+        "test_pool_pauses.test_a_project_admin_pauses_its_pool_with_no_end_and_resumes_it_a_member_cannot",
+        "test_pool_pauses.test_a_runner_only_moves_its_timed_pause_later_and_never_shortens_a_persons",
     ],
     ("/api/v1/pools/{project}/{pool}/tokens", "POST"): [
         "test_pool_tokens.test_a_token_is_shown_once_and_only_its_hash_is_stored",
