@@ -47,7 +47,7 @@ from typing import Annotated
 
 import httpx
 import typer
-from fact.cli import drainage, version_venvs
+from fact.cli import drainage, runner_home, runner_service, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
@@ -68,8 +68,12 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, get_settings
 from pydantic import SecretStr, ValidationError
 
+app = typer.Typer(help="Run this machine's runner, or join, leave and show the pools it serves.")
 
+
+@app.callback(invoke_without_command=True)
 def runner(  # noqa: PLR0913 - its command-line options
+    ctx: typer.Context,
     *,
     pool: Annotated[
         list[str] | None,
@@ -105,8 +109,76 @@ def runner(  # noqa: PLR0913 - its command-line options
     ] = None,
     in_version: Annotated[bool, typer.Option("--in-version", hidden=True)] = False,
     launcher: Annotated[int | None, typer.Option("--launcher", hidden=True)] = None,
+    service_home: Annotated[Path | None, typer.Option("--service-home", hidden=True)] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
+    if ctx.invoked_subcommand is not None:  # `join`, `leave`, `status`, `service`, ...
+        return
+    if service_home is not None:  # run by the user service (`fact.cli.runner_service`)
+        serve_home(service_home)
+        if sys.platform == "win32":  # Task Scheduler does not restart it: keep the runner here, with no window
+            runner_service.keep_running(runner_service.runner_argv())
+            return
+    run_runner(
+        pool=pool,
+        slots=slots,
+        machine_id=machine_id,
+        follow=follow,
+        api=api,
+        token=token,
+        github_run=github_run,
+        job=job,
+        in_version=in_version,
+        launcher=launcher,
+    )
+
+
+app.command("join")(runner_home.join)
+app.command("leave")(runner_home.leave)
+app.command("status")(runner_home.status)
+app.command("start")(runner_home.start)
+app.command("stop")(runner_home.stop)
+app.command("uninstall")(runner_home.uninstall)
+service_app = typer.Typer(help="Install or remove the runner's user service (it starts at sign-in).")
+service_app.command("install")(runner_home.service_install)
+service_app.command("uninstall")(runner_home.service_uninstall)
+app.add_typer(service_app, name="service")
+
+SERVICE_LOG_MAX_BYTES = 10_000_000
+
+
+def serve_home(folder: Path) -> None:
+    """
+    Make this process the user service's runner of the home `folder`: its settings, and its output in the service log.
+
+    The service has no console (`pythonw.exe` on Windows), so stdout and stderr, and those of the processes it starts,
+    go to `<home>/run/runner-service.log` (the previous one kept as `.log.1` once it passes 10 MB).
+    """
+    runner_home.use_home(folder)
+    log = folder / runner_service.SERVICE_LOG
+    log.parent.mkdir(parents=True, exist_ok=True)
+    if log.is_file() and log.stat().st_size > SERVICE_LOG_MAX_BYTES:
+        log.replace(log.with_name(f"{log.name}.1"))
+    stream = log.open("a", encoding="utf-8", buffering=1)
+    os.dup2(stream.fileno(), 1)
+    os.dup2(stream.fileno(), 2)
+    sys.stdout = sys.stderr = stream
+
+
+def run_runner(  # noqa: PLR0913 - the command line's options
+    *,
+    pool: list[str] | None = None,
+    slots: int | None = None,
+    machine_id: str | None = None,
+    follow: bool = True,
+    api: str | None = None,
+    token: list[str] | None = None,
+    github_run: str | None = None,
+    job: tuple[str, str] | None = None,
+    in_version: bool = False,
+    launcher: int | None = None,
+) -> None:
+    """Run the runner (`fact runner`'s options); exits with its code (`typer.Exit`)."""
     if github_run is not None:
         raise typer.Exit(github_job(api, github_run, job))
     settings = _runner_settings(api, pool or [], token or [])

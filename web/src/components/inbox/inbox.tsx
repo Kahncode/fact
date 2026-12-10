@@ -144,6 +144,8 @@ const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
   prs_ready: undefined,
   run_failed: undefined,
   task_held: undefined,
+  draft_saved: undefined,
+  task_filed: undefined,
 };
 
 function emptyText(notificationType: NotificationTypeChoice): string {

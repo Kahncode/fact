@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 from fact.core.activity_contract import AGENT_STEP
-from fact.core.conversation import RunInstruction
+from fact.core.conversation import InstructionDelivery, InstructionSource, RunInstruction, StepInstruction
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, run_standard
@@ -17,6 +17,13 @@ RETRYABLE = StepResult(
     session_id="s-1",
 )
 SECTION = "## Instructions from Ada (03 Dec 2026 09:30 UTC)\n\nI rotated the key."
+RECEIVED = StepInstruction(
+    author="Ada",
+    at=ROTATED.at,
+    source=InstructionSource.NEXT_RUN,
+    delivery=InstructionDelivery.CONTEXT,
+    text="I rotated the key.",
+)
 
 
 async def test_every_new_session_of_the_run_gets_its_instructions() -> None:
@@ -35,6 +42,7 @@ async def test_every_new_session_of_the_run_gets_its_instructions() -> None:
         ("classify", False),
     ]
     assert [SECTION in s.context for s in sessions] == [True, False, True, True, True]
+    assert [s.instructions for s in sessions] == [[RECEIVED], [], [RECEIVED], [RECEIVED], [RECEIVED]]  # its row's
     assert "## Additional instructions" not in sessions[0].context  # Add instruction's section stays its own
 
 
@@ -44,3 +52,4 @@ async def test_a_run_without_instructions_has_no_such_section() -> None:
     await run_standard(fakes, "run-no-instructions")
 
     assert not any("## Instructions from" in s.context for s in fakes.of(AGENT_STEP))
+    assert not any(s.instructions for s in fakes.of(AGENT_STEP))  # its row records none

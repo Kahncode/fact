@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811 - fixtures imported from agent_env by name
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from agent_env import (
     handle,  # noqa: F401 - fixture
     result,
 )
+from fact.core.conversation import InstructionDelivery, InstructionSource, StepInstruction
 from fact.core.version import VERSION
 from fact.sdk import claude_code
 from fact.sdk import harness as harness_value
@@ -133,3 +135,25 @@ async def test_a_persons_message_is_the_resumed_prompt_and_the_step_adds_to_the_
     assert schema is not None
     assert {"reply", "output", "status"} <= set(schema["properties"])
     assert (schema["required"], schema["$defs"]) == (["status", "summary", "reply"], extra["$defs"])
+
+
+async def test_the_step_records_the_instructions_in_its_context_on_its_row(env: Env) -> None:
+    given = StepInstruction(
+        author="ada",
+        at=datetime(2026, 12, 3, 9, 30, tzinfo=UTC),
+        source=InstructionSource.NEXT_RUN,
+        delivery=InstructionDelivery.CONTEXT,
+        text="I rotated the key.",
+    )
+
+    await env.run(FakeHarness(), instructions=[given])
+
+    step = await env.step()
+    assert [StepInstruction.model_validate(i) for i in step["instructions"]] == [given]  # a field of its own
+    assert "instructions" not in step["inputs"]
+
+
+async def test_a_step_given_no_instruction_records_none(env: Env) -> None:
+    await env.run(FakeHarness())
+
+    assert (await env.step())["instructions"] is None

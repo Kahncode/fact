@@ -22,6 +22,7 @@ when its Temporal access may (the control worker, a runner connected without a J
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field, replace
+from functools import partial
 
 import httpx
 from fact.core.activity_contract import machine_queue, past_cap_queue, runner_queue
@@ -38,6 +39,7 @@ from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.namespaces import TemporalClients, register_namespace
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import DockerRunner, LocalRunner, Runner
+from fact.worker.secrets import runner_secrets
 from fact.worker.slots import Slots
 from fact.worker.version_activities import ControlCredentials, factory_activities
 from temporalio.client import Client
@@ -163,6 +165,7 @@ class VersionWorkers:
             slots=slots,
             on_usage=machine.on_usage,
             run_github=self.run_github,
+            secrets=partial(runner_secrets, pool),  # the pool's env file over the shared `.env`
         )
         return activity_workers(
             self.clients.of(project.project),

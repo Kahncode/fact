@@ -91,6 +91,13 @@ export function formatExact(date: Date): string {
   return exact.format(date);
 }
 
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+/** A date and time to the minute, in the local time zone and locale. */
+export function formatDateTime(date: Date): string {
+  return dateTime.format(date);
+}
+
 const ZONED = /(Z|[+-]\d\d:?\d\d)$/;
 
 /** A time from the API. The API's times are UTC; one stored without its zone (SQLite drops it) is UTC too. */

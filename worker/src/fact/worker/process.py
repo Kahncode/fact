@@ -212,17 +212,20 @@ def _runner_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     }
 
 
-def version_ops(
+def version_ops(  # noqa: PLR0913 - a runner's round hooks
     workers: VersionWorkers,
     served: Served,
     factory: str,
     registry: Registry,
+    *,
     before_round: Callable[[], Awaitable[None]] | None = None,
+    settings_now: Callable[[], Settings] | None = None,
 ) -> VersionOps:
     """
     Return what the version manager does, on this process's Temporal client, git and API, by its role.
 
-    `before_round` checks the machine each round (a runner's `docker info`).
+    `before_round` checks the machine each round (a runner's `docker info`). `settings_now`: the settings a version
+    loads with, as last read (a runner's, which reads its pools again: `runner_pools.RunnerPools.reread`).
     """
     settings, local = workers.settings, workers.local
     control = workers.machine is None
@@ -243,7 +246,7 @@ def version_ops(
                 settings.pinned_dir,
                 factory,
                 sha=sha,
-                settings=settings,
+                settings=settings_now() if settings_now is not None else settings,
                 build_sandboxes=not control,
             )
         except WorkflowLoadError as exc:

@@ -42,6 +42,7 @@ with workflow.unsafe.imports_passed_through():
 QUESTION_STAGE = "needs_human"  # the stage of the gate a question opens
 ANSWER_STAGE = "answer"
 ANSWER_DECISIONS = ("continue", "ask", "stop")
+SUPERSEDED = "superseded"  # the output marking a session not resumed: the branch moved under its question
 _ISSUE_KEY = re.compile(r"gh:([^/#\s]+/[^/#\s]+)#(\d+)")
 
 
@@ -89,6 +90,22 @@ def stopped_by(result: StepResult, question: str, answered: Answered) -> StepRes
     note = f": {answered.answer.note}" if answered.answer.note else ""
     summary = limit_text(f"asked {question!r}; a person stopped the run{note}", SUMMARY_MAX_BYTES)
     return result.model_copy(update={"outcome": StepOutcome.NEEDS_HUMAN, "summary": summary})
+
+
+def superseded(question: str) -> StepResult:
+    """
+    Return the result of a session not resumed: a person answered its question, but the branch moved meanwhile.
+
+    The run's fresh workspace merged the base before the resume, so what the session asked about (a CI result on the
+    old head) is stale: the caller reads the branch and CI again instead. It passed, as nothing failed, and says why.
+    """
+    summary = limit_text(f"asked {question!r}; answered, but the branch took the base meanwhile", SUMMARY_MAX_BYTES)
+    return StepResult(outcome=StepOutcome.PASSED, summary=summary, outputs={SUPERSEDED: True})
+
+
+def is_superseded(result: StepResult) -> bool:
+    """Whether `result` is a session not resumed because the branch moved under it (`superseded`)."""
+    return result.outputs.get(SUPERSEDED) is True
 
 
 def _quote(text: str) -> str:

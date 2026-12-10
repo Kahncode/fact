@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Callout, type CalloutTone } from "@/components/ui/callout";
 import { useAllowed } from "@/lib/access";
 import { isFactory } from "@/lib/factory";
+import { apiDate, formatDateTime, formatExact } from "@/lib/format";
 import { LOGIN_PATH } from "@/lib/session";
 
 // The banners at the top of every page of a project (docs/spec/11-ui-and-notifications.md, Project problems and Public
@@ -101,8 +102,26 @@ export function ProblemBanner({ project }: { project: string }) {
       className="sm:px-6"
       actions={admin && <ProblemAction project={project} problem={problem} />}
     >
-      <CodeSpans text={problem.title} />
+      <ProblemTitle problem={problem} />
     </Callout>
+  );
+}
+
+/** A problem's line; a usage reserve's pause says its end in the local time zone, from its own field. */
+function ProblemTitle({ problem }: { problem: Problem }) {
+  if (problem.case !== "pool_reserve" || !problem.paused_until || !problem.pool) {
+    return <CodeSpans text={problem.title} />;
+  }
+  const until = apiDate(problem.paused_until);
+  const pool = problem.pool.split("/").at(-1);
+  return (
+    <>
+      Runner pool <code>{pool}</code> paused by its usage reserve until{" "}
+      <time dateTime={until.toISOString()} title={formatExact(until)}>
+        {formatDateTime(until)}
+      </time>
+      {problem.reason && `: ${problem.reason}`}
+    </>
   );
 }
 

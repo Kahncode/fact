@@ -27,6 +27,10 @@ its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Doc
 pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
 each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`).
 
+It reads its settings again every `READ_AGAIN_S` (`read_again`): a pool `fact runner join` added to the runner
+home is served from then on, with its token on every call and its project loaded at the next config round, and one
+`leave` removed is served no more (`runner_pools.py`), without a restart.
+
 Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
 machine id (`fact.core.runner_auth`), else the factory's credential, and goes to `runner` routes only. With `temporal.jwt` on it
@@ -36,7 +40,7 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 
 import asyncio
 import os
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -48,23 +52,26 @@ from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import (
+    MACHINE_HEADER,
+    POOL_TOKENS_HEADER,
     default_machine_id,
     factory_secrets_held,
     runner_headers,
     token_problem,
     without_factory_secrets,
 )
+from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
 from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
-from fact.worker.generation import make_current, serve, still_newest
+from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
-from fact.worker.loader import factory_sha
+from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
-from fact.worker.refusals import notify_refused, resolve_refusals
+from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.run_github import api_github
 from fact.worker.runner_pools import RunnerPools
@@ -74,6 +81,8 @@ from fact.worker.usage_watch import UsageWatch, bills_api
 from fact.worker.version_workers import Machine, VersionWorkers
 
 START_POLL_S = 1.0  # how often a generation's runner looks whether its control worker is through its start
+logger = get_logger(__name__)
+READ_AGAIN_S = 60.0  # how often the runner reads its settings again: a pool joined or left needs no restart
 
 
 class GenerationGoneError(RuntimeError):
@@ -85,6 +94,11 @@ class RunnerOptions:
     pools: tuple[str, ...] = ()  # `<project>/<pool>` each, beside `runner.pools`; none at all: every pool it may serve
     slots: int | None = None  # per pool; None: the pool's `max_concurrent_runs`
     machine_id: str | None = None  # None: this host's name
+
+
+def heartbeat_record(settings: Settings, generation: str | None) -> Path:
+    """Where this runner process writes its last heartbeat (`capacity.Advertiser`), which `fact runner status` reads."""
+    return settings.data_dir / HEARTBEATS_SUBDIR / f"{generation or 'source'}.json"
 
 
 def _held(holds: dict[str, str]) -> Callable[[str], Callable[[], bool]]:
@@ -125,21 +139,91 @@ async def wait_started(settings: Settings, generation: str) -> None:
         await asyncio.sleep(START_POLL_S)
 
 
-async def _connect(settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack) -> TemporalClients:
+type Reissue = Callable[[], Awaitable[None]]
+
+
+async def _connect(
+    settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack
+) -> tuple[TemporalClients, Reissue | None]:
     """
-    Connect to Temporal, a client per namespace on one connection (`namespaces.py`).
+    Connect to Temporal, a client per namespace on one connection (`namespaces.py`); return it and its JWT's reissue.
 
     With `temporal.jwt`, with a JWT from the API reaching the namespaces of its pools' projects and the factory's, kept
-    fresh until the stack closes: set on the connection, each refresh reaches every namespace's client.
+    fresh until the stack closes: set on the connection, each refresh reaches every namespace's client. The reissue
+    asks for one at once, after the runner's pools changed, so a pool's project joined is reached without waiting.
     """
     if not settings.temporal.jwt:
-        return TemporalClients(await connect(settings), settings.temporal)
+        return TemporalClients(await connect(settings), settings.temporal), None
     jwts = TemporalJwts(http, settings.api_url)
     first = await jwts.issue()
     client = await connect(settings, api_key=first.token)
     refreshing = asyncio.get_running_loop().create_task(keep_fresh(client, jwts, first))
     stack.push_async_callback(stop_task, refreshing)
-    return TemporalClients(client, settings.temporal)
+
+    async def reissue() -> None:
+        try:
+            client.api_key = (await jwts.issue()).token
+        except httpx.HTTPError as exc:  # the refresh loop tries again before the current one expires
+            logger.warning("temporal_jwt_reissue_failed", error=str(exc) or type(exc).__name__)
+
+    return TemporalClients(client, settings.temporal), reissue
+
+
+def set_credential(http: httpx.AsyncClient, settings: Settings, machine_id: str) -> None:
+    """Make every later call of `http` carry `settings`' pool tokens (`runner_headers`), and no token it dropped."""
+    for header in ("Authorization", POOL_TOKENS_HEADER, MACHINE_HEADER):
+        http.headers.pop(header, None)
+    http.headers.update(runner_headers(settings, machine_id))
+
+
+async def read_again(
+    pools: RunnerPools,
+    http: httpx.AsyncClient,
+    machine_id: str,
+    read: Callable[[], Settings],
+    *,
+    reissue: Reissue | None = None,
+) -> bool:
+    """
+    Read the runner's settings again and serve the pools they name now; return whether the pools changed.
+
+    A pool joined: its token on every call from now on, then served (`RunnerPools.reread`); a pool left: no longer
+    served, its token no longer sent. Settings that do not read (a hand edit with a mistake) change nothing.
+    """
+    try:
+        fresh = read()
+    except ValueError as exc:  # pydantic's ValidationError: a hand edit that does not validate
+        logger.warning("runner_settings_unread", error=str(exc))
+        return False
+    if problem := token_problem(fresh):
+        logger.warning("runner_settings_unread", error=problem)
+        return False
+    before = pools.settings
+    if fresh.runner == before.runner and runner_headers(fresh, machine_id) == runner_headers(before, machine_id):
+        return False
+    set_credential(http, fresh, machine_id)
+    added, left = await pools.reread(fresh)
+    if (added or left) and reissue is not None:
+        await reissue()
+    return bool(added or left)
+
+
+async def keep_reading(  # noqa: PLR0913
+    pools: RunnerPools,
+    http: httpx.AsyncClient,
+    machine_id: str,
+    read: Callable[[], Settings],
+    *,
+    reissue: Reissue | None = None,
+    interval_s: float = READ_AGAIN_S,
+) -> None:
+    """`read_again` every `interval_s`, until canceled."""
+    while True:
+        await asyncio.sleep(interval_s)
+        try:
+            await read_again(pools, http, machine_id, read, reissue=reissue)
+        except Exception:  # a bug here must not stop the runner: it serves the pools it has
+            logger.exception("runner_settings_read_failed")
 
 
 def checked_settings(settings: Settings, environ: Mapping[str, str]) -> Settings:
@@ -160,6 +244,18 @@ def checked_settings(settings: Settings, environ: Mapping[str, str]) -> Settings
     return without_factory_secrets(settings)
 
 
+async def _make_current(
+    clients: TemporalClients, served: Served, http: httpx.AsyncClient, settings: Settings, who: Who
+) -> list[ProjectWorkflows]:
+    """Make the projects it serves current (`_factory`'s is the control worker's) and resolve their refusals."""
+    projects = [p for p in served.projects if not is_factory(p.project)]
+    await make_current(clients, replace(served, projects=projects))
+    if served.current:
+        for loaded in projects:
+            await resolve_refusals(http, settings.api_url, loaded.project, who)
+    return projects
+
+
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
     settings = get_settings()
@@ -171,7 +267,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     machine_id = options.machine_id or default_machine_id()
     headers = runner_headers(settings, machine_id)  # each pool's token, else the factory's credential
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
-        clients = await _connect(settings, http, stack)
+        clients, reissue = await _connect(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = await runner_pools(http, settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
@@ -196,6 +292,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             holds=holds,
             pools=pools.pools,
             missing=machine_.missing_secrets,
+            record=heartbeat_record(settings, generation),
         )
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
@@ -216,15 +313,23 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             await pools.refresh()  # every-pool mode: a project registered since is served
             await docker_watch.check()
 
-        ops = version_ops(workers, served, await factory_sha(), registry, before_round=before_round)
+        ops = version_ops(
+            workers,
+            served,
+            await factory_sha(),
+            registry,
+            before_round=before_round,
+            settings_now=lambda: pools.settings,
+        )
+        if not pools.every_pool:  # a runner told its pools reads them again: joined or left with no restart
+            reading = asyncio.get_running_loop().create_task(
+                keep_reading(pools, http, machine_.id, type(settings), reissue=reissue)
+            )
+            stack.push_async_callback(stop_task, reading)
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
-        projects = [p for p in served.projects if not is_factory(p.project)]  # `_factory`'s is the control worker's
-        await make_current(clients, replace(served, projects=projects))
-        if served.current:
-            for loaded in projects:
-                await resolve_refusals(http, settings.api_url, loaded.project, runner_who(machine_))
+        projects = await _make_current(clients, served, http, settings, runner_who(machine_))
         queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
         queues += [p.task_queue for p in projects]
         log.info(

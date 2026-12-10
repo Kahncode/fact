@@ -1126,7 +1126,7 @@
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
-        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True) -> AgentResult[A]"
+        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False) -> AgentResult[A]"
       },
       "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None"
     },
@@ -1976,5 +1976,5 @@
       "passed": 0
     }
   },
-  "version": "0.17.1"
+  "version": "0.17.2"
 }

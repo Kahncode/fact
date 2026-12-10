@@ -281,3 +281,22 @@ async def test_the_run_page_gets_what_the_run_needs_from_a_person(client: AsyncC
 async def test_an_internal_task_has_no_tracker_link(client: AsyncClient) -> None:
     run = await _make_run(client, task_key="fact:fact/nightly")
     assert (await client.get(f"/api/v1/runs/{run['id']}")).json()["task_url"] is None
+
+
+async def test_a_step_records_the_instructions_its_session_received(client: AsyncClient) -> None:
+    run = await _make_run(client)
+    step = await _make_step(client, run["id"])
+    given = {"author": "ada", "at": T0.isoformat(), "source": "next_run", "delivery": "context", "text": "a\n  b"}
+    taken = {**given, "source": "add_instruction", "delivery": "running_session", "text": "use the fixture"}
+    assert step["instructions"] is None  # none received
+
+    await client.patch(f"/api/v1/steps/{step['id']}", json={"inputs": {"prompt": "implement"}, "instructions": [given]})
+    response = await client.patch(f"/api/v1/steps/{step['id']}", json={"instructions": [given, taken]})  # replaces
+
+    assert response.status_code == HTTPStatus.OK, response.text
+    (shown,) = (await client.get(f"/api/v1/runs/{run['id']}")).json()["steps"]
+    assert [(i["source"], i["delivery"], i["text"]) for i in shown["instructions"]] == [
+        ("next_run", "context", "a\n  b"),
+        ("add_instruction", "running_session", "use the fixture"),
+    ]
+    assert shown["inputs"] == {"prompt": "implement"}

@@ -280,7 +280,8 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images. A
     runner with an entry for the pool (`runner.pools`) runs it as the entry says: a `local` entry builds no image.
     A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
-    its own (`fact.worker.secrets.runner_secrets`); the control worker runs no harness and checks none.
+    its own for the version's pool (`fact.worker.secrets.runner_secrets`: the pool's env file, its `.env`, its
+    environment); the control worker runs no harness and checks none.
     """
     sha, config_version, factory = shas
     config: ProjectConfig | None = None
@@ -296,7 +297,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox = config.default_sandbox if config is not None else None
         workflows = checked_workflows(project, checkout, sha, config)
         if secrets is not None or build_sandboxes:
-            check_secrets(project, workflows, runner_secrets() if secrets is None else secrets)
+            check_secrets(project, workflows, runner_secrets(pool.name) if secrets is None else secrets)
         images: Mapping[str, str] = {}
         if pool.type in CONTAINER_POOLS:  # a `github` pool's job builds its images itself, from the home SHA
             names = sandbox_names(project, checkout, default_sandbox, workflows)

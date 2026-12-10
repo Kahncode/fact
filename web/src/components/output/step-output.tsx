@@ -5,6 +5,7 @@ import { FilesEditedView } from "@/components/output/files-edited-view";
 import { LogView } from "@/components/output/log-view";
 import { JsonBlock } from "@/components/output/fields-view";
 import { InputsView, PromptView } from "@/components/output/step-inputs";
+import { InstructionsView } from "@/components/output/step-instructions";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
 import { ContentTabs } from "@/components/ui/content-tabs";
@@ -12,20 +13,23 @@ import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
 import { useOutputStream } from "@/lib/output-stream";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { stepAnswer } from "@/lib/step-answer";
+import { stepInstructions } from "@/lib/step-instructions";
 import { buildTranscript, parseEvent } from "@/lib/transcript";
 
 // A step attempt's output in its side panel, as tabs from what it received to what it gave: for an agent step its
-// prompt (as the agent got it), its inputs, its transcript (the first shown), the log, the files the agent edited and
+// prompt (as the agent got it), its inputs, the instructions people gave that its session received, its transcript (the first shown), the log, the files the agent edited and
 // its answer; for another step its inputs, the log and its outputs. A tab with nothing to show for the step is left
 // out. The transcript (fact's transcript events) and log follow the output stream; the download is the artifact file
 // itself, and the transcript's bar also downloads the raw transcript (the harness's own output).
 
 type Step = Schemas["StepOut"];
-type Tab = "prompt" | "inputs" | "transcript" | "log" | "files" | "answer";
+type Tab = "prompt" | "inputs" | "instructions" | "transcript" | "log" | "files" | "answer";
+type Steering = readonly Schemas["SteeringStatus"][];
 
 const LABELS: Record<Tab, string> = {
   prompt: "Prompt",
   inputs: "Inputs",
+  instructions: "Instructions",
   transcript: "Transcript",
   log: "Log",
   files: "Files edited",
@@ -86,7 +90,15 @@ function shownTabs(flags: [Tab, unknown][]): Tab[] {
   return flags.filter(([, on]) => Boolean(on)).map(([tab]) => tab);
 }
 
-function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
+function AgentOutput({
+  step,
+  inputs,
+  steering,
+}: {
+  step: Step;
+  inputs: StepInputs;
+  steering: Steering | undefined;
+}) {
   const output = useOutputStream(step, "transcript", parseEvent);
   const root = useMemo(
     () => buildTranscript(output.items, output.count),
@@ -94,12 +106,14 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   );
   const files = useMemo(() => filesEdited(root), [root]);
   const answer = useMemo(() => stepAnswer(step, root), [step, root]);
+  const instructions = useMemo(() => stepInstructions(step, steering), [step, steering]);
   const [tab, setTab] = useState<Tab>("transcript");
   // a file opened from Files edited: the transcript mounts afresh at its first call
   const [focus, setFocus] = useState<{ place: CallPlace; n: number }>();
   const tabs = shownTabs([
     ["prompt", inputs.prompt !== undefined],
     ["inputs", hasInputs(inputs)],
+    ["instructions", instructions.length > 0],
     ["transcript", true],
     ["log", true],
     ["files", files.length > 0],
@@ -115,6 +129,7 @@ function AgentOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
     <Tabs tabs={tabs} shown={shown} onSelect={select}>
       {shown === "prompt" && inputs.prompt !== undefined && <PromptView text={inputs.prompt} />}
       {shown === "inputs" && <InputsView inputs={inputs} />}
+      {shown === "instructions" && <InstructionsView instructions={instructions} />}
       {shown === "transcript" && (
         <TranscriptView
           key={`${step.id}:${String(focus?.n ?? 0)}`}
@@ -170,12 +185,15 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   );
 }
 
-/** Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. */
-export function StepOutput({ step }: { step: Step }) {
+/**
+ * Fills its parent's height (a flex column): the shown tab takes whatever the tab bar leaves. `steering` is the run's
+ * live list of Add instruction's instructions (the status query's), for those a running step took so far.
+ */
+export function StepOutput({ step, steering }: { step: Step; steering?: Steering | undefined }) {
   const inputs = useStepInputs(step);
   const agent = step.executor === "agent" || step.transcript_ref !== null;
   return agent ? (
-    <AgentOutput step={step} inputs={inputs} />
+    <AgentOutput step={step} inputs={inputs} steering={steering} />
   ) : (
     <PlainOutput step={step} inputs={inputs} />
   );

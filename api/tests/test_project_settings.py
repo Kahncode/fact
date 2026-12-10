@@ -119,6 +119,7 @@ async def test_workflow_files_are_read_from_the_home_on_github(client: AsyncClie
     assert answer.status_code == HTTPStatus.OK, answer.text
     assert answer.json() == {
         "error": None,
+        "secrets": ["CLAUDE_CODE_OAUTH_TOKEN"],  # its code names no harness: Claude Code's
         "workflows": [
             {
                 "name": "standard",

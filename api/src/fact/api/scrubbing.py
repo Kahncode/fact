@@ -29,6 +29,7 @@ SCRUBBED = frozenset({
     "run_outputs.data",  # outputs and proposals
     "runs.end",  # the run's summary and outputs
     "steps.inputs",  # what a step was given: task text, a person's message
+    "steps.instructions",  # a person's instructions an agent step received
     "steps.outputs",  # summaries, answers, a gate's note
     "task_messages.body",  # the conversation
     "tasks.title",  # the tracker's text, a person's

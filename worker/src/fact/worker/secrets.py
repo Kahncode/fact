@@ -2,8 +2,9 @@
 The secrets a runner's pool supplies to harness commands (`docs/spec/09-runners-and-harnesses.md`, Harnesses: Secrets).
 
 A harness value references each secret by name (`fact.sdk.secret`); the runner fills it when it starts that command,
-from the environment its pool supplies: the runner's `.env` and its process environment on your own machine (`local`,
-`docker`), the project's Actions secrets on GitHub runners (the runner workflow passes them as JSON in `FACT_SECRETS`,
+from the environment its pool supplies: on your own machine (`local`, `docker`) the pool's env file
+(`pools/<project>.<pool>.env` beside `fact.yaml`) over the runner's shared `.env` over its process environment, read
+again at each use (`fact.core.runner_home`), the project's Actions secrets on GitHub runners (the runner workflow passes them as JSON in `FACT_SECRETS`,
 `${{ toJSON(secrets) }}`, which the job reads once and removes from its environment so no subprocess inherits it).
 fact stores none. A value goes to the command whose step references it and nowhere else: never into a Temporal payload,
 and the step's log and transcripts are scrubbed of it (`fact.core.secrets.scrub_held`). A name the runner cannot supply refuses the
@@ -15,7 +16,7 @@ import os
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 
 from fact.core.harness_spec import Harness, Secret
-from fact.core.settings import dotenv_values_here
+from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.worker.load_errors import SECRET, WorkflowLoadError
@@ -33,9 +34,14 @@ class MissingSecretError(LookupError):
         super().__init__(f"missing secret(s) {', '.join(self.names)}")
 
 
-def runner_secrets() -> dict[str, str]:
-    """Return what a runner on its own machine supplies: its `.env` (beside `fact.yaml`), then its environment over it."""
-    return {**dotenv_values_here(), **os.environ}
+def runner_secrets(pool: str | None = None) -> dict[str, str]:
+    """
+    Return what a runner on its own machine supplies to `pool`'s harnesses, read now.
+
+    Its environment, the shared `.env` (beside `fact.yaml`) over it, and the pool's own env file over both
+    (`pools/<project>.<pool>.env`), so a key there wins for that pool alone (such as another Claude account).
+    """
+    return {**os.environ, **dotenv_values_here(), **(pool_dotenv_values(pool) if pool else {})}
 
 
 def job_secrets(environ: MutableMapping[str, str]) -> dict[str, str]:
@@ -77,7 +83,8 @@ def missing_problem(who: str, lacking: Iterable[str]) -> str:
     hint = "".join(f" ({hints[n]})" for n in lacking if n in hints)
     return (
         f"{who} reference secret(s) {', '.join(lacking)}, which this runner's environment does not set: add each to "
-        f"the runner's .env{hint}, or, on GitHub runners, to the repository's Actions secrets"
+        f"the runner's .env (or the pool's pools/<project>.<pool>.env){hint}, or, on GitHub runners, to the "
+        "repository's Actions secrets"
     )
 
 

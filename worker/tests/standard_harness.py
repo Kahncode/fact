@@ -18,6 +18,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
+    RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
     RESTORE_SESSION,
@@ -41,6 +42,7 @@ from fact.core.activity_contract import (
     RunStartedInput,
     SessionFileInput,
     ShellStepInput,
+    StepInstructionsInput,
     StepOutcomeInput,
     WorkspaceChangedInput,
 )
@@ -75,6 +77,7 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     setup_outcome: StepOutcome = StepOutcome.PASSED
     implement_script: list[StepResult | Exception] = field(default_factory=list)  # first implement sessions, in order
     fix_checks_script: list[StepResult | Exception] = field(default_factory=list)  # first `fix_checks` sessions
+    fix_ci_script: list[StepResult | Exception] = field(default_factory=list)  # first `fix_ci` sessions, in order
     review: StepResult = field(
         default_factory=lambda: StepResult(outcome=StepOutcome.PASSED, summary="looks good", outputs=CLEAN_REVIEW)
     )
@@ -119,6 +122,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
         self._call(RECORD_STEP_OUTCOME, spec)
+
+    @activity.defn(name=RECORD_STEP_INSTRUCTIONS)
+    async def record_step_instructions(self, spec: StepInstructionsInput) -> None:
+        self._call(RECORD_STEP_INSTRUCTIONS, spec)
 
     @activity.defn(name=RECORD_RUN_SLOT)
     async def record_run_slot(self, spec: RunSlotInput) -> bool:
@@ -194,7 +201,11 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self._call(AGENT_STEP, spec)
         implementing = spec.prompt_name == "implement"
-        script = {"implement": self.implement_script, "fix_checks": self.fix_checks_script}.get(spec.prompt_name)
+        script = {
+            "implement": self.implement_script,
+            "fix_checks": self.fix_checks_script,
+            "fix_ci": self.fix_ci_script,
+        }.get(spec.prompt_name)
         if script:
             scripted = script.pop(0)
             if isinstance(scripted, Exception):
@@ -284,6 +295,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.record_run_finished,
         fakes.record_output,
         fakes.record_step_outcome,
+        fakes.record_step_instructions,
         fakes.record_run_slot,
         fakes.prepare_workspace,
         fakes.teardown_workspace,

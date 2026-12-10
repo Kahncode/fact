@@ -57,3 +57,33 @@ class RunInstruction(BaseModel):
     author: str
     at: datetime
     text: str
+
+
+class InstructionSource(StrEnum):
+    """Where an instruction an agent step received was given."""
+
+    NEXT_RUN = "next_run"  # instructions for the next run, given on Done, Reschedule or Run now (`RunInstruction`)
+    ADD_INSTRUCTION = "add_instruction"  # Add instruction on the running run (the `instruct` signal)
+
+
+class InstructionDelivery(StrEnum):
+    """How an instruction reached the step's session."""
+
+    CONTEXT = "context"  # in its context, at its start
+    RUNNING_SESSION = "running_session"  # a user message while it ran
+
+
+class StepInstruction(BaseModel):
+    """
+    One instruction an agent step's session received, as recorded on its row (`steps.instructions`).
+
+    `text` is the person's text as the session got it, whole, under the heading fact puts above it.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    author: str
+    at: datetime  # when the person gave it
+    source: InstructionSource
+    delivery: InstructionDelivery
+    text: str

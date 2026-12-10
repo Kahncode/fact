@@ -51,14 +51,20 @@ test("signed out, a public project's Inbox opens read only: a review's card writ
   page,
 }) => {
   await page.goto("/projects/demo/inbox");
-  // the inbox opens its first item once its list loads: wait for it, or it replaces the item clicked below
+  // the inbox opens its first item once its list loads: wait for it, or it replaces the item clicked below. Its row
+  // shows it opened, not the URL alone: signed out, a navigation waits on the root route's sign-in check, so the URL
+  // holds the item before the inbox does, and the tasks loading meanwhile reorder the list and open its new first
+  const items = page.getByRole("list", { name: "Items" });
   await expect(page).toHaveURL(/\/projects\/demo\/inbox\?item=\d+$/);
+  await expect(items.locator("[aria-current=true]")).toHaveCount(1);
   await expect(
     page.getByRole("status").filter({ hasText: "Public view, read only." }),
   ).toBeVisible();
   // a review's card: the link to its PR is no answer, so it stays, and nothing in it writes (the answers a viewer sees
   // off, with their tooltip, are `roles.spec.ts`'s); the failed run's and the filed task's only inform
-  await page.getByRole("button", { name: /Review · / }).click();
+  const review = items.getByRole("button", { name: /Review · / });
+  await review.click();
+  await expect(review).toHaveAttribute("aria-current", "true");
   const pane = page.getByRole("complementary", { name: "Inbox item" });
   const card = pane.getByRole("region", { name: "Needs you" });
   await expect(card.getByRole("link", { name: /Review PR #7/ })).toBeVisible();

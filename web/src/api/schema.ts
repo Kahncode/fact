@@ -3083,11 +3083,23 @@ export interface components {
             to: string;
             tokens: components["schemas"]["TokenTotals"];
         };
+        /**
+         * InstructionDelivery
+         * @description How an instruction reached the step's session.
+         * @enum {string}
+         */
+        InstructionDelivery: "context" | "running_session";
         /** InstructionIn */
         InstructionIn: {
             /** Text */
             text: string;
         };
+        /**
+         * InstructionSource
+         * @description Where an instruction an agent step received was given.
+         * @enum {string}
+         */
+        InstructionSource: "next_run" | "add_instruction";
         /** IssuedToken */
         IssuedToken: {
             /**
@@ -3351,6 +3363,9 @@ export interface components {
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
          */
         Onboarding: {
+            choices?: components["schemas"]["OnboardingChoices"] | null;
+            /** Connect Pool */
+            connect_pool?: string | null;
             /** Project */
             project: string;
             run?: components["schemas"]["RunOut"] | null;
@@ -3965,8 +3980,15 @@ export interface components {
             machine_id?: string | null;
             /** Notification Id */
             notification_id?: number | null;
+            /** Paused Until */
+            paused_until?: string | null;
             /** Pool */
             pool?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
             refusal?: components["schemas"]["Refusal"] | null;
             severity: components["schemas"]["NotificationSeverity"];
             /** Title */
@@ -4002,6 +4024,11 @@ export interface components {
         ProjectWorkflows: {
             /** Error */
             error?: string | null;
+            /**
+             * Secrets
+             * @default []
+             */
+            secrets: string[];
             /**
              * Workflows
              * @default []
@@ -4684,6 +4711,8 @@ export interface components {
             slots: number;
             /** Token Id */
             token_id: number | null;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
             /** Version */
             version?: string | null;
         };
@@ -5170,6 +5199,8 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /** Attempt */
+            attempt?: number | null;
             /**
              * Author
              * @default
@@ -5213,6 +5244,25 @@ export interface components {
          * @enum {string}
          */
         StepExecutor: "agent" | "shell" | "github" | "gate" | "notify";
+        /**
+         * StepInstruction
+         * @description One instruction an agent step's session received, as recorded on its row (`steps.instructions`).
+         *
+         *     `text` is the person's text as the session got it, whole, under the heading fact puts above it.
+         */
+        StepInstruction: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Author */
+            author: string;
+            delivery: components["schemas"]["InstructionDelivery"];
+            source: components["schemas"]["InstructionSource"];
+            /** Text */
+            text: string;
+        };
         /** StepOut */
         StepOut: {
             /** Attempt */
@@ -5235,6 +5285,8 @@ export interface components {
             inputs: {
                 [key: string]: unknown;
             } | null;
+            /** Instructions */
+            instructions?: components["schemas"]["StepInstruction"][] | null;
             /** Log Ref */
             log_ref: string | null;
             /** Model */
@@ -5296,6 +5348,8 @@ export interface components {
             inputs?: {
                 [key: string]: unknown;
             } | null;
+            /** Instructions */
+            instructions?: components["schemas"]["StepInstruction"][] | null;
             /** Log Ref */
             log_ref?: string | null;
             outcome?: components["schemas"]["StepOutcome"] | null;

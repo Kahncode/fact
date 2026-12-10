@@ -9,11 +9,15 @@ holds), none while the pool is held (Docker unavailable on a `docker` pool, `doc
 project's harnesses reference that it lacks (`missing`, never a value). No usage: usage never stops a runner's slots,
 it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
-Nothing here is a run's state.
+Each heartbeat is also written to `record` (`<data_dir>/run/heartbeats/<generation>.json`, with when it was sent and
+whether the API took it), which `fact runner status` reads. Nothing here is a run's state.
 """
 
 import asyncio
+import json
 from collections.abc import Mapping
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -44,12 +48,14 @@ class Advertiser:
         holds: Mapping[str, str] | None = None,
         pools: Mapping[str, RunnerPoolSettings] | None = None,
         missing: Mapping[str, list[str]] | None = None,
+        record: Path | None = None,
     ) -> None:
         self._http, self._base = http, api_url.rstrip("/") + API_PREFIX
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
         self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
         self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
         self._missing = missing if missing is not None else {}  # pool to the secret names it lacks (`Machine`)
+        self._record = record  # where the last heartbeat is written, for `fact runner status`
 
     def heartbeat(self) -> dict[str, Any]:
         """Return the heartbeat's body now: how it runs each pool, its slots, none free while held, and what it holds."""
@@ -69,11 +75,24 @@ class Advertiser:
         return {"machine_id": self._machine_id, "pools": pools}
 
     async def beat(self) -> None:
+        body, ok = self.heartbeat(), False
         try:
-            response = await self._http.put(self._base + "/runner/heartbeat", json=self.heartbeat())
+            response = await self._http.put(self._base + "/runner/heartbeat", json=body)
             response.raise_for_status()
+            ok = True
         except httpx.HTTPError as exc:
             log.warning("runner_report_failed", what="heartbeat", error=str(exc))
+        self._write(body, ok=ok)
+
+    def _write(self, body: dict[str, Any], *, ok: bool) -> None:
+        if self._record is None:
+            return
+        try:
+            self._record.parent.mkdir(parents=True, exist_ok=True)
+            sent = {"sent_at": datetime.now(UTC).isoformat(), "ok": ok, **body}
+            self._record.write_text(json.dumps(sent), encoding="utf-8")
+        except OSError as exc:
+            log.warning("runner_heartbeat_unwritten", error=str(exc))
 
     async def after_step(self, usage: ClaudeUsage) -> None:
         """After an agent step: give the watch the windows its stream reported, and advertise at once."""
