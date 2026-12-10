@@ -8,7 +8,8 @@ project's task `fact:_factory/onboard-<name>` with the choices stored on it, and
 pool's cap). A start that fails leaves the project and its task: the answer says why (`start_error`), and Restart
 starts it again.
 
-`GET /projects/{project}/onboarding` returns the onboarding task and its latest run. Restart,
+`GET /projects/{project}/onboarding` returns the onboarding task, its latest run, New project's choices and the pool
+Connect a runner joins (`fact.api.onboarding_connect.connect_pool`). Restart,
 `POST /projects/{project}/onboarding/restart`, is the project's admins' (the registrant has no role on the factory
 project, whose `POST /runs` is a factory admin's): a new run of the task, which takes its stored choices.
 `POST /projects/{project}/activate` (`service`: the `onboard` workflow calls it) makes the project `active` with the
@@ -32,6 +33,7 @@ from fact.api.mirror.internal import MirrorInternalTasks
 from fact.api.mirror.store import find
 from fact.api.notification_resolve import of_task, resolve
 from fact.api.onboarding import activate, close_prs, home_default_branch, open_prs, open_task, register, task_key
+from fact.api.onboarding_connect import connect_pool
 from fact.api.project_delete import ProjectBusyError, delete_rows, publish
 from fact.api.project_home import HomeError
 from fact.api.projects import is_onboarding
@@ -106,6 +108,10 @@ class Onboarding(BaseModel):
     status: str
     task: OnboardingTask
     run: RunOut | None = None
+    # New project's choices, stored on the task (None: a task opened without them): Connect a runner's `--type`
+    choices: OnboardingChoices | None = None
+    # the pool Connect a runner makes its token for while it onboards (`connect_pool`); None once active or unreadable
+    connect_pool: str | None = None
 
 
 class AbandonIn(BaseModel):
@@ -163,7 +169,7 @@ async def _start(request: Request, session: AsyncSession, key: str) -> tuple[str
 
 
 @router.get("/projects/{project}/onboarding", dependencies=[USER, project("read", by_project())])
-async def get_onboarding(project: str, session: Session) -> Onboarding:
+async def get_onboarding(project: str, request: Request, session: Session) -> Onboarding:
     """Return the project's onboarding task and its latest run; 404 when the project or the task is unknown."""
     row = await find_project(session, project)
     key = task_key(row.name)
@@ -183,7 +189,19 @@ async def get_onboarding(project: str, session: Session) -> Onboarding:
         close_reason=task.close_reason if task.state == "closed" else None,
         labels=list(task.labels or []),
     )
-    return Onboarding(project=row.name, status=row.status, task=state, run=run)
+    choices = OnboardingChoices.model_validate(task.onboarding_choices) if task.onboarding_choices else None
+    pool = await _connect_pool(request, row)
+    return Onboarding(project=row.name, status=row.status, task=state, run=run, choices=choices, connect_pool=pool)
+
+
+async def _connect_pool(request: Request, row: Project) -> str | None:
+    """Return the pool onboarding connects a runner to; None once the project is active, or when its home cannot be read."""
+    if not is_onboarding(row):
+        return None
+    try:
+        return await connect_pool(request.app.state.settings, row)
+    except HomeError:
+        return None
 
 
 @router.post(

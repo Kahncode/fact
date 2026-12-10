@@ -6,7 +6,7 @@ import type { Schemas } from "@/api/client";
 import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
 import { SettingsPage } from "@/routes/settings";
 import { task } from "@/test/fixtures";
-import { asSignedIn, expectReadOnly } from "@/test/read-only";
+import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -65,6 +65,7 @@ function project(
 
 const WORKFLOWS: Schemas["ProjectWorkflows"] = {
   error: null,
+  secrets: [],
   workflows: [
     {
       name: "standard",
@@ -150,6 +151,20 @@ function serve(state: State) {
     http.get("/api/v1/projects/{project}/insights", ({ response }) => response(200).json(INSIGHTS)),
     http.get("/api/v1/projects/{project}/repository-setup", ({ response }) =>
       response(200).json({ repositories: [] }),
+    ),
+    http.get("/api/v1/pools/{project}", ({ response }) =>
+      response(200).json([
+        {
+          name: "acme/docker",
+          pool_type: "docker",
+          tokens: [],
+          max_concurrent_runs: 3,
+          hold: "",
+          slots_held: 0,
+          connections: [],
+          waiting: [],
+        },
+      ]),
     ),
     http.get("/api/v1/projects/{project}/repository-confirmations", ({ response }) =>
       response(200).json({ waiting: [] }),
@@ -283,9 +298,11 @@ test("the header edits the project file on GitHub; each pencil shows its section
       name: "View .fact/project.yaml on GitHub at this section",
     }),
   ).toHaveAttribute("href", "https://github.com/acme/home/blob/trunk/.fact/project.yaml#L3-L5");
-  const pool = screen.getByRole("region", { name: "Runner pool" }); // at its default: not in the file
+  const runners = screen.getByRole("region", { name: "Runners" }); // its pools at their default: not in the file
   expect(
-    within(pool).getByRole("link", { name: "View .fact/project.yaml on GitHub at this section" }),
+    within(runners).getByRole("link", {
+      name: "View .fact/project.yaml on GitHub at this section",
+    }),
   ).toHaveAttribute("href", "https://github.com/acme/home/edit/trunk/.fact/project.yaml");
   expect(
     await screen.findByRole("link", {
@@ -296,7 +313,7 @@ test("the header edits the project file on GitHub; each pencil shows its section
     "https://github.com/acme/home/blob/trunk/.fact/workflows/standard.yaml#L1-L9",
   );
   const order = screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
-  expect(order).toEqual(["General", "Repositories", "Workflows", "Runner pool", "Danger zone"]);
+  expect(order).toEqual(["General", "Repositories", "Workflows", "Runners", "Danger zone"]);
 });
 
 test("AI edit starts the project's edit and opens its page, where the agent speaks first", async () => {
@@ -363,11 +380,23 @@ test("merging shows under the workflow's change set, not the project, and no cla
   expect(within(general).queryByLabelText("Merge method")).not.toBeInTheDocument();
 });
 
-test("the runner pool shows by its key with its cap and its project's load", async () => {
+test("a project admin sees the Runners section, with a card per pool; a member and a public visitor do not", async () => {
   serve({ paused: false, calls: [] });
-  renderWithRouter(<SettingsPage project="acme" onDeleted={NO_DELETE} />);
+  const admin = renderWithRouter(
+    asSignedIn("admin", <SettingsPage project="acme" onDeleted={NO_DELETE} />),
+  );
 
-  const pool = await screen.findByRole("region", { name: "Runner pool" });
-  expect(within(pool).getByLabelText("Pool")).toHaveTextContent("acme/docker");
-  expect(within(pool).getByLabelText("Active runs")).toHaveTextContent("2 of 3");
+  const runners = await screen.findByRole("region", { name: "Runners" });
+  expect(await within(runners).findByRole("region", { name: "Pool docker" })).toBeInTheDocument();
+  admin.unmount();
+
+  for (const ui of [
+    asSignedIn("write", <SettingsPage project="acme" onDeleted={NO_DELETE} />),
+    asReader(<SettingsPage project="acme" onDeleted={NO_DELETE} />),
+  ]) {
+    const shown = renderWithRouter(ui);
+    expect(await screen.findByRole("region", { name: "Workflows" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Runners" })).not.toBeInTheDocument();
+    shown.unmount();
+  }
 });

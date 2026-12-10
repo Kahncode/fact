@@ -1,8 +1,9 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { OnboardingPage } from "@/routes/onboarding";
 import { runDetail, step } from "@/test/fixtures";
+import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
@@ -154,4 +155,131 @@ test("the setup stage's checklist shows as advice once recorded, and the run wen
     "Turn on Allow auto-merge",
   );
   expect(screen.getByRole("listitem", { name: /^Review \.fact\/: Current/ })).toBeInTheDocument();
+});
+
+// The onboarding run at `scaffold`, its `connect` gate open beside it.
+const CONNECTING = runDetail({
+  task_key: KEY,
+  workflow_type: "onboard",
+  status: "running",
+  outcome: null,
+  manifest: [
+    { id: "detect", label: "Detect the repository", executor: "github" },
+    { id: "connect", label: "Connect a runner", executor: "gate" },
+    { id: "scaffold", label: "Write the template", executor: "shell" },
+    { id: "activate", label: "Activate the project", executor: "github" },
+  ],
+  steps: [
+    step({ id: "s1", stage_id: "detect", executor: "github" }),
+    step({
+      id: "s2",
+      stage_id: "connect",
+      executor: "gate",
+      status: "waiting",
+      outcome: null,
+      outputs: { gate_id: "connect-1" },
+    }),
+  ],
+});
+
+function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []) {
+  server.use(
+    http.get("/api/v1/projects/{project}/onboarding", ({ response }) =>
+      response(200).json({
+        project: "widgets",
+        status: "onboarding",
+        task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
+        run: CONNECTING,
+        choices: {
+          task_source: "github",
+          merging: "wait",
+          harness: "codex",
+          runner_pool: runnerPool,
+        },
+        connect_pool: "default",
+      }),
+    ),
+    http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(CONNECTING)),
+    http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
+    http.get("/api/v1/version", ({ response }) =>
+      response(200).json({ fact_version: "0.15.0", factory_sha: "3e1f9c2", open: [] }),
+    ),
+    http.post("/api/v1/pools/{project}/{pool}/tokens", async ({ params, request, response }) => {
+      const { name } = await request.json();
+      const record = {
+        id: 1,
+        pool: `${params.project}/${params.pool}`,
+        name,
+        created_at: "2026-12-10T10:00:00Z",
+        last_used_at: null,
+      };
+      return response(201).json({ record, token: "fact_pool_abc" });
+    }),
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", async ({ params, request, response }) => {
+      const body = await request.json();
+      answered.push(`${params.gate_id} ${body.decision}`);
+      return response(200).json({ run_id: params.run_id, human_touches: 1 });
+    }),
+  );
+}
+
+test("while `connect` is open, Connect a runner shows beside the current stage, and Connect later answers it", async () => {
+  const answered: string[] = [];
+  serveConnecting("docker", answered);
+  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+
+  expect(
+    await screen.findByRole("listitem", { name: /^Write the template: Current/ }),
+  ).toHaveAttribute("aria-current", "step");
+  const stages = within(screen.getByRole("navigation", { name: "Onboarding stages" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+  expect(stages).toEqual([
+    "Detect the repository",
+    "Write the template",
+    "Connect a runner · meanwhile",
+    "Activate the project",
+  ]);
+  const panel = await screen.findByRole("region", {
+    name: "Connect a runner to widgets / default",
+  });
+  const command = await within(panel).findByLabelText("The command");
+  expect(command.textContent).toContain("--pool widgets/default --token fact_pool_abc");
+  expect(command.textContent).not.toContain("--type"); // Docker, the default
+  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent("CODEX_API_KEY=");
+  expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("Docker");
+
+  fireEvent.click(screen.getByRole("button", { name: "Connect later" }));
+
+  await expect.poll(() => answered).toEqual(["connect-1 approve"]);
+});
+
+test("a project onboarded to run on the machine without a sandbox joins with `--type local`", async () => {
+  serveConnecting("local");
+  renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
+
+  const command = await screen.findByLabelText("The command");
+  expect(command.textContent).toContain("--token fact_pool_abc --type local");
+  expect(screen.getByRole("list", { name: "Requirements" })).not.toHaveTextContent("Docker");
+});
+
+test("a member sees the Connect step read-only: no token is made and Connect later is not offered", async () => {
+  const made = vi.fn();
+  serveConnecting("docker");
+  server.use(
+    http.post("/api/v1/pools/{project}/{pool}/tokens", ({ response }) => {
+      made();
+      return response(422).json({ detail: [] });
+    }),
+  );
+  renderWithRouter(
+    asSignedIn("write", <OnboardingPage project="widgets" onAbandoned={() => undefined} />),
+  );
+
+  expect(
+    await screen.findByText("A project admin connects the runner from here."),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("The command")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Connect later" })).not.toBeInTheDocument();
+  expect(made).not.toHaveBeenCalled();
 });

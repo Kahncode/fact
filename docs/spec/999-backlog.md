@@ -209,21 +209,8 @@ Agent-side metrics (tools, turns, sessions; and an expected CI time per project)
 | **M12** | Hardening: budgets that pause runs |
 | **v0.2** | Scoring and benchmarks: LLM-judge scorers on every run; past issues replayed against a new fact version. Self-improvement runs that open PRs on fact's own workflows and prompts |
 | Linear task source | In the spec, not scheduled |
-| Workflow routing | Works today, small (below). A real design waits until projects run several workflows whose outputs differ (`17-future-ideas.md`) |
 | Holdout checks and simulated dependencies | Checks the implementing agent cannot read; behavioural clones of third-party services (research item 13) |
 | Temporal's Claude Agent SDK plugin | Evaluate against the subprocess harness |
-
----
-
-## Workflow routing today (not a priority)
-
-Which workflow a task runs is picked once, when the run starts (`fact.core.workflow_config`):
-
-1. Each `.fact/workflows/<name>.yaml` declares `serves: {types, complexities}`. The file that matches the task most closely wins: type and complexity 3 points, type alone 2, complexity alone 1.
-2. A task no file serves gets the project's `workflows.default`.
-3. Planning (`workflows.plan`) and scheduled tasks name their workflow directly and never route.
-
-fact's own project has `standard` (serves every type and complexity), `plan` and `report`, so in practice everything runs `standard`. Routing becomes relevant once harnesses differ: a `complex` task could run a workflow whose `implement` uses a stronger model or a different harness, with no new mechanism. Open design questions (when it matters): match on labels or tracker fields, one ordered rule list vs per-file `serves`, and showing a person which workflow a task will get.
 
 ---
 

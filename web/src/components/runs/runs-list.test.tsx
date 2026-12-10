@@ -24,7 +24,7 @@ function workflow(name: string) {
 beforeEach(() => {
   server.use(
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
-      response(200).json({ workflows: ["deploy", "plan", "standard"].map(workflow) }),
+      response(200).json({ secrets: [], workflows: ["deploy", "plan", "standard"].map(workflow) }),
     ),
   );
 });
