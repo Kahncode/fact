@@ -241,7 +241,7 @@ async def test_the_run_page_gets_its_links_its_prs_and_the_handoff_note(client: 
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     assert detail["task_url"] == "https://github.com/o/r/issues/12"
     assert detail["temporal_url"].endswith("/workflows/run-gh-12-1")
-    assert detail["handoff_ref"] is None  # not stopped: no note
+    assert detail["handoff_ref"] is None  # not ended: no note yet
     assert detail["prs"] == []
 
     pr = {"repo": "o/r", "number": 7, "url": "https://github.com/o/r/pull/7"}

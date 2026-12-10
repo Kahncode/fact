@@ -1,5 +1,5 @@
-# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, runner pools, agent accounts).
-# How a project's tasks run (routing, step limits, the pool it names) is project config, in its home repository's
+# The `fact dev` config: factory settings (this machine, its processes, scheduler policy, the factory's own runner pool).
+# How a project's tasks run (routing, step limits, its own runner pools) is project config, in its home repository's
 # .fact/project.yaml; fact's own is .fact/project.yaml here.
 # Override chain, lowest to highest: code defaults, this file, fact.<env>.yaml, .env, FACT_* environment variables
 # (nesting with "__", e.g. FACT_CONCURRENCY__MAX_FAILED_RUNS). env comes from FACT_ENV (local, test, dev, production); default
@@ -45,25 +45,29 @@ task_sync:
 # last reply ends stopped, and the session lives on as its draft (Resume planning picks it up).
 interactive:
   idle_stop: PT30M
-# Runner pools: where runs execute, and how many runs of the projects naming the pool (`runner_pool: <name>` in
-# .fact/project.yaml) go at once (queued, running or waiting for CI or review): the only concurrency cap, shared by
-# those projects. A pool's runners poll the queue `runner-<name>`. A project naming no pool runs on `local`.
-# `blocks: [<pool>, ...]` names the pools this one makes unavailable while it is paused: pools whose runners use the
-# same Claude subscription (a cloud pool on your own subscription, for a local one); neither itself nor an unknown pool.
+# The factory's own runner pool: where the factory project's runs (`_factory`, its .fact/ in factory/ here: the work
+# fact does for itself, such as onboarding a project) execute, and how many go at once. It serves `_factory` alone:
+# every other project declares its own pools in its .fact/project.yaml (fact's own `docker` pool is there). Its runners
+# poll the queue `runner-_factory.<name>`. `blocks: [<pool>, ...]` names the factory pools this one makes unavailable
+# while it is paused (pools whose runners use the same Claude subscription); neither itself nor an unknown pool.
 pools:
-  - name: local # on this machine, in a plain clone
-    type: local
-    max_concurrent_runs: 2
   - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
     type: docker
     max_concurrent_runs: 3
     memory: 8g
     cpus: 4
     pids: 4096
-# The factory project (`_factory`, its .fact/ in factory/ here): the work fact does for itself, such as onboarding a
-# project. Its runs execute on this pool, which `pools` must define.
 factory:
-  runner_pool: docker
+  runner_pool: docker # the pool of `pools` above its runs execute on
+# The pools a runner on this machine serves (`fact runner`; runner-local), each `<project>/<pool>` with its own pool
+# token and slots, so one machine serves several projects without their runs sharing slots. Empty: every pool its
+# credential may serve, as the runner `fact dev` starts does (the factory's pool and every local project's). A runner
+# joining another factory names each pool and the variable holding its token in its .env:
+# runner:
+#   pools:
+#     - pool: fact/docker
+#       slots: 2 # default: the pool's max_concurrent_runs (or `fact runner --slots`)
+#       token_env: FACT_POOL_TOKEN_1
 worker:
   keep_awake: true # runner-local (see `claude` above). Windows: no sleep while a run of the runner's pool is queued, running or waiting
   config_poll_seconds: 30 # how often the worker looks for a new .fact/ version of each project

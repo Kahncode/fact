@@ -1,0 +1,230 @@
+"""
+Every activity one project version's workers register (`factory_activities`), each on its spec's zone's queue.
+
+The control activities of a project's version run on that run's credentials (`control`, `ControlCredentials`: the
+run-scoped API client and GitHub access of `fact.worker.run_scope`), never the GitHub App key or the service token
+(`docs/spec/19-cloud.md`, A project's control activities use the project's credentials). The factory project's
+(`_factory`: onboarding's, AI edit's) and a version given no `control` keep the process's: the App and its own
+credential, the factory's code. Onboarding's activities are registered only for the factory project's version. A
+`github` pool's dispatch (`dispatch_github_runner`, `cancel_github_runner`) keeps the App and the service credential
+in every version: it records the dispatch a GitHub runners job's OIDC exchange trusts (`fact.api.github_jobs`), which
+a run's own credential must not be able to write.
+"""
+
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+import httpx
+from fact.core.claude_usage import ClaudeUsage
+from fact.core.factory_project import is_factory
+from fact.core.github import GitHubAccess, GitHubApp
+from fact.core.logging import get_logger
+from fact.core.secrets import held_from_settings
+from fact.core.settings import Settings
+from fact.worker.activities.agent import AgentActivities, Secrets
+from fact.worker.activities.answer_wait import AnswerWaitActivities
+from fact.worker.activities.apply_proposal import ApplyProposalActivities
+from fact.worker.activities.change_set import ChangeSetActivities
+from fact.worker.activities.ci import CIActivities
+from fact.worker.activities.classify import ClassifyActivities
+from fact.worker.activities.control import ControlActivities
+from fact.worker.activities.conversation import ConversationActivities
+from fact.worker.activities.cost_comment import CostCommentActivities
+from fact.worker.activities.describe import DescribeActivities
+from fact.worker.activities.follow_ups import FollowUpActivities
+from fact.worker.activities.gates import GateActivities
+from fact.worker.activities.github_runner import GitHubRunnerActivities
+from fact.worker.activities.handoff import HandoffActivities
+from fact.worker.activities.merge import MergeActivities
+from fact.worker.activities.notify import NotifyActivities
+from fact.worker.activities.onboarding import OnboardingActivities
+from fact.worker.activities.plan_pr import PlanPRActivities
+from fact.worker.activities.push import PushActivities
+from fact.worker.activities.review_wait import ReviewWaitActivities
+from fact.worker.activities.script import ScriptActivities
+from fact.worker.activities.sessions import SessionActivities
+from fact.worker.activities.shell import ShellActivities
+from fact.worker.activities.task_status import TaskStatusActivities
+from fact.worker.activities.workspace import WorkspaceActivities
+from fact.worker.activity_workers import Activity
+from fact.worker.loader import ProjectWorkflows
+from fact.worker.registry import ApiRegistry, Registry, StaticRegistry
+from fact.worker.reporting import StepReporter
+from fact.worker.run_github import RunGitHub
+from fact.worker.run_scope import for_merge
+from fact.worker.runners import Runner
+from fact.worker.secrets import runner_secrets
+from fact.worker.slots import Slots
+
+log = get_logger(__name__)
+
+
+@dataclass(frozen=True)
+class ControlCredentials:
+    """A project version's control activities' credentials: the acting run's API client and GitHub access."""
+
+    http: httpx.AsyncClient  # `fact.worker.run_scope.run_http`
+    github: GitHubAccess | None  # `RunScopedGitHub`; None while the API has no GitHub App
+    run_github: RunGitHub | None = None  # what gives its GitHub tokens: scrubbed from uploads like a runner's
+
+
+@dataclass(frozen=True)
+class _Control:
+    """What one version's control activities are built from."""
+
+    settings: Settings
+    http: httpx.AsyncClient
+    github: GitHubAccess | None
+    reporter: StepReporter
+    registry: Registry
+    checkouts: Mapping[str, Path]
+    project: ProjectWorkflows | None
+
+
+def _record_activities(c: _Control) -> ControlActivities:
+    """Return the control activities of a project version: its runs record its home SHA and config version."""
+    if c.project is None:
+        return ControlActivities(c.settings.api_url, c.http)
+    project = c.project
+    return ControlActivities(
+        c.settings.api_url, c.http, home_sha=project.home_sha, config_version=project.config_version
+    )
+
+
+def _control_activities(c: _Control) -> list[Activity]:
+    """Return every control activity of a project's version but onboarding's and the `github` pool's dispatch."""
+    settings, http, github, reporter = c.settings, c.http, c.github, c.reporter
+    change_set, control = ChangeSetActivities(github, reporter), _record_activities(c)
+    follow_ups = FollowUpActivities(reporter, settings, http, c.registry, c.checkouts, github=github)
+    gates, conversation = GateActivities(settings.api_url, http), ConversationActivities(github, settings.api_url, http)
+    plan_pr = PlanPRActivities(for_merge(github), reporter)
+    tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
+    return [
+        change_set.open_change_set,
+        change_set.label_change_set,
+        CostCommentActivities(github, settings.api_url, http).post_cost_comment,
+        CIActivities(github, reporter).wait_for_ci,
+        ReviewWaitActivities(github).wait_for_review,
+        conversation.collect_comments,
+        conversation.post_replies,
+        conversation.post_comment,
+        conversation.request_review,
+        conversation.app_slug,
+        AnswerWaitActivities(github).wait_for_answer,
+        MergeActivities(for_merge(github)).merge_change_set,
+        plan_pr.open_plan_pr,
+        plan_pr.merge_plan_pr,
+        control.record_run_started,
+        control.record_run_slot,
+        control.record_run_finished,
+        control.record_output,
+        control.record_message,
+        control.record_step_outcome,
+        TaskStatusActivities(settings, http, **tasks).report_status,
+        ApplyProposalActivities(settings, http, **tasks).apply_proposal,
+        follow_ups.file_follow_ups,
+        follow_ups.read_open_tasks,
+        ClassifyActivities(github, settings, c.registry, c.checkouts).classify_signals,
+        gates.record_gate_opened,
+        gates.record_gate_answered,
+        NotifyActivities(settings.api_url, http).notify,
+        HandoffActivities(settings.api_url, http).write_handoff,
+    ]
+
+
+def _workspace_activities(
+    runner: Runner, reporter: StepReporter, default_sandbox: str | None, slots: Slots | None, extra: dict
+) -> list[Activity]:
+    """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, the push's GitHub and held)."""
+    workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
+    agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"])
+    sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
+    push = PushActivities(runner, extra["run_github"], reporter, held=extra["held"])  # no push may carry them
+    return [
+        workspace.prepare_workspace,
+        workspace.teardown_workspace,
+        workspace.sync_base,
+        push.push_branch,
+        push.checkpoint,
+        push.land_plan,
+        push.branch_heads,
+        push.worktree_states,
+        push.workspace_changed,
+        shell.shell_step,
+        shell.fact_dir_changed,
+        ScriptActivities(runner, reporter).script_step,
+        agent.agent_step,
+        sessions.save_session,
+        sessions.restore_session,
+        DescribeActivities(runner).describe_change_set,
+    ]
+
+
+def factory_activities(  # noqa: PLR0913 - what one version's activities are built from
+    settings: Settings,
+    http: httpx.AsyncClient,
+    runner: Runner,
+    github: GitHubApp | None,
+    project: ProjectWorkflows | None = None,
+    *,
+    slots: Slots | None = None,
+    on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None,
+    run_github: RunGitHub | None = None,
+    registry: Registry | None = None,
+    secrets: Secrets = runner_secrets,
+    held: Mapping[str, str] | None = None,
+    control: ControlCredentials | None = None,
+) -> list[Activity]:
+    """
+    Every activity a project version's workers register; `activity_workers` puts each on the queue of its spec's zone.
+
+    `project` is that version: its `default_sandbox` serves a workflow naming no sandbox. `slots`: the runner's on the
+    version's pool, which `prepare_workspace` claims and `teardown_workspace` frees. `on_usage`: the runner's
+    `Advertiser.after_step`, which each agent step hands the windows it saw. `github` is the App (the control
+    worker's): the factory project's control activities and a `github` pool's dispatch use it, with `http`, the
+    process's credential; `control`: the run-scoped credentials every other control activity of a project's version
+    uses instead (the module's docstring). `run_github` the runner's GitHub through the API, which the push asks its
+    write token of. `registry`: where `classify_signals` reads projects (default: the API's, a runner's when `slots`;
+    with `control`, none: the version's own checkout). `secrets`: the pool's environment the harnesses' secrets are
+    filled from (default: the runner's `.env` and environment; a GitHub runners job's, the project's Actions secrets).
+    What the activities upload is scrubbed of the secrets the settings hold, `held` (a GitHub job's run token) and
+    every token `run_github` (and `control.run_github`) gave.
+    """
+    own = held_from_settings(settings) | dict(held or {})
+    givers = [g for g in (run_github, control.run_github if control else None) if g is not None]
+
+    def runner_held() -> dict[str, str]:
+        return own | {name: value for giver in givers for name, value in giver.held().items()}
+
+    def reporter_on(client: httpx.AsyncClient) -> StepReporter:
+        return StepReporter(settings.api_url, client, log_dir=settings.data_dir / "step-logs", held=runner_held)
+
+    reporter = reporter_on(http)
+    default_sandbox = project.default_sandbox if project else None
+    extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
+    checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
+    if control is None:
+        registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's
+        side = _Control(settings, http, github, reporter, registry, checkouts, project)
+    else:
+        side = _Control(
+            settings, control.http, control.github, reporter_on(control.http), StaticRegistry(), checkouts, project
+        )
+    factory = project is None or is_factory(project.project)
+    dispatch = GitHubRunnerActivities(github, settings.api_url, http, project.home_sha if project else None)
+    activities = [
+        *_workspace_activities(runner, reporter, default_sandbox, slots, extra),
+        *_control_activities(side),
+        dispatch.dispatch_github_runner,
+        dispatch.cancel_github_runner,
+    ]
+    if factory:  # the factory's code: never registered for a project's version
+        onboarding = OnboardingActivities(github, reporter, settings.api_url, http)
+        activities += [
+            onboarding.detect_home,
+            onboarding.seed_home,
+            onboarding.activate_project,
+            onboarding.repository_setup,
+        ]
+    return activities

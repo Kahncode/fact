@@ -60,7 +60,7 @@ def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.15",
+            "fact": "~0.16",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "step_defaults": {"agent": {"max_turns": 7}},
@@ -77,7 +77,7 @@ def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.15",
+            "fact": "~0.16",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
         }
@@ -170,12 +170,12 @@ async def test_id_taken_in_temporal_moves_to_the_next(app: FastAPI, client: Asyn
     assert response.json()["workflow_id"] == "run-gh-acme-app-6-2"
 
 
-async def test_restart_after_a_stop_gets_the_handoff_note(app: FastAPI, client: AsyncClient) -> None:
+async def test_the_next_run_gets_the_last_runs_handoff_note(app: FastAPI, client: AsyncClient) -> None:
     fake = FailingClient()
     app.state.temporal = Connection(fake)  # type: ignore[arg-type]
     first = (await start(client, task_key="gh:acme/app#6")).json()
     assert fake.inputs[0].handoff_ref is None
-    update = {"status": "finished", "outcome": "stopped", "started_at": "2026-11-01T00:00:00Z"}
+    update = {"status": "finished", "outcome": "needs_human", "started_at": "2026-11-01T00:00:00Z"}
     await client.patch(f"/api/v1/runs/{first['run_id']}", json=update)
     app.state.artifacts.put_bytes(handoff_key(first["run_id"]), b"## Handoff\n")
 
@@ -244,7 +244,7 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.15",
+            "fact": "~0.16",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
             "workflows": {"default": "standard"},
             "experiments": {"rare": rare},

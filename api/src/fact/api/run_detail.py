@@ -1,7 +1,7 @@
 """
 What the run page shows beyond the run's own row (`GET /api/v1/runs/{id}`, `docs/spec/11-ui-and-notifications.md`).
 
-Its task's title and tracker link, its link in Temporal's UI, its change set's PRs and the handoff note a stopped run
+Its task's title and tracker link, its link in Temporal's UI, its change set's PRs and the handoff note the run
 left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
 """
 
@@ -24,7 +24,7 @@ class RunExtras(BaseModel):
     task_url: str | None  # the task's page in its tracker; None for an internal task
     temporal_url: str
     prs: list[RunPR]
-    handoff_ref: str | None  # the artifact key of the note a stopped run left, once it is written
+    handoff_ref: str | None  # the artifact key of the note the run left at its end, once it is written
 
 
 async def run_extras(

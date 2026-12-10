@@ -45,7 +45,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 @pytest.fixture
 async def temporal(app: FastAPI) -> FakeTemporal:
     app.state.temporal = FakeTemporal()
-    await connect_runner(app.state)
+    await connect_runner(app.state, f"{PROJECT}/{DEFAULT_POOL}")
     return app.state.temporal
 
 
@@ -84,7 +84,7 @@ async def test_a_candidate_closed_since_the_mirror_read_it_is_skipped_and_the_ne
     await _sync(app, github)
     github.issues[1].state, github.issues[1].reason = "closed", "not_planned"
 
-    result = await start_next(app.state, DEFAULT_POOL)  # the project names no pool
+    result = await start_next(app.state, f"{PROJECT}/{DEFAULT_POOL}")  # its own pool: it declares none
 
     assert [s.task_key for s in result.skipped] == ["gh:acme/app#1"]
     assert temporal.started == ["run-gh-acme-app-2-1"]
@@ -98,7 +98,7 @@ async def test_status_answers_from_the_mirror_without_calling_github(
     github.add(1, READY)
     github.add(2, READY, NEEDS_HUMAN)
     await _sync(app, github)
-    await connect_runner(app.state)
+    await connect_runner(app.state, f"{PROJECT}/{DEFAULT_POOL}")
     github.requests.clear()
 
     state = (await client.get("/api/v1/scheduler")).json()

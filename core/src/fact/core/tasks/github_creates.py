@@ -13,7 +13,8 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from fact.core.github.app import GitHubApp, split_full_name
+from fact.core.github.access import GitHubAccess
+from fact.core.github.app import split_full_name
 from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.logging import get_logger
@@ -38,7 +39,7 @@ def _path(key: str) -> tuple[str, str]:
 
 class GitHubIssueCreates:
     repo: str
-    app: GitHubApp
+    app: GitHubAccess
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
     _pages: Callable[[httpx.AsyncClient, str], Coroutine[Any, Any, list[dict[str, Any]]]]
     _issue: Callable[[str], Coroutine[Any, Any, dict[str, Any] | None]]

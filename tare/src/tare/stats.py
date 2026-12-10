@@ -9,6 +9,7 @@ from typing import Any
 # Bucket upper bounds (inclusive); the last bucket takes everything above.
 LENGTH_BUCKETS = (10, 25, 50, 100)
 COMPLEXITY_BUCKETS = (5, 10, 20, 50)
+FILE_BUCKETS = (50, 100, 200, 300, 500)  # code lines of a file
 
 
 def percentile(values: Sequence[float], share: float) -> float:

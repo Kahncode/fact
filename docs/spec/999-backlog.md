@@ -82,7 +82,7 @@ Connecting a runner from onboarding and Settings' Runners section, with the runn
 
 ### Reliability
 
-The open items of Reliability and bugs (below): a handoff note at every run end (#795), runs no worker serves (#374), and orphan control (Runners and recovery).
+The open items of Reliability and bugs (below): runs no worker serves (#374), and orphan control (Runners and recovery).
 
 ---
 
@@ -119,7 +119,6 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 
 | Item | Issue |
 |---|---|
-| A handoff note at every run end, not only a stop | #795 |
 | Detect and recover runs no worker serves | #374 |
 | Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
@@ -230,6 +229,5 @@ fact's own project has `standard` (serves every type and complexity), `plan` and
 
 ## Resolved from the old "Verify" list
 
-- Handoff note on `failed` and `needs_human` ends: **filed** as a note at every run end, #795.
 - `fact workspaces prune`: **not needed.** `fact cleanup` already removes ended runs' workspaces, containers and volumes. Dropped.
 - Hosted control worker following the API's version: **done.** Dropped.

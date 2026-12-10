@@ -16,6 +16,7 @@ from fact.api import audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import factory_admin, service
 from fact.api.deps import get_session
+from fact.api.pools import every_pool
 from fact.api.run_counts import active_by_project
 from fact.api.scheduler import NextStart, SchedulerPreview, preview, start_all, start_next
 from fact.api.scheduler_switch import is_on, set_on
@@ -51,7 +52,9 @@ async def scheduler_run_next(request: Request, session: Session) -> list[NextSta
     await audit.record(session, request, "scheduler.run_next", "scheduler")
     await session.commit()
     state = request.app.state
-    return [await start_next(state, pool.name, ignore_switch=True) for pool in state.settings.pools]
+    return [
+        await start_next(state, pool, ignore_switch=True) for pool in await every_pool(state.settings, state.sessions)
+    ]
 
 
 @router.get("/scheduler/preview", dependencies=[USER, factory_admin()])

@@ -351,6 +351,10 @@ jobs:
       SCC_VERSION: "4.1.0"
       SCC_SHA256: c7328436d3027f4357d3d7853f7dc3ac2bbcb4ca08f1adad91a27c593884079b
       JSCPD_VERSION: "5.4.3"
+      # the TypeScript and JavaScript plugin's tools (tare/README.md); type-coverage needs TypeScript 6's compiler API
+      TS_TOOLS: >-
+        eslint@10.16.0 eslint-plugin-sonarjs@4.2.3 @typescript-eslint/parser@8.75.0 typescript@6.0.3 knip@6.55.0
+        type-coverage@2.31.2
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -367,11 +371,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm install --global "jscpd@${JSCPD_VERSION}"
+      - run: npm install --global "jscpd@${JSCPD_VERSION}" $TS_TOOLS
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run black --check .
-      # TARE_REQUIRE_TOOLS: the tests that run scc and jscpd fail when they are missing, instead of skipping
+      # TARE_REQUIRE_TOOLS: the tests that run scc, jscpd and the TypeScript tools fail when they are missing, instead
+      # of skipping
       - run: uv run pytest
         env:
           TARE_REQUIRE_TOOLS: "1"

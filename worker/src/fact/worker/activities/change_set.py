@@ -11,7 +11,7 @@ It reads the branch's head from GitHub, never from the run's clone: this is the 
 
 from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET, LabelChangeSetInput, OpenChangeSetInput
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubApp, GitHubError
+from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubAccess, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle
 from fact.worker.pr_body import full_body
 from fact.worker.pull_requests import (
@@ -55,7 +55,7 @@ def _single_repo(handle: WorkspaceHandle) -> str:
 class ChangeSetActivities:
     """Control zone only: holds the GitHub App."""
 
-    def __init__(self, github: GitHubApp | None, reporter: StepReporter) -> None:
+    def __init__(self, github: GitHubAccess | None, reporter: StepReporter) -> None:
         self._github = github
         self._reporter = reporter
 
@@ -96,7 +96,7 @@ class ChangeSetActivities:
             summary = f"{classification.route}: " + ("; ".join(classification.reasons) or "no signal")
             step.finish(StepOutcome.PASSED, summary, outputs={"classification": classification.model_dump(mode="json")})
 
-    def _app(self) -> GitHubApp:
+    def _app(self) -> GitHubAccess:
         if self._github is None:
             msg = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
             raise _non_retryable(msg)

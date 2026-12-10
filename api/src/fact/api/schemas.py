@@ -57,4 +57,4 @@ class ProjectDetail(ProjectOut):
     # where each top-level setting is written in `.fact/project.yaml` (`fact.api.config_lines`); a setting at its
     # default is not written, so it has none; empty when the file cannot be read
     settings_lines: dict[str, LineRange] = Field(default_factory=dict)
-    pool: PoolLoad | None = None  # the runner pool `settings.runner_pool` names; None when the factory has none by it
+    pool: PoolLoad | None = None  # the project's own pool its `runner_pool` names, keyed `<project>/<pool>`

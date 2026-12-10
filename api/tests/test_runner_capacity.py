@@ -22,8 +22,8 @@ from httpx import AsyncClient
 from mirror_github import FakeApp
 from scheduler_env import FakeTemporal, connect_runner, write_config
 
-POOL = "local"
-NONE_CONNECTED = "no runner of pool local is connected"
+POOL = "acme/local"  # acme's own pool
+NONE_CONNECTED = f"no runner of pool {POOL} is connected"
 HEARTBEAT = "/api/v1/runner/heartbeat"
 
 
@@ -71,10 +71,31 @@ async def test_starts_never_exceed_the_free_slots_the_runners_advertise(
 
     assert len(temporal.started) == 2  # the cap is 3, the runners advertise 2  # noqa: PLR2004
     result = await start_next(app.state, POOL)
-    assert result.reason == "the runners of pool local have no free slot"
+    assert result.reason == f"the runners of pool {POOL} have no free slot"
     pools = (await client.get("/api/v1/pools")).json()
     runners = next(p for p in pools if p["name"] == POOL)["runners"]
     assert [(r["machine_id"], r["slots"], r["free"]) for r in runners] == [("m1", 1, 0), ("m2", 1, 0)]
+
+
+async def test_two_machines_join_one_pool_with_its_token_and_its_cap_counts_both(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    """One token of the pool, each machine its own id and slots: the pool's `max_concurrent_runs` caps them together."""
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, POOL, "both machines")).token
+    for machine in ("pc", "laptop"):
+        runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}
+        beat = await client.put(HEARTBEAT, json=_heartbeat(free=2, machine=machine), headers=runner)
+        assert beat.status_code == HTTPStatus.OK, beat.text
+
+    await start_all(app.state)
+
+    assert len(temporal.started) == 3  # four slots free across the two machines, the pool's cap is 3  # noqa: PLR2004
+    assert (await start_next(app.state, POOL)).reason == "max_concurrent_runs 3 reached"
+    pools = (await client.get("/api/v1/pools")).json()
+    runners = next(p for p in pools if p["name"] == POOL)["runners"]
+    assert sorted((r["machine_id"], r["slots"]) for r in runners) == [("laptop", 2), ("pc", 2)]
+    assert sum(r["free"] for r in runners) == 1  # each start took one of a machine's free slots
 
 
 async def test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool(
@@ -101,7 +122,7 @@ async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAP
     async with app.state.sessions() as session:
         token = (await pool_tokens.create(session, POOL, "test")).token
     runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "m1"}
-    other_pool = {"machine_id": "m1", "pools": [{"pool": "docker", "slots": 1, "free": 1}]}
+    other_pool = {"machine_id": "m1", "pools": [{"pool": "beta/local", "slots": 1, "free": 1}]}
     assert (await client.put(HEARTBEAT, json=other_pool, headers=runner)).status_code == HTTPStatus.FORBIDDEN
     other_machine = _heartbeat(free=1, machine="m2")
     assert (await client.put(HEARTBEAT, json=other_machine, headers=runner)).status_code == HTTPStatus.FORBIDDEN

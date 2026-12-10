@@ -76,7 +76,7 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, github: MirrorGitH
 @pytest.fixture
 async def temporal(app: FastAPI) -> SignalTemporal:
     app.state.temporal = SignalTemporal()
-    await connect_runner(app.state)
+    await connect_runner(app.state, f"{PROJECT}/local")
     return app.state.temporal
 
 

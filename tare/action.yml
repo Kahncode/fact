@@ -1,0 +1,100 @@
+# tare's daily cycle for any repository (tare/README.md, Publish a dashboard): measure the days not stored yet, commit
+# them to the data branch, build the dashboard and deploy it to GitHub Pages. In a workflow with `contents: write`,
+# `pages: write` and `id-token: write`, in a job whose environment is `github-pages`:
+#
+#   - uses: Kahncode/fact/tare@main
+#
+# tare is the one of the action's own ref, its Python dependencies from its uv.lock, and scc and jscpd at the pinned
+# versions below. Everything happens under `.tare/` in the workspace: the measured repository (full history), the data
+# branch as a worktree of it, and the site.
+name: tare
+description: Measure the repository each day, keep the days on a data branch and publish the dashboard on GitHub Pages.
+inputs:
+  data-branch:
+    description: The orphan branch holding the daily JSON files, created on the first run.
+    default: tare-data
+  title:
+    description: The dashboard's title.
+    default: ${{ github.repository }}
+  token:
+    description: The token that checks out the repository and pushes the data branch (needs contents write).
+    default: ${{ github.token }}
+outputs:
+  page-url:
+    description: The URL of the deployed dashboard.
+    value: ${{ steps.deploy.outputs.page_url }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        path: .tare/repo
+        fetch-depth: 0
+        token: ${{ inputs.token }}
+    - uses: astral-sh/setup-uv@v6
+      with:
+        python-version: "3.12"
+    - name: Install scc
+      shell: bash
+      env:
+        SCC_VERSION: "4.1.0"
+        SCC_SHA256: c7328436d3027f4357d3d7853f7dc3ac2bbcb4ca08f1adad91a27c593884079b
+      run: |
+        asset="scc_Linux_x86_64.tar.gz"
+        curl -fsSL -o "$RUNNER_TEMP/$asset" "https://github.com/boyter/scc/releases/download/v${SCC_VERSION}/$asset"
+        echo "${SCC_SHA256}  $RUNNER_TEMP/$asset" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/tare-bin"
+        tar -xzf "$RUNNER_TEMP/$asset" -C "$RUNNER_TEMP/tare-bin" scc
+        echo "$RUNNER_TEMP/tare-bin" >> "$GITHUB_PATH"
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: Install jscpd
+      shell: bash
+      run: npm install --global "jscpd@5.4.3"
+    - name: Install tare
+      shell: bash
+      run: uv sync --locked --no-dev --project "$GITHUB_ACTION_PATH"
+    # The data branch as a worktree of the measured repository: the existing branch, or a new orphan one holding nothing
+    - name: Check the data branch out
+      shell: bash
+      working-directory: .tare/repo
+      env:
+        BRANCH: ${{ inputs.data-branch }}
+      run: |
+        if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+          git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+          git worktree add -B "$BRANCH" ../data "origin/$BRANCH"
+        else
+          git worktree add --orphan -b "$BRANCH" ../data
+        fi
+    # Up to yesterday (UTC), so every stored day is a whole day: a rerun the same day finds nothing missing
+    - name: Collect the missing days
+      shell: bash
+      run: |
+        until="$(date -u -d yesterday +%F)"
+        uv run --locked --no-dev --project "$GITHUB_ACTION_PATH" tare collect --repo .tare/repo --data .tare/data --until "$until"
+    - name: Commit the new days to the data branch
+      shell: bash
+      working-directory: .tare/data
+      env:
+        BRANCH: ${{ inputs.data-branch }}
+      run: |
+        git add --all
+        if git diff --cached --quiet; then
+          echo "no new day to commit"
+          exit 0
+        fi
+        git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+          commit --quiet -m "tare: days to $(date -u -d yesterday +%F)"
+        git push origin "HEAD:refs/heads/$BRANCH"
+    - name: Build the dashboard
+      shell: bash
+      env:
+        TITLE: ${{ inputs.title }}
+      run: uv run --locked --no-dev --project "$GITHUB_ACTION_PATH" tare build-site --data .tare/data --out .tare/site --title "$TITLE"
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        path: .tare/site
+    - id: deploy
+      uses: actions/deploy-pages@v4

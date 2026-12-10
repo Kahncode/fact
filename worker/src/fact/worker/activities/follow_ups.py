@@ -36,6 +36,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.follow_ups import FollowUpAppend
+from fact.core.github import GitHubAccess
 from fact.core.logging import bind_run, get_logger
 from fact.core.settings import Settings, get_settings
 from fact.core.tasks.proposals import TaskWriter, apply
@@ -52,15 +53,17 @@ log = get_logger(__name__)
 class FollowUpActivities(ApplyProposalActivities):
     """`apply_proposal`'s way to the task source, reported as a step of its own."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - what the activities are built from
         self,
         reporter: StepReporter,
         settings: Settings | None = None,
         http_client: httpx.AsyncClient | None = None,
         registry: Registry | None = None,
         checkouts: Mapping[str, Path] | None = None,
+        *,
+        github: GitHubAccess | None = None,
     ) -> None:
-        super().__init__(settings, http_client, registry, checkouts)
+        super().__init__(settings, http_client, registry, checkouts, github=github)
         self._reporter = reporter
 
     @activity.defn(name=READ_OPEN_TASKS)

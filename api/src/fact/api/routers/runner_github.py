@@ -2,22 +2,24 @@
 GitHub for runners (`docs/spec/19-cloud.md`, Credentials stay where they belong): the App's key stays with the API.
 
 `POST /api/v1/runner/runs/{id}/github-token` (`runner`) mints an installation token reaching only the repositories the
-runner names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
-`fact.api.repository_admins.admitted`; an internal task with a subject: the subject project's, which its workspace
-holds), with `read` or `write` permissions (`fact.core.github.run_access`). A `write` token is minted for that one push
-and never reused, since the runner revokes it as soon as the push ends (`fact.worker.git_push`); a `read` token is
-shared while fresh. It is granted only for an active run (409 once it has ended) of the caller's pool (403 for a pool
-token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token (a GitHub runners job's,
-`fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
+caller names, each one of the run's project (`repositories` in its `.fact/project.yaml` the API admitted,
+`fact.api.repository_confirmations.admitted`; an internal task with a subject: the subject project's, which its
+workspace holds), with `read`, `write`, `control` or `merge` permissions (`fact.core.github.run_access`); a `control`
+or `merge` token, a project run's control activities', may also reach the project's task repository once it is
+confirmed. A `write` token is minted for that one push and never reused, since the runner revokes it as soon as the
+push ends (`fact.worker.git_push`); the others are shared while fresh. It is granted only for an active run (409 once
+it has ended; a `control` or `merge` token for `run_tokens.ENDED_GRACE` after, for the bookkeeping of its end) of the
+caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
+(a GitHub runners job's or a project run's control activities', `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
 user, which the runner's clones commit as: no run's data, so a run token gets it too.
 503 while the API has no GitHub App.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from http import HTTPStatus
 from typing import Annotated
 
-from fact.api.auth import RUNNER
+from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
@@ -25,11 +27,11 @@ from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
 from fact.api.project_home import HomeError
 from fact.api.projects import ref_of
-from fact.api.repository_confirmations import admitted
+from fact.api.repository_confirmations import confirmed_names
 from fact.core.enums import RunStatus
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
-from fact.core.github.run_access import PERMISSIONS, Access
+from fact.core.github.run_access import CONTROL_ACCESS, PERMISSIONS, Access
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.tasks import is_internal
@@ -46,7 +48,7 @@ log = get_logger(__name__)
 
 
 class GitHubTokenIn(BaseModel):
-    access: Access  # `read`: every command; `write`: the push alone
+    access: Access  # `read`: every command; `write`: the push alone; `control`, `merge`: control activities
     repositories: list[str] = Field(min_length=1, max_length=MAX_REPOSITORIES)  # `owner/repo`, the run's
 
 
@@ -69,23 +71,30 @@ def _app(request: Request) -> github_app.GitHubApp:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, str(exc)) from exc
 
 
-async def _run_repositories(request: Request, session: AsyncSession, run_id: str) -> set[str]:
+async def _run_repositories(request: Request, session: AsyncSession, run_id: str, access: Access) -> set[str]:
     """Return the repositories of an active run of the caller's pool, lowercased; refuse any other run."""
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
-    if run.status == RunStatus.FINISHED:
+    if run.status == RunStatus.FINISHED and not (
+        access in CONTROL_ACCESS and run_tokens.live(run.status, run.ended_at, datetime.now(UTC))
+    ):
         raise HTTPException(HTTPStatus.CONFLICT, f"run {run_id} has ended: it gets no GitHub token")
     project = await _workspace_project(session, run)
     if project is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown project of run {run_id}")
+    ref = ref_of(project)
     try:
-        config = await project_config(request.app.state.settings, ref_of(project))
+        config = await project_config(request.app.state.settings, ref)
     except HomeError as exc:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, f"cannot read the project's settings: {exc}") from exc
+    names = {repo.full_name.lower() for repo in config.repositories}
+    if access in CONTROL_ACCESS and config.task_source is not None:  # its issues: reports, follow-ups, plans
+        names.add(config.task_source.repo.lower())
     # only what the API admitted: a version the control worker refused grants nothing, whatever its home lists
-    return {repo.full_name.lower() for repo in await admitted(session, ref_of(project), config.repositories)}
+    known = await confirmed_names(session, ref)
+    return names if known is None else names & known
 
 
 async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
@@ -99,7 +108,7 @@ async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:
 @router.post("/runner/runs/{run_id}/github-token", dependencies=[RUNNER, runner(run=True)])
 async def github_token(run_id: str, body: GitHubTokenIn, request: Request, session: Session) -> GitHubTokenOut:
     """Mint a token reaching only the named repositories of the run, with `read` or `write` permissions."""
-    allowed = await _run_repositories(request, session, run_id)
+    allowed = await _run_repositories(request, session, run_id, body.access)
     if outside := sorted(name for name in body.repositories if name.lower() not in allowed):
         raise HTTPException(HTTPStatus.FORBIDDEN, f"not a repository of the run's project: {', '.join(outside)}")
     app = _app(request)

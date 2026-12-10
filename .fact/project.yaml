@@ -1,7 +1,7 @@
 name: fact
 # The fact versions these workflows and this config work with (semver; before 1.0 a minor version breaks).
-# 0.15 only (a range is one minor): no version before 0.14 puts the task block above every prompt, so these prompts name no task placeholder.
-fact: "~0.15"
+# 0.16 only (a range is one minor): no version before 0.14 puts the task block above every prompt, so these prompts name no task placeholder.
+fact: "~0.16"
 repositories:
   - full_name: Kahncode/fact
     role: factory
@@ -14,13 +14,21 @@ task_source:
 workflows:
   default: standard
   plan: plan
-# The runner pool runs execute on is a pool of the factory settings (`pools` in fact.yaml): its type, limits and
-# max_concurrent_runs are the pool's, shared with every project naming it.
 # What a planning run commits straight to the default branch at each checkpoint (globs matched whole: `*` within one
 # folder, `**` across folders); a checkpoint touching anything else pushes nothing.
 planning:
   direct_paths: ["docs/**", "*.md"]
-runner_pool: docker # one hardened container per run (Docker Desktop)
+# The project's own runner pools (any number, several of one type), each serving fact alone: its runners join it with
+# a token of it (`fact runner --pool fact/<name> --token ...`) and poll `runner-fact.<name>`. `runner_pool` names the
+# one its runs use; its max_concurrent_runs caps them on every machine of the pool together.
+pools:
+  - name: docker # one hardened container per run (Docker Desktop); agent steps run with permission checks off
+    type: docker
+    max_concurrent_runs: 3
+    memory: 8g
+    cpus: 4
+    pids: 4096
+runner_pool: docker
 default_sandbox: python # .fact/sandboxes/python/Dockerfile; the standard workflow names its sandbox itself
 # Each agent step's harness and model are in its workflow's code (`harness = claude_code(...)`, fact.sdk).
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults

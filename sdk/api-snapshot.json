@@ -741,6 +741,72 @@
         ],
         "type": "object"
       },
+      "RunnerPoolSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "cpus": {
+            "default": 4,
+            "exclusiveMinimum": 0,
+            "type": "number"
+          },
+          "job_deadline_margin": {
+            "default": "PT30M",
+            "format": "duration",
+            "type": "string"
+          },
+          "max_concurrent_runs": {
+            "default": 2,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "memory": {
+            "default": "8g",
+            "pattern": "^[0-9]+[bkmgBKMG]?$",
+            "type": "string"
+          },
+          "name": {
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+            "type": "string"
+          },
+          "pids": {
+            "default": 4096,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "run_args": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "default": "local",
+            "enum": [
+              "local",
+              "docker",
+              "github"
+            ],
+            "type": "string"
+          },
+          "workflow": {
+            "default": "fact-runner.yaml",
+            "pattern": "^[A-Za-z0-9_.-]+\\.ya?ml$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "ShellStepDefaults": {
         "additionalProperties": false,
         "properties": {
@@ -880,6 +946,12 @@
         "default": {
           "direct_paths": []
         }
+      },
+      "pools": {
+        "items": {
+          "$ref": "#/$defs/RunnerPoolSettings"
+        },
+        "type": "array"
       },
       "repositories": {
         "items": {
@@ -1874,5 +1946,5 @@
       "passed": 0
     }
   },
-  "version": "0.15.0"
+  "version": "0.16.1"
 }

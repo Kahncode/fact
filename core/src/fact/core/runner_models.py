@@ -33,7 +33,7 @@ class RunnerHeartbeat(Base):
 
 class PoolPause(Base):
     """
-    A runner pool paused until a time (`PUT /api/v1/pools/{pool}/pause`): one row per pool, `fact.core.pool_pause`.
+    A runner pool paused until a time (`PUT /api/v1/pools/{project}/{pool}/pause`): one row per pool, `fact.core.pool_pause`.
 
     A runner only moves `paused_until` later; a person clears it (`DELETE`). A row whose `paused_until` has passed
     holds nothing and stays until the next pause replaces it.

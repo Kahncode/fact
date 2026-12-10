@@ -81,7 +81,7 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
 ) -> None:
     await _set_due(app)
 
-    first = await start_next(app.state, "local")
+    first = await start_next(app.state, "acme/local")
 
     assert [r.workflow_id for r in first.started] == [RUN]
     wf_type, spec = temporal.inputs[RUN]
@@ -93,7 +93,7 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
 
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": "2026-11-30T04:00:00Z"}
     assert (await client.patch(f"/api/v1/runs/{run.id}", json=ended)).status_code == HTTPStatus.OK
-    await start_next(app.state, "local")
+    await start_next(app.state, "acme/local")
 
     assert [w for w in temporal.started if "nightly" in w] == [RUN]  # the freed slot went to an issue
 
@@ -101,7 +101,7 @@ async def test_a_due_scheduled_task_starts_once_on_its_named_workflow(
 async def test_a_scheduled_task_not_due_starts_only_with_run_now(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
-    assert (await start_next(app.state, "local")).started[0].workflow_id == "run-gh-acme-app-4-1"
+    assert (await start_next(app.state, "acme/local")).started[0].workflow_id == "run-gh-acme-app-4-1"
     scheduled = await client.post("/api/v1/runs", json={"task_key": KEY, "scheduled": True})
     assert scheduled.status_code == HTTPStatus.CONFLICT  # a stale mirror never makes the scheduler start it
     assert "is not due" in scheduled.json()["detail"]
@@ -135,7 +135,7 @@ async def test_a_due_scheduled_task_that_cannot_run_is_not_started_and_stays_due
     if why == "running":
         await add_run(client, 1, KEY)
 
-    await start_next(app.state, "local")
+    await start_next(app.state, "acme/local")
 
     assert not [w for w in temporal.started if "nightly" in w]
     assert await _due_since(app) == FIRED

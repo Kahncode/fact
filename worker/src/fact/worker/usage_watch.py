@@ -12,7 +12,7 @@ nor writes) learns its account's windows
   most `MAX_BACKOFF`).
 
 When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default) it writes
-a pause for every pool it serves (`PUT /api/v1/pools/{pool}/pause`; they share the machine's account) until that
+a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
 ends: it neither reads nor writes meanwhile. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
 Pools served by other runners on the same subscription are paused through a `blocks` list, not by this runner (A
@@ -74,7 +74,8 @@ class UsageWatch:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self._http, self._base, self._machine_id = http, api_url.rstrip("/") + API_PREFIX, machine_id
-        self._pools, self._claude, self._enabled, self._read, self._clock = list(pools), claude, enabled, read, clock
+        # the pools it pauses, by key: the runner's own list, so a pool it serves later is paused too
+        self._pools, self._claude, self._enabled, self._read, self._clock = pools, claude, enabled, read, clock
         self.newest = newest  # set once the runner knows its generation (`generation.still_newest`)
         self.usage = ClaudeUsage()
         self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
@@ -129,7 +130,7 @@ class UsageWatch:
         written = [await self._write(pool, until, reason) for pool in self._pools]
         if all(written):  # one not written: the next round writes again (a runner only moves the end later)
             self.paused_until = until
-            log.info("pools_paused", pools=self._pools, until=until.isoformat(), reason=reason)
+            log.info("pools_paused", pools=list(self._pools), until=until.isoformat(), reason=reason)
 
     async def _write(self, pool: str, until: datetime, reason: str) -> bool:
         body = {"until": until.isoformat(), "reason": reason[:2000]}

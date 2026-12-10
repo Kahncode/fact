@@ -121,7 +121,7 @@ async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: St
     return ArtifactUrl(url=url, method=body.method, expires_at=expires_at)
 
 
-@router.put("/artifacts/{key:path}", dependencies=[RUNNER, runner()], status_code=status.HTTP_204_NO_CONTENT)
+@router.put("/artifacts/{key:path}", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_204_NO_CONTENT)
 async def put_artifact(key: str, request: Request, store: Store, session: Session) -> Response:
     _key(key)  # 400 on a bad key before reading the body
     await require_artifact_pool(request, session, key)

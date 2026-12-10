@@ -19,7 +19,7 @@ from fact.core.tasks.base import TaskStatus, parse_key
 from fact.core.types import PRRef
 
 if TYPE_CHECKING:
-    from fact.core.github.app import GitHubApp
+    from fact.core.github.access import GitHubAccess
 
 log = get_logger(__name__)
 
@@ -81,7 +81,7 @@ def pr_list(prs: list[PRRef]) -> str:
 
 
 class GitHubIssueWrites:
-    app: GitHubApp
+    app: GitHubAccess
     _client: Callable[[str], AbstractAsyncContextManager[httpx.AsyncClient]]
 
     @asynccontextmanager

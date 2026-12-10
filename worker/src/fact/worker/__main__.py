@@ -42,7 +42,12 @@ def _args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m fact.worker")
     parser.add_argument("--role", choices=ROLES, required=True, help="control: workflows; runner: workspaces")
     parser.add_argument("--generation", help="the worker generation to serve (`<data_dir>/run/generations/<id>.json`)")
-    parser.add_argument("--pool", help="runner: the runner pool to serve (default: every pool of the settings)")
+    parser.add_argument(
+        "--pool",
+        action="append",
+        default=[],
+        help="runner: a pool to serve, <project>/<pool>, beside `runner.pools` (repeatable; default: every pool)",
+    )
     parser.add_argument("--slots", type=int, help="runner: workspaces held at once per pool (default: its cap)")
     parser.add_argument("--machine-id", help="runner: this machine's id in its queue (default: the host name)")
     parser.add_argument("--run-id", help="github-job: the run it serves")
@@ -68,7 +73,7 @@ def main(argv: list[str] | None = None) -> None:
     args = _args(argv)
     if args.role == "github-job":
         sys.exit(asyncio.run(run_github_job(_job(args))))
-    options = RunnerOptions(pool=args.pool, slots=args.slots, machine_id=args.machine_id)
+    options = RunnerOptions(pools=tuple(args.pool), slots=args.slots, machine_id=args.machine_id)
     log = get_logger("fact.worker")
     try:
         asyncio.run(run(args.role, args.generation, options))

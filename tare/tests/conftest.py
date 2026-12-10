@@ -7,7 +7,11 @@ import shutil
 
 import pytest
 
+from tare.plugins.typescript import node_modules
+
 TOOLS = ("scc", "jscpd")
+TS_PROGRAMS = ("node", "knip", "type-coverage")
+TS_PACKAGES = ("eslint", "eslint-plugin-sonarjs", "@typescript-eslint/parser")
 
 
 @pytest.fixture(autouse=True)
@@ -25,8 +29,20 @@ def git_identity(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
 @pytest.fixture
 def requires_tools() -> None:
     """Skip a test that runs scc and jscpd when they are not installed; CI sets TARE_REQUIRE_TOOLS so it fails."""
-    absent = [name for name in TOOLS if shutil.which(name) is None]
+    _require([name for name in TOOLS if shutil.which(name) is None])
+
+
+@pytest.fixture
+def requires_ts_tools() -> None:
+    """Skip a test that runs the TypeScript plugin's tools when they are not installed, as `requires_tools`."""
+    modules = node_modules()
+    absent = [name for name in TS_PROGRAMS if shutil.which(name) is None]
+    absent += [name for name in TS_PACKAGES if modules is None or not (modules / name).is_dir()]
+    _require(absent)
+
+
+def _require(absent: list[str]) -> None:
     if absent and os.environ.get("TARE_REQUIRE_TOOLS"):
-        pytest.fail(f"not on PATH: {', '.join(absent)}")
+        pytest.fail(f"not installed: {', '.join(absent)}")
     if absent:
-        pytest.skip(f"not on PATH: {', '.join(absent)}")
+        pytest.skip(f"not installed: {', '.join(absent)}")

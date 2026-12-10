@@ -17,6 +17,7 @@ from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes, Restarter
 from fact.cli.use import PinError
 from fact.core import generations
+from fact.core.runner_auth import RUNNER_POOLS_VAR
 from fact.core.settings import CONFIG_VAR, Settings, config_file, get_settings, reset_settings
 
 OLD, NEW = "a" * 40, "b" * 40
@@ -116,7 +117,7 @@ def runner_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
     monkeypatch.setenv(CONFIG_VAR, str(config))
     monkeypatch.setattr(runner, "runs_from_checkout", lambda: False)  # an installed fact-cli
     reset_settings()
-    yield runner.with_credential(get_settings(), None, "fact_pool_secret")
+    yield runner.with_credential(get_settings(), None, ["fact/docker"], ["fact_pool_secret"])
     reset_settings()
 
 
@@ -154,14 +155,14 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
 
     monkeypatch.setattr(runner, "run_all", run_all)
 
-    assert runner.follow_api(settings, "runner", ["--pool", "docker"]) == 0
+    assert runner.follow_api(settings, "runner", ["--slots", "2"]) == 0
 
     (first,) = supervised["first"]
     assert first.argv[0] == str(version_venvs.version_dir(settings, OLD) / ".venv" / "bin" / "python")
     (started,) = supervised["started"]
     new_venv = version_venvs.version_dir(settings, NEW)
     assert started.argv[0] == str(new_venv / ".venv" / "bin" / "python")
-    assert started.argv[-2:] == ["--pool", "docker"]
+    assert started.argv[-2:] == ["--slots", "2"]
     assert started.env["FACT_FACTORY_SHA"] == NEW  # no checkout to read it from
     assert started.env[CONFIG_VAR] == str(config_file().resolve())  # the runner's settings, not the version's
     installs = [c for c in uv_calls(uv) if c[0] == "pip"]
@@ -195,10 +196,11 @@ def test_the_installed_fact_runs_the_runner_from_the_current_versions_venv(
     monkeypatch.setattr(relaunch.subprocess, "run", run)
     monkeypatch.setattr(runner, "follow_api", lambda *_a, **_k: pytest.fail("not supervised here"))
 
-    assert runner.launch_runner(settings, ["--pool", "docker"], None) == 0
+    assert runner.launch_runner(settings, ["--slots", "2"], None) == 0
 
     ((argv, env),) = ran
-    assert argv[:5] == [str(version / ".venv" / "bin" / "python"), "-m", "fact.cli.main", "runner", "--pool"]
+    assert argv[:5] == [str(version / ".venv" / "bin" / "python"), "-m", "fact.cli.main", "runner", "--slots"]
     assert "--in-version" in argv
     assert "fact_pool_secret" not in argv  # the token goes in the environment
-    assert (env["FACT_POOL_TOKEN"], env[CONFIG_VAR]) == ("fact_pool_secret", str(config_file().resolve()))
+    assert '"token": "fact_pool_secret"' in env[RUNNER_POOLS_VAR]
+    assert env[CONFIG_VAR] == str(config_file().resolve())

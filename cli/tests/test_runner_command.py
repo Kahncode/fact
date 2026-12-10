@@ -1,46 +1,87 @@
-"""`fact runner --api <url> --token <pool token>`: the runner, and each pinned runner it starts, join with that token."""
+"""
+`fact runner --api <url> --pool <project>/<pool> --token <pool token> ...`: one token per pool.
 
+The runner, and each pinned runner it starts, join with them, carried in the environment, never on a command line.
+"""
+
+import json
 from pathlib import Path
 
 import pytest
 from fact.cli import runner
 from fact.cli.main import app
 from fact.core.generations import Generation
-from fact.core.runner_auth import MACHINE_HEADER, runner_headers
+from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_headers
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import Settings
 from typer.testing import CliRunner
 
 TOKEN = "fact_pool_secret"  # noqa: S105 - fake
+OTHER = "fact_pool_other"
 API = "https://app.example"
+ENV = "FACT_POOL_TOKEN_1"
 
 
-def test_no_follow_runs_the_runner_with_the_api_and_the_token(
+def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
     settings: Settings, monkeypatch: pytest.MonkeyPatch  # noqa: ARG001 - this checkout's settings
 ) -> None:
     ran: list[tuple[list[str], dict[str, str]]] = []
     monkeypatch.delenv("FACT_SERVICE_TOKEN", raising=False)
     monkeypatch.setattr(runner, "run_until_drained", lambda argv, env: ran.append((argv, env)) or 0)
-    args = ["runner", "--api", API, "--token", TOKEN, "--pool", "docker", "--machine-id", "pc", "--no-follow"]
-    result = CliRunner().invoke(app, args)
+    args = ["runner", "--api", API, "--pool", "fact/docker", "--token", TOKEN, "--pool", "_factory/docker"]
+    result = CliRunner().invoke(app, [*args, "--token", OTHER, "--machine-id", "pc", "--no-follow"])
     assert result.exit_code == 0, result.output
     assert TOKEN not in result.output
     ((argv, env),) = ran
-    assert argv[-4:] == ["--pool", "docker", "--machine-id", "pc"]
-    assert (env["FACT_API__URL"], env["FACT_POOL_TOKEN"]) == (API, TOKEN)
+    assert argv[-2:] == ["--machine-id", "pc"]
+    assert TOKEN not in " ".join(argv)
+    assert env["FACT_API__URL"] == API
+    assert json.loads(env[RUNNER_POOLS_VAR]) == [
+        {"pool": "fact/docker", "slots": None, "token": TOKEN},
+        {"pool": "_factory/docker", "slots": None, "token": OTHER},
+    ]
 
 
-def test_a_followed_versions_runner_gets_the_same_api_and_token(settings: Settings, tmp_path: Path) -> None:
-    joined = runner.with_credential(settings, API, TOKEN)
-    assert runner_headers(joined, "pc") == {"Authorization": f"Bearer {TOKEN}", MACHINE_HEADER: "pc"}
+def test_a_followed_versions_runner_gets_the_same_api_pools_and_tokens(settings: Settings, tmp_path: Path) -> None:
+    joined = runner.with_credential(settings, API, ["fact/docker", "_factory/docker"], [TOKEN, OTHER])
+    assert runner_headers(joined, "pc") == {
+        "Authorization": f"Bearer {TOKEN}",
+        POOL_TOKENS_HEADER: OTHER,
+        MACHINE_HEADER: "pc",
+    }
     generation = Generation("1-abc", "abc")
-    (child,) = runner.pinned_worker(joined, "runner", ["--pool", "docker"], tmp_path / "abc", generation)
-    assert (child.env["FACT_API__URL"], child.env["FACT_POOL_TOKEN"]) == (API, TOKEN)
-    assert child.argv[-2:] == ["--pool", "docker"]
+    (child,) = runner.pinned_worker(joined, "runner", ["--slots", "2"], tmp_path / "abc", generation)
+    assert child.env["FACT_API__URL"] == API
+    assert [p["token"] for p in json.loads(child.env[RUNNER_POOLS_VAR])] == [TOKEN, OTHER]
+    assert child.argv[-2:] == ["--slots", "2"]
     (control,) = runner.pinned_worker(joined, "control", [], tmp_path / "abc", generation)
-    assert "FACT_POOL_TOKEN" not in control.env  # the control worker keeps the factory's own credential
+    assert RUNNER_POOLS_VAR not in control.env  # the control worker keeps the factory's own credential
 
 
-def test_a_pool_token_without_its_pool_is_refused(settings: Settings) -> None:  # noqa: ARG001
-    result = CliRunner().invoke(app, ["runner", "--api", API, "--token", TOKEN, "--no-follow"])
+@pytest.mark.parametrize(
+    ("args", "error"),
+    [
+        (["--token", TOKEN], "1 --token for 0 --pool"),
+        (["--pool", "fact/docker", "--pool", "fact/gpu", "--token", TOKEN], "1 --token for 2 --pool"),
+        (["--pool", "docker", "--token", TOKEN], "<project>/<pool>"),
+    ],
+)
+def test_tokens_not_one_per_pool_or_a_pool_without_its_project_are_refused(
+    settings: Settings,  # noqa: ARG001
+    args: list[str],
+    error: str,
+) -> None:
+    result = CliRunner().invoke(app, ["runner", "--api", API, *args, "--no-follow"])
     assert result.exit_code == 2  # noqa: PLR2004
-    assert "--pool" in result.output
+    assert error in result.output
+
+
+def test_a_pool_named_without_its_token_keeps_the_variable_its_settings_name(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(ENV, TOKEN)
+    entries = [RunnerPool(pool="fact/docker", token_env=ENV), RunnerPool(pool="_factory/docker")]
+    configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
+    joined = runner.with_credential(configured, API, ["fact/docker"], [])
+    assert [(e.pool, e.token_env) for e in joined.runner.pools] == [("_factory/docker", None), ("fact/docker", ENV)]
+    assert runner_headers(joined, "pc")["Authorization"] == f"Bearer {TOKEN}"
