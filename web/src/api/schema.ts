@@ -1627,7 +1627,7 @@ export interface paths {
         put?: never;
         /**
          * Steer
-         * @description Queue instructions for the run's next agent session.
+         * @description Send instructions to the run: its running agent session takes them where it can, else its next one.
          */
         post: operations["steer_api_v1_runs__run_id__instructions_post"];
         delete?: never;
@@ -3130,7 +3130,7 @@ export interface components {
          * @description Where a message was given; the Inbox, the issue and approval notes join later.
          * @enum {string}
          */
-        MessageSource: "session" | "instructions";
+        MessageSource: "session" | "instructions" | "steering";
         /** MirroredTaskOut */
         MirroredTaskOut: {
             /** Blockers */
@@ -5058,6 +5058,43 @@ export interface components {
          * @enum {string}
          */
         StartedBy: "person" | "scheduler";
+        /**
+         * SteeringDelivery
+         * @enum {string}
+         */
+        SteeringDelivery: "running_session" | "next_session";
+        /**
+         * SteeringState
+         * @enum {string}
+         */
+        SteeringState: "queued" | "delivered";
+        /**
+         * SteeringStatus
+         * @description One instruction a person sent the run (`instruct`, `steer`) and where it is: queued, or delivered to which session.
+         */
+        SteeringStatus: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /** Delivered At */
+            delivered_at?: string | null;
+            delivery?: components["schemas"]["SteeringDelivery"] | null;
+            /** Id */
+            id: string;
+            /** Stage Id */
+            stage_id?: string | null;
+            /** @default queued */
+            state: components["schemas"]["SteeringState"];
+            /** Text */
+            text: string;
+        };
         /** StepCreate */
         StepCreate: {
             /**
@@ -5811,6 +5848,8 @@ export interface components {
             session?: components["schemas"]["SessionStatus"] | null;
             /** Stage */
             stage?: string | null;
+            /** Steering */
+            steering?: components["schemas"]["SteeringStatus"][];
             /** Waiting */
             waiting?: string | null;
         };

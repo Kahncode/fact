@@ -5,7 +5,7 @@ When to resume is decided in `fact.sdk.sessions`. A session the account's usage 
 any other (`failed_error`): a run never waits for a usage reset; only the pool pause reacts to usage.
 
 The `Agent` step type (`fact.sdk.steps`) runs its sessions here, as do the library steps. `AgentSteps` uses the run's
-`input`, `workspace`, `next_attempt`, `human` (steering, notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
+`input`, `workspace`, `next_attempt`, `human` (steering: `with_steering`, `while_running`; notes), `stops.note_agent_step`, `asking.ask_person`, `record`,
 `activity` and `pull_requests.remember`.
 """
 
@@ -21,7 +21,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
-    from fact.core.harness_spec import LIVE_SESSION, RESUME, Harness
+    from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
     from fact.core.types import StepResult
     from fact.sdk.asking import question_of, resume_context, stopped_by
     from fact.sdk.component import Component
@@ -79,8 +79,9 @@ class AgentSteps(Component):
         answer, as many times as it asks; one the person stops stays `needs_human`. Nothing else is retried. With
         `pr_text`, a passed session's `title` and `summary` replace earlier ones for the PR (off for a review: it
         changes nothing); its `assumptions` and `spec_ambiguous` are always kept. The run's instructions
-        (`RunInput.instructions`) go into every new session's context (`fact.sdk.run_instructions`); instructions queued
-        by the `steer` signal go at the end of the next session's context, then are cleared. Without `writes`, a session that moved a
+        (`RunInput.instructions`) go into every new session's context (`fact.sdk.run_instructions`); a person's instruction
+        (Add instruction, the `instruct` signal) reaches the running session when its harness declares `steer`
+        (`HumanSteps.while_running`), else it goes at the end of the next session's context. Without `writes`, a session that moved a
         branch head gets a warning on its step. `harness` is the step's own (`fact.sdk.harness`); None, its workflow's,
         else the SDK's default (`Run.harness`). A harness without `resume` never resumes: a retry starts the session
         over with its first context. Without `set_up`, the session runs in the run's checkout without the repositories'
@@ -169,16 +170,18 @@ class AgentSteps(Component):
         harness = self.run.harness(options.harness)
         # an interactive turn keeps its agent alive for the step's idle window, where the harness can
         live = options.turn is not None and harness.can(LIVE_SESSION)
+        # any other session takes a person's instructions while it runs, where the harness can
+        steering = options.turn is None and harness.can(STEER)
+        attempt = self.run.next_attempt(stage_id)
+        own = context if resume else with_run_instructions(context, run.instructions)
         spec = AgentStepInput(
             run_id=run.run_id,
             stage_id=stage_id,
-            attempt=self.run.next_attempt(stage_id),
+            attempt=attempt,
             handle=handle,
             task=run.task,
             prompt_name=prompt.removesuffix(".md"),
-            context=self.run.human.with_steering(
-                context if resume else with_run_instructions(context, run.instructions)
-            ),
+            context=await self.run.human.with_steering(own, stage_id),
             harness=harness,
             max_turns=limits.max_turns,
             permission_mode=limits.permission_mode,
@@ -191,9 +194,11 @@ class AgentSteps(Component):
             message_at=options.turn.message_at if options.turn and options.message else None,
             factory_prompts=is_factory(run.project),
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
+            steering=steering,
         )
         duration = timedelta(seconds=timeout_s(limits))
-        result = await self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        call = self.run.activity(AGENT_STEP, spec, StepResult, max_duration=duration)
+        result = await (self.run.human.while_running(spec, call, duration) if steering else call)
         self.run.human.note_outcome(stage_id, spec.attempt, result.outcome)
         self.run.stops.note_agent_step(stage_id, spec.attempt, result)
         self.run.last_step = result

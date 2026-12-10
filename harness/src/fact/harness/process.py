@@ -59,15 +59,23 @@ async def lines(reader: asyncio.StreamReader) -> AsyncIterator[str]:
 
 
 class Child:
-    """A running agent CLI: iterate `stdout()`, then `wait()` for its exit code; `stderr_tail` keeps its last bytes."""
+    """
+    A running agent CLI: iterate `stdout()`, then `wait()` for its exit code; `stderr_tail` keeps its last bytes.
 
-    def __init__(self, proc: asyncio.subprocess.Process, stdin: bytes) -> None:
+    Its stdin gets `stdin` and is closed, unless `keep_open`: then `send` writes more and `close_stdin` closes it.
+    """
+
+    def __init__(self, proc: asyncio.subprocess.Process, stdin: bytes, *, keep_open: bool = False) -> None:
         self._proc = proc
         self.stderr_tail = ""
-        self._tasks = [asyncio.create_task(self._feed(stdin)), asyncio.create_task(self._stderr())]
+        self._keep_open = keep_open
+        self._fed = asyncio.create_task(self._feed(stdin))
+        self._tasks = [self._fed, asyncio.create_task(self._stderr())]
 
     @classmethod
-    async def start(cls, argv: Sequence[str], cwd: Path, env: Mapping[str, str], stdin: bytes) -> Child:
+    async def start(
+        cls, argv: Sequence[str], cwd: Path, env: Mapping[str, str], stdin: bytes, *, keep_open: bool = False
+    ) -> Child:
         if sys.platform == "win32":
             check_batch_args(argv)
         proc = await asyncio.create_subprocess_exec(
@@ -78,7 +86,7 @@ class Child:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
-        return cls(proc, stdin)
+        return cls(proc, stdin, keep_open=keep_open)
 
     async def _feed(self, data: bytes) -> None:
         stdin = self._proc.stdin
@@ -86,8 +94,26 @@ class Child:
         with contextlib.suppress(BrokenPipeError, ConnectionResetError):
             stdin.write(data)
             await stdin.drain()
+        if not self._keep_open:
+            self.close_stdin()
+
+    async def send(self, data: bytes) -> bool:
+        """Write more to a kept-open stdin, after what came before; False when the agent no longer reads it."""
+        stdin = self._proc.stdin
+        await self._fed
+        if stdin is None or stdin.is_closing():
+            return False
+        try:
+            stdin.write(data)
+            await stdin.drain()
+        except BrokenPipeError, ConnectionResetError:
+            return False
+        return True
+
+    def close_stdin(self) -> None:
         with contextlib.suppress(OSError):
-            stdin.close()
+            if self._proc.stdin is not None:
+                self._proc.stdin.close()
 
     async def _stderr(self) -> None:
         assert self._proc.stderr is not None  # noqa: S101

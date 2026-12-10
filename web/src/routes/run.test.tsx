@@ -102,13 +102,16 @@ const RUN: Schemas["RunDetail"] = {
   ],
 };
 
-/** The run's API; `queued` is what the status query lists, and the POSTs received are returned. */
-function serve(queued: string[] = []) {
+/**
+ * The run's API; `queued` is what the status query lists still queued, `steering` every instruction with where it is
+ * (none: a run of an older version), and the POSTs received are returned.
+ */
+function serve(queued: string[] = [], steering: Schemas["SteeringStatus"][] = []) {
   const posts: { path: string; body: unknown }[] = [];
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(RUN)),
     http.get("/api/v1/runs/{run_id}/status", ({ response }) =>
-      response(200).json({ stage: "implement", attempt: 2, instructions: [...queued] }),
+      response(200).json({ stage: "implement", attempt: 2, instructions: [...queued], steering }),
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
     serveOutput("transcript", []).handler,
@@ -170,11 +173,50 @@ test("an added instruction shows queued until a step takes it", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "Add instruction" }));
   const form = screen.getByRole("form", { name: "Add instruction" });
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "use the fixture" } });
-  fireEvent.click(within(form).getByRole("button", { name: "Queue instruction" }));
+  fireEvent.click(within(form).getByRole("button", { name: "Send instruction" }));
 
-  const queued = await screen.findByRole("region", { name: "Queued instructions" });
-  expect(queued).toHaveTextContent("use the fixture");
+  const shown = await screen.findByRole("region", { name: "Instructions" });
+  expect(shown).toHaveTextContent("use the fixture");
+  expect(shown).toHaveTextContent("Queued for the next agent step");
   expect(posts).toEqual([{ path: "instructions", body: { text: "use the fixture" } }]);
+});
+
+test("each instruction says whether the running step or the next one has it", async () => {
+  const at = "2026-11-01T10:20:00Z";
+  serve(
+    [],
+    [
+      {
+        id: "i1",
+        text: "use the fixture",
+        author: "octo",
+        at,
+        state: "delivered",
+        delivery: "running_session",
+        stage_id: "implement",
+      },
+      {
+        id: "i2",
+        text: "keep the API",
+        author: "octo",
+        at,
+        state: "delivered",
+        delivery: "next_session",
+        stage_id: "review",
+      },
+      { id: "i3", text: "no new deps", author: "octo", at, state: "queued" },
+    ],
+  );
+  renderWithRouter(<Harness />);
+
+  const items = within(await screen.findByRole("region", { name: "Instructions" })).getAllByRole(
+    "listitem",
+  );
+  expect(items.map((item) => item.textContent)).toEqual([
+    "Delivered to the running implement stepoctouse the fixture",
+    "Delivered with the review step's instructionsoctokeep the API",
+    "Queued for the next agent stepoctono new deps",
+  ]);
 });
 
 test("a row of the steps table opens the side panel with a tab per attempt of its stage", async () => {

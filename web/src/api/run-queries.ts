@@ -5,7 +5,7 @@ import { api } from "@/api/client";
 // The run page's reads. Every key starts with `runs`, so a run change hint refetches them, and a step hint
 // its own run's (`@/lib/live-updates`).
 
-const LIVE_STATUS_MS = 10_000; // queued instructions leave once a session takes them, which sends no hint
+const LIVE_STATUS_MS = 10_000; // an instruction shows delivered once a session takes it, which sends no hint
 
 /** A step's output files: its log and, for an agent step, its transcript (fact's events) and raw transcript. */
 export type OutputName = "log" | "transcript" | "raw_transcript";

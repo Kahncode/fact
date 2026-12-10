@@ -48,7 +48,7 @@ A project whose `.fact/project.yaml` sets `task_source: {type: github, repo: own
 
 An agent session the Claude usage limit refuses is a failed step like any other: the run ends through the normal failure path (the scheduler retries the task, up to `concurrency.max_failed_runs` failures in a row). Only the runner reacts to usage: it pauses its pool before the limit, so no new task starts there. See `docs/spec/10-observability.md`.
 
-When a run waits for you, answer its gate in the UI's Inbox (open the item, then approve or reject it with a note) or on the run page; **Add instruction** on the run page sends instructions to its next agent session (a running session is not interrupted; the text shows queued until a session takes it).
+When a run waits for you, answer its gate in the UI's Inbox (open the item, then approve or reject it with a note) or on the run page; **Add instruction** on the run page sends instructions to the agent session running now, which gets them as a new message as soon as its harness allows, without losing its work (Claude Code: after the tool calls in flight finish); with no session running, the next one gets them. Each shows queued, then delivered and to which step.
 
 To restart a task on newer code, stop its run with **Stop** on its page (it asks why; the reason goes into the handoff note), then start the task again with **Run now** on its Tasks page.
 

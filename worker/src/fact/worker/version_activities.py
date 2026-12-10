@@ -45,6 +45,7 @@ from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
+from fact.worker.activities.steering import SteeringActivities
 from fact.worker.activities.task_status import TaskStatusActivities
 from fact.worker.activities.workspace import WorkspaceActivities
 from fact.worker.activity_workers import Activity
@@ -140,6 +141,7 @@ def _workspace_activities(
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
     agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"])
     sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
+    steering = SteeringActivities(runner)
     push = PushActivities(runner, extra["run_github"], reporter, held=extra["held"])  # no push may carry them
     return [
         workspace.prepare_workspace,
@@ -155,6 +157,8 @@ def _workspace_activities(
         shell.fact_dir_changed,
         ScriptActivities(runner, reporter).script_step,
         agent.agent_step,
+        steering.deliver_steering,
+        steering.steering_delivered,
         sessions.save_session,
         sessions.restore_session,
         DescribeActivities(runner).describe_change_set,

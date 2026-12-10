@@ -7,7 +7,17 @@ from typing import Any
 
 import pytest
 import temporal_server
-from fact.core.gates import ANSWER_GATE, STATUS, STEER, STEER_MAX_CHARS, GateAnswer, OpenGate, WorkflowStatus
+from fact.core.gates import (
+    ANSWER_GATE,
+    INSTRUCT,
+    STATUS,
+    STEER,
+    STEER_MAX_CHARS,
+    GateAnswer,
+    OpenGate,
+    SteeringInstruction,
+    WorkflowStatus,
+)
 from fastapi import FastAPI
 from httpx import AsyncClient
 from temporalio import workflow
@@ -53,6 +63,11 @@ class OneGate:
     @workflow.query(name=STATUS)
     def status(self) -> WorkflowStatus:
         return WorkflowStatus(stage="needs_human", attempt=1, gate=self._gate)
+
+    @workflow.signal(name=INSTRUCT)
+    def instruct(self, instruction: SteeringInstruction) -> None:
+        assert instruction.at is not None  # the API's clock
+        self._steering.append(f"{instruction.author}: {instruction.text}")
 
     @workflow.signal(name=STEER)
     def steer(self, text: str) -> None:
@@ -115,10 +130,25 @@ async def test_gate_steer_and_status(app: FastAPI, client: AsyncClient, env: Wor
         assert steered.status_code == HTTPStatus.OK, steered.text
         assert (await client.get(f"/api/v1/runs/{run_id}/status")).json()["gate"] is None
 
-        assert await handle.result() == ["approve", "ship it", "use the fixture"]
+        assert await handle.result() == ["approve", "ship it", "you: use the fixture"]  # with its author
 
     assert await _touches(client, run_id) == 2  # noqa: PLR2004 - one answer, one instruction; refusals don't count
     assert connection.namespaces == {"fact-fact"}  # status, gate answers and steering: the run's project's namespace
+
+
+async def test_a_run_of_an_older_version_gets_the_text_alone(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-gate-old")
+    older = await client.patch(f"/api/v1/runs/{run_id}", json={"fact_version": "0.16.2"})  # before `instruct`
+    assert older.status_code == HTTPStatus.OK, older.text
+    async with Worker(env.client, task_queue=QUEUE, workflows=[OneGate]):
+        handle = await env.client.start_workflow(OneGate.run, id="run-gate-old", task_queue=QUEUE)
+        steered = await client.post(f"/api/v1/runs/{run_id}/instructions", json={"text": "use the fixture"})
+        assert steered.status_code == HTTPStatus.OK, steered.text
+        await handle.execute_update(ANSWER_GATE, GateAnswer(gate_id=GATE_ID, decision="approve"))
+        assert await handle.result() == ["approve", "", "use the fixture"]
 
 
 async def test_finished_workflow_is_a_conflict(app: FastAPI, client: AsyncClient, env: WorkflowEnvironment) -> None:

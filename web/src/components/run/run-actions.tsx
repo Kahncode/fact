@@ -4,9 +4,11 @@ import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/lib/icons";
+import type { RunInstruction } from "@/lib/steering";
 import { LinkifiedText } from "@/components/linkified-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { StatusChip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/input";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
@@ -16,7 +18,8 @@ import { cn } from "@/lib/utils";
 type Run = Schemas["RunDetail"];
 
 // The run's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): Stop, which asks why;
-// Add instruction, text for the run's next agent step, shown queued until a step takes it.
+// Add instruction, text for the run's agent: the running agent step gets it where its harness can, else the next one;
+// each is shown queued, then delivered and to which step (`lib/steering.ts`).
 
 const STOPPING =
   "Stopping: the run ends stopped once its worker has written the handoff note and removed its workspace.";
@@ -152,8 +155,9 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   return (
     <ActionForm
       name="Add instruction"
-      label="Your instruction for the next agent step"
-      submitLabel="Queue instruction"
+      label="Your instruction for the agent"
+      help="The agent step running now gets it as soon as it can, without losing its work. With none running, the next step gets it."
+      submitLabel="Send instruction"
       submitIcon="instruct"
       pending={add.isPending}
       error={add.error}
@@ -171,23 +175,34 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   );
 }
 
-/** What is queued for the next agent step; it leaves once a step takes it. */
-export function QueuedInstructions({ instructions }: { instructions: readonly string[] }) {
+/** Every instruction added to the run: queued until an agent step has it, then delivered, and to which step. */
+export function RunInstructions({ instructions }: { instructions: readonly RunInstruction[] }) {
   if (instructions.length === 0) return null;
   return (
-    <section aria-label="Queued instructions" className="flex flex-col gap-1 text-sm">
+    <section aria-label="Instructions" className="flex flex-col gap-1 text-sm">
       <Heading level="subsection" as="h2">
-        Queued for the next agent step
+        Instructions
       </Heading>
       <ul className="flex flex-col gap-1">
-        {instructions.map((text, index) => (
-          // the card spans the column; long technical text (paths, logs, stack traces) keeps its lines as written
-          // and scrolls sideways, never broken mid-token (#760)
+        {instructions.map((item) => (
           <li
-            key={index}
-            className="overflow-x-auto rounded-md border border-dashed bg-card px-3 py-2 whitespace-pre"
+            key={item.key}
+            className={cn(
+              "flex flex-col gap-1.5 rounded-md border bg-card px-3 py-2",
+              !item.delivered && "border-dashed",
+            )}
           >
-            <LinkifiedText text={text} />
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusChip status={item.status} size="sm">
+                {item.where}
+              </StatusChip>
+              {item.author && <span className="text-xs text-muted-foreground">{item.author}</span>}
+            </div>
+            {/* long technical text (paths, logs, stack traces) keeps its lines as written and scrolls sideways,
+                never broken mid-token (#760) */}
+            <div className="overflow-x-auto whitespace-pre">
+              <LinkifiedText text={item.text} />
+            </div>
           </li>
         ))}
       </ul>
