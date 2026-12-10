@@ -47,7 +47,7 @@ from typing import Annotated
 
 import httpx
 import typer
-from fact.cli import drainage, runner_home, version_venvs
+from fact.cli import drainage, runner_home, runner_service, version_venvs
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.api_follow import ApiFollower, reader
 from fact.cli.cloud_upgrade import CloudUpgrade
@@ -109,10 +109,13 @@ def runner(  # noqa: PLR0913 - its command-line options
     ] = None,
     in_version: Annotated[bool, typer.Option("--in-version", hidden=True)] = False,
     launcher: Annotated[int | None, typer.Option("--launcher", hidden=True)] = None,
+    service_home: Annotated[Path | None, typer.Option("--service-home", hidden=True)] = None,
 ) -> None:
     """Run a runner in the foreground against `settings.api_url` and Temporal, until Ctrl-C."""
-    if ctx.invoked_subcommand is not None:  # `join`, `leave`, `status`
+    if ctx.invoked_subcommand is not None:  # `join`, `leave`, `status`, `service`, ...
         return
+    if service_home is not None:  # run by the user service (`fact.cli.runner_service`)
+        serve_home(service_home)
     run_runner(
         pool=pool,
         slots=slots,
@@ -130,6 +133,33 @@ def runner(  # noqa: PLR0913 - its command-line options
 app.command("join")(runner_home.join)
 app.command("leave")(runner_home.leave)
 app.command("status")(runner_home.status)
+app.command("start")(runner_home.start)
+app.command("stop")(runner_home.stop)
+app.command("uninstall")(runner_home.uninstall)
+service_app = typer.Typer(help="Install or remove the runner's user service (it starts at sign-in).")
+service_app.command("install")(runner_home.service_install)
+service_app.command("uninstall")(runner_home.service_uninstall)
+app.add_typer(service_app, name="service")
+
+SERVICE_LOG_MAX_BYTES = 10_000_000
+
+
+def serve_home(folder: Path) -> None:
+    """
+    Make this process the user service's runner of the home `folder`: its settings, and its output in the service log.
+
+    The service has no console (`pythonw.exe` on Windows), so stdout and stderr, and those of the processes it starts,
+    go to `<home>/run/runner-service.log` (the previous one kept as `.log.1` once it passes 10 MB).
+    """
+    runner_home.use_home(folder)
+    log = folder / runner_service.SERVICE_LOG
+    log.parent.mkdir(parents=True, exist_ok=True)
+    if log.is_file() and log.stat().st_size > SERVICE_LOG_MAX_BYTES:
+        log.replace(log.with_name(f"{log.name}.1"))
+    stream = log.open("a", encoding="utf-8", buffering=1)
+    os.dup2(stream.fileno(), 1)
+    os.dup2(stream.fileno(), 2)
+    sys.stdout = sys.stderr = stream
 
 
 def run_runner(  # noqa: PLR0913 - the command line's options

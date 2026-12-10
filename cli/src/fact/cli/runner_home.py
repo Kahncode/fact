@@ -1,5 +1,5 @@
 """
-`fact runner join`, `leave` and `status`: the pools this machine's runner serves, kept in its runner home.
+`fact runner join`, `leave`, `status`, `start`, `stop`, `service` and `uninstall`: this machine's runner and its home.
 
 The runner home (`fact.core.runner_home`: the platform's user data folder, `FACT_DATA_DIR` overriding it) holds
 `fact.yaml` (`api.url` and `runner.pools`, each entry its pool, slots, the variable holding its token and how the
@@ -7,9 +7,11 @@ runner runs it, never a token), `.env` (the tokens, `FACT_POOL_TOKEN_<n>`, and t
 `pools/<project>.<pool>.env` (a pool's own, winning over `.env` for it alone). `join` adds a pool, after the API took
 its token, `leave` revokes the token (`DELETE /api/v1/runner/token`) and removes it: a runner running reads the home
 again every minute (`fact.worker.runner_role.read_again`), so neither needs a restart. With no runner running, `join`
-starts one in the foreground on the home (`start_runner`, where the user service goes later). `status` reads the last
-heartbeat each runner process wrote (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). Each command operates
-this machine alone (`docs/spec/16-decisions.md`, The UI is the product). Never prints a token.
+installs the runner's user service when missing and starts it (`fact.cli.runner_service`; `--no-service`: the runner
+in the foreground, `start_runner`). `status` shows the service and reads the last heartbeat each runner process wrote
+(`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the
+service; `uninstall` removes it, revokes every pool token of the home and deletes the home after asking. Each command
+operates this machine alone (`docs/spec/16-decisions.md`, The UI is the product). Never prints a token.
 """
 
 import json
@@ -28,6 +30,7 @@ import yaml
 from dotenv import dotenv_values
 from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.dev_lock import LOCK_NAME, DevLock
+from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError, ServiceState, service_for
 from fact.core.capacity import GONE_AFTER
 from fact.core.pools import DOCKER_ONLY_FIELDS
 from fact.core.runner_auth import MACHINE_HEADER, default_machine_id
@@ -43,6 +46,8 @@ API_PREFIX = "/api/v1"
 TRANSPORT: httpx.BaseTransport | None = None  # tests put a stand-in API here
 LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
 LEAVE_POLL_S = 2.0
+STOP_WAIT_S = 60.0  # how long `uninstall` waits for the stopped service's runner to let the home go
+SERVICE: Callable[[Path], Service] = service_for  # tests put a stand-in here
 
 
 class HomeError(RuntimeError):
@@ -281,14 +286,15 @@ def heartbeats(folder: Path, now: datetime) -> list[dict[str, Any]]:
     return sorted(found, key=lambda b: b["sent_at"], reverse=True)
 
 
-def status_lines(home: Home, now: datetime | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, whether a runner runs, and each pool it serves."""
+def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
+    """Return what `fact runner status` prints: the home, the service, whether a runner runs, and each pool."""
     data = home.read()
     entries = home.entries(data)
     running = runner_running(home.folder)
     lines = [
         f"Runner home: {home.folder}",
         f"API: {(data.get('api') or {}).get('url') or 'none'}",
+        *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
     ]
     if not entries:
@@ -319,12 +325,7 @@ def use_home(folder: Path) -> None:
 
 
 def start_runner(folder: Path) -> None:
-    """
-    Start the runner on the home: today in the foreground, until Ctrl-C.
-
-    The seam of the user service (`docs/spec/19-cloud.md`, A user service): once it exists, `join` installs and
-    starts it here instead.
-    """
+    """Start the runner on the home in the foreground, until Ctrl-C (`join --no-service`)."""
     from fact.cli.runner import run_runner  # noqa: PLC0415 - `fact.cli.runner` mounts these commands
 
     use_home(folder)
@@ -332,7 +333,51 @@ def start_runner(folder: Path) -> None:
     run_runner()
 
 
-def _fail(exc: HomeError) -> typer.Exit:
+def start_service(folder: Path) -> None:
+    """Install the runner's user service when missing, then start it (`join`)."""
+    service = SERVICE(folder)
+    if not service.installed():
+        service.install()
+        typer.echo(f"Installed the runner's user service, which starts it at sign-in: {service.definition}")
+    service.start()
+    typer.echo(f"Started the runner's service; its output is in {folder / SERVICE_LOG}.")
+
+
+def revoke_all(home: Home) -> list[str]:
+    """
+    Revoke every pool token the home holds and remove each revoked one (its entry and its variable).
+
+    Every entry's token and every `FACT_POOL_TOKEN_<n>` left in `.env` (a `leave` that could not revoke keeps it).
+    Return what could not be revoked, said to the person.
+    """
+    data = home.read()
+    entries = home.entries(data)
+    api = (data.get("api") or {}).get("url")
+    held: dict[str, tuple[str, str]] = {}  # each token once: its variable and what it serves
+    for entry in entries:
+        if (token := home.token(entry)) is not None:
+            held.setdefault(token, (entry["token_env"], entry.get("pool", "?")))
+    for name, value in home.env().items():
+        if name.startswith(TOKEN_VAR.format("")) and value:
+            held.setdefault(value, (name, name))
+    problems: list[str] = []
+    for token, (name, label) in held.items():
+        if not api:
+            problems.append(f"{label}: no `api.url` in {home.config}, its token is not revoked")
+            continue
+        try:
+            revoke(api, token)
+        except HomeError as exc:
+            problems.append(f"{label}: {exc}")
+            continue
+        typer.echo(f"Revoked the token of {label}.")
+        entries[:] = [e for e in entries if e.get("token_env") != name]
+        home.write(data)
+        home.set_env(name, None)
+    return problems
+
+
+def _fail(exc: Exception) -> typer.Exit:
     typer.echo(f"error: {exc}", err=True)
     return typer.Exit(1)
 
@@ -351,8 +396,16 @@ def join(  # noqa: PLR0913 - its command-line options
     env_file: Annotated[
         Path | None, typer.Option(help="A file of secrets for this pool alone, copied to the pool's env file.")
     ] = None,
+    no_service: Annotated[
+        bool, typer.Option("--no-service", help="Run the runner in the foreground instead of as a user service.")
+    ] = False,
 ) -> None:
-    """Join a pool: add it to the runner home; a running runner takes it within a minute, else one starts."""
+    """
+    Join a pool: add it to the runner home; a running runner takes it within a minute.
+
+    Else the runner's user service is installed when missing and started (`--no-service`: the runner runs in the
+    foreground, until Ctrl-C).
+    """
     home = Home(runner_home())
     try:
         add_pool(home, api=api, pool=pool, token=token, run_type=run_type, slots=slots, env_file=env_file)
@@ -362,8 +415,18 @@ def join(  # noqa: PLR0913 - its command-line options
     typer.echo(f"Joined {pool}." + (" The runner takes it within a minute." if running else ""))
     for line in status_lines(home):
         typer.echo(line)
-    if not running:
+    if running:
+        return
+    if no_service:
         start_runner(home.folder)
+        return
+    try:
+        start_service(home.folder)
+    except ServiceError as exc:
+        typer.echo(
+            f"error: {exc}\nRun it in the foreground instead with `fact runner join ... --no-service`.", err=True
+        )
+        raise typer.Exit(1) from None
 
 
 def leave(
@@ -406,6 +469,111 @@ def leave(
 
 
 def status() -> None:
-    """Show the runner home: each pool, connected or not, its slots and runs, and the secrets it lacks."""
-    for line in status_lines(Home(runner_home())):
+    """Show the runner home: its service, each pool, connected or not, its slots and runs, and the secrets it lacks."""
+    home = Home(runner_home())
+    for line in status_lines(home, service=SERVICE(home.folder).state()):
         typer.echo(line)
+
+
+def _installed_service() -> Service:
+    service = SERVICE(runner_home())
+    if not service.installed():
+        typer.echo("error: the runner's user service is not installed: `fact runner service install`", err=True)
+        raise typer.Exit(1)
+    return service
+
+
+def start() -> None:
+    """Start the runner's user service now."""
+    service = _installed_service()
+    try:
+        service.start()
+    except ServiceError as exc:
+        raise _fail(exc) from None
+    typer.echo("Started the runner's service.")
+
+
+def stop() -> None:
+    """Stop the runner's user service now; it starts again at the next sign-in (`fact runner service uninstall`: never)."""
+    service = _installed_service()
+    try:
+        service.stop()
+    except ServiceError as exc:
+        raise _fail(exc) from None
+    typer.echo("Stopped the runner's service.")
+
+
+def service_install() -> None:
+    """Install the runner's user service: it starts the runner at sign-in and again whenever it exits."""
+    service = SERVICE(runner_home())
+    try:
+        service.install()
+    except ServiceError as exc:
+        raise _fail(exc) from None
+    typer.echo(f"Installed the runner's user service: {service.definition}. `fact runner start` starts it now.")
+
+
+def service_uninstall() -> None:
+    """Stop the runner's user service and remove it; the runner home and its pools stay."""
+    service = SERVICE(runner_home())
+    if not service.installed():
+        typer.echo("The runner's user service is not installed.")
+        return
+    service.uninstall()
+    typer.echo("Removed the runner's user service.")
+
+
+def uninstall(
+    *,
+    yes: Annotated[bool, typer.Option("--yes", help="Delete the runner home without asking.")] = False,
+    force: Annotated[
+        bool, typer.Option("--force", help="Uninstall even while pools have runs going on: they fail.")
+    ] = False,
+) -> None:
+    """
+    Remove this machine's runner: stop and remove its service, revoke every pool token, delete the runner home.
+
+    The home is deleted after asking; the last step, removing `fact` itself, is printed (a running program cannot
+    delete itself on Windows).
+    """
+    home = Home(runner_home())
+    entries = home.entries(home.read())
+    runs = sorted({r for e in entries for r in pool_runs(home.folder, e.get("pool", ""))})
+    if runs and not force:
+        typer.echo(
+            f"error: {len(runs)} run(s) going on ({', '.join(runs)}): revoking the tokens fails them. "
+            "Wait for them to end (`fact runner status`), or pass --force to end them.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    service = SERVICE(home.folder)
+    if service.installed():
+        service.uninstall()
+        typer.echo("Stopped and removed the runner's user service.")
+    if not wait_stopped(home.folder):
+        typer.echo(
+            f"error: a runner still runs on {home.folder} (in the foreground, or `fact dev`): stop it, then run "
+            "`fact runner uninstall` again.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    problems = revoke_all(home)
+    for problem in problems:
+        typer.echo(f"warning: {problem}; remove that runner in its project's Settings, Runners.", err=True)
+    if home.folder.exists():
+        if yes or typer.confirm(f"Delete the runner home {home.folder}, its settings, secrets and versions?"):
+            shutil.rmtree(home.folder)
+            typer.echo(f"Deleted {home.folder}.")
+        else:
+            typer.echo(f"Kept {home.folder}.")
+    typer.echo("Last step, to remove fact itself: uv tool uninstall fact-cli")
+
+
+def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:
+    """Return once no runner runs on `folder` (True), or False after `timeout_s`: a stopped service takes a moment."""
+    deadline = time.monotonic() + timeout_s
+    while runner_running(folder):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(LEAVE_POLL_S)
+    return True

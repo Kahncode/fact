@@ -2,7 +2,7 @@
 `fact runner join`, `leave` and `status`: the pools of this machine's runner, kept in its runner home.
 
 The API is a stand-in (`runner_home.TRANSPORT`) that knows which pool each token serves and records the revocations;
-starting a runner is recorded, never done.
+starting a runner, in the foreground or as the user service, is recorded, never done.
 """
 
 import json
@@ -16,6 +16,7 @@ import yaml
 from fact.cli import runner_home
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.main import app
+from fact.cli.runner_service import ServiceState
 from fact.core.runner_auth import POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_env, runner_headers
 from fact.core.runner_home import DATA_DIR_VAR, HEARTBEATS_SUBDIR
 from fact.core.settings import CONFIG_VAR, get_settings, reset_settings
@@ -59,10 +60,46 @@ def api(monkeypatch: pytest.MonkeyPatch) -> StandInApi:
 
 @pytest.fixture
 def started(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
-    """Record the runners `join` starts, and start none."""
+    """Record the runners `join` starts in the foreground, and start none."""
     calls: list[Path] = []
     monkeypatch.setattr(runner_home, "start_runner", calls.append)
     return calls
+
+
+class FakeService:
+    """The runner's user service, its OS left alone: what was done to it, in order."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+        self.is_installed = False
+        self.definition = Path("fact-runner.service")
+
+    def installed(self) -> bool:
+        return self.is_installed
+
+    def install(self) -> None:
+        self.calls.append("install")
+        self.is_installed = True
+
+    def uninstall(self) -> None:
+        self.calls.append("uninstall")
+        self.is_installed = False
+
+    def start(self) -> None:
+        self.calls.append("start")
+
+    def stop(self) -> None:
+        self.calls.append("stop")
+
+    def state(self) -> ServiceState:
+        return ServiceState.STOPPED if self.is_installed else ServiceState.NOT_INSTALLED
+
+
+@pytest.fixture(autouse=True)
+def service(monkeypatch: pytest.MonkeyPatch) -> FakeService:
+    fake = FakeService()
+    monkeypatch.setattr(runner_home, "SERVICE", lambda _folder: fake)
+    return fake
 
 
 def _join(*args: str) -> str:
@@ -76,9 +113,11 @@ def _config(home: Path) -> dict:
 
 
 @pytest.mark.usefixtures("api")
-def test_join_writes_the_type_only_when_given_and_never_a_token_in_fact_yaml(home: Path, started: list[Path]) -> None:
-    output = _join("--pool", "acme/docker", "--token", "tok-acme", "--type", "local", "--slots", "2")
-    _join("--pool", "beta/box", "--token", "tok-beta")
+def test_join_writes_the_type_only_when_given_and_never_a_token_in_fact_yaml(
+    home: Path, started: list[Path], service: FakeService
+) -> None:
+    output = _join("--pool", "acme/docker", "--token", "tok-acme", "--type", "local", "--slots", "2", "--no-service")
+    _join("--pool", "beta/box", "--token", "tok-beta", "--no-service")
 
     entries = {e["pool"]: e for e in _config(home)["runner"]["pools"]}
     assert entries["acme/docker"] == {
@@ -95,7 +134,21 @@ def test_join_writes_the_type_only_when_given_and_never_a_token_in_fact_yaml(hom
     env = (home / ".env").read_text(encoding="utf-8")
     assert "FACT_POOL_TOKEN_1=tok-acme" in env
     assert "FACT_POOL_TOKEN_2=tok-beta" in env
-    assert started == [home, home]  # no runner ran: each join started one in the foreground
+    assert started == [home, home]  # no runner ran: each join started one in the foreground, as --no-service asks
+    assert service.calls == []
+
+
+@pytest.mark.usefixtures("api", "home")
+def test_join_installs_the_service_when_missing_and_starts_it(started: list[Path], service: FakeService) -> None:
+    output = _join("--pool", "acme/docker", "--token", "tok-acme")
+    assert service.calls == ["install", "start"]
+    assert "Installed the runner's user service" in output
+
+    _join("--pool", "beta/box", "--token", "tok-beta")  # installed and stopped: started again, not installed again
+    assert service.calls == ["install", "start", "start"]
+    assert started == []
+    status = CliRunner().invoke(app, ["runner", "status"])
+    assert "Service: stopped" in status.output.splitlines()
 
 
 @pytest.mark.usefixtures("api")
@@ -217,3 +270,28 @@ def test_leave_refuses_while_the_pool_has_runs_unless_forced(
     assert forced.exit_code == 0, forced.output
     assert "ends its 1 run(s) going on (r-1)" in forced.output
     assert api.revoked == ["tok-acme"]
+
+
+@pytest.mark.usefixtures("started")
+def test_uninstall_removes_the_service_revokes_every_token_and_deletes_the_home_once_confirmed(
+    home: Path, api: StandInApi, service: FakeService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(TOKENS, "tok-orphan", "acme/docker")
+    _join("--pool", "acme/docker", "--token", "tok-acme")
+    _join("--pool", "beta/box", "--token", "tok-beta")
+    with (home / ".env").open("a", encoding="utf-8") as env:  # a token a failed `leave` kept, its entry gone
+        env.write("FACT_POOL_TOKEN_9=tok-orphan\n")
+
+    declined = CliRunner().invoke(app, ["runner", "uninstall"], input="n\n")
+
+    assert declined.exit_code == 0, declined.output
+    assert service.calls[-1] == "uninstall"
+    assert sorted(api.revoked) == ["tok-acme", "tok-beta", "tok-orphan"]
+    assert home.is_dir()  # kept: the person said no
+    assert _config(home)["runner"]["pools"] == []  # nothing revoked is left in it
+    assert "Last step" in declined.output
+    assert "uv tool uninstall fact-cli" in declined.output
+
+    confirmed = CliRunner().invoke(app, ["runner", "uninstall"], input="y\n")
+    assert confirmed.exit_code == 0, confirmed.output
+    assert not home.exists()
