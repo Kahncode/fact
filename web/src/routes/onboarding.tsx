@@ -5,6 +5,7 @@ import type { Schemas } from "@/api/client";
 import { onboardingQuery } from "@/api/onboarding-queries";
 import { runQuery } from "@/api/run-queries";
 import { Icon } from "@/components/icons";
+import { ConnectStep } from "@/components/onboarding/connect-step";
 import { CurrentStage } from "@/components/onboarding/current-stage";
 import { OnboardingActions } from "@/components/onboarding/onboarding-actions";
 import { SetupAdvice } from "@/components/onboarding/setup-advice";
@@ -13,16 +14,17 @@ import { Page } from "@/components/page";
 import { ErrorState, Loading } from "@/components/states";
 import { FACTORY_PROJECT } from "@/lib/factory";
 import { formatUsd } from "@/lib/format";
-import { wizardStages } from "@/lib/onboarding";
+import { CONNECT_STAGE, wizardStages } from "@/lib/onboarding";
 import { setupOfOutputs } from "@/lib/repository-setup";
 import { runState } from "@/lib/run-status";
 
 // `/projects/<project>/onboarding` (docs/spec/11-ui-and-notifications.md, Projects and New project): the onboarding
 // run laid out as a wizard, which every page of the project opens until it is active. Its stages down the side, the
-// current one in the main pane, its cost (the factory's), the links to the run's page under `_factory` and to the
-// onboarding PR, and its actions. Leaving and coming back finds the run where it is: Temporal keeps it.
+// current one in the main pane (with Connect a runner beside it while that is open), its cost (the factory's), the
+// links to the run's page under `_factory` and to the onboarding PR, and its actions. Leaving and coming back finds the run where it is: Temporal keeps it.
 
 type Run = Schemas["RunDetail"];
+type Onboarding = Schemas["Onboarding"];
 
 function Facts({ run }: { run: Run }) {
   return (
@@ -68,9 +70,11 @@ function Facts({ run }: { run: Run }) {
   );
 }
 
-function Wizard({ run }: { run: Run }) {
+function Wizard({ run, onboarding }: { run: Run; onboarding: Onboarding }) {
   const stages = wizardStages(run);
   const current = stages.find((stage) => stage.place === "current");
+  // Connect a runner, while open, beside the stage the agents are at
+  const connect = stages.find((s) => s.stage === CONNECT_STAGE && s.place === "meanwhile");
   // the `setup` stage's checklist, shown as advice under whichever stage is current once it is recorded
   const setup = setupOfOutputs(stages.find((stage) => stage.stage === "setup")?.step?.outputs);
   return (
@@ -79,6 +83,15 @@ function Wizard({ run }: { run: Run }) {
         <OnboardingStages stages={stages} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-6">
+        {connect && onboarding.connect_pool && (
+          <ConnectStep
+            project={onboarding.project}
+            runId={run.id}
+            stage={connect}
+            pool={onboarding.connect_pool}
+            choices={onboarding.choices}
+          />
+        )}
         <CurrentStage run={run} stage={current} />
         {setup && current?.stage !== "setup" && <SetupAdvice repositories={setup} />}
       </div>
@@ -125,7 +138,7 @@ export function OnboardingPage({
         <p className="text-sm text-muted-foreground">The onboarding run did not start.</p>
       )}
       <OnboardingActions project={project} run={detail} onAbandoned={onAbandoned} />
-      {detail && <Wizard run={detail} />}
+      {detail && <Wizard run={detail} onboarding={onboarding.data} />}
     </Page>
   );
 }
