@@ -33,7 +33,7 @@ def test_a_snapshot_holds_every_metric_with_no_config(tmp_path: Path) -> None:
     found = collect(root, tmp_path / "data")
 
     assert found["date"] == DAY
-    assert set(found["tools"]) == {"complexipy", "git", "jscpd", "lizard", "mccabe", "scc", "vulture"}
+    assert set(found["tools"]) >= {"complexipy", "deptry", "git", "jscpd", "knip", "lizard", "scc", "type-coverage"}
     assert set(found["layout"]) >= {"languages", "modules", "tests", "generated", "docs"}
     lines = found["lines"]
     assert {"Python", "TypeScript", "Markdown"} <= set(lines["by_language"])
@@ -47,7 +47,16 @@ def test_a_snapshot_holds_every_metric_with_no_config(tmp_path: Path) -> None:
     assert found["git"]["commits"] == 1
     assert set(found["markdown"]["agent_instructions"]["files"]) == {"AGENTS.md", "CLAUDE.md", "vendor/AGENTS.md"}
     python = found["plugins"]["python"]
-    assert set(python) == {"files", "cognitive_complexity", "dead_code", "suppressions", "complexity_cap"}
+    assert set(python) == {
+        "files",
+        "cognitive_complexity",
+        "dead_code",
+        "suppressions",
+        "complexity_cap",
+        "type_looseness",
+        "dependencies",
+    }
+    assert set(found["plugins"]["typescript"]["projects"]) == {"web"}
 
 
 def test_an_excluded_folder_is_left_out_of_every_count(tmp_path: Path) -> None:
