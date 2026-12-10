@@ -18,6 +18,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
+    RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
     RESTORE_SESSION,
@@ -41,6 +42,7 @@ from fact.core.activity_contract import (
     RunStartedInput,
     SessionFileInput,
     ShellStepInput,
+    StepInstructionsInput,
     StepOutcomeInput,
     WorkspaceChangedInput,
 )
@@ -119,6 +121,10 @@ class FakeActivities(FakePRSteps, FakeQuestionSteps):
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
         self._call(RECORD_STEP_OUTCOME, spec)
+
+    @activity.defn(name=RECORD_STEP_INSTRUCTIONS)
+    async def record_step_instructions(self, spec: StepInstructionsInput) -> None:
+        self._call(RECORD_STEP_INSTRUCTIONS, spec)
 
     @activity.defn(name=RECORD_RUN_SLOT)
     async def record_run_slot(self, spec: RunSlotInput) -> bool:
@@ -284,6 +290,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.record_run_finished,
         fakes.record_output,
         fakes.record_step_outcome,
+        fakes.record_step_instructions,
         fakes.record_run_slot,
         fakes.prepare_workspace,
         fakes.teardown_workspace,

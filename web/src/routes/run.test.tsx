@@ -175,48 +175,45 @@ test("an added instruction shows queued until a step takes it", async () => {
   fireEvent.change(within(form).getByRole("textbox"), { target: { value: "use the fixture" } });
   fireEvent.click(within(form).getByRole("button", { name: "Send instruction" }));
 
-  const shown = await screen.findByRole("region", { name: "Instructions" });
-  expect(shown).toHaveTextContent("use the fixture");
+  const shown = await screen.findByRole("region", { name: "Queued instructions" });
   expect(shown).toHaveTextContent("Queued for the next agent step");
+  expect(shown).toHaveTextContent("use the fixture");
   expect(posts).toEqual([{ path: "instructions", body: { text: "use the fixture" } }]);
 });
 
-test("each instruction says whether the running step or the next one has it", async () => {
-  const at = "2026-11-01T10:20:00Z";
+test("the queued card lists only queued instructions, one card each, oldest first, scrolling long lines", async () => {
+  const trace =
+    'Traceback (most recent call last):\n  File "/workspace/src/a/very/long/path/widget.py", line 12';
   serve(
     [],
     [
       {
         id: "i1",
-        text: "use the fixture",
+        text: "taken already",
         author: "octo",
-        at,
+        at: "2026-11-01T10:20:00Z",
         state: "delivered",
         delivery: "running_session",
         stage_id: "implement",
       },
-      {
-        id: "i2",
-        text: "keep the API",
-        author: "octo",
-        at,
-        state: "delivered",
-        delivery: "next_session",
-        stage_id: "review",
-      },
-      { id: "i3", text: "no new deps", author: "octo", at, state: "queued" },
+      { id: "i2", text: trace, author: "octo", at: "2026-11-01T10:21:00Z", state: "queued" },
+      { id: "i3", text: "no new deps", author: "ada", at: "2026-11-01T10:22:00Z", state: "queued" },
     ],
   );
   renderWithRouter(<Harness />);
 
-  const items = within(await screen.findByRole("region", { name: "Instructions" })).getAllByRole(
-    "listitem",
-  );
-  expect(items.map((item) => item.textContent)).toEqual([
-    "Delivered to the running implement stepoctouse the fixture",
-    "Delivered with the review step's instructionsoctokeep the API",
-    "Queued for the next agent stepoctono new deps",
-  ]);
+  const queued = await screen.findByRole("region", { name: "Queued instructions" });
+  const cards = within(queued).getAllByRole("listitem");
+  expect(cards).toHaveLength(2); // the taken one left it
+  expect(cards[0]).toHaveTextContent(/^octo.*Traceback/);
+  expect(cards[1]).toHaveTextContent(/^ada.*no new deps$/);
+  expect(queued).not.toHaveTextContent("taken already");
+  // its lines as written, a long one scrolling sideways, never broken mid-token; no reading cap on the card
+  const text = cards[0]?.querySelector("[data-instruction-text]");
+  expect(text?.textContent).toBe(trace);
+  expect(text).toHaveClass("whitespace-pre", "overflow-x-auto");
+  expect(text?.className).not.toMatch(/break-all|wrap-anywhere|break-words/);
+  expect(cards[0]?.className).not.toMatch(/reading/);
 });
 
 test("a row of the steps table opens the side panel with a tab per attempt of its stage", async () => {

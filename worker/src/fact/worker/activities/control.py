@@ -14,6 +14,8 @@ Control activities: bookkeeping a workflow needs around its steps.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
   `Script` whose result does not match its output model), or its outputs alone (the tasks an Apply filed after it
   ended); patching it again changes nothing.
+- `record_step_instructions`: every instruction an agent step's session received, once the step ended, when some
+  reached it while it ran (`fact.sdk.agents`); the list replaces the row's, so a retry is harmless.
 """
 
 from datetime import UTC, datetime
@@ -26,12 +28,14 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
+    RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     RecordMessageInput,
     RecordOutputInput,
     RunFinishedInput,
     RunSlotInput,
     RunStartedInput,
+    StepInstructionsInput,
     StepOutcomeInput,
 )
 from fact.core.enums import RunStatus
@@ -117,6 +121,13 @@ class ControlActivities:
         await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
         with bind_run(spec.run_id, spec.step_id):
             log.info("step_outcome_recorded", outcome=spec.outcome)
+
+    @activity.defn(name=RECORD_STEP_INSTRUCTIONS)
+    async def record_step_instructions(self, spec: StepInstructionsInput) -> None:
+        body = {"instructions": [each.model_dump(mode="json") for each in spec.instructions]}
+        await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
+        with bind_run(spec.run_id, spec.step_id):
+            log.info("step_instructions_recorded", count=len(spec.instructions))
 
     async def _patch_run(self, run_id: str, body: dict[str, Any]) -> None:
         await self._send(run_id, "patch", f"{self._base}/runs/{run_id}", body)

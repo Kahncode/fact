@@ -1,36 +1,21 @@
 import type { Schemas } from "@/api/client";
-import type { Status } from "@/lib/status";
 
-// Add instruction's instructions as the run's status query lists them (docs/spec/11-ui-and-notifications.md, Run
-// detail): each queued until an agent session has it, then delivered, to the session that was running when it came or
-// with the next session's context.
+// Add instruction's instructions still queued, as the run's status query lists them (docs/spec/11-ui-and-notifications.md,
+// Run detail): the center of the run page shows only these; once an agent step's session takes one, it leaves them
+// and shows in that step's Instructions tab (`lib/step-instructions.ts`).
 
 type WorkflowStatus = Schemas["WorkflowStatus"];
 
-export interface RunInstruction {
+export interface QueuedInstruction {
   key: string;
   text: string;
   author: string;
-  delivered: boolean;
-  status: Status;
-  /** Where it is, for the person: queued, or which step's session has it. */
-  where: string;
+  /** When it was given; unknown for a run of an older version, which lists only the texts. */
+  at: string | undefined;
 }
 
-/** Say where an instruction is: still queued, or delivered to which step's session and how. */
-function whereOf(item: Schemas["SteeringStatus"]): string {
-  if (item.state !== "delivered") return "Queued for the next agent step";
-  const step = item.stage_id ?? "the agent";
-  return item.delivery === "running_session"
-    ? `Delivered to the running ${step} step`
-    : `Delivered with the ${step} step's instructions`;
-}
-
-/**
- * Every instruction added to the run, in order, with where it is. A run of an older version lists only the queued
- * texts (`instructions`): each is queued.
- */
-export function runInstructions(live: WorkflowStatus | undefined): RunInstruction[] {
+/** The instructions no agent step has taken yet, oldest first. */
+export function queuedInstructions(live: WorkflowStatus | undefined): QueuedInstruction[] {
   if (live === undefined) return [];
   const steering = live.steering ?? [];
   if (steering.length === 0) {
@@ -38,20 +23,10 @@ export function runInstructions(live: WorkflowStatus | undefined): RunInstructio
       key: `queued-${String(index)}`,
       text,
       author: "",
-      delivered: false,
-      status: "queued",
-      where: "Queued for the next agent step",
+      at: undefined,
     }));
   }
-  return steering.map((item) => {
-    const delivered = item.state === "delivered";
-    return {
-      key: item.id,
-      text: item.text,
-      author: item.author,
-      delivered,
-      status: delivered ? "passed" : "queued",
-      where: whereOf(item),
-    };
-  });
+  return steering
+    .filter((item) => item.state !== "delivered")
+    .map((item) => ({ key: item.id, text: item.text, author: item.author, at: item.at }));
 }

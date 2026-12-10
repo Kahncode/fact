@@ -333,6 +333,8 @@ class Step(Base):
     log_ref: Mapped[str | None] = mapped_column(Text)
     transcript_ref: Mapped[str | None] = mapped_column(Text)
     inputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # what the attempt received (`fact.worker.step_inputs`)
+    # an agent step's: every instruction a person gave that its session received (`fact.core.conversation.StepInstruction`)
+    instructions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)
     outputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)
 
 
