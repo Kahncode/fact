@@ -17,6 +17,7 @@ from fact.worker.generation import Refused, load_projects, serve
 from fact.worker.loader import load_project
 from fact.worker.runners import LocalRunner
 from fact.worker.sandboxes import LABEL_NAME, LABEL_PROJECT, LABEL_SANDBOX, image_tag
+from home_repo import with_route
 
 WORKFLOW = """
 from fact.sdk import Workflow, workflow
@@ -36,7 +37,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.17"
+fact: "~0.18"
 repositories: [{full_name: acme/home, role: app}]
 workflows: {default: boxed}
 pools: [{name: docker, type: docker}]
@@ -61,7 +62,7 @@ class Home:
         _git("config", "user.email", "seed@example.com", cwd=self.seed)
 
     def push(self, files: dict[str, str]) -> str:
-        for rel, text in files.items():
+        for rel, text in with_route(files).items():
             path = self.seed / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")

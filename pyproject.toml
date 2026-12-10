@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.17.2"
+version = "0.18.0"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -76,6 +76,8 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 ".fact/workflows/*.py" = ["INP001"] # project workflows are loaded by path, not imported as a package
 "factory/.fact/workflows/*.py" = ["INP001"] # the factory project's, likewise
 "sdk/src/fact/sdk/template/workflows/*.py" = ["INP001"] # onboarding's template, written into a project's .fact/
+"**/.fact/hooks/*.py" = ["INP001", "TID252"] # project hooks, loaded by path, import the project's workflows relatively
+"sdk/src/fact/sdk/template/hooks/*.py" = ["INP001", "TID252", "ERA001"] # onboarding's template's hook, likewise, with its commented example branch
 "scripts/*.py" = ["INP001", "T201"] # standalone development scripts that print
 "deploy/*/*.py" = ["INP001", "T201"] # entrypoints copied into images, which log to stdout
 ".railway/railway.py" = ["INP001"] # Railway's IaC file, evaluated by path by the Railway CLI

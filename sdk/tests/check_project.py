@@ -1,4 +1,4 @@
-"""A project's `.fact/` for the `fact.sdk.check` tests: one small workflow and the prompts it reads."""
+"""A project's `.fact/` for the `fact.sdk.check` tests: one small workflow, the prompts it reads and its route hook."""
 
 import uuid
 from pathlib import Path
@@ -26,8 +26,23 @@ class Small(Workflow):
 """
 
 
-def write_project(root: Path, workflow: str = WORKFLOW, fact_range: str = f"~{VERSION}") -> Path:
-    """Write a project's `.fact/` with one workflow (its name unique per test) and the prompts it reads."""
+# routes every task to the workflow `small.py` defines, whatever its class is named
+ROUTE = """
+from fact.sdk import TaskInfo, Workflow, route
+
+from ..workflows import small
+
+
+@route
+def route(task: TaskInfo) -> type[Workflow]:
+    return next(v for v in vars(small).values() if isinstance(v, type) and issubclass(v, Workflow) and v is not Workflow)
+"""
+
+
+def write_project(
+    root: Path, workflow: str = WORKFLOW, fact_range: str = f"~{VERSION}", route: str | None = ROUTE
+) -> Path:
+    """Write a project's `.fact/` with one workflow (its name unique per test), the prompts it reads and `route`."""
     name = f"small_{uuid.uuid4().hex[:8]}"
     fact_dir = root / ".fact"
     (fact_dir / "workflows").mkdir(parents=True)
@@ -35,6 +50,9 @@ def write_project(root: Path, workflow: str = WORKFLOW, fact_range: str = f"~{VE
     project = PROJECT.replace("{name}", name).replace(f"~{VERSION}", fact_range)
     (fact_dir / "project.yaml").write_text(project, encoding="utf-8")
     (fact_dir / "workflows" / "small.py").write_text(workflow.replace("{name}", name), encoding="utf-8")
+    if route is not None:
+        (fact_dir / "hooks").mkdir()
+        (fact_dir / "hooks" / "route.py").write_text(route, encoding="utf-8")
     for prompt in ("implement", "fix_checks", "answer"):
         (fact_dir / "prompts" / f"{prompt}.md").write_text("Do it.\n", encoding="utf-8")
     return fact_dir

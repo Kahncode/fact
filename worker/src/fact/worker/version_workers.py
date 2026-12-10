@@ -1,7 +1,8 @@
 """
 The Temporal workers of one project version in this process, by its role, all of the version's build.
 
-The control worker (`VersionWorkers.machine` None) runs each version's workflow worker and its control activities. A
+The control worker (`VersionWorkers.machine` None) runs each version's workflow worker (its workflows and its
+`fact.hook` workflow, `hook_workflow.py`) and its control activities. A
 runner (`Machine`: its id, and its slots and settings per pool it serves, by key `<project>/<pool>`) runs the workspace
 activities of the versions on the pools it serves: a runner for the pool the version names (`local`: the process's
 `LocalRunner`, `docker`: one with the version's images) whose handles name the machine's queue
@@ -26,9 +27,11 @@ from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings
 from fact.core.settings import Settings
+from fact.sdk.check_workflows import workflow_name
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activity_workers import activity_workers
 from fact.worker.deployments import deployment_config
+from fact.worker.hook_workflow import hook_workflow
 from fact.worker.loader import ProjectWorkflows, sandbox_runner
 from fact.worker.namespaces import TemporalClients, register_namespace
 from fact.worker.run_github import RunGitHub
@@ -41,10 +44,13 @@ from temporalio.worker import Worker
 
 
 def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
+    """Return the version's workflow worker: its workflows and its `fact.hook` workflow (`hook_workflow.py`)."""
+    names = [workflow_name(cls) for cls in project.workflows]
+    hooks = hook_workflow(project.project, project.version, project.hooks, names)
     return Worker(
         client,
         task_queue=project.task_queue,
-        workflows=list(project.workflows),
+        workflows=[*project.workflows, hooks],
         workflow_runner=sandbox_runner(),
         deployment_config=deployment_config(project),
         interceptors=[ExperimentsInterceptor()],  # every activity call carries the run's experiments
