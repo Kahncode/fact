@@ -8,7 +8,7 @@ window's reset plus `RESET_MARGIN`, with `full_reason` as the pause's reason (`d
 can be paused). The factory stores no window: the reserve is the runner's business.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.settings import ClaudeSettings
@@ -54,12 +54,8 @@ def reserve_windows(usage: ClaudeUsage, claude: ClaudeSettings) -> list[ReserveW
 
 
 def full_reason(windows: list[ReserveWindow]) -> str:
-    """`five_hour 93% (reserve 10%) resets 2026-11-26 18:00 UTC`, for each full window."""
-    return "; ".join(
-        f"{w.name} {w.utilization:.0%} (reserve {w.reserve:.0%}) resets {w.resets_at.astimezone(UTC):%Y-%m-%d %H:%M} UTC"
-        for w in windows
-        if w.full
-    )
+    """`five_hour 93% (reserve 10%)`, for each full window: the pause's `paused_until` says when it ends."""
+    return "; ".join(f"{w.name} {w.utilization:.0%} (reserve {w.reserve:.0%})" for w in windows if w.full)
 
 
 def paused_until(usage: ClaudeUsage, claude: ClaudeSettings, now: datetime) -> datetime | None:

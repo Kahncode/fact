@@ -20,7 +20,7 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   prs_ready: { icon: "pr", tone: "bg-pr-open/15 text-pr-open" },
   run_failed: { icon: "failed", tone: "bg-status-failed/10 text-status-failed" },
   error: { icon: "error", tone: "bg-status-failed/10 text-status-failed" },
-  task_held: { icon: "held", tone: "bg-status-waiting/15 text-status-waiting" },
+  task_held: { icon: "needsHuman", tone: "bg-status-waiting/15 text-status-waiting" },
   task_filed: { icon: "planned", tone: "bg-sage-soft text-sage-ink" },
   draft_saved: { icon: "ai", tone: "bg-sage-soft text-sage-ink" },
   run_finished: { icon: "done", tone: "bg-status-passed/10 text-status-passed" },
@@ -43,10 +43,12 @@ export const OTHER_NOTIFICATION_TYPE = {
  * shows under All only.
  */
 export const NOTIFICATION_TYPE_FILTERS = {
+  task_held: { label: "Needs human", notificationTypes: ["task_held"] },
   gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
   prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
+  draft_saved: { label: "Drafts", notificationTypes: ["draft_saved"] },
+  task_filed: { label: "Ideas", notificationTypes: ["task_filed"] },
   run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
-  task_held: { label: "Held", notificationTypes: ["task_held"] },
 } as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
@@ -71,8 +73,8 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   prs_ready: "Review",
   run_failed: "Run failed",
   error: "Error",
-  task_held: "Held",
-  task_filed: "Filed",
+  task_held: "Needs human",
+  task_filed: "Idea",
   draft_saved: "Draft saved",
   run_finished: "Run finished",
   step_notice: "Notice",

@@ -3937,8 +3937,15 @@ export interface components {
             machine_id?: string | null;
             /** Notification Id */
             notification_id?: number | null;
+            /** Paused Until */
+            paused_until?: string | null;
             /** Pool */
             pool?: string | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
             refusal?: components["schemas"]["Refusal"] | null;
             severity: components["schemas"]["NotificationSeverity"];
             /** Title */
