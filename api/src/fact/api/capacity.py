@@ -1,8 +1,8 @@
 """
 Each runner pool's live capacity: the free slots its connected runners advertise (`fact.core.capacity`).
 
-A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, its slots and how many are
-free (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
+A runner's heartbeat (`PUT /api/v1/runner/heartbeat`) records, for each pool it serves, how it runs it (`type`), its
+slots and how many are free (`record`); it answers which pools' capacity came back (none advertised by a connected runner before, some now: a
 runner connecting, coming back after `GONE_AFTER`, or Docker answering again), so
 the route fills them (`start_ready`) without waiting for a sync pass. `start_next` starts a new task only while
 `connected` runners have a free slot, and `take`s one for each start: a runner's capacity is what it advertised less
@@ -15,6 +15,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 
 from fact.core.capacity import GONE_AFTER, RunnerSeen
+from fact.core.pools import PoolType
 from fact.core.runner_models import RunnerHeartbeat
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -28,6 +29,7 @@ class PoolSlots(BaseModel):
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
+    type: PoolType | None = None  # how the runner runs the pool, `docker` or `local` (its entry's, else the pool's)
 
 
 def _aware(at: datetime) -> datetime:
@@ -45,6 +47,7 @@ def _seen(row: RunnerHeartbeat) -> RunnerSeen:
         free=max(row.free - row.taken, 0),
         last_seen=_aware(row.last_seen),
         hold=row.hold,
+        type=row.type,
     )
 
 
@@ -81,7 +84,7 @@ async def record(session: AsyncSession, machine_id: str, pools: list[PoolSlots],
             session.add(row)
             rows.append(row)
         row.slots, row.free, row.taken = slots.slots, 0 if slots.hold else min(slots.free, slots.slots), 0
-        row.last_seen, row.hold = now, slots.hold
+        row.last_seen, row.hold, row.type = now, slots.hold, slots.type
     await session.commit()
     return [name for name in names if before[name] == 0 and _advertised(rows, name, now) > 0]
 

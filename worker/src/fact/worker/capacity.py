@@ -3,8 +3,9 @@ A runner's live capacity: the slots it advertises (`docs/spec/19-cloud.md`, Cont
 
 `Advertiser` runs one round every `HEARTBEAT_S`: a round of the runner's usage watch (`usage_watch.UsageWatch`, which
 pauses the pools it serves once its Claude account reaches its reserve), then the heartbeat (`PUT /runner/heartbeat`):
-its machine id, and for each pool it serves its slots and the free ones (those no workspace holds), none while the
-pool is held (Docker unavailable on a `docker` pool, `docker_watch.py`), with the reason as its `hold`. The heartbeat
+its machine id, and for each pool it serves how it runs it (`type`), its slots and the free ones (those no workspace
+holds), none while the pool is held (Docker unavailable on a `docker` pool, `docker_watch.py`), with the reason as its
+`hold`. The heartbeat
 carries slots only: usage never stops a runner's slots, it pauses its pools in the factory. After each agent step it
 hands the windows the step's stream reported to the watch and advertises at once. An API out of reach is logged.
 Nothing here is a run's state.
@@ -18,6 +19,7 @@ import httpx
 from fact.core.capacity import HEARTBEAT_S
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.logging import get_logger
+from fact.core.pools import RunnerPoolSettings
 from fact.worker.slots import Slots
 from fact.worker.usage_watch import UsageWatch
 
@@ -38,16 +40,19 @@ class Advertiser:
         watch: UsageWatch | None = None,
         *,
         holds: Mapping[str, str] | None = None,
+        pools: Mapping[str, RunnerPoolSettings] | None = None,
     ) -> None:
         self._http, self._base = http, api_url.rstrip("/") + API_PREFIX
         self._machine_id, self._slots, self._watch = machine_id, slots, watch
         self._holds = holds if holds is not None else {}  # pool to why it takes no run (`docker_watch.DockerWatch`)
+        self._pools = pools if pools is not None else {}  # how it runs each pool (`runner_pools.RunnerPools.pools`)
 
     def heartbeat(self) -> dict[str, Any]:
-        """Return the heartbeat's body now: each pool's slots, none free while the pool is held."""
+        """Return the heartbeat's body now: how it runs each pool and its slots, none free while the pool is held."""
         pools = [
             {
                 "pool": pool,
+                "type": settings.type if (settings := self._pools.get(pool)) is not None else None,
                 "slots": s.size,
                 "free": 0 if pool in self._holds else s.open_slots(),
                 "hold": self._holds.get(pool),

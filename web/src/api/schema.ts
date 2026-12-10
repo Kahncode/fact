@@ -3562,6 +3562,8 @@ export interface components {
             pool: string;
             /** Slots */
             slots: number;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
         };
         /** PoolTokenCreate */
         PoolTokenCreate: {
@@ -4654,6 +4656,8 @@ export interface components {
             machine_id: string;
             /** Slots */
             slots: number;
+            /** Type */
+            type?: ("local" | "docker" | "github") | null;
         };
         /**
          * RunnerServedPool

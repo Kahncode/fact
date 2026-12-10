@@ -2,7 +2,7 @@
 A runner pool's live capacity: the free slots its connected runners advertise (`docs/spec/19-cloud.md`).
 
 Every `HEARTBEAT_S` a runner sends `PUT /api/v1/runner/heartbeat` (`fact.worker.capacity`): its machine id, and for
-each pool it serves its slots and how many are free, and `hold` while it holds its slots (Docker unavailable on a
+each pool it serves how it runs it (`type`), its slots and how many are free, and `hold` while it holds its slots (Docker unavailable on a
 `docker` pool). Usage is not in it: a runner whose account reaches its reserve pauses its pools instead
 (`fact.core.pool_pause`). A runner unseen for `GONE_AFTER` counts as gone. `start_next` starts
 a new task only within the free slots the pool's connected runners advertise (`fact.api.capacity`), and
@@ -11,6 +11,7 @@ a new task only within the free slots the pool's connected runners advertise (`f
 
 from datetime import datetime, timedelta
 
+from fact.core.pools import PoolType
 from pydantic import BaseModel, ConfigDict
 
 HEARTBEAT_S = 30.0  # how often a runner advertises its slots
@@ -27,6 +28,7 @@ class RunnerSeen(BaseModel):
     free: int  # how many it can take now, less the starts given it since its heartbeat
     last_seen: datetime
     hold: str | None = None  # why it advertises no free slot (Docker unavailable on a docker pool)
+    type: PoolType | None = None  # how it runs the pool, `docker` or `local` (None: a runner that does not say)
 
 
 def free_slots(runners: list[RunnerSeen]) -> int:

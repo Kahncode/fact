@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from docker_env import needs_docker
 from fact.core.refusals import RefusalClass
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
 from fact.worker import sandboxes
 from fact.worker.generation import Refused, load_projects, serve
@@ -218,3 +219,22 @@ async def test_docker_unavailable_refuses_a_runners_version_as_its_machines_prob
     (item,) = refused
     assert (item.refusal_class, item.cause, item.settled) == (RefusalClass.MACHINE, "docker", False)
     assert "Docker is not available" in item.error
+
+
+async def test_a_runner_with_a_local_entry_for_the_pool_builds_no_image_and_needs_no_docker(
+    settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runner decides how it runs a pool: its `local` entry wins over the project's `docker` pool."""
+    home.push(_sandbox_files())
+    monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
+    entry = RunnerPool(pool=f"{project}/docker", type="local")
+    local = settings.model_copy(update={"runner": RunnerSettings(pools=[entry])})
+    runner = LocalRunner(local, remote_url=lambda _: _url(home))
+    refused: list[Refused] = []
+
+    (loaded,) = await load_projects(
+        local, runner, "f" * 40, [ProjectRef(name=project, home="acme/home")], refused=refused
+    )
+
+    assert refused == []
+    assert (loaded.pool.name, loaded.pool.type, loaded.sandbox_images) == (f"{project}/docker", "local", {})

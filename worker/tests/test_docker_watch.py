@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import httpx
+from fact.core.pools import RunnerPoolSettings
 from fact.core.refusals import RefusalWorker
 from fact.worker.capacity import Advertiser
 from fact.worker.docker_watch import HOLD, DockerWatch
@@ -38,12 +39,15 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
         watch = DockerWatch(http, "http://api.test", who, ["docker"], holds, cwd=tmp_path, check=docker)
-        advertiser = Advertiser(http, "http://api.test", "kryopc", {"docker": slots}, holds=holds)
+        pools = {"docker": RunnerPoolSettings(name="docker", type="docker")}
+        advertiser = Advertiser(http, "http://api.test", "kryopc", {"docker": slots}, holds=holds, pools=pools)
 
         await watch.check()
         await watch.check()  # still down: one refusal
 
-        assert advertiser.heartbeat()["pools"] == [{"pool": "docker", "slots": 2, "free": 0, "hold": HOLD}]
+        assert advertiser.heartbeat()["pools"] == [
+            {"pool": "docker", "type": "docker", "slots": 2, "free": 0, "hold": HOLD}
+        ]
         assert slots.free() == 0  # its slots poll for no run
         ((path, body),) = calls
         assert (path, body["project"], body["dedupe_key"]) == ("/api/v1/runner/notifications", None, KEY)
@@ -53,5 +57,7 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
         docker.up = True
         await watch.check()
 
-        assert advertiser.heartbeat()["pools"] == [{"pool": "docker", "slots": 2, "free": 2, "hold": None}]
+        assert advertiser.heartbeat()["pools"] == [
+            {"pool": "docker", "type": "docker", "slots": 2, "free": 2, "hold": None}
+        ]
         assert calls[1:] == [("/api/v1/runner/notifications/resolve", {"dedupe_key": KEY})]

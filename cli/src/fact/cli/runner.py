@@ -191,7 +191,8 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
     Return the settings with `--api` as `api.url` and each `--pool` (with its `--token`) in `runner.pools`.
 
     `ValueError` for tokens not one per pool, or a pool not `<project>/<pool>`. A pool named here with a token replaces
-    its entry in the settings; without one it keeps its entry's (its `token_env`); the others stay.
+    its entry's token; without one it keeps its entry's (its `token_env`); either keeps how the entry runs the pool
+    (`type`, limits, slots). The others stay.
     """
     if tokens and len(tokens) != len(pools):
         msg = f"{len(tokens)} --token for {len(pools)} --pool: give one token per pool, in the same order"
@@ -202,16 +203,20 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
     if pools:
         existing = {e.pool: e for e in settings.runner.pools}
         try:
-            named = [
-                RunnerPool(pool=p, token=SecretStr(tokens[i])) if tokens else existing.get(p) or RunnerPool(pool=p)
-                for i, p in enumerate(pools)
-            ]
+            named = [_named(p, existing.get(p), SecretStr(tokens[i]) if tokens else None) for i, p in enumerate(pools)]
         except ValidationError as exc:
             msg = f"--pool names a pool as <project>/<pool>: {', '.join(pools)}"
             raise ValueError(msg) from exc
         kept = [e for e in settings.runner.pools if e.pool not in set(pools)]
         update["runner"] = settings.runner.model_copy(update={"pools": [*kept, *named]})
     return settings.model_copy(update=update) if update else settings
+
+
+def _named(pool: str, entry: RunnerPool | None, token: SecretStr | None) -> RunnerPool:
+    """Return the entry of a `--pool`: its settings' entry (or a new one), with `token` when the command line has one."""
+    if entry is None:
+        return RunnerPool(pool=pool, token=token)
+    return entry if token is None else entry.model_copy(update={"token": token, "token_env": None})
 
 
 def control() -> None:

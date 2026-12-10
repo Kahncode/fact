@@ -5,9 +5,12 @@ A pool is keyed `<project>/<pool>` (`fact.core.pools`). The runner serves the po
 (`runner.pools`, each with its pool token and slots: `fact runner --pool ... --token ...`, `FACT_RUNNER__POOLS`) and
 those `--pool` names; with none, every pool the API lets its credential serve but `github` ones (the runner `fact dev`
 starts, with the factory's credential: the factory's pool and every local project's), read again each config round
-so a project registered meanwhile is served without a restart. What each pool is (its type, cap, sandbox limits)
-comes from the API (`GET /api/v1/runner/pools`), as its project declares it. The pools never share slots: each has
-its own, at most `slots` (the entry's, else `--slots`, else the pool's `max_concurrent_runs`), held on disk under
+so a project registered meanwhile is served without a restart. How it runs a pool is the runner's own: a pool with
+an entry runs as the entry says (`type`, `docker` or `local`, and for `docker` its sandbox limits;
+`docs/spec/19-cloud.md`, A runner decides how it runs a pool), with at most the entry's `slots`, else `--slots`, else
+1. A pool served without an entry (a bare `--pool` of the worker, or every pool) still takes its type and limits from
+the API (`GET /api/v1/runner/pools`), as its project declares it, and its slots from `--slots`, else its
+`max_concurrent_runs`. The pools never share slots: each has its own, held on disk under
 `<data_dir>/run/slots/<generation>-<project>.<pool>.json`.
 """
 
@@ -38,11 +41,10 @@ async def api_pools(http: httpx.AsyncClient, api_url: str) -> dict[str, RunnerPo
     return found
 
 
-def wanted(settings: Settings, named: tuple[str, ...]) -> dict[str, int | None] | None:
-    """Return the pools the runner is told to serve, each with its slots (None: the default); None: every pool."""
-    found: dict[str, int | None] = {entry.pool: entry.slots for entry in settings.runner.pools}
-    for key in named:
-        found.setdefault(key, None)
+def wanted(settings: Settings, named: tuple[str, ...]) -> list[str] | None:
+    """Return the pools the runner is told to serve, its entries' then `named`; None: every pool."""
+    found = [entry.pool for entry in settings.runner.pools]
+    found += [key for key in named if key not in found]
     return found or None
 
 
@@ -105,15 +107,14 @@ class RunnerPools:
         return self._take(available)
 
     def _take(self, available: dict[str, RunnerPoolSettings]) -> list[str]:
-        keys = (
-            [k for k, p in available.items() if p.runner_workflow is None]
-            if self._wanted is None
-            else list(self._wanted)
-        )
+        keys = [k for k, p in available.items() if p.runner_workflow is None] if self._wanted is None else self._wanted
         added = [k for k in keys if k not in self.slots]
         for key in added:
-            pool = available[key]
-            size = (self._wanted or {}).get(key) or self._size or pool.max_concurrent_runs
+            pool, entry = available[key], self._settings.runner.entry(key)
+            if entry is None:  # as its project declares it, until the runner decides every pool it serves
+                size = self._size or pool.max_concurrent_runs
+            else:
+                pool, size = entry.run_as(pool), entry.slots or self._size or 1
             path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
             slots = Slots(key, size, path, self._client)
             if self._on_hold is not None:
