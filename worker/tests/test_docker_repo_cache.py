@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core.factory_sha import UNKNOWN
-from fact.core.pools import RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.sandboxes import repos_volume
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
@@ -53,8 +53,10 @@ def image(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
 
 @pytest.fixture
 def pool() -> Iterator[RunnerPoolSettings]:
-    """Make a pool of its own, so the test's cache volume is its own; remove that volume afterwards."""
-    pool = RunnerPoolSettings(name=f"t{uuid.uuid4().hex[:8]}", type="docker", memory="512m", cpus=1, pids=256)
+    """Make a pool of its own, keyed as runners hold it (`<project>/<pool>`), so the test's cache volume is its own; remove that volume afterwards."""
+    pool = keyed(
+        "proj", RunnerPoolSettings(name=f"t{uuid.uuid4().hex[:8]}", type="docker", memory="512m", cpus=1, pids=256)
+    )
     yield pool
     _run("docker", "volume", "rm", "--force", repos_volume(pool.name, [FULL_NAME]), check=False)
 
