@@ -415,6 +415,14 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
+    ("/api/v1/runner/projects/{project}/repositories", "PUT"): [
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/refusals/resolve", "POST"): [
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
     ("/api/v1/runner/notifications/resolve", "POST"): [
         "test_refusal_notifications.test_a_runner_refuses_and_resolves_with_no_project_only_its_own_machine",
     ],
