@@ -7,6 +7,7 @@ Re-exported by `fact.core.activity_contract`, which names the activities and dec
 from datetime import datetime
 from typing import Any, Literal
 
+from fact.core.conversation import StepInstruction
 from fact.core.enums import (
     NotificationSeverity,
     NotificationType,
@@ -86,6 +87,9 @@ class AgentStepInput(_Input):
     # the session takes a person's instructions while it runs (a harness declaring `steer`, never an interactive
     # turn): the runner gives the harness `FACT_HARNESS_STEERING`, which `deliver_steering` appends to
     steering: bool = False
+    # every instruction a person gave that this session gets in its context (`fact.core.conversation`), oldest first:
+    # the step records them on its row (`steps.instructions`)
+    instructions: list[StepInstruction] = Field(default_factory=list)
 
 
 class DeliverSteeringInput(_Input):
@@ -106,6 +110,19 @@ class SteeringDeliveredInput(_Input):
     handle: WorkspaceHandle
     stage_id: str
     attempt: int
+
+
+class StepInstructionsInput(_Input):
+    """
+    Every instruction an agent step's session received, its context's and those delivered while it ran, oldest first.
+
+    The workflow records them on the step's row (`steps.instructions`) once the step ended, replacing the ones the step
+    recorded at its start (`AgentStepInput.instructions`). `step_id` is the row (`StepResult.outputs["step_id"]`).
+    """
+
+    run_id: str
+    step_id: str
+    instructions: list[StepInstruction]
 
 
 class ShellStepInput(_Input):

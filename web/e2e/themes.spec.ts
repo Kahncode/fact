@@ -240,6 +240,12 @@ for (const theme of THEMES) {
     await output.getByRole("tab", { name: "log" }).click();
     await expect(output).toContainText("session started");
     await screenshot("run", theme, await page.screenshot());
+    // the instructions its session received, a stack trace wider than the panel scrolling sideways
+    await output.getByRole("tab", { name: "Instructions" }).click();
+    const received = output.getByRole("list", { name: "Instructions received" });
+    await expect(received.getByRole("listitem")).toHaveCount(2);
+    await expect(received).toContainText("widget_renderer.py");
+    await screenshot("step-instructions", theme, await page.screenshot());
     expect(errors).toEqual([]);
   });
 

@@ -8,6 +8,10 @@ Script step's `FACT_INPUT` data and argv, the data moved to the artifact `input.
 over `INPUT_MAX_BYTES`. A value fact cut before the agent got it (`fact.core.types.cut_text`, such as a fix session's
 failure context over 32 KB) carries the cut's notice, and the step records a warning for it in its log and in
 `warnings`. Best effort, like every report: a failed one leaves the step without inputs, never fails it.
+
+An agent step also records, in a field of its own (`steps.instructions`), each instruction a person gave that its
+session got in its context (`AgentStepInput.instructions`): never read back from the prompt. Those delivered while it
+ran are added by the workflow once it ended (`record_step_instructions`). A step that got none records none.
 """
 
 import asyncio
@@ -59,7 +63,8 @@ async def record_agent(step: StepContext, spec: AgentStepInput, values: dict[str
         inputs["warnings"] = warnings
         for warning in warnings:
             step.log(f"warning: {warning}")
-    await step.record_inputs(inputs)
+    instructions = [each.model_dump(mode="json") for each in spec.instructions]
+    await step.record_inputs(inputs, instructions)
 
 
 async def record_script(step: StepContext, spec: ScriptStepInput) -> None:

@@ -86,6 +86,7 @@ class SteeringStatus(_Model):
     state: SteeringState = SteeringState.QUEUED
     delivery: SteeringDelivery | None = None  # once delivered
     stage_id: str | None = None  # the step whose session has it, once delivered
+    attempt: int | None = None  # that step's attempt, once delivered
     delivered_at: datetime | None = None
 
 

@@ -4,11 +4,11 @@ import type { Schemas } from "@/api/client";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/lib/icons";
-import type { RunInstruction } from "@/lib/steering";
+import type { QueuedInstruction } from "@/lib/steering";
 import { LinkifiedText } from "@/components/linkified-text";
+import { InstructionCard } from "@/components/run/instruction-card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { StatusChip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/input";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
@@ -19,7 +19,7 @@ type Run = Schemas["RunDetail"];
 
 // The run's actions (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): Stop, which asks why;
 // Add instruction, text for the run's agent: the running agent step gets it where its harness can, else the next one;
-// each is shown queued, then delivered and to which step (`lib/steering.ts`).
+// each is shown queued until a step takes it (`lib/steering.ts`), then in that step's Instructions tab.
 
 const STOPPING =
   "Stopping: the run ends stopped once its worker has written the handoff note and removed its workspace.";
@@ -175,36 +175,40 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
   );
 }
 
-/** Every instruction added to the run: queued until an agent step has it, then delivered, and to which step. */
-export function RunInstructions({ instructions }: { instructions: readonly RunInstruction[] }) {
+/**
+ * Add instruction's instructions no agent step has taken yet, one card each, stacked oldest first, as wide as the main
+ * column. A taken one leaves them for its step's Instructions tab.
+ */
+export function QueuedInstructions({
+  instructions,
+}: {
+  instructions: readonly QueuedInstruction[];
+}) {
   if (instructions.length === 0) return null;
   return (
-    <section aria-label="Instructions" className="flex flex-col gap-1 text-sm">
+    <section aria-label="Queued instructions" className="flex flex-col gap-1">
       <Heading level="subsection" as="h2">
-        Instructions
+        Queued for the next agent step
       </Heading>
-      <ul className="flex flex-col gap-1">
-        {instructions.map((item) => (
-          <li
-            key={item.key}
-            className={cn(
-              "flex flex-col gap-1.5 rounded-md border bg-card px-3 py-2",
-              !item.delivered && "border-dashed",
-            )}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusChip status={item.status} size="sm">
-                {item.where}
-              </StatusChip>
-              {item.author && <span className="text-xs text-muted-foreground">{item.author}</span>}
-            </div>
-            {/* long technical text (paths, logs, stack traces) keeps its lines as written and scrolls sideways,
-                never broken mid-token (#760) */}
-            <div className="overflow-x-auto whitespace-pre">
+      <ul className="flex flex-col gap-2">
+        {instructions.map((item) =>
+          item.at === undefined ? (
+            <li
+              key={item.key}
+              className="min-w-0 overflow-x-auto rounded-md border border-dashed bg-card px-3 py-2 pb-3 text-sm whitespace-pre"
+            >
               <LinkifiedText text={item.text} />
-            </div>
-          </li>
-        ))}
+            </li>
+          ) : (
+            <InstructionCard
+              key={item.key}
+              author={item.author}
+              at={item.at}
+              text={item.text}
+              queued
+            />
+          ),
+        )}
       </ul>
     </section>
   );

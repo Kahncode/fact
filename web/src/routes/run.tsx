@@ -5,7 +5,7 @@ import type { Schemas } from "@/api/client";
 import { liveStatusQuery, runQuery } from "@/api/run-queries";
 import { RunNeedsYou } from "@/components/needs-you/run-needs";
 import { AssumptionsSection } from "@/components/run/assumptions";
-import { RunInstructions } from "@/components/run/run-actions";
+import { QueuedInstructions } from "@/components/run/run-actions";
 import { useRunActions } from "@/components/run/use-run-actions";
 import { RunAgain } from "@/components/run/run-again";
 import { RunGraph } from "@/components/run/run-graph";
@@ -18,7 +18,7 @@ import { StepsTable } from "@/components/run/steps-table";
 import { UsageSection } from "@/components/run/usage-tables";
 import { Section } from "@/components/ui/heading";
 import { PAGE_CLASSES } from "@/lib/page";
-import { runInstructions } from "@/lib/steering";
+import { queuedInstructions } from "@/lib/steering";
 import { ErrorState, Loading } from "@/components/states";
 import { scopeOf, TaskTextScopeContext } from "@/lib/task-text-scope";
 import { cn } from "@/lib/utils";
@@ -144,7 +144,7 @@ function RunBody({
           />
           <RunNeedsYou run={run} project={project} />
           <RunAgain run={run} project={project} />
-          <RunInstructions instructions={runInstructions(live.data)} />
+          <QueuedInstructions instructions={queuedInstructions(live.data)} />
           <MainColumn run={run} project={project} now={now} selected={selected} onSelect={toggle} />
         </>
       }
@@ -156,6 +156,7 @@ function RunBody({
             step={shown}
             now={now}
             project={project}
+            steering={live.data?.steering}
             onSelect={select}
             onClose={close}
           />

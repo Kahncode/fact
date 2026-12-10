@@ -17,12 +17,14 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     DELIVER_STEERING,
     RECORD_MESSAGE,
+    RECORD_STEP_INSTRUCTIONS,
     STEERING_DELIVERED,
     AgentStepInput,
     DeliverSteeringInput,
     RecordMessageInput,
     SteeringDeliveredInput,
 )
+from fact.core.conversation import InstructionDelivery, InstructionSource, RunInstruction, StepInstruction
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import (
     INSTRUCT,
@@ -78,7 +80,7 @@ class SteeringFakes(FakeActivities):
         if self.interrupted:
             msg = "the worker stopped during the implement session"
             raise ApplicationError(msg, "s-1", type=AGENT_INTERRUPTED, non_retryable=True)
-        outputs = {"title": "feat(widget): add the widget"}
+        outputs = {"title": "feat(widget): add the widget", "step_id": "st-implement"}
         return StepResult(outcome=StepOutcome.PASSED, summary="done", outputs=outputs, session_id="s-1")
 
     @activity.defn(name=DELIVER_STEERING)
@@ -104,13 +106,19 @@ class SteeringFakes(FakeActivities):
 
 
 @asynccontextmanager
-async def started(fakes: SteeringFakes, workflow_id: str, *, cached: bool = True) -> AsyncIterator[WorkflowHandle]:
+async def started(
+    fakes: SteeringFakes, workflow_id: str, *, cached: bool = True, instructions: list[RunInstruction] | None = None
+) -> AsyncIterator[WorkflowHandle]:
     env = await time_skipping_env()
     real = [fakes.deliver_steering, fakes.steering_delivered, fakes.record_message]
     async with workers(env.client, fakes, STANDARD, real, cached=cached):
         fakes.client = env.client
         handle = await env.client.start_workflow(
-            STANDARD.run, run_input(), id=workflow_id, task_queue=WORKFLOW_QUEUE, result_type=RunResult
+            STANDARD.run,
+            run_input().model_copy(update={"instructions": instructions or []}),
+            id=workflow_id,
+            task_queue=WORKFLOW_QUEUE,
+            result_type=RunResult,
         )
         try:
             yield handle
@@ -148,14 +156,66 @@ async def test_an_instruction_reaches_the_running_session_and_no_later_one() -> 
     assert _with_text(fakes) == []  # no later session's context
     assert _recorded(fakes) == [("steering-i1", "octo", "steering", "implement", TEXT)]
     (shown,) = status.steering
-    assert (shown.state, shown.delivery, shown.stage_id, shown.author, shown.at) == (
+    assert (shown.state, shown.delivery, shown.stage_id, shown.attempt, shown.author, shown.at) == (
         SteeringState.DELIVERED,
         SteeringDelivery.RUNNING_SESSION,
         "implement",
+        implement.attempt,
         "octo",
         AT,
     )
     assert status.instructions == []  # no longer queued
+
+
+async def test_the_step_records_the_instructions_its_session_received_on_its_row() -> None:
+    rotated = RunInstruction(author="Ada", at=datetime(2026, 12, 3, 9, 30, tzinfo=UTC), text="I rotated the key.")
+    fakes = SteeringFakes()
+    async with started(fakes, "run-steer-recorded", instructions=[rotated]) as handle:
+        await _implement_running(fakes)
+        await handle.signal(INSTRUCT, INSTRUCTION)
+        result: RunResult = await handle.result()
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    next_run = StepInstruction(
+        author="Ada",
+        at=rotated.at,
+        source=InstructionSource.NEXT_RUN,
+        delivery=InstructionDelivery.CONTEXT,
+        text=rotated.text,
+    )
+    steered = StepInstruction(
+        author="octo",
+        at=AT,
+        source=InstructionSource.ADD_INSTRUCTION,
+        delivery=InstructionDelivery.RUNNING_SESSION,
+        text=TEXT,
+    )
+    implement = fakes.of(AGENT_STEP)[0]
+    assert implement.instructions == [next_run]  # recorded by the step at its start
+    (recorded,) = fakes.of(RECORD_STEP_INSTRUCTIONS)  # and the one it took while it ran, once it ended
+    assert (recorded.step_id, recorded.instructions) == ("st-implement", [next_run, steered])
+
+
+async def test_an_instruction_in_the_next_sessions_context_is_on_its_step_from_the_start() -> None:
+    fakes = SteeringFakes(implement_script=[blocked("Use the v1 or the v2 widget API?")], gate_decisions=None)
+    async with started(fakes, "run-steer-next-recorded") as handle:
+        gate = await open_gate(handle)
+        await handle.signal(INSTRUCT, INSTRUCTION)
+        await answer(handle, gate.gate_id, GateDecision.APPROVE, "v2")
+        await handle.result()
+
+    (resumed,) = _with_text(fakes)
+    assert resumed.instructions == [
+        StepInstruction(
+            author="octo",
+            at=AT,
+            source=InstructionSource.ADD_INSTRUCTION,
+            delivery=InstructionDelivery.CONTEXT,
+            text=TEXT,
+        )
+    ]
+    assert [s.instructions for s in fakes.of(AGENT_STEP) if s is not resumed] == [[]] * (len(fakes.of(AGENT_STEP)) - 1)
+    assert fakes.of(RECORD_STEP_INSTRUCTIONS) == []  # nothing came while a session ran
 
 
 async def test_an_instruction_with_no_session_running_goes_with_the_next_session_once() -> None:

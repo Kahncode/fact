@@ -47,6 +47,7 @@ from fact.core.activity_inputs import (
     ScriptStepInput,
     ShellStepInput,
     SteeringDeliveredInput,
+    StepInstructionsInput,
     StepNotice,
     StepOutcomeInput,
     SyncBaseInput,
@@ -135,6 +136,7 @@ __all__ = [
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_SLOT",
     "RECORD_RUN_STARTED",
+    "RECORD_STEP_INSTRUCTIONS",
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
     "REPOSITORY_SETUP",
@@ -220,6 +222,7 @@ __all__ = [
     "SessionFileInput",
     "ShellStepInput",
     "SteeringDeliveredInput",
+    "StepInstructionsInput",
     "StepNotice",
     "StepOutcomeInput",
     "SyncBaseInput",
@@ -285,6 +288,8 @@ RECORD_GATE_OPENED = "record_gate_opened"
 RECORD_GATE_ANSWERED = "record_gate_answered"
 RECORD_OUTPUT = "record_output"
 RECORD_MESSAGE = "record_message"  # a message joins the task's conversation (`fact.core.conversation`)
+# every instruction an agent step's session received, recorded on its row once the step ended
+RECORD_STEP_INSTRUCTIONS = "record_step_instructions"
 RECORD_STEP_OUTCOME = (
     "record_step_outcome"  # the workflow corrects a reported step (a Script result that does not match)
 )
@@ -419,6 +424,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_OUTPUT: _CONTROL,
     RECORD_MESSAGE: _CONTROL,
     RECORD_STEP_OUTCOME: _CONTROL,
+    RECORD_STEP_INSTRUCTIONS: _CONTROL,  # replaces the row's list: a retry is harmless
     NOTIFY: _CONTROL,
     WRITE_HANDOFF: _CONTROL,
     REPORT_STATUS: _CONTROL,

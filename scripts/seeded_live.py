@@ -3,7 +3,8 @@ The seeded API's live step, for the Playwright scenario that follows a step's ou
 
 `task:seed-live` is running its `implement` agent step, with a log and a transcript (fact's events) started, so a scenario can
 append to them (`PATCH /api/v1/artifacts/<key>?offset=N`, as the worker does) and see the output follow without a
-reload.
+reload. The step received two instructions (`steps.instructions`): one for the next run in its context, and an Add
+instruction while it ran whose stack trace is wider than the panel, for the Instructions tab in both themes.
 """
 
 import json
@@ -26,6 +27,29 @@ EVENTS = [
     {"event": "session", "session_id": SESSION},
     {"event": "message", "role": "assistant", "text": "Reading the widget."},
 ]
+# what the step's session received, as the agent step and the workflow record it (`fact.core.conversation.StepInstruction`)
+INSTRUCTIONS = [
+    {
+        "author": "ada",
+        "at": "2026-11-02T08:00:00Z",
+        "source": "next_run",
+        "delivery": "context",
+        "text": "I rotated the staging key; the widget tests read it from WIDGET_KEY.",
+    },
+    {
+        "author": "octo",
+        "at": "2026-11-02T09:05:00Z",
+        "source": "add_instruction",
+        "delivery": "running_session",
+        "text": (
+            "The widget test still fails on main:\n"
+            "Traceback (most recent call last):\n"
+            '  File "/workspace/demo/src/demo/widgets/rendering/very/deep/module/path/widget_renderer.py", line 128,'
+            " in render_widget_with_all_of_its_options_at_once\n"
+            "    raise WidgetError(f'cannot render {widget!r}')"
+        ),
+    },
+]
 LOG = "$ claude -p --output-format stream-json\nsession started\n"
 
 
@@ -44,7 +68,8 @@ async def seed_live(client: httpx.AsyncClient, project: str) -> None:
     update = {"status": "running", "manifest": LIVE_MANIFEST, "started_at": now}
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json=update))
     step = {"stage_id": "implement", "executor": "agent", "started_at": now, "harness": "claude-code", "model": "opus"}
-    _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=step))
+    created = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=step)).json()
+    _ok(await client.patch(f"/api/v1/steps/{created['id']}", json={"instructions": INSTRUCTIONS}))
     folder = f"/api/v1/artifacts/runs/{run['id']}/implement/1"
     events = "".join(json.dumps(event) + "\n" for event in EVENTS)
     _ok(await client.patch(f"{folder}/events.jsonl", params={"offset": 0}, content=events.encode()))

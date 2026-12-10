@@ -48,7 +48,14 @@ with workflow.unsafe.imports_passed_through():
         RecordMessageInput,
         SteeringDeliveredInput,
     )
-    from fact.core.conversation import AUTHOR_MAX_CHARS, AuthorType, MessageSource
+    from fact.core.conversation import (
+        AUTHOR_MAX_CHARS,
+        AuthorType,
+        InstructionDelivery,
+        InstructionSource,
+        MessageSource,
+        StepInstruction,
+    )
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         STEER_MAX_CHARS,
@@ -80,6 +87,14 @@ def gate_id(stage_id: str, attempt: int) -> str:
     return f"{stage_id}-{attempt}"
 
 
+def steering_context(context: str, instructions: Sequence[StepInstruction]) -> str:
+    """Append instructions given with Add instruction to a session's context, whole and oldest first."""
+    if not instructions:
+        return context
+    extra = "\n\n".join(each.text for each in instructions)
+    return f"{context}\n\n{STEERING_HEADING}\n\n{extra}".lstrip()
+
+
 def steering_message(text: str) -> str:
     """Return the user message a running session gets for an instruction: under the same heading as in a context."""
     return f"{STEERING_HEADING}\n\n{text}"
@@ -96,6 +111,7 @@ class _Instruction:
     state: SteeringState = SteeringState.QUEUED
     delivery: SteeringDelivery | None = None
     stage_id: str | None = None
+    attempt: int | None = None  # of the step whose session has it, once delivered
     delivered_at: datetime | None = None
     handed: tuple[str, int] | None = None  # handed to this running session (stage, attempt), not yet confirmed
     recorded: bool = False  # in the task's conversation
@@ -109,7 +125,23 @@ class _Instruction:
             state=self.state,
             delivery=self.delivery,
             stage_id=self.stage_id,
+            attempt=self.attempt,
             delivered_at=self.delivered_at,
+        )
+
+    def received(self) -> StepInstruction:
+        """Return it as the step whose session got it records it (`steps.instructions`)."""
+        delivery = (
+            InstructionDelivery.RUNNING_SESSION
+            if self.delivery == SteeringDelivery.RUNNING_SESSION
+            else InstructionDelivery.CONTEXT
+        )
+        return StepInstruction(
+            author=self.author or UNKNOWN_AUTHOR,
+            at=self.at,
+            source=InstructionSource.ADD_INSTRUCTION,
+            delivery=delivery,
+            text=self.text,
         )
 
 
@@ -313,20 +345,37 @@ class HumanSteps(Component):
         """Return the instructions no session has and none is being handed, oldest first."""
         return [i for i in self._steering if i.state == SteeringState.QUEUED and i.handed is None]
 
-    async def with_steering(self, context: str, stage_id: str) -> str:
+    async def with_steering(self, context: str, stage_id: str, attempt: int | None = None) -> str:
         """
         Append every queued instruction, whole and oldest first, to the context of stage `stage_id`'s next session.
 
         Each is then delivered (`next_session`) and recorded in the task's conversation.
         """
+        return steering_context(context, await self.take_steering(stage_id, attempt))
+
+    async def take_steering(self, stage_id: str, attempt: int | None = None) -> list[StepInstruction]:
+        """
+        Deliver every queued instruction to the next session of stage `stage_id` (at `attempt`); return them.
+
+        They go at the end of its context (`steering_context`), whole and oldest first; each is delivered
+        (`next_session`) and recorded in the task's conversation.
+        """
         queued = self._queued()
         if not queued:
-            return context
+            return []
         for each in queued:
-            self._deliver(each, SteeringDelivery.NEXT_SESSION, stage_id)
+            self._deliver(each, SteeringDelivery.NEXT_SESSION, stage_id, attempt)
         await self._record_delivered()
-        extra = "\n\n".join(i.text for i in queued)
-        return f"{context}\n\n{STEERING_HEADING}\n\n{extra}".lstrip()
+        return [each.received() for each in queued]
+
+    def delivered_while_running(self, stage_id: str, attempt: int) -> list[StepInstruction]:
+        """Return the instructions the running session of stage `stage_id` at `attempt` took, in the order they came."""
+        return [
+            each.received()
+            for each in self._steering
+            if each.delivery == SteeringDelivery.RUNNING_SESSION
+            and (each.stage_id, each.attempt) == (stage_id, attempt)
+        ]
 
     async def while_running(
         self, spec: AgentStepInput, session: Awaitable[StepResult], max_duration: timedelta | None = None
@@ -377,7 +426,7 @@ class HumanSteps(Component):
             workflow.logger.warning("deliver_steering failed for %s: %s", instruction.id, exc.cause or exc)
             return
         if took:  # recorded in the task's conversation once the step ended (`_settle`): no record is cut short
-            self._deliver(instruction, SteeringDelivery.RUNNING_SESSION, running.stage_id)
+            self._deliver(instruction, SteeringDelivery.RUNNING_SESSION, running.stage_id, running.attempt)
 
     @staticmethod
     async def _stop_handing(feeder: asyncio.Future[None], running: _Running) -> None:
@@ -401,14 +450,17 @@ class HumanSteps(Component):
         for each in handed:
             each.handed = None
             if each.id in took:
-                self._deliver(each, SteeringDelivery.RUNNING_SESSION, running.stage_id)
+                self._deliver(each, SteeringDelivery.RUNNING_SESSION, running.stage_id, running.attempt)
         await self._record_delivered()
 
     @staticmethod
-    def _deliver(instruction: _Instruction, delivery: SteeringDelivery, stage_id: str) -> None:
+    def _deliver(
+        instruction: _Instruction, delivery: SteeringDelivery, stage_id: str, attempt: int | None = None
+    ) -> None:
         if instruction.state == SteeringState.DELIVERED:
             return
         instruction.state, instruction.delivery, instruction.stage_id = SteeringState.DELIVERED, delivery, stage_id
+        instruction.attempt = attempt
         instruction.delivered_at = workflow.now()
 
     async def _record_delivered(self) -> None:

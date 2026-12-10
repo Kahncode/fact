@@ -124,10 +124,10 @@ class StepContext:
             return False
         return await self._reporter.upload(key, copy.path, scrubbed=True)
 
-    async def record_inputs(self, inputs: dict[str, Any]) -> None:
-        """Record what this attempt received on its row (`steps.inputs`), now; best effort."""
+    async def record_inputs(self, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None) -> None:
+        """Record what this attempt received on its row (`steps.inputs`, `steps.instructions`), now; best effort."""
         if self.step_id is not None:
-            await self._reporter.send_inputs(self.step_id, inputs)
+            await self._reporter.send_inputs(self.step_id, inputs, instructions)
 
     async def attach_transcript(self, path: Path) -> str | None:
         """Upload the agent transcript and record it as the step's `transcript_ref`; None if the upload failed."""
@@ -344,8 +344,13 @@ class StepReporter:
             body["transcript_ref"] = transcript_ref
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
 
-    async def send_inputs(self, step_id: str, inputs: dict[str, Any]) -> None:
-        await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json={"inputs": inputs})
+    async def send_inputs(
+        self, step_id: str, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None
+    ) -> None:
+        body: dict[str, Any] = {"inputs": inputs}
+        if instructions:
+            body["instructions"] = instructions
+        await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json=body)
 
     async def download_text(self, key: str) -> str | None:
         """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""

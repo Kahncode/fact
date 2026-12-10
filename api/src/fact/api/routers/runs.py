@@ -261,7 +261,10 @@ async def update_step(step_id: str, body: StepUpdate, session: Session, request:
     run = await _locked_run_or_404(session, step.run_id)
     await session.refresh(step)  # as it stands now the run is ours: a writer we waited for may have changed it
     was = step.status
-    for field, value in _changes(body, STEP_NULLABLE).items():
+    changes = _changes(body, STEP_NULLABLE)
+    if body.instructions is not None:  # stored as JSON: its times as text
+        changes["instructions"] = [each.model_dump(mode="json") for each in body.instructions] or None
+    for field, value in changes.items():
         setattr(step, field, value)
     await session.flush()
     # Always recompute: a step moving out of finished must also leave the totals.
