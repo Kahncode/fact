@@ -31,6 +31,7 @@ const REFUSED = {
   severity: "error",
   title: "The worker refused `.fact/` of acme: no version of it runs until it is fixed.",
   detail: "ImportError: cannot import name 'gate'",
+  reason: "",
   refusal: {
     class: "project",
     worker: "control",
@@ -45,6 +46,7 @@ const PAUSED = {
   severity: "info",
   title: "Paused. No new tasks start in acme; runs in progress continue.",
   detail: "",
+  reason: "",
 } satisfies Schemas["ProjectProblem"];
 
 function serve(problems: Schemas["ProjectProblem"][]) {
@@ -117,6 +119,30 @@ test("the paused banner is case 8: info, and an admin's Resume resumes the proje
   });
 });
 
+test("a usage reserve's pause says its end from its own field, in the local time zone", async () => {
+  const until = "2026-12-10T18:51:00+00:00";
+  serve([
+    {
+      case: "pool_reserve",
+      severity: "warning",
+      title:
+        "Runner pool `docker` paused by its usage reserve until 2026-12-10 18:51 UTC: five_hour 90%",
+      detail: "",
+      pool: "acme/docker",
+      paused_until: until,
+      reason: "five_hour 90% (reserve 10%)",
+    },
+  ]);
+  renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));
+
+  const banner = await screen.findByRole("status");
+  const local = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+  expect(banner).toHaveTextContent(
+    `Runner pool docker paused by its usage reserve until ${local.format(new Date(until))}: five_hour 90% (reserve 10%)`,
+  );
+  expect(banner).not.toHaveTextContent("UTC");
+});
+
 test("no runner connected leads an admin to connect one", async () => {
   serve([
     {
@@ -124,6 +150,7 @@ test("no runner connected leads an admin to connect one", async () => {
       severity: "error",
       title: "No runner connected: nothing in this project runs until a machine joins its pool.",
       detail: "",
+      reason: "",
     },
   ]);
   renderWithRouter(asSignedIn("admin", <ProblemBanner project="acme" />));

@@ -180,7 +180,7 @@ test("a failed run only informs: its failed step, no new run, no dismiss, and re
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
-  expect(await within(pane).findByRole("link", { name: /Open the failed step/ })).toHaveAttribute(
+  expect(await within(pane).findByRole("link", { name: /^Run/ })).toHaveAttribute(
     "href",
     "/projects/demo/runs/r1?step=s2",
   );
@@ -279,17 +279,17 @@ test("on Home one list holds every item, the notification type chips above it na
 
   expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
   expect(await rows()).toEqual([
-    expect.stringContaining("Held · 3 failed runs in a row"),
+    expect.stringContaining("Needs human · 3 failed runs in a row"),
     expect.stringContaining("Run failed · "),
   ]);
-  fireEvent.click(screen.getByRole("button", { name: "Held 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Held · ")]);
+  fireEvent.click(screen.getByRole("button", { name: "Needs human 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Needs human · ")]);
   fireEvent.click(screen.getByRole("button", { name: "All 2" }));
   fireEvent.click(screen.getByRole("switch", { name: "Resolved" }));
   await expect
     .poll(rows)
     .toEqual([
-      expect.stringContaining("Held · "),
+      expect.stringContaining("Needs human · "),
       expect.stringContaining("Run failed · "),
       expect.stringContaining("Review · "),
     ]);
@@ -336,23 +336,23 @@ test("in a project's tab the filters, the sort and Resolved are in the sidebar, 
   );
   // the task with a priority (high) leads, then the newest
   expect(await rows()).toEqual([
-    expect.stringContaining("Held · "),
+    expect.stringContaining("Needs human · "),
     expect.stringContaining("Run failed · "),
   ]);
   fireEvent.click(within(sidebar).getByRole("button", { name: "Newest" }));
   expect(await rows()).toEqual([
     expect.stringContaining("Run failed · "),
-    expect.stringContaining("Held · "),
+    expect.stringContaining("Needs human · "),
   ]);
-  fireEvent.click(within(show).getByRole("button", { name: "Held 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Held · ")]);
+  fireEvent.click(within(show).getByRole("button", { name: "Needs human 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Needs human · ")]);
   fireEvent.click(within(show).getByRole("button", { name: "All 2" }));
   fireEvent.click(within(sidebar).getByRole("switch", { name: "Resolved" }));
   await expect
     .poll(rows)
     .toEqual([
       expect.stringContaining("Run failed · "),
-      expect.stringContaining("Held · "),
+      expect.stringContaining("Needs human · "),
       expect.stringContaining("Review · "),
     ]);
 });
