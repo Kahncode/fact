@@ -1,5 +1,7 @@
 """
-The inputs and results of the change set's activities: describe, open, label and the polls of the wait for CI.
+The inputs and results of the change set's activities: describe, open, label, the polls of the wait for CI, logs.
+
+The last are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`).
 
 Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 """
@@ -88,3 +90,11 @@ class CIPoll(_Input):
     result: StepResult | None = None
     done: bool = False
     head: BranchHead | None = None  # the PR's head as this poll read it (None: not read), its author if not own
+
+
+class CILogsInput(_Input):
+    """The whole logs of a CI fix's failed jobs (artifact keys, `failures[].log_ref`), to write in the run's workspace."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    logs: list[str]

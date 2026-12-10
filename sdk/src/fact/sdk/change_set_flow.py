@@ -43,6 +43,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import CHANGE_SET_KEY, PRRef, RunOutput, StepResult
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
+    from fact.sdk.ci_logs import write_ci_logs
     from fact.sdk.converse import Conversation
     from fact.sdk.failures import ci_failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
@@ -169,8 +170,13 @@ class ChangeSetFlow:
             current = pushed
 
     async def _fix_ci(self, failed: list[tuple[PRRef, StepResult]]) -> list[PRRef] | None:
-        """Run the `ci_fix` slot and push what it committed (a base merge included); None if it did not pass."""
-        if not await self.step.ci_fix_slot(self.step, self.run, ci_failure_context(failed)):
+        """
+        Run the `ci_fix` slot and push what it committed (a base merge included); None if it did not pass.
+
+        The failed jobs' whole logs are written in the workspace first, and their paths named in the slot's context.
+        """
+        logs = await write_ci_logs(self.run, failed)  # the whole logs, for the session to search
+        if not await self.step.ci_fix_slot(self.step, self.run, ci_failure_context(failed, logs)):
             return None
         return await self.push()
 

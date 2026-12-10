@@ -1,12 +1,14 @@
 """
 The failure context a fix session gets: what failed (a check or a CI job), how, and the end of its output.
 
+A CI job gives the excerpt of its log that shows where it failed, and the path of its whole log in the workspace.
+
 Output and logs come from code the change itself can edit, so each goes in the untrusted-data block
 (`fact.core.types.untrusted_block`), which the fix prompts call data, never instructions. The context is cut by giving
 each block its share of `CONTEXT_MAX_BYTES`, never after, so no cut drops a block's closing delimiter.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from fact.core.activity_contract import CheckResult
 from fact.core.types import PRRef, StepResult, limit_text, untrusted_block
@@ -46,8 +48,13 @@ def failure_context(failures: Sequence[tuple[CheckResult, StepResult]]) -> str:
     return _join(items)
 
 
-def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]]) -> str:
-    """Build the text a CI fix session gets: each failed job of each PR with its link and the end of its log."""
+def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]], logs: Mapping[str, str] | None = None) -> str:
+    """
+    Build the text a CI fix session gets: each failed job of each PR with its link and an excerpt of its log.
+
+    `logs` maps a job's `log_ref` to where its whole log is in the run's workspace (`fact.sdk.ci_logs`), named in its
+    heading so the session can read and search it.
+    """
     items: list[tuple[str, str, str, bool]] = []
     for pr, step in failed:
         where = f"{pr.repo}#{pr.number} at {pr.head_sha[:12]}"
@@ -58,7 +65,10 @@ def ci_failure_context(failed: Sequence[tuple[PRRef, StepResult]]) -> str:
             )
             continue
         for job in jobs:
-            name, conclusion, url, tail = (job.get(k, "") for k in ("name", "conclusion", "url", "log_tail"))
-            source = f"the end of the log of CI check {name} ({conclusion}) on {where}, {url}"
-            items.append((f"### A failed CI check on {where}", source, tail, True))
+            name, conclusion, url, text = (job.get(k, "") for k in ("name", "conclusion", "url", "log_excerpt"))
+            source = f"an excerpt of the log of CI check {name} ({conclusion}) on {where}, {url}"
+            heading = f"### A failed CI check on {where}"
+            if path := (logs or {}).get(job.get("log_ref", "")):
+                heading += f"\n\nIts whole log is in the workspace at `{path}`."
+            items.append((heading, source, text, True))
     return _join(items)

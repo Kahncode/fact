@@ -56,6 +56,7 @@ from fact.core.activity_inputs import (
 )
 from fact.core.change_set_inputs import (
     ChangeSetFacts,
+    CILogsInput,
     CIPoll,
     DescribeChangeSetInput,
     LabelChangeSetInput,
@@ -157,6 +158,7 @@ __all__ = [
     "WORKFLOW_QUEUE_PREFIX",
     "WORKSPACE_CHANGED",
     "WORKTREE_STATES",
+    "WRITE_CI_LOGS",
     "WRITE_HANDOFF",
     "ActivitySpec",
     "AgentStepInput",
@@ -164,6 +166,7 @@ __all__ = [
     "ApplyProposalInput",
     "ApplyResult",
     "BranchHeadsInput",
+    "CILogsInput",
     "CIPoll",
     "CancelGitHubRunnerInput",
     "Cancellation",
@@ -277,6 +280,8 @@ WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
 POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
+# the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
+WRITE_CI_LOGS = "write_ci_logs"
 DESCRIBE_CHANGE_SET = "describe_change_set"
 WAIT_FOR_REVIEW = "wait_for_review"  # one round of polls per attempt, retried until something happens
 MERGE_CHANGE_SET = "merge_change_set"
@@ -412,6 +417,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     LABEL_CHANGE_SET: _CONTROL,
     POST_COST_COMMENT: _CONTROL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
+    WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),

@@ -27,6 +27,7 @@ from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.activities.apply_proposal import ApplyProposalActivities
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.ci import CIActivities
+from fact.worker.activities.ci_logs import CILogActivities
 from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
@@ -163,6 +164,7 @@ def _workspace_activities(
         sessions.save_session,
         sessions.restore_session,
         DescribeActivities(runner).describe_change_set,
+        CILogActivities(runner, reporter).write_ci_logs,
     ]
 
 

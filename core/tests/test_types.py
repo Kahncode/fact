@@ -45,3 +45,12 @@ def test_cut_text_says_what_it_cut_within_the_limit() -> None:
     assert tail.startswith(f"{CUT_MARKER}: its start is cut,")
     assert "of 9000 bytes kept, the limit is 500; the whole text is in the step's log]" in tail
     assert tail.endswith("é")
+
+
+def test_cut_text_keeps_a_part_already_within_the_limit_whole() -> None:
+    part = "FAILED tests/test_a.py::test_b\n[... 12 lines left out ...]"
+    cut = cut_text(part, LIMIT, tail=True, total=9000, cut="the log away from where the job failed")
+    assert (
+        cut
+        == f"{CUT_MARKER}: the log away from where the job failed is cut, {len(part)} of 9000 bytes kept, the limit is 500]\n\n{part}"
+    )

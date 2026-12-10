@@ -10,7 +10,7 @@ import pytest
 from fact.core.activity_contract import WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
-from fact.worker.activities.ci import TAIL_BYTES, CIActivities
+from fact.worker.activities.ci import EXCERPT_BYTES, CIActivities
 from fact.worker.reporting import StepReporter
 from fact.worker.run_scope import acting
 from run_scoped_github import RUN, FakeApi, run_scoped
@@ -187,15 +187,15 @@ async def test_failure_downloads_the_job_log(reporter: StepReporter, client: htt
     assert result.outcome == StepOutcome.FAILED_CHECKS
     assert SHA[:12] in result.summary
     test, sonar, deploy = result.outputs["failures"]
-    assert test["log_tail"].endswith("line 1999\nE assert 1 == 2")
-    assert "2026-11-26T" not in test["log_tail"]  # Actions timestamps are stripped
-    assert len(test["log_tail"].encode()) <= TAIL_BYTES
+    assert test["log_excerpt"].endswith("line 1999\nE assert 1 == 2")
+    assert "2026-11-26T" not in test["log_excerpt"]  # Actions timestamps are stripped
+    assert len(test["log_excerpt"].encode()) <= EXCERPT_BYTES
     assert test["url"] == f"https://github.com/{REPO}/actions/runs/9/job/42"
     stored = await client.get(f"/api/v1/artifacts/{test['log_ref']}")
     assert stored.status_code == httpx.codes.OK
     assert stored.text.startswith("line 0\n")  # the whole log, in the artifact store
-    assert (sonar["log_tail"], "log_ref" in sonar) == ("sonar failed\n\nsee the log", False)  # not an Actions job
-    assert (deploy["name"], deploy["conclusion"], deploy["log_tail"]) == ("ci/deploy", "error", "deploy broke")
+    assert (sonar["log_excerpt"], "log_ref" in sonar) == ("sonar failed\n\nsee the log", False)  # not an Actions job
+    assert (deploy["name"], deploy["conclusion"], deploy["log_excerpt"]) == ("ci/deploy", "error", "deploy broke")
 
 
 async def test_a_required_status_from_another_app_counts(reporter: StepReporter, run_id: str) -> None:
@@ -268,7 +268,7 @@ async def test_expired_job_log_falls_back_to_the_check_output(reporter: StepRepo
     result = await _wait(_activities(fake, reporter), run_id)
 
     (failure,) = result.outputs["failures"]
-    assert failure["log_tail"] == "test failed\n\nsee the log"
+    assert failure["log_excerpt"] == "test failed\n\nsee the log"
     assert "log_ref" not in failure
 
 
