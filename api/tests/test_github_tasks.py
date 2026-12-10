@@ -1,8 +1,10 @@
 """`gh:` task keys through the API: a project whose task source is GitHub Issues, against a fake GitHub."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fact.api.routers import run_start as run_start_router
@@ -37,9 +39,11 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
     temporal = FakeTemporal()
     real = temporal.start_workflow
 
-    async def start_workflow(wf_type: str, arg: object, *, id: str, task_queue: str) -> None:  # noqa: A002
+    async def start_workflow(
+        wf_type: str, arg: object, *, id: str, task_queue: str, **kwargs: Any  # noqa: A002, ANN401
+    ) -> None:
         github.writes.append(("START", id))
-        await real(wf_type, arg, id=id, task_queue=task_queue)
+        await real(wf_type, arg, id=id, task_queue=task_queue, **kwargs)
 
     temporal.start_workflow = start_workflow  # type: ignore[method-assign]
     app.state.temporal = temporal
@@ -50,7 +54,7 @@ async def test_find_an_issue_and_build_its_run_input(settings: Settings) -> None
     found = await find_task(settings, list(settings.projects), "gh:acme/app#12", None)
     assert found.check.missing_deps == []
     assert found.check.task.type == "bug"
-    spec = run_input(found, "run-1")
+    spec = run_input(replace(found, workflow="standard"), "run-1")  # a start routes it first
     assert [(r.full_name, r.branch) for r in spec.repos] == [("acme/app", "fact/gh-12")]
     assert spec.task.key == "gh:acme/app#12"
 

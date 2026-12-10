@@ -86,10 +86,7 @@ async def test_a_secret_the_runner_cannot_supply_refuses_the_version_there_as_a_
 ) -> None:
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "a-token-value-for-the-test")
     monkeypatch.delenv("ZAI_KEY_FOR_THIS_TEST", raising=False)
-    project = (
-        "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
-        "workflows: {default: glm}\n"
-    )
+    project = "name: x\nfact: '~" + VERSION + "'\nrepositories: [{full_name: " + HOME + ", role: app}]\n"
     files = {".fact/project.yaml": project, ".fact/workflows/glm.py": AGENT_WORKFLOW, ".fact/prompts/implement.md": "x"}
     files |= {f".fact/prompts/{name}.md": "x" for name in ("answer",)}
     sha = home.push(files)

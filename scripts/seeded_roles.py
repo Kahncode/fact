@@ -31,8 +31,6 @@ repositories:
 task_source:
   type: github
   repo: {HOME}
-workflows:
-  default: standard
 """
 ROLES = (AccessRole.VIEWER, AccessRole.MEMBER, AccessRole.ADMIN)
 HELD_TASK = f"gh:{HOME}#1"

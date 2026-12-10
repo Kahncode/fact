@@ -60,6 +60,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from temporalio.service import RPCError, RPCStatusCode
 
 log = get_logger(__name__)
+ONBOARD_WORKFLOW = "onboard"  # a restart names it: only the first start routes (the factory's `route` hook)
 router = APIRouter(prefix="/api/v1")  # each route declares its class: `activate` is the workflow's
 
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -215,7 +216,8 @@ async def restart_onboarding(project: str, request: Request, session: Session) -
     if not is_onboarding(row):
         raise HTTPException(status.HTTP_409_CONFLICT, f"Project {project} is not onboarding")
     body = RunStart(task_key=task_key(row.name), project=FACTORY_PROJECT)
-    started = await start_task(request.app.state, body, session, user=request.state.viewer.user_id)
+    user = request.state.viewer.user_id
+    started = await start_task(request.app.state, body, session, user=user, workflow=ONBOARD_WORKFLOW)
     await audit.record(session, request, "onboarding.restart", started.run_id, project=row)
     await session.commit()
     return started

@@ -23,6 +23,7 @@ from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
+from routing_env import FakeRoute
 from run_start_env import Connection, write_config
 from task_repo import NEXT, PROJECT, PROJECT_YAML, TASK_REPO, write
 
@@ -31,7 +32,7 @@ MESSAGE = "Let people export their runs as CSV.\n\nOne file per project, from th
 PROPOSAL = {"create": [{"ref": "export", "title": "Export runs as CSV"}]}
 
 
-class FakeTemporal:
+class FakeTemporal(FakeRoute):
     """
     Accept every start (or raise `refuse` while it is set), recording its workflow type and input, each cancel and update.
 
@@ -40,6 +41,7 @@ class FakeTemporal:
     """
 
     def __init__(self) -> None:
+        super().__init__()
         self.started: list[tuple[str, RunInput]] = []
         self.cancelled: list[tuple[str, str]] = []
         self.updates: list[tuple[str, object]] = []
@@ -47,8 +49,10 @@ class FakeTemporal:
         self.ending: asyncio.Event | None = None
         self.cancelling = asyncio.Event()
 
-    async def start_workflow(self, wf_type: str, arg: RunInput, *, id: str, task_queue: str) -> None:  # noqa: A002
-        del id, task_queue
+    async def start_workflow(
+        self, wf_type: str, arg: RunInput, *, id: str, task_queue: str, **kwargs: object  # noqa: A002
+    ) -> None:
+        del id, task_queue, kwargs
         if self.refuse is not None:
             raise self.refuse
         self.started.append((wf_type, arg))
@@ -101,7 +105,7 @@ class FakeGitHub:
 
 def planner_settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Settings:
     """Configure `acme` with its planning workflow; the caller resets the settings once done."""
-    planner = PROJECT_YAML.replace("  default: standard\n", "  default: standard\n  plan: plan\n")
+    planner = PROJECT_YAML + "workflows:\n  plan: plan\n"
     write(checkout, {".fact/project.yaml": planner})
     monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
     reset_settings()

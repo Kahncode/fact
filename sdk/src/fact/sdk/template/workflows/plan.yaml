@@ -1,5 +1,5 @@
 # Settings of the `plan` workflow (plan.py). `workflows.plan` in ../project.yaml names it as the project's planner;
-# it serves no task by type or complexity, so selection never picks it. Its harness and model are in its code.
+# planning never routes, and the route hook (../hooks/route.py) never picks it. Its harness and model are in its code.
 stages:
   plan:
     prompt: plan
