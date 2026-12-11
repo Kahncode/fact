@@ -169,7 +169,7 @@ def loads(  # noqa: PLR0913 - what a pool's load is made of
         pools.append(
             PoolLoad(
                 pool=pool.name,
-                pool_type=pool.type,
+                pool_type=pool.served_by,
                 max_concurrent_runs=pool.max_concurrent_runs,
                 active=sum(active.get(m.project, 0) for m in counted(found, pool.name)),
                 slots=sum(held.get(m.project, 0) for m in counted(found, pool.name)),

@@ -62,7 +62,7 @@ from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run, new_id
-from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings, find_pool
+from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import ProjectRef, Settings
@@ -277,7 +277,7 @@ async def _works_for_pool(state: State, found: FoundTask) -> RunnerPoolSettings 
     if pool is None:
         detail = f"project {ref.name} names no runner pool fact knows ({member.pool or 'its .fact/project.yaml was never read'})"
         raise HTTPException(status.HTTP_409_CONFLICT, f"{detail}: AI edit runs on its pool")
-    if pool.type not in RUNNER_POOLS:
+    if pool.runner_workflow is not None:
         detail = f"project {ref.name} runs on the `{pool.type}` pool {pool.name}, where AI edit cannot run yet"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
     return pool

@@ -423,7 +423,7 @@
     "method": "GET",
     "path": "/api/v1/runner/active-runs",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "GET",
@@ -441,31 +441,25 @@
     "method": "PUT",
     "path": "/api/v1/runner/heartbeat",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "POST",
     "path": "/api/v1/runner/notifications",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "POST",
     "path": "/api/v1/runner/notifications/resolve",
     "class": "runner",
-    "policy": "runner"
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/runner/pools",
-    "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "GET",
     "path": "/api/v1/runner/projects",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "GET",
@@ -495,13 +489,13 @@
     "method": "POST",
     "path": "/api/v1/runner/temporal-token",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "DELETE",
     "path": "/api/v1/runner/token",
     "class": "runner",
-    "policy": "runner"
+    "policy": "runner(pool)"
   },
   {
     "method": "GET",

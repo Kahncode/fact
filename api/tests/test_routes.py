@@ -452,9 +452,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "DELETE"): [
         "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
     ],
-    ("/api/v1/runner/pools", "GET"): [
-        "test_pool_tokens.test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both",
-    ],
     ("/api/v1/upgrade/runs", "GET"): [
         "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"
     ],

@@ -45,7 +45,9 @@ MergingChoice = Literal[
     "wait", "merge"
 ]  # `ChangeSet(on_green=...)`: a person reviews every PR, or fact merges low-risk
 HarnessChoice = Literal["claude_code", "codex", "pi"]  # `Standard.harness`: Pi through OpenRouter
-RunnerPoolChoice = Literal["docker", "local"]  # Docker on the person's machine, or on it without a sandbox
+# how the person's runner runs the pool: Docker on their machine, or on it without a sandbox; Connect a runner's
+# `--type`, never written to `.fact/project.yaml` (a runner decides how it runs a pool)
+RunnerPoolChoice = Literal["docker", "local"]
 TEMPLATE_POOL = "default"  # the one pool the template declares, which onboarding connects a runner to
 
 

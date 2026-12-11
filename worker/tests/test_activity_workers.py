@@ -15,6 +15,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import RunnerPoolSettings, keyed
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.version import VERSION
 from fact.worker.activity_workers import activity_name, by_zone
@@ -63,48 +64,50 @@ async def test_prepare_goes_to_the_pool_and_every_later_workspace_step_to_the_ha
     assert {(name, q) for name, q in fakes.queues} == {(name, queue(name)) for name in ran}
 
 
-@pytest.mark.parametrize("pool_type", ["local", "docker"])
-def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, pool_type: str) -> None:
-    pool = RunnerPoolSettings(name="p", type=pool_type)  # type: ignore[arg-type]
-    project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
-    assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-p-m1"
+@pytest.mark.parametrize("run_type", ["local", "docker"])
+def test_a_versions_handles_name_its_machines_queue_on_its_pool(settings: Settings, run_type: str) -> None:
+    pool, run = keyed("acme", RunnerPoolSettings(name="p")), RunnerPool(pool="acme/p", type=run_type)  # type: ignore[arg-type]
+    project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
+    assert project_runner(settings, project, LocalRunner(settings), None, "m1").task_queue == "runner-acme.p-m1"
 
 
 async def test_a_runner_runs_its_pools_versions_on_its_machines_queue_and_prepares_from_the_pools(
     settings: Settings, tmp_path: Path
 ) -> None:
     env = await time_skipping_env()
-    served = RunnerPoolSettings(name="p", type="local")
-    machine = Machine("m1", {"p": Slots("p", 1, tmp_path / "slots.json")})
+    served = keyed("acme", RunnerPoolSettings(name="p"))
+    machine = Machine("m1", {"acme/p": Slots("acme/p", 1, tmp_path / "slots.json")})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
 
         def queues(pool: RunnerPoolSettings) -> list[str]:
-            project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool)
+            run = RunnerPool(pool=pool.name, type="local")
+            project = ProjectWorkflows("acme", "acme/home", "b" * 40, Path("checkout"), VERSION, (), pool=pool, run=run)
             made = workers._workers(project)  # noqa: SLF001 - what `run` enters
             assert {w.client.namespace for w in made} <= {"fact-acme"}  # the project's own namespace
             return sorted(w.task_queue for w in made)
 
-        assert queues(served) == ["past-cap-p", "runner-p", "runner-p-m1"]  # no control queue, no workflow worker
-        assert queues(RunnerPoolSettings(name="other", type="local")) == []  # a pool it does not serve
+        # no control queue, no workflow worker
+        assert queues(served) == ["past-cap-acme.p", "runner-acme.p", "runner-acme.p-m1"]
+        assert queues(keyed("acme", RunnerPoolSettings(name="other"))) == []  # a pool it does not serve
 
 
 async def test_a_runner_serves_the_factory_project_on_every_pool_it_serves(tmp_path: Path) -> None:
-    own = [("a", RunnerPoolSettings(name="e")), ("b", RunnerPoolSettings(name="f"))]
-    pools = [keyed(*pair) for pair in [*own, ("a", RunnerPoolSettings(name="gh", type="github"))]]
+    entries = [RunnerPool(pool="a/e", type="local"), RunnerPool(pool="b/f", type="local")]
     settings = Settings(data_dir=tmp_path)
     env = await time_skipping_env()
-    slots = {p.name: Slots(p.name, 1, tmp_path / f"{p.name.replace('/', '.')}.json") for p in pools}
-    machine = Machine("m9", slots, pools={p.name: p for p in pools})
+    slots = {e.pool: Slots(e.pool, 1, tmp_path / f"{e.pool.replace('/', '.')}.json") for e in entries}
+    machine = Machine("m9", slots, pools={e.pool: e for e in entries})
     async with httpx.AsyncClient() as http:
         workers = VersionWorkers(clients(env.client, settings), settings, http, LocalRunner(settings), None, machine)
-        factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=pools[0])
+        own = keyed(FACTORY_PROJECT, RunnerPoolSettings(name="docker"))  # the factory's own, which it does not serve
+        factory = ProjectWorkflows(FACTORY_PROJECT, "acme/fact", "b" * 40, Path("f"), VERSION, (), pool=own)
 
         made = workers._workers(factory)  # noqa: SLF001 - what `run` enters
         queues = sorted(w.task_queue for w in made)
 
     assert {w.client.namespace for w in made} == {"default"}  # the factory's runs stay in its own namespace
-    # AI edit runs on its subject's pool; a `github` pool's job loads its own version
+    # AI edit runs on its subject's pool, each run as the runner's entry says
     assert queues == ["past-cap-a.e", "past-cap-b.f", "runner-a.e", "runner-a.e-m9", "runner-b.f", "runner-b.f-m9"]
 
 

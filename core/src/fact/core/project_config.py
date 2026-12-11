@@ -91,11 +91,11 @@ class ProjectConfig(_Model):
     fact: str  # the fact versions the project works with, a semver range such as "~0.1" (`fact.core.version`)
     repositories: list[RepositoryConfig] = Field(min_length=1)
     task_source: TaskSourceConfig | None = None  # None: the project has internal tasks only (`.fact/schedules/`)
-    # the project's own runner pools, any number and several of one type, each serving this project alone
-    # (`fact.core.pools`); none declared: one `local` pool
+    # the project's own runner pools, any number, each serving this project alone: a name and `max_concurrent_runs`
+    # (`fact.core.pools`); none declared: one pool named `local`
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])
     runner_pool: str = Field(default=DEFAULT_POOL, pattern=POOL_NAME)  # the pool of `pools` its runs use, by name
-    # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, on a `docker` pool
+    # the sandbox (`.fact/sandboxes/<name>/`) of a workflow naming none, where a runner runs the pool `docker`
     default_sandbox: str | None = Field(default=None, pattern=SANDBOX_NAME)
     budget_usd_per_day: float | None = Field(default=None, ge=0)
     merge_policy: Literal["human"] = "human"
@@ -117,7 +117,7 @@ class ProjectConfig(_Model):
     def _valid_pools(cls, pools: list[RunnerPoolSettings]) -> list[RunnerPoolSettings]:
         """Refuse an empty list and two pools of one name."""
         if not pools:
-            msg = "declare at least one pool (none declared: the project has one `local` pool)"
+            msg = "declare at least one pool (none declared: the project has one pool named `local`)"
             raise ValueError(msg)
         check_pools(pools)
         return pools

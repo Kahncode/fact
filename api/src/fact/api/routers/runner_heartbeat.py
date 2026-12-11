@@ -80,7 +80,7 @@ async def _check_caller(request: Request, session: AsyncSession, body: RunnerHea
         raise HTTPException(HTTPStatus.FORBIDDEN, str(pool_tokens.OtherMachineError(token.name, token.pool)))
 
 
-@router.put("/runner/heartbeat", dependencies=[RUNNER, runner()])
+@router.put("/runner/heartbeat", dependencies=[RUNNER, runner(pool=True)])
 async def runner_heartbeat(
     body: RunnerHeartbeatIn, request: Request, session: Session, background: BackgroundTasks
 ) -> RunnerHeartbeatOut:
@@ -101,7 +101,7 @@ async def runner_heartbeat(
     return RunnerHeartbeatOut(woke=woke)
 
 
-@router.delete("/runner/token", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner()])
+@router.delete("/runner/token", status_code=HTTPStatus.NO_CONTENT, dependencies=[RUNNER, runner(pool=True)])
 async def revoke_own_token(request: Request, session: Session) -> Response:
     """Revoke the pool token this call came with (its Bearer token), and no other."""
     caller: Caller | None = getattr(request.state, "caller", None)

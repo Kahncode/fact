@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 from fact.core.factory_sha import UNKNOWN
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.worker.runners import docker_cli, sandbox_harness
 from fact.worker.runners.docker_cli import run_args
@@ -61,7 +61,7 @@ def settings(tmp_path: Path) -> Settings:
 
 
 def test_the_run_container_mounts_the_harness_volume_read_only() -> None:
-    pool = RunnerPoolSettings(name="docker", type="docker")
+    pool = RunnerPool(pool="acme/docker")
     args = run_args("r1", IMAGE, pool, [], harness_volume=VOLUME)
 
     mounts = [args[i + 1] for i, a in enumerate(args) if a == "--mount"]

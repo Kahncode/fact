@@ -31,8 +31,11 @@ async def _inbox(client: AsyncClient) -> list[str]:
 
 
 async def _heartbeat(client: AsyncClient, machine: str, hold: str | None = None) -> None:
+    """Send a heartbeat of a runner of `POOL` on `machine`, with a token of its own, as a project's admin makes it."""
+    made = await client.post("/api/v1/pools/fact/docker/tokens", json={"name": machine})
+    runner = {"Authorization": f"Bearer {made.json()['token']}", "X-Fact-Machine-Id": machine}
     pools = [{"pool": POOL, "slots": 2, "free": 2, "hold": hold}]
-    response = await client.put(HEARTBEAT, json={"machine_id": machine, "pools": pools})
+    response = await client.put(HEARTBEAT, json={"machine_id": machine, "pools": pools}, headers=runner)
     assert response.status_code == HTTPStatus.OK
 
 

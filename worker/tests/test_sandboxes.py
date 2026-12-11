@@ -37,9 +37,9 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.19"
+fact: "~0.20"
 repositories: [{full_name: acme/home, role: app}]
-pools: [{name: docker, type: docker}]
+pools: [{name: docker}]
 runner_pool: docker
 default_sandbox: base
 """
@@ -81,7 +81,7 @@ def _sandbox_files(names: tuple[str, ...] = ("tiny", "base"), dockerfile: str = 
 
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
-    """Return the factory settings with the `docker` pool the project names."""
+    """Return the factory settings: no `runner.pools` entry, so a runner runs the project's pool `docker`."""
     config = tmp_path / "fact.yaml"
     config.write_text(f"data_dir: {(tmp_path / 'data').as_posix()}\n", encoding="utf-8")
     monkeypatch.setenv(CONFIG_VAR, str(config))
@@ -161,7 +161,9 @@ async def test_builds_each_sandbox_once(
 async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_path: Path, project: str) -> None:
     broken, fine = Home(tmp_path / "broken"), Home(tmp_path / "fine")
     broken.push(_sandbox_files(dockerfile="FROM scratch\nRUN false\n"))
-    fine.push({".fact/workflows/boxed.py": WORKFLOW.replace('"boxed"', '"boxed2"').replace('"plain"', '"plain2"')})
+    fine_files = _sandbox_files()  # served by the pool `docker` too: it needs its sandboxes' folders
+    fine_files[".fact/workflows/boxed.py"] = WORKFLOW.replace('"boxed"', '"boxed2"').replace('"plain"', '"plain2"')
+    fine.push(fine_files)
     homes = {"acme/broken": broken, "acme/fine": fine}
     refs = [ProjectRef(name=project, home="acme/broken"), ProjectRef(name=f"{project}-ok", home="acme/fine")]
     runner = LocalRunner(settings, remote_url=lambda name: _url(homes[name]))
@@ -174,15 +176,15 @@ async def test_a_failed_build_refuses_the_version_only(settings: Settings, tmp_p
     assert "failed to build" in refused[0].error
 
 
-async def test_the_control_worker_refuses_a_version_missing_a_sandbox_folder(
+async def test_a_runner_refuses_a_version_missing_a_sandbox_folder_before_building(
     settings: Settings, home: Home, project: str
 ) -> None:
-    """The control worker builds nothing, but a version naming a sandbox it does not have would stall every run."""
+    """A runner running the pool `docker` (no entry says otherwise) refuses a sandbox it does not have, Docker or not."""
     sha = home.push(_sandbox_files(names=("tiny",)))  # no `base`, the pool's default
     runner = LocalRunner(settings, remote_url=lambda _: _url(home))
     refs = [ProjectRef(name=project, home="acme/home")]
 
-    served = await serve(settings, runner, None, refs, build_sandboxes=False)  # the control worker's start
+    served = await serve(settings, runner, None, refs)  # a runner's start
 
     assert served.projects == []
     assert "sandbox 'base' has no folder .fact/sandboxes/base/" in served.refused[0].error
@@ -224,7 +226,7 @@ async def test_docker_unavailable_refuses_a_runners_version_as_its_machines_prob
 async def test_a_runner_with_a_local_entry_for_the_pool_builds_no_image_and_needs_no_docker(
     settings: Settings, home: Home, project: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The runner decides how it runs a pool: its `local` entry wins over the project's `docker` pool."""
+    """The runner decides how it runs a pool: with a `local` entry it builds no image (else `docker`, the default)."""
     home.push(_sandbox_files())
     monkeypatch.setattr(sandboxes, "DOCKER", "docker-not-installed-here")
     entry = RunnerPool(pool=f"{project}/docker", type="local")
@@ -237,4 +239,4 @@ async def test_a_runner_with_a_local_entry_for_the_pool_builds_no_image_and_need
     )
 
     assert refused == []
-    assert (loaded.pool.name, loaded.pool.type, loaded.sandbox_images) == (f"{project}/docker", "local", {})
+    assert (loaded.pool.name, loaded.run_as.type, loaded.sandbox_images) == (f"{project}/docker", "local", {})

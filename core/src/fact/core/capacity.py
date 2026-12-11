@@ -12,7 +12,7 @@ a new task only within the free slots the pool's connected runners advertise (`f
 
 from datetime import datetime, timedelta
 
-from fact.core.pools import PoolType
+from fact.core.runner_settings import RunType
 from pydantic import BaseModel, ConfigDict, Field
 
 HEARTBEAT_S = 30.0  # how often a runner advertises its slots
@@ -29,7 +29,7 @@ class RunnerSeen(BaseModel):
     free: int  # how many it can take now, less the starts given it since its heartbeat
     last_seen: datetime
     hold: str | None = None  # why it advertises no free slot (Docker unavailable on a docker pool)
-    type: PoolType | None = None  # how it runs the pool, `docker` or `local` (None: a runner that does not say)
+    type: RunType | None = None  # how it runs the pool, `docker` or `local` (None: a runner that does not say)
     version: str | None = None  # its fact version (`fact.core.version.VERSION`); None from a runner predating it
     runs: list[str] = Field(default_factory=list)  # the ids of the runs holding one of its slots
     missing_secrets: list[str] = Field(default_factory=list)  # secret names its harnesses reference that it lacks

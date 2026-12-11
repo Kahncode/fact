@@ -3,12 +3,12 @@ The Temporal workers of one project version in this process, by its role, all of
 
 The control worker (`VersionWorkers.machine` None) runs each version's workflow worker (its workflows and its
 `fact.hook` workflow, `hook_workflow.py`) and its control activities. A
-runner (`Machine`: its id, and its slots and settings per pool it serves, by key `<project>/<pool>`) runs the workspace
-activities of the versions on the pools it serves: a runner for the pool the version names (`local`: the process's
-`LocalRunner`, `docker`: one with the version's images) whose handles name the machine's queue
+runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<project>/<pool>`) runs the workspace
+activities of the versions on the pools it serves: a runner for the pool the version names, as its entry runs it
+(`local`: the process's `LocalRunner`, `docker`: one with the version's images) whose handles name the machine's queue
 `runner-<project>.<pool>-<machine id>`, every workspace activity on that queue and `prepare_workspace` on the pool's
 `runner-<project>.<pool>` too, polled while a slot is free
-(`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
+(`activity_workers.py`). The factory project's version is served on every pool the runner serves,
 not only its own: an AI edit, a factory run, runs on its subject project's pool. Every worker joins the version's
 deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the factory's for
 `_factory`), which the control worker registers before it serves the version.
@@ -25,7 +25,8 @@ from fact.core.claude_usage import ClaudeUsage
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.pools import RUNNER_POOLS, RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, keyed, pool_owner
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.check_workflows import workflow_name
 from fact.sdk.experiments import ExperimentsInterceptor
@@ -60,17 +61,22 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
 log = get_logger(__name__)
 
 
+def served_pool(key: str) -> RunnerPoolSettings:
+    """Return a pool a runner serves, by key, as a version runs on it: its name alone (its settings are its project's)."""
+    return keyed(pool_owner(key), RunnerPoolSettings(name=key.rpartition("/")[2]))
+
+
 def project_runner(
     settings: Settings, project: ProjectWorkflows, local: LocalRunner, github: RunGitHub | None, machine: str
 ) -> Runner:
-    """Return the runner of a project version on `machine`: `local` as the process's runner, `docker` with images."""
-    pool = project.pool
-    if pool.type == "docker":
-        queue = machine_queue(pool.name, machine)
+    """Return the runner of a project version on `machine`: as its entry runs the pool, `docker` with images, else `local`."""
+    run = project.run_as
+    if run.type == "docker":
+        queue = machine_queue(run.name, machine)
         return DockerRunner(
-            settings, project.sandbox_images, pool, remote_url=local.remote_url, github=github, task_queue=queue
+            settings, project.sandbox_images, run, remote_url=local.remote_url, github=github, task_queue=queue
         )
-    return local.on_pool(pool.name, machine)
+    return local.on_pool(run.name, machine)
 
 
 @dataclass(frozen=True)
@@ -78,7 +84,7 @@ class Machine:
     """
     A runner: its machine id and its slots on each pool it serves, by key (a pool it does not serve is not in `slots`).
 
-    `pools`: the settings of each pool it serves, keyed (`fact.core.pools.keyed`), as the API gave them.
+    `pools`: the entry of each pool it serves, by key: how it runs it (`fact.core.runner_settings.RunnerPool`).
     `on_usage`: what an agent step calls with the windows it saw (`fact.worker.capacity.Advertiser.after_step`).
     `missing_secrets`: by pool, the secret names its project's harnesses reference that this runner lacks, from the
     last load of its version (`fact.worker.secrets.check_secrets`), which its heartbeat carries; names only.
@@ -87,7 +93,7 @@ class Machine:
     id: str
     slots: Mapping[str, Slots]
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None
-    pools: Mapping[str, RunnerPoolSettings] = field(default_factory=dict)
+    pools: Mapping[str, RunnerPool] = field(default_factory=dict)
     missing_secrets: dict[str, list[str]] = field(default_factory=dict)
 
 
@@ -127,10 +133,8 @@ class VersionWorkers:
             return [project]
         found: list[ProjectWorkflows] = []
         for name in machine.slots:
-            pool = project.pool if name == project.pool.name else machine.pools.get(name)
-            if pool is None or pool.type not in RUNNER_POOLS:  # a `github` pool's job loads its own version
-                continue
-            found.append(replace(project, pool=pool))
+            pool = project.pool if name == project.pool.name else served_pool(name)
+            found.append(replace(project, pool=pool, run=machine.pools.get(name)))
         return found
 
     def _pool_workers(self, project: ProjectWorkflows) -> list[Worker]:

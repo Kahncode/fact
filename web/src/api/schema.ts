@@ -1269,7 +1269,7 @@ export interface paths {
         };
         /**
          * Runner Active Runs
-         * @description Count the runs queued, running or waiting of the runner's pool's projects (every project's for the factory).
+         * @description Count the runs queued, running or waiting of the runner's pools' projects.
          */
         get: operations["runner_active_runs_api_v1_runner_active_runs_get"];
         put?: never;
@@ -1380,26 +1380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/pools": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Runner Pools
-         * @description List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool.
-         */
-        get: operations["runner_pools_api_v1_runner_pools_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runner/projects": {
         parameters: {
             query?: never;
@@ -1409,7 +1389,7 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: its pool's with a pool token, else every one.
+         * @description List the projects the runner loads, by name: those of its pools, and the factory's.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -3650,7 +3630,7 @@ export interface components {
             /** Slots */
             slots: number;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
         };
@@ -4701,7 +4681,7 @@ export interface components {
             /** Token Id */
             token_id: number | null;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
         };
@@ -4732,61 +4712,6 @@ export interface components {
             tokens: components["schemas"]["PoolTokenOut"][];
             /** Waiting */
             waiting?: components["schemas"]["PoolTokenOut"][];
-        };
-        /**
-         * RunnerPoolSettings
-         * @description A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).
-         *
-         *     `local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra
-         *     `docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`
-         *     dispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits
-         *     and arguments. `workflow` means something only there.
-         */
-        RunnerPoolSettings: {
-            /**
-             * Cpus
-             * @default 4
-             */
-            cpus: number;
-            /**
-             * Job Deadline Margin
-             * Format: duration
-             * @default PT30M
-             */
-            job_deadline_margin: string;
-            /**
-             * Max Concurrent Runs
-             * @default 2
-             */
-            max_concurrent_runs: number;
-            /**
-             * Memory
-             * @default 8g
-             */
-            memory: string;
-            /** Name */
-            name: string;
-            /**
-             * Pids
-             * @default 4096
-             */
-            pids: number;
-            /**
-             * Run Args
-             * @default []
-             */
-            run_args: string[];
-            /**
-             * Type
-             * @default local
-             * @enum {string}
-             */
-            type: "local" | "docker" | "github";
-            /**
-             * Workflow
-             * @default fact-runner.yaml
-             */
-            workflow: string;
         };
         /** RunnerProject */
         RunnerProject: {
@@ -4846,20 +4771,9 @@ export interface components {
             /** Slots */
             slots: number;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
-        };
-        /**
-         * RunnerServedPool
-         * @description A pool a runner may serve: its key, its owner and its settings as its owner declares them.
-         */
-        RunnerServedPool: {
-            /** Key */
-            key: string;
-            /** Project */
-            project: string;
-            settings: components["schemas"]["RunnerPoolSettings"];
         };
         /**
          * RunsHeld
@@ -8432,26 +8346,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    runner_pools_api_v1_runner_pools_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunnerServedPool"][];
                 };
             };
         };
