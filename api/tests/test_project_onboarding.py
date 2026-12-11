@@ -106,9 +106,9 @@ class FakeTemporal(FakeRoute):
         _type: str,
         arg: RunInput,
         *,
-        id: str,
+        id: str,  # noqa: A002, ARG002
         task_queue: str,
-        **_kwargs: object,  # noqa: A002, ARG002
+        **_kwargs: object,
     ) -> None:
         self.started.append((task_queue, arg))
 

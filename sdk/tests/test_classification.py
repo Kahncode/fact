@@ -48,8 +48,8 @@ def test_each_rule_signal_forces_review(name: str) -> None:
 )
 def test_each_judgment_forces_review(
     answer: ClassifyAnswer | str,
-    spec_ambiguous: bool,
-    reason: str,  # noqa: FBT001
+    spec_ambiguous: bool,  # noqa: FBT001
+    reason: str,
 ) -> None:
     result = decide([], answer, spec_ambiguous=spec_ambiguous)
     assert (result.route, result.reasons) == ("human_review", [reason])

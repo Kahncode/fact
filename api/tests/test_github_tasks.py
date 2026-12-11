@@ -43,9 +43,9 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
         wf_type: str,
         arg: object,
         *,
-        id: str,
+        id: str,  # noqa: A002
         task_queue: str,
-        **kwargs: Any,  # noqa: A002, ANN401
+        **kwargs: Any,  # noqa: ANN401
     ) -> None:
         github.writes.append(("START", id))
         await real(wf_type, arg, id=id, task_queue=task_queue, **kwargs)

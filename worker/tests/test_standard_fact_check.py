@@ -11,8 +11,8 @@ from standard_inputs import REPO
     ("fact_changed", "expected"), [(True, ["lint", "test", FACT_CHECK]), (False, ["lint", "test"])]
 )
 async def test_fact_check_runs_only_when_the_change_touches_fact(
-    fact_changed: bool,
-    expected: list[str],  # noqa: FBT001 - parametrized
+    fact_changed: bool,  # noqa: FBT001 - parametrized
+    expected: list[str],
 ) -> None:
     fakes = FakeActivities(fact_changed=fact_changed)
 

@@ -73,9 +73,9 @@ class FailingClient(FakeRoute):
         wf_type: str,
         arg: RunInput,
         *,
-        id: str,
+        id: str,  # noqa: A002
         task_queue: str,
-        **kwargs: Any,  # noqa: A002, ANN401
+        **kwargs: Any,  # noqa: ANN401
     ) -> None:
         assert task_queue == workflow_queue(PROJECT)
         self.ids.append(id)

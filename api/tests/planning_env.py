@@ -54,9 +54,9 @@ class FakeTemporal(FakeRoute):
         wf_type: str,
         arg: RunInput,
         *,
-        id: str,
+        id: str,  # noqa: A002
         task_queue: str,
-        **kwargs: object,  # noqa: A002
+        **kwargs: object,
     ) -> None:
         del id, task_queue, kwargs
         if self.refuse is not None:
