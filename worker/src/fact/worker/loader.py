@@ -173,7 +173,10 @@ class _WorkflowFinder(importlib.abc.MetaPathFinder):
         self.files: dict[str, Path] = {}
 
     def find_spec(
-        self, fullname: str, path: Sequence[str] | None = None, target: ModuleType | None = None  # noqa: ARG002
+        self,
+        fullname: str,
+        path: Sequence[str] | None = None,
+        target: ModuleType | None = None,  # noqa: ARG002
     ) -> importlib.machinery.ModuleSpec | None:
         file = self.files.get(fullname)
         return importlib.util.spec_from_file_location(fullname, file) if file else None

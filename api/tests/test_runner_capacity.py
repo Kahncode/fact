@@ -143,7 +143,9 @@ async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAP
 
 
 async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_why(
-    app: FastAPI, client: AsyncClient, temporal: FakeTemporal  # noqa: ARG001 - the pool's tasks synced
+    app: FastAPI,
+    client: AsyncClient,
+    temporal: FakeTemporal,  # noqa: ARG001 - the pool's tasks synced
 ) -> None:
     held = {"pool": POOL, "slots": 2, "free": 2, "hold": "Docker is not available on this runner"}
     beat = {"machine_id": "kryopc", "pools": [held]}

@@ -182,7 +182,11 @@ class _RecordingRunner(LocalRunner):
         self.argvs: list[list[str]] = []
 
     async def exec(  # type: ignore[override]
-        self, handle: WorkspaceHandle, argv: Sequence[str], *_: object, **__: object  # noqa: ARG002
+        self,
+        handle: WorkspaceHandle,
+        argv: Sequence[str],
+        *_: object,
+        **__: object,  # noqa: ARG002
     ) -> AsyncIterator[ExecOutput]:
         self.argvs.append(list(argv))
         yield ExecExit(0)

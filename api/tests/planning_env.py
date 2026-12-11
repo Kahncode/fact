@@ -50,7 +50,13 @@ class FakeTemporal(FakeRoute):
         self.cancelling = asyncio.Event()
 
     async def start_workflow(
-        self, wf_type: str, arg: RunInput, *, id: str, task_queue: str, **kwargs: object  # noqa: A002
+        self,
+        wf_type: str,
+        arg: RunInput,
+        *,
+        id: str,
+        task_queue: str,
+        **kwargs: object,  # noqa: A002
     ) -> None:
         del id, task_queue, kwargs
         if self.refuse is not None:

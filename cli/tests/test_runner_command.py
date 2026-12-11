@@ -29,7 +29,8 @@ ENV = "FACT_POOL_TOKEN_1"
 
 
 def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch  # noqa: ARG001 - this checkout's settings
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,  # noqa: ARG001 - this checkout's settings
 ) -> None:
     ran: list[tuple[list[str], dict[str, str]]] = []
     monkeypatch.delenv("FACT_SERVICE_TOKEN", raising=False)

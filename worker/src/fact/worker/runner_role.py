@@ -266,7 +266,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
         docker_watch = DockerWatch(http, settings.api_url, runner_who(machine_), pools.docker, holds, cwd=Path.cwd())
-        await docker_watch.check()  # before loading: without Docker it holds and refuses once, and the rounds load later
+        await (
+            docker_watch.check()
+        )  # before loading: without Docker it holds and refuses once, and the rounds load later
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
         served = await serve(settings, local, generation, refs, records=False)

@@ -38,9 +38,9 @@ class HeadSteps(Component):
     def __init__(self, run: Run) -> None:
         super().__init__(run)
         self.started = False  # the run prepared a workspace with its clones once: `start` holds the heads then
-        self.start: dict[str, str] = (
-            {}
-        )  # full name -> its task branch's head at that first prepare (absent: not pushed)
+        self.start: dict[
+            str, str
+        ] = {}  # full name -> its task branch's head at that first prepare (absent: not pushed)
 
     def owned(self) -> list[str]:
         """Every commit that is the run's own, sorted: what it pushed and the task branches' heads it started from."""

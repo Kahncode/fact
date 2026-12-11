@@ -40,7 +40,12 @@ def _fakes(app: FastAPI, github: FakeIssues) -> FakeTemporal:
     real = temporal.start_workflow
 
     async def start_workflow(
-        wf_type: str, arg: object, *, id: str, task_queue: str, **kwargs: Any  # noqa: A002, ANN401
+        wf_type: str,
+        arg: object,
+        *,
+        id: str,
+        task_queue: str,
+        **kwargs: Any,  # noqa: A002, ANN401
     ) -> None:
         github.writes.append(("START", id))
         await real(wf_type, arg, id=id, task_queue=task_queue, **kwargs)

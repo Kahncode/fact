@@ -135,15 +135,11 @@ async def test_a_token_of_one_projects_pool_is_refused_for_another_projects_pool
     fact_run = await _run(client)
     acme = _as_runner(await _token(app, ACME_POOL))
 
-    assert (
-        await client.post(f"/api/v1/runs/{fact_run}/steps", json=STEP, headers=acme)
-    ).status_code == 403  # noqa: PLR2004
+    assert (await client.post(f"/api/v1/runs/{fact_run}/steps", json=STEP, headers=acme)).status_code == 403  # noqa: PLR2004
     beat = {"machine_id": "machine-1", "pools": [{"pool": FACT_POOL, "slots": 1, "free": 1}]}
     assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=acme)).status_code == 403  # noqa: PLR2004
     pause = {"until": "2099-01-01T00:00:00Z", "reason": "five_hour at 91%"}
-    assert (
-        await client.put("/api/v1/pools/fact/docker/pause", json=pause, headers=acme)
-    ).status_code == 403  # noqa: PLR2004
+    assert (await client.put("/api/v1/pools/fact/docker/pause", json=pause, headers=acme)).status_code == 403  # noqa: PLR2004
     assert {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=acme)).json()} == {
         "acme",
         "_factory",  # the factory project is on every pool: its AI edit runs on its subject's

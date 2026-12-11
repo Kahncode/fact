@@ -69,7 +69,13 @@ class FailingClient(FakeRoute):
         self.pins: list[str | None] = []  # the build id each start was pinned to
 
     async def start_workflow(
-        self, wf_type: str, arg: RunInput, *, id: str, task_queue: str, **kwargs: Any  # noqa: A002, ANN401
+        self,
+        wf_type: str,
+        arg: RunInput,
+        *,
+        id: str,
+        task_queue: str,
+        **kwargs: Any,  # noqa: A002, ANN401
     ) -> None:
         assert task_queue == workflow_queue(PROJECT)
         self.ids.append(id)

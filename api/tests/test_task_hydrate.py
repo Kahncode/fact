@@ -73,9 +73,7 @@ async def test_sync_from_the_ui_mirrors_the_issue_now(app: FastAPI, client: Asyn
 
     async with app.state.sessions() as session:
         assert (await load(session))[TASK.lower()].priority == "urgent"
-    assert (
-        await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:{PROJECT}/nightly/sync")
-    ).status_code == 422  # noqa: PLR2004
+    assert (await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:{PROJECT}/nightly/sync")).status_code == 422  # noqa: PLR2004
     assert (await client.post("/api/v1/projects/nope/tasks/gh:acme/app%231/sync")).status_code == 404  # noqa: PLR2004
 
 
