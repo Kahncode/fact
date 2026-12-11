@@ -52,7 +52,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> AccessGitHub:
 
 @pytest.fixture
 async def hosted(
-    settings: Settings, github: AccessGitHub  # noqa: ARG001 - serves the GitHub App before the API starts
+    settings: Settings,
+    github: AccessGitHub,  # noqa: ARG001 - serves the GitHub App before the API starts
 ) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
     hosted = prod(settings, github_webhooks=True, github_webhook_secret=WEBHOOK_SECRET)
     async with hosted_api(hosted, accounts=ACCOUNTS) as (app, client):

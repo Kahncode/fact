@@ -123,7 +123,13 @@ class FakeTemporal(FakeRoute):
         return self
 
     async def start_workflow(
-        self, wf_type: str, arg: object, *, id: str, task_queue: str, **kwargs: Any  # noqa: A002, ARG002, ANN401
+        self,
+        wf_type: str,
+        arg: object,
+        *,
+        id: str,  # noqa: A002
+        task_queue: str,  # noqa: ARG002
+        **kwargs: Any,  # noqa: ANN401
     ) -> None:
         self.pins[id] = pin_of(kwargs)
         self.started.append(id)

@@ -105,7 +105,9 @@ async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(
 
 
 async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once(
-    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]  # noqa: ARG001 - an active run of its pool
+    app: FastAPI,
+    client: AsyncClient,
+    run_and_step: tuple[str, int],  # noqa: ARG001 - an active run of its pool
 ) -> None:
     own = await _runner(app, OWN)
     listed = await client.get("/api/v1/runner/projects", headers=own)

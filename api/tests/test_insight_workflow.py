@@ -32,7 +32,11 @@ def _at(day: int, hour: float = 9) -> datetime:
 
 
 def _run(
-    name: str, day: int, manifest: list[dict[str, Any]], hours: float | None = None, **fields: Any  # noqa: ANN401
+    name: str,
+    day: int,
+    manifest: list[dict[str, Any]],
+    hours: float | None = None,
+    **fields: Any,  # noqa: ANN401
 ) -> Run:
     """Make a run created and started at 9:00 on `day`, ended `hours` later (None: still running)."""
     start = _at(day)

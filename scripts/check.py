@@ -100,7 +100,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
     if any(is_python(path) for path in paths):
         commands += [
             uv("ruff", "check", "."),
-            uv("black", "--check", "."),
+            uv("ruff", "format", "--check", "."),
             uv("lint-imports"),
             uv("python", "scripts/docs_inert.py"),
         ]

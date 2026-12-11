@@ -88,9 +88,7 @@ async def test_nothing_to_do_never_closes_a_scheduled_task_and_holds_nothing(app
 async def test_labels_go_only_to_an_internal_task_with_a_row(client: AsyncClient) -> None:
     assert (await client.post(f"/api/v1/tasks/fact:{PROJECT}/gone/labels", json={})).status_code == 404  # noqa: PLR2004
     assert (await client.post("/api/v1/tasks/gh:acme/app%231/labels", json={})).status_code == 422  # noqa: PLR2004
-    assert (
-        await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:other/a/release")
-    ).status_code == 404  # noqa: PLR2004
+    assert (await client.post(f"/api/v1/projects/{PROJECT}/tasks/fact:other/a/release")).status_code == 404  # noqa: PLR2004
 
 
 @pytest.mark.usefixtures("row")

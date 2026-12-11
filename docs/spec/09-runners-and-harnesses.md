@@ -71,12 +71,16 @@ A sandbox is disposable on any remote pool: a run's state lives in its branches 
   from fact.sdk import Agent, Workflow, claude_code, harness, pi, secret
 
   opus = claude_code(model="opus")
-  glm = claude_code(model="glm-4.6", env={
-      "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
-      "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY"),
-  })
+  glm = claude_code(
+      model="glm-4.6",
+      env={
+          "ANTHROPIC_BASE_URL": "https://open.bigmodel.cn/api/anthropic",
+          "ANTHROPIC_AUTH_TOKEN": secret("ZAI_API_KEY"),
+      },
+  )
   kimi = pi(provider="openrouter", model="moonshotai/kimi-k2", env={"OPENROUTER_API_KEY": secret("OPENROUTER_API_KEY")})
   mine = harness(command=["my-agent", "--fact"], capabilities={"resume"})
+
 
   class Standard(Workflow):
       harness = opus
@@ -141,7 +145,8 @@ A task runs one workflow, chosen at each start by the project's own code; the wo
 
 ```python
 from fact.sdk import TaskInfo, route
-from .workflows.standard import Standard   # the project's own workflows
+from .workflows.standard import Standard  # the project's own workflows
+
 
 @route
 def route(task: TaskInfo) -> type:

@@ -102,7 +102,13 @@ class FakeTemporal(FakeRoute):
         self.terminated: list[str] = []
 
     async def start_workflow(
-        self, _type: str, arg: RunInput, *, id: str, task_queue: str, **_kwargs: object  # noqa: A002, ARG002
+        self,
+        _type: str,
+        arg: RunInput,
+        *,
+        id: str,  # noqa: A002, ARG002
+        task_queue: str,
+        **_kwargs: object,
     ) -> None:
         self.started.append((task_queue, arg))
 

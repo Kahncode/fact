@@ -27,18 +27,8 @@ repos:
         types: [python]
         args: [--fix]
       # Run the formatter.
-      # Disabled as it conflicts with black.
-      #- id: ruff-format
-      #  types: [python]
-
-  - repo: https://github.com/psf/black
-    rev: 26.10.1
-    hooks:
-      - id: black
-        name: black
-        language_version: python3 # use the Python 3 interpreter pre-commit provides
+      - id: ruff-format
         types: [python]
-        stages: [pre-commit]
 
   - repo: local
     hooks:

@@ -91,7 +91,10 @@ async def test_a_project_whose_version_loads_resolves_its_refusals_by_project_an
         await resolve_refusals(http, "http://api.test", "acme")
         await resolve_key(http, "http://api.test", "machine_refused:control:git")
 
-    assert sent == [  # the API matches `version_refused:acme:` by key, so one an older worker sent without a project too
-        ("/api/v1/refusals/resolve", {"project": "acme"}),
-        ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
-    ]
+    assert (
+        sent
+        == [  # the API matches `version_refused:acme:` by key, so one an older worker sent without a project too
+            ("/api/v1/refusals/resolve", {"project": "acme"}),
+            ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
+        ]
+    )

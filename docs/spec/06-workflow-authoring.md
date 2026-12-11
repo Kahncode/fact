@@ -56,15 +56,17 @@ The framework (`fact.sdk` and the worker) runs every workflow the same way. The 
 ```python
 from fact.sdk import Agent, ChangeSet, Checks, Script, Workflow, workflow
 
+
 @workflow("standard")
 class Standard(Workflow):
     implement = Agent("Implement", prompt="implement")
-    checks    = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
-    review    = Agent("Review", prompt="review", answer=Review, needs_change=True)
-    address   = Agent("Address review", prompt="address_review", then=checks, needs_change=True)
-    learn     = Agent("Learn", prompt="learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"],
-                      needs_change=True)
-    ship      = ChangeSet(ci_fix=Agent("Fix CI", prompt="fix_ci"), max_ci_fixes=2, on_green="merge")
+    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
+    review = Agent("Review", prompt="review", answer=Review, needs_change=True)
+    address = Agent("Address review", prompt="address_review", then=checks, needs_change=True)
+    learn = Agent(
+        "Learn", prompt="learn", required=False, pr_text=False, paths=["docs/**", "**/*.md"], needs_change=True
+    )
+    ship = ChangeSet(ci_fix=Agent("Fix CI", prompt="fix_ci"), max_ci_fixes=2, on_green="merge")
 
     async def steps(self) -> None:
         await self.implement()
@@ -85,9 +87,10 @@ Built: `Checks`, `ChangeSet` (`fact.sdk.change_set_step`), `Script` (`fact.sdk.s
 **Project step types run outside the factory.** A `Script` step is declared with a label, a command, typed input and output (Pydantic models), and optionally `max_duration` and `workspace=False`:
 
 ```python
-deploy = Script("Deploy preview", run=["uv", "run", ".fact/steps/deploy.py"],
-                input=DeployIn, output=DeployOut, max_duration="40m")
-result = await self.deploy(DeployIn(env="dev"))   # a DeployOut
+deploy = Script(
+    "Deploy preview", run=["uv", "run", ".fact/steps/deploy.py"], input=DeployIn, output=DeployOut, max_duration="40m"
+)
+result = await self.deploy(DeployIn(env="dev"))  # a DeployOut
 ```
 
 A Script step runs in the run's runner, through one generic framework activity, never inside a factory process. It uses the project's own environment, can be in any language and gets only the runner's secrets. The step protocol (`09-runners-and-harnesses.md`) is how it talks to fact. Its typed input is in the file `FACT_INPUT` names; the run context, given by the framework whatever the workflow passes, is in the file `FACT_CONTEXT` names: the run id, the stage, the attempt, the project, and the task's key, title, labels, body and acceptance criteria (the same task fields every agent session's task block shows). The rule for every step type: the run context comes from the framework, and a step's input holds only its own parameters, never the run or the task copied in by the workflow.
@@ -236,7 +239,7 @@ class Standard(FactWorkflow):
             await self.until_green(["lint", "test"], fix_prompt="fix_checks.md", max_attempts=3)
 
         await self.agent("learn", prompt="learn.md")
-        route = await self.classify()               # "auto_merge" or "human_review"
+        route = await self.classify()  # "auto_merge" or "human_review"
         prs = await self.open_change_set(label=route)
         await self.until_ci_green(prs, fix_prompt="fix_ci.md", max_attempts=2)
 
