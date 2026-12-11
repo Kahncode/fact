@@ -1,0 +1,1948 @@
+{
+  "schema": 1,
+  "date": "2026-11-28",
+  "commit": {
+    "sha": "5c9a9224f19de27a9ab7935dffbc718a0714a359",
+    "date": "2026-11-28T23:44:41Z"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.23.5",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Python": {
+        "files": 448,
+        "manifests": [
+          "api/pyproject.toml",
+          "cli/pyproject.toml",
+          "core/pyproject.toml",
+          "pyproject.toml",
+          "sdk/pyproject.toml",
+          "worker/pyproject.toml"
+        ]
+      },
+      "Markdown": {
+        "files": 83,
+        "manifests": []
+      }
+    },
+    "modules": {
+      "api": {
+        "paths": [
+          "api"
+        ],
+        "manifests": [
+          "api/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 91
+      },
+      "cli": {
+        "paths": [
+          "cli"
+        ],
+        "manifests": [
+          "cli/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 58
+      },
+      "core": {
+        "paths": [
+          "core"
+        ],
+        "manifests": [
+          "core/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 107
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 145
+      },
+      "sdk": {
+        "paths": [
+          "sdk"
+        ],
+        "manifests": [
+          "sdk/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 52
+      },
+      "worker": {
+        "paths": [
+          "worker"
+        ],
+        "manifests": [
+          "worker/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 152
+      }
+    },
+    "tests": {
+      "files": 194,
+      "folders": [
+        "api/tests",
+        "cli/tests",
+        "core/tests",
+        "scripts/tests",
+        "sdk/tests",
+        "worker/tests"
+      ],
+      "patterns": {
+        "conftest.py": 1
+      }
+    },
+    "generated": {
+      "files": 23,
+      "reasons": {
+        "lockfile": 1,
+        "migration": 22
+      },
+      "paths": [
+        "core/migrations/",
+        "uv.lock"
+      ]
+    },
+    "docs": {
+      "files": 83,
+      "paths": [
+        ".agents/agents/",
+        ".agents/skills/",
+        ".fact/prompts/README.md",
+        ".fact/prompts/address_review.md",
+        ".fact/prompts/answer.md",
+        ".fact/prompts/classify.md",
+        ".fact/prompts/fix_checks.md",
+        ".fact/prompts/fix_ci.md",
+        ".fact/prompts/implement.md",
+        ".fact/prompts/learn.md",
+        ".fact/prompts/resolve_conflicts.md",
+        ".fact/prompts/review.md",
+        ".fact/prompts/review_reply.md",
+        ".fact/workflows/README.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "api/README.md",
+        "core/README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/agents/",
+        "docs/decisions-2.md",
+        "docs/decisions-3.md",
+        "docs/decisions.md",
+        "docs/research/2026-11-software-factory-ux.md",
+        "docs/spec/",
+        "tasks/",
+        "worker/README.md",
+        "worker/src/fact/worker/templates/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {}
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 567,
+      "lines": 64229,
+      "code": 48188,
+      "comment": 4639,
+      "blank": 11402,
+      "bytes": 3325818
+    },
+    "by_category": {
+      "app": {
+        "files": 269,
+        "lines": 33515,
+        "code": 25198,
+        "comment": 3922,
+        "blank": 4395,
+        "bytes": 1355330
+      },
+      "test": {
+        "files": 194,
+        "lines": 22159,
+        "code": 16985,
+        "comment": 542,
+        "blank": 4632,
+        "bytes": 947025
+      },
+      "docs": {
+        "files": 83,
+        "lines": 7616,
+        "code": 5414,
+        "comment": 0,
+        "blank": 2202,
+        "bytes": 987463
+      },
+      "generated": {
+        "files": 21,
+        "lines": 939,
+        "code": 591,
+        "comment": 175,
+        "blank": 173,
+        "bytes": 36000
+      }
+    },
+    "by_language": {
+      "Python": {
+        "files": 448,
+        "lines": 49992,
+        "code": 36314,
+        "comment": 4578,
+        "blank": 9100,
+        "bytes": 2128837,
+        "categories": {
+          "test": {
+            "files": 189,
+            "lines": 22131,
+            "code": 16957,
+            "comment": 542,
+            "blank": 4632,
+            "bytes": 932559
+          },
+          "app": {
+            "files": 239,
+            "lines": 26947,
+            "code": 18783,
+            "comment": 3861,
+            "blank": 4303,
+            "bytes": 1160858
+          },
+          "generated": {
+            "files": 20,
+            "lines": 914,
+            "code": 574,
+            "comment": 175,
+            "blank": 165,
+            "bytes": 35420
+          }
+        }
+      },
+      "JSON": {
+        "files": 14,
+        "lines": 5818,
+        "code": 5818,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 164657,
+        "categories": {
+          "app": {
+            "files": 14,
+            "lines": 5818,
+            "code": 5818,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 164657
+          }
+        }
+      },
+      "Markdown": {
+        "files": 83,
+        "lines": 7616,
+        "code": 5414,
+        "comment": 0,
+        "blank": 2202,
+        "bytes": 987463,
+        "categories": {
+          "docs": {
+            "files": 83,
+            "lines": 7616,
+            "code": 5414,
+            "comment": 0,
+            "blank": 2202,
+            "bytes": 987463
+          }
+        }
+      },
+      "TOML": {
+        "files": 6,
+        "lines": 249,
+        "code": 206,
+        "comment": 4,
+        "blank": 39,
+        "bytes": 7199,
+        "categories": {
+          "app": {
+            "files": 6,
+            "lines": 249,
+            "code": 206,
+            "comment": 4,
+            "blank": 39,
+            "bytes": 7199
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "YAML": {
+        "files": 7,
+        "lines": 221,
+        "code": 168,
+        "comment": 47,
+        "blank": 6,
+        "bytes": 8806,
+        "categories": {
+          "app": {
+            "files": 7,
+            "lines": 221,
+            "code": 168,
+            "comment": 47,
+            "blank": 6,
+            "bytes": 8806
+          }
+        }
+      },
+      "INI": {
+        "files": 1,
+        "lines": 41,
+        "code": 31,
+        "comment": 2,
+        "blank": 8,
+        "bytes": 839,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 41,
+            "code": 31,
+            "comment": 2,
+            "blank": 8,
+            "bytes": 839
+          }
+        }
+      },
+      "JSONL": {
+        "files": 5,
+        "lines": 28,
+        "code": 28,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 14466,
+        "categories": {
+          "test": {
+            "files": 5,
+            "lines": 28,
+            "code": 28,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 14466
+          }
+        }
+      },
+      "Dockerfile": {
+        "files": 1,
+        "lines": 38,
+        "code": 23,
+        "comment": 8,
+        "blank": 7,
+        "bytes": 1614,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 38,
+            "code": 23,
+            "comment": 8,
+            "blank": 7,
+            "bytes": 1614
+          }
+        }
+      },
+      "Mako": {
+        "files": 1,
+        "lines": 25,
+        "code": 17,
+        "comment": 0,
+        "blank": 8,
+        "bytes": 580,
+        "categories": {
+          "generated": {
+            "files": 1,
+            "lines": 25,
+            "code": 17,
+            "comment": 0,
+            "blank": 8,
+            "bytes": 580
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 108,
+        "lines": 8810,
+        "code": 6412,
+        "comment": 156,
+        "blank": 2242,
+        "bytes": 951696
+      },
+      "api": {
+        "files": 91,
+        "lines": 13360,
+        "code": 11116,
+        "comment": 654,
+        "blank": 1590,
+        "bytes": 494038
+      },
+      "cli": {
+        "files": 58,
+        "lines": 7421,
+        "code": 5471,
+        "comment": 543,
+        "blank": 1407,
+        "bytes": 299901
+      },
+      "core": {
+        "files": 106,
+        "lines": 10342,
+        "code": 7165,
+        "comment": 1095,
+        "blank": 2082,
+        "bytes": 428102
+      },
+      "sdk": {
+        "files": 52,
+        "lines": 6125,
+        "code": 4468,
+        "comment": 834,
+        "blank": 823,
+        "bytes": 274592
+      },
+      "worker": {
+        "files": 152,
+        "lines": 18171,
+        "code": 13556,
+        "comment": 1357,
+        "blank": 3258,
+        "bytes": 877489
+      }
+    },
+    "file_size": {
+      "avg": 91.11,
+      "p95": 202,
+      "max": 4661,
+      "distribution": {
+        "1-50": 178,
+        "51-100": 149,
+        "101-200": 111,
+        "201-300": 22,
+        "301-500": 1,
+        ">500": 2
+      }
+    }
+  },
+  "functions": {
+    "functions": 3361,
+    "length": {
+      "avg": 8.63,
+      "p95": 23,
+      "max": 58,
+      "distribution": {
+        "1-10": 2394,
+        "11-25": 852,
+        "26-50": 110,
+        "51-100": 5,
+        ">100": 0
+      }
+    },
+    "cyclomatic": {
+      "avg": 2.44,
+      "p95": 7,
+      "max": 19,
+      "distribution": {
+        "1-5": 3050,
+        "6-10": 260,
+        "11-20": 51,
+        "21-50": 0,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 1616,
+        "length": {
+          "avg": 9.25,
+          "p95": 25,
+          "max": 57,
+          "distribution": {
+            "1-10": 1114,
+            "11-25": 427,
+            "26-50": 73,
+            "51-100": 2,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 3.27,
+          "p95": 9,
+          "max": 19,
+          "distribution": {
+            "1-5": 1361,
+            "6-10": 218,
+            "11-20": 37,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 1745,
+        "length": {
+          "avg": 8.06,
+          "p95": 21,
+          "max": 58,
+          "distribution": {
+            "1-10": 1280,
+            "11-25": 425,
+            "26-50": 37,
+            "51-100": 3,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.67,
+          "p95": 4,
+          "max": 15,
+          "distribution": {
+            "1-5": 1689,
+            "6-10": 42,
+            "11-20": 14,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "Python": {
+        "functions": 3361,
+        "length": {
+          "avg": 8.63,
+          "p95": 23,
+          "max": 58,
+          "distribution": {
+            "1-10": 2394,
+            "11-25": 852,
+            "26-50": 110,
+            "51-100": 5,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.44,
+          "p95": 7,
+          "max": 19,
+          "distribution": {
+            "1-5": 3050,
+            "6-10": 260,
+            "11-20": 51,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 1.12,
+    "duplicated_lines": 548,
+    "lines": 49079,
+    "blocks": 65,
+    "largest_blocks": [
+      {
+        "format": "python",
+        "lines": 18,
+        "first": "api/tests/test_human.py:61-78",
+        "second": "api/tests/test_stop.py:40-57"
+      },
+      {
+        "format": "python",
+        "lines": 16,
+        "first": "core/tests/test_migration_notification_rules.py:49-64",
+        "second": "core/tests/test_migration_usage_detail.py:52-67"
+      },
+      {
+        "format": "python",
+        "lines": 13,
+        "first": "worker/src/fact/worker/runners/base.py:49-61",
+        "second": "worker/src/fact/worker/runners/docker.py:194-206"
+      },
+      {
+        "format": "python",
+        "lines": 13,
+        "first": "worker/tests/test_change_set.py:39-51",
+        "second": "worker/tests/test_local_runner.py:27-39"
+      },
+      {
+        "format": "python",
+        "lines": 13,
+        "first": "worker/tests/test_loader.py:60-72",
+        "second": "worker/tests/test_sandboxes.py:55-67"
+      },
+      {
+        "format": "python",
+        "lines": 12,
+        "first": "api/tests/test_github_tasks.py:22-33",
+        "second": "api/tests/test_stop_force.py:38-49"
+      },
+      {
+        "format": "python",
+        "lines": 12,
+        "first": "core/tests/fake_github_issues.py:116-127",
+        "second": "core/tests/test_github_writes.py:89-100"
+      },
+      {
+        "format": "python",
+        "lines": 12,
+        "first": "worker/tests/test_conversation.py:60-71",
+        "second": "worker/tests/test_cost_comment.py:163-174"
+      },
+      {
+        "format": "python",
+        "lines": 11,
+        "first": "api/tests/test_project_tasks.py:31-41",
+        "second": "api/tests/test_task_hydrate.py:30-40"
+      },
+      {
+        "format": "python",
+        "lines": 11,
+        "first": "worker/src/fact/worker/runners/base.py:49-59",
+        "second": "worker/src/fact/worker/runners/local.py:211-221"
+      },
+      {
+        "format": "python",
+        "lines": 11,
+        "first": "worker/tests/test_docker_agent.py:41-51",
+        "second": "worker/tests/test_docker_runner.py:34-44"
+      },
+      {
+        "format": "python",
+        "lines": 11,
+        "first": "worker/tests/test_local_runner.py:18-28",
+        "second": "worker/tests/test_local_runner_concurrency.py:16-26"
+      },
+      {
+        "format": "python",
+        "lines": 10,
+        "first": "api/src/fact/api/versions.py:100-109",
+        "second": "cli/src/fact/cli/drainage.py:36-45"
+      },
+      {
+        "format": "python",
+        "lines": 10,
+        "first": "api/tests/conftest.py:51-60",
+        "second": "worker/tests/conftest.py:69-78"
+      },
+      {
+        "format": "python",
+        "lines": 10,
+        "first": "core/tests/test_models.py:35-44",
+        "second": "core/tests/test_models.py:63-72"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "api/tests/test_project_tasks.py:36-44",
+        "second": "api/tests/test_stop_force.py:44-52"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "api/tests/test_run_start.py:31-39",
+        "second": "api/tests/test_scheduler.py:29-37"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "api/tests/test_start_next_issues.py:35-43",
+        "second": "api/tests/test_task_hydrate.py:35-43"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "api/tests/test_sync_pull_requests.py:19-27",
+        "second": "api/tests/test_task_sync.py:33-41"
+      },
+      {
+        "format": "python",
+        "lines": 9,
+        "first": "cli/tests/test_sandbox_cleanup_docker.py:17-25",
+        "second": "worker/tests/docker_env.py:13-21"
+      }
+    ],
+    "by_format": {
+      "docker": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 38,
+        "blocks": 0
+      },
+      "ini": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 41,
+        "blocks": 0
+      },
+      "json": {
+        "percentage": 11.38,
+        "duplicated_lines": 658,
+        "lines": 5783,
+        "blocks": 17
+      },
+      "python": {
+        "percentage": 1.12,
+        "duplicated_lines": 548,
+        "lines": 49041,
+        "blocks": 65
+      },
+      "toml": {
+        "percentage": 12.85,
+        "duplicated_lines": 32,
+        "lines": 249,
+        "blocks": 2
+      },
+      "yaml": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 221,
+        "blocks": 0
+      }
+    }
+  },
+  "markdown": {
+    "files": 83,
+    "lines": 7616,
+    "bytes": 987463,
+    "agent_instructions": {
+      "files": {
+        "AGENTS.md": {
+          "bytes": 60228,
+          "lines": 268,
+          "tokens": 15057
+        },
+        "CLAUDE.md": {
+          "bytes": 11,
+          "lines": 1,
+          "tokens": 2
+        }
+      },
+      "bytes": 60239,
+      "tokens": 15059,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 428,
+      "cognitive_complexity": {
+        "avg": 1.3,
+        "p95": 7,
+        "max": 29,
+        "distribution": {
+          "1-5": 3022,
+          "6-10": 174,
+          "11-20": 41,
+          "21-50": 2,
+          ">50": 0
+        },
+        "functions": 3239,
+        "limit": 15,
+        "over_limit": 6
+      },
+      "dead_code": {
+        "items": 170,
+        "lines": 1003,
+        "by_type": {
+          "attribute": 9,
+          "class": 3,
+          "function": 53,
+          "method": 25,
+          "variable": 80
+        },
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 305,
+        "type_ignore": 69
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 3141,
+        "at_cap": 4,
+        "over_cap": 3
+      },
+      "type_looseness": {
+        "functions": 3250,
+        "annotated": 3248,
+        "annotated_share": 0.9994,
+        "any": 237,
+        "casts": 1
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [
+              "fact"
+            ],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [
+              "pytest"
+            ],
+            "standard_library": []
+          },
+          "api": {
+            "missing": [
+              "fact",
+              "httpx",
+              "pydantic",
+              "sqlalchemy",
+              "starlette",
+              "structlog"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "cli": {
+            "missing": [
+              "fact",
+              "google",
+              "sqlalchemy"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "core": {
+            "missing": [
+              "dotenv",
+              "fact",
+              "jwt",
+              "pydantic"
+            ],
+            "unused": [
+              "aiosqlite",
+              "pyjwt"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "sdk": {
+            "missing": [
+              "annotationlib",
+              "fact",
+              "pydantic"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "worker": {
+            "missing": [
+              "fact",
+              "pydantic"
+            ],
+            "unused": [
+              "fact-core",
+              "fact-sdk"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "fact.api": {
+            "package": "fact.api",
+            "path": "api/src/fact/api",
+            "modules": 55,
+            "edges": 127,
+            "fan_in": {
+              "max": 12,
+              "module": "fact.api.deps"
+            },
+            "fan_out": {
+              "max": 19,
+              "module": "fact.api.app"
+            },
+            "cycle_breakers": [
+              [
+                "fact.api.scheduler",
+                "fact.api.routers.run_start"
+              ]
+            ],
+            "cycles": [
+              [
+                "fact.api.routers",
+                "fact.api.scheduler"
+              ]
+            ],
+            "imports": {
+              "fact.api.__main__": [
+                "fact.api.app"
+              ],
+              "fact.api.app": [
+                "fact.api.middleware",
+                "fact.api.projects",
+                "fact.api.routers.artifacts",
+                "fact.api.routers.health",
+                "fact.api.routers.human",
+                "fact.api.routers.notifications",
+                "fact.api.routers.project_tasks",
+                "fact.api.routers.projects",
+                "fact.api.routers.run_outputs",
+                "fact.api.routers.run_start",
+                "fact.api.routers.runs",
+                "fact.api.routers.scheduler",
+                "fact.api.routers.tasks",
+                "fact.api.routers.usage",
+                "fact.api.routers.versions",
+                "fact.api.scheduler",
+                "fact.api.temporal",
+                "fact.api.usage_gate",
+                "fact.api.versions"
+              ],
+              "fact.api.candidates": [
+                "fact.api.failure_cap",
+                "fact.api.mirror.compute",
+                "fact.api.run_counts"
+              ],
+              "fact.api.failure_cap": [
+                "fact.api.mirror.store",
+                "fact.api.run_counts",
+                "fact.api.task_ref"
+              ],
+              "fact.api.middleware": [
+                "fact.api.body_capture"
+              ],
+              "fact.api.mirror.compute": [
+                "fact.api.mirror.store"
+              ],
+              "fact.api.mirror.graphql": [
+                "fact.api.mirror.issue"
+              ],
+              "fact.api.mirror.hydrate": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.graphql",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store"
+              ],
+              "fact.api.mirror.store": [
+                "fact.api.mirror.issue"
+              ],
+              "fact.api.openapi_compat": [
+                "fact.api.app"
+              ],
+              "fact.api.routers.artifacts": [
+                "fact.api.deps"
+              ],
+              "fact.api.routers.human": [
+                "fact.api.deps",
+                "fact.api.failure_cap",
+                "fact.api.notification_resolve",
+                "fact.api.run_start",
+                "fact.api.run_totals",
+                "fact.api.scheduler",
+                "fact.api.task_ref",
+                "fact.api.temporal"
+              ],
+              "fact.api.routers.notifications": [
+                "fact.api.deps"
+              ],
+              "fact.api.routers.project_tasks": [
+                "fact.api.deps",
+                "fact.api.routers.run_outputs",
+                "fact.api.routers.tasks",
+                "fact.api.run_schemas",
+                "fact.api.run_start",
+                "fact.api.task_ref",
+                "fact.api.task_schemas"
+              ],
+              "fact.api.routers.projects": [
+                "fact.api.deps",
+                "fact.api.schemas"
+              ],
+              "fact.api.routers.run_outputs": [
+                "fact.api.deps",
+                "fact.api.notification_resolve",
+                "fact.api.run_schemas"
+              ],
+              "fact.api.routers.run_start": [
+                "fact.api.deps",
+                "fact.api.failure_cap",
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve",
+                "fact.api.run_counts",
+                "fact.api.run_start",
+                "fact.api.task_ref",
+                "fact.api.temporal"
+              ],
+              "fact.api.routers.runs": [
+                "fact.api.deps",
+                "fact.api.notification_resolve",
+                "fact.api.routers.run_outputs",
+                "fact.api.run_schemas",
+                "fact.api.run_totals",
+                "fact.api.scheduler"
+              ],
+              "fact.api.routers.scheduler": [
+                "fact.api.deps",
+                "fact.api.run_counts",
+                "fact.api.scheduler",
+                "fact.api.scheduler_switch"
+              ],
+              "fact.api.routers.tasks": [
+                "fact.api.deps",
+                "fact.api.mirror.hydrate",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store",
+                "fact.api.scheduler"
+              ],
+              "fact.api.routers.usage": [
+                "fact.api.deps"
+              ],
+              "fact.api.routers.versions": [
+                "fact.api.deps",
+                "fact.api.versions"
+              ],
+              "fact.api.run_counts": [
+                "fact.api.run_start"
+              ],
+              "fact.api.run_start": [
+                "fact.api.task_ref"
+              ],
+              "fact.api.scheduler": [
+                "fact.api.candidates",
+                "fact.api.failure_cap",
+                "fact.api.mirror.hydrate",
+                "fact.api.mirror.repos",
+                "fact.api.pool_lock",
+                "fact.api.routers.run_start",
+                "fact.api.run_counts",
+                "fact.api.scheduler_switch",
+                "fact.api.usage_gate"
+              ],
+              "fact.api.sync.__main__": [
+                "fact.api.scheduler",
+                "fact.api.sync.budget",
+                "fact.api.sync.run",
+                "fact.api.temporal",
+                "fact.api.usage_gate"
+              ],
+              "fact.api.sync.actions": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.repos"
+              ],
+              "fact.api.sync.budget": [
+                "fact.api.mirror.repos"
+              ],
+              "fact.api.sync.changes": [
+                "fact.api.mirror.issue",
+                "fact.api.mirror.store",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.files": [
+                "fact.api.mirror.store",
+                "fact.api.task_ref"
+              ],
+              "fact.api.sync.github": [
+                "fact.api.sync.budget"
+              ],
+              "fact.api.sync.pull_requests": [
+                "fact.api.notification_resolve",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.relations": [
+                "fact.api.mirror.graphql",
+                "fact.api.mirror.store",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.run": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.repos",
+                "fact.api.scheduler",
+                "fact.api.sync.actions",
+                "fact.api.sync.budget",
+                "fact.api.sync.changes",
+                "fact.api.sync.files",
+                "fact.api.sync.pull_requests",
+                "fact.api.sync.relations"
+              ],
+              "fact.api.task_schemas": [
+                "fact.api.run_schemas"
+              ],
+              "fact.api.versions": [
+                "fact.api.temporal"
+              ]
+            }
+          },
+          "fact.cli": {
+            "package": "fact.cli",
+            "path": "cli/src/fact/cli",
+            "modules": 30,
+            "edges": 80,
+            "fan_in": {
+              "max": 8,
+              "module": "fact.cli.processes"
+            },
+            "fan_out": {
+              "max": 13,
+              "module": "fact.cli.dev"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "fact.cli.breaking": [
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.upgrade_api",
+                "fact.cli.use"
+              ],
+              "fact.cli.cleanup": [
+                "fact.cli.cleanup_pins",
+                "fact.cli.dev",
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.removal",
+                "fact.cli.retention",
+                "fact.cli.sandbox_cleanup",
+                "fact.cli.temporal_admin"
+              ],
+              "fact.cli.cleanup_pins": [
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.removal"
+              ],
+              "fact.cli.dev": [
+                "fact.cli.breaking",
+                "fact.cli.console",
+                "fact.cli.dev_commands",
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.follow",
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.relaunch",
+                "fact.cli.supervisor",
+                "fact.cli.task_sync",
+                "fact.cli.temporal_admin",
+                "fact.cli.use"
+              ],
+              "fact.cli.dev_commands": [
+                "fact.cli.processes",
+                "fact.cli.use"
+              ],
+              "fact.cli.follow": [
+                "fact.cli.breaking",
+                "fact.cli.generations",
+                "fact.cli.supervisor",
+                "fact.cli.upgrade_api",
+                "fact.cli.use"
+              ],
+              "fact.cli.generations": [
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.inbox": [
+                "fact.cli.projects",
+                "fact.cli.runs"
+              ],
+              "fact.cli.main": [
+                "fact.cli.cleanup",
+                "fact.cli.dev",
+                "fact.cli.github",
+                "fact.cli.inbox",
+                "fact.cli.projects",
+                "fact.cli.reset",
+                "fact.cli.runs",
+                "fact.cli.scheduler",
+                "fact.cli.shutdown",
+                "fact.cli.use",
+                "fact.cli.versions"
+              ],
+              "fact.cli.relaunch": [
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.reset": [
+                "fact.cli.cleanup",
+                "fact.cli.dev",
+                "fact.cli.dev_lock",
+                "fact.cli.removal",
+                "fact.cli.retention",
+                "fact.cli.sandbox_cleanup"
+              ],
+              "fact.cli.retention": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.runs": [
+                "fact.cli.projects"
+              ],
+              "fact.cli.sandbox_cleanup": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.scheduler": [
+                "fact.cli.runs"
+              ],
+              "fact.cli.shutdown": [
+                "fact.cli.dev",
+                "fact.cli.processes"
+              ],
+              "fact.cli.supervisor": [
+                "fact.cli.console",
+                "fact.cli.processes"
+              ],
+              "fact.cli.task_sync": [
+                "fact.cli.dev_commands",
+                "fact.cli.supervisor"
+              ],
+              "fact.cli.temporal_admin": [
+                "fact.cli.drainage",
+                "fact.cli.supervisor"
+              ],
+              "fact.cli.upgrade_api": [
+                "fact.cli.projects"
+              ],
+              "fact.cli.use": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.versions": [
+                "fact.cli.projects",
+                "fact.cli.runs",
+                "fact.cli.use"
+              ]
+            }
+          },
+          "fact.core": {
+            "package": "fact.core",
+            "path": "core/src/fact/core",
+            "modules": 50,
+            "edges": 85,
+            "fan_in": {
+              "max": 15,
+              "module": "fact.core.types"
+            },
+            "fan_out": {
+              "max": 9,
+              "module": "fact.core.tasks.github_issues"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "fact.core.activity_contract": [
+                "fact.core.activity_inputs",
+                "fact.core.change_set_inputs",
+                "fact.core.review_inputs",
+                "fact.core.types"
+              ],
+              "fact.core.activity_inputs": [
+                "fact.core.enums",
+                "fact.core.gates",
+                "fact.core.types"
+              ],
+              "fact.core.change_set_inputs": [
+                "fact.core.activity_inputs",
+                "fact.core.classification",
+                "fact.core.types"
+              ],
+              "fact.core.db": [
+                "fact.core.settings"
+              ],
+              "fact.core.gates": [
+                "fact.core.enums"
+              ],
+              "fact.core.generations": [
+                "fact.core.activity_contract"
+              ],
+              "fact.core.github": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.github.etags",
+                "fact.core.github.labels"
+              ],
+              "fact.core.github.app": [
+                "fact.core.github.client",
+                "fact.core.github.etags",
+                "fact.core.logging",
+                "fact.core.settings"
+              ],
+              "fact.core.github.labels": [
+                "fact.core.github.app"
+              ],
+              "fact.core.logging": [
+                "fact.core.logging_gcp",
+                "fact.core.settings"
+              ],
+              "fact.core.models": [
+                "fact.core.db",
+                "fact.core.enums"
+              ],
+              "fact.core.project_config": [
+                "fact.core.experiments",
+                "fact.core.step_defaults",
+                "fact.core.types",
+                "fact.core.version"
+              ],
+              "fact.core.review_inputs": [
+                "fact.core.types"
+              ],
+              "fact.core.scheduler": [
+                "fact.core.enums",
+                "fact.core.holds",
+                "fact.core.types"
+              ],
+              "fact.core.step_protocol": [
+                "fact.core.activity_inputs",
+                "fact.core.types"
+              ],
+              "fact.core.tasks": [
+                "fact.core.tasks.base",
+                "fact.core.tasks.files",
+                "fact.core.tasks.front_matter",
+                "fact.core.tasks.github_issues",
+                "fact.core.tasks.views"
+              ],
+              "fact.core.tasks.base": [
+                "fact.core.github.app",
+                "fact.core.project_config",
+                "fact.core.settings",
+                "fact.core.tasks.files",
+                "fact.core.tasks.github_issues",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.events": [
+                "fact.core.activity_contract",
+                "fact.core.holds",
+                "fact.core.tasks.base"
+              ],
+              "fact.core.tasks.file_cycles": [
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.files": [
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.tasks.file_cycles",
+                "fact.core.tasks.front_matter",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_fields": [
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_issues": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.holds",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.tasks.github_fields",
+                "fact.core.tasks.github_views",
+                "fact.core.tasks.github_writes",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_views": [
+                "fact.core.github.app",
+                "fact.core.tasks.github_fields",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_writes": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.views": [
+                "fact.core.types"
+              ],
+              "fact.core.types": [
+                "fact.core.enums",
+                "fact.core.experiments",
+                "fact.core.step_defaults"
+              ],
+              "fact.core.usage_gate": [
+                "fact.core.claude_usage",
+                "fact.core.settings"
+              ]
+            }
+          },
+          "fact.sdk": {
+            "package": "fact.sdk",
+            "path": "sdk/src/fact/sdk",
+            "modules": 36,
+            "edges": 106,
+            "fan_in": {
+              "max": 11,
+              "module": "fact.sdk.component"
+            },
+            "fan_out": {
+              "max": 15,
+              "module": "fact.sdk.run"
+            },
+            "cycle_breakers": [
+              [
+                "fact.sdk.base",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.change_set_flow",
+                "fact.sdk.change_set_step"
+              ],
+              [
+                "fact.sdk.checks",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.human",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.library_stages",
+                "fact.sdk.asking"
+              ],
+              [
+                "fact.sdk.library_stages",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.review_wait",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.script",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.steps",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.stop",
+                "fact.sdk.run"
+              ]
+            ],
+            "cycles": [
+              [
+                "fact.sdk.agents",
+                "fact.sdk.asking",
+                "fact.sdk.base",
+                "fact.sdk.base_sync",
+                "fact.sdk.checks",
+                "fact.sdk.classify",
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.human",
+                "fact.sdk.library_stages",
+                "fact.sdk.lifecycle",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.steps",
+                "fact.sdk.stop",
+                "fact.sdk.task_status"
+              ],
+              [
+                "fact.sdk.change_set_flow",
+                "fact.sdk.change_set_step"
+              ]
+            ],
+            "imports": {
+              "fact.sdk": [
+                "fact.sdk.base",
+                "fact.sdk.change_set_step",
+                "fact.sdk.checks",
+                "fact.sdk.review",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.agents": [
+                "fact.sdk.asking",
+                "fact.sdk.component",
+                "fact.sdk.sessions",
+                "fact.sdk.step_defaults"
+              ],
+              "fact.sdk.api_snapshot": [
+                "fact.sdk"
+              ],
+              "fact.sdk.asking": [
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.base": [
+                "fact.sdk.failures",
+                "fact.sdk.library_stages",
+                "fact.sdk.outcomes",
+                "fact.sdk.review",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.base_sync": [
+                "fact.sdk.component"
+              ],
+              "fact.sdk.change_set_flow": [
+                "fact.sdk.change_set_step",
+                "fact.sdk.checks",
+                "fact.sdk.failures",
+                "fact.sdk.outcomes",
+                "fact.sdk.review",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.change_set_step": [
+                "fact.sdk.base_sync",
+                "fact.sdk.change_set",
+                "fact.sdk.change_set_flow",
+                "fact.sdk.classify",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.check": [
+                "fact.sdk.check_source",
+                "fact.sdk.check_workflows"
+              ],
+              "fact.sdk.check_source": [
+                "fact.sdk"
+              ],
+              "fact.sdk.check_workflows": [
+                "fact.sdk.base",
+                "fact.sdk.change_set_step",
+                "fact.sdk.check_source",
+                "fact.sdk.checks",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.checks": [
+                "fact.sdk.asking",
+                "fact.sdk.failures",
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.step_defaults",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.classification": [
+                "fact.sdk.failures",
+                "fact.sdk.review"
+              ],
+              "fact.sdk.classify": [
+                "fact.sdk.classification",
+                "fact.sdk.component",
+                "fact.sdk.review"
+              ],
+              "fact.sdk.component": [
+                "fact.sdk.run"
+              ],
+              "fact.sdk.converse": [
+                "fact.sdk.component",
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.human": [
+                "fact.sdk.component",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.library_stages": [
+                "fact.sdk.asking",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.lifecycle": [
+                "fact.sdk.component",
+                "fact.sdk.outcomes"
+              ],
+              "fact.sdk.pull_requests": [
+                "fact.sdk.change_set",
+                "fact.sdk.component"
+              ],
+              "fact.sdk.review": [
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.review_wait": [
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.failures",
+                "fact.sdk.human",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.run": [
+                "fact.sdk.activities",
+                "fact.sdk.agents",
+                "fact.sdk.asking",
+                "fact.sdk.base",
+                "fact.sdk.base_sync",
+                "fact.sdk.checks",
+                "fact.sdk.classify",
+                "fact.sdk.converse",
+                "fact.sdk.human",
+                "fact.sdk.lifecycle",
+                "fact.sdk.outcomes",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review_wait",
+                "fact.sdk.stop",
+                "fact.sdk.task_status"
+              ],
+              "fact.sdk.script": [
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.steps": [
+                "fact.sdk.base",
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.stop": [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.task_status": [
+                "fact.sdk.component"
+              ]
+            }
+          },
+          "fact.worker": {
+            "package": "fact.worker",
+            "path": "worker/src/fact/worker",
+            "modules": 63,
+            "edges": 133,
+            "fan_in": {
+              "max": 17,
+              "module": "fact.worker.runners.base"
+            },
+            "fan_out": {
+              "max": 26,
+              "module": "fact.worker.version_workers"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "fact.worker.__main__": [
+                "fact.worker.client",
+                "fact.worker.config_versions",
+                "fact.worker.deployments",
+                "fact.worker.generation",
+                "fact.worker.keep_awake",
+                "fact.worker.loader",
+                "fact.worker.runners",
+                "fact.worker.sandboxes",
+                "fact.worker.scheduler",
+                "fact.worker.version_workers"
+              ],
+              "fact.worker.activities.agent": [
+                "fact.worker.harnesses",
+                "fact.worker.harnesses.claude_code_usage",
+                "fact.worker.heartbeats",
+                "fact.worker.prompts",
+                "fact.worker.reporting",
+                "fact.worker.routing",
+                "fact.worker.runners",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.answer_wait": [
+                "fact.worker.outsiders",
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.change_set": [
+                "fact.worker.pr_body",
+                "fact.worker.pull_requests",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.activities.ci": [
+                "fact.worker.ci_checks",
+                "fact.worker.poll_cache",
+                "fact.worker.pull_requests",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.activities.classify": [
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activities.conversation": [
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.cost_comment": [
+                "fact.worker.cost_comment"
+              ],
+              "fact.worker.activities.describe": [
+                "fact.worker.pr_body",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.handoff": [
+                "fact.worker.handoff"
+              ],
+              "fact.worker.activities.merge": [
+                "fact.worker.ci_checks",
+                "fact.worker.pull_requests"
+              ],
+              "fact.worker.activities.push": [
+                "fact.worker.git_push",
+                "fact.worker.reporting",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activities.review_wait": [
+                "fact.worker.outsiders",
+                "fact.worker.poll_cache",
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.script": [
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.step_protocol",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.shell": [
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.workspace_git",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.task_done": [
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activities.workspace": [
+                "fact.worker.base_merge",
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activity_workers": [
+                "fact.worker.deployments",
+                "fact.worker.experiments",
+                "fact.worker.heartbeats",
+                "fact.worker.loader"
+              ],
+              "fact.worker.base_merge": [
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.config_versions": [
+                "fact.worker.generation",
+                "fact.worker.loader"
+              ],
+              "fact.worker.deployments": [
+                "fact.worker.loader"
+              ],
+              "fact.worker.generation": [
+                "fact.worker.deployments",
+                "fact.worker.loader",
+                "fact.worker.runners"
+              ],
+              "fact.worker.git_push": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker",
+                "fact.worker.runners.process",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.harnesses": [
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code"
+              ],
+              "fact.worker.harnesses.__main__": [
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code",
+                "fact.worker.runners"
+              ],
+              "fact.worker.harnesses.claude_code": [
+                "fact.worker.experiments",
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code_usage",
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.loader": [
+                "fact.worker.git_push",
+                "fact.worker.runners.workspace_files",
+                "fact.worker.sandboxes"
+              ],
+              "fact.worker.outsiders": [
+                "fact.worker.reviews"
+              ],
+              "fact.worker.runners": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker",
+                "fact.worker.runners.local"
+              ],
+              "fact.worker.runners.docker": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker_cli",
+                "fact.worker.runners.local",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.runners.docker_cli": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.process"
+              ],
+              "fact.worker.runners.local": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.process",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.runners.process": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.sandboxes": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.process"
+              ],
+              "fact.worker.step_protocol": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.version_workers": [
+                "fact.worker.activities.agent",
+                "fact.worker.activities.answer_wait",
+                "fact.worker.activities.change_set",
+                "fact.worker.activities.ci",
+                "fact.worker.activities.classify",
+                "fact.worker.activities.control",
+                "fact.worker.activities.conversation",
+                "fact.worker.activities.cost_comment",
+                "fact.worker.activities.describe",
+                "fact.worker.activities.gates",
+                "fact.worker.activities.handoff",
+                "fact.worker.activities.merge",
+                "fact.worker.activities.notify",
+                "fact.worker.activities.push",
+                "fact.worker.activities.review_wait",
+                "fact.worker.activities.script",
+                "fact.worker.activities.shell",
+                "fact.worker.activities.task_done",
+                "fact.worker.activities.task_status",
+                "fact.worker.activities.workspace",
+                "fact.worker.activity_workers",
+                "fact.worker.deployments",
+                "fact.worker.harnesses",
+                "fact.worker.loader",
+                "fact.worker.reporting",
+                "fact.worker.runners"
+              ],
+              "fact.worker.workspace_git": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.workspace_read": [
+                "fact.worker.runners.base"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 49,
+    "added": 28692,
+    "removed": 7225,
+    "net": 21467,
+    "files_changed": 394,
+    "largest_commit": 2704
+  }
+}

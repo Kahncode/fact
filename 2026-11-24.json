@@ -1,0 +1,863 @@
+{
+  "schema": 1,
+  "date": "2026-11-24",
+  "commit": {
+    "sha": "3f09428da46b0510799fa08b34b9d06645bfebe4",
+    "date": "2026-11-24T18:38:05+01:00"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.23.5",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Markdown": {
+        "files": 65,
+        "manifests": []
+      },
+      "Python": {
+        "files": 11,
+        "manifests": [
+          "api/pyproject.toml",
+          "cli/pyproject.toml",
+          "core/pyproject.toml",
+          "pyproject.toml",
+          "sdk/pyproject.toml",
+          "worker/pyproject.toml"
+        ]
+      }
+    },
+    "modules": {
+      "api": {
+        "paths": [
+          "api"
+        ],
+        "manifests": [
+          "api/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 3
+      },
+      "cli": {
+        "paths": [
+          "cli"
+        ],
+        "manifests": [
+          "cli/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 3
+      },
+      "core": {
+        "paths": [
+          "core"
+        ],
+        "manifests": [
+          "core/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 3
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 76
+      },
+      "sdk": {
+        "paths": [
+          "sdk"
+        ],
+        "manifests": [
+          "sdk/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 3
+      },
+      "worker": {
+        "paths": [
+          "worker"
+        ],
+        "manifests": [
+          "worker/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 3
+      }
+    },
+    "tests": {
+      "files": 5,
+      "folders": [
+        "api/tests",
+        "cli/tests",
+        "core/tests",
+        "sdk/tests",
+        "worker/tests"
+      ],
+      "patterns": {}
+    },
+    "generated": {
+      "files": 1,
+      "reasons": {
+        "lockfile": 1
+      },
+      "paths": [
+        "uv.lock"
+      ]
+    },
+    "docs": {
+      "files": 65,
+      "paths": [
+        ".claude/skills/next-task/SKILL.md",
+        ".claude/skills/plan-tasks/",
+        "CLAUDE.md",
+        "README.md",
+        "docs/",
+        "tasks/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {}
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 86,
+      "lines": 3048,
+      "code": 2353,
+      "comment": 15,
+      "blank": 680,
+      "bytes": 160616
+    },
+    "by_category": {
+      "app": {
+        "files": 16,
+        "lines": 472,
+        "code": 389,
+        "comment": 15,
+        "blank": 68,
+        "bytes": 18204
+      },
+      "test": {
+        "files": 5,
+        "lines": 10,
+        "code": 10,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 354
+      },
+      "docs": {
+        "files": 65,
+        "lines": 2566,
+        "code": 1954,
+        "comment": 0,
+        "blank": 612,
+        "bytes": 142058
+      },
+      "generated": {
+        "files": 0,
+        "lines": 0,
+        "code": 0,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 0
+      }
+    },
+    "by_language": {
+      "Markdown": {
+        "files": 65,
+        "lines": 2566,
+        "code": 1954,
+        "comment": 0,
+        "blank": 612,
+        "bytes": 142058,
+        "categories": {
+          "docs": {
+            "files": 65,
+            "lines": 2566,
+            "code": 1954,
+            "comment": 0,
+            "blank": 612,
+            "bytes": 142058
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "TOML": {
+        "files": 6,
+        "lines": 143,
+        "code": 120,
+        "comment": 0,
+        "blank": 23,
+        "bytes": 3446,
+        "categories": {
+          "app": {
+            "files": 6,
+            "lines": 143,
+            "code": 120,
+            "comment": 0,
+            "blank": 23,
+            "bytes": 3446
+          }
+        }
+      },
+      "YAML": {
+        "files": 3,
+        "lines": 78,
+        "code": 67,
+        "comment": 6,
+        "blank": 5,
+        "bytes": 1741,
+        "categories": {
+          "app": {
+            "files": 3,
+            "lines": 78,
+            "code": 67,
+            "comment": 6,
+            "blank": 5,
+            "bytes": 1741
+          }
+        }
+      },
+      "Python": {
+        "files": 11,
+        "lines": 60,
+        "code": 43,
+        "comment": 9,
+        "blank": 8,
+        "bytes": 2014,
+        "categories": {
+          "test": {
+            "files": 5,
+            "lines": 10,
+            "code": 10,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 354
+          },
+          "app": {
+            "files": 6,
+            "lines": 50,
+            "code": 33,
+            "comment": 9,
+            "blank": 8,
+            "bytes": 1660
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 71,
+        "lines": 2960,
+        "code": 2279,
+        "comment": 15,
+        "blank": 666,
+        "bytes": 158673
+      },
+      "api": {
+        "files": 3,
+        "lines": 18,
+        "code": 15,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 390
+      },
+      "cli": {
+        "files": 3,
+        "lines": 18,
+        "code": 15,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 390
+      },
+      "core": {
+        "files": 3,
+        "lines": 15,
+        "code": 13,
+        "comment": 0,
+        "blank": 2,
+        "bytes": 330
+      },
+      "sdk": {
+        "files": 3,
+        "lines": 18,
+        "code": 15,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 390
+      },
+      "worker": {
+        "files": 3,
+        "lines": 19,
+        "code": 16,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 443
+      }
+    },
+    "file_size": {
+      "avg": 19.0,
+      "p95": 56,
+      "max": 169,
+      "distribution": {
+        "1-50": 19,
+        "51-100": 1,
+        "101-200": 1,
+        "201-300": 0,
+        "301-500": 0,
+        ">500": 0
+      }
+    }
+  },
+  "functions": {
+    "functions": 7,
+    "length": {
+      "avg": 5.29,
+      "p95": 18,
+      "max": 18,
+      "distribution": {
+        "1-10": 6,
+        "11-25": 1,
+        "26-50": 0,
+        "51-100": 0,
+        ">100": 0
+      }
+    },
+    "cyclomatic": {
+      "avg": 2.57,
+      "p95": 10,
+      "max": 10,
+      "distribution": {
+        "1-5": 6,
+        "6-10": 1,
+        "11-20": 0,
+        "21-50": 0,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 2,
+        "length": {
+          "avg": 13.5,
+          "p95": 18,
+          "max": 18,
+          "distribution": {
+            "1-10": 1,
+            "11-25": 1,
+            "26-50": 0,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 6.5,
+          "p95": 10,
+          "max": 10,
+          "distribution": {
+            "1-5": 1,
+            "6-10": 1,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 5,
+        "length": {
+          "avg": 2.0,
+          "p95": 2,
+          "max": 2,
+          "distribution": {
+            "1-10": 5,
+            "11-25": 0,
+            "26-50": 0,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.0,
+          "p95": 1,
+          "max": 1,
+          "distribution": {
+            "1-5": 5,
+            "6-10": 0,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "Python": {
+        "functions": 7,
+        "length": {
+          "avg": 5.29,
+          "p95": 18,
+          "max": 18,
+          "distribution": {
+            "1-10": 6,
+            "11-25": 1,
+            "26-50": 0,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.57,
+          "p95": 10,
+          "max": 10,
+          "distribution": {
+            "1-5": 6,
+            "6-10": 1,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 0.0,
+    "duplicated_lines": 0,
+    "lines": 50,
+    "blocks": 0,
+    "largest_blocks": [],
+    "by_format": {
+      "python": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 50,
+        "blocks": 0
+      },
+      "toml": {
+        "percentage": 16.78,
+        "duplicated_lines": 24,
+        "lines": 143,
+        "blocks": 2
+      },
+      "yaml": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 78,
+        "blocks": 0
+      }
+    }
+  },
+  "markdown": {
+    "files": 65,
+    "lines": 2566,
+    "bytes": 142058,
+    "agent_instructions": {
+      "files": {
+        "CLAUDE.md": {
+          "bytes": 2227,
+          "lines": 41,
+          "tokens": 556
+        }
+      },
+      "bytes": 2227,
+      "tokens": 556,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 11,
+      "cognitive_complexity": {
+        "avg": 1.86,
+        "p95": 10,
+        "max": 10,
+        "distribution": {
+          "1-5": 6,
+          "6-10": 1,
+          "11-20": 0,
+          "21-50": 0,
+          ">50": 0
+        },
+        "functions": 7,
+        "limit": 15,
+        "over_limit": 0
+      },
+      "dead_code": {
+        "items": 0,
+        "lines": 0,
+        "by_type": {},
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 5,
+        "type_ignore": 0
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 8,
+        "at_cap": 0,
+        "over_cap": 0
+      },
+      "type_looseness": {
+        "functions": 7,
+        "annotated": 7,
+        "annotated_share": 1.0,
+        "any": 0,
+        "casts": 0
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "api": {
+            "missing": [],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "cli": {
+            "missing": [],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "core": {
+            "missing": [],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "sdk": {
+            "missing": [],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "worker": {
+            "missing": [],
+            "unused": [
+              "fact-core",
+              "fact-sdk"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "fact.api": {
+            "package": "fact.api",
+            "path": "api/src/fact/api",
+            "modules": 1,
+            "edges": 0,
+            "fan_in": {
+              "max": 0,
+              "module": null
+            },
+            "fan_out": {
+              "max": 0,
+              "module": null
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {}
+          },
+          "fact.cli": {
+            "package": "fact.cli",
+            "path": "cli/src/fact/cli",
+            "modules": 1,
+            "edges": 0,
+            "fan_in": {
+              "max": 0,
+              "module": null
+            },
+            "fan_out": {
+              "max": 0,
+              "module": null
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {}
+          },
+          "fact.core": {
+            "package": "fact.core",
+            "path": "core/src/fact/core",
+            "modules": 1,
+            "edges": 0,
+            "fan_in": {
+              "max": 0,
+              "module": null
+            },
+            "fan_out": {
+              "max": 0,
+              "module": null
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {}
+          },
+          "fact.sdk": {
+            "package": "fact.sdk",
+            "path": "sdk/src/fact/sdk",
+            "modules": 1,
+            "edges": 0,
+            "fan_in": {
+              "max": 0,
+              "module": null
+            },
+            "fan_out": {
+              "max": 0,
+              "module": null
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {}
+          },
+          "fact.worker": {
+            "package": "fact.worker",
+            "path": "worker/src/fact/worker",
+            "modules": 1,
+            "edges": 0,
+            "fan_in": {
+              "max": 0,
+              "module": null
+            },
+            "fan_out": {
+              "max": 0,
+              "module": null
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {}
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 7,
+    "added": 4088,
+    "removed": 171,
+    "net": 3917,
+    "files_changed": 95,
+    "largest_commit": 2623
+  },
+  "rework": {
+    "14": {
+      "end": "b618307b8776ad2e8b87d847b62cb9d1a5f3bded",
+      "added": 863,
+      "survived": 649,
+      "moved": 2,
+      "reworked": 212,
+      "modules": {
+        ".": {
+          "added": 775,
+          "survived": 581,
+          "moved": 0,
+          "reworked": 194
+        },
+        "api": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "cli": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "core": {
+          "added": 15,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 4
+        },
+        "sdk": {
+          "added": 18,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 4
+        },
+        "worker": {
+          "added": 19,
+          "survived": 15,
+          "moved": 2,
+          "reworked": 2
+        }
+      },
+      "files": {
+        ".claude/skills/do-task/next_task.py": {
+          "added": 50,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 50
+        },
+        ".claude/skills/next-task/next_task.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        ".gitignore": {
+          "added": 236,
+          "survived": 231,
+          "moved": 0,
+          "reworked": 5
+        },
+        ".pre-commit-config.yaml": {
+          "added": 38,
+          "survived": 34,
+          "moved": 0,
+          "reworked": 4
+        },
+        ".secrets.baseline": {
+          "added": 127,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 127
+        },
+        "api/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "api/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "cli/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "cli/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/pyproject.toml": {
+          "added": 13,
+          "survived": 11,
+          "moved": 0,
+          "reworked": 2
+        },
+        "core/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "pyproject.toml": {
+          "added": 65,
+          "survived": 59,
+          "moved": 0,
+          "reworked": 6
+        },
+        "sdk/pyproject.toml": {
+          "added": 16,
+          "survived": 14,
+          "moved": 0,
+          "reworked": 2
+        },
+        "sdk/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        },
+        "worker/tests/test_import.py": {
+          "added": 2,
+          "survived": 0,
+          "moved": 0,
+          "reworked": 2
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,4649 @@
+{
+  "schema": 1,
+  "date": "2026-12-01",
+  "commit": {
+    "sha": "7fdbf633d66326bf834a75e3d5457084eaa42bd2",
+    "date": "2026-12-01T23:32:37Z"
+  },
+  "tare": "0.1.0",
+  "tools": {
+    "@typescript-eslint/parser": "missing",
+    "complexipy": "9.0.0",
+    "dependency-cruiser": "18.9.1",
+    "deptry": "0.25.1",
+    "eslint": "missing",
+    "eslint-plugin-sonarjs": "missing",
+    "git": "2.56.1",
+    "grimp": "3.20",
+    "jscpd": "5.4.3",
+    "knip": "missing",
+    "lizard": "1.26.1",
+    "mccabe": "0.7.0",
+    "node": "22.23.5",
+    "scc": "4.1.0",
+    "type-coverage": "missing",
+    "typescript": "6.0.3",
+    "vulture": "2.16"
+  },
+  "layout": {
+    "languages": {
+      "Python": {
+        "files": 744,
+        "manifests": [
+          "api/pyproject.toml",
+          "cli/pyproject.toml",
+          "core/pyproject.toml",
+          "pyproject.toml",
+          "scripts/setup.py",
+          "sdk/pyproject.toml",
+          "worker/pyproject.toml"
+        ]
+      },
+      "TypeScript": {
+        "files": 303,
+        "manifests": [
+          "web/tsconfig.json"
+        ]
+      },
+      "Markdown": {
+        "files": 134,
+        "manifests": []
+      },
+      "Go": {
+        "files": 3,
+        "manifests": [
+          "deploy/temporal/server/go.mod"
+        ]
+      },
+      "HTML": {
+        "files": 3,
+        "manifests": []
+      },
+      "CSS": {
+        "files": 1,
+        "manifests": []
+      },
+      "JavaScript": {
+        "files": 1,
+        "manifests": [
+          "web/package.json"
+        ]
+      }
+    },
+    "modules": {
+      "api": {
+        "paths": [
+          "api"
+        ],
+        "manifests": [
+          "api/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 220
+      },
+      "cli": {
+        "paths": [
+          "cli"
+        ],
+        "manifests": [
+          "cli/pyproject.toml"
+        ],
+        "languages": [
+          "Python"
+        ],
+        "files": 65
+      },
+      "core": {
+        "paths": [
+          "core"
+        ],
+        "manifests": [
+          "core/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 163
+      },
+      ".": {
+        "paths": [
+          "."
+        ],
+        "manifests": [
+          "pyproject.toml"
+        ],
+        "languages": [
+          "Go",
+          "HTML",
+          "Markdown",
+          "Python"
+        ],
+        "files": 232
+      },
+      "sdk": {
+        "paths": [
+          "sdk"
+        ],
+        "manifests": [
+          "sdk/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 91
+      },
+      "web": {
+        "paths": [
+          "web"
+        ],
+        "manifests": [
+          "web/package.json"
+        ],
+        "languages": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "TypeScript"
+        ],
+        "files": 324
+      },
+      "worker": {
+        "paths": [
+          "worker"
+        ],
+        "manifests": [
+          "worker/pyproject.toml"
+        ],
+        "languages": [
+          "Markdown",
+          "Python"
+        ],
+        "files": 217
+      }
+    },
+    "tests": {
+      "files": 360,
+      "folders": [
+        "api/tests",
+        "cli/tests",
+        "core/tests",
+        "scripts/tests",
+        "sdk/tests",
+        "web/e2e",
+        "web/src/test",
+        "worker/tests"
+      ],
+      "patterns": {
+        "*.test.*": 46,
+        "*_test.go": 1,
+        "conftest.py": 1
+      }
+    },
+    "generated": {
+      "files": 46,
+      "reasons": {
+        "gitattributes": 1,
+        "lockfile": 3,
+        "migration": 42
+      },
+      "paths": [
+        "core/migrations/",
+        "deploy/temporal/server/go.sum",
+        "uv.lock",
+        "web/pnpm-lock.yaml",
+        "web/src/api/schema.ts"
+      ]
+    },
+    "docs": {
+      "files": 134,
+      "paths": [
+        ".agents/agents/",
+        ".agents/skills/",
+        ".fact/prompts/README.md",
+        ".fact/prompts/address_review.md",
+        ".fact/prompts/answer.md",
+        ".fact/prompts/classify.md",
+        ".fact/prompts/fix_checks.md",
+        ".fact/prompts/fix_ci.md",
+        ".fact/prompts/implement.md",
+        ".fact/prompts/learn.md",
+        ".fact/prompts/plan.md",
+        ".fact/prompts/resolve_conflicts.md",
+        ".fact/prompts/review.md",
+        ".fact/prompts/review_reply.md",
+        ".fact/prompts/security_checkup.md",
+        ".fact/workflows/README.md",
+        "AGENTS.md",
+        "CLAUDE.md",
+        "README.md",
+        "api/README.md",
+        "core/README.md",
+        "deploy/temporal/README.md",
+        "docs/ARCHITECTURE.md",
+        "docs/agents/",
+        "docs/brand/README.md",
+        "docs/brand/drafts/",
+        "docs/brand/image-prompts.md",
+        "docs/brand/modules/",
+        "docs/brand/research/",
+        "docs/brand/voice.md",
+        "docs/brand/web-copy.md",
+        "docs/decisions-2.md",
+        "docs/decisions-3.md",
+        "docs/decisions.md",
+        "docs/deploy.md",
+        "docs/mockups/README.md",
+        "docs/research/2026-11-software-factory-ux.md",
+        "docs/spec/",
+        "docs/web/design/DESIGN.md",
+        "factory/.fact/prompts/answer.md",
+        "factory/.fact/prompts/repair.md",
+        "factory/.fact/prompts/resolve_conflicts.md",
+        "factory/.fact/prompts/review_reply.md",
+        "factory/.fact/prompts/write.md",
+        "factory/.fact/workflows/README.md",
+        "sdk/src/fact/sdk/template/prompts/address_review.md",
+        "sdk/src/fact/sdk/template/prompts/answer.md",
+        "sdk/src/fact/sdk/template/prompts/classify.md",
+        "sdk/src/fact/sdk/template/prompts/fix_checks.md",
+        "sdk/src/fact/sdk/template/prompts/fix_ci.md",
+        "sdk/src/fact/sdk/template/prompts/implement.md",
+        "sdk/src/fact/sdk/template/prompts/learn.md",
+        "sdk/src/fact/sdk/template/prompts/plan.md",
+        "sdk/src/fact/sdk/template/prompts/resolve_conflicts.md",
+        "sdk/src/fact/sdk/template/prompts/review.md",
+        "sdk/src/fact/sdk/template/prompts/review_reply.md",
+        "tasks/",
+        "worker/README.md",
+        "worker/src/fact/worker/templates/"
+      ]
+    },
+    "excluded": {
+      "files": 0,
+      "paths": []
+    },
+    "config": {
+      "exclude": [],
+      "generated": [],
+      "tests": [],
+      "modules": {}
+    }
+  },
+  "lines": {
+    "total": {
+      "files": 1264,
+      "lines": 155096,
+      "code": 119865,
+      "comment": 13694,
+      "blank": 21537,
+      "bytes": 7685874
+    },
+    "by_category": {
+      "app": {
+        "files": 727,
+        "lines": 90273,
+        "code": 70797,
+        "comment": 9899,
+        "blank": 9577,
+        "bytes": 3724172
+      },
+      "test": {
+        "files": 360,
+        "lines": 41764,
+        "code": 32781,
+        "comment": 1164,
+        "blank": 7819,
+        "bytes": 1774598
+      },
+      "docs": {
+        "files": 134,
+        "lines": 12755,
+        "code": 8956,
+        "comment": 0,
+        "blank": 3799,
+        "bytes": 1808504
+      },
+      "generated": {
+        "files": 43,
+        "lines": 10304,
+        "code": 7331,
+        "comment": 2631,
+        "blank": 342,
+        "bytes": 378600
+      }
+    },
+    "by_language": {
+      "Python": {
+        "files": 744,
+        "lines": 85414,
+        "code": 60859,
+        "comment": 9400,
+        "blank": 15155,
+        "bytes": 3756561,
+        "categories": {
+          "app": {
+            "files": 419,
+            "lines": 48921,
+            "code": 33219,
+            "comment": 8008,
+            "blank": 7694,
+            "bytes": 2196615
+          },
+          "test": {
+            "files": 285,
+            "lines": 34895,
+            "code": 26705,
+            "comment": 1034,
+            "blank": 7156,
+            "bytes": 1500938
+          },
+          "generated": {
+            "files": 40,
+            "lines": 1598,
+            "code": 935,
+            "comment": 358,
+            "blank": 305,
+            "bytes": 59008
+          }
+        }
+      },
+      "TypeScript": {
+        "files": 302,
+        "lines": 38622,
+        "code": 32232,
+        "comment": 4024,
+        "blank": 2366,
+        "bytes": 1315230,
+        "categories": {
+          "app": {
+            "files": 234,
+            "lines": 24254,
+            "code": 20924,
+            "comment": 1621,
+            "blank": 1709,
+            "bytes": 836820
+          },
+          "test": {
+            "files": 67,
+            "lines": 6559,
+            "code": 5773,
+            "comment": 130,
+            "blank": 656,
+            "bytes": 242065
+          },
+          "generated": {
+            "files": 1,
+            "lines": 7809,
+            "code": 5535,
+            "comment": 2273,
+            "blank": 1,
+            "bytes": 236345
+          }
+        }
+      },
+      "JSON": {
+        "files": 35,
+        "lines": 15150,
+        "code": 15147,
+        "comment": 0,
+        "blank": 3,
+        "bytes": 443001,
+        "categories": {
+          "app": {
+            "files": 34,
+            "lines": 14963,
+            "code": 14960,
+            "comment": 0,
+            "blank": 3,
+            "bytes": 438192
+          },
+          "test": {
+            "files": 1,
+            "lines": 187,
+            "code": 187,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 4809
+          }
+        }
+      },
+      "Markdown": {
+        "files": 134,
+        "lines": 12755,
+        "code": 8956,
+        "comment": 0,
+        "blank": 3799,
+        "bytes": 1808504,
+        "categories": {
+          "docs": {
+            "files": 134,
+            "lines": 12755,
+            "code": 8956,
+            "comment": 0,
+            "blank": 3799,
+            "bytes": 1808504
+          }
+        }
+      },
+      "HTML": {
+        "files": 3,
+        "lines": 1176,
+        "code": 1126,
+        "comment": 10,
+        "blank": 40,
+        "bytes": 259581,
+        "categories": {
+          "app": {
+            "files": 2,
+            "lines": 304,
+            "code": 282,
+            "comment": 10,
+            "blank": 12,
+            "bytes": 176914
+          },
+          "generated": {
+            "files": 1,
+            "lines": 872,
+            "code": 844,
+            "comment": 0,
+            "blank": 28,
+            "bytes": 82667
+          }
+        }
+      },
+      "YAML": {
+        "files": 18,
+        "lines": 735,
+        "code": 562,
+        "comment": 151,
+        "blank": 22,
+        "bytes": 31868,
+        "categories": {
+          "app": {
+            "files": 18,
+            "lines": 735,
+            "code": 562,
+            "comment": 151,
+            "blank": 22,
+            "bytes": 31868
+          }
+        }
+      },
+      "TOML": {
+        "files": 6,
+        "lines": 255,
+        "code": 212,
+        "comment": 5,
+        "blank": 38,
+        "bytes": 7726,
+        "categories": {
+          "app": {
+            "files": 6,
+            "lines": 255,
+            "code": 212,
+            "comment": 5,
+            "blank": 38,
+            "bytes": 7726
+          }
+        }
+      },
+      "License": {
+        "files": 1,
+        "lines": 201,
+        "code": 169,
+        "comment": 0,
+        "blank": 32,
+        "bytes": 11357,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 201,
+            "code": 169,
+            "comment": 0,
+            "blank": 32,
+            "bytes": 11357
+          }
+        }
+      },
+      "Go": {
+        "files": 3,
+        "lines": 199,
+        "code": 163,
+        "comment": 14,
+        "blank": 22,
+        "bytes": 7916,
+        "categories": {
+          "test": {
+            "files": 1,
+            "lines": 72,
+            "code": 65,
+            "comment": 0,
+            "blank": 7,
+            "bytes": 2916
+          },
+          "app": {
+            "files": 2,
+            "lines": 127,
+            "code": 98,
+            "comment": 14,
+            "blank": 15,
+            "bytes": 5000
+          }
+        }
+      },
+      "Dockerfile": {
+        "files": 6,
+        "lines": 223,
+        "code": 148,
+        "comment": 52,
+        "blank": 23,
+        "bytes": 10731,
+        "categories": {
+          "app": {
+            "files": 6,
+            "lines": 223,
+            "code": 148,
+            "comment": 52,
+            "blank": 23,
+            "bytes": 10731
+          }
+        }
+      },
+      "CSS": {
+        "files": 1,
+        "lines": 200,
+        "code": 147,
+        "comment": 33,
+        "blank": 20,
+        "bytes": 6774,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 200,
+            "code": 147,
+            "comment": 33,
+            "blank": 20,
+            "bytes": 6774
+          }
+        }
+      },
+      "JSONL": {
+        "files": 6,
+        "lines": 51,
+        "code": 51,
+        "comment": 0,
+        "blank": 0,
+        "bytes": 23870,
+        "categories": {
+          "test": {
+            "files": 6,
+            "lines": 51,
+            "code": 51,
+            "comment": 0,
+            "blank": 0,
+            "bytes": 23870
+          }
+        }
+      },
+      "INI": {
+        "files": 1,
+        "lines": 41,
+        "code": 31,
+        "comment": 2,
+        "blank": 8,
+        "bytes": 839,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 41,
+            "code": 31,
+            "comment": 2,
+            "blank": 8,
+            "bytes": 839
+          }
+        }
+      },
+      "JavaScript": {
+        "files": 1,
+        "lines": 29,
+        "code": 28,
+        "comment": 0,
+        "blank": 1,
+        "bytes": 878,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 29,
+            "code": 28,
+            "comment": 0,
+            "blank": 1,
+            "bytes": 878
+          }
+        }
+      },
+      "Mako": {
+        "files": 1,
+        "lines": 25,
+        "code": 17,
+        "comment": 0,
+        "blank": 8,
+        "bytes": 580,
+        "categories": {
+          "generated": {
+            "files": 1,
+            "lines": 25,
+            "code": 17,
+            "comment": 0,
+            "blank": 8,
+            "bytes": 580
+          }
+        }
+      },
+      "Docker ignore": {
+        "files": 1,
+        "lines": 18,
+        "code": 16,
+        "comment": 2,
+        "blank": 0,
+        "bytes": 328,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 18,
+            "code": 16,
+            "comment": 2,
+            "blank": 0,
+            "bytes": 328
+          }
+        }
+      },
+      "TypeScript Typings": {
+        "files": 1,
+        "lines": 2,
+        "code": 1,
+        "comment": 1,
+        "blank": 0,
+        "bytes": 130,
+        "categories": {
+          "app": {
+            "files": 1,
+            "lines": 2,
+            "code": 1,
+            "comment": 1,
+            "blank": 0,
+            "bytes": 130
+          }
+        }
+      }
+    },
+    "by_module": {
+      ".": {
+        "files": 195,
+        "lines": 18758,
+        "code": 13877,
+        "comment": 717,
+        "blank": 4164,
+        "bytes": 2111882
+      },
+      "api": {
+        "files": 220,
+        "lines": 37886,
+        "code": 30805,
+        "comment": 2562,
+        "blank": 4519,
+        "bytes": 1465843
+      },
+      "cli": {
+        "files": 65,
+        "lines": 8725,
+        "code": 6364,
+        "comment": 763,
+        "blank": 1598,
+        "bytes": 360638
+      },
+      "core": {
+        "files": 162,
+        "lines": 14437,
+        "code": 9561,
+        "comment": 1966,
+        "blank": 2910,
+        "bytes": 623360
+      },
+      "sdk": {
+        "files": 91,
+        "lines": 9273,
+        "code": 6722,
+        "comment": 1282,
+        "blank": 1269,
+        "bytes": 469390
+      },
+      "web": {
+        "files": 314,
+        "lines": 39234,
+        "code": 32786,
+        "comment": 4058,
+        "blank": 2390,
+        "bytes": 1341962
+      },
+      "worker": {
+        "files": 217,
+        "lines": 26783,
+        "code": 19750,
+        "comment": 2346,
+        "blank": 4687,
+        "bytes": 1312799
+      }
+    },
+    "file_size": {
+      "avg": 95.29,
+      "p95": 215,
+      "max": 12704,
+      "distribution": {
+        "1-50": 427,
+        "51-100": 332,
+        "101-200": 248,
+        "201-300": 71,
+        "301-500": 7,
+        ">500": 2
+      }
+    }
+  },
+  "functions": {
+    "functions": 8233,
+    "length": {
+      "avg": 9.31,
+      "p95": 28,
+      "max": 114,
+      "distribution": {
+        "1-10": 5724,
+        "11-25": 1986,
+        "26-50": 439,
+        "51-100": 80,
+        ">100": 4
+      }
+    },
+    "cyclomatic": {
+      "avg": 2.33,
+      "p95": 7,
+      "max": 23,
+      "distribution": {
+        "1-5": 7548,
+        "6-10": 565,
+        "11-20": 118,
+        "21-50": 2,
+        ">50": 0
+      }
+    },
+    "by_category": {
+      "app": {
+        "functions": 5008,
+        "length": {
+          "avg": 9.72,
+          "p95": 30,
+          "max": 114,
+          "distribution": {
+            "1-10": 3448,
+            "11-25": 1186,
+            "26-50": 304,
+            "51-100": 66,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.79,
+          "p95": 8,
+          "max": 23,
+          "distribution": {
+            "1-5": 4411,
+            "6-10": 498,
+            "11-20": 97,
+            "21-50": 2,
+            ">50": 0
+          }
+        }
+      },
+      "test": {
+        "functions": 3225,
+        "length": {
+          "avg": 8.67,
+          "p95": 25,
+          "max": 77,
+          "distribution": {
+            "1-10": 2276,
+            "11-25": 800,
+            "26-50": 135,
+            "51-100": 14,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.62,
+          "p95": 4,
+          "max": 15,
+          "distribution": {
+            "1-5": 3137,
+            "6-10": 67,
+            "11-20": 21,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      }
+    },
+    "by_language": {
+      "Go": {
+        "functions": 13,
+        "length": {
+          "avg": 9.23,
+          "p95": 33,
+          "max": 33,
+          "distribution": {
+            "1-10": 9,
+            "11-25": 3,
+            "26-50": 1,
+            "51-100": 0,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.54,
+          "p95": 6,
+          "max": 6,
+          "distribution": {
+            "1-5": 12,
+            "6-10": 1,
+            "11-20": 0,
+            "21-50": 0,
+            ">50": 0
+          }
+        }
+      },
+      "Python": {
+        "functions": 5403,
+        "length": {
+          "avg": 9.0,
+          "p95": 24,
+          "max": 79,
+          "distribution": {
+            "1-10": 3725,
+            "11-25": 1453,
+            "26-50": 212,
+            "51-100": 13,
+            ">100": 0
+          }
+        },
+        "cyclomatic": {
+          "avg": 2.55,
+          "p95": 7,
+          "max": 22,
+          "distribution": {
+            "1-5": 4857,
+            "6-10": 454,
+            "11-20": 91,
+            "21-50": 1,
+            ">50": 0
+          }
+        }
+      },
+      "TypeScript": {
+        "functions": 2817,
+        "length": {
+          "avg": 9.91,
+          "p95": 38,
+          "max": 114,
+          "distribution": {
+            "1-10": 1990,
+            "11-25": 530,
+            "26-50": 226,
+            "51-100": 67,
+            ">100": 4
+          }
+        },
+        "cyclomatic": {
+          "avg": 1.92,
+          "p95": 5,
+          "max": 23,
+          "distribution": {
+            "1-5": 2679,
+            "6-10": 110,
+            "11-20": 27,
+            "21-50": 1,
+            ">50": 0
+          }
+        }
+      }
+    }
+  },
+  "duplication": {
+    "percentage": 1.11,
+    "duplicated_lines": 1275,
+    "lines": 115198,
+    "blocks": 140,
+    "largest_blocks": [
+      {
+        "format": "python",
+        "lines": 21,
+        "first": ".fact/workflows/standard.py:60-80",
+        "second": "sdk/src/fact/sdk/template/workflows/standard.py:28-48"
+      },
+      {
+        "format": "python",
+        "lines": 20,
+        "first": "api/tests/test_human.py:58-77",
+        "second": "api/tests/test_interactive.py:66-85"
+      },
+      {
+        "format": "tsx",
+        "lines": 20,
+        "first": "web/src/components/runs/run-columns.tsx:54-73",
+        "second": "web/src/components/tasks/task-runs.tsx:42-61"
+      },
+      {
+        "format": "tsx",
+        "lines": 19,
+        "first": "web/src/components/insights/workflow-insights.test.tsx:128-146",
+        "second": "web/src/routes/insights.test.tsx:103-120"
+      },
+      {
+        "format": "python",
+        "lines": 18,
+        "first": "api/tests/test_human.py:61-78",
+        "second": "api/tests/test_stop.py:40-57"
+      },
+      {
+        "format": "tsx",
+        "lines": 17,
+        "first": "web/src/components/runs/runs-filters.tsx:8-24",
+        "second": "web/src/components/tasks/task-filters.tsx:22-43"
+      },
+      {
+        "format": "python",
+        "lines": 16,
+        "first": "core/tests/test_migration_notification_rules.py:49-64",
+        "second": "core/tests/test_migration_usage_detail.py:52-67"
+      },
+      {
+        "format": "python",
+        "lines": 16,
+        "first": "worker/tests/home_repo.py:39-54",
+        "second": "worker/tests/test_sandboxes.py:57-72"
+      },
+      {
+        "format": "python",
+        "lines": 15,
+        "first": "api/tests/test_closed_runs.py:33-47",
+        "second": "api/tests/test_start_next.py:59-73"
+      },
+      {
+        "format": "python",
+        "lines": 15,
+        "first": "api/tests/test_closed_runs.py:33-47",
+        "second": "api/tests/test_start_next_scheduled.py:41-55"
+      },
+      {
+        "format": "python",
+        "lines": 15,
+        "first": "core/tests/test_claude_account.py:15-29",
+        "second": "core/tests/test_claude_usage.py:128-142"
+      },
+      {
+        "format": "typescript",
+        "lines": 15,
+        "first": "web/src/api/queries.ts:148-162",
+        "second": "web/src/api/run-queries.ts:12-26"
+      },
+      {
+        "format": "tsx",
+        "lines": 15,
+        "first": "web/src/components/settings/project-actions.tsx:34-48",
+        "second": "web/src/components/settings/project-actions.tsx:67-81"
+      },
+      {
+        "format": "docker",
+        "lines": 14,
+        "first": ".fact/sandboxes/python/Dockerfile:8-21",
+        "second": "core/src/fact/core/stock_sandboxes/light/Dockerfile:7-20"
+      },
+      {
+        "format": "python",
+        "lines": 14,
+        "first": ".fact/workflows/plan.py:11-24",
+        "second": "sdk/src/fact/sdk/template/workflows/plan.py:12-25"
+      },
+      {
+        "format": "python",
+        "lines": 14,
+        "first": "api/tests/test_project_task_labels.py:22-35",
+        "second": "api/tests/test_project_tasks.py:41-54"
+      },
+      {
+        "format": "tsx",
+        "lines": 14,
+        "first": "web/src/components/insights/workflow-insights.test.tsx:13-26",
+        "second": "web/src/routes/insights.test.tsx:7-23"
+      },
+      {
+        "format": "typescript",
+        "lines": 13,
+        "first": "web/src/api/planning-queries.ts:90-102",
+        "second": "web/src/api/run-actions.ts:39-50"
+      },
+      {
+        "format": "tsx",
+        "lines": 13,
+        "first": "web/src/components/runs/workflow-filter.tsx:14-26",
+        "second": "web/src/components/shell/user-menu.tsx:111-123"
+      },
+      {
+        "format": "python",
+        "lines": 13,
+        "first": "worker/src/fact/worker/runners/base.py:49-61",
+        "second": "worker/src/fact/worker/runners/docker.py:228-240"
+      }
+    ],
+    "by_format": {
+      "css": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 200,
+        "blocks": 0
+      },
+      "docker": {
+        "percentage": 14.48,
+        "duplicated_lines": 32,
+        "lines": 221,
+        "blocks": 3
+      },
+      "go": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 199,
+        "blocks": 0
+      },
+      "go-module": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 212,
+        "blocks": 0
+      },
+      "ini": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 41,
+        "blocks": 0
+      },
+      "javascript": {
+        "percentage": 0.0,
+        "duplicated_lines": 0,
+        "lines": 29,
+        "blocks": 0
+      },
+      "json": {
+        "percentage": 17.47,
+        "duplicated_lines": 2631,
+        "lines": 15061,
+        "blocks": 78
+      },
+      "markup": {
+        "percentage": 2.04,
+        "duplicated_lines": 24,
+        "lines": 1176,
+        "blocks": 3
+      },
+      "python": {
+        "percentage": 1.2,
+        "duplicated_lines": 1006,
+        "lines": 83785,
+        "blocks": 117
+      },
+      "toml": {
+        "percentage": 12.55,
+        "duplicated_lines": 32,
+        "lines": 255,
+        "blocks": 2
+      },
+      "tsx": {
+        "percentage": 0.83,
+        "duplicated_lines": 188,
+        "lines": 22563,
+        "blocks": 16
+      },
+      "typescript": {
+        "percentage": 0.6,
+        "duplicated_lines": 49,
+        "lines": 8201,
+        "blocks": 4
+      },
+      "yaml": {
+        "percentage": 0.89,
+        "duplicated_lines": 6,
+        "lines": 677,
+        "blocks": 1
+      }
+    }
+  },
+  "markdown": {
+    "files": 134,
+    "lines": 12755,
+    "bytes": 1808504,
+    "agent_instructions": {
+      "files": {
+        "AGENTS.md": {
+          "bytes": 107019,
+          "lines": 313,
+          "tokens": 26754
+        },
+        "CLAUDE.md": {
+          "bytes": 11,
+          "lines": 1,
+          "tokens": 2
+        }
+      },
+      "bytes": 107030,
+      "tokens": 26756,
+      "token_estimate": "bytes / 4"
+    }
+  },
+  "plugins": {
+    "python": {
+      "files": 704,
+      "cognitive_complexity": {
+        "avg": 1.37,
+        "p95": 7,
+        "max": 33,
+        "distribution": {
+          "1-5": 4870,
+          "6-10": 287,
+          "11-20": 73,
+          "21-50": 2,
+          ">50": 0
+        },
+        "functions": 5232,
+        "limit": 15,
+        "over_limit": 13
+      },
+      "dead_code": {
+        "items": 288,
+        "lines": 1864,
+        "by_type": {
+          "attribute": 7,
+          "class": 9,
+          "function": 100,
+          "method": 45,
+          "property": 2,
+          "variable": 125
+        },
+        "min_confidence": 60
+      },
+      "suppressions": {
+        "noqa": 503,
+        "type_ignore": 109
+      },
+      "complexity_cap": {
+        "cap": 10,
+        "source": "pyproject.toml (ruff's default)",
+        "functions": 5135,
+        "at_cap": 8,
+        "over_cap": 6
+      },
+      "type_looseness": {
+        "functions": 5307,
+        "annotated": 5302,
+        "annotated_share": 0.9991,
+        "any": 379,
+        "casts": 2
+      },
+      "dependencies": {
+        "tool": "deptry",
+        "projects": {
+          ".": {
+            "missing": [
+              "PIL",
+              "asyncpg",
+              "boto3",
+              "cryptography",
+              "fact",
+              "fastapi",
+              "httpx",
+              "jwt",
+              "pydantic",
+              "railway_config",
+              "seeded_github",
+              "seeded_history",
+              "seeded_live",
+              "seeded_onboarding",
+              "seeded_planning",
+              "sqlalchemy",
+              "temporalio",
+              "uvicorn"
+            ],
+            "unused": [],
+            "transitive": [],
+            "misplaced_dev": [
+              "moto",
+              "pytest",
+              "railway_sdk"
+            ],
+            "standard_library": []
+          },
+          "api": {
+            "missing": [
+              "cryptography",
+              "fact",
+              "httpx",
+              "jwt",
+              "pydantic",
+              "sqlalchemy",
+              "starlette",
+              "structlog"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "cli": {
+            "missing": [
+              "fact",
+              "google",
+              "pydantic",
+              "sqlalchemy"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "core": {
+            "missing": [
+              "botocore",
+              "dotenv",
+              "fact",
+              "jwt",
+              "pydantic"
+            ],
+            "unused": [
+              "aiosqlite",
+              "asyncpg",
+              "pyjwt"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "sdk": {
+            "missing": [
+              "annotationlib",
+              "fact",
+              "pydantic"
+            ],
+            "unused": [
+              "fact-core"
+            ],
+            "transitive": [
+              "yaml"
+            ],
+            "misplaced_dev": [],
+            "standard_library": []
+          },
+          "worker": {
+            "missing": [
+              "fact",
+              "pydantic"
+            ],
+            "unused": [
+              "fact-core",
+              "fact-sdk"
+            ],
+            "transitive": [],
+            "misplaced_dev": [],
+            "standard_library": []
+          }
+        }
+      },
+      "import_graph": {
+        "tool": "grimp",
+        "packages": {
+          "fact.api": {
+            "package": "fact.api",
+            "path": "api/src/fact/api",
+            "modules": 143,
+            "edges": 489,
+            "fan_in": {
+              "max": 39,
+              "module": "fact.api.auth"
+            },
+            "fan_out": {
+              "max": 47,
+              "module": "fact.api.app"
+            },
+            "cycle_breakers": [
+              [
+                "fact.api.insight_days",
+                "fact.api.insights"
+              ],
+              [
+                "fact.api.insight_merges",
+                "fact.api.insights"
+              ],
+              [
+                "fact.api.insights",
+                "fact.api.routers.run_outputs"
+              ],
+              [
+                "fact.api.run_rows",
+                "fact.api.routers.run_outputs"
+              ],
+              [
+                "fact.api.scheduler",
+                "fact.api.routers.run_start"
+              ]
+            ],
+            "cycles": [
+              [
+                "fact.api.insight_days",
+                "fact.api.insight_merges",
+                "fact.api.insight_workflow",
+                "fact.api.insights",
+                "fact.api.project_activity",
+                "fact.api.routers",
+                "fact.api.run_detail",
+                "fact.api.run_rows",
+                "fact.api.scheduler",
+                "fact.api.task_filter",
+                "fact.api.task_queue",
+                "fact.api.task_schedules",
+                "fact.api.task_schemas",
+                "fact.api.webhooks"
+              ]
+            ],
+            "imports": {
+              "fact.api.__main__": [
+                "fact.api.app"
+              ],
+              "fact.api.app": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.events",
+                "fact.api.factory_versions",
+                "fact.api.middleware",
+                "fact.api.projects",
+                "fact.api.routers.artifacts",
+                "fact.api.routers.auth",
+                "fact.api.routers.github_webhook",
+                "fact.api.routers.health",
+                "fact.api.routers.human",
+                "fact.api.routers.insights",
+                "fact.api.routers.interactive",
+                "fact.api.routers.notifications",
+                "fact.api.routers.onboarding",
+                "fact.api.routers.planning",
+                "fact.api.routers.pool_tokens",
+                "fact.api.routers.presigned",
+                "fact.api.routers.project_activity",
+                "fact.api.routers.project_onboarding",
+                "fact.api.routers.project_settings",
+                "fact.api.routers.project_task_labels",
+                "fact.api.routers.project_task_sync",
+                "fact.api.routers.project_tasks",
+                "fact.api.routers.project_tracker",
+                "fact.api.routers.projects",
+                "fact.api.routers.run_outputs",
+                "fact.api.routers.run_slots",
+                "fact.api.routers.run_start",
+                "fact.api.routers.runner_github",
+                "fact.api.routers.runner_heartbeat",
+                "fact.api.routers.runner_projects",
+                "fact.api.routers.runs",
+                "fact.api.routers.scheduler",
+                "fact.api.routers.search",
+                "fact.api.routers.session",
+                "fact.api.routers.stream",
+                "fact.api.routers.tasks",
+                "fact.api.routers.temporal_tokens",
+                "fact.api.routers.upgrades",
+                "fact.api.routers.usage",
+                "fact.api.routers.version",
+                "fact.api.routers.versions",
+                "fact.api.temporal",
+                "fact.api.temporal_jwt",
+                "fact.api.ui",
+                "fact.api.versions"
+              ],
+              "fact.api.auth": [
+                "fact.api.auth.authenticator",
+                "fact.api.auth.classes",
+                "fact.api.auth.guard"
+              ],
+              "fact.api.auth.authenticator": [
+                "fact.api.auth.classes",
+                "fact.api.auth.pool_tokens",
+                "fact.api.auth.session",
+                "fact.api.auth.supabase"
+              ],
+              "fact.api.auth.guard": [
+                "fact.api.auth.authenticator",
+                "fact.api.auth.classes",
+                "fact.api.auth.session",
+                "fact.api.auth.webhook"
+              ],
+              "fact.api.auth.policy": [
+                "fact.api.auth.access",
+                "fact.api.auth.authenticator",
+                "fact.api.auth.guard",
+                "fact.api.auth.resolvers",
+                "fact.api.auth.webhook"
+              ],
+              "fact.api.auth.resolvers": [
+                "fact.api.mirror.store"
+              ],
+              "fact.api.auth.scope": [
+                "fact.api.auth.authenticator",
+                "fact.api.pools",
+                "fact.api.projects"
+              ],
+              "fact.api.candidates": [
+                "fact.api.capacity",
+                "fact.api.failure_cap",
+                "fact.api.mirror.compute",
+                "fact.api.pools",
+                "fact.api.run_counts"
+              ],
+              "fact.api.config_lines": [
+                "fact.api.schemas"
+              ],
+              "fact.api.drafts": [
+                "fact.api.internal_tasks",
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve",
+                "fact.api.run_start"
+              ],
+              "fact.api.failure_cap": [
+                "fact.api.mirror.store",
+                "fact.api.projects",
+                "fact.api.run_counts",
+                "fact.api.task_ref",
+                "fact.api.task_sources"
+              ],
+              "fact.api.insight_days": [
+                "fact.api.insight_schemas",
+                "fact.api.insights"
+              ],
+              "fact.api.insight_figures": [
+                "fact.api.insight_schemas",
+                "fact.api.insight_stages",
+                "fact.api.run_totals"
+              ],
+              "fact.api.insight_merges": [
+                "fact.api.insight_schemas",
+                "fact.api.insights"
+              ],
+              "fact.api.insight_schemas": [
+                "fact.api.run_schemas"
+              ],
+              "fact.api.insight_stages": [
+                "fact.api.insight_schemas",
+                "fact.api.insight_usage",
+                "fact.api.run_totals"
+              ],
+              "fact.api.insight_usage": [
+                "fact.api.insight_schemas"
+              ],
+              "fact.api.insight_versions": [
+                "fact.api.insight_figures",
+                "fact.api.insight_schemas",
+                "fact.api.insight_stages"
+              ],
+              "fact.api.insight_workflow": [
+                "fact.api.insight_figures",
+                "fact.api.insight_merges",
+                "fact.api.insight_schemas",
+                "fact.api.insight_stages",
+                "fact.api.insight_usage",
+                "fact.api.insight_versions",
+                "fact.api.insights",
+                "fact.api.run_schemas"
+              ],
+              "fact.api.insights": [
+                "fact.api.insight_days",
+                "fact.api.insight_merges",
+                "fact.api.insight_schemas",
+                "fact.api.insight_stages",
+                "fact.api.insight_usage",
+                "fact.api.routers.run_outputs",
+                "fact.api.run_rows"
+              ],
+              "fact.api.internal_tasks": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.store"
+              ],
+              "fact.api.middleware": [
+                "fact.api.body_capture"
+              ],
+              "fact.api.mirror.compute": [
+                "fact.api.mirror.store"
+              ],
+              "fact.api.mirror.graphql": [
+                "fact.api.mirror.issue"
+              ],
+              "fact.api.mirror.hydrate": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.graphql",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store"
+              ],
+              "fact.api.mirror.internal": [
+                "fact.api.held_notifications",
+                "fact.api.mirror.compute",
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve"
+              ],
+              "fact.api.mirror.refresh": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.hydrate",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store"
+              ],
+              "fact.api.mirror.repos": [
+                "fact.api.project_home"
+              ],
+              "fact.api.mirror.store": [
+                "fact.api.held_notifications",
+                "fact.api.mirror.issue",
+                "fact.api.notification_resolve"
+              ],
+              "fact.api.notification_resolve": [
+                "fact.api.events"
+              ],
+              "fact.api.notification_sweep": [
+                "fact.api.held_notifications",
+                "fact.api.notification_resolve"
+              ],
+              "fact.api.onboarding": [
+                "fact.api.internal_tasks",
+                "fact.api.mirror.compute",
+                "fact.api.mirror.store",
+                "fact.api.project_home",
+                "fact.api.projects"
+              ],
+              "fact.api.openapi_compat": [
+                "fact.api.app"
+              ],
+              "fact.api.planning_expiry": [
+                "fact.api.run_start",
+                "fact.api.temporal"
+              ],
+              "fact.api.pool_lock": [
+                "fact.api.pool_advisory"
+              ],
+              "fact.api.pools": [
+                "fact.api.capacity",
+                "fact.api.project_home",
+                "fact.api.projects",
+                "fact.api.run_counts"
+              ],
+              "fact.api.project_activity": [
+                "fact.api.insight_stages",
+                "fact.api.scheduler"
+              ],
+              "fact.api.project_delete": [
+                "fact.api.events",
+                "fact.api.mirror.compute",
+                "fact.api.mirror.store",
+                "fact.api.run_counts",
+                "fact.api.schedule_firing",
+                "fact.api.temporal"
+              ],
+              "fact.api.project_home": [
+                "fact.api.workflow_steps"
+              ],
+              "fact.api.project_schedules": [
+                "fact.api.project_home"
+              ],
+              "fact.api.routers.artifacts": [
+                "fact.api.auth",
+                "fact.api.auth.scope",
+                "fact.api.deps"
+              ],
+              "fact.api.routers.auth": [
+                "fact.api.auth",
+                "fact.api.auth.guard",
+                "fact.api.auth.session",
+                "fact.api.auth.sign_in"
+              ],
+              "fact.api.routers.github_webhook": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.webhooks"
+              ],
+              "fact.api.routers.health": [
+                "fact.api.auth"
+              ],
+              "fact.api.routers.human": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.events",
+                "fact.api.scheduler",
+                "fact.api.stopped_run",
+                "fact.api.temporal"
+              ],
+              "fact.api.routers.insights": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.insight_schemas",
+                "fact.api.insight_workflow",
+                "fact.api.insights"
+              ],
+              "fact.api.routers.interactive": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.deps",
+                "fact.api.routers.human"
+              ],
+              "fact.api.routers.notifications": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.notification_resolve"
+              ],
+              "fact.api.routers.onboarding": [
+                "fact.api.auth",
+                "fact.api.deps"
+              ],
+              "fact.api.routers.planning": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.drafts",
+                "fact.api.mirror.store",
+                "fact.api.projects",
+                "fact.api.routers.run_start"
+              ],
+              "fact.api.routers.pool_tokens": [
+                "fact.api.auth",
+                "fact.api.auth.pool_tokens",
+                "fact.api.capacity",
+                "fact.api.deps"
+              ],
+              "fact.api.routers.presigned": [
+                "fact.api.auth",
+                "fact.api.routers.artifacts"
+              ],
+              "fact.api.routers.project_activity": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.project_activity"
+              ],
+              "fact.api.routers.project_onboarding": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.mirror.internal",
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve",
+                "fact.api.onboarding",
+                "fact.api.project_delete",
+                "fact.api.project_home",
+                "fact.api.projects",
+                "fact.api.routers.projects",
+                "fact.api.routers.run_outputs",
+                "fact.api.routers.run_start",
+                "fact.api.run_schemas",
+                "fact.api.run_start",
+                "fact.api.scheduler",
+                "fact.api.schemas",
+                "fact.api.stopped_run",
+                "fact.api.temporal"
+              ],
+              "fact.api.routers.project_settings": [
+                "fact.api.auth",
+                "fact.api.config_lines",
+                "fact.api.deps",
+                "fact.api.project_home",
+                "fact.api.projects",
+                "fact.api.schemas",
+                "fact.api.workflow_steps"
+              ],
+              "fact.api.routers.project_task_labels": [
+                "fact.api.auth",
+                "fact.api.routers.project_tasks",
+                "fact.api.task_schemas"
+              ],
+              "fact.api.routers.project_task_sync": [
+                "fact.api.auth",
+                "fact.api.projects",
+                "fact.api.routers.project_tasks",
+                "fact.api.routers.tasks"
+              ],
+              "fact.api.routers.project_tasks": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.mirror.internal",
+                "fact.api.mirror.refresh",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store",
+                "fact.api.projects",
+                "fact.api.routers.run_outputs",
+                "fact.api.routers.tasks",
+                "fact.api.run_rows",
+                "fact.api.run_schemas",
+                "fact.api.run_start",
+                "fact.api.scheduler",
+                "fact.api.task_filter",
+                "fact.api.task_needs",
+                "fact.api.task_queue",
+                "fact.api.task_ref",
+                "fact.api.task_run_waits",
+                "fact.api.task_schedules",
+                "fact.api.task_schemas",
+                "fact.api.task_totals"
+              ],
+              "fact.api.routers.project_tracker": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.project_home",
+                "fact.api.projects",
+                "fact.api.tracker_links"
+              ],
+              "fact.api.routers.projects": [
+                "fact.api.auth",
+                "fact.api.config_lines",
+                "fact.api.deps",
+                "fact.api.pools",
+                "fact.api.project_delete",
+                "fact.api.project_home",
+                "fact.api.projects",
+                "fact.api.scheduler",
+                "fact.api.schemas"
+              ],
+              "fact.api.routers.run_outputs": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.notification_resolve",
+                "fact.api.run_schemas"
+              ],
+              "fact.api.routers.run_slots": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.run_totals",
+                "fact.api.scheduler"
+              ],
+              "fact.api.routers.run_start": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.failure_cap",
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve",
+                "fact.api.pools",
+                "fact.api.projects",
+                "fact.api.run_counts",
+                "fact.api.run_start",
+                "fact.api.slots",
+                "fact.api.task_ref",
+                "fact.api.task_sources",
+                "fact.api.temporal"
+              ],
+              "fact.api.routers.runner_github": [
+                "fact.api.auth",
+                "fact.api.auth.scope",
+                "fact.api.deps",
+                "fact.api.mirror.store",
+                "fact.api.pools",
+                "fact.api.project_home",
+                "fact.api.projects"
+              ],
+              "fact.api.routers.runner_heartbeat": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.capacity",
+                "fact.api.deps",
+                "fact.api.scheduler"
+              ],
+              "fact.api.routers.runner_projects": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.auth.scope",
+                "fact.api.deps",
+                "fact.api.notification_resolve",
+                "fact.api.projects",
+                "fact.api.routers.notifications",
+                "fact.api.routers.scheduler",
+                "fact.api.run_counts"
+              ],
+              "fact.api.routers.runs": [
+                "fact.api.auth",
+                "fact.api.auth.scope",
+                "fact.api.deps",
+                "fact.api.drafts",
+                "fact.api.notification_resolve",
+                "fact.api.routers.run_outputs",
+                "fact.api.run_detail",
+                "fact.api.run_rows",
+                "fact.api.run_schemas",
+                "fact.api.run_totals",
+                "fact.api.scheduler",
+                "fact.api.slots",
+                "fact.api.task_needs"
+              ],
+              "fact.api.routers.scheduler": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.run_counts",
+                "fact.api.scheduler",
+                "fact.api.scheduler_switch"
+              ],
+              "fact.api.routers.search": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.mirror.compute",
+                "fact.api.run_start"
+              ],
+              "fact.api.routers.session": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.auth.guard",
+                "fact.api.auth.session",
+                "fact.api.auth.supabase"
+              ],
+              "fact.api.routers.stream": [
+                "fact.api.auth",
+                "fact.api.events"
+              ],
+              "fact.api.routers.tasks": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.mirror.internal",
+                "fact.api.mirror.refresh",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store",
+                "fact.api.projects",
+                "fact.api.scheduler"
+              ],
+              "fact.api.routers.temporal_tokens": [
+                "fact.api.auth",
+                "fact.api.auth.scope",
+                "fact.api.temporal_jwt"
+              ],
+              "fact.api.routers.upgrades": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.upgrade_restarts"
+              ],
+              "fact.api.routers.usage": [
+                "fact.api.auth",
+                "fact.api.auth.authenticator",
+                "fact.api.deps",
+                "fact.api.usage_reads"
+              ],
+              "fact.api.routers.version": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.factory_versions"
+              ],
+              "fact.api.routers.versions": [
+                "fact.api.auth",
+                "fact.api.deps",
+                "fact.api.versions"
+              ],
+              "fact.api.run_counts": [
+                "fact.api.run_start"
+              ],
+              "fact.api.run_detail": [
+                "fact.api.run_rows",
+                "fact.api.run_schemas",
+                "fact.api.run_start",
+                "fact.api.tracker_links"
+              ],
+              "fact.api.run_rows": [
+                "fact.api.routers.run_outputs",
+                "fact.api.run_schemas",
+                "fact.api.tracker_links"
+              ],
+              "fact.api.run_start": [
+                "fact.api.mirror.internal",
+                "fact.api.mirror.store",
+                "fact.api.project_home",
+                "fact.api.project_schedules",
+                "fact.api.task_ref"
+              ],
+              "fact.api.run_totals": [
+                "fact.api.events"
+              ],
+              "fact.api.schedule_firing": [
+                "fact.api.temporal"
+              ],
+              "fact.api.scheduler": [
+                "fact.api.candidates",
+                "fact.api.capacity",
+                "fact.api.failure_cap",
+                "fact.api.mirror.hydrate",
+                "fact.api.mirror.repos",
+                "fact.api.pool_lock",
+                "fact.api.pools",
+                "fact.api.projects",
+                "fact.api.routers.run_start",
+                "fact.api.run_counts",
+                "fact.api.scheduler_switch",
+                "fact.api.slots"
+              ],
+              "fact.api.slots": [
+                "fact.api.temporal"
+              ],
+              "fact.api.stopped_run": [
+                "fact.api.drafts",
+                "fact.api.failure_cap",
+                "fact.api.notification_resolve",
+                "fact.api.projects",
+                "fact.api.run_start",
+                "fact.api.run_totals",
+                "fact.api.slots",
+                "fact.api.task_ref",
+                "fact.api.task_sources"
+              ],
+              "fact.api.sync.__main__": [
+                "fact.api.auth",
+                "fact.api.events",
+                "fact.api.sync.budget",
+                "fact.api.sync.run",
+                "fact.api.temporal"
+              ],
+              "fact.api.sync.actions": [
+                "fact.api.mirror.compute",
+                "fact.api.mirror.repos"
+              ],
+              "fact.api.sync.budget": [
+                "fact.api.mirror.repos"
+              ],
+              "fact.api.sync.changes": [
+                "fact.api.mirror.issue",
+                "fact.api.mirror.store",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.closed_runs": [
+                "fact.api.drafts",
+                "fact.api.notification_resolve",
+                "fact.api.routers.run_outputs",
+                "fact.api.run_schemas",
+                "fact.api.run_totals",
+                "fact.api.scheduler",
+                "fact.api.slots",
+                "fact.api.stopped_run",
+                "fact.api.temporal"
+              ],
+              "fact.api.sync.github": [
+                "fact.api.sync.budget"
+              ],
+              "fact.api.sync.pull_requests": [
+                "fact.api.notification_resolve",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.relations": [
+                "fact.api.mirror.graphql",
+                "fact.api.mirror.store",
+                "fact.api.sync.budget",
+                "fact.api.sync.github"
+              ],
+              "fact.api.sync.run": [
+                "fact.api.held_notifications",
+                "fact.api.mirror.compute",
+                "fact.api.mirror.repos",
+                "fact.api.notification_sweep",
+                "fact.api.planning_expiry",
+                "fact.api.projects",
+                "fact.api.schedule_firing",
+                "fact.api.scheduler",
+                "fact.api.slots",
+                "fact.api.sync.actions",
+                "fact.api.sync.budget",
+                "fact.api.sync.changes",
+                "fact.api.sync.closed_runs",
+                "fact.api.sync.pull_requests",
+                "fact.api.sync.relations",
+                "fact.api.sync.schedules",
+                "fact.api.temporal",
+                "fact.api.webhooks.deliveries"
+              ],
+              "fact.api.sync.schedules": [
+                "fact.api.mirror.store",
+                "fact.api.notification_resolve",
+                "fact.api.project_home",
+                "fact.api.project_schedules",
+                "fact.api.sync.budget"
+              ],
+              "fact.api.task_filter": [
+                "fact.api.task_schemas"
+              ],
+              "fact.api.task_needs": [
+                "fact.api.run_schemas"
+              ],
+              "fact.api.task_queue": [
+                "fact.api.mirror.compute",
+                "fact.api.scheduler",
+                "fact.api.tracker_links"
+              ],
+              "fact.api.task_ref": [
+                "fact.api.project_home"
+              ],
+              "fact.api.task_run_waits": [
+                "fact.api.run_schemas"
+              ],
+              "fact.api.task_schedules": [
+                "fact.api.projects",
+                "fact.api.task_schemas",
+                "fact.api.temporal",
+                "fact.api.tracker_links"
+              ],
+              "fact.api.task_schemas": [
+                "fact.api.run_schemas",
+                "fact.api.task_queue",
+                "fact.api.task_run_waits",
+                "fact.api.task_totals"
+              ],
+              "fact.api.task_sources": [
+                "fact.api.mirror.internal",
+                "fact.api.task_ref"
+              ],
+              "fact.api.versions": [
+                "fact.api.temporal"
+              ],
+              "fact.api.webhooks": [
+                "fact.api.webhooks.dispatch"
+              ],
+              "fact.api.webhooks.dispatch": [
+                "fact.api.webhooks.deliveries",
+                "fact.api.webhooks.issues",
+                "fact.api.webhooks.payloads",
+                "fact.api.webhooks.wake"
+              ],
+              "fact.api.webhooks.issues": [
+                "fact.api.mirror.refresh",
+                "fact.api.mirror.repos",
+                "fact.api.mirror.store",
+                "fact.api.projects",
+                "fact.api.scheduler",
+                "fact.api.webhooks.payloads"
+              ],
+              "fact.api.webhooks.wake": [
+                "fact.api.run_counts",
+                "fact.api.temporal",
+                "fact.api.webhooks.payloads"
+              ]
+            }
+          },
+          "fact.cli": {
+            "package": "fact.cli",
+            "path": "cli/src/fact/cli",
+            "modules": 35,
+            "edges": 108,
+            "fan_in": {
+              "max": 12,
+              "module": "fact.cli.supervisor"
+            },
+            "fan_out": {
+              "max": 15,
+              "module": "fact.cli.dev"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "fact.cli.api_follow": [
+                "fact.cli.drainage",
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.breaking": [
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.restarts",
+                "fact.cli.supervisor",
+                "fact.cli.upgrade_api",
+                "fact.cli.use"
+              ],
+              "fact.cli.cleanup": [
+                "fact.cli.cleanup_pins",
+                "fact.cli.dev",
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.removal",
+                "fact.cli.retention",
+                "fact.cli.sandbox_cleanup",
+                "fact.cli.temporal_admin"
+              ],
+              "fact.cli.cleanup_pins": [
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.removal"
+              ],
+              "fact.cli.cloud_upgrade": [
+                "fact.cli.generations",
+                "fact.cli.restarts",
+                "fact.cli.supervisor",
+                "fact.cli.upgrade_api"
+              ],
+              "fact.cli.dev": [
+                "fact.cli.breaking",
+                "fact.cli.console",
+                "fact.cli.dev_commands",
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.follow",
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.relaunch",
+                "fact.cli.sign_in",
+                "fact.cli.supervisor",
+                "fact.cli.task_sync",
+                "fact.cli.temporal_admin",
+                "fact.cli.use",
+                "fact.cli.web_dev"
+              ],
+              "fact.cli.dev_commands": [
+                "fact.cli.processes",
+                "fact.cli.use"
+              ],
+              "fact.cli.follow": [
+                "fact.cli.breaking",
+                "fact.cli.generations",
+                "fact.cli.supervisor",
+                "fact.cli.upgrade_api",
+                "fact.cli.use"
+              ],
+              "fact.cli.generations": [
+                "fact.cli.drainage",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.main": [
+                "fact.cli.cleanup",
+                "fact.cli.dev",
+                "fact.cli.reset",
+                "fact.cli.runner",
+                "fact.cli.scheduler",
+                "fact.cli.shutdown",
+                "fact.cli.use",
+                "fact.cli.versions"
+              ],
+              "fact.cli.relaunch": [
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.reset": [
+                "fact.cli.cleanup",
+                "fact.cli.dev",
+                "fact.cli.dev_lock",
+                "fact.cli.removal",
+                "fact.cli.sandbox_cleanup",
+                "fact.cli.temporal_admin"
+              ],
+              "fact.cli.restarts": [
+                "fact.cli.upgrade_api"
+              ],
+              "fact.cli.retention": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.runner": [
+                "fact.cli.api_client",
+                "fact.cli.api_follow",
+                "fact.cli.cloud_upgrade",
+                "fact.cli.console",
+                "fact.cli.dev_commands",
+                "fact.cli.dev_lock",
+                "fact.cli.drainage",
+                "fact.cli.generations",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.use",
+                "fact.cli.worker_pins"
+              ],
+              "fact.cli.sandbox_cleanup": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.scheduler": [
+                "fact.cli.api_client"
+              ],
+              "fact.cli.shutdown": [
+                "fact.cli.dev",
+                "fact.cli.processes"
+              ],
+              "fact.cli.sign_in": [
+                "fact.cli.api_client",
+                "fact.cli.supervisor",
+                "fact.cli.web_dev"
+              ],
+              "fact.cli.supervisor": [
+                "fact.cli.console",
+                "fact.cli.processes"
+              ],
+              "fact.cli.task_sync": [
+                "fact.cli.dev_commands",
+                "fact.cli.supervisor"
+              ],
+              "fact.cli.temporal_admin": [
+                "fact.cli.drainage",
+                "fact.cli.supervisor"
+              ],
+              "fact.cli.upgrade_api": [
+                "fact.cli.api_client"
+              ],
+              "fact.cli.use": [
+                "fact.cli.removal"
+              ],
+              "fact.cli.versions": [
+                "fact.cli.api_client",
+                "fact.cli.use"
+              ],
+              "fact.cli.web_dev": [
+                "fact.cli.console",
+                "fact.cli.dev_commands",
+                "fact.cli.job_object",
+                "fact.cli.processes",
+                "fact.cli.supervisor",
+                "fact.cli.use"
+              ],
+              "fact.cli.worker_pins": [
+                "fact.cli.use"
+              ]
+            }
+          },
+          "fact.core": {
+            "package": "fact.core",
+            "path": "core/src/fact/core",
+            "modules": 76,
+            "edges": 138,
+            "fan_in": {
+              "max": 20,
+              "module": "fact.core.types"
+            },
+            "fan_out": {
+              "max": 10,
+              "module": "fact.core.tasks.github_issues"
+            },
+            "cycle_breakers": [
+              [
+                "fact.core.proposal",
+                "fact.core.tasks.base"
+              ]
+            ],
+            "cycles": [
+              [
+                "fact.core.activity_contract",
+                "fact.core.proposal",
+                "fact.core.tasks"
+              ]
+            ],
+            "imports": {
+              "fact.core.activity_contract": [
+                "fact.core.activity_inputs",
+                "fact.core.change_set_inputs",
+                "fact.core.conversation",
+                "fact.core.proposal",
+                "fact.core.review_inputs",
+                "fact.core.session_inputs",
+                "fact.core.types"
+              ],
+              "fact.core.activity_inputs": [
+                "fact.core.enums",
+                "fact.core.gates",
+                "fact.core.types"
+              ],
+              "fact.core.artifacts": [
+                "fact.core.presign"
+              ],
+              "fact.core.auth_models": [
+                "fact.core.db"
+              ],
+              "fact.core.change_set_inputs": [
+                "fact.core.activity_inputs",
+                "fact.core.classification",
+                "fact.core.types"
+              ],
+              "fact.core.claude_account": [
+                "fact.core.claude_usage"
+              ],
+              "fact.core.conversation_models": [
+                "fact.core.db"
+              ],
+              "fact.core.db": [
+                "fact.core.settings"
+              ],
+              "fact.core.factory_project": [
+                "fact.core.settings"
+              ],
+              "fact.core.factory_sha": [
+                "fact.core.settings"
+              ],
+              "fact.core.gates": [
+                "fact.core.conversation",
+                "fact.core.enums"
+              ],
+              "fact.core.generations": [
+                "fact.core.activity_contract"
+              ],
+              "fact.core.github": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.github.etags",
+                "fact.core.github.labels"
+              ],
+              "fact.core.github.app": [
+                "fact.core.github.client",
+                "fact.core.github.etags",
+                "fact.core.logging",
+                "fact.core.settings"
+              ],
+              "fact.core.github.labels": [
+                "fact.core.github.app"
+              ],
+              "fact.core.local_auth": [
+                "fact.core.settings"
+              ],
+              "fact.core.logging": [
+                "fact.core.logging_gcp",
+                "fact.core.settings"
+              ],
+              "fact.core.migrate": [
+                "fact.core.db",
+                "fact.core.logging",
+                "fact.core.settings"
+              ],
+              "fact.core.models": [
+                "fact.core.auth_models",
+                "fact.core.conversation_models",
+                "fact.core.db",
+                "fact.core.enums",
+                "fact.core.runner_models",
+                "fact.core.usage_models",
+                "fact.core.version_models",
+                "fact.core.webhook_models"
+              ],
+              "fact.core.onboarding": [
+                "fact.core.pools",
+                "fact.core.types"
+              ],
+              "fact.core.project_config": [
+                "fact.core.experiments",
+                "fact.core.factory_project",
+                "fact.core.pools",
+                "fact.core.settings",
+                "fact.core.step_defaults",
+                "fact.core.types",
+                "fact.core.version"
+              ],
+              "fact.core.proposal": [
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.review_inputs": [
+                "fact.core.types"
+              ],
+              "fact.core.runner_auth": [
+                "fact.core.local_auth",
+                "fact.core.settings"
+              ],
+              "fact.core.runner_models": [
+                "fact.core.db"
+              ],
+              "fact.core.s3_artifacts": [
+                "fact.core.artifacts",
+                "fact.core.presign",
+                "fact.core.settings"
+              ],
+              "fact.core.schedule_config": [
+                "fact.core.project_config",
+                "fact.core.types"
+              ],
+              "fact.core.scheduler": [
+                "fact.core.capacity",
+                "fact.core.enums",
+                "fact.core.holds",
+                "fact.core.types"
+              ],
+              "fact.core.scrub": [
+                "fact.core.settings"
+              ],
+              "fact.core.session_inputs": [
+                "fact.core.types"
+              ],
+              "fact.core.settings": [
+                "fact.core.pools"
+              ],
+              "fact.core.step_protocol": [
+                "fact.core.activity_inputs",
+                "fact.core.types"
+              ],
+              "fact.core.tasks": [
+                "fact.core.tasks.base",
+                "fact.core.tasks.github_issues",
+                "fact.core.tasks.internal",
+                "fact.core.tasks.views"
+              ],
+              "fact.core.tasks.base": [
+                "fact.core.github.app",
+                "fact.core.project_config",
+                "fact.core.settings",
+                "fact.core.tasks.github_issues",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.events": [
+                "fact.core.activity_contract",
+                "fact.core.holds",
+                "fact.core.tasks.base"
+              ],
+              "fact.core.tasks.github_creates": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.tasks.github_fields"
+              ],
+              "fact.core.tasks.github_fields": [
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_issues": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.holds",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.tasks.github_creates",
+                "fact.core.tasks.github_fields",
+                "fact.core.tasks.github_views",
+                "fact.core.tasks.github_writes",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_views": [
+                "fact.core.github.app",
+                "fact.core.tasks.github_fields",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.github_writes": [
+                "fact.core.github.app",
+                "fact.core.github.client",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.internal": [
+                "fact.core.holds",
+                "fact.core.logging",
+                "fact.core.tasks.base",
+                "fact.core.tasks.views",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.proposals": [
+                "fact.core.github.labels",
+                "fact.core.holds",
+                "fact.core.proposal",
+                "fact.core.tasks.base",
+                "fact.core.tasks.github_fields",
+                "fact.core.tasks.github_writes",
+                "fact.core.types"
+              ],
+              "fact.core.tasks.views": [
+                "fact.core.types"
+              ],
+              "fact.core.types": [
+                "fact.core.enums",
+                "fact.core.experiments",
+                "fact.core.pools",
+                "fact.core.step_defaults"
+              ],
+              "fact.core.usage_models": [
+                "fact.core.db"
+              ],
+              "fact.core.usage_reserve": [
+                "fact.core.claude_usage",
+                "fact.core.settings"
+              ],
+              "fact.core.version_models": [
+                "fact.core.db"
+              ],
+              "fact.core.webhook_models": [
+                "fact.core.db"
+              ],
+              "fact.core.workflow_config": [
+                "fact.core.project_config",
+                "fact.core.types"
+              ]
+            }
+          },
+          "fact.sdk": {
+            "package": "fact.sdk",
+            "path": "sdk/src/fact/sdk",
+            "modules": 46,
+            "edges": 142,
+            "fan_in": {
+              "max": 16,
+              "module": "fact.sdk.component"
+            },
+            "fan_out": {
+              "max": 20,
+              "module": "fact.sdk.run"
+            },
+            "cycle_breakers": [
+              [
+                "fact.sdk.base",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.change_set_flow",
+                "fact.sdk.change_set_step"
+              ],
+              [
+                "fact.sdk.change_set_flow",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.checks",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.human",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.interactive",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.library_stages",
+                "fact.sdk.asking"
+              ],
+              [
+                "fact.sdk.library_stages",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.long_waits",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.review_wait",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.script",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.slots",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.steps",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.stop",
+                "fact.sdk.run"
+              ],
+              [
+                "fact.sdk.wakes",
+                "fact.sdk.run"
+              ]
+            ],
+            "cycles": [
+              [
+                "fact.sdk.agents",
+                "fact.sdk.asking",
+                "fact.sdk.base",
+                "fact.sdk.base_sync",
+                "fact.sdk.checkpoints",
+                "fact.sdk.checks",
+                "fact.sdk.classify",
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.human",
+                "fact.sdk.interactive",
+                "fact.sdk.library_stages",
+                "fact.sdk.lifecycle",
+                "fact.sdk.long_waits",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.script",
+                "fact.sdk.slots",
+                "fact.sdk.steps",
+                "fact.sdk.stop",
+                "fact.sdk.task_status",
+                "fact.sdk.wakes"
+              ],
+              [
+                "fact.sdk.change_set_flow",
+                "fact.sdk.change_set_step"
+              ]
+            ],
+            "imports": {
+              "fact.sdk": [
+                "fact.sdk.base",
+                "fact.sdk.change_set_step",
+                "fact.sdk.checks",
+                "fact.sdk.interactive",
+                "fact.sdk.onboarding",
+                "fact.sdk.review",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.agents": [
+                "fact.sdk.asking",
+                "fact.sdk.component",
+                "fact.sdk.sessions",
+                "fact.sdk.step_defaults"
+              ],
+              "fact.sdk.api_snapshot": [
+                "fact.sdk"
+              ],
+              "fact.sdk.asking": [
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.base": [
+                "fact.sdk.failures",
+                "fact.sdk.library_stages",
+                "fact.sdk.outcomes",
+                "fact.sdk.review",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.base_sync": [
+                "fact.sdk.component",
+                "fact.sdk.outcomes"
+              ],
+              "fact.sdk.change_set_flow": [
+                "fact.sdk.change_set_step",
+                "fact.sdk.checks",
+                "fact.sdk.failures",
+                "fact.sdk.outcomes",
+                "fact.sdk.review",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.change_set_step": [
+                "fact.sdk.base_sync",
+                "fact.sdk.change_set",
+                "fact.sdk.change_set_flow",
+                "fact.sdk.classify",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review",
+                "fact.sdk.review_wait",
+                "fact.sdk.run",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.check": [
+                "fact.sdk.check_schedules",
+                "fact.sdk.check_source",
+                "fact.sdk.check_workflow_files",
+                "fact.sdk.check_workflows"
+              ],
+              "fact.sdk.check_schedules": [
+                "fact.sdk.base",
+                "fact.sdk.check_source",
+                "fact.sdk.check_workflows"
+              ],
+              "fact.sdk.check_source": [
+                "fact.sdk"
+              ],
+              "fact.sdk.check_workflow_files": [
+                "fact.sdk.base",
+                "fact.sdk.check_source",
+                "fact.sdk.check_workflows"
+              ],
+              "fact.sdk.check_workflows": [
+                "fact.sdk.base",
+                "fact.sdk.change_set_step",
+                "fact.sdk.check_source",
+                "fact.sdk.checks",
+                "fact.sdk.interactive",
+                "fact.sdk.script",
+                "fact.sdk.stages",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.checkpoints": [
+                "fact.sdk.activities",
+                "fact.sdk.component",
+                "fact.sdk.outcomes"
+              ],
+              "fact.sdk.checks": [
+                "fact.sdk.asking",
+                "fact.sdk.failures",
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.script",
+                "fact.sdk.step_defaults",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.classification": [
+                "fact.sdk.failures",
+                "fact.sdk.review"
+              ],
+              "fact.sdk.classify": [
+                "fact.sdk.classification",
+                "fact.sdk.component",
+                "fact.sdk.review"
+              ],
+              "fact.sdk.component": [
+                "fact.sdk.run"
+              ],
+              "fact.sdk.converse": [
+                "fact.sdk.component",
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.human": [
+                "fact.sdk.component",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.interactive": [
+                "fact.sdk.agents",
+                "fact.sdk.component",
+                "fact.sdk.interactive_turns",
+                "fact.sdk.run",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.library_stages": [
+                "fact.sdk.asking",
+                "fact.sdk.checkpoints",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.lifecycle": [
+                "fact.sdk.component",
+                "fact.sdk.outcomes"
+              ],
+              "fact.sdk.long_waits": [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.onboarding": [
+                "fact.sdk.base",
+                "fact.sdk.run",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.pull_requests": [
+                "fact.sdk.change_set",
+                "fact.sdk.component"
+              ],
+              "fact.sdk.review": [
+                "fact.sdk.failures"
+              ],
+              "fact.sdk.review_wait": [
+                "fact.sdk.component",
+                "fact.sdk.converse",
+                "fact.sdk.failures",
+                "fact.sdk.human",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.run": [
+                "fact.sdk.activities",
+                "fact.sdk.agents",
+                "fact.sdk.asking",
+                "fact.sdk.base",
+                "fact.sdk.base_sync",
+                "fact.sdk.checkpoints",
+                "fact.sdk.checks",
+                "fact.sdk.classify",
+                "fact.sdk.converse",
+                "fact.sdk.human",
+                "fact.sdk.interactive",
+                "fact.sdk.lifecycle",
+                "fact.sdk.long_waits",
+                "fact.sdk.outcomes",
+                "fact.sdk.pull_requests",
+                "fact.sdk.review_wait",
+                "fact.sdk.slots",
+                "fact.sdk.stop",
+                "fact.sdk.task_status",
+                "fact.sdk.wakes"
+              ],
+              "fact.sdk.script": [
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.steps"
+              ],
+              "fact.sdk.slots": [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.steps": [
+                "fact.sdk.base",
+                "fact.sdk.outcomes",
+                "fact.sdk.run",
+                "fact.sdk.stages"
+              ],
+              "fact.sdk.stop": [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ],
+              "fact.sdk.task_status": [
+                "fact.sdk.component"
+              ],
+              "fact.sdk.wakes": [
+                "fact.sdk.component",
+                "fact.sdk.run"
+              ]
+            }
+          },
+          "fact.worker": {
+            "package": "fact.worker",
+            "path": "worker/src/fact/worker",
+            "modules": 92,
+            "edges": 221,
+            "fan_in": {
+              "max": 19,
+              "module": "fact.worker.runners.base"
+            },
+            "fan_out": {
+              "max": 31,
+              "module": "fact.worker.version_workers"
+            },
+            "cycle_breakers": [],
+            "cycles": [],
+            "imports": {
+              "fact.worker.__main__": [
+                "fact.worker.control_role",
+                "fact.worker.process",
+                "fact.worker.runner_role"
+              ],
+              "fact.worker.activities.agent": [
+                "fact.worker.harnesses",
+                "fact.worker.harnesses.claude_code_usage",
+                "fact.worker.heartbeats",
+                "fact.worker.prompts",
+                "fact.worker.reporting",
+                "fact.worker.routing",
+                "fact.worker.runners",
+                "fact.worker.step_inputs",
+                "fact.worker.turn_timing",
+                "fact.worker.workspace_git",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.answer_wait": [
+                "fact.worker.outsiders",
+                "fact.worker.poll_cache",
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.apply_proposal": [
+                "fact.worker.activities.task_status"
+              ],
+              "fact.worker.activities.change_set": [
+                "fact.worker.pr_body",
+                "fact.worker.pull_requests",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.activities.ci": [
+                "fact.worker.ci_checks",
+                "fact.worker.poll_cache",
+                "fact.worker.pull_requests",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.activities.classify": [
+                "fact.worker.registry",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activities.conversation": [
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.cost_comment": [
+                "fact.worker.cost_comment"
+              ],
+              "fact.worker.activities.describe": [
+                "fact.worker.pr_body",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.handoff": [
+                "fact.worker.handoff"
+              ],
+              "fact.worker.activities.merge": [
+                "fact.worker.ci_checks",
+                "fact.worker.pull_requests"
+              ],
+              "fact.worker.activities.onboarding": [
+                "fact.worker.activities.task_status",
+                "fact.worker.home_detect",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.activities.push": [
+                "fact.worker.git_push",
+                "fact.worker.reporting",
+                "fact.worker.run_github",
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activities.review_wait": [
+                "fact.worker.outsiders",
+                "fact.worker.poll_cache",
+                "fact.worker.reviews"
+              ],
+              "fact.worker.activities.script": [
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.step_inputs",
+                "fact.worker.step_protocol",
+                "fact.worker.workspace_git",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.sessions": [
+                "fact.worker.harnesses",
+                "fact.worker.reporting",
+                "fact.worker.routing",
+                "fact.worker.runners"
+              ],
+              "fact.worker.activities.shell": [
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.workspace_git",
+                "fact.worker.workspace_read"
+              ],
+              "fact.worker.activities.task_status": [
+                "fact.worker.registry"
+              ],
+              "fact.worker.activities.workspace": [
+                "fact.worker.base_merge",
+                "fact.worker.reporting",
+                "fact.worker.runners",
+                "fact.worker.runners.base",
+                "fact.worker.slots",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.activity_workers": [
+                "fact.worker.deployments",
+                "fact.worker.experiments",
+                "fact.worker.heartbeats",
+                "fact.worker.loader",
+                "fact.worker.slots"
+              ],
+              "fact.worker.base_merge": [
+                "fact.worker.runners.base",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.capacity": [
+                "fact.worker.slots",
+                "fact.worker.usage_account"
+              ],
+              "fact.worker.config_versions": [
+                "fact.worker.generation",
+                "fact.worker.load_errors",
+                "fact.worker.loader",
+                "fact.worker.refusal_book",
+                "fact.worker.refusals",
+                "fact.worker.version_stacks"
+              ],
+              "fact.worker.control_role": [
+                "fact.worker.client",
+                "fact.worker.config_versions",
+                "fact.worker.factory_worker",
+                "fact.worker.generation",
+                "fact.worker.loader",
+                "fact.worker.process",
+                "fact.worker.refusals",
+                "fact.worker.registry",
+                "fact.worker.runners",
+                "fact.worker.scheduler",
+                "fact.worker.version_workers"
+              ],
+              "fact.worker.deployments": [
+                "fact.worker.loader"
+              ],
+              "fact.worker.docker_watch": [
+                "fact.worker.load_errors",
+                "fact.worker.refusals",
+                "fact.worker.sandboxes"
+              ],
+              "fact.worker.factory_loader": [
+                "fact.worker.git_push",
+                "fact.worker.loader"
+              ],
+              "fact.worker.factory_worker": [
+                "fact.worker.factory_workflow",
+                "fact.worker.heartbeats",
+                "fact.worker.loader"
+              ],
+              "fact.worker.generation": [
+                "fact.worker.deployments",
+                "fact.worker.factory_loader",
+                "fact.worker.load_errors",
+                "fact.worker.loader",
+                "fact.worker.runners"
+              ],
+              "fact.worker.git_push": [
+                "fact.worker.landing",
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker",
+                "fact.worker.runners.process",
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.harnesses": [
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code"
+              ],
+              "fact.worker.harnesses.__main__": [
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code",
+                "fact.worker.runners"
+              ],
+              "fact.worker.harnesses.claude_code": [
+                "fact.worker.experiments",
+                "fact.worker.harnesses.base",
+                "fact.worker.harnesses.claude_code_sessions",
+                "fact.worker.harnesses.claude_code_usage",
+                "fact.worker.runners.base",
+                "fact.worker.runners.process"
+              ],
+              "fact.worker.harnesses.claude_code_sessions": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.landing": [
+                "fact.worker.workspace_git"
+              ],
+              "fact.worker.live_output": [
+                "fact.worker.presigned"
+              ],
+              "fact.worker.loader": [
+                "fact.worker.git_push",
+                "fact.worker.load_errors",
+                "fact.worker.runners.workspace_files",
+                "fact.worker.version_checks"
+              ],
+              "fact.worker.outsiders": [
+                "fact.worker.reviews"
+              ],
+              "fact.worker.process": [
+                "fact.worker.config_versions",
+                "fact.worker.deployments",
+                "fact.worker.generation",
+                "fact.worker.loader",
+                "fact.worker.project_pins",
+                "fact.worker.refusals",
+                "fact.worker.registry",
+                "fact.worker.version_workers"
+              ],
+              "fact.worker.project_pins": [
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.refusal_book": [
+                "fact.worker.load_errors"
+              ],
+              "fact.worker.refusals": [
+                "fact.worker.load_errors"
+              ],
+              "fact.worker.reporting": [
+                "fact.worker.live_output",
+                "fact.worker.presigned"
+              ],
+              "fact.worker.runner_role": [
+                "fact.worker.capacity",
+                "fact.worker.client",
+                "fact.worker.config_versions",
+                "fact.worker.docker_watch",
+                "fact.worker.generation",
+                "fact.worker.keep_awake",
+                "fact.worker.loader",
+                "fact.worker.process",
+                "fact.worker.registry",
+                "fact.worker.run_github",
+                "fact.worker.runners",
+                "fact.worker.slots",
+                "fact.worker.temporal_jwt",
+                "fact.worker.usage_account",
+                "fact.worker.version_workers"
+              ],
+              "fact.worker.runners": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker",
+                "fact.worker.runners.local"
+              ],
+              "fact.worker.runners.docker": [
+                "fact.worker.run_github",
+                "fact.worker.runners.base",
+                "fact.worker.runners.docker_cli",
+                "fact.worker.runners.local",
+                "fact.worker.runners.repo_cache",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.runners.docker_cli": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.process"
+              ],
+              "fact.worker.runners.local": [
+                "fact.worker.run_github",
+                "fact.worker.runners.base",
+                "fact.worker.runners.process",
+                "fact.worker.runners.repo_cache",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.runners.process": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.runners.repo_cache": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.runners.workspace_files": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.sandboxes": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.process"
+              ],
+              "fact.worker.step_inputs": [
+                "fact.worker.prompts",
+                "fact.worker.reporting"
+              ],
+              "fact.worker.step_protocol": [
+                "fact.worker.runners.base",
+                "fact.worker.runners.workspace_files"
+              ],
+              "fact.worker.version_checks": [
+                "fact.worker.load_errors",
+                "fact.worker.sandboxes"
+              ],
+              "fact.worker.version_stacks": [
+                "fact.worker.loader"
+              ],
+              "fact.worker.version_workers": [
+                "fact.worker.activities.agent",
+                "fact.worker.activities.answer_wait",
+                "fact.worker.activities.apply_proposal",
+                "fact.worker.activities.change_set",
+                "fact.worker.activities.ci",
+                "fact.worker.activities.classify",
+                "fact.worker.activities.control",
+                "fact.worker.activities.conversation",
+                "fact.worker.activities.cost_comment",
+                "fact.worker.activities.describe",
+                "fact.worker.activities.gates",
+                "fact.worker.activities.handoff",
+                "fact.worker.activities.merge",
+                "fact.worker.activities.notify",
+                "fact.worker.activities.onboarding",
+                "fact.worker.activities.push",
+                "fact.worker.activities.review_wait",
+                "fact.worker.activities.script",
+                "fact.worker.activities.sessions",
+                "fact.worker.activities.shell",
+                "fact.worker.activities.task_status",
+                "fact.worker.activities.workspace",
+                "fact.worker.activity_workers",
+                "fact.worker.deployments",
+                "fact.worker.harnesses",
+                "fact.worker.loader",
+                "fact.worker.registry",
+                "fact.worker.reporting",
+                "fact.worker.run_github",
+                "fact.worker.runners",
+                "fact.worker.slots"
+              ],
+              "fact.worker.workspace_git": [
+                "fact.worker.runners.base"
+              ],
+              "fact.worker.workspace_read": [
+                "fact.worker.runners.base"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "typescript": {
+      "projects": {
+        "web": {
+          "files": 303,
+          "manifest": "web/package.json",
+          "packages": {
+            "status": "failed",
+            "command": "pnpm install --frozen-lockfile --ignore-scripts",
+            "error": "pnpm is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "suppressions": {
+            "eslint_disable": 8,
+            "ts_ignore": 0,
+            "ts_expect_error": 0,
+            "ts_nocheck": 0
+          },
+          "cognitive_complexity": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "complexity_cap": {
+            "error": "eslint is not installed globally: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "dead_code": {
+            "error": "knip is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+          },
+          "type_looseness": {
+            "type_coverage": {
+              "error": "type-coverage is not on PATH: install `npm install -g eslint eslint-plugin-sonarjs @typescript-eslint/parser typescript@6 knip type-coverage dependency-cruiser`"
+            },
+            "as_casts": null,
+            "non_null_assertions": null
+          },
+          "import_graph": {
+            "tool": "dependency-cruiser",
+            "modules": 236,
+            "edges": 967,
+            "fan_in": {
+              "max": 100,
+              "module": "src/api/client.ts"
+            },
+            "fan_out": {
+              "max": 21,
+              "module": "src/routes/run.tsx"
+            },
+            "cycle_breakers": [
+              [
+                "src/lib/commands.ts",
+                "src/lib/command-sync.ts"
+              ]
+            ],
+            "cycles": [
+              [
+                "src/lib/command-sync.ts",
+                "src/lib/commands.ts"
+              ]
+            ],
+            "imports": {
+              "src/api/finished-queries.ts": [
+                "src/api/client.ts"
+              ],
+              "src/api/home-queries.ts": [
+                "src/api/client.ts"
+              ],
+              "src/api/insight-queries.ts": [
+                "src/api/client.ts",
+                "src/lib/insights.ts"
+              ],
+              "src/api/onboarding-queries.ts": [
+                "src/api/client.ts",
+                "src/lib/api-errors.ts"
+              ],
+              "src/api/planning-queries.ts": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts",
+                "src/lib/proposal.ts"
+              ],
+              "src/api/queries.ts": [
+                "src/api/client.ts"
+              ],
+              "src/api/run-actions.ts": [
+                "src/api/client.ts"
+              ],
+              "src/api/run-queries.ts": [
+                "src/api/client.ts"
+              ],
+              "src/api/task-label-queries.ts": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts"
+              ],
+              "src/api/task-queries.ts": [
+                "src/api/client.ts",
+                "src/lib/task-key.ts",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/components/data-table.tsx": [
+                "src/components/ui/tooltip.tsx",
+                "src/lib/row-keys.ts",
+                "src/lib/table.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/detail-header.tsx": [
+                "src/components/icons.tsx"
+              ],
+              "src/components/hand-drawn.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/banners.tsx": [
+                "src/components/icons.tsx"
+              ],
+              "src/components/home/finished.tsx": [
+                "src/api/finished-queries.ts",
+                "src/api/queries.ts",
+                "src/components/home/section.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/finished-tasks.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/home/home-data.ts": [
+                "src/api/client.ts",
+                "src/api/home-queries.ts",
+                "src/api/queries.ts",
+                "src/components/inbox/model.ts"
+              ],
+              "src/components/home/home-row.tsx": [
+                "src/components/data-table.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/home.tsx": [
+                "src/api/client.ts",
+                "src/api/insight-queries.ts",
+                "src/components/home/finished.tsx",
+                "src/components/home/needs-you.tsx",
+                "src/components/home/queue.tsx",
+                "src/components/home/section.tsx",
+                "src/components/insights/day-charts.tsx",
+                "src/components/insights/project-insights.tsx",
+                "src/components/insights/trend-charts.tsx",
+                "src/components/states.tsx"
+              ],
+              "src/components/home/needs-you.tsx": [
+                "src/api/queries.ts",
+                "src/components/home/home-data.ts",
+                "src/components/home/home-row.tsx",
+                "src/components/home/section.tsx",
+                "src/components/inbox/kind-icon.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/inbox/use-inbox-tasks.ts",
+                "src/components/relative-time.tsx",
+                "src/components/states.tsx",
+                "src/lib/task-key.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/queue.tsx": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts",
+                "src/components/home/home-data.ts",
+                "src/components/home/home-row.tsx",
+                "src/components/home/running.tsx",
+                "src/components/home/section.tsx",
+                "src/components/icons.tsx",
+                "src/components/links.tsx",
+                "src/components/states.tsx",
+                "src/lib/holds.ts",
+                "src/lib/icons.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/running.tsx": [
+                "src/api/queries.ts",
+                "src/components/home/home-data.ts",
+                "src/components/home/home-row.tsx",
+                "src/components/home/section.tsx",
+                "src/components/links.tsx",
+                "src/lib/format.ts",
+                "src/lib/use-now.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/section.tsx": [
+                "src/components/icons.tsx"
+              ],
+              "src/components/home/user-home.tsx": [
+                "src/components/home/welcome.tsx",
+                "src/components/home/your-projects.tsx",
+                "src/components/inbox/inbox.tsx",
+                "src/components/page.tsx",
+                "src/components/projects/summary.ts",
+                "src/components/ui/close-button.tsx",
+                "src/lib/factory.ts"
+              ],
+              "src/components/home/welcome.tsx": [
+                "src/components/icons.tsx",
+                "src/components/sketches.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/page.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/home/your-projects.tsx": [
+                "src/components/projects/project-summary.tsx",
+                "src/components/projects/summary.ts",
+                "src/components/states.tsx",
+                "src/components/ui/segmented.tsx"
+              ],
+              "src/components/icons.tsx": [
+                "src/lib/icons.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/inbox/actions.ts": [
+                "src/api/client.ts",
+                "src/components/inbox/model.ts"
+              ],
+              "src/components/inbox/inbox-filters.tsx": [
+                "src/components/icons.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/ui/select.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/inbox/inbox-row.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/inbox/kind-icon.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/relative-time.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/inbox/inbox.tsx": [
+                "src/api/queries.ts",
+                "src/components/inbox/inbox-filters.tsx",
+                "src/components/inbox/inbox-row.tsx",
+                "src/components/inbox/item-pane.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/inbox/use-inbox-keys.ts",
+                "src/components/inbox/use-inbox-tasks.ts",
+                "src/components/inbox/use-opened.ts",
+                "src/components/states.tsx"
+              ],
+              "src/components/inbox/item-pane.tsx": [
+                "src/components/inbox/kind-icon.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/inbox/task-context.tsx",
+                "src/components/linkified-text.tsx",
+                "src/components/needs-you/gate.tsx",
+                "src/components/needs-you/need.ts",
+                "src/components/needs-you/needs-you.tsx",
+                "src/components/relative-time.tsx",
+                "src/lib/task-text-scope.ts",
+                "src/lib/use-fill-height.ts"
+              ],
+              "src/components/inbox/kind-icon.tsx": [
+                "src/components/icons.tsx",
+                "src/components/inbox/model.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/inbox/model.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts",
+                "src/lib/holds.ts",
+                "src/lib/icons.ts",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/components/inbox/task-context.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/links.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-detail.tsx",
+                "src/components/tasks/task-runs.tsx",
+                "src/components/tasks/task-sidebar.tsx",
+                "src/lib/use-now.ts"
+              ],
+              "src/components/inbox/use-inbox-keys.ts": [
+                "src/components/inbox/actions.ts",
+                "src/components/inbox/model.ts",
+                "src/lib/shortcuts.ts"
+              ],
+              "src/components/inbox/use-inbox-tasks.ts": [
+                "src/api/queries.ts",
+                "src/api/task-queries.ts",
+                "src/components/inbox/model.ts"
+              ],
+              "src/components/inbox/use-opened.ts": [
+                "src/api/queries.ts",
+                "src/components/inbox/actions.ts",
+                "src/components/inbox/model.ts"
+              ],
+              "src/components/insights/actions-chart.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/trend-frame.tsx",
+                "src/lib/day-chart.ts",
+                "src/lib/trend-chart.ts"
+              ],
+              "src/components/insights/cost-chart.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/trend-frame.tsx",
+                "src/lib/day-chart.ts",
+                "src/lib/format.ts",
+                "src/lib/insights.ts",
+                "src/lib/trend-chart.ts"
+              ],
+              "src/components/insights/day-charts.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/day-marks.tsx",
+                "src/lib/day-chart.ts",
+                "src/lib/insights.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/insights/headline.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/stat-tiles.tsx",
+                "src/lib/format.ts",
+                "src/lib/insights.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/project-insights.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/day-charts.tsx",
+                "src/components/insights/stat-tiles.tsx",
+                "src/components/insights/tokens.tsx",
+                "src/components/insights/trend-charts.tsx",
+                "src/lib/format.ts",
+                "src/lib/insights.ts"
+              ],
+              "src/components/insights/range-switch.tsx": [
+                "src/components/ui/button.tsx"
+              ],
+              "src/components/insights/run-time-chart.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/spread-chart.tsx",
+                "src/components/ui/segmented.tsx",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/spread-chart.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/trend-frame.tsx",
+                "src/components/insights/version-mark.tsx",
+                "src/lib/format.ts",
+                "src/lib/trend-chart.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/stage-cells.tsx": [
+                "src/api/client.ts",
+                "src/components/ui/chip.tsx",
+                "src/lib/format.ts",
+                "src/lib/insights.ts",
+                "src/lib/utils.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/stage-panel.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/spread-chart.tsx",
+                "src/components/ui/close-button.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts",
+                "src/lib/insights.ts",
+                "src/lib/usage.ts",
+                "src/lib/utils.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/stages.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/insights/stage-cells.tsx",
+                "src/components/run/run-graph.tsx",
+                "src/lib/format.ts",
+                "src/lib/table.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/insights/token-columns.ts": [
+                "src/api/client.ts",
+                "src/lib/table.ts",
+                "src/lib/usage.ts"
+              ],
+              "src/components/insights/tokens.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/insights/token-columns.ts",
+                "src/lib/format.ts",
+                "src/lib/table.ts",
+                "src/lib/usage.ts"
+              ],
+              "src/components/insights/trend-charts.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/actions-chart.tsx",
+                "src/components/insights/cost-chart.tsx"
+              ],
+              "src/components/insights/trend-frame.tsx": [
+                "src/lib/day-chart.ts",
+                "src/lib/trend-chart.ts",
+                "src/lib/use-element-width.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/insights/version-bar.tsx": [
+                "src/api/client.ts",
+                "src/components/ui/close-button.tsx",
+                "src/components/ui/select.tsx",
+                "src/lib/utils.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/version-mark.tsx": [
+                "src/lib/trend-chart.ts",
+                "src/lib/utils.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/insights/versions.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts",
+                "src/lib/insights.ts",
+                "src/lib/table.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/insights/workflow-insights.tsx": [
+                "src/api/client.ts",
+                "src/components/insights/day-charts.tsx",
+                "src/components/insights/headline.tsx",
+                "src/components/insights/run-time-chart.tsx",
+                "src/components/insights/stage-panel.tsx",
+                "src/components/insights/stages.tsx",
+                "src/components/insights/tokens.tsx",
+                "src/components/insights/version-bar.tsx",
+                "src/components/insights/versions.tsx",
+                "src/components/run/run-graph.tsx",
+                "src/components/run/step-layout.tsx",
+                "src/lib/insights.ts",
+                "src/lib/workflow-versions.ts"
+              ],
+              "src/components/linkified-text.tsx": [
+                "src/components/links.tsx",
+                "src/lib/task-key.ts",
+                "src/lib/task-text-scope.ts"
+              ],
+              "src/components/links.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/task-key.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/markdown.tsx": [
+                "src/components/links.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/remark-task-keys.ts",
+                "src/lib/task-text-scope.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/needs-you/card.tsx": [
+                "src/components/icons.tsx",
+                "src/components/inbox/kind-icon.tsx",
+                "src/components/linkified-text.tsx",
+                "src/components/needs-you/need.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/needs-you/gate.tsx": [
+                "src/api/run-actions.ts",
+                "src/components/icons.tsx",
+                "src/components/linkified-text.tsx",
+                "src/components/needs-you/card.tsx",
+                "src/components/ui/button.tsx"
+              ],
+              "src/components/needs-you/held.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/needs-you/card.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/needs-you/need.ts": [
+                "src/api/client.ts",
+                "src/components/inbox/model.ts"
+              ],
+              "src/components/needs-you/needs-you.tsx": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/components/icons.tsx",
+                "src/components/inbox/model.ts",
+                "src/components/linkified-text.tsx",
+                "src/components/needs-you/card.tsx",
+                "src/components/needs-you/gate.tsx",
+                "src/components/needs-you/held.tsx",
+                "src/components/needs-you/need.ts",
+                "src/components/needs-you/refusal.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/github.ts",
+                "src/lib/holds.ts"
+              ],
+              "src/components/needs-you/refusal.tsx": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/components/icons.tsx",
+                "src/components/needs-you/card.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/format.ts",
+                "src/lib/github.ts"
+              ],
+              "src/components/needs-you/run-needs.tsx": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/components/needs-you/needs-you.tsx"
+              ],
+              "src/components/needs-you/task-needs.tsx": [
+                "src/api/client.ts",
+                "src/components/needs-you/need.ts",
+                "src/components/needs-you/needs-you.tsx",
+                "src/lib/holds.ts"
+              ],
+              "src/components/onboarding/current-stage.tsx": [
+                "src/api/client.ts",
+                "src/components/needs-you/run-needs.tsx",
+                "src/components/output/step-output.tsx",
+                "src/lib/factory.ts",
+                "src/lib/onboarding.ts",
+                "src/lib/run-graph.ts"
+              ],
+              "src/components/onboarding/onboarding-actions.tsx": [
+                "src/api/client.ts",
+                "src/api/onboarding-queries.ts",
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/run/run-actions.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/factory.ts"
+              ],
+              "src/components/onboarding/stages.tsx": [
+                "src/components/icons.tsx",
+                "src/lib/icons.ts",
+                "src/lib/onboarding.ts",
+                "src/lib/run-graph.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/output/fields-view.tsx": [
+                "src/components/ui/copy-button.tsx",
+                "src/components/ui/segmented.tsx"
+              ],
+              "src/components/output/files-edited-view.tsx": [
+                "src/lib/files-edited.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/output/log-view.tsx": [
+                "src/components/output/output-toolbar.tsx",
+                "src/components/output/virtual-list.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/ansi.ts",
+                "src/lib/output-stream.ts"
+              ],
+              "src/components/output/output-toolbar.tsx": [
+                "src/components/icons.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/output-stream.ts"
+              ],
+              "src/components/output/step-inputs.tsx": [
+                "src/components/output/fields-view.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/step-input.ts"
+              ],
+              "src/components/output/step-output.tsx": [
+                "src/api/client.ts",
+                "src/components/output/fields-view.tsx",
+                "src/components/output/files-edited-view.tsx",
+                "src/components/output/log-view.tsx",
+                "src/components/output/step-inputs.tsx",
+                "src/components/output/transcript-items.tsx",
+                "src/components/output/transcript-view.tsx",
+                "src/lib/files-edited.ts",
+                "src/lib/output-stream.ts",
+                "src/lib/step-input.ts",
+                "src/lib/transcript.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/output/transcript-items.tsx": [
+                "src/components/linkified-text.tsx",
+                "src/components/output/fields-view.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/format.ts",
+                "src/lib/transcript.ts",
+                "src/lib/utils.ts",
+                "src/lib/work-summary.ts"
+              ],
+              "src/components/output/transcript-view.tsx": [
+                "src/components/output/output-toolbar.tsx",
+                "src/components/output/transcript-items.tsx",
+                "src/components/output/virtual-list.tsx",
+                "src/lib/files-edited.ts",
+                "src/lib/output-stream.ts",
+                "src/lib/transcript.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/output/virtual-list.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/page.tsx": [
+                "src/lib/page.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/plan/card-parts.tsx": [
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/plan/conversation.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/markdown.tsx",
+                "src/components/plan/live-turn.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/landings.ts",
+                "src/lib/proposal.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/plan/edit-card.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/links.tsx",
+                "src/components/plan/card-parts.tsx",
+                "src/components/plan/proposal-cards.tsx",
+                "src/lib/proposal.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/plan/live-turn.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/markdown.tsx",
+                "src/lib/output-stream.ts",
+                "src/lib/transcript.ts"
+              ],
+              "src/components/plan/plan-header.tsx": [
+                "src/api/client.ts",
+                "src/api/planning-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/plan/proposal-cards.tsx": [
+                "src/components/links.tsx",
+                "src/components/markdown.tsx",
+                "src/components/plan/card-parts.tsx",
+                "src/lib/proposal.ts"
+              ],
+              "src/components/plan/proposal-tasks.tsx": [
+                "src/api/client.ts",
+                "src/api/planning-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/links.tsx",
+                "src/components/plan/edit-card.tsx",
+                "src/components/plan/proposal-cards.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/proposal.ts"
+              ],
+              "src/components/plan/spec-commits.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/states.tsx",
+                "src/lib/landings.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/projects/merged-line.tsx": [
+                "src/components/projects/summary.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/projects/new-project.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/projects/repository-picker.tsx",
+                "src/components/settings/fields.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/api-errors.ts"
+              ],
+              "src/components/projects/project-summary.tsx": [
+                "src/components/projects/merged-line.tsx",
+                "src/components/projects/summary.ts",
+                "src/components/relative-time.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/projects/projects-table.tsx": [
+                "src/components/data-table.tsx",
+                "src/components/projects/merged-line.tsx",
+                "src/components/projects/summary.ts",
+                "src/components/relative-time.tsx",
+                "src/components/ui/chip.tsx",
+                "src/lib/format.ts",
+                "src/lib/table.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/projects/repository-picker.tsx": [
+                "src/api/queries.ts",
+                "src/components/states.tsx",
+                "src/lib/docs.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/projects/summary.ts": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/components/home/home-data.ts"
+              ],
+              "src/components/relative-time.tsx": [
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/run/classification.tsx": [
+                "src/api/client.ts",
+                "src/components/linkified-text.tsx"
+              ],
+              "src/components/run/gate-answer.tsx": [
+                "src/api/client.ts",
+                "src/components/linkified-text.tsx",
+                "src/components/needs-you/need.ts",
+                "src/components/needs-you/run-needs.tsx"
+              ],
+              "src/components/run/graph-controls.tsx": [
+                "src/components/ui/tooltip.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/graph-parts.tsx": [
+                "src/components/icons.tsx",
+                "src/lib/format.ts",
+                "src/lib/icons.ts",
+                "src/lib/run-graph.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/graph-viewport.tsx": [
+                "src/components/run/graph-controls.tsx",
+                "src/lib/graph-paths.ts"
+              ],
+              "src/components/run/run-actions.tsx": [
+                "src/api/client.ts",
+                "src/api/run-actions.ts",
+                "src/components/icons.tsx",
+                "src/components/linkified-text.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/icons.ts"
+              ],
+              "src/components/run/run-again.tsx": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts",
+                "src/components/tasks/task-actions.tsx",
+                "src/components/tasks/use-run-now.ts"
+              ],
+              "src/components/run/run-graph.tsx": [
+                "src/api/client.ts",
+                "src/components/run/graph-parts.tsx",
+                "src/components/run/graph-viewport.tsx",
+                "src/lib/graph-layout.ts",
+                "src/lib/run-graph.ts",
+                "src/lib/use-element-width.ts"
+              ],
+              "src/components/run/run-header.tsx": [
+                "src/api/client.ts",
+                "src/components/detail-header.tsx",
+                "src/components/icons.tsx",
+                "src/components/links.tsx",
+                "src/components/ui/chip.tsx",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/run-wait.ts"
+              ],
+              "src/components/run/run-history.tsx": [
+                "src/api/client.ts",
+                "src/api/run-queries.ts",
+                "src/components/linkified-text.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-runs.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/run/run-summary.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/format.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/step-layout.tsx": [
+                "src/lib/page.ts",
+                "src/lib/use-window-width.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/step-panel.tsx": [
+                "src/api/client.ts",
+                "src/components/output/step-output.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/run/gate-answer.tsx",
+                "src/components/ui/close-button.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/steps-table.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/icons.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts",
+                "src/lib/icons.ts",
+                "src/lib/run-status.ts",
+                "src/lib/table.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/run/usage-tables.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/ui/segmented.tsx",
+                "src/lib/format.ts",
+                "src/lib/table.ts",
+                "src/lib/usage.ts"
+              ],
+              "src/components/run/use-run-actions.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/run/run-actions.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/page-actions.ts"
+              ],
+              "src/components/runs/run-bits.tsx": [
+                "src/api/client.ts",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/runs/run-columns.tsx": [
+                "src/api/client.ts",
+                "src/components/links.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/runs/run-bits.tsx",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/table.ts"
+              ],
+              "src/components/runs/runs-filters.tsx": [
+                "src/components/runs/workflow-filter.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/select.tsx",
+                "src/lib/runs-search.ts"
+              ],
+              "src/components/runs/runs-list.tsx": [
+                "src/components/data-table.tsx",
+                "src/components/runs/run-columns.tsx",
+                "src/components/runs/runs-filters.tsx",
+                "src/components/runs/use-runs.ts",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/runs-search.ts",
+                "src/lib/use-now.ts"
+              ],
+              "src/components/runs/use-runs.ts": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/lib/runs-search.ts"
+              ],
+              "src/components/settings/danger-zone.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/close-button.tsx",
+                "src/lib/api-errors.ts",
+                "src/lib/insights.ts"
+              ],
+              "src/components/settings/edit-on-github.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/factory.ts",
+                "src/lib/github.ts"
+              ],
+              "src/components/settings/project-actions.tsx": [
+                "src/api/client.ts",
+                "src/components/icons.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/api-errors.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/settings/project-section.tsx": [
+                "src/api/client.ts",
+                "src/components/settings/edit-on-github.tsx",
+                "src/components/settings/fields.tsx",
+                "src/lib/github.ts"
+              ],
+              "src/components/settings/workflows-section.tsx": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/components/data-table.tsx",
+                "src/components/settings/edit-on-github.tsx",
+                "src/components/settings/fields.tsx",
+                "src/components/states.tsx",
+                "src/lib/factory.ts",
+                "src/lib/table.ts"
+              ],
+              "src/components/shell/app-shell.tsx": [
+                "src/api/queries.ts",
+                "src/components/shell/header.tsx",
+                "src/components/shell/project-tabs.tsx",
+                "src/components/shell/shortcuts-help.tsx",
+                "src/components/shell/version-line.tsx",
+                "src/lib/desktop-notifications.ts",
+                "src/lib/live-updates.ts",
+                "src/lib/session.ts"
+              ],
+              "src/components/shell/command-box.tsx": [
+                "src/api/client.ts",
+                "src/api/queries.ts",
+                "src/api/task-label-queries.ts",
+                "src/lib/commands.ts",
+                "src/lib/page-actions.ts",
+                "src/lib/recent.ts",
+                "src/lib/shortcuts.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/shell/header.tsx": [
+                "src/components/shell/command-box.tsx",
+                "src/components/shell/new-task.tsx",
+                "src/components/shell/notifications.tsx",
+                "src/components/shell/project-switcher.tsx",
+                "src/components/shell/user-menu.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/factory.ts"
+              ],
+              "src/components/shell/new-task.tsx": [
+                "src/api/planning-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx"
+              ],
+              "src/components/shell/notifications.tsx": [
+                "src/api/queries.ts",
+                "src/components/hand-drawn.tsx",
+                "src/components/icons.tsx"
+              ],
+              "src/components/shell/project-switcher.tsx": [
+                "src/components/projects/project-summary.tsx",
+                "src/components/projects/summary.ts",
+                "src/lib/shortcuts.ts",
+                "src/lib/switch-tab.ts"
+              ],
+              "src/components/shell/project-tabs.tsx": [
+                "src/components/hand-drawn.tsx",
+                "src/components/icons.tsx",
+                "src/lib/icons.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/shell/shortcuts-help.tsx": [
+                "src/components/ui/close-button.tsx",
+                "src/lib/shortcuts.ts"
+              ],
+              "src/components/shell/user-menu.tsx": [
+                "src/api/queries.ts",
+                "src/components/icons.tsx",
+                "src/lib/icons.ts",
+                "src/lib/session.ts",
+                "src/lib/shortcuts.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/shell/version-line.tsx": [
+                "src/api/queries.ts",
+                "src/components/ui/tooltip.tsx"
+              ],
+              "src/components/sketches.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/states.tsx": [
+                "src/components/icons.tsx",
+                "src/components/sketches.tsx",
+                "src/components/ui/button.tsx"
+              ],
+              "src/components/tasks/finished-tasks.tsx": [
+                "src/api/client.ts",
+                "src/api/finished-queries.ts",
+                "src/components/data-table.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-bits.tsx",
+                "src/components/tasks/task-filters.tsx",
+                "src/components/tasks/task-totals.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/table.ts",
+                "src/lib/tasks-search.ts",
+                "src/lib/use-settled.ts"
+              ],
+              "src/components/tasks/task-actions.tsx": [
+                "src/api/client.ts",
+                "src/api/planning-queries.ts",
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/linkified-text.tsx",
+                "src/components/tasks/use-run-now.ts",
+                "src/components/ui/button.tsx",
+                "src/components/ui/tooltip.tsx"
+              ],
+              "src/components/tasks/task-bits.tsx": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts",
+                "src/components/links.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/runs/run-bits.tsx",
+                "src/components/ui/chip.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/tasks-search.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/tasks/task-columns.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/tasks/task-bits.tsx",
+                "src/components/tasks/task-status.tsx",
+                "src/components/tasks/task-totals.tsx",
+                "src/lib/optimistic-queue.ts",
+                "src/lib/table.ts",
+                "src/lib/task-status.ts",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/components/tasks/task-detail.tsx": [
+                "src/api/client.ts",
+                "src/components/detail-header.tsx",
+                "src/components/icons.tsx",
+                "src/components/links.tsx",
+                "src/components/markdown.tsx",
+                "src/components/needs-you/task-needs.tsx",
+                "src/components/tasks/task-actions.tsx",
+                "src/components/tasks/task-runs.tsx",
+                "src/components/tasks/task-sidebar.tsx",
+                "src/components/ui/chip.tsx",
+                "src/components/ui/copy-button.tsx",
+                "src/lib/format.ts",
+                "src/lib/pull-requests.ts",
+                "src/lib/tasks-search.ts",
+                "src/lib/use-now.ts"
+              ],
+              "src/components/tasks/task-fields.tsx": [
+                "src/api/client.ts",
+                "src/api/task-label-queries.ts",
+                "src/components/tasks/sidebar-section.tsx",
+                "src/components/tasks/task-bits.tsx",
+                "src/components/ui/chip.tsx",
+                "src/components/ui/select.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/tasks/task-filters.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/select.tsx",
+                "src/lib/tasks-search.ts",
+                "src/lib/use-settled.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/tasks/task-runs.tsx": [
+                "src/api/client.ts",
+                "src/components/data-table.tsx",
+                "src/components/links.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/runs/run-bits.tsx",
+                "src/lib/format.ts",
+                "src/lib/pull-requests.ts",
+                "src/lib/run-status.ts",
+                "src/lib/table.ts"
+              ],
+              "src/components/tasks/task-schedule.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/relative-time.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/cron.ts"
+              ],
+              "src/components/tasks/task-sidebar.tsx": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts",
+                "src/components/links.tsx",
+                "src/components/tasks/sidebar-section.tsx",
+                "src/components/tasks/task-bits.tsx",
+                "src/components/tasks/task-fields.tsx",
+                "src/components/tasks/task-schedule.tsx",
+                "src/components/tasks/task-totals.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts",
+                "src/lib/holds.ts",
+                "src/lib/optimistic-queue.ts",
+                "src/lib/task-key.ts"
+              ],
+              "src/components/tasks/task-status.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/links.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/task-status.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/components/tasks/task-totals.tsx": [
+                "src/api/client.ts",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/format.ts"
+              ],
+              "src/components/tasks/tasks-all.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/data-table.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-columns.tsx",
+                "src/components/tasks/task-filters.tsx",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/components/tasks/tasks-list.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/data-table.tsx",
+                "src/components/icons.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-columns.tsx",
+                "src/components/tasks/task-status.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/icons.ts",
+                "src/lib/optimistic-queue.ts",
+                "src/lib/task-status.ts"
+              ],
+              "src/components/tasks/tasks-scheduled.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/data-table.tsx",
+                "src/components/relative-time.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/task-bits.tsx",
+                "src/components/tasks/task-schedule.tsx",
+                "src/components/tasks/task-status.tsx",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/table.ts",
+                "src/lib/task-status.ts"
+              ],
+              "src/components/tasks/use-run-now.ts": [
+                "src/api/client.ts",
+                "src/api/task-queries.ts"
+              ],
+              "src/components/ui/button.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/ui/chip.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/ui/close-button.tsx": [
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx"
+              ],
+              "src/components/ui/copy-button.tsx": [
+                "src/components/icons.tsx",
+                "src/components/ui/tooltip.tsx",
+                "src/lib/utils.ts"
+              ],
+              "src/components/ui/segmented.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/ui/select.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/components/ui/tooltip.tsx": [
+                "src/lib/utils.ts"
+              ],
+              "src/lib/command-sync.ts": [
+                "src/lib/commands.ts",
+                "src/lib/task-key.ts"
+              ],
+              "src/lib/commands.ts": [
+                "src/api/client.ts",
+                "src/lib/command-sync.ts",
+                "src/lib/page-actions.ts",
+                "src/lib/recent.ts",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/lib/desktop-notifications.ts": [
+                "src/api/client.ts",
+                "src/api/queries.ts"
+              ],
+              "src/lib/files-edited.ts": [
+                "src/lib/transcript.ts"
+              ],
+              "src/lib/github.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/graph-layout.ts": [
+                "src/lib/graph-paths.ts",
+                "src/lib/run-graph.ts"
+              ],
+              "src/lib/holds.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/insights.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/lib/landings.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/live-updates.ts": [
+                "src/api/client.ts",
+                "src/lib/factory.ts",
+                "src/lib/onboarding.ts"
+              ],
+              "src/lib/onboarding.ts": [
+                "src/api/client.ts",
+                "src/lib/run-graph.ts"
+              ],
+              "src/lib/optimistic-queue.ts": [
+                "src/api/client.ts",
+                "src/lib/holds.ts",
+                "src/lib/tasks-search.ts"
+              ],
+              "src/lib/pull-requests.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/remark-task-keys.ts": [
+                "src/lib/task-key.ts"
+              ],
+              "src/lib/row-keys.ts": [
+                "src/lib/shortcuts.ts"
+              ],
+              "src/lib/run-graph.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/lib/run-status.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/run-wait.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/runs-search.ts": [
+                "src/api/client.ts"
+              ],
+              "src/lib/session.ts": [
+                "src/api/client.ts",
+                "src/lib/supabase.ts"
+              ],
+              "src/lib/shortcuts.ts": [
+                "src/lib/keys.ts"
+              ],
+              "src/lib/step-input.ts": [
+                "src/api/client.ts",
+                "src/api/run-queries.ts"
+              ],
+              "src/lib/task-status.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts",
+                "src/lib/run-status.ts",
+                "src/lib/task-key.ts"
+              ],
+              "src/lib/task-text-scope.ts": [
+                "src/lib/task-key.ts"
+              ],
+              "src/lib/tasks-search.ts": [
+                "src/api/client.ts",
+                "src/lib/task-key.ts"
+              ],
+              "src/lib/usage.ts": [
+                "src/api/client.ts",
+                "src/lib/format.ts"
+              ],
+              "src/lib/work-summary.ts": [
+                "src/lib/format.ts",
+                "src/lib/transcript.ts"
+              ],
+              "src/lib/workflow-versions.ts": [
+                "src/api/client.ts",
+                "src/lib/day-chart.ts"
+              ],
+              "src/main.tsx": [
+                "src/router.tsx"
+              ],
+              "src/router.tsx": [
+                "src/components/page.tsx",
+                "src/components/shell/app-shell.tsx",
+                "src/components/states.tsx",
+                "src/lib/insights.ts",
+                "src/lib/runs-search.ts",
+                "src/lib/session.ts",
+                "src/lib/tasks-search.ts",
+                "src/routes/home.tsx",
+                "src/routes/inbox.tsx",
+                "src/routes/insights.tsx",
+                "src/routes/login.tsx",
+                "src/routes/new-project.tsx",
+                "src/routes/onboarding.tsx",
+                "src/routes/plan.tsx",
+                "src/routes/project.tsx",
+                "src/routes/projects.tsx",
+                "src/routes/run.tsx",
+                "src/routes/runs.tsx",
+                "src/routes/settings.tsx",
+                "src/routes/tasks.tsx"
+              ],
+              "src/routes/home.tsx": [
+                "src/components/home/home.tsx",
+                "src/components/home/user-home.tsx",
+                "src/components/page.tsx"
+              ],
+              "src/routes/inbox.tsx": [
+                "src/components/inbox/inbox.tsx",
+                "src/components/page.tsx"
+              ],
+              "src/routes/insights.tsx": [
+                "src/api/insight-queries.ts",
+                "src/api/queries.ts",
+                "src/components/icons.tsx",
+                "src/components/insights/project-insights.tsx",
+                "src/components/insights/range-switch.tsx",
+                "src/components/insights/workflow-insights.tsx",
+                "src/components/page.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/insights.ts",
+                "src/lib/use-now.ts"
+              ],
+              "src/routes/login.tsx": [
+                "src/components/icons.tsx",
+                "src/components/ui/button.tsx",
+                "src/lib/session.ts",
+                "src/lib/supabase.ts"
+              ],
+              "src/routes/new-project.tsx": [
+                "src/components/page.tsx",
+                "src/components/projects/new-project.tsx"
+              ],
+              "src/routes/onboarding.tsx": [
+                "src/api/client.ts",
+                "src/api/onboarding-queries.ts",
+                "src/api/run-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/onboarding/current-stage.tsx",
+                "src/components/onboarding/onboarding-actions.tsx",
+                "src/components/onboarding/stages.tsx",
+                "src/components/page.tsx",
+                "src/components/states.tsx",
+                "src/lib/factory.ts",
+                "src/lib/format.ts",
+                "src/lib/onboarding.ts",
+                "src/lib/run-status.ts"
+              ],
+              "src/routes/plan.tsx": [
+                "src/api/client.ts",
+                "src/api/planning-queries.ts",
+                "src/api/run-queries.ts",
+                "src/api/task-queries.ts",
+                "src/components/plan/conversation.tsx",
+                "src/components/plan/plan-header.tsx",
+                "src/components/plan/proposal-tasks.tsx",
+                "src/components/plan/spec-commits.tsx",
+                "src/components/states.tsx",
+                "src/components/ui/segmented.tsx",
+                "src/lib/page.ts",
+                "src/lib/task-key.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/routes/project.tsx": [
+                "src/api/queries.ts",
+                "src/components/home/banners.tsx",
+                "src/components/page.tsx",
+                "src/components/states.tsx",
+                "src/lib/onboarding.ts"
+              ],
+              "src/routes/projects.tsx": [
+                "src/components/page.tsx",
+                "src/components/projects/projects-table.tsx",
+                "src/components/projects/summary.ts",
+                "src/components/states.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/segmented.tsx"
+              ],
+              "src/routes/run.tsx": [
+                "src/api/client.ts",
+                "src/api/run-queries.ts",
+                "src/components/needs-you/run-needs.tsx",
+                "src/components/run/classification.tsx",
+                "src/components/run/run-actions.tsx",
+                "src/components/run/run-again.tsx",
+                "src/components/run/run-graph.tsx",
+                "src/components/run/run-header.tsx",
+                "src/components/run/run-history.tsx",
+                "src/components/run/run-summary.tsx",
+                "src/components/run/step-layout.tsx",
+                "src/components/run/step-panel.tsx",
+                "src/components/run/steps-table.tsx",
+                "src/components/run/usage-tables.tsx",
+                "src/components/run/use-run-actions.tsx",
+                "src/components/states.tsx",
+                "src/lib/page.ts",
+                "src/lib/recent.ts",
+                "src/lib/task-text-scope.ts",
+                "src/lib/use-now.ts",
+                "src/lib/utils.ts"
+              ],
+              "src/routes/runs.tsx": [
+                "src/components/page.tsx",
+                "src/components/runs/runs-list.tsx",
+                "src/lib/runs-search.ts"
+              ],
+              "src/routes/settings.tsx": [
+                "src/api/queries.ts",
+                "src/components/page.tsx",
+                "src/components/settings/danger-zone.tsx",
+                "src/components/settings/edit-on-github.tsx",
+                "src/components/settings/project-actions.tsx",
+                "src/components/settings/project-section.tsx",
+                "src/components/settings/workflows-section.tsx",
+                "src/components/states.tsx",
+                "src/lib/factory.ts"
+              ],
+              "src/routes/tasks.tsx": [
+                "src/api/task-queries.ts",
+                "src/components/icons.tsx",
+                "src/components/page.tsx",
+                "src/components/states.tsx",
+                "src/components/tasks/finished-tasks.tsx",
+                "src/components/tasks/task-detail.tsx",
+                "src/components/tasks/tasks-all.tsx",
+                "src/components/tasks/tasks-list.tsx",
+                "src/components/tasks/tasks-scheduled.tsx",
+                "src/components/ui/button.tsx",
+                "src/components/ui/segmented.tsx",
+                "src/lib/page.ts",
+                "src/lib/recent.ts",
+                "src/lib/row-keys.ts",
+                "src/lib/task-key.ts",
+                "src/lib/task-text-scope.ts",
+                "src/lib/tasks-search.ts",
+                "src/lib/utils.ts"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "git": {
+    "commits": 74,
+    "added": 37246,
+    "removed": 7476,
+    "net": 29770,
+    "files_changed": 697,
+    "largest_commit": 3065
+  }
+}
