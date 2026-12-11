@@ -51,7 +51,7 @@ export function InboxRowView({
           resolved && "opacity-60",
         )}
       >
-        <NotificationTypeIcon notificationType={item.notification_type} />
+        <NotificationTypeIcon item={item} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn(
@@ -62,7 +62,7 @@ export function InboxRowView({
           >
             {title}
           </span>
-          <NotificationTypeLine notificationType={item.notification_type} ask={askOf(item)} />
+          <NotificationTypeLine item={item} ask={askOf(item)} />
           {project && (
             <span className="mt-1 flex">
               <Tag muted>{project}</Tag>

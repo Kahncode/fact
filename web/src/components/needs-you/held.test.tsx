@@ -33,7 +33,11 @@ test("Plan on a held task's card starts its planning and opens the planning view
   const { router } = renderWithRouter(<NeedsYou need={heldNeed(KEY)} project="fact" />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
+  // no run: a person's action, Done once done; no run is open, so no Stop
+  expect(card).toHaveTextContent(/^Needs human action\./);
+  expect(within(card).getByLabelText("Instructions (optional)")).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "Done" })).toBeEnabled();
+  expect(within(card).queryByRole("button", { name: /Stop/ })).toBeNull();
   fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
 
   await expect.poll(() => planned).toEqual([KEY]);
@@ -50,6 +54,7 @@ const HELD_NEED = {
   notification_id: 7,
   run_id: "r1",
   title: `${KEY} is held: its run needs you`,
+  human_need: "instruction" as const,
 };
 const MANIFEST = [
   { id: "wait_for_ci", label: "Wait for CI", executor: "github" as const, loops_to: null },
@@ -79,13 +84,18 @@ test("A held card names the stage that ended the run and its limit of attempts, 
   renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={run} />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
-  expect(card).toHaveTextContent("Needs you. Wait for CI still not passing after 2 attempts.");
+  expect(card).toHaveTextContent(
+    "Needs instruction. Wait for CI still not passing after 2 attempts.",
+  );
   expect(within(card).getByText("Wait for CI").tagName).toBe("STRONG");
   expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
     "href",
     "/projects/fact/runs/r1?step=ci3",
   );
-  expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
+  // held by a run's end: Reschedule first, the last run to open, Plan; the run ended, so no Stop
+  const actions = [...card.querySelectorAll("a, button")].map((each) => each.textContent);
+  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Plan"]);
+  expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
 });
 
 test("A held card says the stage timed out", async () => {
@@ -93,7 +103,7 @@ test("A held card says the stage timed out", async () => {
   renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={run} />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
-  expect(card).toHaveTextContent("Needs you. Wait for CI timed out.");
+  expect(card).toHaveTextContent("Needs instruction. Wait for CI timed out.");
   expect(within(card).getByRole("link", { name: "Open the step" })).toHaveAttribute(
     "href",
     "/projects/fact/runs/r1?step=ci1",
@@ -104,7 +114,7 @@ test("A held card whose run recorded no end reads as its notification says", asy
   renderWithRouter(<NeedsYou need={HELD_NEED} project="fact" run={heldRun(null)} />);
   const card = await screen.findByRole("region", { name: "Needs you" });
 
-  expect(card).toHaveTextContent("Needs you. Its run needs you.");
+  expect(card).toHaveTextContent("Needs instruction. Its run needs you.");
   expect(within(card).queryByRole("link", { name: "Open the step" })).not.toBeInTheDocument();
   expect(within(card).getByRole("link", { name: "Open the last run" })).toBeInTheDocument();
 });

@@ -3013,6 +3013,12 @@ export interface components {
          * @enum {string}
          */
         Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory";
+        /**
+         * HumanNeed
+         * @description What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.
+         * @enum {string}
+         */
+        HumanNeed: "action" | "instruction";
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -3305,6 +3311,7 @@ export interface components {
             created_at: string;
             /** Dedupe Key */
             dedupe_key: string;
+            human_need?: components["schemas"]["HumanNeed"] | null;
             /** Id */
             id: number;
             /** Link */
@@ -5494,6 +5501,7 @@ export interface components {
             body: string;
             /** Gate Id */
             gate_id?: string | null;
+            human_need?: components["schemas"]["HumanNeed"] | null;
             /** Link */
             link?: string | null;
             /** Notification Id */

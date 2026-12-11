@@ -184,14 +184,23 @@ async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict
     await _send(client, "POST", "/api/v1/notifications", notification)
 
 
+GATE_QUESTION = "Which settings should the form show first?"
+GATE_ASKS = f"implement asks: {GATE_QUESTION}"
+
+
 async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
-    """Open gate `needs_human-1` as `record_gate_opened` and the workflow's notification would."""
+    """Open gate `needs_human-1`, an agent's question, as `record_gate_opened` and the workflow's notification would."""
     step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "executor": "gate"})
-    outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": {"summary": "Approve to go on."}}
+    details = {"summary": GATE_ASKS, "human_need": "instruction", "question": GATE_QUESTION, "stage": "implement"}
+    outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": details}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
     title = f"{GATE_TASK} waits for you at gate {GATE_ID} (needs_human)"
-    fields = {"notification_type": "gate_waiting", "title": title, "body": "Approve to go on."}
+    fields = {
+        "notification_type": "gate_waiting",
+        "title": title,
+        "body": f"{GATE_ASKS}\n\nApprove or reject it in the inbox.",
+    }
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 

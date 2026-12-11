@@ -1,7 +1,7 @@
 import { createContext } from "react";
 
 import type { Schemas } from "@/api/client";
-import { gateOf, type Notification } from "@/components/inbox/model";
+import { gateOf, needOfItem, type Notification } from "@/components/inbox/model";
 
 // What a task or run needs from a person (`TaskNeeds`: its newest open inbox item asking for something), the one input
 // of the Needs you card wherever it shows.
@@ -21,8 +21,10 @@ export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
   "project_paused",
 ]);
 
-/** The notification type of the need a Needs you card is about, for its icon (`NeedsYou` provides it). */
-export const NeedNotificationType = createContext<string | undefined>(undefined);
+/** The need a Needs you card is about, for its icon and its line's first words (`NeedsYou` provides it). */
+export const NeedContext = createContext<
+  Pick<Need, "notification_type" | "human_need" | "run_id"> | undefined
+>(undefined);
 
 /** An inbox item as a need. */
 export function needOf(item: Notification): Need {
@@ -37,10 +39,15 @@ export function needOf(item: Notification): Need {
     gate_id: gateOf(item) ?? null,
     refusal: item.refusal ?? null,
     dedupe_key: item.dedupe_key,
+    // a gate's as the API says it (none: Approve and Reject); a hold's from what held it, as the API reads it
+    human_need:
+      item.notification_type === "gate_waiting"
+        ? (item.human_need ?? null)
+        : (needOfItem(item) ?? null),
   };
 }
 
-/** A task held with no inbox item saying so (the label added before fact noticed): Done is its action. */
+/** A task held with no inbox item saying so (the label added before fact noticed): a person's action, Done. */
 export function heldNeed(taskKey: string): Need {
   return {
     notification_id: 0,
@@ -51,6 +58,7 @@ export function heldNeed(taskKey: string): Need {
     task_key: taskKey,
     link: null,
     gate_id: null,
+    human_need: "action",
   };
 }
 

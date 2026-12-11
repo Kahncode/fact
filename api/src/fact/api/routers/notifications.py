@@ -30,8 +30,9 @@ from fact.api.auth.policy import listed, project, runner, service
 from fact.api.auth.resolvers import by_project
 from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
+from fact.api.human_needs import human_needs
 from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
-from fact.core.enums import DEFAULT_SEVERITY, NotificationSeverity, NotificationType
+from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.models import Notification, Project, Run, utcnow
 from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
@@ -77,6 +78,8 @@ class NotificationOut(BaseModel):
     dedupe_key: str
     task_key: str | None = None  # the task it is about, which the inbox groups by: its own, else its run's
     refusal: Refusal | None = None  # a refused version's class, worker, machine, pool, home SHA, sandbox, file, line
+    # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule) (`fact.api.human_needs`)
+    human_need: HumanNeed | None = None
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:
@@ -84,8 +87,11 @@ async def _out(session: AsyncSession, *items: Notification) -> list[Notification
     run_ids = {n.run_id for n in items if n.run_id and not n.task_key}
     rows = await session.execute(select(Run.id, Run.task_key).where(Run.id.in_(run_ids)))
     keys = dict(rows.all())
+    needs = await human_needs(session, items)
     return [
-        NotificationOut.model_validate(n).model_copy(update={"task_key": n.task_key or keys.get(n.run_id or "")})
+        NotificationOut.model_validate(n).model_copy(
+            update={"task_key": n.task_key or keys.get(n.run_id or ""), "human_need": needs.get(n.id)}
+        )
         for n in items
     ]
 

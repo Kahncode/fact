@@ -1272,6 +1272,15 @@
         "title": "Hold",
         "type": "string"
       },
+      "HumanNeed": {
+        "description": "What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.",
+        "enum": [
+          "action",
+          "instruction"
+        ],
+        "title": "HumanNeed",
+        "type": "string"
+      },
       "Hydrated": {
         "properties": {
           "key": {
@@ -2105,6 +2114,16 @@
           "dedupe_key": {
             "title": "Dedupe Key",
             "type": "string"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
@@ -8292,6 +8311,16 @@
               }
             ],
             "title": "Gate Id"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "link": {
             "anyOf": [
