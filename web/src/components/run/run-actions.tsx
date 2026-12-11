@@ -108,8 +108,9 @@ function ActionForm({
   );
 }
 
-export function StopForm({ run, onDone }: { run: Run; onDone: (notice?: string) => void }) {
-  const stop = useStopRun(run.id);
+/** The run's Stop: why, or terminate at once. Its run's page, onboarding and the Needs you card of a gate show it. */
+export function StopForm({ runId, onDone }: { runId: string; onDone: (notice?: string) => void }) {
+  const stop = useStopRun(runId);
   const [force, setForce] = useState(false);
   const submit = (reason: string) => {
     stop.mutate(

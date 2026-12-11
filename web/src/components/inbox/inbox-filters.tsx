@@ -1,7 +1,6 @@
 import { Icon } from "@/components/icons";
 import {
   NOTIFICATION_TYPE_FILTERS,
-  NOTIFICATION_TYPE_ICONS,
   type InboxSort,
   type NotificationTypeFilter,
 } from "@/components/inbox/model";
@@ -55,7 +54,7 @@ export function NotificationTypeChips({
             onChange(id);
           }}
         >
-          <Icon name={NOTIFICATION_TYPE_ICONS[id]?.icon ?? "info"} />
+          <Icon name={NOTIFICATION_TYPE_FILTERS[id].icon} />
         </FilterChip>
       ))}
     </div>
@@ -149,7 +148,7 @@ export function InboxSideNav({
             },
             ...(Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]).map((id) => ({
               label: NOTIFICATION_TYPE_FILTERS[id].label,
-              icon: NOTIFICATION_TYPE_ICONS[id]?.icon ?? "info",
+              icon: NOTIFICATION_TYPE_FILTERS[id].icon,
               count: shown(counts[id]),
               current: value === id,
               onSelect: () => {

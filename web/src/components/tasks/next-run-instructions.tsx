@@ -14,12 +14,15 @@ export function NextRunInstructions({
   onChange,
   onEnter,
   autoFocus = false,
+  label = "Instructions for the next run (optional)",
 }: {
   value: string;
   onChange: (value: string) => void;
   /** Enter submits (Shift+Enter is a new line), so an action with no text stays one key away. */
   onEnter?: () => void;
   autoFocus?: boolean;
+  /** The field's label: the held card's "Instructions (optional)" beside Done and Reschedule. */
+  label?: string;
 }) {
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!onEnter || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
@@ -29,7 +32,7 @@ export function NextRunInstructions({
   };
   return (
     <Field
-      label="Instructions for the next run (optional)"
+      label={label}
       error={
         tooLong(value)
           ? `Too long: ${INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")} characters at most, this has ${value.length.toLocaleString("en-US")}.`

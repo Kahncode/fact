@@ -129,7 +129,7 @@ export function OnboardingActions({
       </div>
       {open === "stop" && admin && run && (
         <StopForm
-          run={run}
+          runId={run.id}
           onDone={(message) => {
             close();
             setNotice(message);

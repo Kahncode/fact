@@ -447,14 +447,18 @@ test("a public view shows the run's actions and its gate's answer, each off with
     task_key: "gh:o/r#12",
     link: null,
     gate_id: "needs_human-1",
+    human_need: "instruction" as const,
   };
   server.use(
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json({ ...RUN, needs })),
   );
   renderWithRouter(asReader(<Harness />));
 
-  for (const name of ["Add instruction", "Stop", "Approve", "Reject"]) {
-    await expectReadOnly(await screen.findByRole("button", { name }));
+  await expectReadOnly(await screen.findByRole("button", { name: "Add instruction" }));
+  // the header's Stop, then the card's beside Answer
+  for (const stop of await screen.findAllByRole("button", { name: "Stop" })) {
+    await expectReadOnly(stop);
   }
+  await expectReadOnly(screen.getByRole("button", { name: "Answer" }));
   await expectReadOnly(screen.getByLabelText("Your answer"));
 });

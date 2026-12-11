@@ -8,6 +8,7 @@ import { priorityRank } from "@/lib/tasks-search";
 // (docs/spec/11-ui-and-notifications.md, Inbox).
 
 export type Notification = Schemas["NotificationOut"];
+export type HumanNeed = Schemas["HumanNeed"];
 export type RunDetail = Schemas["RunDetail"];
 type Task = Schemas["TaskOut"];
 
@@ -39,17 +40,79 @@ export const OTHER_NOTIFICATION_TYPE = {
 } as const;
 
 /**
- * The inbox's notification type filters, each the notification types it shows; an item of another notification type
- * shows under All only.
+ * The two needs of whatever waits on a person (docs/spec/11-ui-and-notifications.md, Inbox): their icon, tint and
+ * name, which an item needing one shows instead of its notification type's.
+ */
+export const NEED_LOOKS: Record<HumanNeed, { icon: IconName; tone: string; label: string }> = {
+  action: {
+    icon: "needsHuman",
+    tone: "bg-status-waiting/15 text-status-waiting",
+    label: "Needs human action",
+  },
+  instruction: {
+    icon: "question",
+    tone: "bg-status-waiting/15 text-status-waiting",
+    label: "Needs instruction",
+  },
+};
+
+/**
+ * What the item waits on a person for: its need as the API says it (a gate's `human_need`, a held task's from what held
+ * it); without one, a gate (onboarding's, checks out of fixes) waits on a decision, an instruction, and a hold needs an
+ * action unless a run's end made it (as the API reads it, `fact.api.human_needs`).
+ */
+export function needOfItem(
+  item: Pick<Notification, "notification_type" | "human_need" | "run_id">,
+): HumanNeed | undefined {
+  if (item.human_need) return item.human_need;
+  if (item.notification_type === "gate_waiting") return "instruction";
+  if (item.notification_type === "task_held") return item.run_id ? "instruction" : "action";
+  return undefined;
+}
+
+/** The item's icon, tint and name: its need's, else its notification type's. */
+export function lookOf(item: Pick<Notification, "notification_type" | "human_need" | "run_id">): {
+  icon: IconName;
+  tone: string;
+  label: string;
+} {
+  const need = needOfItem(item);
+  if (need) return NEED_LOOKS[need];
+  const { icon, tone } = NOTIFICATION_TYPE_ICONS[item.notification_type] ?? OTHER_NOTIFICATION_TYPE;
+  const label = NOTIFICATION_TYPE_LABELS[item.notification_type] ?? item.notification_type;
+  return { icon, tone, label };
+}
+
+function ofTypes(...notificationTypes: string[]) {
+  return (item: Notification) => notificationTypes.includes(item.notification_type);
+}
+
+/**
+ * The inbox's filters, each its name, its icon and the items it shows: the two needs first (an action gate and a run-less
+ * hold under Needs human action, a question and a hold after a run's end under Needs instruction), then notification
+ * types; an item none matches shows under All only.
  */
 export const NOTIFICATION_TYPE_FILTERS = {
-  task_held: { label: "Needs human", notificationTypes: ["task_held"] },
-  gate_waiting: { label: "Questions", notificationTypes: ["gate_waiting"] },
-  prs_ready: { label: "Reviews", notificationTypes: ["prs_ready"] },
-  draft_saved: { label: "Drafts", notificationTypes: ["draft_saved"] },
-  task_filed: { label: "Ideas", notificationTypes: ["task_filed"] },
-  run_failed: { label: "Failures", notificationTypes: ["run_failed", "error"] },
-} as const satisfies Record<string, { label: string; notificationTypes: readonly string[] }>;
+  action: {
+    label: NEED_LOOKS.action.label,
+    icon: NEED_LOOKS.action.icon,
+    empty: "Nothing needs your action",
+    matches: (item: Notification) => needOfItem(item) === "action",
+  },
+  instruction: {
+    label: NEED_LOOKS.instruction.label,
+    icon: NEED_LOOKS.instruction.icon,
+    empty: "Nothing needs your instruction",
+    matches: (item: Notification) => needOfItem(item) === "instruction",
+  },
+  prs_ready: { label: "Reviews", icon: "pr", matches: ofTypes("prs_ready") },
+  draft_saved: { label: "Drafts", icon: "ai", matches: ofTypes("draft_saved") },
+  task_filed: { label: "Ideas", icon: "planned", matches: ofTypes("task_filed") },
+  run_failed: { label: "Failures", icon: "failed", matches: ofTypes("run_failed", "error") },
+} as const satisfies Record<
+  string,
+  { label: string; icon: IconName; empty?: string; matches: (item: Notification) => boolean }
+>;
 
 export type NotificationTypeFilter = keyof typeof NOTIFICATION_TYPE_FILTERS;
 
@@ -69,11 +132,11 @@ export const INFORMS: ReadonlySet<string> = new Set([
 
 /** Each notification type in a few words, for the pane's line of what is asked. */
 export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
-  gate_waiting: "Question",
+  gate_waiting: "Gate",
   prs_ready: "Review",
   run_failed: "Run failed",
   error: "Error",
-  task_held: "Needs human",
+  task_held: "Held",
   task_filed: "Idea",
   draft_saved: "Draft saved",
   run_finished: "Run finished",
@@ -145,10 +208,7 @@ function lead(text: string): string {
 const PR_NUMBER = /\/pull\/(\d+)/;
 const ASK_AT_GATE = "Approve or reject it in the inbox.";
 
-/**
- * What the item needs, in one muted line under the row's title, after its notification type
- * (`NOTIFICATION_TYPE_LABELS`).
- */
+/** What the item needs, in one muted line under the row's title, after its need or notification type (`lookOf`). */
 export function askOf(item: Notification): string {
   const body = lead(item.body);
   switch (item.notification_type) {
