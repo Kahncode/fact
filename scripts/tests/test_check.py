@@ -25,7 +25,12 @@ def load_script() -> ModuleType:
 
 
 check = load_script()
-LINT = ["uv run ruff check .", "uv run black --check .", "uv run lint-imports", "uv run python scripts/docs_inert.py"]
+LINT = [
+    "uv run ruff check .",
+    "uv run ruff format --check .",
+    "uv run lint-imports",
+    "uv run python scripts/docs_inert.py",
+]
 FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]
 WEB_LINT = ["(in web/) pnpm lint", "(in web/) pnpm typecheck"]
 

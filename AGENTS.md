@@ -34,7 +34,7 @@ fact/
 ├── .railway/railway.py   the Railway project as Infrastructure as Code: `api`, `control-worker`, `sync`, `temporal`, `temporal-db`
 ├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui
 ├── deploy/temporal/       the `temporal` image's config, entrypoint and server build with fact's JWT authorizer (README.md)
-├── pyproject.toml         uv workspace root, ruff/black/import-linter/pytest config
+├── pyproject.toml         uv workspace root, ruff/import-linter/pytest config
 ├── core/                  fact.core: settings, logging, DB models, migrations, artifact store, shared types
 ├── api/                   fact.api: FastAPI app
 ├── worker/                fact.worker: Temporal workers and activities
@@ -73,7 +73,7 @@ Skills and subagents are edited only under `.agents/`. There is no cross-tool st
 | Database       | SQLAlchemy 2 async ORM                         | Plain ORM, no extra abstraction layers                                     |
 | CLI            | Typer                                          | `fact` command                                                             |
 | Settings       | pydantic-settings + `fact.yaml`                | Layered config, `FACT_*` env overrides                                     |
-| Lint / format  | ruff (`select = ALL`), black (line length 120) | Enforced by pre-commit                                                     |
+| Lint / format  | ruff check (`select = ALL`), ruff format (120) | Enforced by pre-commit                                                     |
 | Boundaries     | import-linter (`[tool.importlinter]`)          | Package dependencies checked by pre-commit and CI                          |
 | Tests          | pytest, pytest-asyncio (auto mode), pytest-timeout (60 s), pytest-randomly | Per-package `tests/`; a deadlocked test fails with its stack; the order is shuffled each run (seed in the header) |
 
@@ -89,7 +89,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Run all tests (in parallel: `-n auto`, at most 4 workers, from `addopts`; `-n0` runs in-process, for a debugger, `-s` or one test) | `uv run pytest` |
 | Run one package's tests | `uv run pytest core/tests`                      |
 | Install the pinned betterleaks the tests scan with, outside fact's sandbox image, which has it (`fact.core.secrets`; the root `conftest.py` never downloads it, and a scan without it fails saying so; `scripts/setup.py` and CI run it before the tests) | `uv run python -I core/src/fact/core/betterleaks.py .tools` (once) |
-| Run only the checks a change needs (`.fact/repo.yaml`'s `lint` and `test`, the Checks step): from the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, as CI's `paths` job filters: only docs runs nothing; Python paths run ruff, black, `lint-imports`, `docs_inert.py` (and `fact.sdk.check` on `.fact` and `factory/.fact` for `.fact/`, `factory/.fact/` or `sdk/`); a package runs its tests and its dependents' (`core`: all six, `sdk`: `worker` too), a changed test file itself, `scripts/` its tests, anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) the full suite; `web/`, `web/design/` and `api/openapi.json` run `pnpm lint`, `typecheck` and `test` in `web/`. Each command prints as `$ ...`; a failure does not stop the others | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
+| Run only the checks a change needs (`.fact/repo.yaml`'s `lint` and `test`, the Checks step): from the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked files, as CI's `paths` job filters: only docs runs nothing; Python paths run `ruff check`, `ruff format --check`, `lint-imports`, `docs_inert.py` (and `fact.sdk.check` on `.fact` and `factory/.fact` for `.fact/`, `factory/.fact/` or `sdk/`); a package runs its tests and its dependents' (`core`: all six, `sdk`: `worker` too), a changed test file itself, `scripts/` its tests, anything else outside docs (`pyproject.toml`, `uv.lock`, `conftest.py`, `.fact/`) the full suite; `web/`, `web/design/` and `api/openapi.json` run `pnpm lint`, `typecheck` and `test` in `web/`. Each command prints as `$ ...`; a failure does not stop the others | `uv run python scripts/check.py` (`lint`, `test`; `--paths <path> ...`) |
 | Run a single test       | `uv run pytest path/to/test_file.py::test_name` |
 | Run the core and API database tests on Postgres (each test gets a fresh database; CI's `postgres` job) | `FACT_TEST_DATABASE_URL=postgresql://<server>/postgres uv run pytest core/tests api/tests` |
 | Run the API             | `uv run python -m fact.api`                     |
@@ -122,7 +122,7 @@ See `docs/spec/13-storage-and-stack.md` for the full stack rationale.
 | Regenerate the SDK API snapshot `sdk/api-snapshot.json` (after an intended change to `fact.sdk` or the `.fact/project.yaml` or `.fact/schedules/<name>.yaml` schema, once the version in the root `pyproject.toml` moved; `sdk/tests/test_api_snapshot.py` fails until you do, and the script refuses while the version has not moved far enough) | `uv run python scripts/sdk_snapshot.py` |
 | Remove done worktrees and local branches: clean ones whose PR is merged or closed, upstream gone or nothing `origin/main` lacks, and leftover folders in `.claude/worktrees/`; never the factory's pins (VS Code: `git: clean up worktrees`) | `uv run python scripts/worktree_cleanup.py` (`--dry-run`) |
 | Lint (autofix)          | `uv run ruff check . --fix`                     |
-| Format                  | `uv run black .`                                |
+| Format                  | `uv run ruff format .`                          |
 | Check package boundaries | `uv run lint-imports`                          |
 | Check that nothing reads `docs/` (pre-commit and CI) | `uv run python scripts/docs_inert.py` |
 | Install git hooks       | `uv run pre-commit install --install-hooks`     |
@@ -276,7 +276,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 - A change after which the API refuses an older generation's worker (it drains its runs against the newest pin's API: a route it calls removed or renamed, a payload it sends rejected, a credential it does not send) is breaking too: it adds 1 to `API_COMPAT` in `core/src/fact/core/api_compat.py` (a literal integer; a pin without it counts as 1), and `fact.core.migration_rules.breaking_between` makes an upgrade across a different value breaking, like a breaking migration.
 - Every script is Python. Never bash, never make, no `.sh` or `.bat` files.
 - It must run on Windows, macOS and Linux: use `pathlib`, no shell-specific syntax, and run subprocesses with argument lists, not shell strings.
-- Line endings follow the platform: LF in the repository, CRLF in a Windows checkout (`* text=auto` in `.gitattributes`, git's `core.autocrlf`); Prettier (`endOfLine: auto`), black and ruff keep each file's, so formatting changes no line ending. A file `git status` lists with an empty `git diff` is a line-ending artifact, not a change: never commit it or work around it.
+- Line endings follow the platform: LF in the repository, CRLF in a Windows checkout (`* text=auto` in `.gitattributes`, git's `core.autocrlf`); Prettier (`endOfLine: auto`) and ruff keep each file's, so formatting changes no line ending. A file `git status` lists with an empty `git diff` is a line-ending artifact, not a change: never commit it or work around it.
 - Business logic lives in Python, explicit in code: no stored procedures, triggers or logic hidden in SQL.
 - URLs are namespaced, never reserved (UI routes and API paths alike): a path level holds either fixed words or one parameter, never both, so every user- or tracker-chosen name (project, task key, run id) sits under a fixed word naming what it is (`/projects/<name>`, `runs/<id>`). Never add a route beside a parameter at the same level, and never answer a collision with a reserved-name list (`docs/spec/16-decisions.md`).
 - Plain, mainstream code over clever abstractions: plain SQLAlchemy 2 async ORM, plain FastAPI routers, Pydantic v2 models. Don't build frameworks.
@@ -302,7 +302,7 @@ Single-context, with `docs/spec/05-domain-model.md` as the glossary and the deci
 
 - No file over 300 lines; split if larger.
 - No function over 50 lines; extract helpers.
-- `ruff`, `black`, `lint-imports` and `pytest` must pass before committing.
+- `ruff check`, `ruff format`, `lint-imports` and `pytest` must pass before committing.
 - **CI runs the full suite, and is the only place that does.** Locally, the Checks step runs `scripts/check.py`, which runs only what the change touches; an agent session runs the tests relevant to its own change, chosen itself, never the whole `uv run pytest`.
 
 ### 3. Git workflow
@@ -326,7 +326,7 @@ Before you commit:
 
 ```bash
 uv run ruff check . --fix
-uv run black .
+uv run ruff format .
 uv run lint-imports
 uv run pytest <the tests of what you changed>
 ```
@@ -339,7 +339,7 @@ All four must pass (the full suite is CI's). Then update the context: this file,
 - Treat `docs/spec/` as the target application, not the code today: parts of it may not be built yet, and the code is the truth for what exists. Your issue may have been written before the spec was last updated; where they disagree, follow the spec for the design and the issue for what to build in this task. Never build spec beyond your task's scope, and never change the spec to match the code.
 - Keep `docs/spec/` and package READMEs in sync with significant changes.
 - Ask before refactoring more than 50 lines at once.
-- Run ruff, black, lint-imports and pytest before committing.
+- Run ruff (check and format), lint-imports and pytest before committing.
 
 ### NEVER DO
 
