@@ -1,12 +1,14 @@
 """
 A runner's usage watch: it pauses the pools it serves once its Claude account reaches its reserve (`19-cloud.md`).
 
-Usage limits are the runner's business: the factory stores no window and never reads a Claude credential. The runner
-process of the newest worker generation on a machine (`newest`, `generation.still_newest`; a draining one never reads
-nor writes) learns its account's windows
+Usage limits are the runner's business: the factory stores no window and never reads a Claude credential. Every
+runner process on a machine, a draining generation's included, learns its account's windows
 
-- from the stream of every agent step it runs (`observe`, called by `capacity.Advertiser.after_step`), and
-- with `claude.usage_source: login`, also from the usage endpoint, read with this machine's own Claude Code login
+- from the stream of every agent step it runs (`observe`, called by `capacity.Advertiser.after_step`): what a step saw
+  is fresh whichever generation ran it, and while versions drain the older generations run much of the agent work, so
+  each one acts on what its own steps report; and
+- with `claude.usage_source: login`, also from the usage endpoint, read only by the newest generation's runner
+  (`newest`, `generation.still_newest`, so the machine reads it once), with this machine's own Claude Code login
   (`read_cli_token`, never the `CLAUDE_CODE_OAUTH_TOKEN` the agents run with, which cannot read it), at most every
   `READ_INTERVAL`; a refusal backs off locally (`Retry-After`, else `READ_INTERVAL` doubled per refusal in a row, at
   most `MAX_BACKOFF`).
@@ -14,7 +16,8 @@ nor writes) learns its account's windows
 When a window reaches `1 - claude.reserve` (`fact.core.usage_reserve`: five-hour 90%, weekly 95% by default) it writes
 a pause for every pool it serves (`PUT /api/v1/pools/{project}/{pool}/pause`; they share the machine's account) until that
 window's reset plus `RESET_MARGIN`, with the windows and their utilization as the reason, then sleeps until the pause
-ends: it neither reads nor writes meanwhile. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
+ends: it neither reads nor writes meanwhile. Several runners writing is harmless: a runner only moves a pause's end
+later, never earlier. With `ANTHROPIC_API_KEY` set the harness bills the API: nothing is read.
 Pools served by other runners on the same subscription are paused by those runners, which see the same windows in
 their own steps (A runner pool can be paused).
 """
@@ -58,7 +61,7 @@ def bills_api(environ: Mapping[str, str] = os.environ) -> bool:
 
 
 class UsageWatch:
-    """Pause the runner's pools once its account reaches its reserve; nothing on a draining generation's runner."""
+    """Pause the runner's pools once its account reaches its reserve; only the newest generation's reads the endpoint."""
 
     def __init__(  # noqa: PLR0913 - what the watch reads and where it writes
         self,
@@ -76,15 +79,15 @@ class UsageWatch:
         self._http, self._base, self._machine_id = http, api_url.rstrip("/") + API_PREFIX, machine_id
         # the pools it pauses, by key: the runner's own list, so a pool it serves later is paused too
         self._pools, self._claude, self._enabled, self._read, self._clock = pools, claude, enabled, read, clock
-        self.newest = newest  # set once the runner knows its generation (`generation.still_newest`)
+        self.newest = newest  # whether it reads the endpoint, set once it knows its generation (`still_newest`)
         self.usage = ClaudeUsage()
         self.paused_until: datetime | None = None  # the pause it wrote: no read nor write before then
         self._next_read: datetime | None = None
         self._failures = 0
 
     def _active(self, now: datetime) -> bool:
-        """Whether the watch may read or write now: enabled, the newest generation's, and not inside its own pause."""
-        if not self._enabled or not self.newest():
+        """Whether the watch may act now: enabled, and not inside its own pause."""
+        if not self._enabled:
             return False
         if self.paused_until is not None and now < self.paused_until:
             return False
@@ -104,7 +107,8 @@ class UsageWatch:
         now = self._clock()
         if not self._active(now):
             return
-        if self._claude.usage_source == "login" and (self._next_read is None or now >= self._next_read):
+        due = self._next_read is None or now >= self._next_read
+        if self._claude.usage_source == "login" and due and self.newest():
             await self._read_login(now)
         await self._decide()
 
