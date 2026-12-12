@@ -52,6 +52,7 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 ADMIN = project("admin", by_project())
+TOKEN_NAME_MAX_CHARS = 200  # a runner's name, its token's
 
 
 class PoolTokenOut(BaseModel):
@@ -102,7 +103,7 @@ class RunnerPoolOut(BaseModel):
 
 
 class PoolTokenCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
 
 
 class PoolTokenCreated(BaseModel):

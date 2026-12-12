@@ -1,10 +1,10 @@
-import type { ComponentProps } from "react";
+import { useContext, type ComponentProps } from "react";
 
-import { fieldVariants } from "@/components/ui/field";
+import { FieldState, fieldVariants } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
 
 // A multi-line field (docs/web/design/DESIGN.md, Components): the field recipe, its height its rows, resized
-// vertically.
+// vertically; invalid by `invalid` or by its `Field` (an error, past its limit).
 
 export function Textarea({
   mono = false,
@@ -12,9 +12,10 @@ export function Textarea({
   className,
   ...props
 }: ComponentProps<"textarea"> & { mono?: boolean; invalid?: boolean }) {
+  const state = useContext(FieldState);
   return (
     <textarea
-      aria-invalid={invalid || undefined}
+      aria-invalid={invalid || state.invalid || undefined}
       {...props}
       className={cn(fieldVariants({ size: "area", mono }), "resize-y", className)}
     />

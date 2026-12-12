@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 
 import type { Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
 import { useAddInstruction, useStopRun } from "@/api/run-actions";
 import { Icon } from "@/components/icons";
 import type { IconName } from "@/lib/icons";
@@ -13,6 +14,7 @@ import { Field } from "@/components/ui/input";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
+import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
 type Run = Schemas["RunDetail"];
@@ -31,6 +33,7 @@ function ActionForm({
   name,
   label,
   help,
+  max,
   submitLabel,
   submitIcon,
   destructive = false,
@@ -45,6 +48,8 @@ function ActionForm({
   label: string;
   /** What happens with the text, under the field. */
   help?: string;
+  /** The API's longest text (`LIMITS`). */
+  max: number;
   submitLabel: string;
   submitIcon: IconName;
   destructive?: boolean;
@@ -57,14 +62,15 @@ function ActionForm({
   children?: ReactNode;
 }) {
   const [text, setText] = useState("");
+  const blocked = !noText && (!text.trim() || overLimit(text, max));
   const submit = (event: SyntheticEvent) => {
     event.preventDefault();
-    onSubmit(text.trim());
+    if (!blocked) onSubmit(text.trim());
   };
   return (
     <form aria-label={name} onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
       {!noText && (
-        <Field label={label} help={help}>
+        <Field label={label} help={help} limit={{ value: text, max }}>
           <Textarea
             required
             autoFocus
@@ -87,7 +93,7 @@ function ActionForm({
           type="submit"
           variant={destructive ? "destructive" : "default"}
           size="sm"
-          disabled={!noText && !text.trim()}
+          disabled={blocked}
           pending={pending}
         >
           <Icon name={submitIcon} />
@@ -127,6 +133,7 @@ export function StopForm({ runId, onDone }: { runId: string; onDone: (notice?: s
       name="Stop run"
       label="Reason"
       help="The next run reads it in its handoff note."
+      max={LIMITS.StopIn.reason}
       noText={force}
       submitLabel="Stop run"
       submitIcon="stop"
@@ -158,6 +165,7 @@ export function InstructionForm({ run, onDone }: { run: Run; onDone: () => void 
       name="Add instruction"
       label="Your instruction for the agent"
       help="The agent step running now gets it as soon as it can, without losing its work. With none running, the next step gets it."
+      max={LIMITS.InstructionIn.text}
       submitLabel="Send instruction"
       submitIcon="instruct"
       pending={add.isPending}

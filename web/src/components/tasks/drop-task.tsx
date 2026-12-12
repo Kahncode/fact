@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent, type SyntheticEvent } from "react";
 
+import { LIMITS } from "@/api/limits";
 import { useDropTask } from "@/api/task-queries";
 import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/input";
 import { CARD } from "@/components/ui/surface";
 import { Textarea } from "@/components/ui/textarea";
-import { INSTRUCTIONS_MAX_CHARS, tooLong } from "@/lib/next-run-instructions";
+import { overLimit } from "@/lib/limits";
 import { cn } from "@/lib/utils";
 
 // Drop (docs/spec/11-ui-and-notifications.md, Drop): a person closes a task they will not do, as not planned, from its
@@ -40,7 +41,7 @@ export function DropForm({
   const [note, setNote] = useState("");
   const submit = (event?: SyntheticEvent) => {
     event?.preventDefault();
-    if (tooLong(note) || drop.isPending) return;
+    if (overLimit(note, LIMITS.DropIn.note) || drop.isPending) return;
     drop.mutate({ key: taskKey, note: note.trim() }, { onSuccess: onDone });
   };
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -53,11 +54,7 @@ export function DropForm({
       <Field
         label="Reason (optional)"
         help="fact closes the task as not planned, with your reason in its comment."
-        error={
-          tooLong(note)
-            ? `Too long: ${INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")} characters at most, this has ${note.length.toLocaleString("en-US")}.`
-            : undefined
-        }
+        limit={{ value: note, max: LIMITS.DropIn.note }}
       >
         <Writes className="flex w-full flex-col">
           {(readOnly) => (
@@ -86,7 +83,7 @@ export function DropForm({
           type="submit"
           variant="destructive"
           size="sm"
-          disabled={tooLong(note)}
+          disabled={overLimit(note, LIMITS.DropIn.note)}
           pending={drop.isPending}
         >
           <Icon name="drop" />

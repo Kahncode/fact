@@ -3,7 +3,6 @@ import type { KeyboardEvent } from "react";
 import { Writes } from "@/components/read-only";
 import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { INSTRUCTIONS_MAX_CHARS, tooLong } from "@/lib/next-run-instructions";
 
 // Instructions for the next run (docs/spec/05-domain-model.md, Instructions): what a person did, found or wants, given
 // on Done, Reschedule (the held card) and Run now. Every agent session of the task's next run gets them, then no later
@@ -11,12 +10,15 @@ import { INSTRUCTIONS_MAX_CHARS, tooLong } from "@/lib/next-run-instructions";
 
 export function NextRunInstructions({
   value,
+  max,
   onChange,
   onEnter,
   autoFocus = false,
   label = "Instructions for the next run (optional)",
 }: {
   value: string;
+  /** The API's longest text for the action's body (`LIMITS`): its form disables its submit past it (`overLimit`). */
+  max: number;
   onChange: (value: string) => void;
   /** Enter submits (Shift+Enter is a new line), so an action with no text stays one key away. */
   onEnter?: () => void;
@@ -31,14 +33,7 @@ export function NextRunInstructions({
     onEnter();
   };
   return (
-    <Field
-      label={label}
-      error={
-        tooLong(value)
-          ? `Too long: ${INSTRUCTIONS_MAX_CHARS.toLocaleString("en-US")} characters at most, this has ${value.length.toLocaleString("en-US")}.`
-          : undefined
-      }
-    >
+    <Field label={label} limit={{ value, max }}>
       <Writes className="flex w-full flex-col">
         {(readOnly) => (
           <Textarea

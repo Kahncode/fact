@@ -36,11 +36,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+PAUSE_REASON_MAX_CHARS = 2000  # a person's or a runner's reason; longer is refused (422), never cut
 
 
 class PauseIn(BaseModel):
     until: datetime | None = None  # a runner's, required (an offset-less time is UTC); a person's pause has none
-    reason: str = Field(min_length=1, max_length=2000)
+    reason: str = Field(min_length=1, max_length=PAUSE_REASON_MAX_CHARS)
 
 
 class PauseSet(BaseModel):
