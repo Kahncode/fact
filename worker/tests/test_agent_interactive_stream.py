@@ -3,6 +3,7 @@
 # ruff: noqa: F811 - fixtures imported from agent_env by name; test files
 import json
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -36,10 +37,16 @@ def _deltas(text: str) -> list[str]:
 
 
 class Followed:
-    """Scripts the follower's polls; notes what the API holds of the events at each poll, and each push of them."""
+    """
+    Scripts the follower's polls; notes what the API holds of the events at each poll, and each push of them.
+
+    The harness runs until the poll after the last batch creates `released`: however slow the machine, every batch
+    is read, sent and seen at the API by the next poll before the session ends.
+    """
 
     def __init__(self, env: Env, monkeypatch: pytest.MonkeyPatch, attempt: int = 1) -> None:
         self.env, self.batches = env, [list(b) for b in BATCHES]
+        self.released = env.tmp_path / f"released-{attempt}"
         self.key = f"runs/{env.handle.run_id}/implement/{attempt}/{EVENTS_NAME}"
         self.seen: list[str] = []  # the API's events file as each poll after the first found it
         self.wakes = 0  # the runner told the API it pushed the events: their streams woke at once
@@ -56,11 +63,13 @@ class Followed:
         self.polls += 1
         if self.polls > 1 and len(self.seen) < len(BATCHES):
             self.seen.append(await self.env.artifact(self.key))
+        if len(self.seen) == len(BATCHES):
+            self.released.touch()  # each batch was seen at the API: the session may end
         return self.batches.pop(0) if self.batches else []
 
 
-async def _run(env: Env, follow_interval: float | None, **extra: Any) -> None:  # noqa: ANN401
-    harness = FakeHarness(result(final_message=REPLY), delay=1.0)  # the session runs a second: polls follow it
+async def _run(env: Env, follow_interval: float | None, wait_for: Path | None = None, **extra: Any) -> None:  # noqa: ANN401
+    harness = FakeHarness(result(final_message=REPLY), wait_for=wait_for)  # the session lasts until the polls are done
     activities = env.activities(harness, follow_interval=follow_interval, live_interval=3600)  # one tick, at start
     await ActivityEnvironment().run(activities.agent_step, env.input(**extra))
 
@@ -70,9 +79,8 @@ async def test_an_interactive_turn_sends_each_batch_to_the_api_before_the_next_p
 ) -> None:
     followed = Followed(env, monkeypatch)
 
-    await _run(env, None, message_at=datetime.now(UTC), message=True)
+    await _run(env, None, followed.released, message_at=datetime.now(UTC), message=True)
 
-    assert followed.polls >= 4  # noqa: PLR2004 - a poll about every 100 ms of the session's second, not one in 2 s
     first, second, _ = followed.seen
     # each batch was at the API, and its streams woken, before the next poll: not left to the live upload's tick
     assert _deltas(first) == ["The token is "]  # the end that could begin the secret held back
@@ -108,10 +116,10 @@ async def test_a_background_step_keeps_the_slow_follow_and_its_events_wait_for_t
 async def test_the_stored_transcripts_are_the_same_whether_the_turn_streamed_or_not(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    Followed(env, monkeypatch, attempt=1)
-    await _run(env, 0.1)  # a background step polling as fast, without pushing
-    Followed(env, monkeypatch, attempt=2)
-    await _run(env, None, attempt=2, message_at=datetime.now(UTC), message=True)
+    background = Followed(env, monkeypatch, attempt=1)
+    await _run(env, 0.1, background.released)  # a background step polling as fast, without pushing
+    interactive = Followed(env, monkeypatch, attempt=2)
+    await _run(env, None, interactive.released, attempt=2, message_at=datetime.now(UTC), message=True)
 
     prefix = f"runs/{env.handle.run_id}/implement"
     for name in (EVENTS_NAME, TRANSCRIPT_NAME):
