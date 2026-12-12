@@ -29,16 +29,12 @@ class BodyWriter(FakeWriter):
 
 
 IDEA_KEY = "gh:acme/widget#5"
-
-
 APPEND = FollowUpAppend(
     key=IDEA_KEY,
     title="refactor: split it",
     marker="<!-- fact:follow-up run/1 -->",
     section="## From run on T\n\n### refactor: split it\n\nAlso in `b.py`.\n\n<!-- fact:follow-up run/1 -->",
 )
-
-
 COVERED = CoveredFollowUp(title="fix: the formatter", key="gh:acme/widget#6", why="#6 changes the formatter.")
 
 

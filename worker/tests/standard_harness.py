@@ -4,10 +4,7 @@ from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
-from fact.core.activity_contract import (
-    CONTROL_QUEUE,
-    PREPARE_WORKSPACE,
-)
+from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
 from fact.core.types import RunInput, RunResult
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor

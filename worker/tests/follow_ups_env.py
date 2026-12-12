@@ -21,8 +21,6 @@ task_source:
   type: github
   repo: acme/widget
 """
-
-
 IDEA = Proposal(
     create=[
         ProposedTask(ref="follow-ups", title="Follow-ups from T", body="Left by fact run.\n\n## A\n\nWhy.", idea=True)
