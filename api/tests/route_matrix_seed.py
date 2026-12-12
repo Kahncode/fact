@@ -62,9 +62,7 @@ task_source:
   repo: o/{name}
 pools:
   - name: local
-    type: local
   - name: docker
-    type: docker
 runner_pool: local
 """
 

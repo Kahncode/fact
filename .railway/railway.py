@@ -150,4 +150,6 @@ def temporal_env(temporal_db) -> dict:  # noqa: ANN001 - a railway-sdk node
         "TEMPORAL_TLS_FRONTEND_KEY_DATA": preserve(),
         # The JWKS runners' Temporal JWTs are checked against: the API's, over the private network
         "TEMPORAL_JWKS_URL": "http://api.railway.internal:8000/api/v1/temporal/jwks",
+        # A project's runners run its workflows and control activities in its namespace (`deploy/temporal/README.md`)
+        "TEMPORAL_RUNNER_WORKFLOWS": "true",
     }

@@ -109,7 +109,7 @@ async def test_an_onboarded_project_runs_tasks_without_fact_yaml(app: FastAPI, c
     assert detail["settings"]["runner_pool"] == "local"  # read from .fact/project.yaml
     assert detail["pool"] == {
         "pool": f"{PROJECT}/local",  # its own pool: none declared, one `local`
-        "pool_type": "local",
+        "pool_type": "runners",
         "max_concurrent_runs": 2,
         "active": 0,
         "slots": 0,

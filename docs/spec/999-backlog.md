@@ -122,7 +122,7 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 | Detect and recover runs no worker serves | #374 |
 | Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
-| `worker/tests/test_agent_step.py` is 311 lines (limit 300): split | confirmed, no issue |
+| No function over 50 lines (`AGENTS.md`, Quality gates) is not checked: decide how to measure it and check it in CI, as the 300-line file limit is | no issue |
 | `type:incident` is aliased to `bug` (`github_fields.py:16`): own type only if incidents need their own workflow | confirmed, decide |
 
 ### Runners and operations

@@ -117,7 +117,11 @@ def _run_for(seconds: float, clock: Clock, poll: Any) -> list[ChildSpec]:  # noq
 
 @pytest.mark.parametrize("runner", [True, False], ids=["runner", "control"])
 def test_a_version_bump_starts_the_new_version_next_to_the_old_within_two_minutes(
-    settings: Settings, api: FakeApi, temporal: Temporal, tmp_path: Path, runner: bool  # noqa: FBT001
+    settings: Settings,
+    api: FakeApi,
+    temporal: Temporal,
+    tmp_path: Path,
+    runner: bool,  # noqa: FBT001
 ) -> None:
     clock = Clock()
     follower, workers = _follower(settings, api, temporal, clock, runner=runner)

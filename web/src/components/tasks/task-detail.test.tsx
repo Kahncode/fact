@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse } from "msw";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -88,7 +89,7 @@ test("a task held for a human is Done from its Needs you card, not with Run now"
   expect(screen.queryByText(/requires your input/)).not.toBeInTheDocument();
   const done = within(card).getByRole("button", { name: "Done" });
   // what the person did, for the task's next run: optional, sent with the release
-  fireEvent.change(within(card).getByRole("textbox", { name: /^Instructions for the next run/ }), {
+  fireEvent.change(within(card).getByRole("textbox", { name: /^Instructions \(optional\)/ }), {
     target: { value: " I rotated the key. " },
   });
   fireEvent.click(done);
@@ -119,6 +120,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
     task_key: "gh:acme/app#1",
     link: null,
     gate_id: "needs_human-1",
+    human_need: "instruction" as const,
   };
   server.use(
     http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
@@ -131,10 +133,15 @@ test("a task whose run asks a question is answered on the task's page, as in the
   renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "running", needs }} />);
 
   const card = await screen.findByRole("region", { name: "Needs you" });
-  expect(card).toHaveTextContent("Ship the plan?");
+  expect(card).toHaveTextContent(/^Needs instruction\. The agent has a question\.Ship the plan\?/);
   expect(card).not.toHaveTextContent("inbox");
+  // the run is open: Answer or Stop it, never Approve or Reject
+  expect(within(card).getByRole("button", { name: "Stop" })).toBeEnabled();
+  expect(within(card).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  const answer = within(card).getByRole("button", { name: "Answer" });
+  expect(answer).toBeDisabled(); // an answer says something
   fireEvent.change(within(card).getByLabelText("Your answer"), { target: { value: "go" } });
-  fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+  fireEvent.click(answer);
   await waitFor(() => {
     expect(answered).toEqual({ gate: "needs_human-1", decision: "approve", note: "go" });
   });
@@ -448,6 +455,36 @@ test("Drop opens a form under the header, and Enter drops the task with the note
   await waitFor(() => {
     expect(screen.queryByRole("form", { name: "Drop task" })).toBeNull();
   });
+});
+
+test("a drop the API refuses as not valid says which field and why", async () => {
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.post("/api/v1/projects/{project}/tasks/{key}/drop", ({ response }) =>
+      response.untyped(
+        HttpResponse.json(
+          {
+            detail: [
+              {
+                loc: ["body", "note"],
+                msg: "String should have at most 4000 characters",
+                type: "string_too_long",
+                ctx: { max_length: 4000 },
+              },
+            ],
+          },
+          { status: 422 },
+        ),
+      ),
+    ),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={IDEA} />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Drop" }));
+  const form = screen.getByRole("form", { name: "Drop task" });
+  fireEvent.keyDown(within(form).getByRole("textbox", { name: /^Reason/ }), { key: "Enter" });
+
+  expect(await within(form).findByText(/note: at most 4000 characters/)).toBeInTheDocument();
 });
 
 test.each<[string, Schemas["TaskDetail"], boolean]>([

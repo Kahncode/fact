@@ -986,6 +986,40 @@
         "title": "GitHubIdentityOut",
         "type": "object"
       },
+      "GitHubJobCancelIn": {
+        "properties": {
+          "actions_run_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Actions Run Id",
+            "type": "integer"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "actions_run_id"
+        ],
+        "title": "GitHubJobCancelIn",
+        "type": "object"
+      },
+      "GitHubJobCancelled": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "title": "GitHubJobCancelled",
+        "type": "object"
+      },
       "GitHubJobCredentials": {
         "description": "What a GitHub runners job runs its run with; never logged, never in a Temporal payload.",
         "properties": {
@@ -1011,6 +1045,89 @@
           "session"
         ],
         "title": "GitHubJobCredentials",
+        "type": "object"
+      },
+      "GitHubJobDispatchIn": {
+        "properties": {
+          "factory_sha": {
+            "pattern": "^[0-9a-f]{7,64}$",
+            "title": "Factory Sha",
+            "type": "string"
+          },
+          "home_sha": {
+            "pattern": "^[0-9a-f]{7,64}$",
+            "title": "Home Sha",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 250,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow",
+          "ref",
+          "factory_sha",
+          "home_sha"
+        ],
+        "title": "GitHubJobDispatchIn",
+        "type": "object"
+      },
+      "GitHubJobFound": {
+        "properties": {
+          "actions_run_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actions Run Id"
+          }
+        },
+        "required": [
+          "actions_run_id"
+        ],
+        "title": "GitHubJobFound",
+        "type": "object"
+      },
+      "GitHubJobIn": {
+        "properties": {
+          "repository": {
+            "maxLength": 300,
+            "minLength": 3,
+            "title": "Repository",
+            "type": "string"
+          },
+          "workflow": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository",
+          "workflow"
+        ],
+        "title": "GitHubJobIn",
         "type": "object"
       },
       "GitHubRunnerCheck": {
@@ -1270,6 +1387,15 @@
           "factory"
         ],
         "title": "Hold",
+        "type": "string"
+      },
+      "HumanNeed": {
+        "description": "What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.",
+        "enum": [
+          "action",
+          "instruction"
+        ],
+        "title": "HumanNeed",
         "type": "string"
       },
       "Hydrated": {
@@ -2105,6 +2231,16 @@
           "dedupe_key": {
             "title": "Dedupe Key",
             "type": "string"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "title": "Id",
@@ -3000,9 +3136,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "local",
                   "docker",
-                  "github"
+                  "local"
                 ],
                 "type": "string"
               },
@@ -5964,9 +6099,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "local",
                   "docker",
-                  "github"
+                  "local"
                 ],
                 "type": "string"
               },
@@ -6080,76 +6214,6 @@
           "tokens"
         ],
         "title": "RunnerPoolOut",
-        "type": "object"
-      },
-      "RunnerPoolSettings": {
-        "additionalProperties": false,
-        "description": "A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).\n\n`local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra\n`docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`\ndispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits\nand arguments. `workflow` means something only there.",
-        "properties": {
-          "cpus": {
-            "default": 4,
-            "exclusiveMinimum": 0.0,
-            "title": "Cpus",
-            "type": "number"
-          },
-          "job_deadline_margin": {
-            "default": "PT30M",
-            "format": "duration",
-            "title": "Job Deadline Margin",
-            "type": "string"
-          },
-          "max_concurrent_runs": {
-            "default": 2,
-            "minimum": 1.0,
-            "title": "Max Concurrent Runs",
-            "type": "integer"
-          },
-          "memory": {
-            "default": "8g",
-            "pattern": "^[0-9]+[bkmgBKMG]?$",
-            "title": "Memory",
-            "type": "string"
-          },
-          "name": {
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-            "title": "Name",
-            "type": "string"
-          },
-          "pids": {
-            "default": 4096,
-            "minimum": 1.0,
-            "title": "Pids",
-            "type": "integer"
-          },
-          "run_args": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "title": "Run Args",
-            "type": "array"
-          },
-          "type": {
-            "default": "local",
-            "enum": [
-              "local",
-              "docker",
-              "github"
-            ],
-            "title": "Type",
-            "type": "string"
-          },
-          "workflow": {
-            "default": "fact-runner.yaml",
-            "pattern": "^[A-Za-z0-9_.-]+\\.ya?ml$",
-            "title": "Workflow",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "RunnerPoolSettings",
         "type": "object"
       },
       "RunnerProject": {
@@ -6312,9 +6376,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "local",
                   "docker",
-                  "github"
+                  "local"
                 ],
                 "type": "string"
               },
@@ -6343,29 +6406,6 @@
           "last_seen"
         ],
         "title": "RunnerSeen",
-        "type": "object"
-      },
-      "RunnerServedPool": {
-        "description": "A pool a runner may serve: its key, its owner and its settings as its owner declares them.",
-        "properties": {
-          "key": {
-            "title": "Key",
-            "type": "string"
-          },
-          "project": {
-            "title": "Project",
-            "type": "string"
-          },
-          "settings": {
-            "$ref": "#/components/schemas/RunnerPoolSettings"
-          }
-        },
-        "required": [
-          "key",
-          "project",
-          "settings"
-        ],
-        "title": "RunnerServedPool",
         "type": "object"
       },
       "RunsHeld": {
@@ -8292,6 +8332,16 @@
               }
             ],
             "title": "Gate Id"
+          },
+          "human_need": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HumanNeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "link": {
             "anyOf": [
@@ -13642,7 +13692,7 @@
     },
     "/api/v1/runner/active-runs": {
       "get": {
-        "description": "Count the runs queued, running or waiting of the runner's pool's projects (every project's for the factory).",
+        "description": "Count the runs queued, running or waiting of the runner's pools' projects.",
         "operationId": "runner_active_runs_api_v1_runner_active_runs_get",
         "responses": {
           "200": {
@@ -13800,32 +13850,9 @@
         "summary": "Runner Resolve"
       }
     },
-    "/api/v1/runner/pools": {
-      "get": {
-        "description": "List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool.",
-        "operationId": "runner_pools_api_v1_runner_pools_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RunnerServedPool"
-                  },
-                  "title": "Response Runner Pools Api V1 Runner Pools Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Runner Pools"
-      }
-    },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: its pool's with a pool token, else every one.",
+        "description": "List the projects the runner loads, by name: those of its pools, and the factory's.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
@@ -13844,6 +13871,138 @@
           }
         },
         "summary": "Runner Projects"
+      }
+    },
+    "/api/v1/runner/projects/{project}/repositories": {
+      "put": {
+        "description": "Record the repositories of a new version of a project of its pools; one it adds waits to be confirmed.",
+        "operationId": "runner_version_repositories_api_v1_runner_projects__project__repositories_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionRepositories-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionRepositories-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Version Repositories"
+      }
+    },
+    "/api/v1/runner/projects/{project}/route-holds/release": {
+      "post": {
+        "description": "Release them for a runner that made a version of a project of its pools current; 403 for any other project.",
+        "operationId": "runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteHoldsRelease"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RouteHoldsReleased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Release Route Holds"
+      }
+    },
+    "/api/v1/runner/refusals/resolve": {
+      "post": {
+        "description": "Resolve refusals of a project of its pools: the one keyed so, or every one of the project.\n\nEvery one of the project: its version refusals and the `factory` ones naming it, as a version of it loads now. One\nkeyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.",
+        "operationId": "runner_resolve_refusals_api_v1_runner_refusals_resolve_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefusalResolve"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runner Resolve Refusals"
       }
     },
     "/api/v1/runner/runs/{run_id}": {
@@ -13884,6 +14043,149 @@
           }
         },
         "summary": "Runner Run"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/cancel": {
+      "post": {
+        "description": "Cancel the run's recorded Actions run, unless it already completed.",
+        "operationId": "cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobCancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubJobCancelled"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Github Job"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/dispatch": {
+      "post": {
+        "description": "Dispatch the run's runner workflow with its three public inputs; only while the run is active.",
+        "operationId": "dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobDispatchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dispatch Github Job"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/github-job/find": {
+      "post": {
+        "description": "Return the Actions run the run's job was dispatched as, recorded once found; null while there is none.",
+        "operationId": "find_github_job_api_v1_runner_runs__run_id__github_job_find_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GitHubJobIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubJobFound"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Github Job"
       }
     },
     "/api/v1/runner/runs/{run_id}/github-token": {

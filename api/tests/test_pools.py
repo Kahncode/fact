@@ -55,7 +55,7 @@ async def test_an_unreadable_project_keeps_its_last_pool_and_its_tasks_are_held(
 ) -> None:
     now = [100.0]
     monkeypatch.setattr(pools.time, "monotonic", lambda: now[0])
-    pools_yaml = "pools: [{name: local}, {name: docker, type: docker}]\nrunner_pool: docker\n"
+    pools_yaml = "pools: [{name: local}, {name: docker}]\nrunner_pool: docker\n"
     home.config = parse_project_config(PROJECT_YAML.replace("runner_pool: local\n", pools_yaml), "project.yaml")
     assert (await read_member(settings, REMOTE)).pool == "remote/docker"
     now[0] += pools.HOME_TTL  # the cached read expired
@@ -76,7 +76,7 @@ def test_the_catalog_holds_the_factorys_pool_and_each_projects_own_and_a_pool_co
     settings: Settings,
 ) -> None:
     docker = parse_project_config(
-        PROJECT_YAML.replace("runner_pool: local\n", "pools: [{name: docker, type: docker}]\nrunner_pool: docker\n"),
+        PROJECT_YAML.replace("runner_pool: local\n", "pools: [{name: docker}]\nrunner_pool: docker\n"),
         "project.yaml",
     )
     a = pools.Member("a", "a/docker", pools=tuple(project_pools("a", docker)))

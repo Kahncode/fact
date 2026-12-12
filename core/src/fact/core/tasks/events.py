@@ -7,7 +7,9 @@ from the runs in the database, never from a label.
 A run end the scheduler does not retry (`HELD_ENDS`) holds the task: `hold` adds `fact:needs-human`, keeps
 `fact:ready`, and comments why and how to release it. No event removes `fact:needs-human` but a gate's answer.
 A run that succeeded with no change set, only the tasks it filed (`completed`: a design or an investigation whose
-deliverable is its follow-ups), closes the task as completed and comments what it filed (`detail`), as `merged` does.
+deliverable is its follow-ups), closes the task as completed and comments what it filed (`detail`), as `merged` does;
+so does a run that ended `nothing_to_do` (the work was already there, or a person did it), its comment naming the run
+and its reason (`detail`). A source whose task is never closed (a scheduled task) keeps it open for its next fire.
 Only `run_started` (to in progress) and `prs_opened` (to in review) move the status, after the event's other writes.
 
 The activity retries an event whole, so every comment of a run event carries its marker (`run_marker`,
@@ -74,7 +76,12 @@ async def report(source: TaskSource, spec: ReportStatusInput) -> None:
             await source.comment(key, f"Run {_run_link(spec)} succeeded with no change set; it filed {filed}.", marker)
             await source.close(key)
             await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
-        case "stopped" | "needs_human" | "pr_opened" | "closed" | "nothing_to_do":
+        case "nothing_to_do":
+            reason = f": {spec.detail}" if spec.detail else "."
+            await source.comment(key, f"Run {_run_link(spec)} found nothing to do{reason}", marker)
+            await source.close(key)
+            await source.set_labels(key, add=[], remove=[NEEDS_HUMAN])
+        case "stopped" | "needs_human" | "pr_opened" | "closed":
             reason = f": {spec.detail}" if spec.detail else ""
             ended = f"Run {_run_link(spec)} ended {spec.event}{reason}."
             await hold(source, key, f"{ended}\n\n{held_text(key, HELD_ENDS[spec.event])}", marker)

@@ -11,6 +11,7 @@ from fact.core import migrate
 from fact.core.db import database_url
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
+from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -101,3 +102,9 @@ def harness_token(monkeypatch: pytest.MonkeyPatch) -> str:
     token = "claude-code-oauth-token-for-tests"  # noqa: S105 - a test value
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", token)
     return token
+
+
+@pytest.fixture
+def runs_local(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every pool `local` on this machine, as a `runner.pools` entry would say: a version loads without Docker."""
+    monkeypatch.setattr(RunnerSettings, "entry", lambda _self, pool: RunnerPool(pool=pool, type="local"))

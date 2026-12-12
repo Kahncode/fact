@@ -8,10 +8,16 @@ import json
 from pathlib import Path
 
 import pytest
-from fact.cli import runner
+from fact.cli import runner, runner_credential, runner_follow
 from fact.cli.main import app
 from fact.core.generations import Generation
-from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_headers
+from fact.core.runner_auth import (
+    MACHINE_HEADER,
+    POOL_TOKENS_HEADER,
+    RUNNER_POOLS_VAR,
+    runner_headers,
+    token_problem,
+)
 from fact.core.runner_settings import RunnerPool, RunnerSettings
 from fact.core.settings import Settings
 from typer.testing import CliRunner
@@ -23,7 +29,8 @@ ENV = "FACT_POOL_TOKEN_1"
 
 
 def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
-    settings: Settings, monkeypatch: pytest.MonkeyPatch  # noqa: ARG001 - this checkout's settings
+    settings: Settings,  # noqa: ARG001 - this checkout's settings
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ran: list[tuple[list[str], dict[str, str]]] = []
     monkeypatch.delenv("FACT_SERVICE_TOKEN", raising=False)
@@ -43,19 +50,28 @@ def test_no_follow_runs_the_runner_with_the_api_its_pools_and_their_tokens(
 
 
 def test_a_followed_versions_runner_gets_the_same_api_pools_and_tokens(settings: Settings, tmp_path: Path) -> None:
-    joined = runner.with_credential(settings, API, ["fact/docker", "_factory/docker"], [TOKEN, OTHER])
+    joined = runner_credential.with_credential(settings, API, ["fact/docker", "_factory/docker"], [TOKEN, OTHER])
     assert runner_headers(joined, "pc") == {
         "Authorization": f"Bearer {TOKEN}",
         POOL_TOKENS_HEADER: OTHER,
         MACHINE_HEADER: "pc",
     }
     generation = Generation("1-abc", "abc")
-    (child,) = runner.pinned_worker(joined, "runner", ["--slots", "2"], tmp_path / "abc", generation)
+    (child,) = runner_follow.pinned_worker(joined, "runner", ["--slots", "2"], tmp_path / "abc", generation)
     assert child.env["FACT_API__URL"] == API
     assert [p["token"] for p in json.loads(child.env[RUNNER_POOLS_VAR])] == [TOKEN, OTHER]
     assert child.argv[-2:] == ["--slots", "2"]
-    (control,) = runner.pinned_worker(joined, "control", [], tmp_path / "abc", generation)
+    (control,) = runner_follow.pinned_worker(joined, "control", [], tmp_path / "abc", generation)
     assert RUNNER_POOLS_VAR not in control.env  # the control worker keeps the factory's own credential
+
+
+def test_an_entry_without_a_token_the_command_line_does_not_name_is_not_served(settings: Settings) -> None:
+    # fact.yaml's entry of a factory pool, whose token only `fact dev` makes: `--pool` serves the named pools alone
+    entries = [RunnerPool(pool="_factory/docker"), RunnerPool(pool="acme/docker", token=OTHER)]
+    configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
+    joined = runner_credential.with_credential(configured, API, ["fact/docker"], [TOKEN])
+    assert [e.pool for e in joined.runner.pools] == ["acme/docker", "fact/docker"]
+    assert token_problem(joined) == ""
 
 
 @pytest.mark.parametrize(
@@ -80,23 +96,24 @@ def test_a_pool_named_without_its_token_keeps_the_variable_its_settings_name(
     settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(ENV, TOKEN)
-    entries = [RunnerPool(pool="fact/docker", token_env=ENV), RunnerPool(pool="_factory/docker")]
+    entries = [RunnerPool(pool="fact/docker", token_env=ENV), RunnerPool(pool="acme/docker", token=OTHER)]
     configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
-    joined = runner.with_credential(configured, API, ["fact/docker"], [])
-    assert [(e.pool, e.token_env) for e in joined.runner.pools] == [("_factory/docker", None), ("fact/docker", ENV)]
-    assert runner_headers(joined, "pc")["Authorization"] == f"Bearer {TOKEN}"
+    joined = runner_credential.with_credential(configured, API, ["fact/docker"], [])
+    assert [(e.pool, e.token_env) for e in joined.runner.pools] == [("acme/docker", None), ("fact/docker", ENV)]
+    assert runner_headers(joined, "pc")[POOL_TOKENS_HEADER] == TOKEN
 
 
 def test_a_followed_versions_runner_runs_each_pool_as_its_entry_says_and_a_token_keeps_it(
-    settings: Settings, tmp_path: Path
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setenv(ENV, OTHER)
     entries = [
         RunnerPool(pool="fact/docker", slots=2, memory="2g", cpus=1, pids=64, run_args=["--network=none"]),
         RunnerPool(pool="acme/local", type="local", token_env=ENV),
     ]
     configured = settings.model_copy(update={"runner": RunnerSettings(pools=entries)})
-    joined = runner.with_credential(configured, API, ["fact/docker"], [TOKEN])  # a new token, the same entry
-    (child,) = runner.pinned_worker(joined, "runner", [], tmp_path / "abc", Generation("1-abc", "abc"))
+    joined = runner_credential.with_credential(configured, API, ["fact/docker"], [TOKEN])  # a new token, the same entry
+    (child,) = runner_follow.pinned_worker(joined, "runner", [], tmp_path / "abc", Generation("1-abc", "abc"))
     passed = {p["pool"]: p for p in json.loads(child.env[RUNNER_POOLS_VAR])}
     assert passed["fact/docker"] == {
         "pool": "fact/docker",
@@ -107,7 +124,7 @@ def test_a_followed_versions_runner_runs_each_pool_as_its_entry_says_and_a_token
         "run_args": ["--network=none"],
         "token": TOKEN,
     }
-    assert passed["acme/local"] == {"pool": "acme/local", "slots": None, "type": "local"}
+    assert passed["acme/local"] == {"pool": "acme/local", "slots": None, "type": "local", "token": OTHER}
     read = RunnerSettings.model_validate({"pools": list(passed.values())}).pools  # as the followed version reads them
     assert [(e.pool, e.type, e.memory) for e in read] == [
         ("acme/local", "local", "8g"),

@@ -29,6 +29,18 @@ WEEK = UsageWindow(name="seven_day", utilization=0.5, resets_at=datetime(2030, 1
     [
         ("answered", {}, StepOutcome.PASSED, "Added the thing."),
         ("answered", {"answer": {"status": "blocked", "summary": "s", "blocker": "b"}}, StepOutcome.NEEDS_HUMAN, "b"),
+        (  # passed with no change: the reason is its summary
+            "answered",
+            {"answer": {"status": "nothing_to_do", "summary": "s", "reason": " Already on main. "}},
+            StepOutcome.PASSED,
+            "Already on main.",
+        ),
+        (
+            "answered",
+            {"answer": {"status": "nothing_to_do", "summary": "s"}},
+            StepOutcome.FAILED_ERROR,
+            "nothing_to_do without a `reason`",
+        ),
         ("no_answer", {"answer": None}, StepOutcome.FAILED_ERROR, "the agent ended without a structured answer"),
         ("no_answer", {"answer": None, "turn_limit_reached": True}, StepOutcome.STOPPED_BY_MONITOR, "all done"),
         ("credential_error", {"answer": None}, StepOutcome.FAILED_ERROR, "credential is missing or refused"),

@@ -68,10 +68,12 @@ export function useOpened(
   const loading = selected !== undefined && inList === undefined && single.isPending;
   const hidden = selected !== undefined && opened === undefined && !loading;
   const [note, setNote] = useState("");
+  const [stopping, setStopping] = useState(false);
   const [noteFor, setNoteFor] = useState(selected);
   if (noteFor !== selected) {
     setNoteFor(selected);
     setNote("");
+    setStopping(false);
   }
   const { answer, markRead } = useInboxActions();
   const run = useQuery({ ...runQuery(opened?.run_id ?? ""), enabled: Boolean(opened?.run_id) });
@@ -86,17 +88,26 @@ export function useOpened(
     onSelect(item.id);
   };
   const gateId = opened ? gateOf(opened) : undefined;
-  // an open gate: what Approve and Reject answer
+  // an open gate: what Done or Answer (`a`) and Stop (`x`) act on; a gate asking no need, Approve and Reject
   const decidable = Boolean(opened?.run_id && gateId && opened.resolved_at === null && writable);
+  const need = opened?.human_need;
   const decide = (decision: Decision) => {
     if (!opened?.run_id || !gateId || !decidable || noteTooLong(note)) {
       return;
     }
+    if (need && decision === "reject") {
+      setStopping(true); // Stop asks why, as on the run's page
+      return;
+    }
+    if (need === "instruction" && !note.trim()) return; // an answer says something
     const id = opened.id;
     const openNext = () => {
       onSelect(next(id));
     };
-    answer.mutate({ runId: opened.run_id, gateId, decision, note }, { onSuccess: openNext });
+    answer.mutate(
+      { runId: opened.run_id, gateId, decision, note: note.trim() },
+      { onSuccess: openNext },
+    );
   };
   const error = answer.error?.message;
   return {
@@ -108,6 +119,8 @@ export function useOpened(
     open,
     decide,
     decidable,
+    stopping,
+    setStopping,
     answering: answer.isPending ? answer.variables.decision : undefined,
     error,
   };

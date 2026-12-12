@@ -390,6 +390,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_capacity.test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_pool",
         "test_runner_capacity.test_a_heartbeat_that_keeps_free_slots_wakes_nothing",
     ],
+    ("/api/v1/runner/runs/{run_id}/github-job/find", "POST"): [
+        "test_runner_github_jobs.test_a_projects_run_dispatches_finds_records_and_cancels_its_job_with_its_own_token",
+        "test_runner_github_jobs.test_another_runs_job_another_workflow_or_repository_and_an_ended_runs_dispatch_are_refused",
+    ],
+    ("/api/v1/runner/runs/{run_id}/github-job/dispatch", "POST"): [
+        "test_runner_github_jobs.test_a_projects_run_dispatches_finds_records_and_cancels_its_job_with_its_own_token",
+        "test_runner_github_jobs.test_another_runs_job_another_workflow_or_repository_and_an_ended_runs_dispatch_are_refused",
+    ],
+    ("/api/v1/runner/runs/{run_id}/github-job/cancel", "POST"): [
+        "test_runner_github_jobs.test_a_projects_run_dispatches_finds_records_and_cancels_its_job_with_its_own_token",
+        "test_runner_github_jobs.test_another_runs_job_another_workflow_or_repository_and_an_ended_runs_dispatch_are_refused",
+    ],
     ("/api/v1/runner/runs/{run_id}/github-token", "POST"): [
         "test_runner_github.test_a_runner_of_the_runs_pool_gets_a_read_or_a_push_token",
         "test_runner_github.test_refused_for_another_pools_run_an_ended_run_and_another_repository",
@@ -416,6 +428,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runner/notifications", "POST"): [
         "test_runner_routes.test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/projects/{project}/repositories", "PUT"): [
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/projects/{project}/route-holds/release", "POST"): [
+        "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
+    ("/api/v1/runner/refusals/resolve", "POST"): [
+        "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
     ("/api/v1/runner/notifications/resolve", "POST"): [
@@ -451,9 +475,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "DELETE"): [
         "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
-    ],
-    ("/api/v1/runner/pools", "GET"): [
-        "test_pool_tokens.test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both",
     ],
     ("/api/v1/upgrade/runs", "GET"): [
         "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"

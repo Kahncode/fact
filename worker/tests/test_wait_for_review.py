@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from fact.core.activity_contract import NOTHING_YET, ReviewEvent, WaitForReviewInput
+from fact.core.activity_contract import NOTHING_YET, AwaitedApproval, ReviewEvent, WaitForReviewInput
 from fact.core.types import PRRef
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.run_scope import acting
@@ -72,6 +72,7 @@ class FakeGitHub:
     seen: list[int] = field(default_factory=list)
     lookups: list[str] = field(default_factory=list)
     writes: list[tuple[str, str]] = field(default_factory=list)
+    check_runs: list[list[dict]] = field(default_factory=list)  # each read's check runs on the head (the last repeats)
 
     async def handle(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per endpoint
         path = request.url.path
@@ -85,6 +86,11 @@ class FakeGitHub:
             return httpx.Response(200, json=self.reviews.get(int(path.split("/")[-2]), []))
         if path.endswith("/comments"):
             return httpx.Response(200, json=self.comments.get(path.removeprefix(f"/repos/{REPO}"), []))
+        if path.endswith("/check-runs"):
+            runs = self.check_runs.pop(0) if len(self.check_runs) > 1 else self.check_runs[0]
+            return httpx.Response(200, json={"total_count": len(runs), "check_runs": runs})
+        if path.endswith("/status"):
+            return httpx.Response(200, json={"state": "success", "statuses": []})
         if path.startswith(f"/repos/{REPO}/commits/"):
             return httpx.Response(200, json={"author": None, "commit": {"author": {"name": "Pat Maintainer"}}})
         number = int(path.rsplit("/", 1)[-1])
@@ -113,18 +119,24 @@ class FakeGitHub:
         return httpx.Response(201, json={"id": 900})
 
 
-async def _wait(
+async def _wait(  # noqa: PLR0913 - the PRs, and what the run handled, owns and awaits
     fake: FakeGitHub,
     prs: list[PRRef],
     handled: tuple[int, ...] = (),
     since: datetime | None = None,
     *,
     own: tuple[str, ...] = (),
+    awaiting: tuple[AwaitedApproval, ...] = (),
 ) -> list[ReviewEvent]:
     """Run rounds as Temporal's retries do, one activity attempt each, until one finds an event."""
     activities = ReviewWaitActivities(run_scoped(FakeApi(TOKEN), httpx.MockTransport(fake.handle)))
     spec = WaitForReviewInput(
-        run_id="r", prs=prs, handled_reviews=list(handled), reviews_since=since, own_heads=list(own)
+        run_id="r",
+        prs=prs,
+        handled_reviews=list(handled),
+        reviews_since=since,
+        own_heads=list(own),
+        awaiting_approval=list(awaiting),
     )
     for _ in range(MAX_ROUNDS):
         try:
@@ -313,3 +325,25 @@ async def test_an_outsiders_comment_review_starts_nothing_and_gets_the_outsider_
     assert _event_types(await _wait(fake, [_pr(7)])) == [(7, "closed")]
     ((_, body),) = fake.writes
     assert body.endswith("<!-- fact:ignored 1 -->")
+
+
+def _plan(status: str, conclusion: str | None = None) -> dict:
+    return {"id": 7, "name": "plan", "status": status, "conclusion": conclusion, "app": {"slug": "github-actions"}}
+
+
+async def test_a_job_that_waited_for_its_deployment_approval_settles_once_it_finished() -> None:
+    fake = FakeGitHub(
+        polls={7: [OPEN]}, check_runs=[[_plan("waiting")], [_plan("in_progress")], [_plan("completed", "success")]]
+    )
+    awaiting = AwaitedApproval(pr=_pr(7), checks=["plan"])
+    events = await _wait(fake, [_pr(7)], awaiting=(awaiting,))
+
+    assert _event_types(events) == [(7, "approval_settled")]
+    assert fake.check_runs == [[_plan("completed", "success")]]  # not while it waited, nor while it ran
+
+
+async def test_a_review_comes_before_a_settled_approval() -> None:
+    fake = FakeGitHub(polls={7: [OPEN]}, reviews={7: [_review(1, "APPROVED")]}, check_runs=[[_plan("completed")]])
+    events = await _wait(fake, [_pr(7)], awaiting=(AwaitedApproval(pr=_pr(7), checks=["plan"]),))
+
+    assert _event_types(events) == [(7, "approved")]

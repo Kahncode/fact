@@ -7,9 +7,9 @@ out detached at `pinned_dir/projects/<project>/<sha>` (reused when it is already
 so the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
 `fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`), so a hook imports
 the very workflow classes its version registers; the `fact.hook` workflow calls them (`hook_workflow.py`). A version's `runner_pool` names one of its own pools (`pools`,
-keyed `<project>/<pool>`; the factory project's are the factory settings'). When its pool is `docker` (on a runner
-with an entry for the pool, `runner.pools`, when the entry says so), build the sandbox images its workflows name (`sandboxes.py`); a version whose images cannot be built is refused like a broken
-workflow.
+keyed `<project>/<pool>`; the factory project's are the factory settings'). A runner runs the pool as its entry for it
+says (`runner.pools`, else `docker`): run `docker`, it builds the sandbox images its workflows name (`sandboxes.py`); a
+version whose images cannot be built is refused like a broken workflow.
 A version whose `.fact/project.yaml` declares a `fact` range excluding this fact version is refused before its
 workflows are imported, and so is one that fails the rest of `fact.sdk.check` (`python -m fact.sdk.check`): a workflow
 importing more of fact than `fact.sdk`, a prompt or script it names missing, an invalid step declaration. A runner refuses a version whose harnesses reference a secret its environment does not supply
@@ -34,7 +34,7 @@ from fact.core.activity_contract import workflow_queue
 from fact.core.factory_project import PROJECT_NAME, is_factory
 from fact.core.generations import SHORT_SHA, version_id
 from fact.core.logging import get_logger
-from fact.core.pools import CONTAINER_POOLS, DEFAULT_POOL, RunnerPoolSettings
+from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     ProjectConfig,
@@ -43,6 +43,7 @@ from fact.core.project_config import (
     project_pool,
 )
 from fact.core.refusals import RefusalClass
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import REPO_ROOT, Settings, get_settings
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
@@ -78,11 +79,19 @@ class ProjectWorkflows:
     workflows: tuple[type[FactWorkflow], ...]
     # the project's own pool its `.fact/project.yaml` names, keyed `<project>/<pool>`, and its own default sandbox
     pool: RunnerPoolSettings = field(default_factory=lambda: RunnerPoolSettings(name=DEFAULT_POOL))
-    sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (`docker` pool)
+    sandbox_images: Mapping[str, str] = field(default_factory=dict)  # sandbox name -> image tag (run `docker`)
     config_version: str = ""  # the git tree hash of `.fact/` at `home_sha`
-    default_sandbox: str | None = None  # for a workflow naming no sandbox (`docker` pool)
+    default_sandbox: str | None = None  # for a workflow naming no sandbox (run `docker`)
     repositories: tuple[RepositoryConfig, ...] = ()  # those its `.fact/project.yaml` lists
     hooks: Mapping[str, Hook] = field(default_factory=dict)  # its project hooks by name (`.fact/hooks/<hook>.py`)
+    # how this machine runs `pool`: its runner's entry for it (`runner.pools`), else a default one (`docker`, fact's
+    # default limits), as a `github` pool's job runs it; the control worker runs nothing
+    run: RunnerPool | None = None
+
+    @property
+    def run_as(self) -> RunnerPool:
+        """How this machine runs the version's pool: `run`, else a default entry (`docker`, fact's default limits)."""
+        return self.run if self.run is not None else RunnerPool(pool=self.pool.name)
 
     @property
     def task_queue(self) -> str:
@@ -164,7 +173,10 @@ class _WorkflowFinder(importlib.abc.MetaPathFinder):
         self.files: dict[str, Path] = {}
 
     def find_spec(
-        self, fullname: str, path: Sequence[str] | None = None, target: ModuleType | None = None  # noqa: ARG002
+        self,
+        fullname: str,
+        path: Sequence[str] | None = None,  # noqa: ARG002
+        target: ModuleType | None = None,  # noqa: ARG002
     ) -> importlib.machinery.ModuleSpec | None:
         file = self.files.get(fullname)
         return importlib.util.spec_from_file_location(fullname, file) if file else None
@@ -268,9 +280,9 @@ async def load_project(  # noqa: PLR0913
     Load `project`'s workflows from a checkout of its home repository at `sha`.
 
     Without `sha`, the home repository's default-branch SHA now (a generation's first start, or no generation). Its
-    pool is the one of its own pools its config names (the factory project's: the factory's). On a `docker` pool a runner
-    (`build_sandboxes`) builds or finds its sandbox images; the control worker never runs a container, so it only
-    checks each sandbox's folder exists and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
+    pool is the one of its own pools its config names (the factory project's: the factory's). A runner
+    (`build_sandboxes`) running the pool `docker` builds or finds its sandbox images; the control worker never runs a
+    container and needs no Docker (`docs/spec/09-runners-and-harnesses.md`).
     """
     if not _PROJECT.match(project):
         msg = f"invalid project name {project!r}"
@@ -306,8 +318,9 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
     """
     Check and import the `.fact/` of `checkout` at (home SHA, config version, factory SHA).
 
-    On a `docker` pool, check each sandbox's folder exists and, when `build_sandboxes` (a runner), build its images. A
-    runner with an entry for the pool (`runner.pools`) runs it as the entry says: a `local` entry builds no image.
+    A runner (`build_sandboxes`) runs the pool as its entry for it says (`runner.pools`, else `docker`): run `docker`,
+    it checks each sandbox's folder exists and builds its images; `local`, none. On a `github` pool the folders are
+    checked, and the job builds the images itself, from the home SHA.
     A runner checks its environment supplies every secret the harnesses reference: `secrets`, else (`build_sandboxes`)
     its own for the version's pool (`fact.worker.secrets.runner_secrets`: the pool's env file, its `.env`, its
     environment); the control worker runs no harness and checks none.
@@ -321,16 +334,16 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
             config = for_project(project, config, settings)
         check_range(config)
         pool = pool_of(project, config)
-        if build_sandboxes and (entry := settings.runner.entry(pool.name)) is not None:
-            pool = entry.run_as(pool)  # a runner runs a pool it has an entry for as the entry says
+        run = settings.runner.entry(pool.name) if build_sandboxes else None  # a runner runs a pool as its entry says
+        docker = build_sandboxes and pool.runner_workflow is None and (run is None or run.type == "docker")
         default_sandbox = config.default_sandbox if config is not None else None
         workflows, hooks = checked_workflows(project, checkout, sha, config)
         if secrets is not None or build_sandboxes:
             check_secrets(project, workflows, runner_secrets(pool.name) if secrets is None else secrets)
         images: Mapping[str, str] = {}
-        if pool.type in CONTAINER_POOLS:  # a `github` pool's job builds its images itself, from the home SHA
+        if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
             names = sandbox_names(project, checkout, default_sandbox, workflows)
-            images = await sandbox_images(project, checkout, names) if build_sandboxes and pool.type == "docker" else {}
+            images = await sandbox_images(project, checkout, names) if docker else {}
     except WorkflowLoadError as exc:
         exc.pool = exc.pool or (project_pool(project, config).name if config is not None else "")
         raise
@@ -358,6 +371,7 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox,
         repositories,
         hooks,
+        run=run,
     )
 
 

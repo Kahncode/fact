@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
 import { LIMITS } from "@/api/limits";
+import { refusal } from "@/api/refusal";
 import { repositoryConfigQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { RepositoryPicker } from "@/components/projects/repository-picker";
@@ -12,7 +13,6 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Field, Input } from "@/components/ui/input";
 import { type RadioCardOption, RadioCards } from "@/components/ui/radio-cards";
-import { detailOf } from "@/lib/api-errors";
 import { suggestedName } from "@/lib/factory";
 import { overLimit } from "@/lib/limits";
 
@@ -192,11 +192,11 @@ function Create({
   const config = useQuery(repositoryConfigQuery(home));
   const create = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/api/v1/projects", {
+      const { data, error, response } = await api.POST("/api/v1/projects", {
         body: { name: name.trim(), home, choices },
       });
       if (error) {
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
       return data;
     },

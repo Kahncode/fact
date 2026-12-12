@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.19.0"
+version = "0.20.2"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -13,7 +13,6 @@ members = ["core", "api", "worker", "sdk", "cli", "harness"]
 
 [dependency-groups]
 dev = [
-    "black>=26.10.1",
     "ruff>=0.17.6",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -45,47 +44,99 @@ fact-sdk = { workspace = true }
 fact-cli = { workspace = true }
 fact-harness = { workspace = true }
 
-[tool.black]
-line-length = 120
-target-version = ['py315']
-skip-string-normalization = false
-
 [tool.ruff]
 line-length = 120
-target-version = "py315"
 fix = true
 lint.fixable = ["ALL"]
 lint.select = ["ALL"]
-lint.ignore = ["D100", "D101", "D102", "D103", "D104", "D107", "D200", "D202", "D212", "D203", # Docstring rules for public modules, classes, functions.
-    "COM812", "RET505", # Code style customizations
-    "E501", # Line too long (handled by Black)
-    "FIX", "TD", # Fixme and TODO comments
+lint.ignore = [
+    "D100",
+    "D101",
+    "D102",
+    "D103",
+    "D104",
+    "D107",
+    "D200",
+    "D202",
+    "D212",
+    "D203",   # Docstring rules for public modules, classes, functions.
+    "COM812",
+    "RET505", # Code style customizations
+    "E501",   # Line too long (handled by ruff format)
+    "FIX",
+    "TD",     # Fixme and TODO comments
     "CPY",
-    "TC001", "TC002", "TC003"] # typing-only imports: conflict with FastAPI/pydantic runtime annotations
+    "TC001",
+    "TC002",
+    "TC003",
+] # typing-only imports: conflict with FastAPI/pydantic runtime annotations
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/*" = ["S101", "INP001"] # asserts; tests dirs are not packages
-"testing/*" = ["S101", "INP001"] # test helpers shared by every package's tests, and their own tests
-"core/migrations/*" = ["INP001"] # Alembic env and versions are scripts, not packages
+"testing/*" = [
+    "S101",
+    "INP001",
+] # test helpers shared by every package's tests, and their own tests
+"core/migrations/*" = [
+    "INP001",
+] # Alembic env and versions are scripts, not packages
 ".claude/skills/*" = ["INP001", "T201"] # standalone scripts that print
-".claude/hooks/*" = ["INP001", "T201", "S603", "S607", "PLW1510", "C901", "PLR0911", "FBT001"] # hook scripts talk through stdout/stderr and run git/formatters
-".agents/skills/*/*.py" = ["INP001", "T201", "S603", "S607", "PLW1510"] # standalone skill scripts
-".fact/workflows/*.py" = ["INP001"] # project workflows are loaded by path, not imported as a package
+".claude/hooks/*" = [
+    "INP001",
+    "T201",
+    "S603",
+    "S607",
+    "PLW1510",
+    "C901",
+    "PLR0911",
+    "FBT001",
+] # hook scripts talk through stdout/stderr and run git/formatters
+".agents/skills/*/*.py" = [
+    "INP001",
+    "T201",
+    "S603",
+    "S607",
+    "PLW1510",
+] # standalone skill scripts
+".fact/workflows/*.py" = [
+    "INP001",
+] # project workflows are loaded by path, not imported as a package
 "factory/.fact/workflows/*.py" = ["INP001"] # the factory project's, likewise
-"sdk/src/fact/sdk/template/workflows/*.py" = ["INP001"] # onboarding's template, written into a project's .fact/
-"**/.fact/hooks/*.py" = ["INP001", "TID252"] # project hooks, loaded by path, import the project's workflows relatively
-"sdk/src/fact/sdk/template/hooks/*.py" = ["INP001", "TID252", "ERA001"] # onboarding's template's hook, likewise, with its commented example branch
+"sdk/src/fact/sdk/template/workflows/*.py" = [
+    "INP001",
+] # onboarding's template, written into a project's .fact/
+"**/.fact/hooks/*.py" = [
+    "INP001",
+    "TID252",
+] # project hooks, loaded by path, import the project's workflows relatively
+"sdk/src/fact/sdk/template/hooks/*.py" = [
+    "INP001",
+    "TID252",
+    "ERA001",
+] # onboarding's template's hook, likewise, with its commented example branch
 "scripts/*.py" = ["INP001", "T201"] # standalone development scripts that print
-"deploy/*/*.py" = ["INP001", "T201"] # entrypoints copied into images, which log to stdout
-".railway/railway.py" = ["INP001"] # Railway's IaC file, evaluated by path by the Railway CLI
+"deploy/*/*.py" = [
+    "INP001",
+    "T201",
+] # entrypoints copied into images, which log to stdout
+".railway/railway.py" = [
+    "INP001",
+] # Railway's IaC file, evaluated by path by the Railway CLI
 
 [tool.importlinter]
 # Package boundaries from AGENTS.md (Key patterns), checked by `uv run lint-imports` in pre-commit and CI.
 # Project workflows (.fact/workflows/) are loaded by path, so `python -m fact.sdk.check .fact` checks their imports.
-root_packages = ["fact.core", "fact.sdk", "fact.worker", "fact.api", "fact.cli", "fact.harness"]
+root_packages = [
+    "fact.core",
+    "fact.sdk",
+    "fact.worker",
+    "fact.api",
+    "fact.cli",
+    "fact.harness",
+]
 
 [[tool.importlinter.contracts]]
 name = "Dependencies point inward: api, cli, worker over sdk over core"
@@ -116,7 +167,16 @@ source_modules = ["fact.sdk", "fact.worker", "fact.api", "fact.cli"]
 forbidden_modules = ["fact.harness"]
 
 [tool.pytest.ini_options]
-testpaths = ["core/tests", "api/tests", "worker/tests", "sdk/tests", "cli/tests", "harness/tests", "scripts/tests", "testing"]
+testpaths = [
+    "core/tests",
+    "api/tests",
+    "worker/tests",
+    "sdk/tests",
+    "cli/tests",
+    "harness/tests",
+    "scripts/tests",
+    "testing",
+]
 # importlib: same test file names across packages. -n: one worker per CPU, at most 4 (agents in containers see the
 # host's CPU count and several runs share a machine); `-n0` runs in-process, for a debugger or `-s`.
 addopts = "--import-mode=importlib -n auto --maxprocesses=4"

@@ -32,6 +32,7 @@ class Rule(StrEnum):
     PRESIGNED = "presigned"  # the URL's signature only: sent unsigned, refused to all
     SIGN_IN = "sign_in"  # a sign-in's own credential only (its one-time code, a Supabase JWT): none sent, all refused
     RUNNER = "runner"  # a runner of any pool, or the factory
+    POOL_TOKEN = "pool_token"  # noqa: S105 - a rule, no secret: a runner of any pool, never the factory
     POOL_RUNNER = "pool_runner"  # a runner of the run's pool, or the factory: "only its own pool's runs"
     POOL_WRITER = "pool_writer"  # a runner of the path's pool, an admin of its project, a factory admin, the factory
     POOL_PERSON = "pool_person"  # as POOL_WRITER, people and the factory only: resuming a pool
@@ -60,6 +61,7 @@ _FIXED: dict[Rule, dict[Who, Outcome]] = {
     Rule.PRESIGNED: dict.fromkeys(Who, UNAUTHORIZED),
     Rule.SIGN_IN: dict.fromkeys(Who, UNAUTHORIZED),
     Rule.RUNNER: _RUNNERS,
+    Rule.POOL_TOKEN: {**_RUNNERS, Who.SERVICE: FORBIDDEN},
     Rule.POOL_RUNNER: {**_RUNNERS, Who.RUNNER_OTHER: FORBIDDEN},
     Rule.SERVICE: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
     Rule.RUN: {**dict.fromkeys(Who, FORBIDDEN), Who.SERVICE: PASS},
@@ -176,20 +178,25 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/projects/{project}/workflows/{workflow_type}/insights"): Rule.ANON_READ,
     ("POST", "/api/v1/refusals/resolve"): Rule.SERVICE,
     ("POST", "/api/v1/run-records"): Rule.SERVICE,
-    ("GET", "/api/v1/runner/active-runs"): Rule.RUNNER,
+    ("GET", "/api/v1/runner/active-runs"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/github-job/credentials"): Rule.GITHUB_JOB,
     ("GET", "/api/v1/runner/github-identity"): Rule.RUNNER,
-    ("PUT", "/api/v1/runner/heartbeat"): Rule.RUNNER,
-    ("POST", "/api/v1/runner/notifications"): Rule.RUNNER,
-    ("POST", "/api/v1/runner/notifications/resolve"): Rule.RUNNER,
-    ("GET", "/api/v1/runner/pools"): Rule.RUNNER,
-    ("DELETE", "/api/v1/runner/token"): Rule.RUNNER,
-    ("GET", "/api/v1/runner/projects"): Rule.RUNNER,
+    ("PUT", "/api/v1/runner/heartbeat"): Rule.POOL_TOKEN,
+    ("POST", "/api/v1/runner/notifications"): Rule.POOL_TOKEN,
+    ("POST", "/api/v1/runner/notifications/resolve"): Rule.POOL_TOKEN,
+    ("DELETE", "/api/v1/runner/token"): Rule.POOL_TOKEN,
+    ("GET", "/api/v1/runner/projects"): Rule.POOL_TOKEN,
+    ("PUT", "/api/v1/runner/projects/{project}/repositories"): Rule.POOL_TOKEN,
+    ("POST", "/api/v1/runner/projects/{project}/route-holds/release"): Rule.POOL_TOKEN,
+    ("POST", "/api/v1/runner/refusals/resolve"): Rule.POOL_TOKEN,
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): Rule.POOL_RUNNER,
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/cancel"): Rule.POOL_RUNNER,
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/dispatch"): Rule.POOL_RUNNER,
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/find"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runner/runs/{run_id}/status"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runner/runs/{run_id}"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): Rule.POOL_RUNNER,
-    ("POST", "/api/v1/runner/temporal-token"): Rule.RUNNER,
+    ("POST", "/api/v1/runner/temporal-token"): Rule.POOL_TOKEN,
     ("GET", "/api/v1/runs"): Rule.LISTED,
     ("POST", "/api/v1/runs"): Rule.ADMIN,
     ("GET", "/api/v1/runs/{run_id}"): Rule.ANON_READ,

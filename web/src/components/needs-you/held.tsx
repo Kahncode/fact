@@ -13,8 +13,10 @@ import { overLimit } from "@/lib/limits";
 import { sentence } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 
-// A held task's card (it carries `fact:needs-human`): a task only a human can do is Done once they did it; a task its
-// runs held opens its last run and is rescheduled from there. Both release the hold (`POST .../release`), with the
+// A held task's card (it carries `fact:needs-human`), by its need (docs/spec/11-ui-and-notifications.md, Needs you
+// card): held with no run (a person's task, a hold set by hand, untrusted text), it needs a person's action and is Done
+// once they did it; held by a run's end (failed, needs_human, out of fixes, the failure cap), it needs an instruction:
+// Reschedule, with the last run to open. Neither has Stop: no run is open. Both release the hold (`POST .../release`), with the
 // optional instructions for the task's next run written above their buttons (one card wherever it shows). Plan, the
 // card's last action, is for a person who would rather discuss the task than do what it asks: its start releases the
 // hold too, and the planning session decides what becomes of the task. A run that ended `needs_human` from one of the
@@ -90,7 +92,14 @@ export function HeldCard({
     release.mutate({ key: taskKey, instructions: instructions.trim() });
   };
   const max = LIMITS.ReleaseIn.instructions;
-  const field = <NextRunInstructions value={instructions} max={max} onChange={setInstructions} />;
+  const field = (
+    <NextRunInstructions
+      value={instructions}
+      max={max}
+      onChange={setInstructions}
+      label="Instructions (optional)"
+    />
+  );
   const blocked = overLimit(instructions, max);
   const error = (release.error ?? plan.error)?.message;
   const planButton = (
@@ -130,8 +139,12 @@ export function HeldCard({
       }
       error={error}
     >
+      <Button writes size="sm" disabled={blocked} pending={release.isPending} onClick={onRelease}>
+        <Icon name="retry" />
+        Reschedule
+      </Button>
       {showRun && (
-        <Button size="sm" asChild>
+        <Button size="sm" variant="secondary" asChild>
           <Link to="/projects/$project/runs/$runId" params={{ project, runId }}>
             <Icon name="runs" />
             Open the last run
@@ -150,17 +163,6 @@ export function HeldCard({
           </Link>
         </Button>
       )}
-      <Button
-        writes
-        size="sm"
-        variant={showRun ? "secondary" : "default"}
-        disabled={blocked}
-        pending={release.isPending}
-        onClick={onRelease}
-      >
-        <Icon name="retry" />
-        Reschedule
-      </Button>
       {planButton}
     </NeedsYouCard>
   );

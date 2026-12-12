@@ -145,16 +145,26 @@ def test_the_login_read_uses_the_machines_claude_code_login_never_the_env_token(
     assert tokens == ["cli-login-token"]
 
 
-async def test_a_draining_generations_runner_and_an_api_key_runner_neither_read_nor_write(
+async def test_a_draining_generations_runner_pauses_from_its_steps_but_never_reads_the_endpoint(
     api: tuple[httpx.AsyncClient, list], clock: Clock
 ) -> None:
     http, calls = api
-    endpoint = Endpoint(clock, _window("five_hour", 1.0))
+    endpoint = Endpoint(clock, _window("five_hour", 0.3))
     draining = _watch(http, clock, "login", read=endpoint, newest=lambda: False)
+
+    await draining.round()
+    await draining.observe(_window("five_hour", 0.9))
+
+    assert endpoint.reads == []
+    assert [path for path, _, _ in calls] == ["/api/v1/pools/docker/pause", "/api/v1/pools/local/pause"]
+
+
+async def test_an_api_key_runner_neither_reads_nor_writes(api: tuple[httpx.AsyncClient, list], clock: Clock) -> None:
+    http, calls = api
+    endpoint = Endpoint(clock, _window("five_hour", 1.0))
     api_key = _watch(http, clock, "login", read=endpoint, enabled=not bills_api({"ANTHROPIC_API_KEY": "sk"}))
 
-    for watch in (draining, api_key):
-        await watch.round()
-        await watch.observe(_window("five_hour", 1.0))
+    await api_key.round()
+    await api_key.observe(_window("five_hour", 1.0))
 
     assert (endpoint.reads, calls) == ([], [])

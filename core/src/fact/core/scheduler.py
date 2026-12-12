@@ -165,7 +165,9 @@ def start_order(task: ReadyTask) -> tuple[int, int, str]:
 FACTORY_HELD = "held by a factory problem: see Home"  # the Refusals card, on Home, says what and who fixes it
 
 _HELD_DETAIL: dict[Hold, Callable[[ReadyTask], str]] = {
-    Hold.PAUSED: lambda t: f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page",
+    Hold.PAUSED: lambda t: (
+        f"project {t.project} is paused: resume it, or start the task with Run now on its Tasks page"
+    ),
     Hold.INCOMPATIBLE: lambda t: t.incompatible,
     Hold.FACTORY: lambda _: FACTORY_HELD,
     Hold.NEEDS_HUMAN: lambda _: f"carries `{NEEDS_HUMAN}`: {RELEASE_HINT}",

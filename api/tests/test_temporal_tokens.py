@@ -64,16 +64,20 @@ async def test_one_projects_pool_token_gets_no_jwt_for_another_projects_namespac
     runner = {"Authorization": f"Bearer {remote}", "X-Fact-Machine-Id": "machine-1"}
 
     for_remote = await client.post("/api/v1/runner/temporal-token", headers=runner)
-    for_factory = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential: every project
+    for_factory = await client.post("/api/v1/runner/temporal-token")  # the factory's own credential serves no pool
 
     assert for_remote.status_code == HTTPStatus.OK, for_remote.text
     assert _permissions(for_remote.json()) == ["default:worker", "fact-remote:worker"]  # never `fact-fact`
-    assert _permissions(for_factory.json()) == ["default:worker", "fact-fact:worker", "fact-remote:worker"]
+    assert for_factory.status_code == HTTPStatus.FORBIDDEN
 
 
 async def test_without_a_key_no_jwt_is_issued(app: FastAPI, client: AsyncClient) -> None:
     assert app.state.temporal_jwt is None  # the test settings have no `temporal_jwt_key`
-    assert (await client.post("/api/v1/runner/temporal-token")).status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, "fact/docker", "pc")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}
+    issued = await client.post("/api/v1/runner/temporal-token", headers=runner)
+    assert issued.status_code == HTTPStatus.SERVICE_UNAVAILABLE
     assert (await client.get("/api/v1/temporal/jwks")).json() == {"keys": []}
 
 

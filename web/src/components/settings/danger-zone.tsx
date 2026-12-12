@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { useId, useRef, useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { Icon } from "@/components/icons";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import { Dialog } from "@/components/ui/dialog";
 import { Heading } from "@/components/ui/heading";
 import { Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
-import { detailOf } from "@/lib/api-errors";
 import { isFactory } from "@/lib/factory";
 import { formatCost } from "@/lib/insights";
 
@@ -28,11 +28,11 @@ function usePause(project: string) {
   return useMutation({
     mutationFn: async (pause: boolean) => {
       const params = { path: { project } };
-      const { data, error } = pause
+      const { data, error, response } = pause
         ? await api.POST("/api/v1/projects/{project}/pause", { params })
         : await api.POST("/api/v1/projects/{project}/resume", { params });
       if (error) {
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
       return data;
     },
@@ -80,13 +80,13 @@ function useVisibility(project: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (visibility: Visibility) => {
-      const { data, error } = await api.PUT("/api/v1/projects/{project}/visibility", {
+      const { data, error, response } = await api.PUT("/api/v1/projects/{project}/visibility", {
         params: { path: { project } },
         body: { visibility },
       });
       if (error) {
         // a 409 names the repositories that are not public on GitHub
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
       return data;
     },
@@ -276,12 +276,12 @@ function useDelete(project: string, onDeleted: (project: string) => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { error } = await api.DELETE("/api/v1/projects/{project}", {
+      const { error, response } = await api.DELETE("/api/v1/projects/{project}", {
         params: { path: { project } },
         body: { name: project },
       });
       if (error) {
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
     },
     onSuccess: async () => {

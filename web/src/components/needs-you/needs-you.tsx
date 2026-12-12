@@ -11,12 +11,7 @@ import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { DraftCard } from "@/components/needs-you/draft";
 import { HeldCard } from "@/components/needs-you/held";
-import {
-  NeedNotificationType,
-  PROBLEM_TYPES,
-  questionOf,
-  type Need,
-} from "@/components/needs-you/need";
+import { NeedContext, PROBLEM_TYPES, questionOf, type Need } from "@/components/needs-you/need";
 import { ProblemCard } from "@/components/needs-you/problem";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
@@ -107,9 +102,12 @@ function reasonsList(body: string): ReactNode {
 
 function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
   const question = questionOf(need);
-  if (gate) return <GateCard question={question} controls={gate} />;
+  if (gate)
+    return (
+      <GateCard question={question} need={need.human_need} runId={need.run_id} controls={gate} />
+    );
   return need.run_id && need.gate_id ? (
-    <OwnGate runId={need.run_id} gateId={need.gate_id} question={question} />
+    <OwnGate runId={need.run_id} gateId={need.gate_id} question={question} need={need.human_need} />
   ) : null;
 }
 
@@ -138,9 +136,9 @@ function ReviewCard({ need, project, run, here }: NeedsYouProps & { project: str
 
 export function NeedsYou(props: NeedsYouProps) {
   return (
-    <NeedNotificationType.Provider value={props.need.notification_type}>
+    <NeedContext.Provider value={props.need}>
       <NeedCard {...props} />
-    </NeedNotificationType.Provider>
+    </NeedContext.Provider>
   );
 }
 

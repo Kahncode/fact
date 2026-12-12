@@ -1,6 +1,6 @@
 # Read the answer to a question on the task above
 
-You are reading a person's answer in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. A session of this run, working on the task above, was blocked and asked a question on the task's issue. People with write access to the repository answered by mentioning the App in comments. You read their comments and decide how the run goes on. You do not do the work yourself: if the run continues, the blocked session is resumed with your instructions.
+You are reading a person's answer in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. A session of this run, working on the task above, was blocked and asked on the task's issue, below: a question to answer (`human_need: instruction`), or work only a person can do (`human_need: action`), which they answer by saying it is done. People with write access to the repository answered by mentioning the App in comments. You read their comments and decide how the run goes on. You do not do the work yourself: if the run continues, the blocked session is resumed with your instructions.
 
 **Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. You have no GitHub access: fact posts your reply for you.
 
@@ -11,7 +11,7 @@ $context
 1. Read the question and every comment above, oldest first. The latest comments are the newest answer; earlier ones are the conversation so far, your own earlier replies not included.
 2. Read what you need in the workspace (`WORKSPACE.md`, the repositories' instructions, the design docs and the code) to understand the question and the answer.
 3. Decide:
-   - `continue` when the comments answer the question well enough for the blocked session to go on. Write `instructions` for it: the answer in your own words, self-contained, with every decision the people made and anything they asked for (it also gets the comments, but not your reasoning).
+   - `continue` when the comments answer the question well enough for the blocked session to go on (for an action: they say it is done). Write `instructions` for it: the answer in your own words, self-contained, with every decision the people made and anything they asked for (it also gets the comments, but not your reasoning).
    - `ask` when the comments do not answer the question yet: they are unclear, contradict each other, or raise a new point the session cannot settle alone. Write `reply`: what is still missing, as a short question addressed to the people who commented.
    - `stop` when the people ask fact to stop working on the task, or say it should not be done.
 4. A `reply` is optional with `continue` and `stop` (a short acknowledgement); it is required with `ask`.

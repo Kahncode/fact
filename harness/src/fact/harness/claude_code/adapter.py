@@ -197,7 +197,7 @@ async def _run_batch(  # noqa: PLR0913 - the session's parts
         except OSError as exc:
             return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
         return protocol_result(steered, sessions.files_of(config, cwd, steered.session_id))
-    collector = Collector()
+    collector = Collector(fresh=not request.resume_session_id)
     translator = EventTranslator(collector)
     try:
         child = await Child.start(argv, cwd, env, request.prompt.encode("utf-8"))

@@ -39,6 +39,7 @@ async def test_writing_steps_checkpoint_and_the_review_does_not() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _checkpointed_after(fakes) == ["implement", "learn"]  # classify is the framework's, read-only
+    assert [spec.wip for spec in fakes.of(CHECKPOINT)] == ["", ""]  # a step that passed commits nothing for it
     review = next(s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review")
     assert review.writes is False  # a head it moves is a warning on its step
 
@@ -61,6 +62,9 @@ async def test_a_failed_step_checkpoints_before_the_run_ends() -> None:
     assert result.outcome == RunOutcome.FAILED
     names = [n for n, _ in fakes.calls]
     assert names.index(CHECKPOINT) < names.index(RECORD_RUN_FINISHED)
+    # it first commits what the session left uncommitted (attempt 2: a `failed_error` step is tried once more)
+    (checkpoint,) = fakes.of(CHECKPOINT)
+    assert checkpoint.wip == "wip: implement #2 ended failed_error, uncommitted work"
 
 
 @pytest.mark.parametrize(

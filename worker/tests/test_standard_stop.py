@@ -181,7 +181,8 @@ async def test_a_note_that_fails_to_write_leaves_the_end_unchanged() -> None:
 
 
 async def test_stop_during_a_session_checkpoints_then_hands_off_then_tears_down() -> None:
-    fakes = AgentWorks(checkpoints=[CheckpointResult(pushed={REPO: "ck1"}, recorded=True)])
+    wip = CheckpointResult(pushed={REPO: "ck1"}, recorded=True, wip={REPO: "ck1"})
+    fakes = AgentWorks(checkpoints=[wip])
     async with started_standard(fakes, "run-stop-agent") as (_, handle):
         await _at_stage(handle, "implement")
         await handle.cancel(reason="wrong approach")
@@ -190,5 +191,8 @@ async def test_stop_during_a_session_checkpoints_then_hands_off_then_tears_down(
     assert (result.outcome, result.summary) == (RunOutcome.STOPPED, "stopped: wrong approach")
     # the interrupted step's commits are pushed first; nothing writes once torn down
     assert _before(fakes, "session_stopped", CHECKPOINT, WRITE_HANDOFF, TEARDOWN_WORKSPACE)
+    (checkpoint,) = fakes.of(CHECKPOINT)
+    assert checkpoint.wip == "wip: implement #1 ended stopped, uncommitted work"  # its uncommitted work too
     (note,) = fakes.of(WRITE_HANDOFF)
     assert (note.stage_id, note.attempt, note.steps, note.pushed) == ("implement", 1, [], {REPO: "ck1"})
+    assert note.wip == {REPO: "ck1"}  # named as unfinished work for the next run

@@ -149,6 +149,28 @@ async def test_uncommitted_and_untracked_files_outside_are_refused_and_removed(
     assert (one / "README.md").read_text(encoding="utf-8") == "README.md\n"
 
 
+async def test_a_failed_limited_step_commits_no_wip_even_within_its_paths(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout]
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    since = await _since(push, handle)
+    one = Path(handle.repos[REPOS[0]])
+    (one / "README.md").write_text("edited\n", encoding="utf-8")  # allowed, left uncommitted
+    spec = CheckpointInput(
+        run_id=handle.run_id,
+        handle=handle,
+        repos=repos,
+        allowed_paths=ALLOWED,
+        since=since,
+        wip="wip: learn #1 ended failed_error, uncommitted work",
+    )
+
+    result = await ActivityEnvironment().run(push.checkpoint, spec)
+
+    assert result == CheckpointResult(dirty=[REPOS[0]])  # as without `wip`: nothing committed, nothing pushed
+    assert _git("rev-parse", "HEAD", cwd=one) == since[REPOS[0]]
+
+
 async def test_a_read_only_step_that_committed_is_undone_and_nothing_pushed(  # noqa: PLR0913, PLR0917
     runner: LocalRunner,
     reporter: StepReporter,

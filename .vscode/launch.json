@@ -47,7 +47,7 @@
       "type": "debugpy",
       "request": "launch",
       "module": "fact.cli.main",
-      "args": ["runner", "--pool", "fact/docker"],
+      "args": ["runner"],
       "python": "${workspaceFolder}/.venv/Scripts/python.exe",
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal",

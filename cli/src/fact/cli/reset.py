@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import sandbox_cleanup, temporal_admin
+from fact.cli import sandbox_cleanup, sandbox_docker, temporal_admin
 from fact.cli.cleanup import prune_worktrees
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, PIN_NAME, AlreadyRunningError, DevLock
@@ -67,7 +67,7 @@ def delete_schedules(settings: Settings, report: Report) -> None:
 
 
 def wipe(
-    settings: Settings, report: Report, repo: Path | None = None, docker: sandbox_cleanup.DockerCli | None = None
+    settings: Settings, report: Report, repo: Path | None = None, docker: sandbox_docker.DockerCli | None = None
 ) -> None:
     """Delete the factory data and fact's sandboxes in Docker, prune the source tree's worktrees and say what stays."""
     repo = repo or REPO_ROOT
@@ -77,7 +77,7 @@ def wipe(
         if path.exists():
             report.remove(str(path), what, lambda p=path: delete(p))
     prune_worktrees(repo, report)
-    sandbox_cleanup.reset_sandboxes(report, docker or sandbox_cleanup.default_docker())
+    sandbox_cleanup.reset_sandboxes(report, docker or sandbox_docker.default_docker())
     wiped = {p for p, _ in targets} | {settings.data_dir / LOCK_NAME}
     others = sorted(p for p in settings.data_dir.iterdir() if p not in wiped) if settings.data_dir.is_dir() else []
     for path in others:

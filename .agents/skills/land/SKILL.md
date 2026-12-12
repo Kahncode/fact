@@ -24,7 +24,7 @@ Be optimistic and cheap: run only what the change touches, and CI runs the rest 
 nothing is paid for twice. **Never run the full suite** (`uv run pytest` with no path, or every package's tests).
 Look at `git status` and `git diff --stat`, then all of this must pass before committing:
 
-- Python (`*.py`, `pyproject.toml`, `uv.lock`, `.fact/`): `uv run ruff check . --fix`, `uv run black .` and
+- Python (`*.py`, `pyproject.toml`, `uv.lock`, `.fact/`): `uv run ruff check . --fix`, `uv run ruff format .` and
   `uv run lint-imports` (all quick), then `uv run pytest` on **only the test files relevant to the change**, named
   one by one: the tests of each module you changed or added (`worker/src/fact/worker/reporting.py` ->
   `worker/tests/test_reporting.py`), the tests you wrote or edited, and the ones that exercise the behaviour you

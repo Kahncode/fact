@@ -26,6 +26,18 @@ REQUESTS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/api/v1/runs/{run_id}/steps"): ("", STEP),
     ("PATCH", "/api/v1/steps/{step_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runner/runs/{run_id}/github-token"): ("", '{"access": "read", "repositories": ["o/{project}"]}'),
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/find"): (
+        "",
+        '{"repository": "o/{project}", "workflow": "fact-runner.yaml"}',
+    ),
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/dispatch"): (
+        "",
+        '{"repository": "o/{project}", "workflow": "fact-runner.yaml", "ref": "main", "factory_sha": "ffffffffffffffffffffffffffffffffffffffff", "home_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}',
+    ),
+    ("POST", "/api/v1/runner/runs/{run_id}/github-job/cancel"): (
+        "",
+        '{"repository": "o/{project}", "actions_run_id": 1}',
+    ),
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): ("", '{"project": "{project}", "workflow_id": "wf-{project}"}'),
     ("PATCH", "/api/v1/runs/{run_id}"): ("", '{"status": "running"}'),
     ("POST", "/api/v1/runs/{run_id}/slot"): ("", '{"ask": false}'),

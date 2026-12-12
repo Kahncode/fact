@@ -91,7 +91,33 @@ async def test_a_project_whose_version_loads_resolves_its_refusals_by_project_an
         await resolve_refusals(http, "http://api.test", "acme")
         await resolve_key(http, "http://api.test", "machine_refused:control:git")
 
-    assert sent == [  # the API matches `version_refused:acme:` by key, so one an older worker sent without a project too
-        ("/api/v1/refusals/resolve", {"project": "acme"}),
-        ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
-    ]
+    assert (
+        sent
+        == [  # the API matches `version_refused:acme:` by key, so one an older worker sent without a project too
+            ("/api/v1/refusals/resolve", {"project": "acme"}),
+            ("/api/v1/refusals/resolve", {"dedupe_key": "machine_refused:control:git"}),
+        ]
+    )
+
+
+async def test_a_runner_sends_and_resolves_a_factory_refusal_of_its_project_through_its_routes() -> None:
+    sent: list[tuple[str, dict]] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append((request.url.path, json.loads(request.content)))
+        return httpx.Response(204)
+
+    who = Who(RefusalWorker.RUNNER, "kryopc", "acme/docker")
+    newer = Refused("acme", "needs fact ~9.0", "a" * 40, None, RefusalClass.FACTORY, "fact_version", "~9.0")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
+        await notify_refused(http, "http://api.test", [newer], who)
+        await resolve_key(http, "http://api.test", "factory_refused:fact_version:~9.0", who)
+
+    (path, body), resolved = sent
+    assert (path, body["project"], body["dedupe_key"]) == (
+        "/api/v1/runner/notifications",
+        None,
+        "factory_refused:fact_version:~9.0",
+    )
+    assert (body["refusal"]["worker"], body["refusal"]["project"]) == ("runner", "acme")
+    assert resolved == ("/api/v1/runner/refusals/resolve", {"dedupe_key": "factory_refused:fact_version:~9.0"})

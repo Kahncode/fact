@@ -53,6 +53,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
+    from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.stages import Stage
 
@@ -194,6 +195,7 @@ class Agent[A: BaseModel](Step):
         """
         pr_text = self.pr_text if pr_text is None else pr_text
         outside: dict[str, list[str]] = {}
+        ended: StepResult | None = None  # how the session ended, for its checkpoint; None when it raised
         try:
             if self.paths:
                 await run.checkpoints.limit_to(self.paths)
@@ -213,10 +215,15 @@ class Agent[A: BaseModel](Step):
             if required:
                 raise
             step = session_failed(exc)
+            ended = step
+        else:
+            ended = step
         finally:
             try:
-                if self.writes:
-                    await run.checkpoints.checkpoint()
+                if self.writes:  # a session that did not pass commits its uncommitted work first, as WIP
+                    stopped = run.stop_requested()
+                    wip = wip_message(self.id, run.attempts(self.id), ended, stopped=stopped)
+                    await run.checkpoints.checkpoint(wip=wip)
             finally:
                 if self.paths:
                     outside = run.checkpoints.unlimit()

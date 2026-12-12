@@ -15,7 +15,10 @@ STARTS = {  # helper, the binary it looks for, the temporalio option it fills
 @pytest.mark.parametrize("present", [True, False], ids=["baked", "missing"])
 @pytest.mark.parametrize("kind", STARTS)
 async def test_uses_the_baked_binary_else_lets_temporalio_download(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, present: bool  # noqa: FBT001
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+    present: bool,  # noqa: FBT001
 ) -> None:
     start, binary, option = STARTS[kind]
     path = tmp_path / "server"

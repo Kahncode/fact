@@ -6,7 +6,9 @@ Temporal, the API and the workers run detached, tracked in `<data_dir>/run/` (`f
 `fact dev`. Pinned, it runs one worker per worker generation that should run (`fact.cli.generations`), and its own CLI
 from the newest pin (`fact.cli.relaunch`), whose API serves that pin's built UI; from the source tree, one worker. The
 `fact dev` a person starts (the launcher, when pinned) also runs the UI's Vite dev server from its own repository's
-`web/` for as long as it runs (`fact.cli.web_dev`); the supervisor a launcher runs from a pin never does.
+`web/` for as long as it runs (`fact.cli.web_dev`); the supervisor a launcher runs from a pin never does. Its runner
+serves the factory's own pools with pool tokens `fact dev` makes and keeps (`fact.cli.dev_pool_tokens`), and the
+project pools `runner.pools` names with their tokens.
 """
 
 import os
@@ -29,6 +31,7 @@ from fact.cli.dev_commands import (
     worker_commands,
 )
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock, record_pin
+from fact.cli.dev_pool_tokens import DevPoolTokens
 from fact.cli.follow import Follower, On
 from fact.cli.generations import Generations
 from fact.cli.processes import RunDir
@@ -90,7 +93,7 @@ def pin_ready(checkout: Path) -> bool:
     return (checkout / "pyproject.toml").is_file() and venv_python(checkout).exists()
 
 
-def generations(settings: Settings, log: Callable[[str], None]) -> Generations:
+def generations(settings: Settings, log: Callable[[str], None], tokens: DevPoolTokens | None = None) -> Generations:
     def in_use(versions: list[drainage.Version]) -> set[drainage.Version] | None:
         if versions and not port_open(*temporal_endpoint(settings)):
             return None  # Temporal is not up yet: ask at the next check
@@ -98,7 +101,9 @@ def generations(settings: Settings, log: Callable[[str], None]) -> Generations:
 
     return Generations(
         settings,
-        worker_spec=lambda checkout, generation: worker_commands(settings, checkout, generation),
+        worker_spec=lambda checkout, generation: worker_commands(
+            settings, checkout, generation, prepare_runner=tokens.runner_env if tokens is not None else None
+        ),
         api_spec=lambda checkout: api_command(settings, checkout),
         in_use=in_use,
         ready=pin_ready,
@@ -150,9 +155,11 @@ def _supervise(  # noqa: PLR0913
     sync = task_sync(settings, checkout, log)
     built_ui = [settings.api_url] if checkout is not None else []  # its cookie is the API host's, not Vite's
     sign_in = SignInLink(settings, log, origins=[ui_url(), *built_ui])
+    tokens = DevPoolTokens(settings, log)  # its runner serves the factory's pools with tokens it makes
     if checkout is None:
-        return run_all(build_commands(settings, temporal_exe), run_dir(settings), chain(retention, sync, sign_in))
-    workers = generations(settings, log)
+        commands = build_commands(settings, temporal_exe, prepare_runner=tokens.runner_env)
+        return run_all(commands, run_dir(settings), chain(retention, sync, sign_in))
+    workers = generations(settings, log, tokens)
     initial = workers.initial(checkout, run_dir(settings))
     commands = build_commands(settings, temporal_exe, checkout, workers=initial)
     width = max(len(c.name) for c in commands)  # the supervisor's prefix width

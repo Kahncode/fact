@@ -209,6 +209,23 @@ async def test_a_secret_in_a_commit_message_refuses_the_push(
     assert _remote_head(remote) == ""
 
 
+async def test_a_wip_commit_holding_a_secret_is_refused_like_any_push(
+    push: PushActivities, handle: WorkspaceHandle, repos: list[RepoCheckout], remote: Path
+) -> None:
+    clone = Path(handle.repos[REPO])
+    (clone / "config.py").write_text(f"key = '{OAUTH_TOKEN}'\n", encoding="utf-8")  # left uncommitted
+    wip = "wip: implement #1 ended stopped, uncommitted work"
+    spec = CheckpointInput(run_id=handle.run_id, handle=handle, repos=repos, wip=wip)
+
+    result = await ActivityEnvironment().run(push.checkpoint, spec)
+
+    assert result.secret is not None
+    assert "config.py, line 1: Claude Code OAuth token" in result.secret
+    assert (result.pushed, result.wip) == ({}, {})
+    assert _remote_head(remote) == ""
+    assert _git("log", "-1", "--format=%s", cwd=clone) == wip  # committed, kept in the workspace
+
+
 @pytest.mark.parametrize("allow", list(AGENT_ALLOWS))
 async def test_a_token_only_betterleaks_finds_is_pushed_with_a_warning_and_one_notification(  # noqa: PLR0913, PLR0917
     push: PushActivities,

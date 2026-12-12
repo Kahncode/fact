@@ -7,6 +7,7 @@ from typing import Any
 from fact.api.run_predicates import Merge
 from fact.core.conversation import StepInstruction
 from fact.core.enums import (
+    HumanNeed,
     OutputType,
     RunOutcome,
     RunStatus,
@@ -220,6 +221,9 @@ class TaskNeeds(BaseModel):
     task_key: str | None = None
     link: str | None = None  # what to open, such as an `error`'s file to fix
     gate_id: str | None = None  # a `gate_waiting`'s gate, answered in place
+    # what it needs from a person: an action (Done) or an instruction (an answer, a reschedule); None for neither, such
+    # as a gate asking no need (`fact.api.human_needs`)
+    human_need: HumanNeed | None = None
 
 
 class RunDetail(RunOut):

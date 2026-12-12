@@ -14,6 +14,7 @@ export function NextRunInstructions({
   onChange,
   onEnter,
   autoFocus = false,
+  label = "Instructions for the next run (optional)",
 }: {
   value: string;
   /** The API's longest text for the action's body (`LIMITS`): its form disables its submit past it (`overLimit`). */
@@ -22,6 +23,8 @@ export function NextRunInstructions({
   /** Enter submits (Shift+Enter is a new line), so an action with no text stays one key away. */
   onEnter?: () => void;
   autoFocus?: boolean;
+  /** The field's label: the held card's "Instructions (optional)" beside Done and Reschedule. */
+  label?: string;
 }) {
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (!onEnter || event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing)
@@ -30,7 +33,7 @@ export function NextRunInstructions({
     onEnter();
   };
   return (
-    <Field label="Instructions for the next run (optional)" limit={{ value, max }}>
+    <Field label={label} limit={{ value, max }}>
       <Writes className="flex w-full flex-col">
         {(readOnly) => (
           <Textarea

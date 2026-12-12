@@ -1269,7 +1269,7 @@ export interface paths {
         };
         /**
          * Runner Active Runs
-         * @description Count the runs queued, running or waiting of the runner's pool's projects (every project's for the factory).
+         * @description Count the runs queued, running or waiting of the runner's pools' projects.
          */
         get: operations["runner_active_runs_api_v1_runner_active_runs_get"];
         put?: never;
@@ -1380,26 +1380,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/pools": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Runner Pools
-         * @description List the pools the runner may serve: its pool tokens' (unknown ones left out), else every pool.
-         */
-        get: operations["runner_pools_api_v1_runner_pools_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runner/projects": {
         parameters: {
             query?: never;
@@ -1409,11 +1389,74 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: its pool's with a pool token, else every one.
+         * @description List the projects the runner loads, by name: those of its pools, and the factory's.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Runner Version Repositories
+         * @description Record the repositories of a new version of a project of its pools; one it adds waits to be confirmed.
+         */
+        put: operations["runner_version_repositories_api_v1_runner_projects__project__repositories_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/route-holds/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner Release Route Holds
+         * @description Release them for a runner that made a version of a project of its pools current; 403 for any other project.
+         */
+        post: operations["runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/refusals/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Runner Resolve Refusals
+         * @description Resolve refusals of a project of its pools: the one keyed so, or every one of the project.
+         *
+         *     Every one of the project: its version refusals and the `factory` ones naming it, as a version of it loads now. One
+         *     keyed `factory_refused:` is resolved only while each open notification of that key names a project of its pools.
+         */
+        post: operations["runner_resolve_refusals_api_v1_runner_refusals_resolve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1434,6 +1477,66 @@ export interface paths {
         get: operations["runner_run_api_v1_runner_runs__run_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-job/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Github Job
+         * @description Cancel the run's recorded Actions run, unless it already completed.
+         */
+        post: operations["cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-job/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dispatch Github Job
+         * @description Dispatch the run's runner workflow with its three public inputs; only while the run is active.
+         */
+        post: operations["dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/github-job/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Github Job
+         * @description Return the Actions run the run's job was dispatched as, recorded once found; null while there is none.
+         */
+        post: operations["find_github_job_api_v1_runner_runs__run_id__github_job_find_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2909,6 +3012,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** GitHubJobCancelIn */
+        GitHubJobCancelIn: {
+            /** Actions Run Id */
+            actions_run_id: number;
+            /** Repository */
+            repository: string;
+        };
+        /** GitHubJobCancelled */
+        GitHubJobCancelled: {
+            /** Cancelled */
+            cancelled: boolean;
+        };
         /**
          * GitHubJobCredentials
          * @description What a GitHub runners job runs its run with; never logged, never in a Temporal payload.
@@ -2920,6 +3035,31 @@ export interface components {
             run_id: string;
             session: components["schemas"]["IssuedToken"];
             temporal: components["schemas"]["IssuedToken"];
+        };
+        /** GitHubJobDispatchIn */
+        GitHubJobDispatchIn: {
+            /** Factory Sha */
+            factory_sha: string;
+            /** Home Sha */
+            home_sha: string;
+            /** Ref */
+            ref: string;
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
+        };
+        /** GitHubJobFound */
+        GitHubJobFound: {
+            /** Actions Run Id */
+            actions_run_id: number | null;
+        };
+        /** GitHubJobIn */
+        GitHubJobIn: {
+            /** Repository */
+            repository: string;
+            /** Workflow */
+            workflow: string;
         };
         /** GitHubRunnerCheck */
         GitHubRunnerCheck: {
@@ -3013,6 +3153,12 @@ export interface components {
          * @enum {string}
          */
         Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory";
+        /**
+         * HumanNeed
+         * @description What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.
+         * @enum {string}
+         */
+        HumanNeed: "action" | "instruction";
         /** Hydrated */
         Hydrated: {
             /** Key */
@@ -3305,6 +3451,7 @@ export interface components {
             created_at: string;
             /** Dedupe Key */
             dedupe_key: string;
+            human_need?: components["schemas"]["HumanNeed"] | null;
             /** Id */
             id: number;
             /** Link */
@@ -3650,7 +3797,7 @@ export interface components {
             /** Slots */
             slots: number;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
         };
@@ -4701,7 +4848,7 @@ export interface components {
             /** Token Id */
             token_id: number | null;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
         };
@@ -4732,61 +4879,6 @@ export interface components {
             tokens: components["schemas"]["PoolTokenOut"][];
             /** Waiting */
             waiting?: components["schemas"]["PoolTokenOut"][];
-        };
-        /**
-         * RunnerPoolSettings
-         * @description A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).
-         *
-         *     `local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra
-         *     `docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`
-         *     dispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits
-         *     and arguments. `workflow` means something only there.
-         */
-        RunnerPoolSettings: {
-            /**
-             * Cpus
-             * @default 4
-             */
-            cpus: number;
-            /**
-             * Job Deadline Margin
-             * Format: duration
-             * @default PT30M
-             */
-            job_deadline_margin: string;
-            /**
-             * Max Concurrent Runs
-             * @default 2
-             */
-            max_concurrent_runs: number;
-            /**
-             * Memory
-             * @default 8g
-             */
-            memory: string;
-            /** Name */
-            name: string;
-            /**
-             * Pids
-             * @default 4096
-             */
-            pids: number;
-            /**
-             * Run Args
-             * @default []
-             */
-            run_args: string[];
-            /**
-             * Type
-             * @default local
-             * @enum {string}
-             */
-            type: "local" | "docker" | "github";
-            /**
-             * Workflow
-             * @default fact-runner.yaml
-             */
-            workflow: string;
         };
         /** RunnerProject */
         RunnerProject: {
@@ -4846,20 +4938,9 @@ export interface components {
             /** Slots */
             slots: number;
             /** Type */
-            type?: ("local" | "docker" | "github") | null;
+            type?: ("docker" | "local") | null;
             /** Version */
             version?: string | null;
-        };
-        /**
-         * RunnerServedPool
-         * @description A pool a runner may serve: its key, its owner and its settings as its owner declares them.
-         */
-        RunnerServedPool: {
-            /** Key */
-            key: string;
-            /** Project */
-            project: string;
-            settings: components["schemas"]["RunnerPoolSettings"];
         };
         /**
          * RunsHeld
@@ -5494,6 +5575,7 @@ export interface components {
             body: string;
             /** Gate Id */
             gate_id?: string | null;
+            human_need?: components["schemas"]["HumanNeed"] | null;
             /** Link */
             link?: string | null;
             /** Notification Id */
@@ -8436,26 +8518,6 @@ export interface operations {
             };
         };
     };
-    runner_pools_api_v1_runner_pools_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunnerServedPool"][];
-                };
-            };
-        };
-    };
     runner_projects_api_v1_runner_projects_get: {
         parameters: {
             query?: never;
@@ -8472,6 +8534,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerProject"][];
+                };
+            };
+        };
+    };
+    runner_version_repositories_api_v1_runner_projects__project__repositories_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionRepositories-Input"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionRepositories-Output"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_release_route_holds_api_v1_runner_projects__project__route_holds_release_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteHoldsRelease"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteHoldsReleased"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runner_resolve_refusals_api_v1_runner_refusals_resolve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefusalResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8494,6 +8657,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobCancelled"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dispatch_github_job_api_v1_runner_runs__run_id__github_job_dispatch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobDispatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_github_job_api_v1_runner_runs__run_id__github_job_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GitHubJobIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubJobFound"];
                 };
             };
             /** @description Validation Error */

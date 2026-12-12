@@ -76,14 +76,14 @@ function Row({
         project={across ? undefined : project}
         className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 hover:bg-paper-sunken/50"
       >
-        <NotificationTypeIcon notificationType={item.notification_type} />
+        <NotificationTypeIcon item={item} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span
             className={cn("truncate text-sm text-ink", unread ? "font-semibold" : "font-medium")}
           >
             {title}
           </span>
-          <NotificationTypeLine notificationType={item.notification_type} ask={askOf(item)} />
+          <NotificationTypeLine item={item} ask={askOf(item)} />
           <span className="mt-0.5 flex items-center gap-1.5 text-xs">
             {across && project && <ProjectChip name={project} />}
             {row.taskKey && (

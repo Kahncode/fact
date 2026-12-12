@@ -60,6 +60,8 @@ SyncScript = str  # `up_to_date`, `merged` or `conflicted`: one `sync_base` resu
 
 
 CI_LOG = "runs/r/wait_for_ci/1/job-1.log"  # the failed job's whole log, in the artifact store
+APPROVAL_RUN = f"https://github.com/{REPO}/actions/runs/9"  # where a person reviews the waiting deployment
+APPROVAL_WAIT = {"check": "plan", "environment": "railway-plan", "url": APPROVAL_RUN}
 
 
 @dataclass
@@ -78,6 +80,8 @@ class FakePRSteps:
     comments: list[Comment] = field(default_factory=list)  # what `collect_comments` reads
     ci_failures_after_approval: int = 0  # `wait_for_ci` failures once `wait_for_review` returned an approval
     ci_conflicts_after_approval: int = 0  # likewise, `wait_for_ci` steps that find the PR conflicting
+    ci_approval_waits: int = 0  # green `wait_for_ci` steps with a job still waiting for a deployment approval
+    ci_failures_after_settled: int = 0  # `wait_for_ci` failures once `wait_for_review` returned `approval_settled`
     read_head: str | None = None  # the head `open_change_set` reads instead of the pushed one (a push in between)
     foreign_head: bool = False  # `wait_for_review` sees the head `theirs` (someone took the branch over)
     ci_head: str | None = None  # the PR head each `wait_for_ci` poll reads; one outside `own_heads` ends the wait
@@ -168,6 +172,10 @@ class FakePRSteps:
             }
             failure["log_ref"] = CI_LOG
             return StepResult(outcome=StepOutcome.FAILED_CHECKS, summary="1 failed", outputs={"failures": [failure]})
+        if self.ci_approval_waits > 0:
+            self.ci_approval_waits -= 1
+            outputs = {"checks": 2, "awaiting_approval": [APPROVAL_WAIT]}
+            return StepResult(outcome=StepOutcome.PASSED, summary="1 CI checks passed; plan waits", outputs=outputs)
         return StepResult(outcome=StepOutcome.PASSED, summary="CI passed")
 
     @activity.defn(name=WAIT_FOR_REVIEW)
@@ -189,6 +197,8 @@ class FakePRSteps:
         if review_event_type == "approved":
             self.ci_failures += self.ci_failures_after_approval
             self.ci_conflicts += self.ci_conflicts_after_approval
+        if review_event_type == "approval_settled":
+            self.ci_failures += self.ci_failures_after_settled
         if self.foreign_head and "theirs" not in spec.own_heads:  # as the activity: before any review
             head = BranchHead(repo=REPO, branch="fact/gh-7", sha="theirs", author="octo")
             pr = spec.prs[0].model_copy(update={"head_sha": "theirs"})

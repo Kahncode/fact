@@ -4,7 +4,9 @@
 Each attempt is one round: it reads each PR and its reviews and returns its events (`fact.worker.reviews.review_event`:
 merged, closed, then `taken_over` when the PR's head is not one of the run's own commits (`own_heads`; its author read,
 `fact.worker.pr_heads`), before any review; approved on any commit, or a review requesting changes or commenting the run has not handled,
-submitted since `reviews_since`), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
+submitted since `reviews_since`; last, `approval_settled` once a CI job of `awaiting_approval` on the PR's head is
+no longer waiting for its deployment approval and has finished, approved or rejected, for the workflow to read CI
+again), at most one per PR. A round that finds none fails as `NOTHING_YET` (a benign error, logged at debug),
 and Temporal retries it after `REVIEW_POLL` (60 s, `POLL_RETRY`) until the run's 30 days are spent: the wait between
 rounds is the server's retry timer, so no activity is held for the wait and the run's history does not grow per poll. Only maintainers'
 reviews count (`fact.worker.reviews.Maintainers`, looked up once per login and run in this process); each review or
@@ -20,10 +22,17 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import NOTHING_YET, WAIT_FOR_REVIEW, ReviewEvent, WaitForReviewInput
+from fact.core.activity_contract import (
+    NOTHING_YET,
+    WAIT_FOR_REVIEW,
+    AwaitedApproval,
+    ReviewEvent,
+    WaitForReviewInput,
+)
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
+from fact.worker.ci_checks import list_checks
 from fact.worker.outsiders import candidates, reply_once
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign, pr_head
@@ -55,13 +64,22 @@ class ReviewWaitActivities:
             raise ApplicationError(NO_APP, non_retryable=True)
         handled = frozenset(spec.handled_reviews)
         etags = self._etags.get(spec.run_id)
+        awaited = {(a.pr.repo, a.pr.number): a for a in spec.awaiting_approval}
         with bind_run(spec.run_id):
             events = []
             for pr in spec.prs:
                 lookup = self._maintainers.get((spec.run_id, pr.repo))
+                approval = awaited.get((pr.repo, pr.number))
                 if (
                     event := await self._poll(
-                        github, pr, handled, spec.reviews_since, lookup, etags=etags, own=spec.own_heads
+                        github,
+                        pr,
+                        handled,
+                        spec.reviews_since,
+                        lookup,
+                        etags=etags,
+                        own=spec.own_heads,
+                        approval=approval,
                     )
                 ) is not None:
                     log.info(
@@ -85,6 +103,7 @@ class ReviewWaitActivities:
         *,
         etags: ETagCache,
         own: list[str],
+        approval: AwaitedApproval | None = None,
     ) -> ReviewEvent | None:
         """Return the PR's event, or None while nothing happened or after a transient error."""
         try:
@@ -102,7 +121,10 @@ class ReviewWaitActivities:
                 conversation = await paged(client, f"/repos/{pr.repo}/issues/{pr.number}/comments")
                 read = (reviews, inline, conversation)
                 slug = (await github.app_info()).slug
-                return await _decide(client, pr, body, read, lookup, handled=handled, since=since, slug=slug)
+                event = await _decide(client, pr, body, read, lookup, handled=handled, since=since, slug=slug)
+                if event is None and approval is not None and await _approval_settled(client, approval):
+                    return ReviewEvent(pr=pr, review_event_type="approval_settled")
+                return event
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise ApplicationError(str(exc), non_retryable=True) from exc
@@ -114,6 +136,13 @@ class ReviewWaitActivities:
 
 
 type Items = list[dict[str, Any]]
+
+
+async def _approval_settled(client: httpx.AsyncClient, approval: AwaitedApproval) -> bool:
+    """Whether a CI job that waited for its deployment approval has finished (or is gone from the head's checks)."""
+    pr = approval.pr
+    checks = {c.name: c for c in await list_checks(client, pr.repo, pr.head_sha)}
+    return any(name not in checks or checks[name].done for name in approval.checks)
 
 
 async def _decide(  # noqa: PLR0913 - the PR as read, and what the run already handled

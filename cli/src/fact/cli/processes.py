@@ -14,6 +14,7 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
@@ -38,6 +39,9 @@ class ChildSpec:
     wait_for: tuple[str, int] | None = None  # (host, port) that must accept connections before starting
     env: dict[str, str] = field(default_factory=dict)  # added to this process's environment
     unset: tuple[str, ...] = ()  # removed from this process's environment before `env` is added
+    # called just before each start, its variables added to `env`; None: not ready, asked again a little later
+    # (`fact dev`'s runner waits for the factory's pool tokens, `fact.cli.dev_pool_tokens`)
+    prepare: Callable[[], dict[str, str] | None] | None = field(default=None, compare=False, repr=False)
 
 
 class RunDir:

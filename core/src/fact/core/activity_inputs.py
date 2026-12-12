@@ -230,6 +230,12 @@ class CheckpointInput(_Input):
     `since_trees` (full name -> the tree of the clone's files at the step's start, `worktree_states`) only what
     changed since that tree counts, and a refused clone gets those files back after its reset, so changes another
     step left uncommitted before it are kept. Not with `planning`.
+
+    `wip`: the checkpoint of a step that ended without passing (`failed_error`, a stop, an interruption), this the
+    message of the commit it first makes in each clone holding uncommitted work (tracked changes and untracked files
+    `.gitignore` does not exclude), so that work is pushed too: `wip: <stage> #<attempt> ended <outcome>, uncommitted
+    work`. Empty: commit nothing (a step that passed). Ignored with a limit (`allowed_paths`, `read_only`) or
+    `planning`, and in a clone whose merge or rebase is stopped or whose head is not on its task branch.
     """
 
     run_id: str
@@ -242,6 +248,7 @@ class CheckpointInput(_Input):
     read_only: bool = False
     since: dict[str, str] = Field(default_factory=dict)
     since_trees: dict[str, str] = Field(default_factory=dict)
+    wip: str = ""
 
     @property
     def limited(self) -> bool:
@@ -258,7 +265,8 @@ class CheckpointResult(_Input):
     the runner holds, so fact refused to push them (`fact.worker.push_check`); it says where, never the value. Either
     ends the run `needs_human`. `warning`: another push failure, after the
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
-    unstaged or untracked), which a teardown would lose.
+    unstaged or untracked), which a teardown would lose. `wip`: the repositories whose pushed head (full name -> its
+    SHA) is a commit of the uncommitted work `CheckpointInput.wip` asked for.
 
     A planning checkpoint only: `conflict` says which repository still has the merge of a commit (`land_plan`)
     stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
@@ -276,6 +284,7 @@ class CheckpointResult(_Input):
     conflict: str | None = None
     dirty: list[str] = Field(default_factory=list)
     outside: dict[str, list[str]] = Field(default_factory=dict)
+    wip: dict[str, str] = Field(default_factory=dict)
 
 
 class LandPlanInput(_Input):
@@ -518,6 +527,8 @@ class HandoffInput(_Input):
     steps: list[HandoffStep] = Field(default_factory=list)  # agent steps, in order
     prs: list[PRRef] = Field(default_factory=list)  # left open, for the next run to reuse
     pushed: dict[str, str] = Field(default_factory=dict)  # full name -> the last commit the run pushed there
+    # full name -> that last commit when it is a step's uncommitted work, committed as WIP when the step did not pass
+    wip: dict[str, str] = Field(default_factory=dict)
 
 
 class ReportStatusInput(_Input):

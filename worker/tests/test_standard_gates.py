@@ -97,6 +97,7 @@ async def test_blocked_with_a_blocker_and_no_question_asks_the_blocker_at_the_sa
     async with started_standard(fakes, "run-blocker-asked") as (_, handle):
         gate = await open_gate(handle)
         assert gate.stage == "needs_human"
+        assert gate.details["human_need"] == "instruction"
         assert "the sandbox has no Docker" in gate.details["question"]
         await answer(handle, gate.gate_id, GateDecision.APPROVE, "Skip the measurement.")
         result: RunResult = await handle.result()

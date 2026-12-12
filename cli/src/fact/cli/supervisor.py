@@ -3,7 +3,7 @@
 
 At start it adopts every recorded process still alive (same pid and start time) whose command matches its spec,
 stops a live one whose command differs (another build), and removes the records of the others. Then, every poll, it
-starts what is missing (once `wait_for` accepts connections), starts again a child that exited (after
+starts what is missing (once `wait_for` accepts connections and its `prepare` gives its variables), starts again a child that exited (after
 `RESTART_DELAY_S`) and prints each child's log prefixed by its name. A restarter, polled every loop, may start new
 children, replace some or stop some for good (`fact dev --pinned`'s worker generations); `on_exit` may refuse to
 start a child that exited again (a new generation's worker that failed to start). Killing `fact dev`, or a restarter
@@ -18,7 +18,7 @@ import socket
 import sys
 import time
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from fact.cli.console import LogTail, emit
 from fact.cli.processes import Child, ChildSpec, RunDir, start, stop
@@ -27,6 +27,7 @@ from fact.core.process_records import find_process
 IS_WINDOWS = sys.platform == "win32"
 POLL_S = 0.2
 RESTART_DELAY_S = 5.0
+PREPARE_RETRY_S = 2.0  # how soon a child whose `prepare` was not ready is asked again
 INTERRUPTED = 130  # exit code for Ctrl-C, as in shells
 # The console's stop keys; anything else (a kill, a closed terminal) ends `fact dev` alone, its children kept.
 STOP_SIGNALS = ("SIGINT", "SIGBREAK") if IS_WINDOWS else ("SIGINT",)
@@ -135,6 +136,12 @@ class Supervisor:
                 continue
             if spec.wait_for is not None and not port_open(*spec.wait_for):
                 continue
+            if spec.prepare is not None:
+                extra = spec.prepare()
+                if extra is None:  # not ready yet: asked again a little later
+                    self._not_before[name] = now + PREPARE_RETRY_S
+                    continue
+                spec = replace(spec, env={**spec.env, **extra})  # noqa: PLW2901 - this start's spec
             offset = self._log_size(name)
             self._track(start(spec, self.run_dir), offset)
 

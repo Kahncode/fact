@@ -2,7 +2,9 @@ import { expect, test } from "./fixtures";
 
 // The seeded API (`scripts/seeded_api.py`) has one run waiting at gate `needs_human-1`, a failed run, a PR
 // to review and a task a run filed; its stand-in for Temporal answers the gate as the run's worker would, which resolves the notification.
-test("an open gate approved from the side pane leaves the unresolved list", async ({ page }) => {
+test("an agent's question answered from the side pane leaves the unresolved list", async ({
+  page,
+}) => {
   await page.goto("/projects/demo/inbox");
   // a project's Inbox tab has its filters in the left sidebar, under Show
   const filters = page
@@ -14,15 +16,18 @@ test("an open gate approved from the side pane leaves the unresolved list", asyn
   const before = await count();
 
   // one row per task: its notification type and what it needs under its title
-  await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
+  await page.getByRole("button", { name: /Needs instruction · implement asks/ }).click();
   const pane = page.getByRole("complementary", { name: "Inbox item" });
   await expect(pane.getByRole("region", { name: "What is asked" })).toContainText("needs_human");
-  await pane.getByLabel("Your answer").fill("plan looks right");
-  await pane.getByRole("button", { name: /Approve/ }).click();
+  await expect(pane.getByRole("region", { name: "Needs you" })).toContainText(
+    "Needs instruction. The agent has a question.",
+  );
+  await pane.getByLabel("Your answer").fill("the name first");
+  await pane.getByRole("button", { name: /Answer/ }).click();
 
   // the pane, always beside the list, opens the next item once the answer's refetches settle
   await expect(pane.getByRole("heading", { name: /waits for you at gate/ })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /Question · / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /implement asks/ })).toHaveCount(0);
   await expect.poll(count).toBeLessThan(before);
 });
 
@@ -46,7 +51,7 @@ test("the pane is one card that scrolls inside itself, beside the list", async (
 
 test("the gate's item shows its task in the pane", async ({ page }) => {
   await page.goto("/projects/demo/inbox");
-  await page.getByRole("button", { name: /Question · Approve to go on/ }).click();
+  await page.getByRole("button", { name: /Needs instruction · implement asks/ }).click();
 
   const task = page
     .getByRole("complementary", { name: "Inbox item" })

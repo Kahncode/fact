@@ -200,6 +200,16 @@ async def test_merged_on_an_issue_its_pr_already_closed_still_clears_needs_human
     assert github.labels == set()
 
 
+async def test_nothing_to_do_closes_as_completed_naming_the_run_and_its_reason_and_clears_needs_human() -> None:
+    github = FakeGitHub(labels={READY_LABEL, NEEDS_HUMAN})
+    writes = await _report(github, "nothing_to_do", detail="Already on main: `x()` exists.")
+    (comment,) = github.comments
+    assert "found nothing to do: Already on main: `x()` exists." in str(comment["body"])
+    assert "r1" in str(comment["body"])  # the run
+    assert ("PATCH", ISSUE, {"state": "closed", "state_reason": "completed"}) in writes
+    assert github.labels == {READY_LABEL}  # kept ready: a person who disagrees reopens it
+
+
 @pytest.mark.parametrize("event", ["stopped", "needs_human", "pr_opened", "closed"])
 async def test_a_held_end_adds_needs_human_keeps_ready_and_says_how_to_release(event: TaskEvent) -> None:
     github = FakeGitHub(labels={READY_LABEL})

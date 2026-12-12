@@ -10,6 +10,7 @@ from http import HTTPStatus
 import httpx
 import pytest
 from fact.api import organizations
+from fact.api.auth import pool_tokens
 from fact.api.mirror.store import find
 from fact.api.pools import members
 from fact.api.projects import registry
@@ -101,7 +102,13 @@ class FakeTemporal(FakeRoute):
         self.terminated: list[str] = []
 
     async def start_workflow(
-        self, _type: str, arg: RunInput, *, id: str, task_queue: str, **_kwargs: object  # noqa: A002, ARG002
+        self,
+        _type: str,
+        arg: RunInput,
+        *,
+        id: str,  # noqa: A002, ARG002
+        task_queue: str,
+        **_kwargs: object,
     ) -> None:
         self.started.append((task_queue, arg))
 
@@ -182,11 +189,14 @@ async def test_nothing_reads_an_onboarding_project_until_it_is_activated(
     app: FastAPI, client: AsyncClient, settings: Settings, github: FakeHome
 ) -> None:
     await _create(client)
+    async with app.state.sessions() as session:  # a runner of the pool it will run on, `local` (PROJECT_YAML)
+        token = (await pool_tokens.create(session, f"{NAME}/local", "pc")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "pc"}
 
     async def readers() -> list[set[str]]:
         async with app.state.sessions() as session:
             scheduled = {m.project for m in await members(settings, session)}
-        runners = {p["name"] for p in (await client.get("/api/v1/runner/projects")).json()}
+        runners = {p["name"] for p in (await client.get("/api/v1/runner/projects", headers=runner)).json()}
         return [{r.name for r in await registry(app.state.sessions)}, scheduled, runners]
 
     assert all(NAME not in names for names in await readers())  # the task sync, the scheduler, the runners

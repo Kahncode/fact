@@ -30,6 +30,12 @@ const TYPED: Record<string, string[]> = {
 const NOT_TYPED = new Set([
   "Closing.reason", // the worker's
   "GitHubDispatchIn.repository", // the worker's
+  "GitHubJobCancelIn.repository", // a runner's
+  "GitHubJobDispatchIn.ref",
+  "GitHubJobDispatchIn.repository",
+  "GitHubJobDispatchIn.workflow",
+  "GitHubJobIn.repository",
+  "GitHubJobIn.workflow",
   "NotificationCreate.dedupe_key", // the worker's
   "NotificationCreate.title",
   "ProjectCreate.home", // picked from the repositories the App reaches

@@ -39,12 +39,13 @@ def test_deploys_only_after_what_runs(deployed: str | None, status: str, expecte
     assert railway_deploy.should_deploy(COMMIT, deployed, lambda _base, _head: status) is expected
 
 
-def run_jobs(deploy: str | None, ci: str = "success") -> list[dict]:
+def run_jobs(deploy: str | None, ci: str = "success", windows: str = "success") -> list[dict]:
     """Return a CI run's jobs: `deploy` concluded as given (None: still queued), every CI job as `ci`."""
     return [
         {"name": "changes", "conclusion": "success"},
-        {"name": "check (ubuntu-latest)", "conclusion": ci},
-        {"name": "check (windows-latest)", "conclusion": "success"},
+        {"name": "check", "conclusion": ci},
+        {"name": "check-windows", "conclusion": windows},
+        {"name": "ci-ok", "conclusion": "success" if ci == windows == "success" else "failure"},
         {"name": "railway-apply", "conclusion": "skipped"},
         {"name": "deploy", "conclusion": deploy},
     ]
@@ -55,6 +56,7 @@ def run_jobs(deploy: str | None, ci: str = "success") -> list[dict]:
     [
         (run_jobs("cancelled"), True),  # pending, canceled by a job queued after it: the regression
         (run_jobs("cancelled", ci="failure"), False),  # a red CI deploys nothing
+        (run_jobs("cancelled", windows="failure"), True),  # the deploy never waits on Windows
         (run_jobs("skipped"), False),  # the push kept the version
         (run_jobs(None), False),  # still pending: it deploys itself
         (run_jobs("success"), False),

@@ -4,7 +4,8 @@ Runner pools: each owned by one project, declared in its `.fact/project.yaml`, o
 A project declares its pools in `pools` and names the one its runs use in `runner_pool`; the factory's own pool is a
 factory setting (`pools` in `fact.yaml`, `factory.runner_pool`) and serves only the factory project (`_factory`).
 
-A pool is configuration, not a process: where runs execute and how many of its project's runs go at once. Everywhere
+A pool is configuration, not a process: its name and how many of its project's runs go at once; how a machine runs
+it is the runner's (`fact.core.runner_settings`), and only the runners holding its tokens serve it. Everywhere
 the factory keys a pool (its pause, capacity, heartbeats, tokens, queues) it keys it by its owner and name together,
 `<project>/<pool>` (`pool_key`): no pool serves two projects, and two projects may each have a pool `docker`. A pool
 keyed so (`keyed`) carries the key as its `name`. Its runners poll `runner-<project>.<pool>`
@@ -12,7 +13,8 @@ keyed so (`keyed`) carries the key as its `name`. Its runners poll `runner-<proj
 
 A `github` pool has no runners of its own: each run dispatches the project's runner workflow
 (`.github/workflows/<workflow>` on its home's default branch), one GitHub Actions job per run, which polls only that
-run's queue (`fact.core.activity_contract.github_runner_queue`) and runs its container as a `docker` pool does.
+run's queue (`fact.core.activity_contract.github_runner_queue`) and runs its container as a runner running a pool
+`docker` does, with fact's default limits.
 """
 
 from collections.abc import Iterable
@@ -27,56 +29,45 @@ KEY_SEPARATOR = "/"  # between a pool's owner and its name in its key, `<project
 SLUG_SEPARATOR = (
     "."  # the same in a queue or file name, `<project>.<pool>`: no pool name holds one, so it splits at its last
 )
-PoolType = Literal["local", "docker", "github"]  # where its runs execute: this machine, a container, or a GitHub job
-DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the run's container: `docker`, `github`
-CONTAINER_POOLS = frozenset({"docker", "github"})  # the pools that run each run in its own container
-RUNNER_POOLS = frozenset(
-    {"local", "docker"}
-)  # the pools whose runners poll `runner-<pool>` (a `github` one's job: its run's)
 GITHUB_POOL = "github"  # a pool whose runs each dispatch a GitHub Actions job, the run's only runner
+PoolType = Literal["github"]  # a pool's only type: `github`; a pool without one is served by its runners
+RUNNERS = "runners"  # what `RunnerPoolSettings.served_by` says of a pool its runners serve
 RUNNER_WORKFLOW = "fact-runner.yaml"  # the runner workflow a `github` pool dispatches, under `.github/workflows/`
 GITHUB_JOB_LIMIT = timedelta(hours=6)  # GitHub's limit on a hosted runner's job: GitHub kills the job past it
 JOB_DEADLINE_MARGIN = timedelta(minutes=30)  # a `github` pool's default: its runs start no step this close to the limit
-MEMORY = r"^[0-9]+[bkmgBKMG]?$"  # a container's `docker run --memory`, such as `8g`
-DEFAULT_MEMORY, DEFAULT_CPUS, DEFAULT_PIDS = "8g", 4, 4096  # a `docker` run's limits unless its runner says others
+GITHUB_ONLY_FIELDS = frozenset({"workflow", "job_deadline_margin"})
 
 
 class RunnerPoolSettings(BaseModel):
     """
-    A runner pool: where runs execute, and how many of its project's runs go at once (the only concurrency cap).
+    A runner pool as its project declares it: its name and how many of its runs go at once (the only concurrency cap).
 
-    `local` runs on this machine; `docker` runs each in its own container, with the resource limits and extra
-    `docker run` arguments below. Those fields mean nothing on `local`, so setting one there is refused. `github`
-    dispatches its project's runner workflow `workflow` per run; the job runs the run's container with the same limits
-    and arguments. `workflow` means something only there.
+    How a machine runs the pool (`docker` or `local`), its slots and the sandbox limits are each runner's own
+    (`fact.core.runner_settings.RunnerPool`; `docs/spec/19-cloud.md`, A runner decides how it runs a pool), so a
+    project's config never reaches another person's machine. A pool without `type` is served by the runners enrolled
+    with its tokens. `github` dispatches its project's runner workflow `workflow` per run, whose job runs the run's
+    container with fact's default limits; `workflow` and `job_deadline_margin` mean something only there.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     name: str = Field(pattern=POOL_NAME)  # unique in its project; `keyed`: its key `<project>/<pool>`
-    type: PoolType = "local"
+    type: PoolType | None = None  # None: served by runners; `github`: one GitHub Actions job per run
     max_concurrent_runs: int = Field(default=2, ge=1)  # its runs holding a slot, on every machine of the pool
-    memory: str = Field(default=DEFAULT_MEMORY, pattern=MEMORY)  # `docker run --memory`
-    cpus: float = Field(default=DEFAULT_CPUS, gt=0)
-    pids: int = Field(default=DEFAULT_PIDS, ge=1)  # `docker run --pids-limit`
-    run_args: list[str] = []  # after fact's own `docker run` arguments, before the workflow's
     # `github`: the runner workflow's file name under `.github/workflows/` of each project's home
     workflow: str = Field(default=RUNNER_WORKFLOW, pattern=r"^[A-Za-z0-9_.-]+\.ya?ml$")
     # `github`: how long before the job's limit (`GITHUB_JOB_LIMIT`) its run starts no new step and ends `needs_human`
     job_deadline_margin: timedelta = Field(default=JOB_DEADLINE_MARGIN, ge=timedelta(0), lt=GITHUB_JOB_LIMIT)
 
     @model_validator(mode="after")
-    def _container_fields_only_on_container_pools(self) -> Self:
-        if self.type not in CONTAINER_POOLS and (misplaced := self._changed(DOCKER_ONLY_FIELDS)):
-            msg = f"{', '.join(misplaced)}: only for type docker or github, not {self.type}"
-            raise ValueError(msg)
-        if self.type != GITHUB_POOL and (misplaced := self._changed({"workflow", "job_deadline_margin"})):
-            msg = f"{', '.join(misplaced)}: only for type github, not {self.type}"
+    def _github_fields_only_on_github_pools(self) -> Self:
+        if self.type != GITHUB_POOL and (misplaced := self._changed(GITHUB_ONLY_FIELDS)):
+            msg = f"{', '.join(misplaced)}: only for type github"
             raise ValueError(msg)
         return self
 
     def _changed(self, fields: Iterable[str]) -> list[str]:
-        """Return those of `fields` set to other than their default: a full dump (the API's answer) validates again."""
+        """Return those of `fields` set to other than their default: a full dump validates again."""
         return sorted(
             f for f in fields if getattr(self, f) != type(self).model_fields[f].get_default(call_default_factory=True)
         )
@@ -85,6 +76,11 @@ class RunnerPoolSettings(BaseModel):
     def runner_workflow(self) -> str | None:
         """The runner workflow each run dispatches (`github`); None for a pool whose runners poll its queue."""
         return self.workflow if self.type == GITHUB_POOL else None
+
+    @property
+    def served_by(self) -> str:
+        """What serves it, as the UI shows it: `github`, or `runners`."""
+        return self.type or RUNNERS
 
 
 def check_pools(pools: list[RunnerPoolSettings]) -> None:

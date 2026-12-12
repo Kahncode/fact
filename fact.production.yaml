@@ -19,12 +19,8 @@ task_sync:
 # The factory's own runner pool (`factory.runner_pool`), serving `_factory` alone, by `fact runner` on the PC with a
 # token of `_factory/docker`; every other project's pools are in its own .fact/project.yaml.
 pools:
-  - name: docker # one hardened container per run on the runner's machine (Docker Desktop)
-    type: docker
+  - name: docker # how the PC's runner runs it is its own (`runner.pools`, docs/deploy.md)
     max_concurrent_runs: 3
-    memory: 8g
-    cpus: 4
-    pids: 4096
 worker:
   keep_awake: false # no Windows machine in the cloud
 # The project registry is in the database: nothing is imported from fact.yaml's deprecated list
