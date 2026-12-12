@@ -10,6 +10,7 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 import asyncio
 import os
 import sys
+import tempfile
 import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
@@ -28,6 +29,16 @@ from sqlalchemy import URL, make_url
 # Tests read this checkout's fact.yaml, never one a developer's shell points `FACT_CONFIG` at: an outside file
 # (the main checkout seen from a worktree, say) can carry keys this branch has removed or renamed.
 os.environ.pop("FACT_CONFIG", None)
+
+# Every test's temporary folder (`tmp_path`) lives under a folder whose name has a space and a non-ASCII character, so a
+# path written into text by hand (quoted, escaped, joined) fails on Linux as it would on Windows (the testing skill, Paths).
+# pytest's own temp root keeps its numbered, per-user folders and its cleanup; xdist's workers inherit it.
+TEMP_ROOT_NAME = "fact tmp é"
+_temp_root = Path(os.environ.get("PYTEST_DEBUG_TEMPROOT") or tempfile.gettempdir())
+if _temp_root.name != TEMP_ROOT_NAME:
+    _temp_root /= TEMP_ROOT_NAME
+    _temp_root.mkdir(parents=True, exist_ok=True)
+    os.environ["PYTEST_DEBUG_TEMPROOT"] = str(_temp_root)
 
 # Test modules of every package import the helpers in testing/ (such as `temporal_server`) by name;
 # `--import-mode=importlib` adds no path.
