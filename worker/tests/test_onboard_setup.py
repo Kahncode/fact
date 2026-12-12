@@ -7,13 +7,13 @@ from fact.core.enums import RunOutcome
 from fact.core.onboarding import HomeState, RepositorySetupInput, RepositorySetupResult
 from fact.core.repository_setup import RepositorySetup, SetupCheck, SetupCheckId, SetupStatus
 from fact.core.types import RunInput, RunResult
+from onboard_env import REVIEW, Onboard, Onboarding, _asked, _home, _input
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import workers
 from standard_inputs import REPO
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity
-from test_onboard_workflow import REVIEW, Onboard, Onboarding, _asked, _home, _input
 
 
 def _checklist(full_name: str) -> RepositorySetup:

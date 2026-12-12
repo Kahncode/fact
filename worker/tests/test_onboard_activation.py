@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from fact.core.activity_contract import ACTIVATE_PROJECT
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.onboarding import Activated, ActivateProjectInput, HomeState
+from onboard_env import REVIEW, Onboarding, _home, _run
 from temporalio import activity
-from test_onboard_workflow import REVIEW, Onboarding, _home, _run
 
 REFUSED = "widget cannot be activated: none of widget's admins is admin on acme/lib on GitHub"
 
