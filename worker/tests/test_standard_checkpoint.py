@@ -15,7 +15,8 @@ from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import RunResult
 from lifecycle_workflows import WritesOnly
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, run_standard, workers
+from standard_fakes import FakeActivities
+from standard_harness import run_standard, workers
 from standard_inputs import REPO, run_input
 from temporal_env import time_skipping_env
 

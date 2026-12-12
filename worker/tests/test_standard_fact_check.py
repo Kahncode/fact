@@ -3,7 +3,8 @@
 import pytest
 from fact.core.activity_contract import FACT_DIR_CHANGED
 from fact.core.fact_check import FACT_CHECK
-from standard_harness import FakeActivities, checks, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import checks, run_standard
 from standard_inputs import REPO
 
 

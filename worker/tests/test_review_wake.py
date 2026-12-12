@@ -19,7 +19,8 @@ from fact.core.activity_contract import (
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.types import RunResult
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity

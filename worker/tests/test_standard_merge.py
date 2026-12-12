@@ -23,7 +23,8 @@ from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.change_set_flow import MERGE_REFUSED
 from fact.sdk.review_wait import REVIEW_STAGE
-from standard_harness import STANDARD, FakeActivities, change_set_states, finished, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, change_set_states, finished, run_standard
 from standard_inputs import PR, REPO
 from standard_variants import Rebased, Reviewed, ReviewsAmbiguous
 from temporalio.client import WorkflowFailureError

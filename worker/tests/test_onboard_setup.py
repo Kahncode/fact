@@ -8,7 +8,8 @@ from fact.core.onboarding import HomeState, RepositorySetupInput, RepositorySetu
 from fact.core.repository_setup import RepositorySetup, SetupCheck, SetupCheckId, SetupStatus
 from fact.core.types import RunInput, RunResult
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import REPO
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity

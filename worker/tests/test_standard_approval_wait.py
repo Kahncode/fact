@@ -14,7 +14,8 @@ from fact.core.activity_contract import (
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.review_inputs import Comment
 from fact.core.types import StepResult
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_pr_fakes import APPROVAL_RUN
 
 REASON = f"`railway-plan` waits for your approval before this can merge: **Review deployments** on {APPROVAL_RUN}"

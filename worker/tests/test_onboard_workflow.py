@@ -36,7 +36,8 @@ from fact.core.settings import REPO_ROOT
 from fact.core.types import RunInput, RunResult, StepResult, Task
 from fact.harness.claude_code.adapter import build_argv
 from standard_env import RUNNER_QUEUE, WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import BRANCH, PR, REPO, run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity

@@ -26,7 +26,8 @@ from fact.worker.runners import LocalRunner
 from fact.worker.slots import Slots
 from fact.worker.version_workers import Machine, VersionWorkers, factory_activities, project_runner
 from standard_env import POOL_QUEUE, RUNNER_QUEUE
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from temporal_env import time_skipping_env
 from temporalio import activity
 from temporalio.client import Client
