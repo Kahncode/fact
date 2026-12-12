@@ -52,38 +52,22 @@ a commit's merge still stopped is said, and every message is recorded through `r
 session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
 """
 
-from datetime import datetime
-from typing import TYPE_CHECKING
-
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
-    from fact.core.conversation import AuthorType, MessageSource
-    from fact.core.enums import StepOutcome
+    from fact.core.conversation import AuthorType
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
-    from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
-    from fact.sdk.agents import Turn
-    from fact.sdk.component import Component
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
+    from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
     from fact.sdk.planning import CommitError
     from fact.sdk.run_instructions import with_run_instructions
 
-if TYPE_CHECKING:
-    from fact.sdk.run import Run
 
-
-class InteractiveSteps(Component):
-    def __init__(self, run: Run) -> None:
-        super().__init__(run)
-        self._session: Session | None = None
-        self._actions: list[SessionAction] = []
-        self._messages = 0  # recorded in this run: each message's key
-
+class InteractiveSteps(InteractiveTurnSteps):
     async def converse[O: BaseModel](
         self, step: Interactive[O], context: str, apply: Apply[O] | None, commit: Commit[O] | None = None
     ) -> O | None:
@@ -188,11 +172,6 @@ class InteractiveSteps(Component):
         ]
         await self._store_proposal(session)
 
-    async def _store_proposal(self, session: Session) -> None:
-        """Record a planning session's current output as the run's `proposal` output (unchanged, nothing is sent)."""
-        if session.commit is not None and session.output is not None:
-            await self.run.lifecycle.record_output(turns.proposal_output(session.output))
-
     async def _commit(self, session: Session) -> bool:
         """Run the commit on the current output; whether it finished. A failure is said and leaves the session open."""
         if session.commit is None or session.output is None:  # refused by `_refusal`
@@ -216,108 +195,6 @@ class InteractiveSteps(Component):
             await self._message(session, AuthorType.FACT, "fact", problem)
         return True
 
-    async def _turn(self, session: Session, message: str, taken_at: datetime | None = None) -> None:
-        """
-        Run one turn (the opening one without a session), take its reply and output, then checkpoint.
-
-        The reply is recorded before the checkpoint (a commit and a push behind the secret scan), so the person reads
-        it without waiting for git. The state stays `thinking` until the checkpoint is done: no Send or Commit plan
-        runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
-        """
-        step, run = session.step, self.run
-        session.state, session.notes = SessionState.THINKING, []
-        prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
-        turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
-        outside: dict[str, list[str]] = {}
-        limited = False
-        try:
-            if step.paths:
-                await run.checkpoints.limit_to(step.paths)
-                limited = True
-            try:
-                result = await run.agents.turn(step.id, prompt, message, session.session_id, turn, harness=step.harness)
-            except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
-                run.raise_if_stopped()
-                result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
-            session.turns += 1
-            session.session_id = result.session_id or session.session_id
-            await self._take(session, result)
-        finally:
-            try:
-                if step.writes:
-                    await run.checkpoints.checkpoint()
-            finally:
-                if limited:
-                    outside = run.checkpoints.unlimit()
-        if outside:
-            await self._outside(session, outside)
-        if step.writes:
-            await self._checkpoint_problem(session)
-        if step.check is not None:
-            await self._check(session)
-
-    async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
-        """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""
-        listed = "; ".join(f"{name}: {', '.join(paths)}" for name, paths in outside.items())
-        allowed = ", ".join(session.step.paths)
-        note = (
-            f"Your turn changed paths outside {allowed}, so its changes were undone and nothing was pushed: {listed}. "
-            f"Change only {allowed}, and make this turn's changes again."
-        )
-        session.notes.append(note)
-        await self._message(session, AuthorType.FACT, "fact", note)
-
-    async def _check(self, session: Session) -> None:
-        """Run the step's check after a turn and record whether it passed; a failure is said to the person and agent."""
-        check, run = session.step.check, self.run
-        if check is None:
-            return
-        try:
-            _, result = await check.step(run, {})
-        except ActivityError as exc:
-            run.raise_if_stopped()
-            result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"{check.label} failed: {exc.cause or exc}")
-        session.check_passed = result.outcome == StepOutcome.PASSED
-        session.check_summary = result.summary
-        if session.check_passed:
-            return
-        note = (
-            f"{check.label} did not pass after your turn, so {session.step.commit_label} stays off until it does:\n\n"
-            f"{result.summary}"
-        )
-        session.notes.append(note)
-        await self._message(session, AuthorType.FACT, "fact", note)
-
-    async def _checkpoint_problem(self, session: Session) -> None:
-        """Say a planning checkpoint that pushed nothing, to the person and, with the next message, to the agent."""
-        conflict = self.run.checkpoints.conflict
-        if conflict is None:
-            return
-        note = f"Your checkpoint pushed nothing: the merge of the default branch into your work branch conflicts. {conflict}"
-        session.notes.append(note)
-        await self._message(session, AuthorType.FACT, "fact", note)
-
-    async def _take(self, session: Session, result: StepResult) -> None:
-        """Record a turn's reply and keep its output if it is valid; a failed turn is said in the conversation."""
-        if result.outcome not in {StepOutcome.PASSED, StepOutcome.NEEDS_HUMAN}:
-            session.plan_complete = False
-            await self._message(session, AuthorType.FACT, "fact", f"The turn ended {result.outcome}: {result.summary}")
-            return
-        outputs = result.outputs
-        reply = turns.turn_reply(result.final_message, outputs)
-        session.reply = reply
-        session.plan_complete = outputs.get("plan_complete") is True
-        await self._message(session, AuthorType.AGENT, session.step.label, reply)
-        model = session.step.output
-        if model is not None and outputs.get("output") is not None:
-            try:
-                session.output = model.model_validate(outputs["output"])
-            except ValidationError as exc:
-                note = f"Your last output did not match {model.__name__}, so the one before stands: {exc}"
-                session.notes.append(note)
-                await self._message(session, AuthorType.FACT, "fact", note)
-        await self._store_proposal(session)
-
     async def _apply(self, session: Session) -> None:
         """Run the apply callable on the current output; say what it did, to the person and to the agent."""
         if session.apply is None or session.output is None:  # refused by `_refusal`
@@ -337,17 +214,3 @@ class InteractiveSteps(Component):
         if problem is not None:  # such as labels fact does not define: said as a checkpoint that pushed nothing is
             session.notes.append(problem)
             await self._message(session, AuthorType.FACT, "fact", problem)
-
-    async def _message(self, session: Session, author_type: AuthorType, author: str, body: str) -> None:
-        self._messages += 1
-        message = RecordMessageInput(
-            run_id=self.run.input.run_id,
-            key=f"m{self._messages}",
-            author_type=author_type,
-            author=author,
-            source=MessageSource.SESSION,
-            body=body,
-            stage_id=session.step.id,
-            at=workflow.now(),
-        )
-        await self.run.record(RECORD_MESSAGE, message)
