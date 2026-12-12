@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from fact.cli import generations as cli_generations
-from fact.cli import relaunch, runner, version_venvs
+from fact.cli import relaunch, runner, runner_credential, runner_follow, version_venvs
 from fact.cli.api_follow import ApiFollower
 from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes, Restarter
@@ -115,9 +115,9 @@ def runner_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator
         encoding="utf-8",
     )
     monkeypatch.setenv(CONFIG_VAR, str(config))
-    monkeypatch.setattr(runner, "runs_from_checkout", lambda: False)  # an installed fact-cli
+    monkeypatch.setattr(runner_follow, "runs_from_checkout", lambda: False)  # an installed fact-cli
     reset_settings()
-    yield runner.with_credential(get_settings(), None, ["fact/docker"], ["fact_pool_secret"])
+    yield runner_credential.with_credential(get_settings(), None, ["fact/docker"], ["fact_pool_secret"])
     reset_settings()
 
 
@@ -127,12 +127,16 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
     settings = runner_settings
     api, in_use = Api(), {("wf-acme", OLD_BUILD)}
     client = httpx.Client
-    monkeypatch.setattr(runner.httpx, "Client", lambda **kw: client(**kw, transport=httpx.MockTransport(api.handle)))
-    monkeypatch.setattr(runner.drainage, "versions_in_use", lambda _s, versions: {v for v in versions if v in in_use})
+    monkeypatch.setattr(
+        runner_follow.httpx, "Client", lambda **kw: client(**kw, transport=httpx.MockTransport(api.handle))
+    )
+    monkeypatch.setattr(
+        runner_follow.drainage, "versions_in_use", lambda _s, versions: {v for v in versions if v in in_use}
+    )
     monkeypatch.setattr(cli_generations, "CHECK_INTERVAL_S", 0.0)
     monkeypatch.setattr(relaunch, "CHECK_INTERVAL_S", 0.0)
     now = [0.0]
-    monkeypatch.setattr(runner, "ApiFollower", partial(ApiFollower, clock=lambda: now[0]))
+    monkeypatch.setattr(runner_follow, "ApiFollower", partial(ApiFollower, clock=lambda: now[0]))
     supervised: dict[str, Any] = {}
 
     def run_all(specs: list[ChildSpec], _run_dir: object, chained: Restarter, _on_exit: object) -> int:
@@ -153,9 +157,9 @@ def test_a_runner_follows_the_api_to_a_version_of_four_packages_and_removes_a_dr
         restarter()  # its workers exited: it goes
         return 0
 
-    monkeypatch.setattr(runner, "run_all", run_all)
+    monkeypatch.setattr(runner_follow, "run_all", run_all)
 
-    assert runner.follow_api(settings, "runner", ["--slots", "2"]) == 0
+    assert runner_follow.follow_api(settings, "runner", ["--slots", "2"]) == 0
 
     (first,) = supervised["first"]
     assert first.argv[0] == str(version_venvs.version_dir(settings, OLD) / ".venv" / "bin" / "python")
