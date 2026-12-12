@@ -71,6 +71,7 @@ from fact.core.pools import pool_slug
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.review_inputs import (
     AppSlugInput,
+    AwaitedApproval,
     CollectCommentsInput,
     Comment,
     CommentType,
@@ -165,6 +166,7 @@ __all__ = [
     "AppSlugInput",
     "ApplyProposalInput",
     "ApplyResult",
+    "AwaitedApproval",
     "BranchHeadsInput",
     "CILogsInput",
     "CIPoll",

@@ -6,7 +6,8 @@ and security, `fact.sdk.classification.decide` combines them, and `label_change_
 `fact:needs-review` on each PR and a `## Review` section in its description; that step's outputs hold the
 classification. Signals that cannot be read, or a session with no valid answer, route to `human_review`.
 `route_to_review` relabels a change set `fact:needs-review` when fact does not merge it after all (auto-merge off for
-the step, or GitHub refused the merge), adding why to its reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
+the step, GitHub refused the merge, or a CI job waits for a person to approve its deployment), adding why to its
+reasons. The rules (`ClassifyRules`, the `ChangeSet` step's
 `classify`) give `classify_signals` its globs and say whether an ambiguous spec forces a review.
 
 `ClassifySteps` uses the run's `input`, `assumptions`, `spec_ambiguous`, `change_set`, `agents.session`,
@@ -62,11 +63,9 @@ class ClassifySteps(Component):
         await self.label_change_set(prs, classification)
         return classification
 
-    async def route_to_review(
-        self, prs: Sequence[PRRef], classification: Classification, reason: str
-    ) -> Classification:
-        """Send a change set fact will not merge to `human_review` after all: relabel its PRs, `reason` added."""
-        reasons = [*classification.reasons, reason]
+    async def route_to_review(self, prs: Sequence[PRRef], classification: Classification, *why: str) -> Classification:
+        """Send a change set fact will not merge to `human_review` after all: relabel its PRs, `why` added."""
+        reasons = [*classification.reasons, *why]
         review = classification.model_copy(update={"route": "human_review", "reasons": reasons})
         await self.label_change_set(prs, review)
         return review
