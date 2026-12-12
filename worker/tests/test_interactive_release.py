@@ -2,7 +2,7 @@
 The `Interactive` step's idle window and Pause.
 
 An idle or paused session releases its slot and workspace, and a message resumes it in a fresh one (a planning
-session's run stops instead: `test_plan_workflow.py`).
+session's run stops instead: `test_plan_pause_resume.py`).
 """
 
 from datetime import timedelta
