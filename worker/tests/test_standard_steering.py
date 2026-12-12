@@ -36,8 +36,8 @@ from fact.core.gates import (
     WorkflowStatus,
 )
 from fact.core.types import RunResult, StepResult
-from fact.sdk.human import STEERING_HEADING
 from fact.sdk.sessions import INTERRUPTED
+from fact.sdk.steering import STEERING_HEADING
 from gate_harness import answer, open_gate
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import STANDARD, FakeActivities, workers

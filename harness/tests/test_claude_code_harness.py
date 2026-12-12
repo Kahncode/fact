@@ -1,21 +1,22 @@
-"""`fact-harness claude-code`: parsing recorded stream-json fixtures, argv and environment, the session's end."""
+"""
+`fact-harness claude-code`: parsing recorded stream-json fixtures, the session's end.
+
+Its command line and environment are tested in `test_claude_code_argv.py`.
+"""
 
 import json
-import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fact.core.harness_protocol import (
-    HarnessRequest,
     MessageEvent,
     SessionEvent,
     ToolCallEvent,
     ToolDenial,
     ToolResultEvent,
 )
-from fact.harness.claude_code.adapter import CredentialError, HarnessError, build_argv, build_env
 from fact.harness.claude_code.collector import Collector, parse_line, protocol_result, result_from_messages
 from fact.harness.claude_code.events import EventTranslator
 
@@ -24,8 +25,6 @@ OK_STREAM = FIXTURES / "claude_stream_ok.jsonl"
 ERROR_STREAM = FIXTURES / "claude_stream_error.jsonl"
 REJECTED_STREAM = FIXTURES / "claude_stream_rejected.jsonl"
 LIMIT_ERROR_STREAM = FIXTURES / "claude_stream_limit_error.jsonl"
-OAUTH = "sk-ant-oat01-fake"
-CONTAINER = {"isolation": "container"}
 
 # values read from the recorded fixtures
 OK_TOKENS_OUT = 4
@@ -35,15 +34,6 @@ ERROR_TOKENS_OUT = 395
 
 def messages(path: Path) -> list[dict[str, Any]]:
     return [m for line in path.read_text(encoding="utf-8").splitlines() if (m := parse_line(line)) is not None]
-
-
-def _argv(**request: Any) -> list[str]:  # noqa: ANN401
-    return build_argv(HarnessRequest.model_validate({"prompt": "x", **request}), ["claude"])
-
-
-def _mode(**request: Any) -> str:  # noqa: ANN401
-    argv = _argv(**request)
-    return argv[argv.index("--permission-mode") + 1]
 
 
 def test_ok_fixture_parses_into_an_answered_result_without_an_answer_schema() -> None:
@@ -93,78 +83,6 @@ def test_claude_killed_by_a_signal_while_the_harness_lives_is_an_error() -> None
 @pytest.mark.parametrize("line", ["", "not json", "[1, 2]", "Warning: something"])
 def test_parse_line_skips_non_messages(line: str) -> None:
     assert parse_line(line) is None
-
-
-def test_argv_has_flags_and_never_the_prompt() -> None:
-    argv = _argv(
-        prompt="do the thing",
-        model="sonnet",
-        max_turns=7,
-        resume_session_id="abc",
-        tools=["Read", "Bash(git status:*)"],
-    )
-    assert argv[:5] == ["claude", "-p", "--output-format", "stream-json", "--include-partial-messages"]
-    assert argv[5:8] == ["--verbose", "--permission-prompts", "none"]
-    assert argv[argv.index("--model") + 1] == "sonnet"
-    assert argv[argv.index("--max-turns") + 1] == "7"
-    assert argv[argv.index("--resume") + 1] == "abc"
-    assert argv[argv.index("--allowedTools") :] == ["--allowedTools", "Read", "Bash(git status:*)"]
-    assert "do the thing" not in argv
-
-
-@pytest.mark.parametrize("isolation", ["none", "container"])
-def test_listed_tools_are_the_only_ones_whatever_the_mode(isolation: str) -> None:
-    tools = ["Read", "Edit", "Bash(git:*)"]
-    argv = _argv(tools=tools, permission_mode="auto", isolation=isolation)
-    assert argv[argv.index("--permission-mode") + 1] == "dontAsk"  # never bypass: a rule like `Bash(git:*)` holds
-    assert argv[argv.index("--tools") + 1 : argv.index("--disallowedTools")] == ["Read", "Edit", "Bash"]
-    assert argv[argv.index("--allowedTools") + 1 :] == tools
-
-
-def test_argv_passes_permission_mode_schema_and_arguments() -> None:
-    schema = {"type": "object", "properties": {"status": {"type": "string"}}, "required": ["status"]}
-    argv = _argv(permission_mode="auto", answer_schema=schema, arguments=["--effort", "high"])
-    assert argv[argv.index("--permission-mode") + 1] == "auto"
-    assert json.loads(argv[argv.index("--json-schema") + 1]) == schema
-    assert argv[argv.index("--effort") + 1] == "high"
-
-
-def test_argv_omits_unset_options_and_disallows_self_timers() -> None:
-    argv = _argv()
-    for flag in ("--model", "--max-turns", "--resume", "--tools", "--allowedTools", "--json-schema"):
-        assert flag not in argv
-    assert "ScheduleWakeup" in argv[argv.index("--disallowedTools") :]
-
-
-def test_permission_mode_defaults_to_the_sandbox_and_bypass_needs_a_container() -> None:
-    assert _mode() == "auto"
-    assert _mode(**CONTAINER) == "bypassPermissions"
-    assert _mode(permission_mode="auto", **CONTAINER) == "auto"
-    with pytest.raises(HarnessError, match="only a container"):
-        _mode(permission_mode="bypassPermissions")
-
-
-def test_container_command_gets_the_oauth_token_and_a_config_dir_on_the_volume() -> None:
-    request = HarnessRequest(prompt="x", isolation="container")
-    inherited = {
-        "CLAUDE_CODE_OAUTH_TOKEN": OAUTH,
-        "CLAUDE_CODE_ENTRYPOINT": "cli",
-        "FACT_HARNESS_RESULT": "/r",
-        "X": "1",
-    }
-    assert build_env(request, Path("/workspace"), inherited) == {
-        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-        "CLAUDE_CODE_OAUTH_TOKEN": OAUTH,
-        "CLAUDE_CONFIG_DIR": str(Path("/workspace") / ".claude-config"),
-        "X": "1",
-    }
-    with pytest.raises(CredentialError, match="claude setup-token"):
-        build_env(request, Path("/workspace"), {"X": "1"})
-
-
-def test_a_local_session_uses_your_own_login_and_config() -> None:
-    env = build_env(HarnessRequest(prompt="x"), Path("/ws"), {"X": "1"})
-    assert env == {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "X": "1"}
 
 
 def test_result_carries_structured_output_and_denials() -> None:
@@ -247,23 +165,6 @@ def test_rejected_event_then_a_successful_result_is_not_a_limit() -> None:
 def test_limit_text_in_a_successful_answer_is_not_a_limit() -> None:
     message = {"type": "result", "subtype": "success", "is_error": False, "result": "added a rate limit to the API"}
     assert result_from_messages([message], exit_code=0).limit_refused is False
-
-
-def test_missing_binary_is_a_harness_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _name: None)
-    with pytest.raises(HarnessError, match="claude not found"):
-        build_argv(HarnessRequest(prompt="x"))
-
-
-@pytest.mark.parametrize("tools", [["Bash(make&calc)"], ["Bash(echo %PATH%)"], ['Bash("x")']])
-def test_batch_wrapper_rejects_cmd_special_characters(tmp_path: Path, tools: list[str]) -> None:
-    with pytest.raises(HarnessError, match="unsafe"):
-        build_argv(HarnessRequest(prompt="x", tools=tools), [str(tmp_path / "claude.cmd")])
-
-
-def test_native_binary_allows_any_argument(tmp_path: Path) -> None:
-    argv = build_argv(HarnessRequest(prompt="x", tools=["Bash(a&b)"]), [str(tmp_path / "claude.exe")])
-    assert argv[-1] == "Bash(a&b)"
 
 
 def test_a_subagents_events_name_the_call_they_run_under_and_the_session_its_folder() -> None:

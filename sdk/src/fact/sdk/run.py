@@ -20,8 +20,6 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
-        PREPARE_WORKSPACE,
-        TEARDOWN_WORKSPACE,
         CheckResult,
         CriterionResult,
         OpenChangeSetInput,
@@ -33,11 +31,9 @@ with workflow.unsafe.imports_passed_through():
         StepInstructionsInput,
         StepOutcomeInput,
     )
-    from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
     from fact.core.harness_spec import Harness
-    from fact.core.sandboxes import LIGHT_SANDBOX
     from fact.core.types import (
         PRRef,
         RunInput,
@@ -45,14 +41,12 @@ with workflow.unsafe.imports_passed_through():
         StageSettings,
         StepResult,
         WorkspaceHandle,
-        WorkspaceSpec,
     )
     from fact.sdk.activities import call_activity
     from fact.sdk.agents import AgentSteps
     from fact.sdk.asking import AskSteps
     from fact.sdk.base_sync import BaseSyncSteps
-    from fact.sdk.checkpoints import CHECKPOINT_STAGE, CheckpointSteps
-    from fact.sdk.checks import shell_step
+    from fact.sdk.checkpoints import CheckpointSteps
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
     from fact.sdk.follow_ups import FollowUpSteps
@@ -62,10 +56,10 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive import InteractiveSteps
     from fact.sdk.lifecycle import LifecycleSteps
     from fact.sdk.long_waits import LongWaitSteps
-    from fact.sdk.outcomes import needs_human
     from fact.sdk.planning import PlanningSteps
     from fact.sdk.pull_requests import PullRequestSteps
     from fact.sdk.review_wait import ReviewWaitSteps
+    from fact.sdk.run_workspace import RunWorkspace
     from fact.sdk.slots import SlotSteps, needs_slot
     from fact.sdk.step_defaults import HARNESS
     from fact.sdk.stop import StopSteps
@@ -75,7 +69,6 @@ with workflow.unsafe.imports_passed_through():
 if TYPE_CHECKING:
     from fact.sdk.base import FactWorkflow
 
-SETUP_STAGE = "setup"
 BookkeepingInput = (
     RunStartedInput
     | RunFinishedInput
@@ -87,7 +80,7 @@ BookkeepingInput = (
 )
 
 
-class Run:
+class Run(RunWorkspace):
     """The framework's state of one run, and its components."""
 
     def __init__(self, owner: FactWorkflow) -> None:
@@ -200,109 +193,6 @@ class Run:
         """Raise `CancelledError` before a new step of a stopped run, so no step starts after the stop."""
         if not self.stopping and self.stop_requested():
             raise asyncio.CancelledError
-
-    async def workspace(self) -> WorkspaceHandle:
-        """
-        Return the run's default workspace, preparing it and running each repository's `setup` the first time.
-
-        A light workspace (`FactWorkflow.light_workspace`) runs no `setup`: nothing of the repositories is executed.
-
-        Its branches and PR never change. It lasts until the run ends or enters a long wait, which tears it down
-        (`fact.sdk.long_waits`): the next call prepares a fresh one from the pushed task branches, puts back the agent
-        sessions saved before the wait, and runs setup again. A setup that does not pass ends the run `needs_human`.
-
-        Setup runs right after the workspace is prepared, before anything else touches it. Then a resumed branch the
-        base moved past takes the base (`BaseSyncSteps.catch_up`), its conflicts resolved in the set up workspace, and
-        setup runs once more only when that merge changed a file setup reads.
-        """
-        if self.handle is not None and self.set_up:
-            return self.handle
-        if not self.checked_out:
-            self.handle = await self._prepare(checkout=True)
-            self.checked_out = True
-            await self.long_waits.restore()
-        self.set_up = True
-        if type(self.workflow).light_workspace:
-            return self.handle
-        await self._set_up(self.handle)
-        if await self.base_sync.catch_up():
-            await self._set_up(self.handle)
-        return self.handle
-
-    async def checkout(self) -> WorkspaceHandle:
-        """
-        Return the run's default workspace with its checkout, preparing it if needed but running no `setup`.
-
-        For a framework session that only reads its context and the prompts (the follow-ups' `dedupe`): the workspace
-        as it is when a step set it up, else a fresh checkout, which a later `workspace()` still sets up.
-        """
-        if not self.checked_out:
-            self.handle = await self._prepare(checkout=True)
-            self.checked_out = True
-            await self.long_waits.restore()
-        if self.handle is None:  # `_prepare` with a checkout keeps it
-            msg = "the workspace was prepared without a handle"
-            raise RuntimeError(msg)
-        return self.handle
-
-    async def _set_up(self, handle: WorkspaceHandle) -> None:
-        """Run each repository's `setup`; one that does not pass ends the run `needs_human`."""
-        for repo in handle.repos:
-            step = await shell_step(self, handle, SETUP_STAGE, repo, "setup")
-            if step.outcome != StepOutcome.PASSED:
-                summary = f"setup ended {step.outcome}: {step.summary}"
-                raise needs_human(summary)
-
-    async def runner(self) -> WorkspaceHandle:
-        """
-        Return a workspace in the run's runner for a step that needs no checkout (`Script(workspace=False)`).
-
-        The run's workspace once a step prepared it. Else it prepares it: with the checkout (but not yet set up)
-        when a stage of the workflow will need one, so the workspace is prepared once; without repositories when
-        none will.
-        """
-        if self.handle is None:
-            checkout = any(s.id in {SETUP_STAGE, CHECKPOINT_STAGE} for s in type(self.workflow).stage_manifest)
-            self.handle = await self._prepare(checkout=checkout)
-            self.checked_out = checkout
-            if checkout:
-                await self.long_waits.restore()
-        return self.handle
-
-    async def _prepare(self, *, checkout: bool) -> WorkspaceHandle:
-        cls = type(self.workflow)
-        spec = WorkspaceSpec(
-            run_id=self.input.run_id,
-            task_key=self.input.task.key,
-            repos=self.input.repos if checkout else [],
-            # None: the worker maps it to the pool default of the run's own version; a light one takes the stock image
-            sandbox=cls.sandbox or (LIGHT_SANDBOX if cls.light_workspace else None),
-            sandbox_args=list(cls.sandbox_args),
-            shallow=cls.shallow_clone,
-            light=cls.light_workspace,
-        )
-        await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
-        handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
-        self.github_runner.note_workspace(handle)  # its job's start, from which its time limit counts
-        if checkout:  # a branch taken over during a long wait ends the run before any step runs on it
-            self.handle = handle  # so the run's end tears it down
-            self.heads.prepared(handle)
-        return handle
-
-    def forget_workspace(self) -> None:
-        """Forget the workspace a long wait tore down: the next step that needs one prepares and sets it up again."""
-        self.handle = None
-        self.checked_out = False
-        self.set_up = False
-
-    async def teardown(self) -> None:
-        """Best effort: a workspace left behind only takes disk space."""
-        if self.handle is None:
-            return
-        try:
-            await self.activity(TEARDOWN_WORKSPACE, self.handle, type(None))
-        except ActivityError as exc:
-            workflow.logger.warning("teardown failed for run %s: %s", self.handle.run_id, exc.cause or exc)
 
     async def activity[T](
         self,
