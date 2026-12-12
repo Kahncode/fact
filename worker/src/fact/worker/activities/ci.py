@@ -24,38 +24,25 @@ deployment) on top of what it found, so the change set goes on to a person's rev
 check whose summary names the environment and who rejected it.
 """
 
-from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, limit_text
-from fact.worker.ci_checks import (
-    ApprovalWait,
-    CICheck,
-    approval_waits,
-    job_log,
-    list_checks,
-    rejection,
-    required_checks,
-    trusted,
-)
+from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, limit_text
+from fact.worker.activities.ci_polls import PERMANENT_STATUSES, CIPolls, Ending
+from fact.worker.ci_checks import ApprovalWait, CICheck, job_log, rejection
 from fact.worker.ci_excerpt import excerpt
 from fact.worker.poll_cache import PollCache
-from fact.worker.pr_heads import foreign, pr_head
-from fact.worker.pull_requests import merge_state
+from fact.worker.pr_heads import foreign
 from fact.worker.reporting import StepContext, StepReporter
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
 EXCERPT_BYTES = 4096  # of each failed job's log handed to the fix session: where it failed
 MAX_LOGS = 10  # failed jobs whose logs are downloaded; the rest are named only
-PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, commit or App not found, bad request
-UNREADABLE_RULES = frozenset({403, 404})  # the App may not read the rules or protection: GitHub Actions alone decides
 NO_APP = "GitHub App not configured: set FACT_GITHUB_APP_ID and FACT_GITHUB_APP_PRIVATE_KEY_PATH"
-Ending = Callable[[StepContext], Awaitable[None]]
 
 
 def _non_retryable(message: str) -> ApplicationError:
@@ -68,26 +55,6 @@ def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
     for f in failures:
         text += f"\n\n{f['name']}:\n{f['log_excerpt']}"
     return limit_text(text, SUMMARY_MAX_BYTES)
-
-
-async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], notes: list[str]) -> list[CICheck]:
-    """
-    Keep the checks fact trusts: GitHub Actions' and those the default branch's rules require (`ci_checks.trusted`).
-
-    Rules the App may not read (403, 404) leave GitHub Actions alone to decide, saying so in the step's log. Any other
-    error is raised to `_poll`, so a transient one skips the poll instead of counting only Actions for it.
-    """
-    try:
-        required = await required_checks(client, repo)
-    except GitHubError as exc:
-        if exc.status_code not in UNREADABLE_RULES:
-            raise
-        notes.append(f"reading the default branch's rules failed, counting only GitHub Actions: {exc}")
-        required = []
-    kept = [c for c in checks if trusted(c, required)]
-    if ignored := sorted({c.name for c in checks} - {c.name for c in kept}):
-        notes.append(f"ignored, neither from GitHub Actions nor required by the rules: {', '.join(ignored)}")
-    return kept
 
 
 def _taken_over(head: BranchHead) -> Ending:
@@ -104,7 +71,7 @@ def _taken_over(head: BranchHead) -> Ending:
     return end
 
 
-class CIActivities:
+class CIActivities(CIPolls):
     """Control zone: reads CI with the GitHub App and reports the wait as a step."""
 
     def __init__(self, github: GitHubAccess | None, reporter: StepReporter) -> None:
@@ -164,91 +131,6 @@ class CIActivities:
                 step.log(note)
             await ending(step)
         return CIPoll(result=step.result, done=True)
-
-    @staticmethod
-    async def _head(
-        github: GitHubAccess, spec: WaitForCIInput, notes: list[str], etags: ETagCache
-    ) -> BranchHead | None:
-        """Read the PR's head (`fact.worker.pr_heads`); None without `own_heads` to check it against, or after a transient error."""
-        pr = spec.pr
-        if not spec.own_heads:
-            return None
-        try:
-            token = await github.installation_token(pr.repo)
-            async with github.api_client(token.token, etags) as client:
-                body = (await client.get(f"/repos/{pr.repo}/pulls/{pr.number}")).json()
-                return await pr_head(client, pr, body, spec.own_heads)
-        except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
-            notes.append(f"reading the PR's head failed, polling again: {exc}")
-        except httpx.HTTPError as exc:
-            notes.append(f"reading the PR's head failed, polling again: {type(exc).__name__}: {exc}")
-        return None
-
-    @staticmethod
-    async def _no_checks(github: GitHubAccess, spec: WaitForCIInput, notes: list[str]) -> Ending | None:
-        """
-        No check yet: end the wait if the PR conflicts with its base, or if no CI came within the grace; else None.
-
-        GitHub starts no `pull_request` workflow on a PR that conflicts with its base (`mergeable_state` `dirty`), so it
-        is read on every poll without checks: a conflict ends `failed_checks` with `outputs.conflict` at once, and the
-        workflow merges the base instead of waiting for a CI that never comes. Past `no_checks_grace_s` without a conflict
-        (any other state, or none known for this head yet), the repository has no CI: `passed`. A transient error
-        reading the PR only skips the poll.
-        """
-        pr = spec.pr
-        try:
-            token = await github.installation_token(pr.repo)
-            async with github.api_client(token.token) as client:
-                state = await merge_state(client, pr.repo, pr.number, pr.head_sha, tries=1)  # the poll retries
-        except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
-            notes.append(f"reading the PR failed, polling again: {exc}")
-            return None
-        except httpx.HTTPError as exc:
-            notes.append(f"reading the PR failed, polling again: {type(exc).__name__}: {exc}")
-            return None
-        if state == "dirty":
-            summary = f"{pr.url} conflicts with its base branch, so no CI runs on {pr.head_sha[:12]}"
-
-            async def conflict(step: StepContext) -> None:
-                step.log(summary)
-                step.finish(StepOutcome.FAILED_CHECKS, summary, {"checks": 0, "conflict": True})
-
-            return conflict
-        if spec.waited_s < spec.no_checks_grace_s:
-            return None
-
-        async def no_ci(step: StepContext) -> None:
-            step.log(f"no CI check or status on the commit (mergeable_state {state}): nothing to wait for")
-            step.finish(StepOutcome.PASSED, f"no CI checks on {pr.head_sha[:12]}", {"checks": 0})
-
-        return no_ci
-
-    @staticmethod
-    async def _poll(
-        github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache
-    ) -> tuple[list[CICheck], list[ApprovalWait]] | None:
-        """
-        List the checks and those waiting for a deployment approval; None after a transient error.
-
-        One bad poll in an hour's wait does not end it.
-        """
-        try:
-            token = await github.installation_token(pr.repo)  # cached until near expiry
-            async with github.api_client(token.token, etags) as client:
-                checks = await list_checks(client, pr.repo, pr.head_sha)
-                kept = await _trusted(client, pr.repo, checks, notes) if checks else checks
-                return kept, await approval_waits(client, pr.repo, kept)
-        except GitHubError as exc:
-            if exc.status_code in PERMANENT_STATUSES:
-                raise
-            notes.append(f"polling CI failed, trying again: {exc}")
-        except httpx.HTTPError as exc:
-            notes.append(f"polling CI failed, trying again: {type(exc).__name__}: {exc}")
-        return None
 
     async def _finish(  # noqa: PLR0913 - the wait, its step, and what the last poll read
         self,
