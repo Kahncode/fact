@@ -6,7 +6,7 @@ requires-python = ">=3.15"
 dependencies = [
     "fact-core",
     "fact-sdk",
-    "filelock>=4.3",
+    "filelock>=4.3.3",
     "httpx",
     "jsonschema>=4.26.0",
     "temporalio>=1.37.0",
