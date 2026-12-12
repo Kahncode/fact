@@ -2,7 +2,8 @@
 
 import pytest
 from fact.cli.removal import Report
-from fact.cli.sandbox_cleanup import Container, DockerCli, DockerError, Image, Volume, clean_sandboxes, reset_sandboxes
+from fact.cli.sandbox_cleanup import clean_sandboxes, reset_sandboxes
+from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
 from fact.core.sandboxes import image_tag
 from fact.core.settings import Settings
 

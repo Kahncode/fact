@@ -16,6 +16,7 @@ import typer
 from fact.cli.processes import SOURCE_BUILD, ChildSpec
 from fact.cli.use import venv_python
 from fact.core.generations import WORKER_ROLES, Generation, single_worker_name, worker_name
+from fact.core.runner_auth import FACTORY_SECRET_VARS
 from fact.core.settings import Settings
 
 TEMPORAL_UI_PORT = 8233
@@ -23,6 +24,7 @@ IS_WINDOWS = sys.platform == "win32"
 RUNNER_ROLE = Path("worker") / "src" / "fact" / "worker" / "runner_role.py"  # in a pin that runs the two roles
 # what activating a venv sets; children get neither, so workspaces never see an activation from VS Code or `uv run`
 VENV_VARS = ("VIRTUAL_ENV", "VIRTUAL_ENV_PROMPT")
+RUNNER = "runner"
 type Prepare = Callable[[], dict[str, str] | None]  # a child's variables at each start (`ChildSpec.prepare`)
 
 
@@ -82,7 +84,9 @@ def worker_command(  # noqa: PLR0913 - the worker, its build and what it starts 
     """
     Return a worker process of `role`, waiting for Temporal's port: the source tree's, or a generation's from its pin.
 
-    `prepare`: what gives it more variables at each start (`fact dev`'s runner its pool tokens).
+    The runner hosts its projects' workflow code, so it starts without the factory's own secrets in its environment
+    (`fact.core.runner_auth.FACTORY_SECRET_VARS`), which it refuses to start with. `prepare`: what gives it more
+    variables at each start (`fact dev`'s runner its pool tokens).
     """
     argv = [*python_argv(pinned), "-m", "fact.worker", "--role", role]
     name, build = f"worker-{role}", SOURCE_BUILD if pinned is None else pinned.name
@@ -90,8 +94,9 @@ def worker_command(  # noqa: PLR0913 - the worker, its build and what it starts 
         argv += ["--generation", generation.id]
         name = worker_name(generation, role)
     wait_for = temporal_endpoint(settings)
+    unset = (*VENV_VARS, *FACTORY_SECRET_VARS) if role == RUNNER else VENV_VARS
     env = _child_env(environ)
-    return ChildSpec(name, argv, build=build, wait_for=wait_for, env=env, unset=VENV_VARS, prepare=prepare)
+    return ChildSpec(name, argv, build=build, wait_for=wait_for, env=env, unset=unset, prepare=prepare)
 
 
 def worker_commands(

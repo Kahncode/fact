@@ -14,14 +14,14 @@ LISTED = (RepositoryConfig(full_name="o/acme", role="app"), RepositoryConfig(ful
 
 
 class FakeApi:
-    """`PUT /projects/{project}/repositories`: answers each call with the next status, recording what was sent."""
+    """`PUT /runner/projects/{project}/repositories`: answers each call with the next status, recording what was sent."""
 
     def __init__(self, *statuses: int) -> None:
         self.statuses = list(statuses)
         self.sent: list[dict] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
-        assert (request.method, request.url.path) == ("PUT", "/api/v1/projects/acme/repositories")
+        assert (request.method, request.url.path) == ("PUT", "/api/v1/runner/projects/acme/repositories")
         self.sent.append(httpx.Response(200, content=request.content).json())
         status = self.statuses.pop(0)
         return httpx.Response(status, json={"detail": "restarting"})
@@ -31,7 +31,7 @@ async def _versions(world: World, api: FakeApi) -> ConfigVersions:
     ops = world.ops()
     http = httpx.AsyncClient(transport=httpx.MockTransport(api.handle))
 
-    async def load(project: str, home: str, sha: str) -> ProjectWorkflows:  # the control worker's load
+    async def load(project: str, home: str, sha: str) -> ProjectWorkflows:  # the runner's load
         loaded = replace(await ops.load(project, home, sha), repositories=LISTED)
         await admit(http, API, loaded)
         return loaded

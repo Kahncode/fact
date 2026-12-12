@@ -1,17 +1,23 @@
 """
 The Temporal workers of one project version in this process, by its role, all of the version's build.
 
-The control worker (`VersionWorkers.machine` None) runs each version's workflow worker (its workflows and its
-`fact.hook` workflow, `hook_workflow.py`) and its control activities. A
-runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<project>/<pool>`) runs the workspace
-activities of the versions on the pools it serves: a runner for the pool the version names, as its entry runs it
-(`local`: the process's `LocalRunner`, `docker`: one with the version's images) whose handles name the machine's queue
-`runner-<project>.<pool>-<machine id>`, every workspace activity on that queue and `prepare_workspace` on the pool's
-`runner-<project>.<pool>` too, polled while a slot is free
-(`activity_workers.py`). The factory project's version is served on every pool the runner serves,
-not only its own: an AI edit, a factory run, runs on its subject project's pool. Every worker joins the version's
-deployment version (`deployments.py`), in the version's project's namespace (`namespaces.py`: the factory's for
-`_factory`), which the control worker registers before it serves the version.
+The control worker (`VersionWorkers.machine` None) serves the factory project alone (`_factory`): its version's
+workflow worker and its control activities, with the GitHub App and the process's own credential; it refuses any
+other project's version, which runs on that project's runners (`docs/spec/16-decisions.md`, Project isolation). Each
+version's workflow worker also serves its `fact.hook` workflow (`hook_workflow.py`). A
+runner (`Machine`: its id, and its slots and entry per pool it serves, by key `<project>/<pool>`) runs, for each
+project version of its pools but the factory's, the version's workflow worker on `wf-<project>` and its control
+activities on the `control` queue of the project's namespace, on the credentials of the run each acts for (`control`,
+`fact.worker.run_scope`), whichever of the project's pools it serves; several runners of a project all poll them and
+Temporal gives each task to one. It also runs the workspace activities of the versions on the pools it serves: a
+runner for the pool the version names, as its entry runs it (`local`: the process's `LocalRunner`, `docker`: one with
+the version's images) whose handles name the machine's queue `runner-<project>.<pool>-<machine id>`, every workspace
+activity on that queue and `prepare_workspace` on the pool's `runner-<project>.<pool>` too, polled while a slot is free
+(`activity_workers.py`). The factory project's version is served on every pool the runner serves (but a `github` one),
+not only its own: an AI edit, a factory run, runs on its subject project's pool; its workflows stay the control
+worker's. Every worker joins the version's deployment version (`deployments.py`), in the version's project's
+namespace (`namespaces.py`: the factory's for `_factory`), which the process registers before it serves the version
+when its Temporal access may (the control worker, a runner connected without a JWT: `fact dev`'s).
 """
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -103,8 +109,8 @@ class VersionWorkers:
     What every version's workers share in this process: the Temporal clients (one per namespace), the API client, GitHub.
 
     `machine` None: the control worker, with the GitHub App (`github`), which the factory project's control activities
-    use, and the run-scoped credentials every project's version's control activities use instead (`control`); else
-    the runner it is, which holds no App key and asks the API for its runs' tokens (`run_github`).
+    use; else the runner it is, which holds no App key and asks the API for its runs' tokens (`run_github`), and whose
+    projects' control activities use the run-scoped credentials (`control`).
     """
 
     clients: TemporalClients
@@ -118,13 +124,26 @@ class VersionWorkers:
 
     def _workers(self, project: ProjectWorkflows) -> list[Worker]:
         if self.machine is None:
-            control = None if is_factory(project.project) else self.control  # the factory's own code keeps the App
-            activities = factory_activities(self.settings, self.http, self.local, self.github, project, control=control)
+            if not is_factory(project.project):  # a project's code never runs in the factory: its runners serve it
+                log.warning("project_not_served_by_control", project=project.project, version=project.version)
+                return []
+            activities = factory_activities(self.settings, self.http, self.local, self.github, project)
             client = self.clients.of(project.project)
             return [*activity_workers(client, project, activities), workflow_worker(client, project)]
         if is_factory(project.project):  # AI edit runs on its subject project's pool: the factory serves every one
             return [w for p in self._pools(project) for w in self._pool_workers(p)]
-        return self._pool_workers(project)
+        return [*self._project_workers(project), *self._pool_workers(project)]
+
+    def _project_workers(self, project: ProjectWorkflows) -> list[Worker]:
+        """Return a project version's workflow worker and its control activities, on its runs' own credentials."""
+        if self.control is None:  # a runner always has them (`runner_role.py`); never the process's own credential
+            log.warning("project_control_not_served", project=project.project, version=project.version)
+            return []
+        activities = factory_activities(
+            self.settings, self.http, self.local, None, project, control=self.control, run_github=self.run_github
+        )
+        client = self.clients.of(project.project)
+        return [*activity_workers(client, project, activities), workflow_worker(client, project)]
 
     def _pools(self, project: ProjectWorkflows) -> list[ProjectWorkflows]:
         """Return the factory project's version on each pool this runner serves (`machine.slots`) that runs a queue."""
@@ -172,7 +191,7 @@ class VersionWorkers:
     @asynccontextmanager
     async def run(self, project: ProjectWorkflows) -> AsyncIterator[None]:
         """Run the workers of one project version this process's role runs until the context exits."""
-        if self.machine is None:  # the control worker: a runner's JWT cannot register a namespace
+        if self.machine is None or not self.settings.temporal.jwt:  # a runner's JWT cannot register a namespace
             await register_namespace(self.clients, self.settings.temporal, project.project)
         async with AsyncExitStack() as stack:
             for worker in self._workers(project):
