@@ -29,7 +29,8 @@ from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
 from fact.worker.activity_workers import activity_workers
 from fact.worker.deployments import deployment_config, set_current_version
-from fact.worker.loader import ProjectWorkflows, load_workflows, sandbox_runner, version_id
+from fact.worker.loader import ProjectWorkflows, sandbox_runner, version_id
+from fact.worker.workflow_imports import load_workflows
 from temporalio import activity
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion as VersionMessage
 from temporalio.api.enums.v1 import WorkerDeploymentVersionStatus

@@ -10,13 +10,7 @@ a foreign head, as for any task branch), and records on its step what the work b
 branch, each file with its diff (`outputs.changes`, `fact.worker.plan_changes`), the planning view's Spec tab. A clone
 with the merge of a commit stopped on a conflict pushes nothing (`conflict`, until the agent commits the merge).
 
-`land_plan` is the first part of a planning session's commit (`LandPlanInput`), as a `shell` step in stage `land`: each
-clone commits what it holds, fetches its default branch and merges it into the work branch; a merge conflict pushes
-nothing and stays in progress in the clone for the agent (`conflict`). Then each work branch that adds something to its
-default branch is pushed (`pushed`), fast-forward only, for the PR that lands it (`fact.worker.activities.plan_pr`:
-its files are checked against the planning paths from GitHub's list, never here), and one that adds nothing is deleted
-on the remote. The work branch is never rewritten, nothing is forced, and no default branch is ever pushed. Landed
-already, the work adds nothing, so committing again after a later failure pushes nothing.
+`land_plan`, the first part of a planning session's commit, is in `fact.worker.activities.land_plan`.
 
 `PlanPushActivities` also holds what both halves share: reading a clone's task branch, its status and the write token.
 Each step that pushes asks for a write token of its own and revokes it through GitHub as soon as its pushes end,
@@ -32,17 +26,12 @@ it expires.
 from collections.abc import AsyncIterator, Callable, Mapping
 from contextlib import asynccontextmanager
 
-from fact.core.activity_contract import (
-    LAND_PLAN,
-    CheckpointInput,
-    CheckpointResult,
-    LandPlanInput,
-    LandPlanResult,
-)
+from fact.core.activity_contract import CheckpointInput, CheckpointResult, LandPlanInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.logging import get_logger
 from fact.core.secrets import process_held
 from fact.core.types import RepoCheckout
+from fact.worker.activities.land_plan import LandPlanActivities
 from fact.worker.activities.push_common import (
     Branch,
     Clone,
@@ -53,14 +42,7 @@ from fact.worker.activities.push_common import (
 from fact.worker.git_push import PushError, PushRejectedError, PushSecretError, push_branch
 from fact.worker.path_limit import refuse_outside
 from fact.worker.plan_changes import work_changes
-from fact.worker.plan_land import (
-    adds_nothing,
-    commit_pending,
-    delete_remote_branch,
-    fetch_default,
-    merge_default,
-    stopped_merge,
-)
+from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import Runner
@@ -68,11 +50,10 @@ from fact.worker.workspace_git import WorkspaceGit
 from temporalio import activity
 
 CHECKPOINT_STAGE = "checkpoint"
-LAND_STAGE = "land"
 log = get_logger(__name__)
 
 
-class PlanPushActivities:
+class PlanPushActivities(LandPlanActivities):
     """Without `github` the push gets no token: only a remote needing none (a local bare repository) takes it."""
 
     def __init__(
@@ -193,86 +174,6 @@ class PlanPushActivities:
             return CheckpointResult(pushed=pushed, recorded=True, conflict=conflict)
         step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing new'}", outputs=outputs)
         return CheckpointResult(pushed=pushed, recorded=True)
-
-    @activity.defn(name=LAND_PLAN)
-    async def land_plan(self, spec: LandPlanInput) -> LandPlanResult:
-        """Merge the default branch into each work branch and push it for its PR (module docstring); records `land`."""
-        clones = [c for repo in spec.repos if (c := self._clone(spec, repo)) is not None]
-        async with (
-            self._reporter.step(spec.run_id, LAND_STAGE, StepExecutor.SHELL, spec.attempt) as step,
-            self._push_token(spec.run_id, list(spec.handle.repos), step) as token,
-        ):
-            result = await self._merge_all(clones, token, step)
-            if result.problem is None:
-                result = await self._push_work_branches(spec, clones, token, step)
-            if result.problem is not None:
-                step.log(result.problem)
-                step.finish(StepOutcome.FAILED_ERROR, result.problem, outputs=result.model_dump(exclude={"problem"}))
-                return result
-            heads = ", ".join(f"{result.branches[name]} at {sha[:12]}" for name, sha in result.pushed.items())
-            outputs = {"pushed": result.pushed, "branches": result.branches}
-            step.finish(StepOutcome.PASSED, f"pushed {heads or 'nothing: the plan adds nothing'}", outputs=outputs)
-        return result
-
-    async def _merge_all(self, clones: list[Clone], token: str | None, step: StepContext) -> LandPlanResult:
-        """Commit, fetch and merge the default branch in every clone; the conflicts, before anything is pushed."""
-        conflicts: dict[str, list[str]] = {}
-        for clone in clones:
-            name, default = clone.repo.full_name, clone.repo.default_branch
-            step.log(f"## {name}: merging {default}")
-            stopped = await stopped_merge(clone.git)
-            if stopped is None:
-                await commit_pending(clone.git, step.log)
-                await fetch_default(clone.git, self._runner.remote_url(name), default, token, step.log)
-                stopped = await merge_default(clone.git, default, step.log)
-            if stopped is not None:
-                step.log(f"the merge of {default} stopped on a conflict: nothing pushed")
-                conflicts[name] = stopped
-        if not conflicts:
-            return LandPlanResult()
-        listed = "; ".join(f"{name}: {', '.join(files) or 'see git status'}" for name, files in conflicts.items())
-        problem = f"the merge of the default branch stopped on a conflict, nothing was pushed: {listed}"
-        return LandPlanResult(conflict=conflicts, problem=problem)
-
-    async def _push_work_branches(
-        self, spec: LandPlanInput, clones: list[Clone], token: str | None, step: StepContext
-    ) -> LandPlanResult:
-        """Push each work branch that adds something, fast-forward; delete one that adds nothing."""
-        pushed: dict[str, str] = {}
-        branches: dict[str, str] = {}
-        held = self._run_held(spec.run_id)
-        for clone in clones:
-            name, default = clone.repo.full_name, clone.repo.default_branch
-            url = self._runner.remote_url(name)
-            branch = spec.handle.branches.get(name, clone.repo.branch)
-            if await adds_nothing(clone.git, default):
-                step.log(f"## {name}: the work adds nothing to {default}")
-                if branch != default and await delete_remote_branch(
-                    clone.git, branch, url=url, token=token, log=step.log
-                ):
-                    step.log(f"## {name}: deleted {branch}")
-                continue
-            step.log(f"## {name}: pushing {branch}")
-            found = step.pushed_secrets.extend
-            try:
-                pushed[name] = await push_branch(
-                    clone.git,
-                    branch,
-                    url=url,
-                    default_branch=default,
-                    token=token,
-                    log=step.log,
-                    held=held,
-                    found=found,
-                )
-            except PushRejectedError as exc:
-                problem = f"{name}: {exc}; the work branch was taken over, nothing was merged"
-                return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
-            except PushSecretError as exc:
-                problem = f"{name}: {exc}; nothing was merged"
-                return LandPlanResult(pushed=pushed, branches=branches, problem=problem)
-            branches[name] = branch
-        return LandPlanResult(pushed=pushed, branches=branches)
 
     def _clone(self, spec: CheckpointInput | LandPlanInput, repo: RepoCheckout) -> Clone | None:
         worktree = spec.handle.repos.get(repo.full_name)

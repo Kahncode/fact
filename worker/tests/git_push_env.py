@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle
-from fact.worker.git_push import auth_header
+from fact.worker.git_token import auth_header
 from fact.worker.runners import ExecOutput, LocalRunner
 from fact.worker.workspace_git import WorkspaceGit
 

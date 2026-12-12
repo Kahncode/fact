@@ -6,7 +6,7 @@ The runner home (`fact.core.runner_home`: the platform's user data folder, `FACT
 runner runs it, never a token), `.env` (the tokens, `FACT_POOL_TOKEN_<n>`, and the secrets every pool shares) and
 `pools/<project>.<pool>.env` (a pool's own, winning over `.env` for it alone). `join` adds a pool, after the API took
 its token, `leave` revokes the token (`DELETE /api/v1/runner/token`) and removes it: a runner running reads the home
-again every minute (`fact.worker.runner_role.read_again`), so neither needs a restart. With no runner running, `join`
+again every minute (`fact.worker.runner_config.read_again`), so neither needs a restart. With no runner running, `join`
 installs the runner's user service when missing and starts it (`fact.cli.runner_service`; `--no-service`: the runner
 in the foreground, `start_runner`). `status` shows the service and reads the last heartbeat each runner process wrote
 (`<data_dir>/run/heartbeats/`, `fact.worker.capacity`). `start`, `stop` and `service install|uninstall` work the

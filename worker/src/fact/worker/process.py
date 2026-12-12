@@ -36,13 +36,8 @@ from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.config_versions import VersionOps
 from fact.worker.deployments import set_current_version, version_drained
-from fact.worker.generation import (
-    Refused,
-    Served,
-    record_drained,
-    record_dropped,
-    record_replaced,
-)
+from fact.worker.generation import Refused, Served
+from fact.worker.generation_records import record_drained, record_dropped, record_replaced
 from fact.worker.load_errors import SECRET, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows, config_tree, default_branch_sha, load_project
 from fact.worker.project_pins import pinned_projects, remove_project_pins

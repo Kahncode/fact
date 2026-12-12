@@ -1,5 +1,5 @@
 """
-A running runner reads its runner home again (`runner_role.read_again`): a pool joined is served, one left is not.
+A running runner reads its runner home again (`runner_config.read_again`): a pool joined is served, one left is not.
 
 The home is a real `fact.yaml` and `.env` read through `Settings`, as `fact runner join` and `leave` write them; the
 runner asks the API nothing about its pools, so the API is a stand-in that refuses every call.
@@ -12,8 +12,8 @@ import pytest
 import yaml
 from fact.core.runner_auth import POOL_TOKENS_HEADER
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.worker.runner_config import READ_AGAIN_S, read_again, set_credential
 from fact.worker.runner_pools import RunnerPools
-from fact.worker.runner_role import READ_AGAIN_S, read_again, set_credential
 from fact.worker.secrets import runner_secrets
 
 API = "http://api.test"

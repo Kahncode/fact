@@ -11,15 +11,10 @@ from fact.worker.git_push import (
     PushError,
     PushRefusedError,
     PushRejectedError,
-    auth_header,
     push_branch,
-    push_config,
-    redactor,
 )
 from git_push_env import (
     BRANCH,
-    SECRETS,
-    TOKEN,
     RecordingRunner,
     _clone,
     _git,
@@ -78,29 +73,6 @@ async def test_lfs_objects_are_pushed(runner: RecordingRunner, worktree: Path, r
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == _git("rev-parse", "HEAD", cwd=worktree)
 
 
-async def test_the_token_is_only_in_the_push_commands_env(
-    runner: RecordingRunner, worktree: Path, remote: Path
-) -> None:
-    lines: list[str] = []
-
-    await push_branch(
-        _clone(runner, worktree), BRANCH, url=remote.as_uri(), default_branch="main", token=TOKEN, log=lines.append
-    )
-
-    start = len(runner.fact_git.argv([]))  # the subcommand follows git's path and fact's `-c` settings
-    with_token = [
-        argv[start : start + 2] for argv, env in runner.calls if any(s in v for s in SECRETS for v in env.values())
-    ]
-    expected = [["push", "--no-verify"]]
-    if _has_lfs():
-        expected.insert(0, ["lfs", "push"])
-    assert with_token == expected
-    assert not any(s in arg for s in SECRETS for argv, _ in runner.calls for arg in argv)
-    assert not any(s in line for s in SECRETS for line in lines)
-    for path in [worktree / ".git" / "config", remote / "config"]:
-        assert not any(s in path.read_text(encoding="utf-8") for s in SECRETS)
-
-
 async def test_failed_push_raises(runner: RecordingRunner, worktree: Path, remote: Path) -> None:
     shutil.rmtree(remote)
 
@@ -134,19 +106,3 @@ async def test_a_push_that_is_not_a_fast_forward_names_the_remote_head(
 
     assert rejected.value.remote_head == theirs
     assert _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remote) == theirs
-
-
-def test_redactor_hides_token_and_header() -> None:
-    redact = redactor(TOKEN)
-    header = auth_header(TOKEN)
-    assert TOKEN not in redact(f"remote: token {TOKEN}")
-    assert header.rpartition(" ")[2] not in redact(header)
-    assert redactor(None)("plain") == "plain"
-
-
-def test_push_config_without_token_has_no_header() -> None:
-    env = push_config("https://github.com/a/b.git", None)
-    pairs = {env[f"GIT_CONFIG_KEY_{i}"]: env[f"GIT_CONFIG_VALUE_{i}"] for i in range(int(env["GIT_CONFIG_COUNT"]))}
-    assert not any("extraHeader" in key for key in pairs)
-    assert pairs["credential.helper"] == pairs["core.askPass"] == ""
-    assert (env["GIT_TERMINAL_PROMPT"], env["GIT_ASKPASS"]) == ("0", "")  # a rejected token fails, never prompts

@@ -18,12 +18,12 @@ from fact.worker.loader import (
     default_branch_sha,
     factory_sha,
     load_project,
-    load_workflows,
     sandbox_runner,
     version_id,
 )
 from fact.worker.project_pins import remove_project_pins
 from fact.worker.runners import LocalRunner
+from fact.worker.workflow_imports import load_workflows
 from home_repo import HELLO, HOME, HomeRepo, _git, _project
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
