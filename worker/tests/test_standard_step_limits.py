@@ -5,7 +5,8 @@ from fact.core.step_defaults import AgentStepDefaults, ShellStepDefaults, StepDe
 from fact.core.types import StageSettings
 from fact.sdk.step_defaults import SDK_STEP_DEFAULTS
 from standard_env import load_standard
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_inputs import run_input
 
 MAX_TURNS = 7

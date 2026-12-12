@@ -25,7 +25,8 @@ from fact.core.settings import REPO_ROOT
 from fact.core.types import CHANGE_SET_KEY, RunInput, RunResult, StepResult, Task
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import REPO, run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity

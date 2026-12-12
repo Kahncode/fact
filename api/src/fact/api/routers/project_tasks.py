@@ -17,20 +17,17 @@ read and released on its mirror row, its source (`fact.api.mirror.internal`); Ma
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import httpx
-from fact.api import audit, run_instructions
 from fact.api.auth import USER
 from fact.api.auth.access import Action, can
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
-from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
-from fact.api.mirror.internal import read_internal, release_internal
+from fact.api.mirror.internal import read_internal
 from fact.api.mirror.refresh import rehydrate
 from fact.api.mirror.repos import synced_repos
 from fact.api.projects import registered, registered_ref
@@ -39,7 +36,6 @@ from fact.api.routers.tasks import refresh_mirror
 from fact.api.run_rows import prs_of
 from fact.api.run_schemas import OutputOut, RunOut
 from fact.api.run_start import ACTIVE_STATUSES
-from fact.api.schedule_switch import switch_schedule
 from fact.api.scheduler import start_project_pool
 from fact.api.task_filter import TaskFilter
 from fact.api.task_needs import task_needs
@@ -52,16 +48,13 @@ from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
-from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
-from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, acceptance_criteria
-from fact.core.tasks.views import is_running, open_state
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Query, Request, status
-from pydantic import BaseModel, Field
+from fact.core.tasks.github_fields import acceptance_criteria
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -162,34 +155,6 @@ async def _view(request: Request, session: AsyncSession, project: str, key: str)
         return await read_internal(session, project, key, running)
     async with _source(request.app.state.settings, session, project) as source:
         return await _read(source, project, key, running)
-
-
-def _marked_ready(view: TaskView, running: set[str]) -> TaskView:
-    """Return the view once `fact:ready` replaced `fact:planned`, without reading the task's graph again."""
-    gone = {PLANNED_LABEL.lower(), READY_LABEL.lower()}
-    labels = (*(n for n in view.labels if n.lower() not in gone), READY_LABEL)
-    state = open_state(
-        closed=False,
-        needs_human=view.task.needs_human,
-        running=is_running(view.task.key, running),
-        ready=True,
-        blocked_by=view.blocked_by,
-    )
-    return replace(view, labels=labels, state=state)
-
-
-def _released(view: TaskView, running: set[str]) -> TaskView:
-    """Return the view once `fact:needs-human` is gone, without reading the task again."""
-    labels = tuple(n for n in view.labels if n.lower() != NEEDS_HUMAN)
-    state = open_state(
-        closed=False,
-        needs_human=False,
-        running=is_running(view.task.key, running),
-        ready=any(n.lower() == READY_LABEL for n in labels),
-        blocked_by=view.blocked_by,
-        idea=any(n.lower() == IDEA_LABEL.lower() for n in labels),
-    )
-    return replace(view, task=view.task.model_copy(update={"needs_human": False}), labels=labels, state=state)
 
 
 @router.get("/projects/{project}/tasks", dependencies=[project("read", by_project(), anonymous=True)])
@@ -314,97 +279,3 @@ async def get_task(
     body = await with_prompt_text(state.settings, session, project, task_key, body)
     planner = await planned_by(session, project, task_key)
     return TaskDetail(**fields, body=body, acceptance_criteria=criteria, runs=runs, needs=needs, planned_by=planner)
-
-
-@router.post("/projects/{project}/tasks/{key:path}/ready", dependencies=[project("write", by_task())])
-async def mark_ready(
-    project: str, key: str, request: Request, session: Session, background: BackgroundTasks
-) -> TaskOut:
-    """
-    Add `fact:ready` to the issue (and drop `fact:planned`) through the task source; turn a scheduled task on.
-
-    One task source reads the task and writes the labels. An idea (`fact:idea`) is refused (409): it needs a planning
-    session first, and fact never runs it. A scheduled task drops `fact:planned` from its row, which makes nothing
-    due: its next fire does. Another internal task is 422.
-    """
-    _check_key(key)
-    running = await _running(session, project)
-    if is_internal(key):
-        row = await switch_schedule(session, project, key, on=True)
-        await audit.record(session, request, "task.ready", row.key)
-        await session.commit()
-        return TaskOut.of(await read_internal(session, project, row.key, running))
-    async with _source(request.app.state.settings, session, project) as source:
-        view = await _open_issue(source, project, key, running)
-        if any(n.lower() == IDEA_LABEL.lower() for n in view.labels):
-            detail = f"{view.task.key} is an idea: plan it first, an idea is never marked ready"
-            raise HTTPException(status.HTTP_409_CONFLICT, detail)
-        await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
-    await _write_through(request, session, background, view.task.key)
-    await audit.record(session, request, "task.ready", view.task.key)
-    await session.commit()
-    return TaskOut.of(_marked_ready(view, running))
-
-
-class ReleaseIn(BaseModel):
-    """What a person says on Done or Reschedule: instructions for the task's next run, if any."""
-
-    instructions: str = Field(default="", max_length=run_instructions.INSTRUCTIONS_MAX_CHARS)
-
-
-@router.post("/projects/{project}/tasks/{key:path}/release", dependencies=[project("write", by_task())])
-async def release_task(  # noqa: PLR0913 - the route's parameters
-    project: str,
-    key: str,
-    request: Request,
-    session: Session,
-    background: BackgroundTasks,
-    *,
-    body: Annotated[ReleaseIn | None, Body()] = None,
-) -> TaskOut:
-    """
-    Release the issue's hold: remove `fact:needs-human` through the task source, so the scheduler may start it again.
-
-    The mirror's write-through resolves the task's `task_held` notifications and fills its pool. Releasing a task that
-    is not held changes nothing. Non-empty `instructions` are stored for the task's next run in the same transaction,
-    the signed-in person their author (`fact.api.run_instructions`). The body may be empty.
-    """
-    _check_key(key)
-    instructions = body.instructions if body is not None else ""
-    running = await _running(session, project)
-    if is_internal(key):  # its row is its truth: written there, no hydrate
-        await run_instructions.add(session, project, key, await author_of(request, session), instructions)
-        await release_internal(session, project, key)  # commits them with the release
-        await audit.record(session, request, "task.release", key)
-        await session.commit()
-        background.add_task(start_project_pool, request.app.state, project)
-        return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
-    async with _source(request.app.state.settings, session, project) as source:
-        view = await _open_issue(source, project, key, running)
-        await source.set_labels(view.task.key, add=[], remove=[NEEDS_HUMAN])
-    await _write_through(request, session, background, view.task.key)
-    log.info("task_released", task_key=view.task.key)
-    await run_instructions.add(session, project, view.task.key, await author_of(request, session), instructions)
-    await audit.record(session, request, "task.release", view.task.key)
-    await session.commit()
-    return TaskOut.of(_released(view, running))
-
-
-async def _open_issue(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:
-    """Read the task a label write goes to: an open issue (an internal task is 422; closed, 409)."""
-    if is_internal(key):
-        detail = f"{key} is an internal task: its schedule makes it ready, and only fact writes its labels"
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail)
-    view = await _read(source, project, key, running)
-    if view.state == TaskState.closed:
-        detail = f"{view.task.key} is closed: reopen it in the tracker first"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    return view
-
-
-async def _write_through(request: Request, session: AsyncSession, background: BackgroundTasks, key: str) -> None:
-    """Hydrate the issue just written into the mirror (best effort: the next sync pass mirrors it)."""
-    try:
-        await refresh_mirror(request, session, background, key)
-    except (HTTPException, IntegrityError) as exc:
-        log.warning("task_write_mirror_failed", task_key=key, error=str(exc))

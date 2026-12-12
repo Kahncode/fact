@@ -7,13 +7,13 @@ import pytest
 from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.auth.access import Action, Principal, Viewer, access_of, can, listed
+from fact.api.auth.mounting import route_policies
 from fact.api.auth.policy import (
     Policy,
     PolicyType,
     factory_admin,
     project,
     public,
-    route_policies,
     runner,
     service,
     webhook,

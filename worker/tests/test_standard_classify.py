@@ -14,7 +14,8 @@ from fact.core.activity_contract import (
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import StepResult
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_inputs import MET, PR, REPO
 
 TWICE = 2

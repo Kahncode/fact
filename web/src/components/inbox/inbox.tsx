@@ -1,13 +1,8 @@
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import {
-  notificationCountQuery,
-  notificationsQuery,
-  projectsQuery,
-  type NotificationQuery,
-} from "@/api/queries";
+import { notificationCountQuery, projectsQuery, type NotificationQuery } from "@/api/queries";
 import {
   InboxSideNav,
   NotificationTypeChips,
@@ -16,24 +11,20 @@ import {
   type NotificationTypeChoice,
 } from "@/components/inbox/inbox-filters";
 import { IdleProjectRows } from "@/components/inbox/idle-projects";
-import { InboxRowView } from "@/components/inbox/inbox-row";
+import { InboxList, Truncated } from "@/components/inbox/inbox-list";
 import { ItemPane } from "@/components/inbox/item-pane";
 import {
-  groupRows,
   NOTIFICATION_TYPE_FILTERS,
-  sortRows,
-  type InboxRow,
   type InboxSort,
   type NotificationTypeFilter,
   type Notification,
 } from "@/components/inbox/model";
 import { useIdleProjects } from "@/components/inbox/use-idle-projects";
 import { useInboxKeys } from "@/components/inbox/use-inbox-keys";
-import { useInboxTasks } from "@/components/inbox/use-inbox-tasks";
 import { useOpened } from "@/components/inbox/use-opened";
+import { useRows } from "@/components/inbox/use-rows";
 import { SidebarSlot } from "@/components/page";
-import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
-import { Heading } from "@/components/ui/heading";
+import { Empty } from "@/components/states";
 import { allowed, ProjectAccess, useAllowed } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
@@ -61,82 +52,6 @@ export interface InboxProps {
    * tab's sidebar does) and the title sits over the list and the pane.
    */
   title?: ReactNode;
-}
-
-/** Whether the row is addressed to the factory, not a project: shown only in Home's inbox, under Factory. */
-function isFactory(row: InboxRow): boolean {
-  return row.items[0]?.project_id == null;
-}
-
-/** Whether the row's newest item is one the chosen filter shows. */
-function ofNotificationType(row: InboxRow, notificationType: NotificationTypeChoice): boolean {
-  if (notificationType === "all") return true;
-  const [item] = row.items;
-  return item !== undefined && NOTIFICATION_TYPE_FILTERS[notificationType].matches(item);
-}
-
-function countNotificationTypes(rows: readonly InboxRow[]): Record<NotificationTypeFilter, number> {
-  const counts = Object.fromEntries(
-    Object.keys(NOTIFICATION_TYPE_FILTERS).map((id) => [id, 0]),
-  ) as Record<NotificationTypeFilter, number>;
-  for (const id of Object.keys(NOTIFICATION_TYPE_FILTERS) as NotificationTypeFilter[]) {
-    counts[id] = rows.filter((row) => ofNotificationType(row, id)).length;
-  }
-  return counts;
-}
-
-/**
- * The open rows, then (with Resolved) the resolved ones of tasks with nothing open, of the chosen notification type.
- */
-function useRows(
-  scope: NotificationQuery,
-  notificationType: NotificationTypeChoice,
-  resolved: boolean,
-  sort: InboxSort,
-) {
-  const project = scope.project ?? undefined;
-  const list = useQuery(notificationsQuery({ ...scope, resolved: "false" }));
-  const done = useQuery({
-    ...notificationsQuery({ ...scope, resolved: "true" }),
-    enabled: resolved,
-  });
-  const openRows = useMemo(() => groupRows(list.data ?? []), [list.data]);
-  const doneRows = useMemo(() => {
-    const open = new Set(openRows.map((row) => row.key));
-    return groupRows(resolved ? (done.data ?? []) : []).filter((row) => !open.has(row.key));
-  }, [openRows, done.data, resolved]);
-  const listed = useMemo(
-    () => [...(list.data ?? []), ...(resolved ? (done.data ?? []) : [])],
-    [list.data, done.data, resolved],
-  );
-  const taskOf = useInboxTasks([...openRows, ...doneRows], project);
-  const sorted = [
-    ...sortRows(
-      openRows.filter((row) => ofNotificationType(row, notificationType)),
-      sort,
-      taskOf,
-    ),
-    ...sortRows(
-      doneRows.filter((row) => ofNotificationType(row, notificationType)),
-      "newest",
-      taskOf,
-    ),
-  ];
-  // across projects, the factory's own items (no project: a factory or machine problem) lead, under Factory
-  const rows = scope.project
-    ? sorted
-    : [...sorted.filter(isFactory), ...sorted.filter((row) => !isFactory(row))];
-  const counts = list.data ? countNotificationTypes(openRows) : undefined;
-  const total = list.data ? openRows.length : undefined;
-  return {
-    list,
-    listed,
-    rows,
-    taskOf,
-    counts,
-    total,
-    order: rows.flatMap((row) => row.items.slice(0, 1)),
-  };
 }
 
 const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
@@ -346,89 +261,4 @@ function useOpenFirst(
       onSelect(first);
     }
   }, [loaded, hidden, selected, first, onSelect]);
-}
-
-/** The open list is one page, the newest: say so when there are more than it shows. */
-function Truncated({ shown, total }: { shown: number | undefined; total: number | undefined }) {
-  if (shown === undefined || total === undefined || shown >= total) {
-    return null;
-  }
-  return (
-    <p className="text-sm text-muted-foreground">
-      Showing the newest {shown} of {total}.
-    </p>
-  );
-}
-
-function InboxList({
-  list,
-  rows,
-  taskOf,
-  empty,
-  hideEmpty,
-  onClear,
-  projectOf,
-  cursor,
-  selected,
-  onOpen,
-}: {
-  list: UseQueryResult<Notification[]>;
-  rows: readonly InboxRow[];
-  taskOf: ReturnType<typeof useInboxTasks>;
-  empty: string;
-  /** Another row already fills the list (an idle project): no sketch under it. */
-  hideEmpty: boolean;
-  /** Back to every notification type, when a type emptied the list. */
-  onClear: (() => void) | undefined;
-  projectOf: ((id: number | null | undefined) => string | undefined) | undefined;
-  cursor: number | undefined;
-  selected: number | undefined;
-  onOpen: (item: Notification) => void;
-}) {
-  if (list.isPending) {
-    return <Loading label="Loading the inbox…" />;
-  }
-  if (list.isError) {
-    return <ErrorState message="Could not load the inbox." onRetry={() => void list.refetch()} />;
-  }
-  if (rows.length === 0) {
-    // with everything open listed, only a filter (a notification type, then Resolved) can empty it: a quiet line
-    return hideEmpty ? null : <NoMatch title={empty} onClear={onClear} />;
-  }
-  const itemList = (label: string, shown: readonly InboxRow[]) => (
-    <ul aria-label={label} className="flex flex-col gap-0.5">
-      {shown.map((row) => {
-        const [newest] = row.items;
-        if (!newest) return null;
-        const ids = new Set(row.items.map((each) => each.id));
-        return (
-          <InboxRowView
-            key={row.key}
-            row={row}
-            task={taskOf(row)}
-            project={projectOf?.(newest.project_id)}
-            active={cursor !== undefined && ids.has(cursor)}
-            opened={selected !== undefined && ids.has(selected)}
-            onOpen={() => {
-              onOpen(newest);
-            }}
-          />
-        );
-      })}
-    </ul>
-  );
-  const factory = rows.filter(isFactory);
-  if (factory.length === 0) return itemList("Items", rows);
-  const others = rows.filter((row) => !isFactory(row));
-  return (
-    <div className="flex flex-col gap-3">
-      <section aria-labelledby="inbox-factory" className="flex flex-col gap-1">
-        <Heading id="inbox-factory" level="label" className="px-3">
-          Factory
-        </Heading>
-        {itemList("Factory items", factory)}
-      </section>
-      {others.length > 0 && itemList("Items", others)}
-    </div>
-  );
 }

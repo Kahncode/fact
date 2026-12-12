@@ -21,7 +21,8 @@ from fact.core.types import RunResult
 from fact.sdk.steering import STEERING_HEADING
 from fact.worker.loader import sandbox_runner
 from gate_harness import answer, open_gate
-from standard_harness import STANDARD, FakeActivities, finished, run_standard, started_standard
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, finished, run_standard, started_standard
 from standard_question_fakes import blocked
 from temporalio.api.enums.v1 import EventType
 from temporalio.client import WorkflowHistory, WorkflowUpdateFailedError

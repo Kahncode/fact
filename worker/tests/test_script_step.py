@@ -25,7 +25,8 @@ from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
 from script_workflows import DescribedByAScript, RunnerOnly, ScriptContext, Scripted, ScriptedWithoutACheckout
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import KEY, REPO, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

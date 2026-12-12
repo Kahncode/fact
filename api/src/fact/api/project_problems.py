@@ -34,24 +34,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
 
-from fact.api.capacity import connected
-from fact.api.pool_pauses import effective_pauses
-from fact.api.pools import Member, factory_pools, read_member
-from fact.api.projects import ref_of
 from fact.core.capacity import RunnerSeen
-from fact.core.enums import NotificationSeverity, NotificationType, ProjectStatus
-from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.logging import get_logger
-from fact.core.models import Notification, Project, utcnow
+from fact.core.enums import NotificationSeverity, NotificationType
+from fact.core.models import Notification
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings, find_pool
+from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings
 from fact.core.refusals import FACTORY_REFUSED, MACHINE_REFUSED, VERSION_REFUSED, Refusal, RefusalClass
-from fact.core.settings import Settings
 from pydantic import BaseModel, ValidationError
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-log = get_logger(__name__)
 
 
 class ProblemCase(StrEnum):
@@ -288,130 +277,3 @@ def problems_of(state: ProblemState) -> list[ProjectProblem]:
             )
         )
     return ordered(found)
-
-
-def _pool_of(settings: Settings, member: Member) -> RunnerPoolSettings | None:
-    pools = factory_pools(settings) if member.project == FACTORY_PROJECT else list(member.pools)
-    return find_pool(pools, member.pool) if member.pool else None
-
-
-async def _notifications(session: AsyncSession, project: Project) -> list[Notification]:
-    """Return the project's open refusals, and the open factory refusals naming it (`Refusal.project`)."""
-    query = select(Notification).where(
-        Notification.resolved_at.is_(None),
-        Notification.notification_type.in_([NotificationType.ERROR, NotificationType.RUNNER_PROBLEM]),
-    )
-    own = await session.scalars(query.where(Notification.project_id == project.id).order_by(Notification.id.desc()))
-    factory = await session.scalars(
-        query.where(Notification.project_id.is_(None), Notification.dedupe_key.startswith(FACTORY_REFUSED))
-    )
-    naming = [n for n in factory if (n.refusal or {}).get("project") == project.name]
-    return [*own, *naming]
-
-
-async def state_of(settings: Settings, session: AsyncSession, project: Project) -> ProblemState:
-    """Read what the project's problems come from: its config, its pool's runners and pause, its open refusals."""
-    member = await read_member(settings, ref_of(project), paused=project.paused)
-    pool = _pool_of(settings, member)
-    runners, pause = [], None
-    if pool is not None:
-        runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
-        pause = (await effective_pauses([pool], session)).get(pool.name)
-    return ProblemState(
-        project=project.name,
-        paused=project.paused,
-        incompatible=member.incompatible,
-        factory_problem=member.factory_problem,
-        pool=pool,
-        runners=runners,
-        pause=pause,
-        notifications=await _notifications(session, project),
-    )
-
-
-async def project_problems(settings: Settings, session: AsyncSession, project: Project) -> list[ProjectProblem]:
-    """Return the project's problems, each with its Inbox item once there is one; none for a project still onboarding."""
-    if project.status == ProjectStatus.ONBOARDING:
-        return []
-    problems = problems_of(await state_of(settings, session, project))
-    kept = [p.dedupe_key for p in problems if p.case in KEPT and p.dedupe_key]
-    if kept:
-        rows = await session.execute(
-            select(Notification.dedupe_key, Notification.id).where(
-                Notification.dedupe_key.in_(kept), Notification.resolved_at.is_(None)
-            )
-        )
-        ids: dict[str, int] = {str(key): int(found) for key, found in rows.all()}
-        problems = [p.model_copy(update={"notification_id": ids.get(p.dedupe_key or "")}) for p in problems]
-    return problems
-
-
-async def keep_notifications(session: AsyncSession, project: Project, problems: list[ProjectProblem]) -> None:
-    """
-    Keep the Inbox items of cases 4, 7, 8 and 9 in step with `problems`; the caller commits.
-
-    Each problem has its item, reopened when it was resolved and comes back; each item of those types whose problem
-    passed is resolved.
-    """
-    wanted = {p.dedupe_key: p for p in problems if p.case in KEPT and p.dedupe_key}
-    open_items = await session.scalars(
-        select(Notification).where(
-            Notification.project_id == project.id,
-            Notification.notification_type.in_(KEPT_TYPES),
-            Notification.resolved_at.is_(None),
-        )
-    )
-    now = utcnow()
-    for item in open_items:
-        if item.dedupe_key not in wanted:
-            item.resolved_at = now
-    for key, problem in wanted.items():
-        item = await session.scalar(select(Notification).where(Notification.dedupe_key == key))
-        if item is None:
-            session.add(
-                Notification(
-                    project_id=project.id,
-                    notification_type=KEPT[problem.case],
-                    severity=problem.severity,
-                    title=problem.title[:300],
-                    body="",
-                    dedupe_key=key,
-                )
-            )
-            continue
-        if item.resolved_at is not None:  # it came back: in the inbox again, as now
-            item.resolved_at, item.read_at, item.created_at = None, None, now
-        item.title, item.severity = problem.title[:300], problem.severity
-
-
-async def keep_project(settings: Settings, session: AsyncSession, project: Project) -> None:
-    """Keep one project's Inbox items of its problems, and commit."""
-    problems = (
-        [] if project.status == ProjectStatus.ONBOARDING else problems_of(await state_of(settings, session, project))
-    )
-    await keep_notifications(session, project, problems)
-    await session.commit()
-
-
-async def keep_all(settings: Settings, session: AsyncSession) -> None:
-    """Keep every project's Inbox items of its problems (the task sync's pass): one failing never stops the others."""
-    for project in list(await session.scalars(select(Project).order_by(Project.id))):
-        try:
-            await keep_project(settings, session, project)
-        except Exception as exc:  # noqa: BLE001 - its config unreadable, a race: the next pass
-            await session.rollback()
-            log.warning("project_problems_not_kept", project=project.name, error=str(exc))
-
-
-async def keep_soon(settings: Settings, sessions: async_sessionmaker[AsyncSession], names: Iterable[str]) -> None:
-    """Keep the named projects' Inbox items now, after an event that changes them (a background task): best effort."""
-    async with sessions() as session:
-        for name in sorted(set(names)):
-            project = await session.scalar(select(Project).where(Project.name == name))
-            if project is None:
-                continue
-            try:
-                await keep_project(settings, session, project)
-            except Exception as exc:  # noqa: BLE001 - the next sync pass keeps them
-                await session.rollback()
-                log.warning("project_problems_not_kept", project=name, error=str(exc))

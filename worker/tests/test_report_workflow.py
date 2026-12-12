@@ -14,7 +14,8 @@ from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE, load_standard
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

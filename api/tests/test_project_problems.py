@@ -8,7 +8,7 @@ from http import HTTPStatus
 
 from fact.api import pool_pauses
 from fact.api.auth import pool_tokens
-from fact.api.project_problems import keep_all
+from fact.api.project_problem_inbox import keep_all
 from fact.core import generations
 from fact.core.generations import Generation
 from fastapi import FastAPI

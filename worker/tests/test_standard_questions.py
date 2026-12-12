@@ -30,7 +30,8 @@ from fact.core.gates import GateDecision
 from fact.core.types import RunResult
 from gate_harness import answer as answer_gate
 from gate_harness import until_status
-from standard_harness import FakeActivities, finished, run_standard, started_standard
+from standard_fakes import FakeActivities
+from standard_harness import finished, run_standard, started_standard
 from standard_inputs import ISSUE, REPO, issue_run_input
 from standard_question_fakes import answer, blocked
 

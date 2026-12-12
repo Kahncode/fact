@@ -1,57 +1,23 @@
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-
-import { type Page } from "@playwright/test";
-
 import { expect, test } from "./fixtures";
+import {
+  background,
+  INK,
+  PAPER,
+  RAISED,
+  SAGE,
+  screenshot,
+  SCREENS,
+  SUNKEN,
+  THEMES,
+  withSystemTheme,
+} from "./theme-helpers";
 
 // The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
 // before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
 // in both themes: every page the scenarios visit, the login page, AI edit's page, an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
-// compare before and after a UI change.
-
-const THEMES = ["light", "dark"] as const;
-type Theme = (typeof THEMES)[number];
-
-// tokens.json: the page (`paper`), a card (`paper-raised`) and a field (`paper-sunken`), as the browser computes them
-const PAPER: Record<Theme, string> = { light: "rgb(240, 236, 225)", dark: "rgb(29, 28, 25)" };
-const RAISED: Record<Theme, string> = { light: "rgb(248, 246, 239)", dark: "rgb(39, 38, 34)" };
-const SUNKEN: Record<Theme, string> = { light: "rgb(230, 225, 211)", dark: "rgb(22, 21, 18)" };
-// what fills a pencil image's masks: the pencil (`ink`) and the accent (`sage`)
-const INK: Record<Theme, string> = { light: "rgb(47, 46, 43)", dark: "rgb(236, 231, 218)" };
-const SAGE: Record<Theme, string> = { light: "rgb(90, 117, 96)", dark: "rgb(134, 162, 139)" };
-
-const SCREENS = Boolean(process.env.FACT_SCREENS);
-
-/** Attaches `body` to the report as `<name>-<theme>.png` and, with FACT_SCREENS set, writes it under `e2e/.screens/`. */
-async function screenshot(name: string, theme: Theme, body: Buffer): Promise<void> {
-  const file = `${name}-${theme}.png`;
-  await test.info().attach(file, { body, contentType: "image/png" });
-  if (SCREENS) {
-    const folder = path.join(test.info().project.testDir, ".screens");
-    mkdirSync(folder, { recursive: true });
-    writeFileSync(path.join(folder, file), body);
-  }
-}
-
-/** Starts the page with `theme` as the system's setting and no saved choice; returns the errors the page throws. */
-async function withSystemTheme(page: Page, theme: Theme): Promise<Error[]> {
-  await page.emulateMedia({ colorScheme: theme });
-  const errors: Error[] = [];
-  page.on("pageerror", (error) => {
-    errors.push(error);
-  });
-  return errors;
-}
-
-async function background(page: Page, selector: string): Promise<string> {
-  return page
-    .locator(selector)
-    .first()
-    .evaluate((element) => getComputedStyle(element).backgroundColor);
-}
+// compare before and after a UI change. The run and Insights pages are `themes-runs.spec.ts`'s.
 
 test("with no saved choice, the system's dark setting is on <html> before the body exists", async ({
   page,
@@ -217,91 +183,6 @@ for (const theme of THEMES) {
       if (SCREENS) await screenshot("login", theme, await page.screenshot());
       expect(errors).toEqual([]);
     });
-  });
-
-  test(`the run graph and a step's log render in the ${theme} theme`, async ({ page }) => {
-    const errors = await withSystemTheme(page, theme);
-    await page.goto("/projects/demo/runs");
-    await page
-      .getByRole("row")
-      .filter({ hasText: "task:seed-live" })
-      .getByText("Implement")
-      .click();
-
-    const graph = page.getByRole("region", { name: "Run graph" });
-    await expect(graph.locator(".react-flow__node").first()).toBeVisible();
-    // the canvas follows the theme, never React Flow's own scheme
-    expect(await background(page, ".react-flow")).toBe(RAISED[theme]);
-
-    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
-    const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
-      name: "Output",
-    });
-    await output.getByRole("tab", { name: "log" }).click();
-    await expect(output).toContainText("session started");
-    await screenshot("run", theme, await page.screenshot());
-    // the instructions its session received, a stack trace wider than the panel scrolling sideways
-    await output.getByRole("tab", { name: "Instructions" }).click();
-    const received = output.getByRole("list", { name: "Instructions received" });
-    await expect(received.getByRole("listitem")).toHaveCount(2);
-    await expect(received).toContainText("widget_renderer.py");
-    await screenshot("step-instructions", theme, await page.screenshot());
-    expect(errors).toEqual([]);
-  });
-
-  test(`a step's filed tasks render in the ${theme} theme`, async ({ page }) => {
-    const errors = await withSystemTheme(page, theme);
-    // `task:seed-passed` left follow-ups: its `follow_ups` step created three tasks (`scripts/seeded_filed.py`)
-    await page.goto("/projects/demo/runs");
-    await page
-      .getByRole("row")
-      .filter({ hasText: "task:seed-passed" })
-      .getByText("Succeeded")
-      .click();
-    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
-    const panel = page.getByRole("complementary", { name: "Step follow_ups" });
-    const created = panel.getByRole("group", { name: "Created" });
-    await expect(created.getByRole("link", { name: "Pick a form library" })).toBeVisible();
-    await expect(
-      created.getByRole("link", { name: "gh:example/demo#42", exact: true }),
-    ).toBeVisible();
-    await screenshot("step-tasks", theme, await page.screenshot());
-    expect(errors).toEqual([]);
-  });
-
-  test(`the Insights charts render in the ${theme} theme`, async ({ page }) => {
-    const errors = await withSystemTheme(page, theme);
-    await page.goto("/projects/demo/insights");
-    await expect(page.locator("main svg").first()).toBeVisible();
-    // a bar's segment is a link: focused, it shows its ring and its day's tooltip says what a click opens
-    const chart = page.getByRole("region", { name: "Runs per day" });
-    await chart
-      .getByRole("link", { name: /: \d+ runs$/ })
-      .first()
-      .focus();
-    await expect(chart.getByRole("tooltip")).toContainText("Click: open these runs");
-    await page.goto("/projects/demo/insights?workflow=standard");
-    await expect(page.locator("main svg").first()).toBeVisible();
-    await expect(page.getByRole("img", { name: /^What a run costs:/ })).toBeVisible();
-    await screenshot("insights", theme, await page.screenshot({ fullPage: true }));
-    // the stage table: a day of a sparkline says its day, median and runs on focus
-    const row = page
-      .getByRole("table", { name: "Stages" })
-      .getByRole("row", { name: /^Implement/ });
-    await row.getByRole("img", { name: /^Time per run, day by day/ }).focus();
-    await expect(page.getByRole("tooltip")).toContainText("Median");
-    await screenshot(
-      "insights-stages",
-      theme,
-      await page.getByRole("table", { name: "Stages" }).screenshot(),
-    );
-    // the stage panel's time and cost charts and its totals
-    await row.click();
-    const panel = page.getByRole("complementary", { name: "Stage Implement" });
-    await expect(panel.getByRole("img", { name: /^Cost per run, day by day:/ })).toBeVisible();
-    await expect(panel.getByText("Share of the workflow")).toBeVisible();
-    await screenshot("insights-stage", theme, await page.screenshot());
-    expect(errors).toEqual([]);
   });
 
   test(`a field on a card is an inset well in the ${theme} theme`, async ({ page }) => {

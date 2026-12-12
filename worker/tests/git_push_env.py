@@ -1,8 +1,4 @@
-"""
-The git push tests' world: a clone of a local bare remote, pushed through a `LocalRunner` that records each command.
-
-Test modules import `remote`, `worktree` and `runner` as fixtures.
-"""
+"""The `push_branch` tests' world: a recording `LocalRunner`, a clone on a branch and its local bare remote."""
 
 import shutil
 import subprocess
