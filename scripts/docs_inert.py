@@ -3,7 +3,7 @@ Fail on any reference to a path under `docs/` from code, scripts, tests, configs
 
 `docs/` is inert (AGENTS.md, Project-specific rules): nothing imports it, reads it at runtime or builds from it, so
 deleting it breaks nothing. `uv run python scripts/docs_inert.py` checks every tracked file outside `docs/` (or the
-files given) and exits 1 naming each reference; pre-commit and CI's `check` job run it beside `lint-imports`.
+files given) and exits 1 naming each reference; pre-commit and CI's `lint` job run it beside `lint-imports`.
 
 It looks at real reads, never prose in comments or docstrings:
 

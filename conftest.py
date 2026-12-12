@@ -46,6 +46,9 @@ TESTING = str(Path(__file__).parent / "testing")
 if TESTING not in sys.path:
     sys.path.insert(0, TESTING)
 
+# `--shard K/N` runs one part of the suite, as CI's test jobs do; `--store-durations` refreshes the table it splits by
+pytest_plugins = ["shard"]
+
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
 
 

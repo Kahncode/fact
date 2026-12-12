@@ -184,7 +184,7 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 
 **Deploys** (`docs/spec/19-cloud.md`, Upgrades; until 1.0, a version bump is a deploy): CI's `deploy` job runs on a
 push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
-compares it with the commit before the push), once every CI job but `check-windows` is green (a Windows-only failure
+compares it with the commit before the push), once every CI job but the Windows tests (`test-windows`) is green (a Windows-only failure
 turns `main` red but never holds a deploy). It applies `.railway/railway.py` with
 `FACT_DEPLOY_SHA` set to the pushed commit (`scripts/railway_deploy.py`), so Railway builds that commit for `api` and
 `sync` (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once
