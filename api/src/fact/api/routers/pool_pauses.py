@@ -25,7 +25,7 @@ from fact.api.auth.policy import pool_writer
 from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.pools import all_pools
-from fact.api.project_problems import keep_soon
+from fact.api.project_problem_inbox import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import find_pool, pool_key
