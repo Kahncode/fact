@@ -8,7 +8,7 @@ that passed but whose answer does not parse is `failed_error`, like a session th
 from typing import Literal
 
 from fact.core.activity_inputs import CriterionResult
-from fact.core.types import cut_text
+from fact.core.payload_text import cut_text
 from fact.sdk.failures import CONTEXT_MAX_BYTES
 from pydantic import BaseModel, ConfigDict, Field
 

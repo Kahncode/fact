@@ -19,9 +19,10 @@ from collections import deque
 
 from fact.core.activity_contract import SCRIPT_STEP
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.payload_text import limit_text
 from fact.core.step_inputs import ScriptStepInput
 from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV, run_context
-from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, StepResult
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.step_inputs import record_script

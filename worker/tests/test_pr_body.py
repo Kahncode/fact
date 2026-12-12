@@ -4,7 +4,8 @@ import pytest
 from fact.core.change_set_inputs import DescribeChangeSetInput
 from fact.core.classification import ChangedPath, Classification, ClassifySignal, SecurityFinding
 from fact.core.enums import StepOutcome
-from fact.core.types import CUT_MARKER, RepoCheckout, Task, WorkspaceHandle, cut_text
+from fact.core.payload_text import CUT_MARKER, cut_text
+from fact.core.types import RepoCheckout, Task, WorkspaceHandle
 from fact.worker.pr_body import (
     FOOTER_MARKER,
     CheckResult,

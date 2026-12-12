@@ -50,7 +50,8 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor, StepOutcome
     from fact.core.harness_spec import Harness
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
+    from fact.core.payload_text import limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult
     from fact.sdk.asking import is_superseded
     from fact.sdk.changes import skips_without_change
     from fact.sdk.checkpoints import wip_message

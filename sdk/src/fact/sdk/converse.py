@@ -29,8 +29,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import COLLECT_COMMENTS, POST_REPLIES
     from fact.core.enums import StepOutcome
     from fact.core.harness_spec import Harness
+    from fact.core.payload_text import cut_text, limit_text
     from fact.core.review_inputs import CollectCommentsInput, Comment, PostRepliesInput, Reply
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult
     from fact.sdk.component import Component
     from fact.sdk.failures import CONTEXT_MAX_BYTES
 

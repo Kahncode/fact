@@ -8,8 +8,9 @@ from pathlib import Path
 import pytest
 from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepOutcome
+from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.settings import REPO_ROOT
-from fact.core.types import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, PRRef, StepResult, Task
+from fact.core.types import PRRef, StepResult, Task
 from fact.sdk.failures import ci_failure_context, failure_context
 from fact.worker.prompts import (
     PROMPTS_DIR,

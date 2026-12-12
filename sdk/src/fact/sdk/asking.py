@@ -32,8 +32,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER
     from fact.core.enums import HumanNeed, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
+    from fact.core.payload_text import cut_text, limit_text
     from fact.core.review_inputs import AppSlugInput, Comment, WaitForAnswerInput
-    from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, StepResult
     from fact.sdk.component import Component
     from fact.sdk.converse import comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES
