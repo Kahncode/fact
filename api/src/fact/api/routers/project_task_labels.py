@@ -16,15 +16,8 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
-from fact.api.routers.project_tasks import (
-    Session,
-    _check_key,
-    _open_issue,
-    _running,
-    _source,
-    _view,
-    _write_through,
-)
+from fact.api.routers.project_task_ready import _open_issue, _write_through
+from fact.api.routers.project_tasks import Session, _check_key, _running, _source, _view
 from fact.api.schedule_switch import switch_schedule
 from fact.api.task_schemas import TaskOut
 from fact.core.logging import get_logger
