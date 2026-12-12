@@ -100,6 +100,14 @@ async def test_a_learn_touching_another_path_fails_and_the_run_goes_on() -> None
     assert (pr_spec.title, pr_spec.summary) == (IMPLEMENT_TITLE, "implement done")
 
 
+async def test_a_failed_learn_commits_none_of_its_uncommitted_work() -> None:
+    fakes = FakeActivities(learn=StepResult(outcome=StepOutcome.FAILED_ERROR, summary="limit reached"))
+    await run_standard(fakes, "run-learn-failed")
+
+    implement_ck, learn_ck = fakes.of(CHECKPOINT)
+    assert (implement_ck.wip, learn_ck.wip) == ("", "")  # its path limit decides what it may push, as before
+
+
 async def test_task_title_is_the_last_fallback() -> None:
     implement = StepResult(outcome=StepOutcome.PASSED, summary="implemented", outputs={"status": "done"})
     fakes = FakeActivities(implement_script=[implement])
