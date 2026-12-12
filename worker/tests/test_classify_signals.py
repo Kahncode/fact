@@ -15,7 +15,8 @@ from change_set_github import private_key as make_key
 from fact.core.change_set_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.github import GitHubApp
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.types import PRRef
 from fact.worker.activities import classify
 from fact.worker.activities.classify import ClassifyActivities, matches, removes_or_changes

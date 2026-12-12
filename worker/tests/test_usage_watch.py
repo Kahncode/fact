@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fact.core import claude_usage
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageWindow
-from fact.core.settings import ClaudeSettings
+from fact.core.settings_sections import ClaudeSettings
 from fact.core.usage_reserve import RESET_MARGIN
 from fact.worker.usage_watch import UsageWatch, bills_api, read_login_usage
 

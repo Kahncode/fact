@@ -26,7 +26,8 @@ from fact.core.factory_project import is_factory
 from fact.core.generations import Generation
 from fact.core.logging import get_logger
 from fact.core.refusals import RefusalClass
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.worker.deployments import set_current_version
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.load_errors import Refused, WorkflowLoadError, refused_of

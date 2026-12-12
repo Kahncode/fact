@@ -67,7 +67,8 @@ from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import incompatible, project_pool
 from fact.core.scheduler import run_history_hold
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_session_task
 from fact.core.tasks.issue_trust import describe

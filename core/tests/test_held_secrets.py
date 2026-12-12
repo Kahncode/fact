@@ -1,7 +1,8 @@
 from pathlib import Path
 
 from fact.core.held_secrets import held_from_settings
-from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ArtifactStoreSettings, S3Settings
 from pydantic import SecretStr
 
 

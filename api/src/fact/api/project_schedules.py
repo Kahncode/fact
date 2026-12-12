@@ -20,7 +20,8 @@ from fact.core.config_files import ConfigError, parse_config
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleConfig
-from fact.core.settings import ProjectRef, project_path
+from fact.core.settings import project_path
+from fact.core.settings_sections import ProjectRef
 
 SCHEDULES_FOLDER = f"{FACT_DIR}/{SCHEDULES_DIR}"
 PROMPTS_FOLDER = f"{FACT_DIR}/prompts"

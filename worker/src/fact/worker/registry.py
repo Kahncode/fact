@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Protocol
 
 import httpx
-from fact.core.settings import ProjectRef
+from fact.core.settings_sections import ProjectRef
 
 API_PREFIX = "/api/v1"
 ONBOARDING = "onboarding"

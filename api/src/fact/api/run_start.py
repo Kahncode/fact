@@ -38,7 +38,8 @@ from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository, Run
 from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession

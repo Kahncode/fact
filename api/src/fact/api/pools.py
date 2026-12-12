@@ -32,7 +32,8 @@ from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, keyed
 from fact.core.project_config import ProjectConfig, incompatible, project_pool, project_pools
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)

@@ -3,15 +3,8 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from fact.core.settings import (
-    REPO_ROOT,
-    AppEnv,
-    ProjectRef,
-    Settings,
-    get_settings,
-    override_settings_class,
-    reset_settings,
-)
+from fact.core.settings import REPO_ROOT, AppEnv, Settings, get_settings, override_settings_class, reset_settings
+from fact.core.settings_sections import ProjectRef
 
 
 @pytest.fixture(autouse=True)

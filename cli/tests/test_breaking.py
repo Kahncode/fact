@@ -17,7 +17,8 @@ from fact.cli.use import current_pin
 from fact.core import generations
 from fact.core.enums import RunOutcome
 from fact.core.migration_rules import API_COMPAT, VERSIONS
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from follow_fakes import NEW, OLD, Clock, Remote, make_workers, pin, started, worker_specs
 
 RUNS = [OpenRun("r1", "gh:o/acme#1", "acme"), OpenRun("r2", "gh:o/acme#2", "acme")]

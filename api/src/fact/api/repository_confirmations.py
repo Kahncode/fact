@@ -18,7 +18,8 @@ from datetime import UTC, datetime
 
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig
-from fact.core.settings import ProjectRef, project_path
+from fact.core.settings import project_path
+from fact.core.settings_sections import ProjectRef
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 

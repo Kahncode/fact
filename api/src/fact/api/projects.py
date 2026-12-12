@@ -31,7 +31,8 @@ from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factor
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
 from fact.core.project_config import RepositoryConfig, load_project_config
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 

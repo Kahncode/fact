@@ -24,7 +24,8 @@ from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_tit
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Run
 from fact.core.scheduler import Hold, ReadyTask, run_history_hold
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks.events import hold
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError

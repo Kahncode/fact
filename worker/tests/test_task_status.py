@@ -10,7 +10,8 @@ import pytest
 from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
 from fact.core.github.client import error_for
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
 from fact.core.tasks.events import NEEDS_HUMAN, report
 from fact.core.types import PRRef

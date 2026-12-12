@@ -21,7 +21,8 @@ from fact.api.sync.budget import Budgets
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
 from fact.core.schedule_config import ScheduleConfig
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks import internal_key
 from fact.core.tasks.base import INTERNAL_PREFIX, parse_key

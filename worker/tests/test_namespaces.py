@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.settings import TemporalSettings
+from fact.core.settings_sections import TemporalSettings
 from fact.worker import namespaces
 from fact.worker.namespaces import TemporalClients, register_namespace
 from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest, RegisterNamespaceRequest

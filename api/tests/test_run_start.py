@@ -20,7 +20,8 @@ from fact.core.experiments import dump
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput
 from fact.core.models import AuditEntry, Run
 from fact.core.project_config import ProjectConfig
-from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.types import RunInput, Task
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
