@@ -7,7 +7,8 @@ from collections.abc import Iterator
 
 import pytest
 from fact.cli.removal import Report
-from fact.cli.sandbox_cleanup import Container, DockerCli, Image, Volume, clean_sandboxes, reset_sandboxes
+from fact.cli.sandbox_cleanup import clean_sandboxes, reset_sandboxes
+from fact.cli.sandbox_docker import Container, DockerCli, Image, Volume
 from fact.core.sandboxes import LABEL_RUN, LABEL_SANDBOX, container_name, image_tag, volume_name
 from fact.core.settings import Settings
 
