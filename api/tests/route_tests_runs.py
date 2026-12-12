@@ -1,0 +1,129 @@
+"""The runs' routes (runs, steps, outputs, artifacts, upgrades) and the tests that cover them, for `test_routes.py`."""
+
+# (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
+RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
+    ("/api/v1/runs/{run_id}/session/messages", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/apply", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/output", "PUT"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/commit", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/pause", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session/finish", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
+    ("/api/v1/runs/{run_id}/session", "GET"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state",
+        "test_interactive.test_a_run_not_in_an_interactive_step_has_no_session",
+    ],
+    ("/api/v1/runs/{run_id}/messages/{key}", "PUT"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
+    ("/api/v1/runs/{run_id}/conversation", "GET"): [
+        "test_interactive.test_messages_join_the_tasks_conversation_once_across_its_runs"
+    ],
+    ("/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream", "GET"): [
+        "test_public_projects.test_an_anonymous_output_read_is_the_stored_bytes_as_a_member_s",
+    ],
+    ("/api/v1/projects/{project}/runs", "GET"): [
+        "test_run_list.test_a_project_s_runs_are_its_own_with_the_same_filters"
+    ],
+    ("/api/v1/steps/{step_id}/output/{name}/stream", "GET"): [
+        "test_stream.test_output_replays_from_offset_follows_uploads_and_ends_with_the_step",
+        "test_stream.test_output_of_an_unknown_step_is_404",
+    ],
+    ("/api/v1/run-records", "POST"): ["test_runs.test_create_and_get_run", "test_runs.test_create_run_errors"],
+    ("/api/v1/runs", "GET"): [
+        "test_run_list.test_each_filter_narrows_the_list",
+        "test_run_list.test_active_runs_come_first_then_the_newest",
+        "test_run_list.test_paging_walks_every_run_once_in_order",
+        "test_run_list.test_a_row_shows_its_task_title_current_stage_and_how_its_prs_merged",
+    ],
+    ("/api/v1/runs/{run_id}/outputs/{key}", "PUT"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run",
+        "test_run_outputs.test_an_output_of_an_unknown_run_or_output_type_is_refused",
+    ],
+    ("/api/v1/runs/{run_id}/github-dispatch", "PUT"): [
+        "test_github_jobs.test_a_recorded_dispatch_lets_its_job_in_and_is_recorded_once"
+    ],
+    ("/api/v1/runs/{run_id}/outputs/{key}", "GET"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
+    ("/api/v1/runs/{run_id}/outputs", "GET"): [
+        "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
+    ("/api/v1/runs", "POST"): [
+        "test_run_start.test_refuses_unfinished_dependencies",
+        "test_run_start.test_unknown_task_and_project",
+        "test_run_start.test_temporal_down_is_503",
+        "test_run_start.test_start_runs_the_project_workflow",
+        "test_run_start.test_start_refused_by_temporal_keeps_the_number",
+        "test_run_start.test_id_taken_in_temporal_moves_to_the_next",
+        "test_run_start_scheduled.test_scheduler_start_refused_once_the_task_has_a_run",
+        "test_run_start_scheduled.test_scheduled_start_refused_only_when_its_pool_is_full",
+    ],
+    ("/api/v1/runs/{run_id}", "GET"): [
+        "test_runs.test_create_and_get_run",
+        "test_runs.test_the_run_page_gets_what_the_run_needs_from_a_person",
+    ],
+    ("/api/v1/runs/{run_id}/slot", "POST"): [
+        "test_start_next.test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task"
+    ],
+    ("/api/v1/runs/{run_id}", "PATCH"): [
+        "test_runs.test_patch_run",
+        "test_start_next.test_a_run_ending_starts_the_next_candidate_at_once",
+    ],
+    ("/api/v1/runs/{run_id}/steps", "POST"): ["test_runs.test_steps_lifecycle_and_order"],
+    ("/api/v1/steps/{step_id}", "PATCH"): ["test_runs.test_steps_lifecycle_and_order"],
+    ("/api/v1/runs/{run_id}/gates/{gate_id}", "POST"): [
+        "test_human.test_gate_steer_and_status",
+        "test_human.test_finished_workflow_is_a_conflict",
+        "test_human.test_unknown_run_and_bad_bodies",
+    ],
+    ("/api/v1/runs/{run_id}/instructions", "POST"): [
+        "test_human.test_gate_steer_and_status",
+        "test_human.test_finished_workflow_is_a_conflict",
+        "test_human.test_unknown_run_and_bad_bodies",
+    ],
+    ("/api/v1/runs/{run_id}/status", "GET"): [
+        "test_human.test_gate_steer_and_status",
+        "test_human.test_unknown_run_and_bad_bodies",
+    ],
+    ("/api/v1/runs/{run_id}/stop", "POST"): [
+        "test_stop.test_stop_cancels_the_workflow_with_the_reason",
+        "test_stop.test_stop_refuses_a_finished_or_unknown_run",
+    ],
+    ("/api/v1/artifact-urls", "POST"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone",
+        "test_artifact_urls.test_no_url_is_issued_for_another_pools_run_or_outside_runs",
+    ],
+    ("/api/v1/presigned/{key:path}", "PUT"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
+    ],
+    ("/api/v1/presigned/{key:path}", "GET"): [
+        "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
+    ],
+    ("/api/v1/artifacts/{key:path}", "PUT"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "GET"): ["test_artifacts.test_upload_download"],
+    ("/api/v1/artifacts/{key:path}", "PATCH"): [
+        "test_artifacts.test_appended_chunks_make_the_uploaded_file",
+        "test_artifacts.test_append_past_the_end_is_refused",
+    ],
+    ("/api/v1/upgrade/runs", "GET"): [
+        "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"
+    ],
+    ("/api/v1/upgrade/runs/{run_id}/restart", "POST"): [
+        "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
+    ],
+    ("/api/v1/upgrade/runs/{run_id}/restart", "PATCH"): [
+        "test_upgrade_runs.test_a_recorded_restart_is_listed_until_its_task_started_again"
+    ],
+}

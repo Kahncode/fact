@@ -1,0 +1,83 @@
+"""The tasks' routes (a project's tasks, planning, AI edit, the task mirror) and the tests that cover them, for `test_routes.py`."""
+
+# (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
+TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
+    ("/api/v1/projects/{project}/open-tasks", "GET"): [
+        "test_open_tasks.test_it_lists_the_open_ideas_planned_and_ready_tasks_newest_first"
+    ],
+    ("/api/v1/tasks/{key:path}/hydrate", "POST"): [
+        "test_task_hydrate.test_hydrate_mirrors_the_task_and_drops_it_once_deleted",
+        "test_task_hydrate.test_a_label_report_status_adds_is_in_the_mirror_when_it_returns",
+        "test_start_next_issues.test_a_run_end_at_the_failure_cap_holds_the_issue_and_removing_the_label_releases_it",
+    ],
+    ("/api/v1/tasks/{key:path}/fire", "POST"): [
+        "test_schedule_firing.test_a_fire_marks_the_task_due_and_a_second_one_coalesces",
+        "test_schedule_firing.test_firing_anything_but_a_scheduled_task_is_404",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+    ],
+    ("/api/v1/tasks/{key:path}/close", "POST"): [
+        "test_created_internal_tasks.test_a_merged_end_closes_a_created_task_and_leaves_a_scheduled_one_open",
+    ],
+    ("/api/v1/tasks/{key:path}/labels", "POST"): [
+        "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
+        "test_internal_tasks.test_labels_go_only_to_an_internal_task_with_a_row",
+    ],
+    ("/api/v1/projects/{project}/tasks", "GET"): [
+        "test_project_tasks.test_each_open_task_gets_its_state_and_place_in_the_queue",
+        "test_project_tasks.test_filters_narrow_the_list",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}", "GET"): [
+        "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
+        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it",
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/planned", "POST"): [
+        "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
+        "test_internal_tasks.test_only_a_scheduled_task_is_switched",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/sync", "POST"): [
+        "test_task_hydrate.test_sync_from_the_ui_mirrors_the_issue_now"
+    ],
+    ("/api/v1/projects/{project}/task-crawl", "POST"): ["test_task_crawl.test_an_admin_starts_a_lap_now"],
+    ("/api/v1/projects/{project}/tasks/{key:path}/labels", "PATCH"): [
+        "test_project_task_labels.test_each_field_given_replaces_its_labels_and_the_rest_stay"
+    ],
+    ("/api/v1/projects/{project}/planning-sessions", "POST"): [
+        "test_planning.test_new_task_creates_a_session_task_and_starts_its_planning_run_past_the_pools_cap",
+        "test_planning.test_a_failed_start_leaves_nothing_new",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
+        "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
+        "test_planning.test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_its_agent_session",
+        "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
+        "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
+        "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
+    ],
+    ("/api/v1/projects/{project}/edit", "POST"): [
+        "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit", "GET"): [
+        "test_ai_edit.test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_branch_with_its_reviews",
+    ],
+    ("/api/v1/projects/{project}/edit/discard", "POST"): [
+        "test_ai_edit.test_discarding_an_edit_deletes_its_work_branch_and_drops_its_task",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/drop", "POST"): [
+        "test_project_task_drop.test_a_member_drops_an_idea_closed_not_planned_with_one_comment_and_its_labels_kept",
+        "test_project_task_drop.test_a_planned_task_drops_without_a_note",
+        "test_project_task_drop.test_a_task_drop_is_not_offered_on_is_refused_and_nothing_closes",
+        "test_project_task_drop.test_a_created_internal_task_closes_dropped_and_a_scheduled_or_session_task_is_refused",
+    ],
+    ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
+        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
+        "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
+    ],
+    ("/api/v1/projects/{project}/tracker", "GET"): [
+        "test_project_tasks.test_tracker_links_search_the_tracker_with_the_pages_filters"
+    ],
+}
