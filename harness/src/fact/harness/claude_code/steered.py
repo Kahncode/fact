@@ -78,7 +78,7 @@ class SteeredSession:
             relay_argv(argv), cwd, env, user_line(prompt_id, self._request.prompt), keep_open=True
         )
         self._child = child
-        collector = Collector()
+        collector = Collector(fresh=not self._request.resume_session_id)
         translator = EventTranslator(collector)
         tasks = [asyncio.create_task(self._feed()), asyncio.create_task(self._watch())]
         try:
