@@ -18,7 +18,7 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.push import PushActivities
-from fact.worker.git_push import auth_header
+from fact.worker.git_token import auth_header
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
 from fact.worker.runners.docker_cli import container_name, run_args, volume_name
