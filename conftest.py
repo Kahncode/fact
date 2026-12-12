@@ -8,6 +8,7 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 """
 
 import asyncio
+import logging
 import os
 import sys
 import tempfile
@@ -18,8 +19,10 @@ from pathlib import Path
 import asyncpg
 import boto3
 import pytest
+import structlog
 from fact.core import betterleaks, secrets
 from fact.core.db import render
+from fact.core.logging import QUIET_LIBRARIES
 from fact.core.migrate import upgrade
 from fact.core.settings import S3Settings
 from moto.server import ThreadedMotoServer
@@ -169,6 +172,28 @@ def _preinstalled_betterleaks() -> Path:
         " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
     )
     raise betterleaks.BetterleaksError(msg)
+
+
+@pytest.fixture(autouse=True)
+def _restore_logging() -> Iterator[None]:
+    """
+    Give each test the logging it found: the root logger's handlers and level, the quiet libraries' levels, structlog.
+
+    The app (`create_app`) and the worker roles call `configure_logging`, which puts a DEBUG console handler on the
+    root logger. Left there, a later test in the same process renders every log line with it, and one a Temporal
+    workflow writes (a failure, with its traceback) can take longer than the workflow's 2 s deadlock limit, so the
+    workflow retries until the test times out.
+    """
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    quiet = {name: logging.getLogger(name).level for name in QUIET_LIBRARIES}
+    config = structlog.get_config()
+    yield
+    root.handlers[:], root.level = handlers, level
+    for name, quiet_level in quiet.items():
+        logging.getLogger(name).setLevel(quiet_level)
+    structlog.configure(**config)
+    structlog.contextvars.clear_contextvars()
 
 
 @pytest.fixture(autouse=True, scope="session")
