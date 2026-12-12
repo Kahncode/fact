@@ -13,7 +13,7 @@ from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.runners import docker_cache, docker_cli
 from fact.worker.runners.base import RunnerError, lfs_hooks
 from fact.worker.runners.docker_cli import WORKSPACE, container_name
-from fact.worker.runners.local import commit_identity
+from fact.worker.runners.local_clones import commit_identity
 from fact.worker.runners.repo_cache import clone
 from fact.worker.runners.workspace_files import SHALLOW_CLONE, WORKSPACE_MD, folder
 
