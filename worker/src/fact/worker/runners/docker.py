@@ -17,30 +17,22 @@ runs from the harness volume, filled once per runner and SHA and mounted read-on
 
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from datetime import datetime
-from pathlib import Path, PurePath, PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from fact.core.activity_contract import runner_queue
 from fact.core.factory_sha import factory_sha
 from fact.core.logging import get_logger
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
-from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
+from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners import docker_cache, docker_cli, sandbox_harness, sandbox_tools
-from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError, lfs_hooks
+from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, ExecOptions, container_name
-from fact.worker.runners.local import commit_identity, github_url
-from fact.worker.runners.repo_cache import clone
+from fact.worker.runners.docker_clones import DockerClones
+from fact.worker.runners.local import github_url
 from fact.worker.runners.sandbox_git import AGENT_HELPER, CHECK_GIT, FACT_GIT, TOKEN_ENV
-from fact.worker.runners.workspace_files import (
-    SHALLOW_CLONE,
-    WORKSPACE_MD,
-    check_repos,
-    check_run_id,
-    folder,
-    run_lock,
-    workspace_md,
-)
+from fact.worker.runners.workspace_files import WORKSPACE_MD, check_repos, check_run_id, run_lock, workspace_md
 
 log = get_logger(__name__)
 
@@ -50,7 +42,7 @@ _GIT_ENV = {"GIT_TERMINAL_PROMPT": "0"}
 _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 
-class DockerRunner:
+class DockerRunner(DockerClones):
     """
     Implements `Runner` for a project version whose pool its runner runs `docker`; its handles name the pool's queue.
 
@@ -113,30 +105,6 @@ class DockerRunner:
                 return handle
             return await self._create(spec, image)
 
-    async def _finished_workspace(self, spec: WorkspaceSpec) -> WorkspaceHandle | None:
-        """Read back the handle of a workspace an earlier attempt finished (`WORKSPACE.md` written); None otherwise."""
-        container = container_name(spec.run_id)
-        code, _ = await docker_cli.docker(["container", "inspect", "--format", "{{.Id}}", container])
-        if code != 0:
-            return None
-        try:
-            await self._run(spec.run_id, ["test", "-f", str(WORKSPACE / WORKSPACE_MD)], WORKSPACE, {})
-            branches = {
-                repo.full_name: await self._git(spec.run_id, ["branch", "--show-current"], _clone(repo.full_name), {})
-                for repo in spec.repos
-            }
-        except RunnerError:
-            return None
-        if not all(branches.values()):
-            return None
-        return self._handle(spec, branches)
-
-    def _handle(self, spec: WorkspaceSpec, branches: dict[str, str]) -> WorkspaceHandle:
-        repos = {repo.full_name: str(_clone(repo.full_name)) for repo in spec.repos}
-        return WorkspaceHandle(
-            run_id=spec.run_id, root=str(WORKSPACE), task_queue=self.task_queue, repos=repos, branches=branches
-        ).model_copy(update={"job_started_at": self.job_started_at})
-
     async def _create(self, spec: WorkspaceSpec, image: str) -> WorkspaceHandle:
         await docker_cli.remove(spec.run_id)  # a retry after a crash mid-prepare finds this run's half-made one
         try:
@@ -173,51 +141,6 @@ class DockerRunner:
             raise
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
         return self._handle(spec, branches)
-
-    async def _clone(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
-        """
-        Clone in full (LFS included) and check out the task branch: from `origin/<branch>` if pushed, else new.
-
-        Each network command (the clone, the checkout that downloads LFS objects) gets its own fresh token, so a long
-        prepare never outlives the one it started with. A shallow spec clones only each branch's tip, blobless, and
-        skips LFS smudging, so its checkout downloads no LFS object.
-        """
-        run_id = spec.run_id
-        clone = _clone(repo.full_name)
-        url = self.remote_url(repo.full_name)
-        depth = list(SHALLOW_CLONE) if spec.shallow else []
-        argv = ["clone", "--no-checkout", *depth, url, str(clone)]
-        await self._git(run_id, argv, WORKSPACE, await self._token_env(run_id, full_names))
-        skip = ["--skip-smudge"] if spec.shallow else []  # a light clone leaves LFS files as pointers
-        await self._git(run_id, [*lfs_hooks(clone), "lfs", "install", "--local", *skip], clone, {})
-        remote_branch = f"refs/remotes/origin/{repo.branch}"
-        try:
-            await self._git(run_id, ["rev-parse", "--verify", "--quiet", remote_branch], clone, {})
-            resumed = True
-        except RunnerError:
-            resumed = False
-        start = f"origin/{repo.branch}" if resumed else f"origin/{repo.default_branch}"
-        checkout = ["checkout", "--no-track", "-B", repo.branch, start]
-        await self._git(run_id, checkout, clone, await self._token_env(run_id, full_names))  # LFS smudges here
-        name, email = await commit_identity(self._github, self._settings)
-        await self._git(run_id, ["config", "user.name", name], clone, {})
-        await self._git(run_id, ["config", "user.email", email], clone, {})
-        log.info("repo_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
-        return repo.branch
-
-    async def _worktree(self, spec: WorkspaceSpec, repo: RepoCheckout, blobless: Mapping[str, bool]) -> str:
-        """Check the task branch out in a clone of the read-only cache at `/repos` sharing its objects (`repo_cache`)."""
-        run_id, full_names = spec.run_id, [r.full_name for r in spec.repos]
-
-        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:
-            env = await self._token_env(run_id, full_names) if network else {}
-            return await self._git(run_id, args, PurePosixPath(cwd), env)
-
-        identity = await commit_identity(self._github, self._settings)
-        checkout = docker_cache.cached_checkout(spec, repo, self.remote_url(repo.full_name))
-        resumed = await clone(git, checkout, identity, blobless=blobless[repo.full_name])
-        log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed)
-        return repo.branch
 
     async def _write(self, run_id: str, path: PurePosixPath, text: str) -> None:
         """Write a file in the container and rename it into place, so a half-written one never counts."""
@@ -310,7 +233,3 @@ class DockerRunner:
         async with run_lock(self._lock_path(handle.run_id)):
             await docker_cli.remove(handle.run_id)
         log.info("workspace_removed", run_id=handle.run_id)
-
-
-def _clone(full_name: str) -> PurePosixPath:
-    return WORKSPACE / folder(full_name)

@@ -12,7 +12,7 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import repos_volume
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
-from fact.worker.runners import DockerRunner, ExecExit, ExecLine, docker, docker_cache
+from fact.worker.runners import DockerRunner, ExecExit, ExecLine, docker_cache, docker_clones
 from fact.worker.runners.docker_cli import cache_container, container_name, volume_name
 from fact.worker.runners.repo_cache import CachedCheckout, Git
 from filelock import Timeout
@@ -131,7 +131,7 @@ async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(
     runner: DockerRunner, run_id: str, settings: Settings, pool: RunnerPool, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lock = docker_cache.lock(settings.workspaces_dir, repos_volume(pool.name, [FULL_NAME]))
-    real_clone = docker.clone
+    real_clone = docker_clones.clone
     held: list[bool] = []
 
     async def clone(git: Git, checkout: CachedCheckout, identity: tuple[str, str], *, blobless: bool) -> bool:
@@ -144,7 +144,7 @@ async def test_the_clone_in_the_sandbox_runs_holding_the_cache_volume_s_lock(
             held.append(False)
         return await real_clone(git, checkout, identity, blobless=blobless)
 
-    monkeypatch.setattr(docker, "clone", clone)
+    monkeypatch.setattr(docker_clones, "clone", clone)
     await runner.prepare(_spec(run_id))
 
     assert held == [True]  # no refresh of the volume can reset the cache while the clone reads it
