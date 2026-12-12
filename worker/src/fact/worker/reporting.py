@@ -18,27 +18,26 @@ transport cannot send again is retried here on 502/503/504 for as long.
 
 import asyncio
 import tempfile
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import httpx
-from fact.core.artifacts import scrubbed, step_key
-from fact.core.enums import StepExecutor, StepOutcome, StepStatus
+from fact.core.artifacts import step_key
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ScrubbedField, scrubbed_posts
-from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
+from fact.core.http_retry import WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.secrets import Held, SecretsError, scrub_held
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
-from fact.worker import presigned
 from fact.worker.cancellation import cancellation
 from fact.worker.live_output import LIVE_INTERVAL, LiveOutput
 from fact.worker.push_check import PushFinding
 from fact.worker.scrubbed_output import ScrubbedCopy
 from fact.worker.scrubbed_posts import push_warning, pushed_notification, scrub_warning, scrubbed_notification
+from fact.worker.step_api import StepApi, _now
 
 log = get_logger(__name__)
 
@@ -46,14 +45,8 @@ API_PREFIX = "/api/v1"
 LOG_NAME = "output.log"
 TRANSCRIPT_NAME = "transcript.jsonl"  # the agent's raw output, as its harness printed it
 EVENTS_NAME = "events.jsonl"  # fact's transcript events of an agent step (`fact.core.harness_protocol`)
-SERVER_ERROR = 500
-RETRIES = 1  # one retry after the first failed call
 DEFAULT_LOG_DIR = Path(tempfile.gettempdir()) / "fact-steps"
 OUTPUT_NAMES = (LOG_NAME, TRANSCRIPT_NAME, EVENTS_NAME)  # a step's live outputs, uploaded as scrubbed copies
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class StepContext:
@@ -163,21 +156,7 @@ class StepContext:
         self._log_file.close()
 
 
-def _usage_fields(usage: Usage) -> dict[str, Any]:
-    """Return the step's usage as reported; a cost nobody reported is sent as an explicit null, never 0."""
-    return {
-        "tokens_in": usage.tokens_in,
-        "tokens_out": usage.tokens_out,
-        "cache_read_tokens": usage.cache_read_tokens,
-        "cache_write_tokens": usage.cache_write_tokens,
-        "cost_usd": None if usage.cost_usd is None else str(usage.cost_usd),
-        "usage_partial": usage.partial,
-        "turns": usage.turns,
-        "peak_context_tokens": usage.peak_context_tokens,
-    }
-
-
-class StepReporter:
+class StepReporter(StepApi):
     def __init__(  # noqa: PLR0913
         self,
         api_base_url: str,
@@ -292,147 +271,3 @@ class StepReporter:
         else:  # the same key: one per step, whatever found it
             notification = pushed_notification(ctx.run_id, step, ctx.pushed_secrets)
         await self._send("notify secret_scrubbed", "POST", "/notifications", json=notification.model_dump(mode="json"))
-
-    async def _create_step(  # noqa: PLR0913, PLR0917
-        self,
-        run_id: str,
-        stage_id: str,
-        executor: StepExecutor,
-        attempt: int,
-        harness: str | None,
-        model: str | None,
-        started: datetime,
-        *,
-        name: str | None = None,
-    ) -> str | None:
-        body = {
-            "stage_id": stage_id,
-            "name": name,
-            "executor": executor,
-            "attempt": attempt,
-            "queued_at": started.isoformat(),
-            "started_at": started.isoformat(),
-            "harness": harness,
-            "model": model,
-        }
-        response = await self._send("create step", "POST", f"/runs/{run_id}/steps", json=body)
-        try:
-            return response.json()["id"] if response is not None else None
-        except ValueError, KeyError, TypeError:
-            log.warning("report_failed", what="create step", error="unexpected response body")
-            return None
-
-    async def _patch_step(
-        self,
-        step_id: str,
-        result: StepResult,
-        log_ref: str | None,
-        transcript_ref: str | None,
-        started: datetime,
-    ) -> None:
-        body: dict[str, Any] = {
-            "status": StepStatus.FINISHED,
-            "outcome": result.outcome,
-            "started_at": started.isoformat(),
-            "ended_at": _now().isoformat(),
-            **_usage_fields(result.usage),
-            "outputs": result.outputs,
-        }
-        if log_ref is not None:
-            body["log_ref"] = log_ref
-        if transcript_ref is not None:
-            body["transcript_ref"] = transcript_ref
-        await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
-
-    async def send_inputs(
-        self, step_id: str, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None
-    ) -> None:
-        body: dict[str, Any] = {"inputs": inputs}
-        if instructions:
-            body["instructions"] = instructions
-        await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json=body)
-
-    async def download_text(self, key: str) -> str | None:
-        """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
-        data = await self.download(key)
-        return data.decode("utf-8", errors="replace") if data is not None else None
-
-    async def download(self, key: str) -> bytes | None:
-        """Read an artifact through a presigned URL; None (after one retry) if refused or unreachable."""
-        if (url := await self._presign("download artifact", key, "GET")) is None:
-            return None
-        response = await self._send("download artifact", "GET", url, storage=lambda: ())
-        return response.content if response is not None else None
-
-    async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
-        """
-        Upload a file through a presigned URL, scrubbed whole unless it already is; False when it was not.
-
-        Not uploaded: the scan failed, or the store refused or was out of reach (after one retry). It stays on disk.
-        """
-        if scrubbed:
-            return await self._upload_file(key, path)
-        try:
-            data = await asyncio.to_thread(self._scrubbed, path)
-        except (OSError, SecretsError) as exc:
-            log.warning("report_failed", what="scrub artifact", error=str(exc) or type(exc).__name__)
-            return False
-        with tempfile.TemporaryDirectory(prefix="fact-upload-") as folder:
-            clean = Path(folder) / path.name
-            await asyncio.to_thread(clean.write_bytes, data)
-            return await self._upload_file(key, clean)
-
-    def _scrubbed(self, path: Path) -> bytes:
-        return scrubbed(path.read_bytes(), self.held())
-
-    async def _upload_file(self, key: str, path: Path) -> bool:
-        if (url := await self._presign("upload artifact", key, "PUT")) is None:
-            return False
-        size = (await asyncio.to_thread(path.stat)).st_size
-        response = await self._send("upload artifact", "PUT", url, storage=lambda: (path, size))
-        return response is not None
-
-    async def _presign(self, what: str, key: str, method: Literal["GET", "PUT"]) -> str | None:
-        response = await self._send(what, "POST", presigned.URLS_PATH, json=presigned.presign_body(key, method))
-        try:
-            return str(response.json()["url"]) if response is not None else None
-        except ValueError, KeyError, TypeError:
-            log.warning("report_failed", what=what, error="unexpected response body")
-            return None
-
-    async def _send(
-        self,
-        what: str,
-        method: str,
-        path: str,
-        storage: Callable[[], tuple[()] | tuple[Path, int]] | None = None,
-        **kwargs: Any,  # noqa: ANN401
-    ) -> httpx.Response | None:
-        """
-        One API call with one retry (more while the API restarts). Never raises: returns None and logs a warning.
-
-        With `storage`, `path` is a presigned URL, sent without the API client's headers: `storage()` gives the file
-        and size to upload, or nothing for a download, each attempt anew (a fresh upload stream each time).
-        """
-        deadline, delay, retries = time.monotonic() + self._policy.budget_s, self._policy.first_delay_s, 0
-        while True:
-            try:
-                if storage is not None:
-                    request = presigned.storage_request(self._http, method, path, *storage())
-                    response = await self._http.send(request, auth=None)  # the URL is its own credential
-                else:
-                    request = self._http.build_request(method, self._base + path, **kwargs)
-                    response = await self._http.send(request)
-                response.raise_for_status()
-            except (httpx.HTTPError, OSError) as exc:
-                log.warning("report_failed", what=what, attempt=retries + 1, error=str(exc) or type(exc).__name__)
-                status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-                if status in RETRY_STATUSES and time.monotonic() < deadline:  # the API restarting
-                    await self._sleep(delay)
-                    delay = self._policy.next_delay(delay)
-                    continue
-                if (status is not None and status < SERVER_ERROR) or retries >= RETRIES:
-                    return None  # a 4xx will not succeed on retry
-                retries += 1
-            else:
-                return response
