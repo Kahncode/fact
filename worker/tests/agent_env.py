@@ -145,13 +145,14 @@ class Env:
         client: AsyncClient | None = None,
         *,
         own_command: bool = False,
-        follow_interval: float = 0.02,
+        follow_interval: float | None = 0.02,
         **reporter: float,
     ) -> AgentActivities:
         """
         Return the activities running `harness`; with `own_command`, the step's harness value names its command.
 
-        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll.
+        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll; None
+        follows at the step's own pace (an interactive turn's, or a background step's).
         """
         harness.folder = harness.folder or self.tmp_path
         logs = StepReporter("http://test", client or self.client, log_dir=self.tmp_path / "logs", **reporter)

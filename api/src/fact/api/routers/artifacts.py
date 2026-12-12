@@ -3,8 +3,10 @@ Artifacts (`19-cloud.md`, Credentials stay where they belong).
 
 A runner asks for presigned URLs of its own runs' artifacts (`POST /artifact-urls`) and uploads and downloads through
 them, straight to the store: Supabase Storage hosted, the API's own `/presigned` routes on the local folder
-(`fact.api.routers.presigned`). The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are
-the factory's own (the control worker's handoff note), through the API: `PUT` stores a text scrubbed
+(`fact.api.routers.presigned`). After a live upload that should not wait a second to be seen (an interactive turn's
+transcript events) it says so (`POST /artifact-writes`), which wakes the output streams reading that file at once,
+whatever the store. The UI reads through `GET /artifacts/{key}`. The `PUT`, `PATCH` and `HEAD` routes are the
+factory's own (the control worker's handoff note), through the API: `PUT` stores a text scrubbed
 (`fact.core.artifacts`), while a runner's presigned upload and live append hold what it scrubbed itself.
 """
 
@@ -62,11 +64,25 @@ class ArtifactUrl(BaseModel):
     expires_at: datetime
 
 
+class ArtifactWrite(BaseModel):
+    """A running step's live output a runner just uploaded through a presigned URL."""
+
+    key: str
+
+
 def _key(key: str) -> str:
     try:
         return validate_key(key)
     except InvalidArtifactKeyError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc)) from exc
+
+
+def _live_key(key: str) -> str:
+    """Return `key` when it names a running step's live output; 400 otherwise."""
+    _key(key)
+    if PurePosixPath(key).name not in LIVE_NAMES or not key.startswith("runs/"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {', '.join(LIVE_NAMES)} are live outputs")
+    return key
 
 
 def download_headers(key: str) -> tuple[str, str, dict[str, str]]:
@@ -121,6 +137,20 @@ async def presign_artifact(body: ArtifactUrlRequest, request: Request, store: St
     return ArtifactUrl(url=url, method=body.method, expires_at=expires_at)
 
 
+@router.post("/artifact-writes", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_204_NO_CONTENT)
+async def artifact_written(body: ArtifactWrite, request: Request, session: Session) -> Response:
+    """
+    Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
+
+    Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
+    storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+    """
+    key = _live_key(body.key)
+    await require_artifact_pool(request, session, key)
+    request.app.state.broker.touch(key)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
 @router.put("/artifacts/{key:path}", dependencies=[RUNNER, runner(run=True)], status_code=status.HTTP_204_NO_CONTENT)
 async def put_artifact(key: str, request: Request, store: Store, session: Session) -> Response:
     _key(key)  # 400 on a bad key before reading the body
@@ -150,9 +180,7 @@ async def append_artifact(
     Bytes already written are skipped, so a retried chunk is accepted and ignored. An offset past the end is refused
     (409, with the current size to resend from).
     """
-    _key(key)
-    if PurePosixPath(key).name not in LIVE_NAMES or not key.startswith("runs/"):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Only a step's {', '.join(LIVE_NAMES)} take appends")
+    _live_key(key)
     await require_artifact_pool(request, session, key)
     if not isinstance(store, LocalArtifactStore):  # S3 has no append: a runner uploads whole files, presigned
         raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Appends need the local store: upload a presigned PUT")

@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from fact.core.harness_protocol import MessageEvent
+from fact.core.harness_protocol import MessageEvent, TextDeltaEvent
 from fact.worker.turn_timing import TurnTiming
 
 MESSAGE_AT = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
@@ -41,3 +41,17 @@ def test_a_step_without_a_persons_message_logs_nothing_and_a_missing_model_time_
     assert TurnTiming(MESSAGE_AT, clock=lambda: clock.now).lines() == [
         "turn took 2.0 s; the harness reported no model time"
     ]
+
+
+def test_a_turn_logs_how_long_its_first_text_delta_took_from_the_harness_to_the_api() -> None:
+    clock = Clock()
+    timing = TurnTiming(MESSAGE_AT, clock=lambda: clock.now)
+    clock.advance(3)
+    timing.on_event(TextDeltaEvent(text="On", at=clock.now))  # written by the harness
+    clock.advance(0.12)
+    timing.on_event(TextDeltaEvent(text=" it"))
+    timing.reached_api()  # the push that carried them
+    clock.advance(1)
+    timing.reached_api()  # later pushes change nothing
+
+    assert "first text delta reached the API 120 ms after the harness wrote it" in timing.lines()

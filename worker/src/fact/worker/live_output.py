@@ -8,6 +8,10 @@ another try's bytes as a prefix of this one's. Its first upload goes at once, ev
 the artifact. A larger file is sent less often (at most `LIVE_RATE` bytes a second on average), so a long transcript
 costs no more bandwidth than a short one. It is best effort: a failed scan or send is tried again on the next tick,
 and the upload at step end stays the final reconcile (`flush(final=True)`, the job log's).
+
+`push` sends one file now, between ticks, and tells the API it did (`POST /artifact-writes`), which wakes the output
+streams reading it at once: on S3 the API never sees the upload itself. An interactive turn pushes its transcript
+events each time it reads some (`fact.worker.harness_session`), so a person reads the reply as it is written.
 """
 
 import asyncio
@@ -25,6 +29,7 @@ log = get_logger(__name__)
 
 LIVE_INTERVAL = 1.0  # seconds between looks
 LIVE_RATE = 512 * 1024  # bytes a second a file's uploads average at most
+WRITES_PATH = "/artifact-writes"  # where a push tells the API it uploaded
 URL_REUSE = 60.0  # seconds a presigned URL is used before asking for a new one (they live longer)
 
 
@@ -64,19 +69,42 @@ class LiveOutput:
 
     async def flush(self, *, final: bool = False) -> None:
         """Upload each file that grew since its last upload, once its turn has come; `final` sends every line now."""
-        for key, copy in self._files.items():
-            try:
-                await asyncio.to_thread(copy.catch_up, final=final)
-            except SecretsError as exc:
-                log.warning("live_output_unscanned", key=key, error=str(exc))
+        for key in self._files:
+            await self._send(key, final=final)
+
+    async def push(self, key: str) -> bool:
+        """
+        Upload `key`'s file now if it grew and its turn has come, then wake the API's streams reading it.
+
+        Return whether it was uploaded. Best effort, as every live upload: what it did not send goes on the next tick.
+        """
+        if not await self._send(key, final=False):
+            return False
+        try:
+            response = await self._http.post(self._api + WRITES_PATH, json={"key": key})
+        except httpx.HTTPError as exc:
+            log.debug("live_output_wake_failed", key=key, error=str(exc) or type(exc).__name__)
+        else:
+            if response.is_error:
+                log.debug("live_output_wake_failed", key=key, status=response.status_code)
+        return True
+
+    async def _send(self, key: str, *, final: bool) -> bool:
+        copy = self._files[key]
+        try:
+            await asyncio.to_thread(copy.catch_up, final=final)
+        except SecretsError as exc:
+            log.warning("live_output_unscanned", key=key, error=str(exc))
+        async with self._sending:  # sized under the lock: a push and a tick never send a shorter file last
             path, size = copy.path, _size(copy.path)
             due = final or self._clock() >= self._due[key]
-            if size == self._sent[key] or not due:
-                continue
-            async with self._sending:
-                if key not in self._retired and await self._put(key, path, size):
-                    self._sent[key] = size
-                    self._due[key] = self._clock() + size / self._rate
+            if size == self._sent[key] or not due or key in self._retired:
+                return False
+            if not await self._put(key, path, size):
+                return False
+            self._sent[key] = size
+            self._due[key] = self._clock() + size / self._rate
+            return True
 
     async def retire(self, key: str) -> None:
         """
