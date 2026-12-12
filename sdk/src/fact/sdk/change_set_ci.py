@@ -33,7 +33,6 @@ if TYPE_CHECKING:
 # how a CI loop ended: green, a PR conflicting with its base (merge the base), or for a person: out of fixes, CI never
 # finished, or a fix that did not pass (`RunEndCause`)
 CIOutcome = Literal["passed", "conflict", "out_of_attempts", "timed_out", "not_passed"]
-MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 
 
 def heads(prs: list[PRRef]) -> dict[tuple[str, int], str]:

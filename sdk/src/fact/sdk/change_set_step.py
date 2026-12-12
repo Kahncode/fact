@@ -64,8 +64,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
     from fact.sdk.change_set import first_repo
-    from fact.sdk.change_set_ci import MAX_BASE_SYNCS
-    from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, ChangeSetFlow
+    from fact.sdk.change_set_flow import MAX_APPROVED_SYNCS, MAX_BASE_SYNCS, ChangeSetFlow
     from fact.sdk.changes import skips_without_change
     from fact.sdk.classify import CLASSIFY_STAGE, LABEL_STAGE
     from fact.sdk.pull_requests import CI_STAGE, FIX_CI_STAGE, OPEN_PR_STAGE

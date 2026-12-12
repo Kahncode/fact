@@ -49,7 +49,7 @@ from fact.core.activity_contract import (
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import BranchHead, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
-from fact.sdk.change_set_ci import MAX_BASE_SYNCS  # noqa: F401 - re-exported
+from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.activity_workers import activity_name, by_zone

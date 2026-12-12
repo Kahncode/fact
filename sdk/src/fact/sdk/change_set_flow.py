@@ -53,6 +53,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.review_wait import REVIEW_REPLY_STAGE, rework_context
 
+MAX_BASE_SYNCS = 2  # merges of the base per loop (a conflicting PR, a merge refused as out of date) before a person
 MAX_APPROVED_SYNCS = 5  # merges of the base after an approval, as `main` moves on, before the run ends `needs_human`
 AUTO_MERGE_OFF = "auto-merge is off for this workflow"
 MERGE_REFUSED = "GitHub refused the merge (such as branch protection requiring an approval, or CI not green)"
