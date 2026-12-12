@@ -35,8 +35,9 @@ WAIT_SECONDS = 20 * 60
 POLL_SECONDS = 15
 WORKFLOW = "ci.yaml"
 DEPLOY_JOB = "deploy"
-# Jobs a version bump's green CI does not need: the deploy itself, and the `.railway/` apply it replaces
-NOT_CI = {DEPLOY_JOB, "railway-apply"}
+# Jobs a version bump's green CI does not need: the deploy itself, the `.railway/` apply it replaces, and the Windows
+# check, which the deploy does not wait on (nor on `ci-ok`, which fails with it)
+NOT_CI = {DEPLOY_JOB, "railway-apply", "check-windows", "ci-ok"}
 RECENT_RUNS = 30
 
 

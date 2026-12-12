@@ -59,7 +59,9 @@ def test_linux_writes_a_user_unit_restarting_the_runner_enables_it_with_lingerin
 
     unit = tmp_path / "user" / ".config" / "systemd" / "user" / "fact-runner.service"
     text = unit.read_text(encoding="utf-8")
-    assert f"ExecStart={' '.join(f'"{a}"' for a in _service_argv(folder))}" in text
+    # quoted as the unit quotes them: a Windows path's backslashes are doubled
+    command = " ".join(runner_service._systemd_quote(a) for a in _service_argv(folder))  # noqa: SLF001
+    assert f"ExecStart={command}" in text
     assert "Restart=always" in text
     assert "WantedBy=default.target" in text
     assert os_commands.commands == [
