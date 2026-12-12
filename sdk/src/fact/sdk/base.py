@@ -29,6 +29,7 @@ with workflow.unsafe.imports_passed_through():
         STEER,
         GateAnswer,
         GitHubEvent,
+        SessionAck,
         SessionAction,
         SteeringInstruction,
         WorkflowStatus,
@@ -167,9 +168,9 @@ class FactWorkflow:
         self.fact_run.human.validate_answer(answer)
 
     @workflow.update(name=SEND_MESSAGE)
-    def send_message(self, action: SessionAction) -> None:
+    def send_message(self, action: SessionAction) -> SessionAck:
         """Act in the interactive step the run is in: send, edit, commit, apply or finish (`fact.sdk.interactive`)."""
-        self.fact_run.interactive.act(action)
+        return self.fact_run.interactive.act(action)
 
     @send_message.validator
     def _validate_send_message(self, action: SessionAction) -> None:

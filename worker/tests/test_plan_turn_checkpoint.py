@@ -1,4 +1,4 @@
-"""The `plan` workflow's checkpoint after each turn: recorded after the reply, refusing a send or commit, and a stop."""
+"""The `plan` workflow's checkpoint after each turn: recorded after the reply, refusing Commit plan, and a stop."""
 
 import asyncio
 
@@ -14,7 +14,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.conversation import AuthorType
 from fact.core.enums import RunOutcome
-from fact.core.gates import SessionActionType, SessionState
+from fact.core.gates import SessionActionType, SessionPhase, SessionState
 from fact.core.types import RunResult
 from gate_harness import until_status
 from plan_env import PROPOSAL, Plan, Planner, _act, _proposals, _start, _waiting
@@ -66,7 +66,7 @@ class HeldCheckpoint(Planner):
         return [*super().real(), self.checkpoint, self.write_handoff]
 
 
-async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_send_or_commit_meanwhile() -> None:
+async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_commit_meanwhile() -> None:
     planner, fakes = (
         HeldCheckpoint([{"reply": "Proposed.", "output": PROPOSAL, "plan_complete": True}]),
         FakeActivities(),
@@ -83,9 +83,10 @@ async def test_a_turns_reply_is_recorded_before_its_checkpoint_which_takes_no_se
             status = await until_status(handle, lambda s: s.session is not None)
             assert status.session is not None
             assert (status.session.state, status.session.reply) == (SessionState.THINKING, "Proposed.")
-            for action in (SessionActionType.SEND, SessionActionType.COMMIT):  # not against an unpushed branch
-                with pytest.raises(WorkflowUpdateFailedError):
-                    await _act(handle, action, "More")
+            assert status.session.phase == SessionPhase.CHECKPOINTING
+            with pytest.raises(WorkflowUpdateFailedError) as refused:  # not against an unpushed branch
+                await _act(handle, SessionActionType.COMMIT)
+            assert "thinking" in str(refused.value.cause)
             planner.release.set()
             assert (await _waiting(handle, 1)).can_commit
         finally:
