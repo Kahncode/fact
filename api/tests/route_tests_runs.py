@@ -72,7 +72,7 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}", "GET"): [
         "test_runs.test_create_and_get_run",
-        "test_runs.test_the_run_page_gets_what_the_run_needs_from_a_person",
+        "test_run_page.test_the_run_page_gets_what_the_run_needs_from_a_person",
     ],
     ("/api/v1/runs/{run_id}/slot", "POST"): [
         "test_start_next.test_a_run_waiting_gives_its_slot_to_a_task_and_gets_the_next_free_one_before_any_new_task"
