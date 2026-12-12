@@ -10,7 +10,8 @@ import temporal_server
 from fact.api.run_start import latest_handoff
 from fact.core.artifacts import LocalArtifactStore, handoff_key
 from fact.core.enums import OutputType, RunOutcome, RunStatus
-from fact.core.models import Project, Run, RunOutputRow, new_id
+from fact.core.model_columns import new_id
+from fact.core.models import Project, Run, RunOutputRow
 from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import FastAPI
 from httpx import AsyncClient

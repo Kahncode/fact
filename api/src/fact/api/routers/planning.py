@@ -35,7 +35,7 @@ from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field

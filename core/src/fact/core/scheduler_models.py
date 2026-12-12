@@ -1,0 +1,63 @@
+"""
+ORM models of the scheduler (`fact.api.scheduler`): its switch, the pool locks, and the retired usage gate's answer.
+
+Only Postgres-compatible column types, like `fact.core.models`.
+"""
+
+from datetime import datetime
+from typing import Any
+
+from fact.core.db import Base
+from fact.core.model_columns import _ts
+from sqlalchemy import JSON, Boolean, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+
+class SchedulerSwitch(Base):
+    """Dev only: whether `start_next` starts new work (`fact scheduler on|off`); one row (`id` 1), none means on."""
+
+    __tablename__ = "scheduler_switch"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    on: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
+class UsageGateAnswer(Base):
+    """
+    Retired: the API's usage gate kept its last answer here (table `usage_gate`).
+
+    Nothing reads or writes it since runners advertise their capacity (`fact.core.capacity`); the table stays until a
+    breaking migration drops it.
+    """
+
+    __tablename__ = "usage_gate"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
+    stalls: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
+class PoolLock(Base):
+    """
+    The lease that serializes `start_next` for one runner pool (`fact.api.pool_lock`): a row while a call holds it.
+
+    `again` asks the holder to run once more before it lets go: a call that found the pool held set it.
+    """
+
+    __tablename__ = "pool_locks"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    holder: Mapped[str] = mapped_column(String(32))
+    expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
+    again: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PoolRequest(Base):
+    """On Postgres, `PoolLock.again`: a call found the pool's advisory lock held (`fact.api.pool_advisory`)."""
+
+    __tablename__ = "pool_requests"
+
+    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
+    requested_at: Mapped[datetime] = _ts(nullable=False, default_now=True)

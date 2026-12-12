@@ -61,11 +61,13 @@ from fact.core.generations import refused_incompatible
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run, new_id
+from fact.core.model_columns import new_id
+from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.project_config import ConfigError, incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import ProjectRef, Settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_session_task
 from fact.core.tasks.issue_trust import describe
 from fact.core.temporal_namespaces import project_namespace

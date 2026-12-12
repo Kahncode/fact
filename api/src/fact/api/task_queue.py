@@ -30,8 +30,8 @@ from fact.api.mirror.trust import distrust_of
 from fact.api.scheduler import preview
 from fact.api.tracker_links import task_url
 from fact.core.holds import NEEDS_HUMAN
-from fact.core.models import MirroredTask
 from fact.core.scheduler import Hold, PlannedTask, hold_detail
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue, parse_key
 from fact.core.tasks.github_fields import IDEA_LABEL, complexity, task_type
 from fact.core.tasks.issue_trust import describe

@@ -15,7 +15,7 @@ from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.models import utcnow
+from fact.core.model_columns import utcnow
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient

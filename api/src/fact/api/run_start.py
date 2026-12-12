@@ -35,9 +35,10 @@ from fact.core.experiments import RunExperiments, assign
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Repository, Run
+from fact.core.models import Project, Repository, Run
 from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig, project_pool
 from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages

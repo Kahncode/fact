@@ -33,7 +33,8 @@ from fact.api.deps import get_session
 from fact.api.human_needs import human_needs
 from fact.api.notification_resolve import key_prefix, notification_created, read_resolves, resolve
 from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
-from fact.core.models import Notification, Project, Run, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Project, Run
 from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, model_validator

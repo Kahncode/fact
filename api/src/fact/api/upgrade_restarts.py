@@ -13,7 +13,8 @@ from typing import Literal
 
 from fact.core.enums import RunStatus
 from fact.core.generations import SHORT_SHA
-from fact.core.models import Project, Run, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Run
 from fact.core.version_models import FactoryVersion, UpgradeRestart
 from pydantic import BaseModel
 from sqlalchemy import or_, select

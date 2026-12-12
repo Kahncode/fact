@@ -6,7 +6,8 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
-from fact.core.models import MirroredTask, Project, Run, RunOutputRow, Step
+from fact.core.models import Project, Run, RunOutputRow, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select

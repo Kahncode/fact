@@ -18,7 +18,7 @@ from fact.api.auth.policy import runner
 from fact.api.auth.scope import require_run_project
 from fact.api.deps import get_session
 from fact.core.follow_ups import OpenTask, OpenTasks, OpenTaskState
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select

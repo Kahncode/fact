@@ -25,7 +25,7 @@ from fact.api.sync.changes import PER_PAGE, cursor_of
 from fact.api.sync.github import repo_client
 from fact.core.github.app_models import split_full_name
 from fact.core.logging import get_logger
-from fact.core.models import TaskCursor
+from fact.core.task_mirror_models import TaskCursor
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)

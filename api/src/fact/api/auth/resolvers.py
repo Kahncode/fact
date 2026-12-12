@@ -20,7 +20,8 @@ from http import HTTPStatus
 
 from fact.api.mirror import store as mirror_store
 from fact.core.factory_project import is_factory
-from fact.core.models import MirroredTask, Project, Run, Step
+from fact.core.models import Project, Run, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

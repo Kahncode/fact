@@ -20,7 +20,8 @@ from fact.api.routers.run_start import RunStart, RunStarted
 from fact.api.scheduler import BUSY, LEASE_LOST, OFF, start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.models import PoolLock, Run
+from fact.core.models import Run
+from fact.core.scheduler_models import PoolLock
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient

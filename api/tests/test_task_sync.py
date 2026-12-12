@@ -12,8 +12,9 @@ from fact.api.sync import hydrate
 from fact.api.sync.actions import PARENT_CLOSED
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import SyncReport, sync_pass
-from fact.core.models import MirroredTask, Project, TaskCursor
+from fact.core.models import Project
 from fact.core.settings import CONFIG_VAR, Settings, TaskSyncSettings, reset_settings
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from issues_env import PROJECT, write_issues_config
 from mirror_github import FakeApp, HomeGitHub, MirrorGitHub

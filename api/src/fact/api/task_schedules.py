@@ -21,10 +21,10 @@ from fact.api.tracker_links import GITHUB
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
 from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, next_fire, temporal_schedule_id
 from fact.core.settings import Settings, project_path
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, parse_key
 from fastapi import HTTPException
 from sqlalchemy import func, select

@@ -16,8 +16,8 @@ from dataclasses import dataclass, field
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
 from fact.core.schedule_config import TEMPORAL_SCHEDULE_PREFIX, temporal_schedule_id
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.base import INTERNAL_PREFIX
 from fastapi import HTTPException
 from sqlalchemy import or_, select

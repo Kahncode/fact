@@ -54,9 +54,10 @@ from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key
 from fact.core.tasks.github_fields import IDEA_LABEL, PLANNED_LABEL, READY_LABEL, acceptance_criteria
 from fact.core.tasks.views import is_running, open_state

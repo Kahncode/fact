@@ -29,7 +29,7 @@ from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.github import GitHubError, GitHubNotFoundError
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, TaskCursor
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.tasks.github_fields import READY_LABEL
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError

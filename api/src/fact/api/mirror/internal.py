@@ -19,7 +19,7 @@ from fact.api.mirror.store import find
 from fact.api.notification_resolve import task_released
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskView, is_internal, parse_key
 from fact.core.tasks.github_fields import acceptance_criteria
 from fact.core.types import Task

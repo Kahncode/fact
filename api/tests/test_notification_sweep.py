@@ -7,7 +7,8 @@ from http import HTTPStatus
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.notification_sweep import resolve_stale
 from fact.api.task_needs import task_needs
-from fact.core.models import MirroredTask, Notification, Step
+from fact.core.models import Notification, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 
