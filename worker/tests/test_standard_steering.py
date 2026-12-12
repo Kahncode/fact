@@ -40,7 +40,8 @@ from fact.sdk.sessions import INTERRUPTED
 from fact.sdk.steering import STEERING_HEADING
 from gate_harness import answer, open_gate
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import STANDARD, FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, workers
 from standard_inputs import run_input
 from standard_question_fakes import blocked
 from temporal_env import terminate_if_running, time_skipping_env

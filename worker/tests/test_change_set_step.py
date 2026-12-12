@@ -22,7 +22,8 @@ from fact.core.types import RunResult
 from fact.sdk.pull_requests import CI_POLL
 from slot_workflows import OWN_TITLE, DescribedByTheProject
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, run_standard, workers
+from standard_fakes import FakeActivities
+from standard_harness import run_standard, workers
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio.api.enums.v1 import EventType

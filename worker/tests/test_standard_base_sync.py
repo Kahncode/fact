@@ -19,15 +19,8 @@ from fact.core.enums import NotificationType, RunEndCause, RunOutcome, StepOutco
 from fact.core.run_end import RunEnd
 from fact.core.types import RunResult
 from fact.sdk.base_sync import MAX_RESOLVE_ATTEMPTS
-from standard_harness import (
-    MAX_BASE_SYNCS,
-    MAX_FIX_ATTEMPTS,
-    FakeActivities,
-    agent_sessions,
-    checks,
-    finished,
-    run_standard,
-)
+from standard_fakes import FakeActivities
+from standard_harness import MAX_BASE_SYNCS, MAX_FIX_ATTEMPTS, agent_sessions, checks, finished, run_standard
 from standard_inputs import REPO
 from standard_pr_fakes import SyncScript
 from standard_results import finished_end
