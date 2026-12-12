@@ -33,10 +33,22 @@ def render_handoff(spec: HandoffInput) -> str:
         f"- Last stage reached: {stage}",
     ]
     for repo, sha in sorted(spec.pushed.items()):
-        lines.append(f"- Last pushed in {repo}: `{sha}`")
+        wip = " (a WIP commit: a step's uncommitted work, below)" if spec.wip.get(repo) == sha else ""
+        lines.append(f"- Last pushed in {repo}: `{sha}`{wip}")
     if spec.prs:
         lines.append("- Its PRs, reused by this run while open: " + ", ".join(pr.url for pr in spec.prs))
     lines.append("")
+    if wip := sorted(f"`{sha}` in {repo}" for repo, sha in spec.wip.items() if spec.pushed.get(repo) == sha):
+        lines.extend(
+            [
+                (
+                    f"Its last commit ({', '.join(wip)}) is WIP: a step that did not pass left that work uncommitted,"
+                    " and fact committed it as it was (`wip: ...`). It is unfinished, not a finished step: read its"
+                    " diff (`git show`), check what it does, then build on it and finish it."
+                ),
+                "",
+            ]
+        )
     if not spec.steps:
         lines.append("It ran no agent session.")
     for step in spec.steps:

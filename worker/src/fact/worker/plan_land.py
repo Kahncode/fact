@@ -39,14 +39,19 @@ async def stopped_merge(git: WorkspaceGit) -> list[str] | None:
     return sorted({line.strip() for line in lines if line.strip()}) if code == 0 else []
 
 
-async def commit_pending(git: WorkspaceGit, log: Callable[[str], None]) -> bool:
-    """Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks; whether it did."""
+async def commit_pending(git: WorkspaceGit, log: Callable[[str], None], message: str = PLANNING_COMMIT_MESSAGE) -> bool:
+    """
+    Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks; whether it did.
+
+    `message` is the commit's: a planning checkpoint's by default, or a failed step's uncommitted work
+    (`CheckpointInput.wip`).
+    """
     try:
         if not await git.lines("status", "--porcelain"):
             return False
         await git.lines("add", "--all")
-        log(f"$ git commit --no-verify -m {PLANNING_COMMIT_MESSAGE!r}")
-        for line in await git.lines("commit", "--no-verify", "--quiet", "-m", PLANNING_COMMIT_MESSAGE):
+        log(f"$ git commit --no-verify -m {message!r}")
+        for line in await git.lines("commit", "--no-verify", "--quiet", "-m", message):
             log(line)
     except RunnerError as exc:
         raise PushError(str(exc)) from exc

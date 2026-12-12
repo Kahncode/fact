@@ -33,12 +33,20 @@ failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_path
 is limited the same way with no path allowed (`limit_to((), read_only=True)`): any commit or any uncommitted or
 untracked file is refused.
 
+A step that ended without passing (`failed_error`, a stop, an interruption: `wip_message`) passes `wip` to its
+checkpoint, which first commits what each clone holds uncommitted as one `wip: <stage> #<attempt> ended <outcome>,
+uncommitted work` commit, then pushes it like any other, secret check included, so a session that dies mid-work (a
+usage limit, a crash, a timeout) loses none of its edits. Never under a path limit: its refusal and reset win.
+`wip` keeps, per repository, the last pushed commit when it is such a commit, which the handoff note names so the
+next run checks and builds on it; a later push there drops it.
+
 `CheckpointSteps` uses the run's `input`, `handle`, `workspace`, `activity`, `github_runner`, `checked_out`, `pushed_heads`, `pushed`,
 `attempts`, `claim_attempt`, `record` and `human.note_outcome`.
 """
 
 import asyncio
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError
@@ -60,7 +68,22 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human
 
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
 CHECKPOINT_STAGE = "checkpoint"
+
+
+def wip_message(stage_id: str, attempt: int, step: StepResult | None, *, stopped: bool) -> str:
+    """
+    Return the message of a step's WIP commit (`CheckpointSteps.checkpoint`); "" for a step that passed: no commit.
+
+    `step` is None when the step raised instead of returning: `stopped` when the run was stopped, else `interrupted`.
+    """
+    if step is not None and step.outcome == StepOutcome.PASSED:
+        return ""
+    outcome = str(step.outcome) if step is not None else ("stopped" if stopped else "interrupted")
+    return f"wip: {stage_id} #{attempt} ended {outcome}, uncommitted work"
 
 
 @dataclass
@@ -83,6 +106,11 @@ class CheckpointSteps(Component):
     )
     conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
+
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        # full name -> the last pushed commit, when it is a failed step's uncommitted work (for the handoff note)
+        self.wip: dict[str, str] = {}
 
     async def limit_to(self, paths: tuple[str, ...], *, read_only: bool = False) -> None:
         """
@@ -121,9 +149,12 @@ class CheckpointSteps(Component):
         self.limit = limit.outer if limit is not None else None
         return limit.outside if limit is not None else {}
 
-    async def checkpoint(self) -> bool:
+    async def checkpoint(self, *, wip: str = "") -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
+
+        With `wip` (`wip_message`, a step that did not pass) it first commits each clone's uncommitted work with that
+        message, unless a path limit runs or this is a planning checkpoint, which commits on its own.
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
         checkpoint that found a merge conflict did not. Shielded: a stop arriving meanwhile waits for the
@@ -139,7 +170,7 @@ class CheckpointSteps(Component):
         if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
             self.dirty = []
             return True
-        pushing = asyncio.create_task(self._push())
+        pushing = asyncio.create_task(self._push(wip))
         try:
             return await asyncio.shield(pushing)
         except asyncio.CancelledError:
@@ -182,7 +213,15 @@ class CheckpointSteps(Component):
         for name, paths in outside.items():
             self.limit.outside[name] = sorted({*self.limit.outside.get(name, []), *paths})
 
-    async def _push(self) -> bool:
+    def _note_wip(self, result: CheckpointResult) -> None:
+        """Keep each repository's pushed head that is a WIP commit; a newer push there is not one, so it drops it."""
+        for name, sha in result.pushed.items():
+            if result.wip.get(name) == sha:
+                self.wip[name] = sha
+            else:
+                self.wip.pop(name, None)
+
+    async def _push(self, wip: str) -> bool:
         run = self.run
         handle = run.handle
         if handle is None:
@@ -201,6 +240,7 @@ class CheckpointSteps(Component):
             read_only=limit is not None and limit.read_only,
             since=dict(limit.since) if limit is not None else {},
             since_trees=dict(limit.trees) if limit is not None else {},
+            wip=wip if self.limit is None and not self.planning else "",
         )
         # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
         call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
@@ -219,6 +259,7 @@ class CheckpointSteps(Component):
         self._note_outside(result.outside)
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
+        self._note_wip(result)
         if result.recorded:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             outcome = StepOutcome.PASSED
