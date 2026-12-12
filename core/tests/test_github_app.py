@@ -17,8 +17,8 @@ from fact.core.github import (
     GitHubAppConfigError,
     GitHubError,
     GitHubNotFoundError,
+    app_repositories,
 )
-from fact.core.github import app as github_app
 from fact.core.logging import configure_logging
 from fact.core.settings import Settings
 
@@ -213,7 +213,7 @@ async def test_installation_token_rejects_bad_names(gh: GitHubApp, fake: FakeGit
 async def test_reachable_repositories_lists_every_page(
     gh: GitHubApp, fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(github_app, "PAGE_SIZE", 2)
+    monkeypatch.setattr(app_repositories, "PAGE_SIZE", 2)
     fake.page_size = 2
     fake.installed = {"kahncode/fact", "kahncode/web", "Kahncode/api", "kahncode/zed"}
 

@@ -10,7 +10,8 @@ where it exists (`delete_branches`). A branch already gone is no error.
 from collections.abc import Sequence
 
 from fact.core.github import GitHubError, GitHubNotFoundError
-from fact.core.github.app import GitHubApp, split_full_name
+from fact.core.github.app import GitHubApp
+from fact.core.github.app_models import split_full_name
 from fact.core.logging import get_logger
 
 log = get_logger(__name__)

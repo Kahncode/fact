@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError, github_client
-from fact.core.github.app import AppInfo
+from fact.core.github.app_models import AppInfo
 from fact.core.holds import HELD_ENDS
 from fact.core.tasks import GitHubIssuesSource, TaskStatus
 from fact.core.tasks.events import NEEDS_HUMAN, report

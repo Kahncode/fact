@@ -12,7 +12,7 @@ from fact.api.schemas import LineRange
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.github import FACT_LABELS, GitHubAppConfigError, GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.github.app import AppInfo, Installation, InstallationToken
+from fact.core.github.app_models import AppInfo, Installation, InstallationToken
 from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import AsyncClient

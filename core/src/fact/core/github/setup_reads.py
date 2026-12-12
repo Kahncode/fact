@@ -12,7 +12,8 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 import httpx
-from fact.core.github.app import GitHubApp, split_full_name
+from fact.core.github.app import GitHubApp
+from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.github.labels import existing_labels
 from fact.core.repository_setup import MergePolicy, Read, RepositoryReads, RepositorySetup, checklist

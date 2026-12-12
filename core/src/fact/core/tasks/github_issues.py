@@ -25,7 +25,7 @@ from typing import Any
 
 import httpx
 from fact.core.github.access import GitHubAccess
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger

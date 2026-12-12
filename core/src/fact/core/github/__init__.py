@@ -1,14 +1,13 @@
 """GitHub access as the fact GitHub App."""
 
 from fact.core.github.access import GitHubAccess
-from fact.core.github.app import (
+from fact.core.github.app import GitHubApp, shared_app
+from fact.core.github.app_models import (
     AppInfo,
     BotIdentity,
-    GitHubApp,
     GitHubAppConfigError,
     Installation,
     InstallationToken,
-    shared_app,
     split_full_name,
 )
 from fact.core.github.authorship import app_bodies, bot_login, by_app

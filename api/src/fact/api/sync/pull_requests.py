@@ -26,7 +26,7 @@ from fact.api.sync.budget import SyncContext
 from fact.api.sync.github import repo_client
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunStatus
 from fact.core.github import GitHubError
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.models import Run, RunOutputRow, utcnow
