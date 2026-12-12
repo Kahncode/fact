@@ -27,10 +27,10 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_tasks.test_filters_narrow_the_list",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}", "GET"): [
-        "test_project_tasks.test_task_detail_has_its_runs_and_tracker_url"
+        "test_project_task_detail.test_task_detail_has_its_runs_and_tracker_url"
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/ready", "POST"): [
-        "test_project_tasks.test_mark_ready_adds_the_label_and_mirrors_it",
+        "test_project_task_ready.test_mark_ready_adds_the_label_and_mirrors_it",
         "test_internal_tasks.test_marked_planned_a_scheduled_task_ignores_its_fires_until_marked_ready",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/planned", "POST"): [
@@ -74,7 +74,7 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_task_drop.test_a_created_internal_task_closes_dropped_and_a_scheduled_or_session_task_is_refused",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/release", "POST"): [
-        "test_project_tasks.test_release_removes_the_hold_and_resolves_its_notification",
+        "test_project_task_ready.test_release_removes_the_hold_and_resolves_its_notification",
         "test_internal_tasks.test_a_held_scheduled_task_is_released_on_its_row",
     ],
     ("/api/v1/projects/{project}/tracker", "GET"): [
