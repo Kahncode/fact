@@ -43,8 +43,9 @@ def run_jobs(deploy: str | None, ci: str = "success", windows: str = "success") 
     """Return a CI run's jobs: `deploy` concluded as given (None: still queued), every CI job as `ci`."""
     return [
         {"name": "changes", "conclusion": "success"},
-        {"name": "check", "conclusion": ci},
-        {"name": "check-windows", "conclusion": windows},
+        {"name": "lint", "conclusion": "success"},
+        {"name": "test (1/2)", "conclusion": ci},
+        {"name": "test-windows (1/5)", "conclusion": windows},
         {"name": "ci-ok", "conclusion": "success" if ci == windows == "success" else "failure"},
         {"name": "railway-apply", "conclusion": "skipped"},
         {"name": "deploy", "conclusion": deploy},

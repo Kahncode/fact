@@ -36,8 +36,9 @@ POLL_SECONDS = 15
 WORKFLOW = "ci.yaml"
 DEPLOY_JOB = "deploy"
 # Jobs a version bump's green CI does not need: the deploy itself, the `.railway/` apply it replaces, and the Windows
-# check, which the deploy does not wait on (nor on `ci-ok`, which fails with it)
-NOT_CI = {DEPLOY_JOB, "railway-apply", "check-windows", "ci-ok"}
+# tests' shards (`test-windows (1/5)`...), which the deploy does not wait on (nor on `ci-ok`, which fails with them)
+NOT_CI = {DEPLOY_JOB, "railway-apply", "ci-ok"}
+NOT_CI_PREFIX = "test-windows"
 RECENT_RUNS = 30
 
 
@@ -80,7 +81,7 @@ def lost_deploys(runs: list[dict], jobs: Callable[[int], list[dict]]) -> list[st
         deploy = run_jobs.get(DEPLOY_JOB)
         if deploy is None or deploy["conclusion"] != "cancelled":  # GitHub spells the conclusion this way
             continue
-        ci = [job for name, job in run_jobs.items() if name not in NOT_CI]
+        ci = [job for name, job in run_jobs.items() if name not in NOT_CI and not name.startswith(NOT_CI_PREFIX)]
         if ci and all(job["conclusion"] == "success" for job in ci):
             lost.append(run["head_sha"])
     return lost

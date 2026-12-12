@@ -149,13 +149,15 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
             return path
         log.warning("pinned_checkout_replaced", project=project, path=str(path))
     # A leading dot: never a SHA, so a clone cut short is never taken; the pid: two workers never share one folder.
-    # The short SHA keeps the clone's own paths (its pack files) under Windows' 260-character limit.
+    # The short SHA keeps the clone's own paths (its pack files) under Windows' 260-character limit while it is made;
+    # renamed to the full SHA they can pass it (a deep data_dir), so the clone keeps `core.longpaths` (Git for
+    # Windows reads them all; elsewhere git ignores the key), else git finds no commit in it.
     partial = path.with_name(f".{sha[:12]}.{os.getpid()}.clone")
     for stale in (partial, path):
         if stale.exists():
             shutil.rmtree(stale, onexc=make_writable_and_retry)
     path.parent.mkdir(parents=True, exist_ok=True)
-    await _git(["clone", "--no-checkout", url, str(partial)], path.parent)
+    await _git(["clone", "--no-checkout", "--config", "core.longpaths=true", url, str(partial)], path.parent)
     await _git(["checkout", "--detach", sha], partial)
     try:
         partial.rename(path)
