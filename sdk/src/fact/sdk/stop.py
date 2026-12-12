@@ -3,13 +3,14 @@ Stopping a run, a component of the run: a person cancels the workflow (Stop on t
 
 The run ends `stopped`: the step it interrupted checkpoints first (`fact.sdk.checkpoints`), so every commit is on the
 remote branch; then it writes a handoff note to the artifact store (the last stage reached, each agent step's summary,
-the PR links, the last commit pushed in each repository) and tears its workspace down so the task branch is free; then it ends like any run
+the PR links, the last commit pushed in each repository, named as unfinished work when it is a step's WIP commit,
+`fact.sdk.checkpoints`) and tears its workspace down so the task branch is free; then it ends like any run
 (`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
 notifies, and comments the run's cost on its PRs last. Every other end writes the same note, worded by its outcome
 (`end_run`, through `write_note`), so the next run knows how any last run ended, not only a stopped one. The remote branch and the PRs stay: the next run of the task
 starts from that branch, reuses the open PRs and gets the note in its sessions' task block.
 
-`StopSteps` uses the run's `input`, `prs`, `pushed`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
+`StopSteps` uses the run's `input`, `prs`, `pushed`, `checkpoints.wip`, `outputs`, `human.position`, `activity`, `teardown` and `lifecycle.end_run`.
 """
 
 from typing import TYPE_CHECKING
@@ -64,6 +65,7 @@ class StopSteps(Component):
             steps=list(self._agent_steps),
             prs=list(run.prs),
             pushed=dict(run.pushed),
+            wip=dict(run.checkpoints.wip),
         )
         try:
             await run.activity(WRITE_HANDOFF, note, str)

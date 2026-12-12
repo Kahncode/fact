@@ -70,6 +70,14 @@ def test_note_names_how_the_run_ended_and_why(outcome: RunOutcome, ended: str) -
     assert lines[2] == f"A previous run of {TASK.key} (`run-0`) {ended}: the branch was taken over"
 
 
+def test_note_names_a_wip_commit_as_unfinished_work() -> None:
+    text = render_handoff(_note(pushed={REPO: "wip-sha", "acme/other": "done-sha"}, wip={REPO: "wip-sha"}))
+    assert "- Last pushed in acme/widget: `wip-sha` (a WIP commit" in text
+    assert "- Last pushed in acme/other: `done-sha`\n" in text
+    assert "Its last commit (`wip-sha` in acme/widget) is WIP" in text
+    assert "WIP" not in render_handoff(_note())
+
+
 def test_note_of_a_run_stopped_before_any_step() -> None:
     text = render_handoff(_note(summary="", stage_id=None, attempt=None, steps=[], prs=[]))
     assert "was stopped: no reason given" in text

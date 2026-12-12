@@ -6,13 +6,14 @@ server 1.32.2 built with fact's authorizer, TLS on the public frontend, JWTs che
 | File | What |
 | --- | --- |
 | `config.yaml` | The server config, a template filled from the service's variables (below) |
-| `start.py` | The image's entrypoint: writes the JWKS file, brings the schemas up to date, starts the server, registers the factory's namespace (each project's, `fact-<project>`, is registered by the API and the control worker) |
+| `start.py` | The image's entrypoint: writes the JWKS file, brings the schemas up to date, starts the server, registers the factory's namespace (each project's, `fact-<project>`, is registered by the API, and by a runner connected without a JWT) |
 | `server/` | The server's Go `main`: Temporal's own, with fact's authorizer (`authorizer.go`, tests in `authorizer_test.go`) |
 | `../../docker/temporal.Dockerfile` | The image: builds `server/` (running its tests), adds `temporal-sql-tool` and the `temporal` CLI |
 
 Namespaces: the factory's own (`default`, `DEFAULT_NAMESPACE`) holds `_factory`'s runs, `fire_schedule` and the
 scheduled tasks' Schedules; each project has its own, `fact-<project>`, registered with the same retention by the API
-when the project is registered and by the control worker before it serves it, and deleted with the project. A runner's
+when the project is registered (and by a runner connected without a JWT, `fact dev`'s, before it serves it), and
+deleted with the project. A runner's
 JWT names only its pools' projects' namespaces and the factory's; the authorizer looks a `worker` role up in the
 call's own namespace, so it reaches no other (`authorizer_test.go`).
 
@@ -38,7 +39,7 @@ All declared in `.railway/railway.py`; only the certificate's two are set in Rai
 | `TEMPORAL_TLS_FRONTEND_CERT_DATA` | the base64 of `temporal.pem` (below) |
 | `TEMPORAL_TLS_FRONTEND_KEY_DATA` | the base64 of `temporal.key` (below) |
 | `TEMPORAL_JWKS_URL` | the API's JWKS, `http://api.railway.internal:8000/api/v1/temporal/jwks` over the private network (`FACT_TEMPORAL_JWT_KEY` on `api`) |
-| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, for when a project's workflows run on its runners; leave it off while the control worker runs them |
+| `TEMPORAL_RUNNER_WORKFLOWS` | unset (off); `true` in the hosted factory (`.railway/railway.py`). `true` lets a `worker` JWT of a project's namespace (`fact-*`) also poll and complete that namespace's workflow tasks and its `control` queue, make a version of its worker deployment current and read its drainage: a project's runners run its workflows and control activities (`docs/spec/16-decisions.md`, Project isolation) |
 
 ## The certificate
 

@@ -89,13 +89,13 @@ def _open_handles(path: Path) -> list[str]:
     fds = Path("/proc/self/fd")
     if not fds.is_dir():
         return []
-    links = []
+    links: list[Path] = []
     for fd in fds.iterdir():
         try:
-            links.append(str(fd.readlink()))
+            links.append(fd.readlink())
         except OSError:  # closed since the listing
             continue
-    return [link for link in links if link.startswith(str(path))]
+    return [str(link) for link in links if link.is_relative_to(path)]
 
 
 async def test_an_upload_stopped_mid_body_holds_no_handle_on_its_file(tmp_path: Path) -> None:

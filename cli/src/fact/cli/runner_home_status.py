@@ -1,0 +1,99 @@
+"""Whether a runner runs on the runner home, and what its heartbeats say of each pool (`fact runner status`)."""
+
+import json
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from fact.cli.dev_lock import LOCK_NAME, DevLock
+from fact.cli.runner_home import Home
+from fact.cli.runner_service import ServiceState
+from fact.core.capacity import GONE_AFTER
+from fact.core.runner_home import HEARTBEATS_SUBDIR, pool_env_file
+
+LEAVE_WAIT_S = 150.0  # how long `leave` waits for a running runner to drop the pool: its next read and heartbeat
+LEAVE_POLL_S = 2.0
+STOP_WAIT_S = 60.0  # how long `uninstall` waits for the stopped service's runner to let the home go
+
+
+def wait_dropped(folder: Path, pool: str, *, timeout_s: float = LEAVE_WAIT_S) -> None:
+    """
+    Return once no runner process of `folder` advertises `pool` any more, or after `timeout_s`.
+
+    Each process overwrites its own heartbeat record, so once it read the home again its next heartbeat drops the pool.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        beats = heartbeats(folder, datetime.now(UTC))
+        if not any(p.get("pool") == pool for b in beats for p in b.get("pools", [])):
+            return
+        time.sleep(LEAVE_POLL_S)
+
+
+def pool_runs(folder: Path, pool: str) -> list[str]:
+    """Return the runs a running runner of `folder` holds a slot of `pool` for, by its heartbeats."""
+    if not runner_running(folder):
+        return []
+    beats = heartbeats(folder, datetime.now(UTC))
+    return sorted({r for b in beats for p in b.get("pools", []) if p.get("pool") == pool for r in p.get("runs", [])})
+
+
+def runner_running(folder: Path) -> bool:
+    """Whether a runner (or `fact dev`) runs on this data folder now."""
+    return DevLock(folder / LOCK_NAME).held()
+
+
+def heartbeats(folder: Path, now: datetime) -> list[dict[str, Any]]:
+    """Return the heartbeats the runner processes of `folder` wrote within `GONE_AFTER`, newest first."""
+    found = []
+    for path in sorted((folder / HEARTBEATS_SUBDIR).glob("*.json")):
+        try:
+            beat = json.loads(path.read_text(encoding="utf-8"))
+            sent = datetime.fromisoformat(beat["sent_at"])
+        except OSError, ValueError, KeyError, TypeError:
+            continue
+        if now - sent <= GONE_AFTER:
+            found.append(beat)
+    return sorted(found, key=lambda b: b["sent_at"], reverse=True)
+
+
+def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
+    """Return what `fact runner status` prints: the home, the service, whether a runner runs, and each pool."""
+    data = home.read()
+    entries = home.entries(data)
+    running = runner_running(home.folder)
+    lines = [
+        f"Runner home: {home.folder}",
+        f"API: {(data.get('api') or {}).get('url') or 'none'}",
+        *([f"Service: {service}"] if service is not None else []),
+        f"Runner: {'running' if running else 'not running'}",
+    ]
+    if not entries:
+        return [*lines, "No pool: `fact runner join --api <url> --pool <project>/<pool> --token <token>`"]
+    beats = heartbeats(home.folder, now or datetime.now(UTC)) if running else []
+    for entry in entries:
+        pool = entry.get("pool", "?")
+        seen = [p for b in beats if b.get("ok") for p in b.get("pools", []) if p.get("pool") == pool]
+        slots = seen[0]["slots"] if seen else entry.get("slots") or 1
+        runs = sorted({r for p in seen for r in p.get("runs", [])})
+        lines.append(
+            f"{pool}: {'connected' if seen else 'not connected'}, {entry.get('type', 'docker')}, {slots} slot(s), "
+            f"{len(runs)} run(s){': ' + ', '.join(runs) if runs else ''}"
+        )
+        if home.token(entry) is None:
+            lines.append(f"  no token: {entry.get('token_env') or 'token_env'} is not in {home.dotenv}")
+        if missing := sorted({s for p in seen[:1] for s in p.get("missing_secrets", [])}):
+            target = pool_env_file(home.folder, pool)
+            lines.append(f"  missing secret(s) {', '.join(missing)}: add each to {home.dotenv} or {target}")
+    return lines
+
+
+def wait_stopped(folder: Path, *, timeout_s: float = STOP_WAIT_S) -> bool:
+    """Return once no runner runs on `folder` (True), or False after `timeout_s`: a stopped service takes a moment."""
+    deadline = time.monotonic() + timeout_s
+    while runner_running(folder):
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(LEAVE_POLL_S)
+    return True

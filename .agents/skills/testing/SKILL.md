@@ -65,6 +65,15 @@ A test gives the same answer on every run, on every OS, under load:
 - A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
 - A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
 
+## Paths
+
+fact runs on Windows, macOS and Linux, and agents test on Linux alone: most Windows-only failures are a path's text form (a quoted, escaped or joined path whose backslashes or drive letter the code and the test spell differently). So:
+
+- Every `tmp_path` already holds a space and a non-ASCII character (the root `conftest.py` puts pytest's temp folders under `fact tmp é`): a path a test or the code quotes, escapes or joins by hand breaks on Linux too.
+- Expected text comes from the code's own formatter: build a quoted, escaped or joined path with the function the code uses (`_systemd_quote`, `shlex.join`, `subprocess.list2cmdline`, `Path.as_posix()`), or parse the output and compare the paths it reads back. Never write the quoting by hand (`f'"{path}"'`).
+- Paths are compared as paths, `Path(a) == Path(b)`, never by string equality or `startswith` on `str(path)`.
+- Code that writes a path into a format for another platform (a unit file, a plist, a Scheduled Task, a command line) is tested with a `PureWindowsPath` and a `PurePosixPath` holding a space, read back from what it wrote (`cli/tests/test_runner_service.py`), so the Linux run checks the Windows spelling.
+
 ## Fast
 
 The suite runs on every check loop and every CI push. Guidelines, not limits:

@@ -21,146 +21,22 @@ built `FROM` a sandbox, which inherits every label, so it stays too), a containe
 With Docker not running (or not installed) the sandbox part is skipped, said so, and the rest of the command goes on.
 """
 
-import subprocess
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
 
 from fact.cli.removal import Report
+from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.pins import PROJECTS_SUBDIR, on_disk
 from fact.core.sandboxes import (
-    CONTAINER_PREFIX,
     HARNESS_VOLUME_PREFIX,
-    IMAGE_PREFIX,
-    LABEL_RUN,
-    LABEL_SANDBOX,
     SANDBOXES_SUBDIR,
-    VOLUME_PREFIX,
     image_tag,
     stock_tag,
 )
 from fact.core.settings import Settings
 
-DOCKER = "docker"  # the CLI, found on PATH
-TIMEOUT_S = 300.0
-_NONE = "<none>"
 SKIPPED = "sandbox cleanup skipped: Docker is not available"
-
-
-class DockerError(RuntimeError):
-    """A `docker` command could not run or failed."""
-
-
-@dataclass(frozen=True)
-class Image:
-    repository: str
-    tag: str
-    id: str
-    labeled: bool  # carries `fact.sandbox=true`
-
-    @property
-    def ref(self) -> str:
-        """`repository:tag`, or the image id for an untagged one."""
-        return self.id if _NONE in (self.repository, self.tag) else f"{self.repository}:{self.tag}"
-
-    @property
-    def is_facts(self) -> bool:
-        """Labeled as fact's and named `fact-sandbox/...`: a label alone also follows a re-tag or a `FROM`."""
-        return self.labeled and self.repository.startswith(IMAGE_PREFIX)
-
-
-def _run_id(name: str, label: str, prefix: str) -> str | None:
-    """Return the run a container or volume belongs to (its `fact.run` label, else its name); None: not fact's."""
-    if label:
-        return label
-    return name.removeprefix(prefix) or None if name.startswith(prefix) else None
-
-
-@dataclass(frozen=True)
-class Container:
-    name: str
-    run_label: str
-    image: str
-
-    @property
-    def run_id(self) -> str | None:
-        return _run_id(self.name, self.run_label, CONTAINER_PREFIX)
-
-
-@dataclass(frozen=True)
-class Volume:
-    name: str
-    run_label: str
-
-    @property
-    def run_id(self) -> str | None:
-        return _run_id(self.name, self.run_label, VOLUME_PREFIX)
-
-
-def _fields(line: str, count: int) -> list[str]:
-    """Split a tab-separated listing line into exactly `count` fields (an empty label prints nothing)."""
-    return [*line.split("\t"), *([""] * count)][:count]
-
-
-class DockerCli:
-    """The `docker` CLI: lists everything (callers keep only fact's), removes by name; errors as `DockerError`."""
-
-    def _docker(self, *args: str) -> list[str]:
-        try:
-            result = subprocess.run(  # noqa: S603 - an argument list, no shell
-                [DOCKER, *args],
-                capture_output=True,
-                stdin=subprocess.DEVNULL,
-                text=True,
-                timeout=TIMEOUT_S,
-                check=False,
-            )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise DockerError(str(exc)) from exc
-        if result.returncode != 0:
-            msg = (
-                f"`docker {' '.join(args[:2])}` exited {result.returncode}: {(result.stderr or result.stdout).strip()}"
-            )
-            raise DockerError(msg)
-        return [line for line in result.stdout.splitlines() if line.strip()]
-
-    def check(self) -> None:
-        self._docker("info", "--format", "{{.ServerVersion}}")
-
-    def images(self) -> list[Image]:
-        fmt = "{{.Repository}}\t{{.Tag}}\t{{.ID}}"
-        labeled = {
-            tuple(_fields(line, 3))
-            for line in self._docker("image", "ls", "--filter", f"label={LABEL_SANDBOX}=true", "--format", fmt)
-        }
-        found = []
-        for line in self._docker("image", "ls", "--format", fmt):
-            repository, tag, image_id = _fields(line, 3)
-            found.append(Image(repository, tag, image_id, (repository, tag, image_id) in labeled))
-        return found
-
-    def containers(self) -> list[Container]:
-        lines = self._docker(
-            "ps", "--all", "--no-trunc", "--format", f'{{{{.Names}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Image}}}}'
-        )
-        return [Container(*_fields(line, 3)) for line in lines]
-
-    def volumes(self) -> list[Volume]:
-        lines = self._docker("volume", "ls", "--format", f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}')
-        return [Volume(*_fields(line, 2)) for line in lines]
-
-    def remove_container(self, name: str) -> None:
-        self._docker("rm", "--force", "--volumes", name)
-
-    def remove_volume(self, name: str) -> None:
-        self._docker("volume", "rm", name)
-
-    def remove_image(self, ref: str) -> None:
-        self._docker("image", "rm", ref)
-
-
-def default_docker() -> DockerCli:
-    return DockerCli()
 
 
 def _action(call: Callable[[], None]) -> Callable[[], str | None]:

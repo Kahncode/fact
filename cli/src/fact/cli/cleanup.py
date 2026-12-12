@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import drainage, sandbox_cleanup, temporal_admin
+from fact.cli import drainage, sandbox_cleanup, sandbox_docker, temporal_admin
 from fact.cli.cleanup_pins import clean_versions
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
@@ -68,7 +68,7 @@ def run_cleanup(
     report: Report,
     older_than: str | None,
     repo: Path | None = None,
-    docker: sandbox_cleanup.DockerCli | None = None,
+    docker: sandbox_docker.DockerCli | None = None,
 ) -> None:
     retention = parse_duration(older_than) if older_than is not None else None
     runs = run_dir(settings)
@@ -82,7 +82,7 @@ def run_cleanup(
     clean_records(settings, runs, report)
     prune_worktrees(repo or REPO_ROOT, report)
     ended = clean_ended_runs(settings, retention, report)
-    sandbox_cleanup.clean_sandboxes(settings, report, docker or sandbox_cleanup.default_docker(), ended)
+    sandbox_cleanup.clean_sandboxes(settings, report, docker or sandbox_docker.default_docker(), ended)
 
 
 def cleanup(

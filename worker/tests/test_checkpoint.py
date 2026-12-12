@@ -86,9 +86,10 @@ async def _checkpoint(  # noqa: PLR0913 - the activity's input, spelled out
     pushed: set[str] | None = None,
     env: ActivityEnvironment | None = None,
     attempt: int = 1,
+    wip: str = "",
 ) -> CheckpointResult:
     spec = CheckpointInput(
-        run_id=handle.run_id, handle=handle, repos=repos, pushed_heads=sorted(pushed or ()), attempt=attempt
+        run_id=handle.run_id, handle=handle, repos=repos, pushed_heads=sorted(pushed or ()), attempt=attempt, wip=wip
     )
     return await (env or ActivityEnvironment()).run(push.checkpoint, spec)
 
@@ -143,6 +144,45 @@ async def test_a_clone_with_uncommitted_changes_is_reported_dirty(
     _git("checkout", "--", "README.md", cwd=one)
     (two / "new.txt").unlink()
     assert await _checkpoint(push, handle, repos) == CheckpointResult()
+
+
+WIP = "wip: implement #1 ended failed_error, uncommitted work"
+
+
+async def test_a_failed_step_s_uncommitted_work_is_pushed_as_one_wip_commit(  # noqa: PLR0913, PLR0917
+    runner: LocalRunner,
+    reporter: StepReporter,
+    client: httpx.AsyncClient,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remotes: dict[str, Path],
+) -> None:
+    one = Path(handle.repos[REPOS[0]])
+    (one / "README.md").write_text("edited\n", encoding="utf-8")
+    (one / "new.txt").write_text("untracked\n", encoding="utf-8")
+    (one / ".gitignore").write_text("*.log\n", encoding="utf-8")
+    (one / "debug.log").write_text("ignored\n", encoding="utf-8")
+
+    result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos, wip=WIP)
+
+    head = _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remotes[REPOS[0]])
+    assert (result.pushed, result.wip, result.dirty) == ({REPOS[0]: head}, {REPOS[0]: head}, [])
+    assert _git("log", "-1", "--format=%s", head, cwd=one) == WIP
+    assert _git("show", "--name-only", "--format=", head, cwd=one).split() == [".gitignore", "README.md", "new.txt"]
+    assert _git("branch", "--list", BRANCH, cwd=remotes[REPOS[1]]) == ""  # a clean clone commits nothing
+    (step,) = await _checkpoint_steps(client, handle.run_id)
+    assert step["outcome"] == "passed"
+    assert f"git commit --no-verify -m {WIP!r}" in (await client.get(f"/api/v1/artifacts/{step['log_ref']}")).text
+
+
+async def test_a_wip_checkpoint_after_a_commit_reports_no_wip(
+    runner: LocalRunner, reporter: StepReporter, handle: WorkspaceHandle, repos: list[RepoCheckout]
+) -> None:
+    head = _commit(Path(handle.repos[REPOS[0]]), "done.txt")  # committed by the session, nothing left uncommitted
+
+    result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos, wip=WIP)
+
+    assert (result.pushed, result.wip) == ({REPOS[0]: head}, {})
 
 
 async def test_a_resumed_branch_nobody_committed_to_is_not_pushed_again(

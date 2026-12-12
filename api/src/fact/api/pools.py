@@ -24,12 +24,12 @@ from fact.api.project_home import HomeError, project_settings
 from fact.api.projects import paused_projects, ref_of, registered
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.capacity import RunnerSeen, capacity_hold
-from fact.core.factory_project import FACTORY_PROJECT
+from fact.core.factory_project import FACTORY_PROJECT, is_factory
 from fact.core.generations import refused_incompatible
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import RunnerPoolSettings, find_pool, keyed
+from fact.core.pools import RunnerPoolSettings, find_pool, keyed, pool_owner
 from fact.core.project_config import ProjectConfig, incompatible, project_pool, project_pools
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad
 from fact.core.settings import ProjectRef, Settings, project_path
@@ -201,14 +201,20 @@ async def pool_held(session: AsyncSession, pool: RunnerPoolSettings) -> tuple[st
     """
     Why the pool takes no new task, whatever its candidates: its pause (`pool_paused`), or no runner capacity.
 
-    A `github` pool has no runners waiting for work: each run dispatches its own job, so only its cap holds it.
+    A `github` pool has no runners waiting for work: each run dispatches its own job, so its cap holds it, and no
+    long-lived runner of its project's pools connected: the project's workflows run on those runners
+    (`docs/spec/16-decisions.md`, Project isolation; the factory's run in the control worker).
     """
     pause = (await effective_pauses([pool], session)).get(pool.name)
     if pause is not None:
         return pause.detail(), Hold.POOL_PAUSED
+    found = await connected(session, datetime.now(UTC))
     if pool.runner_workflow is not None:
-        return None
-    runners = (await connected(session, datetime.now(UTC))).get(pool.name, [])
+        owner = pool_owner(pool.name)
+        if is_factory(owner) or any(pool_owner(key) == owner and seen for key, seen in found.items()):
+            return None
+        return f"no long-lived runner of project {owner}'s pools is connected to run its workflows", None
+    runners = found.get(pool.name, [])
     if hold := capacity_hold(pool.name, runners):
         return hold, None
     return None

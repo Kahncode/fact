@@ -41,9 +41,9 @@ uv run --no-project python scripts/image_smoke.py fact-api
 
 The hosted pieces below are later tasks. Until they land, the stopgaps in brackets apply; this guide says where.
 
-- **No gate on a sandbox image that does not build** (#355, sandbox registry): only the runners build images, so the
-  hosted control worker can make a version current whose Dockerfile fails; the runner that tried notifies it
-  (`error`), and that version's runs wait until a fixed one is current. [Build `.fact/sandboxes/` in the project's
+- **No gate on a sandbox image that does not build** (#355, sandbox registry): each runner builds its own images, so
+  a runner whose build passes can make a version current whose Dockerfile fails on another runner of the project; the
+  runner that failed notifies it (`error`), and that version's runs there wait until a fixed one is current. [Build `.fact/sandboxes/` in the project's
   CI before merging.]
 - **An old version's runs drain without a limit yet** (#243): after a version bump the control worker and the runners
   serve the old version until its last open run ends, however long it waits. [Stop a run left waiting on an old
@@ -281,7 +281,8 @@ no TCP proxy: only `temporal` reaches it, on the private network.
 
 The table in `deploy/temporal/README.md`, all in the file. Only the frontend certificate and its key are set in
 Railway (`TEMPORAL_TLS_FRONTEND_CERT_DATA`, `_KEY_DATA`): the README says how to make them. Its JWKS is the API's (`TEMPORAL_JWKS_URL`); until
-`FACT_TEMPORAL_JWT_KEY` is set on `api` it is empty, and the public frontend accepts no JWT.
+`FACT_TEMPORAL_JWT_KEY` is set on `api` it is empty, and the public frontend accepts no JWT. `TEMPORAL_RUNNER_WORKFLOWS`
+is `true` in the file: a runner's JWT also runs its projects' workflow tasks and control activities in their namespaces.
 
 ### `api`
 
@@ -336,7 +337,9 @@ In the file, nothing to set:
 It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database. Its image is a
 supervisor (`fact control`) that follows the API's version (`GET /api/v1/version`, every minute): it clones fact from
 `upgrade.repository` into `/data`, syncs each version it serves there with uv and runs its control worker; at its own
-start it serves every older version that still has open runs too. A version bump redeploys only the API. Once the
+start it serves every older version that still has open runs too. It serves the factory's own work alone (`_factory`,
+onboarding and AI edit, and `fire_schedule`) and clones no project's home: a project's workflows and control
+activities run on its own runners (step 12). A version bump redeploys only the API. Once the
 new version is current, the control worker stops each run an older version holds in a long wait (a gate, a question,
 a review) and starts its task again on the new one; a run still open on an older version
 `upgrade.drain_limit` (2 h) after that version stopped being current is restarted the same way, and one not stopped
@@ -409,7 +412,8 @@ run" comment) lead nowhere; follow a run on its page in the UI instead.
 **New project** in the UI: pick the project's home repository; fact checks the App reaches it and its
 `.fact/project.yaml` parses. Its `runner_pool` names one of the pools it declares (`pools`: a name and a cap; how a
 runner runs it, `docker` or `local`, is that runner's own, step 12; run `docker`, the PC's runner builds its sandbox
-images, the control worker builds none). Then, in its Settings
+images. The control worker loads nothing of it: the project's workflows
+run on its runners (step 12), and its tasks wait (no runner connected) until one of its pools has one. Then, in its Settings
 tab, **Sync labels** creates fact's labels on its task repository.
 
 ## 10. The first pool tokens
@@ -454,7 +458,9 @@ not of the configuration (`tasks/backlog.md`, Cloud deploy).
 
 ## 12. Connecting `fact runner` from the PC
 
-The runner runs every workspace activity (clones, checks, agent sessions) on your PC. It opens outbound connections
+The runner runs its projects' workflows and control activities, in each project's Temporal namespace, and every
+workspace activity (clones, checks, agent sessions) on your PC; while none of a project's runners is connected, its
+tasks wait (no runner connected). It opens outbound connections
 only: the API over HTTPS, and Temporal over the TCP proxy.
 
 1. Set `TEMPORAL_PUBLIC = True` in `.railway/railway.py` and apply (step 4): `temporal` gets a TCP proxy to port
@@ -484,8 +490,11 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    It keeps `FACT_ENV` unset (`local`): how it runs each pool of its entries (type, limits) is its own (`FACT_RUNNER__POOLS`), the pool's cap the project's. It serves those pools and no other; with none it says so and exits, and an entry without its token stops it. It
    holds no service token and no GitHub App key: every call it makes to the API carries its pool token and its machine
    id (`--machine-id`, by default the host name) and reaches only its pools' runs; every token its commands need comes
-   from the API, narrowed to the run's repositories. The service token is no runner credential: the API refuses it on
-   every route a runner serves a pool through.
+   from the API, narrowed to the run's repositories, and its projects' control activities each act with a run token
+   of their run. The service token is no runner credential: the API refuses it on every route a runner serves a pool
+   through. The runner refuses to start while its `.env` or environment holds `FACT_SERVICE_TOKEN`,
+   `FACT_GITHUB_APP_PRIVATE_KEY` or `FACT_GITHUB_APP_PRIVATE_KEY_PATH` (since #753): remove them from a PC that
+   joined before #335.
    A project version whose harnesses reference a secret this `.env` does not set is refused on this runner (a
    `machine` refusal in the Inbox naming the secret); add it to `.env` and the next config round loads the version.
 4. Start Docker Desktop for the `docker` pools, then `uv run fact runner` (it serves the pools of `FACT_RUNNER__POOLS`;

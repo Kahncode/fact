@@ -16,6 +16,12 @@ Open the PRs (`describe`, then `open`), loop CI with `ci_fix` sessions, then mer
   auto-merge (the same path, a refusal included), and the merged PR gets a comment mentioning the repository owner with
   the reasons, so they review it after the fact. A change set touching one of the rules' `review_before_merge_paths`
   (its `review_before_merge` signal) is the exception: it waits for review as under `merge`.
+- **A deployment approval is a person's**: CI settles without a job waiting for a person to approve its deployment
+  (a GitHub environment's required reviewers; `outputs.awaiting_approval` of the CI wait), and the change set goes to
+  `human_review` under any `on_green` (`hold_for_approval`), its reasons, its `prs_ready` and its PRs' `## Review`
+  saying which environment waits and where to approve it. An approval of the PR merges it only once CI is green with
+  no job waiting (else the PR waits again, `note_approval_pending`); the review wait reads CI again once a waiting job
+  finished (`approval_settled`): red takes a CI fix, a rejected deployment included.
 - **Merge or wait**: with `on_green="merge"`, a change set classified `auto_merge` by a step whose `auto_merge` is on
   is merged (`merge` slot); otherwise its PRs are relabelled `fact:needs-review` with why, `prs_ready` is sent, and
   each PR follows GitHub's review flow (`until_reviewed`): an approval merges it once CI is green, a review
@@ -44,6 +50,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.base_sync import SYNC_STAGE, unresolved
     from fact.sdk.checks import Checks
     from fact.sdk.ci_logs import write_ci_logs
+    from fact.sdk.classification import approval_reasons
     from fact.sdk.converse import Conversation
     from fact.sdk.failures import ci_failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
@@ -83,6 +90,9 @@ class ChangeSetFlow:
         self.review = review
         self.reasons: Sequence[str] = ()  # why a person reviews, from classify: told again on every ask
         self.asks = 0  # the review rounds asked of a person, each its own `prs_ready`
+        self.held: Sequence[str] = ()  # the reasons `hold_for_approval` added: replaced by the current ones on an ask
+        # approvals of PRs whose CI still waits for a deployment approval: they merge once it settles green
+        self.approved: dict[tuple[str, int], ReviewEvent] = {}
 
     async def ship(self) -> RunOutput:
         """Open the change set, loop CI, then merge or wait for review; return the change set output."""
@@ -93,7 +103,9 @@ class ChangeSetFlow:
         if self.step.on_green != "wait":
             await self.merge_or_review(await run.classifier.classify(run.prs, self.review, rules=self.step.classify))
         else:
-            await self.until_closed(list(run.prs), reasons=())
+            reasons = approval_reasons(run.pull_requests.approvals(run.prs))
+            self.held = [*self.held, *reasons]  # told again only while a job still waits (`ask_review`)
+            await self.until_closed(list(run.prs), reasons=reasons)
         return run.outputs[CHANGE_SET_KEY]
 
     async def push(self) -> list[PRRef]:
@@ -201,7 +213,9 @@ class ChangeSetFlow:
         """
         run, syncs, prs = self.run, 0, list(self.run.prs)
         after: list[str] | None = None  # `merge_all`: why classify asked for a review, told once the PRs merged
-        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification)
+        waiting = bool(run.pull_requests.approvals(prs))  # a deployment approval is a person's, `merge_all` or not
+        classification = await self.hold_for_approval(prs, classification)
+        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification) and not waiting
         if classification.route == "human_review" and merge_all:
             after, classification = classification.reasons, classification.model_copy(update={"route": "auto_merge"})
         if classification.route == "auto_merge" and not self.step.auto_merge:
@@ -222,7 +236,22 @@ class ChangeSetFlow:
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
                 classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify)
             prs = list(run.prs)
+            classification = await self.hold_for_approval(prs, classification)
         await self.until_closed(prs, reasons=classification.reasons)
+
+    async def hold_for_approval(self, prs: Sequence[PRRef], classification: Classification) -> Classification:
+        """
+        Route the change set to `human_review` while CI waits for a person to approve a deployment, saying where.
+
+        Like a `review_before_merge` signal, it holds under `merge_all` too. Reasons already given are not added again.
+        """
+        reasons = [
+            r for r in approval_reasons(self.run.pull_requests.approvals(prs)) if r not in classification.reasons
+        ]
+        if not reasons:
+            return classification
+        self.held = [*self.held, *reasons]
+        return await self.run.classifier.route_to_review(prs, classification, *reasons)
 
     async def until_closed(self, prs: list[PRRef], reasons: Sequence[str]) -> None:
         """Tell a person the PRs are ready, and follow their review until every PR is merged or closed."""
@@ -234,13 +263,17 @@ class ChangeSetFlow:
         """Tell a person the PRs wait for their review: a `prs_ready` of its own for each round."""
         self.asks += 1
         key = "" if self.asks == 1 else f"prs_ready:{self.asks}"
-        await self.run.human.notify_prs_ready(prs, reasons=self.reasons, key=key)
+        current = approval_reasons(self.run.pull_requests.approvals(prs))  # a push since may wait on a new run
+        reasons = [r for r in self.reasons if r not in self.held and r not in current] + current
+        await self.run.human.notify_prs_ready(prs, reasons=reasons, key=key)
 
     async def on_review(self, event: ReviewEvent) -> None:
         """Merge an approved PR alone (`merge_approved`); a review requesting changes or a Comment review gets a round."""
         self.run.heads.check_pr(event.pr, event.head)  # someone else's push: the run ends before acting on a review
         if event.review_event_type == "approved":
             await self.merge_approved(event)
+        elif event.review_event_type == "approval_settled":
+            await self.approval_settled(event)
         elif event.review_event_type == "commented":
             await self.comment_round(event)
         else:
@@ -260,6 +293,10 @@ class ChangeSetFlow:
         while True:
             left -= await self.ci_loop([pr for pr in self.run.prs if (pr.repo, pr.number) == key], max_syncs=left)
             current = next(pr for pr in self.run.prs if (pr.repo, pr.number) == key)
+            if waits := self.run.pull_requests.approvals([current]):  # the approved job's result is not known yet
+                self.approved[key] = event
+                await self.run.reviews.note_approval_pending(event, waits)
+                return
             merged = await self.step.merge_slot(self.step, self.run, [current])
             if merged == "merged":
                 await self.run.reviews.note_pushed_after_approval(event, current)
@@ -274,6 +311,19 @@ class ChangeSetFlow:
             left -= 1
             await self.take_base()
 
+    async def approval_settled(self, event: ReviewEvent) -> None:
+        """
+        Read CI again on the PR, as any check, once a CI job that waited for a deployment approval finished.
+
+        Red takes the CI fix path (a rejected deployment is a failed check); an approval of the PR held for it merges
+        once CI is green with no job left waiting (`merge_approved`); else the PR waits for its review again.
+        """
+        key = (event.pr.repo, event.pr.number)
+        if (approved := self.approved.pop(key, None)) is not None:
+            await self.merge_approved(approved)
+        else:
+            await self.ci_loop([pr for pr in self.run.prs if (pr.repo, pr.number) == key])
+
     async def comment_round(self, event: ReviewEvent) -> None:
         """Answer a Comment review with replies only: nothing changes, no review is asked again, the PR waits again."""
         await self.reply_to(event)
@@ -286,8 +336,13 @@ class ChangeSetFlow:
         return reply
 
     async def review_round(self, event: ReviewEvent) -> None:
-        """Reply to a review requesting changes, rework the change if the session says so, and ask for a review."""
+        """
+        Reply to a review requesting changes, rework the change if the session says so, and ask for a review.
+
+        An approval of the PR held for a deployment (`approval_settled`) is dropped: GitHub replaced it with this review.
+        """
         run = self.run
+        self.approved.pop((event.pr.repo, event.pr.number), None)
         reply = await self.reply_to(event)
         if reply.decision == "implement":
             self.review = await run.workflow.rework(rework_context(event, reply)) or self.review
