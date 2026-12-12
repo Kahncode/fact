@@ -9,6 +9,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
+from fact.api.auth import pool_tokens
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
@@ -103,8 +104,13 @@ async def test_a_new_config_version_made_current_releases_the_routing_hold(
     release = "/api/v1/projects/issues/route-holds/release"
 
     same = await client.post(release, json={"build_id": BUILD_ID})  # the version that failed, made current again
-    temporal.route = lambda _task: "standard"  # the fixed version routes it
-    fixed = await client.post(release, json={"build_id": "a" * 12 + "+fixed"})
+    temporal.route = lambda _task: "standard"  # the fixed version routes it, which the project's runner makes current
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, POOL, "pc")).token
+    runner = {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "pc"}
+    fixed = await client.post(
+        f"/api/v1/runner{release.removeprefix('/api/v1')}", json={"build_id": "a" * 12 + "+fixed"}, headers=runner
+    )
 
     assert (same.status_code, fixed.status_code) == (HTTPStatus.OK, HTTPStatus.OK), fixed.text
     assert (same.json(), fixed.json()) == ({"released": []}, {"released": ["gh:acme/app#1"]})

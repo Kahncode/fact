@@ -1,4 +1,9 @@
-"""A `github` pool's job from the control zone: dispatched once, recorded, cancelled, against a fake GitHub API."""
+"""
+A `github` pool's job from the control zone: dispatched once, recorded, cancelled, against a fake GitHub API.
+
+Through the App (the control worker, for the factory project) or through the API's `github-job` routes with the run's
+own token (a project's runner, which holds no App key).
+"""
 
 import dataclasses
 import json
@@ -9,7 +14,7 @@ import pytest
 from change_set_github import private_key
 from fact.core.activity_contract import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.github import GitHubApp
-from fact.worker.activities.github_runner import DISPATCHED, GitHubRunnerActivities
+from fact.worker.activities.github_runner import DISPATCHED, ApiGitHubJobs, AppGitHubJobs, GitHubRunnerActivities
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
@@ -76,7 +81,8 @@ def api() -> FakeApi:
 def _activities(github: FakeGitHub, api: FakeApi, window: timedelta = timedelta(seconds=5)) -> GitHubRunnerActivities:
     app = GitHubApp(1, private_key(), api_url="https://gh.test", transport=httpx.MockTransport(github.handle))
     http = httpx.AsyncClient(transport=httpx.MockTransport(api.handle))
-    return GitHubRunnerActivities(app, "http://api", http, HOME_SHA, _factory, interval=timedelta(0), window=window)
+    jobs = AppGitHubJobs(app, "http://api", http)
+    return GitHubRunnerActivities(jobs, HOME_SHA, _factory, interval=timedelta(0), window=window)
 
 
 async def test_the_job_is_dispatched_once_with_three_public_inputs_and_recorded(api: FakeApi) -> None:
@@ -147,3 +153,46 @@ async def test_a_job_whose_dispatch_was_cut_short_is_found_by_its_name_and_cance
     await ActivityEnvironment().run(activities.cancel_github_runner, spec)
 
     assert github.cancelled == [str(FIRST_RUN)]
+
+
+class FakeJobRoutes:
+    """The API's `github-job` routes over a `FakeGitHub`: what a project's runner reaches with its run's token."""
+
+    def __init__(self, github: FakeGitHub) -> None:
+        self.github = github
+        self.calls: list[tuple[str, dict, str]] = []
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        action = request.url.path.removeprefix(f"/api/v1/runner/runs/{RUN}/github-job/")
+        body = json.loads(request.content)
+        self.calls.append((action, body, request.headers.get("authorization", "")))
+        if action == "find":
+            found = [r["id"] for r in self.github.runs if r["display_title"] == f"fact run {RUN}"]
+            return httpx.Response(200, json={"actions_run_id": min(found) if found else None})
+        if action == "dispatch":
+            self.github.runs.append({"id": FIRST_RUN, "display_title": f"fact run {RUN}"})
+            return httpx.Response(204)
+        if action == "cancel":
+            return httpx.Response(200, json={"cancelled": True})
+        return httpx.Response(404)
+
+
+async def test_a_projects_runner_dispatches_and_cancels_through_the_api_with_the_runs_token() -> None:
+    routes = FakeJobRoutes(FakeGitHub())
+    headers = {"Authorization": "Bearer run-token"}  # the run-scoped client's
+    http = httpx.AsyncClient(transport=httpx.MockTransport(routes.handle), headers=headers)
+    activities = GitHubRunnerActivities(ApiGitHubJobs("http://api", http), HOME_SHA, _factory, interval=timedelta(0))
+
+    found = await ActivityEnvironment().run(activities.dispatch_github_runner, SPEC)
+    cancel = CancelGitHubRunnerInput(run_id=RUN, repository=HOME, actions_run_id=found, workflow="fact-runner.yaml")
+    await ActivityEnvironment().run(activities.cancel_github_runner, cancel)
+
+    assert found == FIRST_RUN
+    job = {"repository": HOME, "workflow": "fact-runner.yaml"}
+    assert [(action, body) for action, body, _ in routes.calls] == [
+        ("find", job),
+        ("dispatch", {**job, "ref": "main", "factory_sha": FACTORY, "home_sha": HOME_SHA}),
+        ("find", job),
+        ("cancel", {"repository": HOME, "actions_run_id": FIRST_RUN}),
+    ]
+    assert {auth for _, _, auth in routes.calls} == {"Bearer run-token"}

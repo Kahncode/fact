@@ -12,10 +12,12 @@ from pathlib import Path
 
 import pytest
 from fact.api.auth import pool_tokens
+from fact.api.pools import pool_held
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.models import utcnow
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -157,6 +159,24 @@ async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_wh
     pool = next(p for p in preview["pools"] if p["pool"] == POOL)
     assert [(r["machine_id"], r["free"]) for r in pool["runners"]] == [("kryopc", 0)]
     assert pool["hold"] == f"the runners of pool {POOL} have no free slot (runner kryopc: {held['hold']})"
+
+
+async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_hosts_its_workflows(app: FastAPI) -> None:
+    """Its jobs start per run, but the project's workflows run on a long-lived runner of one of its pools."""
+    github = keyed("acme", RunnerPoolSettings(name="actions", type="github"))
+    factory = keyed("_factory", RunnerPoolSettings(name="actions", type="github"))
+    async with app.state.sessions() as session:
+        held = await pool_held(session, github)
+        assert held == ("no long-lived runner of project acme's pools is connected to run its workflows", None)
+        assert await pool_held(session, factory) is None  # the factory's workflows run in the control worker
+
+    await connect_runner(app.state, pool="beta/local")  # another project's runner hosts nothing of acme's
+    async with app.state.sessions() as session:
+        assert await pool_held(session, github) is not None
+    await connect_runner(app.state)  # acme/local's
+
+    async with app.state.sessions() as session:
+        assert await pool_held(session, github) is None
 
 
 async def test_each_connected_runner_says_how_it_runs_the_pool(app: FastAPI, client: AsyncClient) -> None:

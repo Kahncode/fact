@@ -41,13 +41,18 @@ var workerAPIs = map[string]bool{
 // answer queries, read a history its cache lost. Allowed to a worker JWT only in a project's namespace, and only with
 // `projectWorkflows` on (`TEMPORAL_RUNNER_WORKFLOWS`): once a project's workflows run on its runners, every command a
 // workflow task carries stays inside the project's own namespace (`docs/spec/16-decisions.md`, Project isolation).
+// The runner of a project's newest generation also makes its versions current and reads their drainage
+// (`fact.worker.deployments`): the worker deployment calls, which reach only that project's own namespace.
 var workflowTaskAPIs = map[string]bool{
-	"PollWorkflowTaskQueue":        true,
-	"RespondWorkflowTaskCompleted": true,
-	"RespondWorkflowTaskFailed":    true,
-	"RespondQueryTaskCompleted":    true,
-	"GetWorkflowExecutionHistory":  true,
-	"ResetStickyTaskQueue":         true,
+	"PollWorkflowTaskQueue":             true,
+	"RespondWorkflowTaskCompleted":      true,
+	"RespondWorkflowTaskFailed":         true,
+	"RespondQueryTaskCompleted":         true,
+	"GetWorkflowExecutionHistory":       true,
+	"ResetStickyTaskQueue":              true,
+	"SetWorkerDeploymentCurrentVersion": true,
+	"DescribeWorkerDeployment":          true,
+	"DescribeWorkerDeploymentVersion":   true,
 }
 
 // factAuthorizer is Temporal's default authorizer plus a meaning for the `worker` role. The default one compares roles
@@ -57,7 +62,7 @@ var workflowTaskAPIs = map[string]bool{
 type factAuthorizer struct {
 	base authorization.Authorizer
 	// projectWorkflows lets a worker JWT of a project's namespace also run that namespace's workflow tasks and control
-	// activities (`TEMPORAL_RUNNER_WORKFLOWS`); off while the control worker still runs every project's workflows.
+	// activities (`TEMPORAL_RUNNER_WORKFLOWS`, on in the hosted factory: the runners run their projects' workflows).
 	projectWorkflows bool
 }
 

@@ -51,7 +51,9 @@ async def test_a_failed_sweep_is_tried_again_after_the_next_round() -> None:
     assert world.swept == [set()]
 
 
-async def test_the_control_worker_sweeps_its_own_and_the_settings_problems_but_those_still_failing() -> None:
+async def test_the_control_worker_sweeps_its_own_and_the_settings_problems_but_those_still_failing_or_a_runners() -> (
+    None
+):
     listed = [
         "factory_refused:fact_version:~9.0",  # the upgrade it needed is done
         "factory_refused:pool:gpu",  # still failing
@@ -59,11 +61,14 @@ async def test_the_control_worker_sweeps_its_own_and_the_settings_problems_but_t
         "machine_refused:runner:kryopc:docker",  # a runner's own
         "version_refused:acme:abc:",  # a project's: resolved when it loads
     ]
+    by_runner = {"class": "factory", "worker": "runner", "machine_id": "kryopc", "project": "acme"}
+    sent = [{"dedupe_key": key} for key in listed]
+    sent.append({"dedupe_key": "factory_refused:fact_version:~8.0", "refusal": by_runner})  # the runner's to resolve
     resolved: list[tuple[str, dict]] = []
 
     def handle(request: httpx.Request) -> httpx.Response:
         if request.method == "GET":
-            items = [{"id": i, "dedupe_key": key} for i, key in enumerate(listed)]
+            items = [{"id": i, **item} for i, item in enumerate(sent)]
             return httpx.Response(200, json={"items": items, "count": len(items)})
         resolved.append((request.url.path, json.loads(request.content)))
         return httpx.Response(204)
