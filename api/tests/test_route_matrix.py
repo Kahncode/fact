@@ -15,7 +15,8 @@ from pathlib import Path
 import pytest
 from fact.api.app import create_app
 from fact.api.auth import policy as policy_module
-from fact.api.auth.policy import Policy, route_policies
+from fact.api.auth.mounting import route_policies
+from fact.api.auth.policy import Policy
 from fact.core.github import app as github_app
 from fact.core.settings import Settings
 from route_matrix import app_routes, mismatches

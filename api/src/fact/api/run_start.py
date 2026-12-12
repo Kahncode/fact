@@ -22,32 +22,23 @@ from datetime import datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
-from fact.api.mirror.internal import task_of
-from fact.api.mirror.store import find
 from fact.api.planning_sessions import proposal_discarded
-from fact.api.project_home import HomeError
-from fact.api.project_schedules import read_prompt
 from fact.api.repository_confirmations import admitted
-from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
+from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import ProjectStatus, RunStatus, StartedBy
+from fact.core.enums import RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
-from fact.core.github import GitHubAppConfigError
-from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Repository, Run
+from fact.core.models import Project, Run
 from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig, project_pool
-from fact.core.settings import ProjectRef, Settings, project_path
-from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
+from fact.core.settings import ProjectRef, Settings
+from fact.core.tasks import branch_name, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
-
-HOME_ROLE = "home"  # an AI edit's one repository, its subject's home, when its config does not say its role
-DEFAULT_BRANCH = "main"  # its default branch when neither its registered row nor its config says
 
 
 class StartError(Exception):
@@ -211,102 +202,6 @@ async def find_task(
     return found[0]
 
 
-async def _internal_body(settings: Settings, ref: ProjectRef, row: MirroredTask) -> str:
-    if row.prompt is None:
-        return row.body or ""
-    try:
-        app = None if project_path(ref) is not None else github_app.shared_app(settings)
-        return await read_prompt(ref, app, row.prompt)
-    except (HomeError, GitHubAppConfigError) as exc:
-        raise TaskReadError(str(exc)) from exc
-
-
-async def find_internal(
-    settings: Settings, session: AsyncSession, registered: list[ProjectRef], task_key: str, project: str | None
-) -> FoundTask:
-    """
-    Find internal task `task_key` by its mirror row, in the project its key names; 404 when it has none.
-
-    A closed one is found closed (`TaskCheck.closed`). Its subject must be a registered project (404 otherwise), whose
-    config gives the run's repositories.
-    """
-    owner = (parse_key(task_key).project or "").lower()
-    ref = next((r for r in registered if r.name.lower() == owner), None)
-    row = await find(session, task_key)
-    if ref is None or (project is not None and project.lower() != owner) or row is None or row.minimal:
-        raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
-    config, workflows = await project_files(settings, ref)
-    task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
-    edit = is_edit_task(row.key)
-    subject = await _subject(settings, session, registered, row.subject, home_only=edit)
-    return FoundTask(
-        ref,
-        config,
-        TaskCheck(task=task, missing_deps=[], closed=row.state == "closed"),
-        workflows,
-        workflow=row.workflow,
-        due_since=row.due_since,
-        scheduled=row.cron is not None,
-        subject=subject,
-        works_for=subject.ref if edit and subject is not None else None,
-        onboarding_choices=row.onboarding_choices,
-    )
-
-
-async def _subject(
-    settings: Settings,
-    session: AsyncSession,
-    registered: list[ProjectRef],
-    name: str | None,
-    *,
-    home_only: bool = False,
-) -> Subject | None:
-    """
-    Return the subject with its repositories: an onboarding one's registered rows, else its config's.
-
-    `home_only` (AI edit): its home alone, never read from its `.fact/`, which may be refused (`_home`).
-    """
-    if name is None:
-        return None
-    ref = next((r for r in registered if r.name.lower() == name.lower()), None)
-    if ref is None:
-        raise StartError(404, f"The task's subject, project {name}, is not registered")
-    project = await session.scalar(select(Project).where(Project.name == ref.name))
-    if home_only:
-        return Subject(ref, [await _home(settings, session, ref, project)])
-    if project is not None and project.status == ProjectStatus.ONBOARDING:
-        rows = await session.scalars(select(Repository).where(Repository.project_id == project.id))
-        return Subject(ref, [_repository(r) for r in rows])
-    config, _ = await project_files(settings, ref)
-    return Subject(ref, config.repositories)
-
-
-async def _home(
-    settings: Settings, session: AsyncSession, ref: ProjectRef, project: Project | None
-) -> RepositoryConfig:
-    """
-    Return the subject's home repository: its registered row, else as its config lists it, else on `main`.
-
-    A config that cannot be read (a refused `.fact/`) is no error: the home's default branch is then `main`.
-    """
-    if project is not None:
-        query = select(Repository).where(
-            Repository.project_id == project.id, func.lower(Repository.full_name) == ref.home.lower()
-        )
-        if (row := await session.scalar(query)) is not None:
-            return _repository(row).model_copy(update={"merge_order": 0})
-    try:
-        config, _ = await project_files(settings, ref)
-    except (ConfigError, TaskReadError) as exc:
-        log.info("edit_home_unread", project=ref.name, error=str(exc))
-    else:
-        if (
-            listed := next((r for r in config.repositories if r.full_name.lower() == ref.home.lower()), None)
-        ) is not None:
-            return listed
-    return RepositoryConfig(full_name=ref.home, role=HOME_ROLE, default_branch=DEFAULT_BRANCH)
-
-
 async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:
     """Keep in the run's workspace only the repositories the API admitted, its project's and its subject's."""
     repositories = await admitted(session, found.ref, found.config.repositories)
@@ -315,12 +210,6 @@ async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTa
     if subject is not None:
         subject = Subject(subject.ref, await admitted(session, subject.ref, subject.repositories))
     return replace(found, config=config, subject=subject)
-
-
-def _repository(row: Repository) -> RepositoryConfig:
-    return RepositoryConfig(
-        full_name=row.full_name, role=row.role or "", default_branch=row.default_branch, merge_order=row.merge_order
-    )
 
 
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:

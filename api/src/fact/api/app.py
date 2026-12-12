@@ -21,6 +21,7 @@ from fact.api.routers import (
     human,
     insights,
     interactive,
+    notification_inbox,
     notifications,
     onboarding,
     open_tasks,
@@ -35,6 +36,7 @@ from fact.api.routers import (
     project_settings,
     project_task_drop,
     project_task_labels,
+    project_task_ready,
     project_task_sync,
     project_tasks,
     project_tracker,
@@ -139,6 +141,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         artifacts,
         presigned,
         notifications,
+        notification_inbox,
         scheduler,
     ):
         mount(app, module.router)
@@ -148,6 +151,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         tasks,
         open_tasks,
         project_tasks,
+        project_task_ready,
         planning,
         planning_drafts,
         ai_edit,

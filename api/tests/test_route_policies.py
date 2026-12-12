@@ -13,7 +13,8 @@ from fact.api.app import create_app
 from fact.api.auth import AuthClass
 from fact.api.auth.access import Action
 from fact.api.auth.guard import route_classes
-from fact.api.auth.policy import PolicyType, route_policies
+from fact.api.auth.mounting import route_policies
+from fact.api.auth.policy import PolicyType
 from fact.core.models import MirroredTask
 from fact.core.settings import Settings
 from fastapi import FastAPI

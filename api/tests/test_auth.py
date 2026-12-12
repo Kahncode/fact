@@ -13,7 +13,8 @@ import pytest
 from fact.api.app import create_app
 from fact.api.auth import PUBLIC, USER, AuthClass, UnclassedRouteError, mount, pool_tokens
 from fact.api.auth.guard import route_classes
-from fact.api.auth.policy import PolicyType, factory_admin, public, route_policies
+from fact.api.auth.mounting import route_policies
+from fact.api.auth.policy import PolicyType, factory_admin, public
 from fact.api.auth.session import COOKIE
 from fact.api.auth.sign_in import CODE_LIFETIME, create_code
 from fact.api.route_policies import (

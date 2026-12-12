@@ -8,7 +8,7 @@ a pool apart (`PUT /pools/{project}/{pool}/pause`, `fact.api.routers.pool_pauses
 (`fact.api.capacity`) and, for each pool whose capacity came back (no free slot advertised by a connected runner before,
 some now), calls `start_ready` after the response, so the next task starts without waiting for a sync pass; for each pool that had
 no connected runner before, it keeps its project's Inbox items of its problems (`no_runner` resolved,
-`fact.api.project_problems.keep_soon`). A pool
+`fact.api.project_problem_inbox.keep_soon`). A pool
 token reaches only its own pool (a runner sending several, theirs) and names its machine in `X-Fact-Machine-Id`,
 which must be the body's; a token's first heartbeat binds it to that machine (`pool_tokens.bind`), and from then on a
 call with it from another machine is refused (403). A heartbeat of an onboarding project's pool answers the open
@@ -30,7 +30,7 @@ from fact.api.auth.policy import runner
 from fact.api.deps import get_session
 from fact.api.event_topics import ChangeEvent, ChangeType
 from fact.api.onboarding_connect import answer_connect, onboarding_owners
-from fact.api.project_problems import keep_soon
+from fact.api.project_problem_inbox import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
 from fact.core.models import Project, utcnow
