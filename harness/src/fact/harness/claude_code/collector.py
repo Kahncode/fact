@@ -17,7 +17,7 @@ from typing import Any
 from fact.core.claude_usage import LIMIT_TEXT_RE, ClaudeUsage, parse_rate_limit_info
 from fact.core.harness_protocol import HarnessResult, SessionEnd, ToolDenial
 from fact.core.types import Usage
-from fact.harness.claude_code.usage import StreamUsage, session_tokens, usage_from
+from fact.harness.claude_code.usage import StreamUsage, process_usage, result_cost
 from pydantic import BaseModel, ConfigDict, Field
 
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # `result` subtypes meaning the turn limit was hit
@@ -29,7 +29,7 @@ class _Model(BaseModel):
 
 
 class SessionPart(_Model):
-    """One part of a session, as its `result` reported it; `cost_usd` is the whole session's so far."""
+    """One part of a session, as its `result` reported it; `cost_usd` is the session's running total, not the part's."""
 
     stop_reason: str
     num_turns: int
@@ -46,7 +46,7 @@ class ClaudeResult(_Model):
     stop_reason: str  # the final `result`'s subtype, such as "success" or "error_max_turns"; "no_result" without one
     num_turns: int = 0  # over the whole session: every part's turns
     parts: list[SessionPart] = Field(default_factory=list)
-    usage: Usage = Field(default_factory=Usage)
+    usage: Usage = Field(default_factory=Usage)  # what this process consumed (`process_usage`)
     structured_output: dict[str, Any] | None = None
     permission_denials: list[ToolDenial] = Field(default_factory=list)
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)  # subscription windows the run reported
@@ -61,9 +61,13 @@ class Collector:
     That is the session id, every `result` message, the main session's usage and peak context, its reply (the text
     before its answer) and the usage windows of every `rate_limit_event` (one with `status: rejected` means the usage
     limit refused the run).
+
+    `fresh` says this process started the session and every message it wrote is read here, so a `result`'s running
+    totals are its own: False for a resumed session and for a turn of a live `claude`.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, fresh: bool = True) -> None:
+        self.fresh = fresh
         self.session_id: str | None = None
         self.results: list[dict[str, Any]] = []
         self.windows = ClaudeUsage()
@@ -132,23 +136,17 @@ class Collector:
             stop_reason=str(r.get("subtype") or "unknown"),
             num_turns=turns,
             parts=parts,
-            # the last part's totals cover the whole session
-            usage=usage_from(session_tokens(last), _cost(last), turns=turns, peak_context=self.stream.peak_context),
+            usage=process_usage(self.results, self.stream, fresh=self.fresh, turns=turns),
             structured_output=_structured(r),
             permission_denials=_denials(r),
         )
-
-
-def _cost(result: dict[str, Any]) -> float | None:
-    cost = result.get("total_cost_usd")
-    return float(cost) if isinstance(cost, int | float) else None
 
 
 def part(result: dict[str, Any]) -> SessionPart:
     return SessionPart(
         stop_reason=str(result.get("subtype") or "unknown"),
         num_turns=int(result.get("num_turns") or 0),
-        cost_usd=_cost(result),
+        cost_usd=result_cost(result),
     )
 
 
@@ -176,8 +174,10 @@ def parse_line(line: str) -> dict[str, Any] | None:
     return message if isinstance(message, dict) else None
 
 
-def result_from_messages(messages: Iterable[dict[str, Any]], exit_code: int, stderr: str = "") -> ClaudeResult:
-    collector = Collector()
+def result_from_messages(
+    messages: Iterable[dict[str, Any]], exit_code: int, stderr: str = "", *, fresh: bool = True
+) -> ClaudeResult:
+    collector = Collector(fresh=fresh)
     for message in messages:
         collector.add(message)
     return collector.build(exit_code, stderr)

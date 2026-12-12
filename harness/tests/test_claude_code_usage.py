@@ -1,6 +1,9 @@
 """
 Claude Code usage: a cost the result does not report stays None; a cut-short stream counts each message once.
 
+A resumed session's `result` carries the running totals of every process before it: a step records only what its own
+process counted (`model_usage_since_last_result`), else its own messages' tokens, partial and without a cost.
+
 A woken session (two `result` messages) counts its whole session: turns over every `result`, tokens from the final
 `result`'s `modelUsage`, peak context from the main session's `assistant` messages.
 """
@@ -26,6 +29,8 @@ def test_a_result_without_a_cost_reports_none_not_zero() -> None:
     messages = _messages(OK_STREAM)
     result_message = next(m for m in messages if m.get("type") == "result")
     del result_message["total_cost_usd"]
+    for model in result_message["model_usage_since_last_result"].values():
+        del model["costUSD"]
     assert result_from_messages(messages, exit_code=0).usage.cost_usd is None
 
 
@@ -76,7 +81,8 @@ def test_a_woken_session_counts_the_whole_session() -> None:
 
 def test_a_result_without_model_usage_falls_back_to_its_usage() -> None:
     messages = _messages(OK_STREAM)
-    del next(m for m in messages if m.get("type") == "result")["modelUsage"]
+    result_message = next(m for m in messages if m.get("type") == "result")
+    del result_message["modelUsage"], result_message["model_usage_since_last_result"]
     assert result_from_messages(messages, exit_code=0).usage.tokens_in == 2 + 19489 + 13121
 
 
@@ -90,3 +96,55 @@ def test_a_stream_without_assistant_messages_reports_empty_usage() -> None:
     stream = StreamUsage()
     stream.add({"type": "system", "subtype": "init", "session_id": "s-1"})
     assert stream.usage() == Usage()
+
+
+def _models(tokens_in: int, tokens_out: int, cost: float) -> dict[str, Any]:
+    return {"claude-opus-5-5": {"inputTokens": tokens_in, "outputTokens": tokens_out, "costUSD": cost}}
+
+
+def _result(total: tuple[int, int, float], since: tuple[int, int, float] | None, **fields: object) -> dict[str, Any]:
+    """Return a `result` whose running totals are `total` and, unless None, this process's part `since`."""
+    message = {"type": "result", "subtype": "success", "num_turns": 1, "modelUsage": _models(*total)}
+    message |= {"total_cost_usd": total[2]} | fields
+    return message | ({"model_usage_since_last_result": _models(*since)} if since is not None else {})
+
+
+def _assistant(message_id: str, tokens_in: int, tokens_out: int) -> dict[str, Any]:
+    return {
+        "type": "assistant",
+        "message": {"id": message_id, "usage": {"input_tokens": tokens_in, "output_tokens": tokens_out}},
+    }
+
+
+FINAL = (1_700, 17, 1.7)  # the session's totals after its last process
+EARLIER = (38_983_303, 112_249, 12.73)  # what the session reported before this process resumed it
+
+
+def test_a_resumed_session_records_its_own_turn_not_the_session_total() -> None:
+    messages = [_assistant("m1", 40_000, 300), _result((39_023_303, 112_549, 12.80), since=(40_000, 300, 0.07))]
+    usage = result_from_messages(messages, exit_code=0, fresh=False).usage
+    assert (usage.tokens_in, usage.tokens_out, usage.cost_usd, usage.partial) == (40_000, 300, 0.07, False)
+
+
+def test_a_resume_the_usage_limit_refused_records_at_most_its_refused_turn() -> None:
+    # the refusal's result repeats the session's totals and states nothing of its own
+    refused = _result(EARLIER, since=None, subtype="error_during_execution", is_error=True)
+    usage = result_from_messages([_assistant("m1", 0, 0), refused], exit_code=1, fresh=False).usage
+    assert (usage.tokens_in, usage.tokens_out, usage.cost_usd, usage.partial) == (0, 0, None, True)
+
+
+def test_a_resume_without_its_own_part_keeps_its_messages_tokens_as_partial() -> None:
+    messages = [_assistant("m1", 1_000, 20), _assistant("m2", 2_000, 30), _result(EARLIER, since=None)]
+    usage = result_from_messages(messages, exit_code=0, fresh=False).usage
+    assert (usage.tokens_in, usage.tokens_out, usage.cost_usd, usage.partial) == (3_000, 50, None, True)
+
+
+def test_the_processes_of_a_session_add_up_to_its_total() -> None:
+    first = result_from_messages([_result((1_000, 10, 1.0), since=(1_000, 10, 1.0))], exit_code=0).usage
+    # a live `claude`'s next turn, then a resume: each states its own part beside the running totals
+    turn = result_from_messages([_result((1_500, 15, 1.5), since=(500, 5, 0.5))], exit_code=0, fresh=False).usage
+    resumed = [_result((1_600, 16, 1.6), since=(70, 1, 0.07)), _result(FINAL, since=(130, 1, 0.13))]
+    resume = result_from_messages(resumed, exit_code=0, fresh=False).usage
+    parts = [first, turn, resume]
+    summed = (sum(u.tokens_in for u in parts), sum(u.tokens_out for u in parts), sum(u.cost_usd or 0 for u in parts))
+    assert (summed[0], summed[1], round(summed[2], 6)) == FINAL

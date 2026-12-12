@@ -20,7 +20,7 @@ from fact.core.harness_protocol import (
     ToolResultEvent,
     UsageEvent,
 )
-from fact.harness.codex.sessions import tokens
+from fact.harness.codex.sessions import Earlier, since, tokens
 from pydantic import BaseModel
 
 # How Codex says the API refused its key (`401 Unauthorized`, OpenAI's `invalid_api_key`) or that no login is there
@@ -67,9 +67,15 @@ class Collector:
 
 
 class EventTranslator:
-    """Turns each Codex event into fact's events, a tool call once however many times its item is reported."""
+    """
+    Turns each Codex event into fact's events, a tool call once however many times its item is reported.
 
-    def __init__(self) -> None:
+    A `turn.completed`'s usage is the thread's whole: on a resume, its `usage` event is that less what the session's
+    file held before (`earlier`), so a step cut short records only this invocation's tokens.
+    """
+
+    def __init__(self, earlier: Earlier | None = None) -> None:
+        self._earlier = earlier
         self._called: set[str] = set()
         self._done: set[str] = set()
 
@@ -78,7 +84,8 @@ class EventTranslator:
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
             return [SessionEvent(session_id=tid)]
         if kind == "turn.completed" and isinstance(usage := event.get("usage"), dict):
-            return [UsageEvent(usage=tokens(usage)), ProgressEvent(text=f"turn completed: {_usage_line(usage)}")]
+            own = since(usage, self._earlier)
+            return [UsageEvent(usage=tokens(own)), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
         if kind == "turn.failed":
             error = event.get("error")
             return [ProgressEvent(text=f"turn failed: {error.get('message') if isinstance(error, dict) else error}")]

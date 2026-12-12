@@ -46,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
     )
     from fact.core.enums import NotificationType, StepExecutor, StepOutcome
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult, limit_text
+    from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.steps import Step
 
@@ -130,11 +131,14 @@ class Script[I: BaseModel, O: BaseModel](Step):
             name=self.label,
             writes=self.writes,
         )
+        ended: StepResult | None = None  # None when the activity raised: failed, or the run stopped
         try:
             reported = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
+            ended = reported
         finally:
-            if self.writes:
-                await run.checkpoints.checkpoint()
+            if self.writes:  # a step that did not pass commits its uncommitted work first, as WIP
+                wip = wip_message(self.id, spec.attempt, ended, stopped=run.stop_requested())
+                await run.checkpoints.checkpoint(wip=wip)
         for output in reported.outputs.get("outputs", []):
             await run.lifecycle.record_output(RunOutput.model_validate(output))
         for number, notice in enumerate(reported.outputs.get("notices", []), start=1):

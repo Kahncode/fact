@@ -105,6 +105,9 @@ async def test_a_resumed_session_counts_only_its_own_model_calls_and_tokens(run:
     # the file and Codex's totals hold the first invocation's too: not counted again
     assert resumed.usage == first.usage
     assert (resumed.usage.turns, resumed.usage.peak_context_tokens, resumed.usage.tokens_in) == (2, 14763, 24763)
+    # nor in its `usage` events, what a step cut short records
+    *_, reported = (e.usage for e in run.events() if e.event == "usage")
+    assert (reported.tokens_in, reported.tokens_out) == (first.usage.tokens_in, first.usage.tokens_out)
 
 
 async def test_a_resume_without_its_session_file_is_an_error(run: Run) -> None:

@@ -281,7 +281,9 @@ async def run_live_turn(  # noqa: PLR0913 - the turn's parts
     reached = await _reach(request, events, argv, env, cwd)
     if isinstance(reached, str):
         return HarnessResult(end="error", final_message=reached)
-    collector = Collector()
+    collector = Collector(
+        fresh=False
+    )  # a live `claude`'s totals run over every turn it took, a resume's over earlier ones
     try:
         code, stderr = await _read_turn(reached, collector, events)
     finally:

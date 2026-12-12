@@ -30,7 +30,7 @@ def test_build_commands(settings: Settings, tmp_path: Path) -> None:
     temporal, api, control, runner = dev_commands.build_commands(settings, "/bin/temporal", environ={})
 
     assert temporal.argv[0] == "/bin/temporal"
-    assert temporal.argv[temporal.argv.index("--db-filename") + 1] == str(tmp_path / "data" / "temporal.db")
+    assert Path(temporal.argv[temporal.argv.index("--db-filename") + 1]) == tmp_path / "data" / "temporal.db"
     assert temporal.argv[temporal.argv.index("--port") + 1] == "7300"  # from settings.temporal.address
     assert api.argv[-2:] == ["-m", "fact.api"]
     assert (control.name, control.argv[-4:]) == ("worker-control", ["-m", "fact.worker", "--role", "control"])

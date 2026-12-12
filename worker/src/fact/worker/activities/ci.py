@@ -17,6 +17,11 @@ gets no `pull_request` workflow from GitHub, so the step fails at once with `out
 own commits (`own_heads`, `fact.worker.pr_heads`) ends the wait `needs_human` at once, CI green or red, and the poll
 returns that head, for the workflow to end the run (`fact.sdk.heads`). Unchanged checks are read with their ETag across polls
 (`fact.worker.poll_cache`).
+A job held by a deployment protection rule (`fact.worker.ci_checks.approval_waits`) waits for a person, not for CI: it
+never keeps the wait open nor counts toward `timeout_s`. The wait ends once every other check is complete, as usual,
+with `outputs["awaiting_approval"]` (`[{check, environment, url}]`, the Actions run where a person reviews the
+deployment) on top of what it found, so the change set goes on to a person's review. A rejected deployment is a failed
+check whose summary names the environment and who rejected it.
 """
 
 from collections.abc import Awaitable, Callable
@@ -27,7 +32,16 @@ from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, limit_text
-from fact.worker.ci_checks import CICheck, job_log, list_checks, required_checks, trusted
+from fact.worker.ci_checks import (
+    ApprovalWait,
+    CICheck,
+    approval_waits,
+    job_log,
+    list_checks,
+    rejection,
+    required_checks,
+    trusted,
+)
 from fact.worker.ci_excerpt import excerpt
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign, pr_head
@@ -49,7 +63,7 @@ def _non_retryable(message: str) -> ApplicationError:
 
 
 def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
-    names = ", ".join(f"{f['name']} ({f['conclusion']})" for f in failures)
+    names = ", ".join(f"{f['name']} ({f.get('rejected') or f['conclusion']})" for f in failures)
     text = f"{len(failures)} of {total} CI checks failed on {sha[:12]}: {names}"
     for f in failures:
         text += f"\n\n{f['name']}:\n{f['log_excerpt']}"
@@ -121,16 +135,20 @@ class CIActivities:
         head = await self._head(github, spec, notes, etags)
         if head is not None and foreign(head, spec.own_heads):
             return (await self._end(spec, notes, _taken_over(head))).model_copy(update={"head": head})
-        checks = await self._poll(github, pr, notes, etags)
+        polled = await self._poll(github, pr, notes, etags)
+        checks, waits = polled if polled is not None else (None, [])
         done = spec.done_before
         if checks is not None:
-            done = bool(checks) and all(c.done for c in checks)
+            awaiting = {w.check for w in waits}  # waiting for a person's approval, not for CI
+            done = bool(checks) and all(c.done for c in checks if c.name not in awaiting)
             if done and spec.done_before:  # twice in a row: suites that start late (`needs:`, other workflows) had time
-                return await self._end(spec, notes, lambda step: self._finish(github, spec, step, checks))
+                return await self._end(spec, notes, lambda step: self._finish(github, spec, step, checks, waits))
             if not checks and (ending := await self._no_checks(github, spec, notes)) is not None:
                 return await self._end(spec, notes, ending)
         if spec.waited_s >= spec.timeout_s:
-            return await self._end(spec, notes, lambda step: self._finish(github, spec, step, checks, timed_out=True))
+            return await self._end(
+                spec, notes, lambda step: self._finish(github, spec, step, checks, waits, timed_out=True)
+            )
         return CIPoll(done=done, head=head)
 
     async def _end(self, spec: WaitForCIInput, notes: list[str], ending: Ending) -> CIPoll:
@@ -210,13 +228,20 @@ class CIActivities:
         return no_ci
 
     @staticmethod
-    async def _poll(github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache) -> list[CICheck] | None:
-        """List the checks; None after a transient error, so one bad poll in an hour's wait does not end it."""
+    async def _poll(
+        github: GitHubAccess, pr: PRRef, notes: list[str], etags: ETagCache
+    ) -> tuple[list[CICheck], list[ApprovalWait]] | None:
+        """
+        List the checks and those waiting for a deployment approval; None after a transient error.
+
+        One bad poll in an hour's wait does not end it.
+        """
         try:
             token = await github.installation_token(pr.repo)  # cached until near expiry
             async with github.api_client(token.token, etags) as client:
                 checks = await list_checks(client, pr.repo, pr.head_sha)
-                return await _trusted(client, pr.repo, checks, notes) if checks else checks
+                kept = await _trusted(client, pr.repo, checks, notes) if checks else checks
+                return kept, await approval_waits(client, pr.repo, kept)
         except GitHubError as exc:
             if exc.status_code in PERMANENT_STATUSES:
                 raise
@@ -225,39 +250,62 @@ class CIActivities:
             notes.append(f"polling CI failed, trying again: {type(exc).__name__}: {exc}")
         return None
 
-    async def _finish(
+    async def _finish(  # noqa: PLR0913 - the wait, its step, and what the last poll read
         self,
         github: GitHubAccess,
         spec: WaitForCIInput,
         step: StepContext,
         checks: list[CICheck] | None,
+        waits: list[ApprovalWait],
         *,
         timed_out: bool = False,
     ) -> None:
-        """Report the result; on a timeout, failures already known still go to a fix."""
+        """
+        Report the result; on a timeout, failures already known still go to a fix.
+
+        Checks waiting for a deployment approval are neither pending nor failed: they go in `awaiting_approval`.
+        """
         if checks is None:  # the last poll could not read CI, and the time is up
             summary = f"CI could not be read after {spec.waited_s / 60:.0f} min"
             step.log(summary)
             step.finish(StepOutcome.FAILED_CHECKS, summary, {"timed_out": True, "pending": []})
             return
+        awaiting = {w.check for w in waits}
         failed = [c for c in checks if c.failed]
-        pending = [c.name for c in checks if not c.done]
+        pending = [c.name for c in checks if not c.done and c.name not in awaiting]
+        approvals = {"awaiting_approval": [w.output() for w in waits]} if waits else {}
         for c in checks:
             step.log(f"{c.name}: {c.conclusion or c.status}")
+        for w in waits:
+            step.log(f"{w.check}: waits for a person to approve the deployment to {w.environment}: {w.url}")
         if timed_out and pending and not failed:
             summary = f"CI still running after {spec.waited_s / 60:.0f} min: {', '.join(pending)}"
             step.log(summary)
-            step.finish(StepOutcome.FAILED_CHECKS, summary, {"timed_out": True, "pending": pending})
+            step.finish(StepOutcome.FAILED_CHECKS, summary, {"timed_out": True, "pending": pending, **approvals})
             return
         if not failed:
-            step.finish(StepOutcome.PASSED, f"{len(checks)} CI checks passed on {spec.pr.head_sha[:12]}")
+            sha = spec.pr.head_sha[:12]
+            if not waits:
+                step.finish(StepOutcome.PASSED, f"{len(checks)} CI checks passed on {sha}")
+                return
+            held = ", ".join(sorted({f"{w.check} ({w.environment})" for w in waits}))
+            summary = (
+                f"{len(checks) - len(awaiting)} CI checks passed on {sha}; waiting for a deployment approval: {held}"
+            )
+            step.finish(StepOutcome.PASSED, summary, {"head_sha": spec.pr.head_sha, "checks": len(checks), **approvals})
             return
         token = await github.installation_token(spec.pr.repo)
         async with github.api_client(token.token) as client:
             failures = []
             for i, check in enumerate(failed):
                 failures.append(await self._failure(client, spec, step, check, fetch=i < MAX_LOGS))
-        outputs = {"head_sha": spec.pr.head_sha, "checks": len(checks), "failures": failures, "pending": pending}
+        outputs = {
+            "head_sha": spec.pr.head_sha,
+            "checks": len(checks),
+            "failures": failures,
+            "pending": pending,
+            **approvals,
+        }
         step.finish(StepOutcome.FAILED_CHECKS, _summary(failures, len(checks), spec.pr.head_sha), outputs)
 
     async def _failure(
@@ -266,6 +314,10 @@ class CIActivities:
         """Describe a failed check for the fix session: an excerpt of its job log (whole as an artifact), else its output."""
         failure: dict[str, Any] = {"name": check.name, "conclusion": check.conclusion, "url": check.url}
         text = check.output
+        if fetch and check.job_id is not None and (rejected := await self._rejection(client, spec, step, check)):
+            failure["rejected"] = rejected
+            failure["log_excerpt"] = rejected
+            return failure
         if fetch and check.job_id is not None:
             try:
                 text = await job_log(client, spec.pr.repo, check.job_id)
@@ -277,3 +329,15 @@ class CIActivities:
                 failure["log_ref"] = await step.attach(path.name, path)
         failure["log_excerpt"] = excerpt(text, EXCERPT_BYTES)
         return failure
+
+    @staticmethod
+    async def _rejection(
+        client: httpx.AsyncClient, spec: WaitForCIInput, step: StepContext, check: CICheck
+    ) -> str | None:
+        """Who rejected the deployment the failed job waited for (`ci_checks.rejection`); None if not read or none."""
+        assert check.job_id is not None  # noqa: S101 - an Actions job
+        try:
+            return await rejection(client, spec.pr.repo, check.job_id)
+        except (GitHubError, httpx.HTTPError) as exc:
+            step.log(f"{check.name}: its deployment approvals could not be read ({exc})")
+            return None

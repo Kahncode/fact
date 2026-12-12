@@ -1,10 +1,16 @@
-"""`CheckpointSteps.limit_to` and `unlimit`: a read-only limit set inside another (a `converse` in a limited step)."""
+"""
+`CheckpointSteps.limit_to` and `unlimit`: a read-only limit set inside another (a `converse` in a limited step).
+
+And the WIP commits a failed step's checkpoint makes: their message, and which the handoff note names.
+"""
 
 from typing import Any, cast
 
-from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES
-from fact.core.types import WorkspaceHandle
-from fact.sdk.checkpoints import CheckpointSteps
+import pytest
+from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES, CheckpointResult
+from fact.core.enums import StepOutcome
+from fact.core.types import StepResult, WorkspaceHandle
+from fact.sdk.checkpoints import CheckpointSteps, wip_message
 
 HANDLE = WorkspaceHandle(run_id="run-1", root="/w", task_queue="runner-local-1", repos={"acme/widget": "/w/widget"})
 
@@ -43,3 +49,29 @@ async def test_a_read_only_limit_inside_a_path_limit_gives_it_back() -> None:
     )
     assert checkpoints.unlimit() == {}
     assert checkpoints.limit is None
+
+
+@pytest.mark.parametrize(
+    ("step", "stopped", "message"),
+    [
+        (StepResult(outcome=StepOutcome.PASSED), False, ""),
+        (StepResult(outcome=StepOutcome.FAILED_ERROR), False, "wip: implement #2 ended failed_error, uncommitted work"),
+        (None, True, "wip: implement #2 ended stopped, uncommitted work"),
+        (None, False, "wip: implement #2 ended interrupted, uncommitted work"),
+    ],
+)
+def test_only_a_step_that_did_not_pass_commits_its_work(
+    step: StepResult | None,
+    stopped: bool,  # noqa: FBT001 - a parametrize value
+    message: str,
+) -> None:
+    assert wip_message("implement", 2, step, stopped=stopped) == message
+
+
+def test_a_later_push_drops_the_wip_commit_it_built_on() -> None:
+    checkpoints = CheckpointSteps(cast("Any", _Run()))
+    wip = {"a/one": "w1", "a/two": "w2"}
+    checkpoints._note_wip(CheckpointResult(pushed=wip, wip=wip))  # noqa: SLF001
+    checkpoints._note_wip(CheckpointResult(pushed={"a/one": "c2"}))  # noqa: SLF001 - the next step committed on top
+
+    assert checkpoints.wip == {"a/two": "w2"}

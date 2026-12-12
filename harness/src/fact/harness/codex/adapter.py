@@ -195,7 +195,7 @@ async def run_codex(
     )
     events.write(MessageEvent(role="user", text=request.prompt))
     collector = Collector()
-    translator = EventTranslator()
+    translator = EventTranslator(earlier)
     try:
         child = await Child.start(argv, cwd, env, request.prompt.encode("utf-8"))
     except OSError as exc:
