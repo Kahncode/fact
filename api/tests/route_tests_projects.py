@@ -88,14 +88,14 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/insights", "GET"): ["test_insights.test_insights_across_projects_count_every_projects_runs"],
     ("/api/v1/projects/{project}/insights", "GET"): [
         "test_insights.test_project_insights_count_each_number",
-        "test_insights.test_an_empty_window_has_no_shares_and_every_day",
-        "test_insights.test_unknown_project_and_bad_window_are_refused",
+        "test_insight_scope.test_an_empty_window_has_no_shares_and_every_day",
+        "test_insight_scope.test_unknown_project_and_bad_window_are_refused",
     ],
     ("/api/v1/projects/{project}/workflows/{workflow_type}/insights", "GET"): [
         "test_insights.test_workflow_insights_count_its_runs_and_give_the_latest_manifest",
         "test_insight_workflow.test_versions_are_stage_graph_shapes_numbered_over_the_whole_history",
         "test_insight_workflow.test_a_version_filters_headline_stages_and_manifest_but_not_the_days",
         "test_insight_workflow.test_an_unknown_version_is_not_found",
-        "test_insights.test_unknown_project_and_bad_window_are_refused",
+        "test_insight_scope.test_unknown_project_and_bad_window_are_refused",
     ],
 }
