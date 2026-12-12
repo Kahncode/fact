@@ -16,7 +16,8 @@ from fact.core.github.app import GitHubApp
 from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 from fact.core.github.labels import existing_labels
-from fact.core.repository_setup import MergePolicy, Read, RepositoryReads, RepositorySetup, checklist
+from fact.core.repository_setup import checklist
+from fact.core.repository_setup_models import MergePolicy, Read, RepositoryReads, RepositorySetup
 
 WORKFLOWS_DIR = ".github/workflows"
 WORKFLOW_SUFFIXES = (".yml", ".yaml")

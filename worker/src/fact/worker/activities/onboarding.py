@@ -35,7 +35,7 @@ from fact.core.onboarding import (
     RepositorySetupResult,
     SeedHomeInput,
 )
-from fact.core.repository_setup import RepositorySetup, SetupStatus
+from fact.core.repository_setup_models import RepositorySetup, SetupStatus
 from fact.worker.activities.task_status import permanent
 from fact.worker.home_detect import Registered, read_home
 from fact.worker.reporting import StepReporter
