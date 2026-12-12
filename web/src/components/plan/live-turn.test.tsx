@@ -5,6 +5,7 @@ import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Conversation } from "@/components/plan/conversation";
+import { LiveTurn } from "@/components/plan/live-turn";
 import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
@@ -111,4 +112,37 @@ test("a running turn shows its reply growing as it is written, then the recorded
   expect(screen.queryByText("Thinking…")).not.toBeInTheDocument();
   expect(screen.getAllByText("1.1 Which storage? Recommended: Postgres.")).toHaveLength(1); // in its place, once
   expect(screen.getByText("Planner")).toBeInTheDocument();
+});
+
+test("a running turn's reply grows by each batch the stream sends", async () => {
+  let send: ((text: string) => void) | undefined;
+  let offset = 0;
+  server.use(
+    sse<{ output: string }>(STREAM, ({ client }) => {
+      send = (text) => {
+        offset += text.length;
+        client.send({
+          event: "output",
+          id: String(offset),
+          data: JSON.stringify({ offset, text }),
+        });
+      };
+    }),
+  );
+  renderWithRouter(
+    <ol>
+      <LiveTurn run={RUN} stageId="plan" project="acme" />
+    </ol>,
+  );
+  await expect.poll(() => send).toBeDefined();
+  const reply = ["Postgres", " keeps", " the rows", " in order."];
+  let written = "";
+  for (const batch of reply) {
+    // one batch of text deltas, as the runner sends them about every 100 ms: shown before the next comes
+    act(() => {
+      send?.(line({ event: "text_delta", text: batch }));
+    });
+    written += batch;
+    expect(await screen.findByText(written)).toBeInTheDocument();
+  }
 });

@@ -109,6 +109,7 @@ def expect(rule: Rule, who: Who, case: ProjectCase) -> Outcome:
 
 TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/artifact-urls"): Rule.RUNNER,
+    ("POST", "/api/v1/artifact-writes"): Rule.RUNNER,
     ("GET", "/api/v1/artifacts/{key:path}"): Rule.READ,
     ("HEAD", "/api/v1/artifacts/{key:path}"): Rule.POOL_RUNNER,
     ("PATCH", "/api/v1/artifacts/{key:path}"): Rule.POOL_RUNNER,

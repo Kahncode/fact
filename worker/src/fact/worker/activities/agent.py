@@ -30,7 +30,7 @@ from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, final_text, judge
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
-from fact.worker.harness_session import HarnessRun, Progress
+from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MissingSecretError, fill, missing_problem, runner_secrets
@@ -182,8 +182,9 @@ class AgentActivities:
         if spec.resume_session_id:
             why = "with a person's message" if spec.message else f": {spec.context}"
             step.log(f"resuming session {spec.resume_session_id} {why}")
-        interval = {} if self._follow_interval is None else {"interval": self._follow_interval}
-        run = HarnessRun(self._runner, spec.handle, folder, step, progress, **interval)
+        interactive = spec.message_at is not None  # a person waits on this turn: its reply goes as it is written
+        interval = self._follow_interval or (INTERACTIVE_FOLLOW_INTERVAL_S if interactive else FOLLOW_INTERVAL_S)
+        run = HarnessRun(self._runner, spec.handle, folder, step, progress, interval, push=interactive)
         try:
             code = await run.run(argv, env)
             result = await harness_files.read_result(self._runner, spec.handle, folder)

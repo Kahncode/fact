@@ -14,6 +14,11 @@ the `message` or `tool_call` that ends the text or the command's end, so a secre
 whole (`fact.core.secrets.scrub_held_head`). Each complete `message` repeats its text whole, so the stored
 `events.jsonl` keeps none of the deltas: once the command ended, the file is written again without them (a
 reader following it live sees it shrink and reads it again from its start).
+
+An interactive turn (a step with a person's message) follows faster: every `INTERACTIVE_FOLLOW_INTERVAL_S`, and each
+poll that wrote lines pushes the events file to the API at once (`StepContext.push`), not on the live upload's next
+tick, so a person reads the reply as it is written, a batch about every 100 ms. Its step logs how long the first text
+delta took from the harness to the API (`fact.worker.turn_timing`).
 """
 
 import asyncio
@@ -43,6 +48,7 @@ from fact.worker.turn_timing import TurnTiming
 from pydantic import ValidationError
 
 FOLLOW_INTERVAL_S = 2.0
+INTERACTIVE_FOLLOW_INTERVAL_S = 0.1  # an interactive turn's: its reply reaches the person as it is written
 STDERR_TAIL = 4096
 
 
@@ -107,10 +113,13 @@ class HarnessRun:
         step: StepContext,
         progress: Progress,
         interval: float = FOLLOW_INTERVAL_S,
+        *,
+        push: bool = False,
     ) -> None:
+        """`push`: send the events to the API after each poll that wrote some, not on the live upload's tick."""
         self._runner, self._handle, self._step, self._progress = runner, handle, step, progress
         self._follower = EventsFollower(runner, handle, folder)
-        self._interval = interval
+        self._interval, self._push = interval, push
         self.transcript = step.log_path.with_name(TRANSCRIPT_NAME)
         self.events = step.log_path.with_name(EVENTS_NAME)
         self.stderr_tail = ""
@@ -150,9 +159,17 @@ class HarnessRun:
         while True:
             await asyncio.sleep(self._interval)
             with contextlib.suppress(RunnerError):  # the next poll tries again; the last one runs after the exit
-                await self._poll(events)
+                if await self._poll(events) and self._push:
+                    await self._send()
 
-    async def _poll(self, events: IO[str], *, final: bool = False) -> None:
+    async def _send(self) -> None:
+        """Push the events file to the API now; once it carried a text delta, the first delta has reached it."""
+        if await self._step.push(EVENTS_NAME) and self._deltas:
+            self._progress.timing.reached_api()
+
+    async def _poll(self, events: IO[str], *, final: bool = False) -> bool:
+        """Mirror the lines the harness added to `events`; return whether any was written."""
+        written = events.tell()
         delta: TextDeltaEvent | None = None  # this poll's deltas so far, as one
         for raw in await self._follower.poll():
             line = self._step.scrub(raw)
@@ -177,6 +194,7 @@ class HarnessRun:
             self._progress.on_event(event)
         self._write_delta(events, delta, whole=final)
         events.flush()
+        return events.tell() != written
 
     def _write_delta(self, events: IO[str], delta: TextDeltaEvent | None, *, whole: bool) -> None:
         """Write the text held back and `delta`'s, scrubbed together; unless `whole`, keep back an end a secret may begin."""

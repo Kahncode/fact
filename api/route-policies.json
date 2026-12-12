@@ -6,6 +6,12 @@
     "policy": "runner(run)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/artifact-writes",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
     "method": "GET",
     "path": "/api/v1/artifacts/{key:path}",
     "class": "user",

@@ -108,6 +108,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone",
         "test_artifact_urls.test_no_url_is_issued_for_another_pools_run_or_outside_runs",
     ],
+    ("/api/v1/artifact-writes", "POST"): [
+        "test_artifact_urls.test_a_runner_saying_it_uploaded_a_live_output_wakes_its_streams"
+    ],
     ("/api/v1/presigned/{key:path}", "PUT"): [
         "test_artifact_urls.test_a_runner_uploads_and_reads_its_runs_artifact_with_the_url_alone"
     ],

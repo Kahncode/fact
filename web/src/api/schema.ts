@@ -27,6 +27,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artifact-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Artifact Written
+         * @description Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
+         *
+         *     Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
+         *     storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+         */
+        post: operations["artifact_written_api_v1_artifact_writes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{key}": {
         parameters: {
             query?: never;
@@ -2622,6 +2645,14 @@ export interface components {
              * @enum {string}
              */
             method: "GET" | "PUT";
+        };
+        /**
+         * ArtifactWrite
+         * @description A running step's live output a runner just uploaded through a presigned URL.
+         */
+        ArtifactWrite: {
+            /** Key */
+            key: string;
         };
         /**
          * AttemptRuns
@@ -6222,6 +6253,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArtifactUrl"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artifact_written_api_v1_artifact_writes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
