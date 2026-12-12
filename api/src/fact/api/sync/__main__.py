@@ -14,10 +14,10 @@ from fact.core.db import create_engine, database_url, session_factory
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
+from fact.core.held_secrets import held_from_settings
 from fact.core.local_auth import auth_headers
 from fact.core.logging import configure_logging, get_logger
 from fact.core.s3_artifacts import open_store
-from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import State

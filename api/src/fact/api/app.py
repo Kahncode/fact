@@ -67,9 +67,9 @@ from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.factory_sha import UNKNOWN, factory_sha
+from fact.core.held_secrets import held_from_settings
 from fact.core.logging import configure_logging
 from fact.core.s3_artifacts import open_store
-from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.core.version import VERSION
 from fastapi import FastAPI

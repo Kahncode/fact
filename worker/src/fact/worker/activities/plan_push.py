@@ -35,9 +35,9 @@ from contextlib import asynccontextmanager
 from fact.core.activity_contract import LAND_PLAN
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.git_inputs import CheckpointInput, CheckpointResult
+from fact.core.held_secrets import process_held
 from fact.core.logging import get_logger
 from fact.core.plan_inputs import LandPlanInput, LandPlanResult
-from fact.core.secrets import process_held
 from fact.core.types import RepoCheckout
 from fact.worker.activities.push_common import (
     Branch,
