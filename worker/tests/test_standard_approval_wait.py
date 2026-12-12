@@ -1,5 +1,7 @@
 """`Standard` with a CI job waiting for a deployment approval: a person's review, the merge held until it ran green."""
 
+from datetime import UTC, datetime
+
 from fact.core.activity_contract import (
     AGENT_STEP,
     LABEL_CHANGE_SET,
@@ -9,11 +11,20 @@ from fact.core.activity_contract import (
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
 )
-from fact.core.enums import NotificationType, RunOutcome
+from fact.core.enums import NotificationType, RunOutcome, StepOutcome
+from fact.core.review_inputs import Comment
+from fact.core.types import StepResult
 from standard_harness import FakeActivities, run_standard
 from standard_pr_fakes import APPROVAL_RUN
 
 REASON = f"`railway-plan` waits for your approval before this can merge: **Review deployments** on {APPROVAL_RUN}"
+COMMENT = Comment(
+    id=55,
+    comment_type="review_comment",
+    author="octo",
+    body="Rename this",
+    created_at=datetime(2026, 11, 27, tzinfo=UTC),
+)
 
 
 def _ready(fakes: FakeActivities) -> list[str]:
@@ -61,3 +72,18 @@ async def test_a_red_job_after_its_approval_takes_the_ci_fix_path() -> None:
     assert len(fixes) == 1
     assert AGENT_STEP in names[settled:]
     assert not fakes.of(MERGE_CHANGE_SET)  # still a person's review
+
+
+async def test_changes_requested_after_an_approval_held_for_a_deployment_drop_that_approval() -> None:
+    fakes = FakeActivities(
+        ci_approval_waits=2,  # the change set's CI, then the approved PR's
+        review_script=["approved", "changes_requested", "approval_settled"],
+        comments=[COMMENT],
+        pr_state="merged",  # the person merges it themselves
+    )
+    outputs = {"status": "done", "decision": "reply", "replies": [{"comment_id": 55, "body": "Sure."}]}
+    fakes.review_reply = [StepResult(outcome=StepOutcome.PASSED, summary="reply", outputs=outputs)]
+    result, _ = await run_standard(fakes, "run-approval-then-changes")
+
+    assert result.outcome == RunOutcome.SUCCEEDED
+    assert not fakes.of(MERGE_CHANGE_SET)  # the deployment ran green, but the PR waits for a new approval

@@ -103,7 +103,9 @@ class ChangeSetFlow:
         if self.step.on_green != "wait":
             await self.merge_or_review(await run.classifier.classify(run.prs, self.review, rules=self.step.classify))
         else:
-            await self.until_closed(list(run.prs), reasons=approval_reasons(run.pull_requests.approvals(run.prs)))
+            reasons = approval_reasons(run.pull_requests.approvals(run.prs))
+            self.held = [*self.held, *reasons]  # told again only while a job still waits (`ask_review`)
+            await self.until_closed(list(run.prs), reasons=reasons)
         return run.outputs[CHANGE_SET_KEY]
 
     async def push(self) -> list[PRRef]:
@@ -334,8 +336,13 @@ class ChangeSetFlow:
         return reply
 
     async def review_round(self, event: ReviewEvent) -> None:
-        """Reply to a review requesting changes, rework the change if the session says so, and ask for a review."""
+        """
+        Reply to a review requesting changes, rework the change if the session says so, and ask for a review.
+
+        An approval of the PR held for a deployment (`approval_settled`) is dropped: GitHub replaced it with this review.
+        """
         run = self.run
+        self.approved.pop((event.pr.repo, event.pr.number), None)
         reply = await self.reply_to(event)
         if reply.decision == "implement":
             self.review = await run.workflow.rework(rework_context(event, reply)) or self.review
