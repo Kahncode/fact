@@ -3,7 +3,7 @@ Stands in for `fact-harness <name>` in tests: a harness by the protocol, driven 
 
 The script's keys: `record` (a file each request is appended to), `raw` (lines for stdout), `events` (lines for the
 events file), `session_files` (path -> text, written as the session's files), `delay` (seconds to sleep after the
-events), `result` (the result to write, or none), `stderr`, `exit`. With `resume_check`, a request resuming a session
+events), `wait_for` (a file to wait for after the events, the test's go to end), `result` (the result to write, or none), `stderr`, `exit`. With `resume_check`, a request resuming a session
 whose files are not there fails like an unknown session.
 """
 
@@ -33,6 +33,10 @@ def main() -> int:
             events.write(line + "\n")
             events.flush()
     time.sleep(script.get("delay", 0))
+    if script.get("wait_for"):
+        released, deadline = Path(script["wait_for"]), time.monotonic() + 30  # a test that never releases still ends
+        while not released.exists() and time.monotonic() < deadline:
+            time.sleep(0.005)
     for path, text in script.get("session_files", {}).items():
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(text, encoding="utf-8", newline="\n")

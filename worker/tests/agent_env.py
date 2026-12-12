@@ -77,6 +77,7 @@ class FakeHarness:
 
     result: HarnessResult | None = field(default_factory=result)
     delay: float = 0.0
+    wait_for: Path | None = None  # the session ends once this file exists: the test says when
     exit: int = 0
     stderr: str = ""
     session_files: dict[str, str] = field(default_factory=dict)
@@ -90,6 +91,7 @@ class FakeHarness:
             "raw": RAW,
             "events": EVENTS,
             "delay": self.delay,
+            "wait_for": None if self.wait_for is None else str(self.wait_for),
             "exit": self.exit,
             "stderr": self.stderr,
             "session_files": self.session_files,
@@ -145,13 +147,14 @@ class Env:
         client: AsyncClient | None = None,
         *,
         own_command: bool = False,
-        follow_interval: float = 0.02,
+        follow_interval: float | None = 0.02,
         **reporter: float,
     ) -> AgentActivities:
         """
         Return the activities running `harness`; with `own_command`, the step's harness value names its command.
 
-        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll.
+        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll; None
+        follows at the step's own pace (an interactive turn's, or a background step's).
         """
         harness.folder = harness.folder or self.tmp_path
         logs = StepReporter("http://test", client or self.client, log_dir=self.tmp_path / "logs", **reporter)

@@ -12,10 +12,11 @@ Server push over SSE: open pages learn about changes without polling (`11-ui-and
 - `GET /runs/{run}/stages/{stage}/attempts/{n}/output/{log|transcript|raw_transcript}/stream?offset=n`: a step's output
   text from byte `offset`, then each chunk as it is appended, and `end` once the step has ended and the file is
   complete. The transcript is fact's transcript events (`events.jsonl`), the raw transcript the harness's own output
-  (`transcript.jsonl`). A write through the API wakes it (the local store's presigned uploads); with the S3 store the runner writes straight to
-  storage, so it looks every second. The one path the UI reads output through: an anonymous visitor of a public project
-  reads it too, the stored bytes as a member does, as the runner scrubbed them before uploading (`19-cloud.md`, Auth:
-  Views, not files; Secrets are scrubbed on write).
+  (`transcript.jsonl`). A write through the API wakes it (the local store's presigned uploads), and so does a runner
+  saying it uploaded (`POST /artifact-writes`, an interactive turn's transcript about every 100 ms); with the S3 store
+  the runner writes straight to storage, so it also looks every second. The one path the UI reads output through: an
+  anonymous visitor of a public project reads it too, the stored bytes as a member does, as the runner scrubbed them
+  before uploading (`19-cloud.md`, Auth: Views, not files; Secrets are scrubbed on write).
 - `GET /steps/{id}/output/{log|transcript|raw_transcript}/stream`: the same by step id, signed in only.
 - `POST /stream/events`: changes another process committed (the task sync pass, `events.Forwarder`), published here.
 """

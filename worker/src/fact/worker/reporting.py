@@ -117,6 +117,12 @@ class StepContext:
             return False
         return await self._reporter.upload(key, copy.path, scrubbed=True)
 
+    async def push(self, name: str) -> bool:
+        """Send the live output `name` now and wake its readers (`LiveOutput.push`); return whether it was sent."""
+        if self.live_output is None:
+            return False
+        return await self.live_output.push(step_key(self.run_id, self.stage_id, self.attempt, name))
+
     async def record_inputs(self, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None) -> None:
         """Record what this attempt received on its row (`steps.inputs`, `steps.instructions`), now; best effort."""
         if self.step_id is not None:
