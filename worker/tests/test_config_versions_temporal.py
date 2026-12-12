@@ -18,7 +18,8 @@ from fact.core.types import RunInput, RunResult, Task
 from fact.worker.activity_workers import activity_workers
 from fact.worker.config_versions import ConfigVersions, VersionOps
 from fact.worker.deployments import delete_deployment, deployment_config, set_current_version, version_drained
-from fact.worker.loader import ProjectWorkflows, load_workflows, sandbox_runner, version_id
+from fact.worker.loader import ProjectWorkflows, sandbox_runner, version_id
+from fact.worker.workflow_imports import load_workflows
 from temporalio.api.workflowservice.v1 import DescribeWorkerDeploymentRequest
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
