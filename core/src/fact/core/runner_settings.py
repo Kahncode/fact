@@ -9,20 +9,13 @@ how it runs a pool), so a project's config never reaches another person's machin
 import os
 from typing import Literal, Self
 
-from fact.core.pools import (
-    DEFAULT_CPUS,
-    DEFAULT_MEMORY,
-    DEFAULT_PIDS,
-    DOCKER_ONLY_FIELDS,
-    KEY_SEPARATOR,
-    MEMORY,
-    POOL_NAME,
-    RUNNER_POOLS,
-    RunnerPoolSettings,
-)
+from fact.core.pools import KEY_SEPARATOR, POOL_NAME
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 RunType = Literal["docker", "local"]  # how a runner runs a pool: one hardened container per run, or on the host
+MEMORY = r"^[0-9]+[bkmgBKMG]?$"  # a container's `docker run --memory`, such as `8g`
+DEFAULT_MEMORY, DEFAULT_CPUS, DEFAULT_PIDS = "8g", 4, 4096  # a `docker` run's limits unless its runner says others
+DOCKER_ONLY_FIELDS = frozenset({"memory", "cpus", "pids", "run_args"})  # the run's container: `docker` only
 
 # a pool a runner serves, `<project>/<pool>`: the project's name (`fact.core.factory_project.PROJECT_NAME`), a pool's
 POOL_REF = rf"^[A-Za-z0-9_][A-Za-z0-9._-]*{KEY_SEPARATOR}{POOL_NAME.removeprefix('^')}"
@@ -34,9 +27,12 @@ class RunnerPool(BaseModel):
 
     `type`: `docker` (one hardened container per run, with the limits `memory`, `cpus`, `pids` and the extra
     `docker run` arguments `run_args`) or `local` (on the host, no sandbox), where setting a limit is refused.
-    The token is `token`, or the variable `token_env` names (the environment, else `.env`); with neither the runner
-    sends the factory's own credential (locally, `fact dev`'s). Never in `fact.yaml`: `token` comes from `fact runner
-    --token` or `FACT_RUNNER__POOLS`, in the environment only.
+    The token is `token`, or the variable `token_env` names (the environment, else `.env`): a runner always presents
+    its pools' tokens, never the factory's own credential (`fact dev` makes the factory's pools' tokens for the runner
+    it starts, `fact.cli.dev_pool_tokens`). Never in `fact.yaml`: `token` comes from `fact runner --token` or
+    `FACT_RUNNER__POOLS`, in the environment only.
+
+    A GitHub runners job runs its run's container as a default entry does (`docker`, fact's default limits).
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -58,22 +54,10 @@ class RunnerPool(BaseModel):
             raise ValueError(msg)
         return self
 
-    def run_as(self, pool: RunnerPoolSettings) -> RunnerPoolSettings:
-        """
-        Return `pool` (the API's, keyed) as this runner runs it: the entry's type and, for `docker`, its limits.
-
-        A `github` pool is returned as it is: no runner serves it, each run's job runs it.
-        """
-        if pool.type not in RUNNER_POOLS:
-            return pool
-        limits = (
-            {"memory": self.memory, "cpus": self.cpus, "pids": self.pids, "run_args": list(self.run_args)}
-            if self.type == "docker"
-            else {
-                f: RunnerPoolSettings.model_fields[f].get_default(call_default_factory=True) for f in DOCKER_ONLY_FIELDS
-            }
-        )
-        return pool.model_copy(update={"type": self.type, **limits})  # keyed: its name holds the separator
+    @property
+    def name(self) -> str:
+        """The pool's key, `<project>/<pool>`: what a queue, a slot file and a cache volume are named by."""
+        return self.pool
 
     def env_entry(self) -> dict[str, object]:
         """
@@ -100,8 +84,7 @@ class RunnerSettings(BaseModel):
     What a runner on this machine serves (`fact runner`; runner-local, never read by the API or the control worker).
 
     `pools`: the pools it serves, each with its token and slots, so one machine serves several projects without their
-    runs sharing slots. Empty: every pool the API lets its credential serve but `github` ones (the runner `fact dev`
-    starts, with the factory's credential: the factory's pool and every local project's).
+    runs sharing slots. It serves exactly these (and those `fact runner --pool` names): empty, it serves none.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -109,7 +92,7 @@ class RunnerSettings(BaseModel):
     pools: list[RunnerPool] = []
 
     def entry(self, pool: str) -> RunnerPool | None:
-        """Return the entry of `pool` (`<project>/<pool>`); None when the runner serves it without one."""
+        """Return the entry of `pool` (`<project>/<pool>`); None when it has none (a bare `--pool` of the worker)."""
         return next((e for e in self.pools if e.pool == pool), None)
 
     @field_validator("pools")

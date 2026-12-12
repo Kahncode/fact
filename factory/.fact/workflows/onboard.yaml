@@ -1,6 +1,5 @@
-# Settings of the `onboard` workflow (onboard.py): it serves the onboarding tasks fact opens for a new project
-# (`fact:_factory/onboard-<name>`, work type `onboard`). Harnesses are in its code (onboard.py): its agent, `write`
-# (whose stage also runs the check's fix, on the prompt `repair`), runs Claude Code with its tools.
-serves:
-  types: [onboard]
-  complexities: [trivial, standard, complex]
+# Settings of the `onboard` workflow (onboard.py): the factory's route hook (../hooks/route.py) sends it the
+# onboarding tasks fact opens for a new project (`fact:_factory/onboard-<name>`, work type `onboard`). Harnesses are in
+# its code (onboard.py): its agent, `write` (whose stage also runs the check's fix, on the prompt `repair`), runs
+# Claude Code with its tools. Its stages keep the code's settings.
+stages: {}

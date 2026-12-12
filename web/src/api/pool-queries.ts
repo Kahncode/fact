@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
-import { detailOf } from "@/lib/api-errors";
+import { refusal } from "@/api/refusal";
 
 // A project's runner pools for Settings' Runners section and Connect a runner (docs/spec/11-ui-and-notifications.md,
 // Runners): the pools read, a project admin's, and its writes: a token made (Connect a runner), revoked (Remove,
@@ -37,11 +37,11 @@ export function useCreatePoolToken(project: string, pool: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
     mutationFn: async (name: string) => {
-      const { data, error } = await api.POST("/api/v1/pools/{project}/{pool}/tokens", {
+      const { data, error, response } = await api.POST("/api/v1/pools/{project}/{pool}/tokens", {
         params: { path: { project, pool } },
         body: { name },
       });
-      if (error) throw new Error(detailOf(error, "the API refused"));
+      if (error) throw refusal(error, response);
       return data;
     },
     onSuccess: refetch,
@@ -57,7 +57,7 @@ export function useRevokePoolToken(project: string, key: string) {
         "/api/v1/pools/{project}/{pool}/tokens/{token_id}",
         { params: { path: { ...parts(key), token_id: tokenId } } },
       );
-      if (!response.ok) throw new Error(detailOf(error, "the API refused"));
+      if (!response.ok) throw refusal(error, response);
     },
     onSuccess: refetch,
   });
@@ -68,11 +68,11 @@ export function usePausePool(project: string, key: string) {
   const refetch = useRefetchPools(project);
   return useMutation({
     mutationFn: async (reason: string) => {
-      const { data, error } = await api.PUT("/api/v1/pools/{project}/{pool}/pause", {
+      const { data, error, response } = await api.PUT("/api/v1/pools/{project}/{pool}/pause", {
         params: { path: parts(key) },
         body: { reason },
       });
-      if (error) throw new Error(detailOf(error, "the API refused"));
+      if (error) throw refusal(error, response);
       return data;
     },
     onSuccess: refetch,
@@ -87,7 +87,7 @@ export function useResumePool(project: string, key: string) {
       const { error, response } = await api.DELETE("/api/v1/pools/{project}/{pool}/pause", {
         params: { path: parts(key) },
       });
-      if (!response.ok) throw new Error(detailOf(error, "the API refused"));
+      if (!response.ok) throw refusal(error, response);
     },
     onSuccess: refetch,
   });

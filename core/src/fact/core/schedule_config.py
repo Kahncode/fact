@@ -2,7 +2,7 @@
 Schedule config: `.fact/schedules/<name>.yaml`, one scheduled task of the project per file (`12-integrations.md`).
 
 A scheduled task is an internal task: `cron` (5 fields, always UTC) says when it fires, `workflow` which workflow runs it
-(named, `serves` is never consulted), and its body is a prompt file of `.fact/prompts/` or `body` inline. `<name>`, the
+(named: it never routes), and its body is a prompt file of `.fact/prompts/` or `body` inline. `<name>`, the
 file's stem, is its key.
 """
 

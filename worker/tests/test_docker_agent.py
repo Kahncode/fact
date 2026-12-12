@@ -19,7 +19,7 @@ from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
 from fact.core.factory_sha import UNKNOWN
 from fact.core.harness_protocol import HarnessResult
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, StepResult, Task, WorkspaceHandle, WorkspaceSpec
 from fact.sdk import claude_code
@@ -119,7 +119,7 @@ class Sandbox:
     """The run's container, and an agent step on it with the fake harness."""
 
     def __init__(self, settings: Settings, image: str, client: httpx.AsyncClient, tmp_path: Path) -> None:
-        pool = RunnerPoolSettings(name="docker", type="docker", memory="512m", cpus=1, pids=256)
+        pool = RunnerPool(pool="acme/docker", memory="512m", cpus=1, pids=256)
         self.runner = DockerRunner(
             settings, {"agent": image}, pool, remote_url=lambda _n: "file:///srv/remote.git", harness_sha=UNKNOWN
         )

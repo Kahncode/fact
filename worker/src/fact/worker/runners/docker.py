@@ -22,7 +22,7 @@ from pathlib import Path, PurePath, PurePosixPath
 from fact.core.activity_contract import runner_queue
 from fact.core.factory_sha import factory_sha
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
@@ -52,7 +52,7 @@ _WRITE_FILE = 'printf %s "$FACT_FILE_TEXT" > "$0" && mv "$0" "$1"'
 
 class DockerRunner:
     """
-    Implements `Runner` for a project version whose runner pool's `type` is `docker`; its handles name the pool's queue.
+    Implements `Runner` for a project version whose pool its runner runs `docker`; its handles name the pool's queue.
 
     `images` maps each sandbox name of that version to its image tag (`sandboxes.py`); `WorkspaceSpec.sandbox` picks
     one. `remote_url` maps `owner/repo` to the URL cloned inside the container; tests point it at a bare repository
@@ -71,7 +71,7 @@ class DockerRunner:
         self,
         settings: Settings,
         images: Mapping[str, str],
-        pool: RunnerPoolSettings,
+        pool: RunnerPool,
         *,
         remote_url: Callable[[str], str] = github_url,
         github: RunGitHub | None = None,

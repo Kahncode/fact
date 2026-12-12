@@ -47,6 +47,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("POST", "/api/v1/runner/notifications", REFUSAL),
         ("PUT", "/api/v1/runner/projects/fact/repositories", {"repositories": []}),
         ("POST", "/api/v1/runner/refusals/resolve", {"project": "fact"}),
+        ("POST", "/api/v1/runner/projects/fact/route-holds/release", {"build_id": "abc+def"}),
     ]
 
 
@@ -56,7 +57,6 @@ def _unscoped() -> list[Call]:
         ("POST", "/api/v1/runner/temporal-token", None),
         ("GET", "/api/v1/runner/github-identity", None),
         ("GET", "/api/v1/runner/projects", None),
-        ("GET", "/api/v1/runner/pools", None),
         ("GET", "/api/v1/runner/active-runs", None),
     ]
 
@@ -108,7 +108,9 @@ async def test_a_revoked_token_is_refused_on_every_route_the_runner_calls(
 
 
 async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_refusal_once(
-    app: FastAPI, client: AsyncClient, run_and_step: tuple[str, int]  # noqa: ARG001 - an active run of its pool
+    app: FastAPI,
+    client: AsyncClient,
+    run_and_step: tuple[str, int],  # noqa: ARG001 - an active run of its pool
 ) -> None:
     own = await _runner(app, OWN)
     listed = await client.get("/api/v1/runner/projects", headers=own)
@@ -174,3 +176,16 @@ async def test_a_runner_notifies_and_resolves_a_factory_refusal_of_its_project_o
     assert (await client.post(resolve, json={"project": "fact"}, headers=own)).status_code == HTTPStatus.NO_CONTENT
     open_errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()
     assert open_errors["items"] == []
+
+
+async def test_the_factorys_own_credential_serves_no_pool(client: AsyncClient) -> None:
+    """The factory's credential is never a runner credential: each route about the pools a runner serves refuses it."""
+    heartbeat = (
+        "PUT",
+        "/api/v1/runner/heartbeat",
+        {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]},
+    )
+    calls = [c for c in _unscoped() if c[1] != "/api/v1/runner/github-identity"]
+    calls += [heartbeat, ("POST", "/api/v1/runner/notifications", REFUSAL), ("DELETE", "/api/v1/runner/token", None)]
+    answered = {(c[0], c[1]): await _send(client, c, {}) for c in calls}  # the client's own: the factory's token
+    assert answered == dict.fromkeys(answered, HTTPStatus.FORBIDDEN)

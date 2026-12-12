@@ -6,6 +6,7 @@ from pathlib import Path
 from string import Template
 from typing import Any
 
+from fact.core.enums import HumanNeed
 from fact.core.types import Task
 from fact.sdk.api_snapshot import dump, live_snapshot
 
@@ -20,32 +21,60 @@ class PromptError(ValueError):
     """The prompt is missing, its name is unsafe, it uses an unknown `$placeholder`, or its schema is invalid."""
 
 
-# Every agent step ends with this JSON object; `.fact/prompts/<name>.schema.json` may add properties to it.
+# Every agent step ends with this JSON object; `.fact/prompts/<name>.schema.json` may add properties to it. A
+# `nothing_to_do` answer without a `reason` fails its step (`fact.worker.activities.agent_outcome`): JSON Schema's
+# `if`/`then` would say it, but not every harness's model takes it (Codex's strict mode).
 BASE_OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {
         "status": {
             "type": "string",
-            "enum": ["done", "blocked"],
+            "enum": ["done", "nothing_to_do", "blocked"],
             "description": (
-                "done: the work is finished and committed. blocked: you could not finish it. Answer only once every"
-                " background command and subagent you started has finished and you have read its result: this answer"
-                " ends the session."
+                "done: the work is finished and committed. nothing_to_do: nothing in the repositories needs changing"
+                " (the work is already there); say why in `reason`. blocked: you could not finish it. Answer only once"
+                " every background command and subagent you started has finished and you have read its result: this"
+                " answer ends the session."
             ),
         },
         "summary": {"type": "string", "description": "A few lines of markdown: what you did and why."},
+        "reason": {
+            "type": "string",
+            "description": (
+                "Required with nothing_to_do: why nothing in the repositories needs changing and what you checked to"
+                " know it, written for the comment that closes the task. Leave out otherwise."
+            ),
+        },
         "blocker": {
             "type": "string",
             "description": (
-                "When blocked: what stopped you and what would unblock it, self-contained. Without a `question`, fact"
-                " asks a person this as it stands."
+                "When blocked: what stopped you and what would unblock it, self-contained. Without a `human_need`,"
+                " fact asks a person this as it stands."
+            ),
+        },
+        "human_need": {
+            "type": "string",
+            "enum": [need.value for need in HumanNeed],
+            "description": (
+                "When blocked on a person: action when only a person can do the work (accounts, secrets, their own"
+                " machine), with the steps in `action`; instruction when you need a decision or information, with the"
+                " `question`. fact asks it on the task and resumes you once the person answered."
+            ),
+        },
+        "action": {
+            "type": "string",
+            "description": (
+                "With human_need action: the steps the person must take, self-contained, as you would write them on"
+                " the issue. Once they answer Done (with optional instructions), you are resumed to check what you can"
+                " and carry on. Leave out otherwise."
             ),
         },
         "question": {
             "type": "string",
             "description": (
-                "When blocked because you need information or a decision only a person can give: the question to ask"
-                " them on the task, self-contained. fact asks it and resumes you with the answer. Leave out otherwise."
+                "With human_need instruction: the information or decision you need from a person, asked"
+                " self-contained, as on the issue. fact asks it on the task and resumes you with the answer. Leave out"
+                " otherwise."
             ),
         },
         "retryable": {

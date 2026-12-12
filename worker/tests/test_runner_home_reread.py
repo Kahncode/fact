@@ -2,7 +2,7 @@
 A running runner reads its runner home again (`runner_role.read_again`): a pool joined is served, one left is not.
 
 The home is a real `fact.yaml` and `.env` read through `Settings`, as `fact runner join` and `leave` write them; the
-API is a stand-in answering `GET /api/v1/runner/pools` with the pools of the tokens each call carries.
+runner asks the API nothing about its pools, so the API is a stand-in that refuses every call.
 """
 
 from pathlib import Path
@@ -17,17 +17,10 @@ from fact.worker.runner_role import READ_AGAIN_S, read_again, set_credential
 from fact.worker.secrets import runner_secrets
 
 API = "http://api.test"
-TOKENS = {"tok-acme": ("acme", "docker"), "tok-beta": ("beta", "box")}
 
 
 def _answer(request: httpx.Request) -> httpx.Response:
-    sent = [request.headers.get("Authorization", "").removeprefix("Bearer ")]
-    sent += [t for t in request.headers.get(POOL_TOKENS_HEADER, "").split(",") if t]
-    if any(t not in TOKENS for t in sent):
-        return httpx.Response(401)
-    pools = [TOKENS[t] for t in sent]
-    body = [{"key": f"{p}/{n}", "project": p, "settings": {"name": n, "type": "docker"}} for p, n in pools]
-    return httpx.Response(200, json=body)
+    raise AssertionError(request.url)  # a runner reads nothing of its pools from the factory
 
 
 def _write_home(home: Path, pools: dict[str, str]) -> None:
@@ -54,8 +47,8 @@ async def test_a_pool_joined_is_served_at_the_next_read_and_one_left_is_served_n
     settings = Settings()
     async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
         set_credential(http, settings, "pc")
-        pools = RunnerPools(http, settings, None)
-        await pools.start()
+        pools = RunnerPools(settings, None)
+        pools.start()
         assert pools.served == ["acme/docker"]
 
         _write_home(home, {"acme/docker": "tok-acme", "beta/box": "tok-beta"})  # `fact runner join`
@@ -87,8 +80,8 @@ async def test_settings_that_do_not_read_change_nothing(home: Path) -> None:
     settings = Settings()
     async with httpx.AsyncClient(transport=httpx.MockTransport(_answer)) as http:
         set_credential(http, settings, "pc")
-        pools = RunnerPools(http, settings, None)
-        await pools.start()
+        pools = RunnerPools(settings, None)
+        pools.start()
         (home / "fact.yaml").write_text("runner:\n  pools:\n    - pool: no-project\n", encoding="utf-8")
         assert not await read_again(pools, http, "pc", Settings)
     assert pools.served == ["acme/docker"]

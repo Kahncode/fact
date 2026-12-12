@@ -1,5 +1,6 @@
 """`POST /api/v1/runs`: task read from origin, dependency refusal, workflow id numbering, and a real start."""
 
+import json
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from http import HTTPStatus
@@ -9,20 +10,21 @@ import pytest
 import temporal_server
 from fact.api.app import create_app
 from fact.api.auth.session import COOKIE, Identity
-from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id, workflow_type
+from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id
 from fact.api.task_ref import TaskCheck
 from fact.core.access_models import User
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import handoff_key
 from fact.core.enums import StartedBy
 from fact.core.experiments import dump
+from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput
 from fact.core.models import AuditEntry, Run
 from fact.core.project_config import ProjectConfig
 from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
-from fact.core.types import RunInput, StageSettings, Task, TaskType
-from fact.core.workflow_config import Serves, WorkflowConfig
+from fact.core.types import RunInput, Task
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from routing_env import BUILD_ID
 from run_start_env import Connection, FailingClient, finish, start, write_config
 from sqlalchemy import select
 from task_repo import PROJECT
@@ -56,41 +58,29 @@ class StubStandard:
         return run_input
 
 
+@workflow.defn(name=HOOK_WORKFLOW, sandboxed=False)
+class StubHook:
+    """The project's `fact.hook`: its `route` sends every task to `standard`."""
+
+    @workflow.run
+    async def run(self, spec: HookInput) -> HookOutput:
+        assert spec.hook == "route"
+        return HookOutput(result=json.dumps("standard"), build_id=BUILD_ID)
+
+
 def test_step_limits_come_from_the_project() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.18",
+            "fact": "~0.20",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
-            "workflows": {"default": "standard"},
             "step_defaults": {"agent": {"max_turns": 7}},
         }
     )
-    found = FoundTask(
-        ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
-    )
+    task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
+    found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
     run = run_input(found, "run-1")
     assert run.step_defaults == config.step_defaults
-
-
-def test_a_task_runs_the_workflow_serving_it_with_that_files_stages() -> None:
-    config = ProjectConfig.model_validate(
-        {
-            "name": PROJECT,
-            "fact": "~0.18",
-            "repositories": [{"full_name": "acme/home", "role": "backend"}],
-            "workflows": {"default": "standard"},
-        }
-    )
-    bugfix = WorkflowConfig(serves=Serves(types=["bug"]), stages={"implement": StageSettings(prompt="fix_bug")})
-    workflows = {"standard": WorkflowConfig(), "bugfix": bugfix}
-
-    def found(task_type: TaskType) -> FoundTask:
-        task = Task(key="gh:acme/app#1", id="1", title="t", type=task_type)
-        return FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(task, []), workflows)
-
-    assert (workflow_type(found("bug")), run_input(found("bug"), "r").stages) == ("bugfix", bugfix.stages)
-    assert (workflow_type(found("feature")), run_input(found("feature"), "r").stages) == ("standard", {})
 
 
 def test_workflow_id_safe_form() -> None:
@@ -209,7 +199,7 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
     env_cm = await temporal_server.start_time_skipping(data_converter=pydantic_data_converter)
     async with (
         env_cm as env,
-        Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard]),
+        Worker(env.client, task_queue=workflow_queue(PROJECT), workflows=[StubStandard, StubHook]),
     ):
         app.state.temporal = connection = Connection(env.client)
         first = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # project found by key
@@ -245,15 +235,13 @@ def test_a_run_that_got_only_defaults_has_no_experiments() -> None:
     config = ProjectConfig.model_validate(
         {
             "name": PROJECT,
-            "fact": "~0.18",
+            "fact": "~0.20",
             "repositories": [{"full_name": "acme/home", "role": "backend"}],
-            "workflows": {"default": "standard"},
             "experiments": {"rare": rare},
         }
     )
-    found = FoundTask(
-        ProjectRef(name=PROJECT, home="acme/home"), config, TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
-    )
+    task = TaskCheck(Task(key="gh:acme/app#1", id="1", title="t"), [])
+    found = FoundTask(ProjectRef(name=PROJECT, home="acme/home"), config, task, workflow="standard")
     assert run_input(found, "r1").experiments == {}
 
 

@@ -5,7 +5,8 @@ A pool is keyed `<project>/<pool>` and serves its project alone (`fact.core.pool
 `require_run_pool` once it has the run: a caller with pool tokens (`Caller.pools`, one per pool a runner serves) none of
 whose pools is the one the run's project uses (its `runner_pool`, `fact.api.pools`) gets 403. A route about a project
 calls `require_project_pool`: a pool token reaches its own pool's project. The runner's project list keeps only
-`pool_projects`. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
+`pool_projects`, which, as every route about the pools a runner serves (`caller_pools`), only pool tokens reach: the
+factory's own credential serves no pool. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
 serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
 other, `require_run_project` any other project than its run's, and `require_run_task` any task outside its run's
@@ -31,10 +32,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 RUNS_PREFIX = "runs/"
 
 
-def caller_pools(request: Request) -> frozenset[str] | None:
-    """Return the pools a runner's pool tokens limit it to; None for any other credential."""
+def pool_limit(request: Request) -> frozenset[str] | None:
+    """Return the pools a runner's pool tokens limit it to; None for any other credential, which they do not limit."""
     caller: Caller | None = getattr(request.state, "caller", None)
     return caller.pools if caller is not None else None
+
+
+def caller_pools(request: Request) -> frozenset[str]:
+    """
+    Return the pools of a runner's pool tokens: the only pools it serves; 403 for any other credential.
+
+    The factory's own credential (the local token, the service token) is never a runner credential and serves no pool
+    (`docs/spec/19-cloud.md`, A runner decides how it runs a pool).
+    """
+    pools = pool_limit(request)
+    if pools is None:
+        raise HTTPException(HTTPStatus.FORBIDDEN, "only a runner's pool tokens serve a pool")
+    return pools
 
 
 def _owners(pools: frozenset[str]) -> set[str]:
@@ -61,7 +75,7 @@ def _refused(pools: frozenset[str]) -> HTTPException:
 
 async def require_project_pool(request: Request, ref: ProjectRef | None) -> None:
     """Refuse (403) pool tokens on a project owning none of their pools, or on no project."""
-    pools = caller_pools(request)
+    pools = pool_limit(request)
     if pools is None:
         return
     if ref is not None and is_factory(ref.name):
@@ -74,12 +88,9 @@ async def pool_projects(request: Request, refs: list[ProjectRef]) -> list[Projec
     """
     Return the projects a pool token's runner serves: those owning its pools, and the factory project (on every pool).
 
-    The factory project is on every pool because its AI edit runs on its subject's. Any other caller gets every project.
+    The factory project is on every pool because its AI edit runs on its subject's. Any other caller is refused (403).
     """
-    pools = caller_pools(request)
-    if pools is None:
-        return refs
-    owners = _owners(pools)
+    owners = _owners(caller_pools(request))
     return [ref for ref in refs if ref.name in owners or is_factory(ref.name)]
 
 
@@ -87,7 +98,7 @@ async def require_run_pool(request: Request, session: AsyncSession, run: Run) ->
     """Refuse (403) a pool token on a run of another pool, and a run token on another run."""
     if (own := caller_run(request)) is not None and own != run.id:
         raise _other_run(own)
-    pools = caller_pools(request)
+    pools = pool_limit(request)
     if pools is None:
         return
     project = await session.get(Project, run.for_project_id or run.project_id)  # the pool of the project it works for
@@ -103,7 +114,7 @@ async def require_artifact_pool(request: Request, session: AsyncSession, key: st
     run_id = key.removeprefix(RUNS_PREFIX).partition("/")[0] if key.startswith(RUNS_PREFIX) else ""
     if (own := caller_run(request)) is not None and own != run_id:
         raise _other_run(own)
-    pools = caller_pools(request)
+    pools = pool_limit(request)
     if pools is None:
         return
     run = await session.scalar(select(Run).where(Run.id == run_id)) if run_id else None
@@ -124,7 +135,7 @@ async def require_run_project(request: Request, session: AsyncSession, name: str
     """Refuse (403) a run token on a project other than its run's, and a pool token on one of another pool."""
     if (own := caller_run(request)) is not None and (await _run_project(session, own)).name.lower() != name.lower():
         raise _other_run(own)
-    if (pools := caller_pools(request)) is not None:
+    if (pools := pool_limit(request)) is not None:
         project = await session.scalar(select(Project).where(Project.name == name))
         ref = ref_of(project) if project is not None else None
         await require_project_pool(request, ref)
@@ -143,7 +154,7 @@ async def require_run_task(request: Request, session: AsyncSession, key: str) ->
 
     An internal task's key names its project; an issue must be in the repository the project's tasks come from.
     """
-    if (pools := caller_pools(request)) is not None:
+    if (pools := pool_limit(request)) is not None:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} write no task")
     if (own := caller_run(request)) is None:
         return
@@ -171,7 +182,7 @@ def require_run_notification(request: Request, run_id: str | None) -> None:
 
     `run_id`: the run the notification is about, or the run of the one recorded under the same key.
     """
-    if (pools := caller_pools(request)) is not None:
+    if (pools := pool_limit(request)) is not None:
         raise HTTPException(
             HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} notify through /runner/notifications"
         )
@@ -181,5 +192,5 @@ def require_run_notification(request: Request, run_id: str | None) -> None:
 
 def refuse_pool_token(request: Request) -> None:
     """Refuse (403) a pool token before the body is read: a route dependency, on a route only a run token reaches."""
-    if (pools := caller_pools(request)) is not None:
+    if (pools := pool_limit(request)) is not None:
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} cannot call this route")

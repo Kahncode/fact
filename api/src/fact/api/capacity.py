@@ -16,8 +16,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fact.core.capacity import GONE_AFTER, RunnerSeen
-from fact.core.pools import PoolType
 from fact.core.runner_models import RunnerHeartbeat
+from fact.core.runner_settings import RunType
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,7 +34,7 @@ class PoolSlots(BaseModel):
     slots: int = Field(ge=0, le=MAX_SLOTS)  # the workspaces of the pool the runner holds at most
     free: int = Field(ge=0, le=MAX_SLOTS)  # how many it takes now
     hold: str | None = Field(default=None, max_length=2000)  # why it takes none (Docker down)
-    type: PoolType | None = None  # how the runner runs the pool, `docker` or `local` (its entry's, else the pool's)
+    type: RunType | None = None  # how the runner runs the pool, `docker` or `local`, as its heartbeat says
     version: str | None = Field(default=None, max_length=64)  # the runner's fact version
     runs: list[RunId] = Field(default_factory=list, max_length=MAX_SLOTS)  # the runs holding one of its slots
     missing_secrets: list[SecretName] = Field(default_factory=list, max_length=MAX_SECRETS)  # names only

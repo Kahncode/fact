@@ -5,14 +5,14 @@ import {
   gateOf,
   gateStage,
   INFORMS,
-  NOTIFICATION_TYPE_LABELS,
+  lookOf,
   messageOf,
   type Notification,
   type RunDetail,
 } from "@/components/inbox/model";
 import { failedStep, needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
-import { FiledDrop } from "@/components/inbox/filed-drop";
+import { FiledActions } from "@/components/inbox/filed-actions";
 import { NotificationTypeIcon } from "@/components/inbox/notification-type-icon";
 import { TaskContext } from "@/components/inbox/task-context";
 import { Icon } from "@/components/icons";
@@ -36,6 +36,9 @@ export interface PaneProps {
   onDecide: (decision: Decision) => void;
   answering: Decision | undefined;
   error: string | undefined;
+  /** Whether the gate's Stop form is open (`x`), and its setter. */
+  stopping: boolean;
+  onStopping: (open: boolean) => void;
 }
 
 /** The stage and attempt the item is about: its gate's, else the run's latest step's. */
@@ -54,10 +57,11 @@ const SHOWN_BY_CARD = new Set(["gate_waiting", "prs_ready", "task_held"]);
 
 /**
  * What is asked: its notification type, stage, attempt and age, the question or message, and the reply or the
- * notification type's action (a filed idea's Drop, `FiledDrop`).
+ * notification type's actions (a filed idea's or planned task's Plan and Drop, `FiledActions`).
  */
 function Asked(props: PaneProps) {
-  const { item, run, project, note, onNote, onDecide, answering, error } = props;
+  const { item, run, project, note, onNote, onDecide, answering, error, stopping, onStopping } =
+    props;
   const open = item.resolved_at === null;
   const asks = open && !INFORMS.has(item.notification_type);
   const at = stageOf(item, run);
@@ -67,8 +71,8 @@ function Asked(props: PaneProps) {
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-          <NotificationTypeIcon notificationType={item.notification_type} className="size-5" />
-          {NOTIFICATION_TYPE_LABELS[item.notification_type] ?? item.notification_type}
+          <NotificationTypeIcon item={item} className="size-5" />
+          {lookOf(item).label}
         </span>
         {at && <span>· {at.label}</span>}
         {at && <span>· attempt {at.attempt}</span>}
@@ -91,14 +95,23 @@ function Asked(props: PaneProps) {
           need={needOf(item)}
           run={run}
           project={project}
-          gate={{ note, onNote, onDecide, answering, error, shortcuts: true }}
+          gate={{
+            note,
+            onNote,
+            onDecide,
+            answering,
+            error,
+            shortcuts: true,
+            stopping,
+            onStopping,
+          }}
         />
       )}
       {!open && !INFORMS.has(item.notification_type) && (
         <p className="text-sm text-muted-foreground">Done: it left the inbox by itself.</p>
       )}
       {item.notification_type === "task_filed" && project && item.task_key && (
-        <FiledDrop project={project} taskKey={item.task_key} />
+        <FiledActions project={project} taskKey={item.task_key} />
       )}
     </section>
   );

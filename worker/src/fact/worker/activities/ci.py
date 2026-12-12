@@ -7,8 +7,10 @@ commit's check runs and commit statuses, keeps only those fact trusts (GitHub Ac
 rules require, `fact.worker.ci_checks`; rules the App may not read leave Actions alone), and ends the wait once all are complete on two polls in a row, or once
 `timeout_s` passed; a transient GitHub error only skips a poll. The first poll shows the wait as a running `github`
 step; the poll that ends it reports the step, from the wait's start. On a timeout, checks that already failed are
-reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; its
-last `TAIL_BYTES` go in the step's `outputs["failures"]` (and as much as fits in its summary), for the fix session.
+reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; an
+excerpt of it that shows where it failed (`fact.worker.ci_excerpt`, at most `EXCERPT_BYTES`) goes in the step's
+`outputs["failures"]` (and as much as fits in its summary), for the fix session, which also gets the whole log in its
+workspace (`fact.worker.activities.ci_logs`).
 While no check has appeared, each poll also reads the PR: one that conflicts with its base (`mergeable_state` `dirty`)
 gets no `pull_request` workflow from GitHub, so the step fails at once with `outputs.conflict`; no check at all after
 `no_checks_grace_s` on a PR that does not conflict passes. Every poll first reads the PR's head: one outside the run's
@@ -24,8 +26,9 @@ import httpx
 from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, cut_text, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, limit_text
 from fact.worker.ci_checks import CICheck, job_log, list_checks, required_checks, trusted
+from fact.worker.ci_excerpt import excerpt
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign, pr_head
 from fact.worker.pull_requests import merge_state
@@ -33,7 +36,7 @@ from fact.worker.reporting import StepContext, StepReporter
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-TAIL_BYTES = 4096  # end of each failed job's log handed to the fix session
+EXCERPT_BYTES = 4096  # of each failed job's log handed to the fix session: where it failed
 MAX_LOGS = 10  # failed jobs whose logs are downloaded; the rest are named only
 PERMANENT_STATUSES = frozenset({401, 404, 422})  # bad credentials, commit or App not found, bad request
 UNREADABLE_RULES = frozenset({403, 404})  # the App may not read the rules or protection: GitHub Actions alone decides
@@ -45,16 +48,11 @@ def _non_retryable(message: str) -> ApplicationError:
     return ApplicationError(message, non_retryable=True)
 
 
-def _tail(text: str, *, kept: bool) -> str:
-    """Return the log's end for the fix session, with a notice when cut (`kept`: the whole log is an artifact)."""
-    return cut_text(text, TAIL_BYTES, tail=True, whole="in the step's files" if kept else "")
-
-
 def _summary(failures: list[dict[str, Any]], total: int, sha: str) -> str:
     names = ", ".join(f"{f['name']} ({f['conclusion']})" for f in failures)
     text = f"{len(failures)} of {total} CI checks failed on {sha[:12]}: {names}"
     for f in failures:
-        text += f"\n\n{f['name']}:\n{f['log_tail']}"
+        text += f"\n\n{f['name']}:\n{f['log_excerpt']}"
     return limit_text(text, SUMMARY_MAX_BYTES)
 
 
@@ -265,7 +263,7 @@ class CIActivities:
     async def _failure(
         self, client: httpx.AsyncClient, spec: WaitForCIInput, step: StepContext, check: CICheck, *, fetch: bool
     ) -> dict[str, Any]:
-        """Describe a failed check for the fix session: its job log's tail (whole as an artifact), else its output."""
+        """Describe a failed check for the fix session: an excerpt of its job log (whole as an artifact), else its output."""
         failure: dict[str, Any] = {"name": check.name, "conclusion": check.conclusion, "url": check.url}
         text = check.output
         if fetch and check.job_id is not None:
@@ -277,5 +275,5 @@ class CIActivities:
                 path = step.log_path.parent / f"job-{check.job_id}.log"
                 path.write_text(text, encoding="utf-8", newline="\n")
                 failure["log_ref"] = await step.attach(path.name, path)
-        failure["log_tail"] = _tail(text, kept="log_ref" in failure)
+        failure["log_excerpt"] = excerpt(text, EXCERPT_BYTES)
         return failure

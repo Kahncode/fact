@@ -112,8 +112,10 @@ function serve(items: Item[]) {
 
 const unresolvedList = () => screen.findByRole("list", { name: "Items" });
 
-test("approving a gate from the side pane sends the note, and the gate leaves the inbox", async () => {
-  const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+test("answering a question from the side pane sends the answer, and the gate leaves the inbox", async () => {
+  const posted = serve([
+    notification({ id: 1, human_need: "instruction", created_at: new Date().toISOString() }),
+  ]);
   renderWithRouter(<OpenInbox />);
 
   expect(await screen.findByRole("button", { name: "All 1" })).toBeInTheDocument();
@@ -121,8 +123,9 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
     await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
   );
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  expect(within(pane).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
   fireEvent.change(within(pane).getByLabelText("Your answer"), { target: { value: "go ahead" } });
-  fireEvent.click(within(pane).getByRole("button", { name: /Approve/ }));
+  fireEvent.click(within(pane).getByRole("button", { name: /Answer/ }));
 
   expect(await screen.findByText("Nothing in your inbox")).toBeInTheDocument();
   expect(posted).toEqual([
@@ -131,7 +134,39 @@ test("approving a gate from the side pane sends the note, and the gate leaves th
   expect(screen.queryByRole("complementary")).not.toBeInTheDocument();
 });
 
-test("the keyboard opens the highlighted item and rejects its gate", async () => {
+// FastAPI's answer to a request that does not validate: a list of problems, each with its field and limit.
+const NOTE_TOO_LONG = {
+  detail: [
+    {
+      loc: ["body", "note"],
+      msg: "String should have at most 4000 characters",
+      type: "string_too_long",
+      ctx: { max_length: 4000 },
+    },
+  ],
+};
+
+test("a gate's answer the API refuses as not valid says which field and why", async () => {
+  serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  server.use(
+    http.post("/api/v1/runs/{run_id}/gates/{gate_id}", ({ response }) =>
+      // the schema types `ctx` as empty: Pydantic fills it all the same
+      response.untyped(HttpResponse.json(NOTE_TOO_LONG, { status: 422 })),
+    ),
+  );
+  renderWithRouter(<OpenInbox />);
+
+  fireEvent.click(
+    await within(await unresolvedList()).findByRole("button", { name: /Plan the login/ }),
+  );
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  fireEvent.click(within(pane).getByRole("button", { name: /Reject/ }));
+
+  expect(await within(pane).findByText(/note: at most 4000 characters/)).toBeInTheDocument();
+});
+
+// A gate asking no need (onboarding's `review`, checks out of fixes) keeps Approve and Reject.
+test("the keyboard opens the highlighted item and rejects a gate asking no need", async () => {
   const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
   renderWithRouter(<OpenInbox />);
   await unresolvedList();
@@ -144,6 +179,50 @@ test("the keyboard opens the highlighted item and rejects its gate", async () =>
   await expect
     .poll(() => posted)
     .toEqual([{ path: "gate r1 needs_human-1", body: { decision: "reject", note: "" } }]);
+});
+
+// An agent's action gate: the steps with a hand, Done (optional instructions) and Stop; `a` is Done, `x` opens Stop's
+// form, which asks why as on the run's page.
+test("an action gate is Done with its instructions, and the keyboard opens its Stop", async () => {
+  const posted = serve([
+    notification({
+      id: 1,
+      human_need: "action",
+      body: "needs_human needs you to act: Add the deploy key.\n\nApprove or reject it in the inbox.",
+      created_at: new Date().toISOString(),
+    }),
+  ]);
+  server.use(
+    http.post("/api/v1/runs/{run_id}/stop", async ({ params, request, response }) => {
+      posted.push({ path: `stop ${params.run_id}`, body: await request.json() });
+      return response(202).json({ run_id: params.run_id, human_touches: 1, hold_error: "" });
+    }),
+  );
+  renderWithRouter(<OpenInbox item={1} />);
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  const card = within(pane).getByRole("region", { name: "Needs you" });
+
+  expect(card).toHaveTextContent(/^Needs human action\. Do this, then choose Done\./);
+  expect(card).toHaveTextContent("Add the deploy key.");
+  expect(within(card).queryByRole("button", { name: /Approve|Reject/ })).toBeNull();
+  fireEvent.keyDown(document, { key: "x" });
+  const stop = await within(card).findByRole("form", { name: "Stop run" });
+  fireEvent.change(within(stop).getByRole("textbox"), { target: { value: "not now" } });
+  fireEvent.click(within(stop).getByRole("button", { name: "Stop run" }));
+  await expect
+    .poll(() => posted)
+    .toEqual([{ path: "stop r1", body: { reason: "not now", force: false } }]);
+
+  fireEvent.change(within(card).getByLabelText("Instructions (optional)"), {
+    target: { value: " The key is in. " },
+  });
+  fireEvent.keyDown(document, { key: "a" });
+  await expect
+    .poll(() => posted.at(-1))
+    .toEqual({
+      path: "gate r1 needs_human-1",
+      body: { decision: "approve", note: "The key is in." },
+    });
 });
 
 test("a failed run only informs: its failed step, no new run, no dismiss, and read it leaves", async () => {
@@ -272,25 +351,38 @@ test("on Home one list holds every item, the notification type chips above it na
       resolved_at: "2026-11-29T09:00:00Z",
       created_at: new Date(Date.now() - 120_000).toISOString(),
     }),
+    notification({
+      id: 8,
+      human_need: "action",
+      task_key: "gh:Kahncode/fact#33",
+      dedupe_key: "r8:gate:needs_human-1",
+      body: "needs_human needs you to act: Add the deploy key.",
+      created_at: new Date(Date.now() - 180_000).toISOString(),
+    }),
   ]);
   renderWithRouter(<OpenInbox />);
   const rows = async () =>
     (await within(await unresolvedList()).findAllByRole("button")).map((row) => row.textContent);
 
-  expect(await screen.findByRole("button", { name: "All 2" })).toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: "All 3" })).toBeInTheDocument();
+  // a hold after a run's end needs an instruction; an agent's action gate, a person's action
   expect(await rows()).toEqual([
-    expect.stringContaining("Needs human · 3 failed runs in a row"),
+    expect.stringContaining("Needs instruction · 3 failed runs in a row"),
     expect.stringContaining("Run failed · "),
+    expect.stringContaining("Needs human action · needs_human needs you to act"),
   ]);
-  fireEvent.click(screen.getByRole("button", { name: "Needs human 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Needs human · ")]);
-  fireEvent.click(screen.getByRole("button", { name: "All 2" }));
+  fireEvent.click(screen.getByRole("button", { name: "Needs human action 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Needs human action · ")]);
+  fireEvent.click(screen.getByRole("button", { name: "Needs instruction 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Needs instruction · ")]);
+  fireEvent.click(screen.getByRole("button", { name: "All 3" }));
   fireEvent.click(screen.getByRole("switch", { name: "Resolved" }));
   await expect
     .poll(rows)
     .toEqual([
-      expect.stringContaining("Needs human · "),
+      expect.stringContaining("Needs instruction · "),
       expect.stringContaining("Run failed · "),
+      expect.stringContaining("Needs human action · "),
       expect.stringContaining("Review · "),
     ]);
 });
@@ -336,23 +428,23 @@ test("in a project's tab the filters, the sort and Resolved are in the sidebar, 
   );
   // the task with a priority (high) leads, then the newest
   expect(await rows()).toEqual([
-    expect.stringContaining("Needs human · "),
+    expect.stringContaining("Needs instruction · "),
     expect.stringContaining("Run failed · "),
   ]);
   fireEvent.click(within(sidebar).getByRole("button", { name: "Newest" }));
   expect(await rows()).toEqual([
     expect.stringContaining("Run failed · "),
-    expect.stringContaining("Needs human · "),
+    expect.stringContaining("Needs instruction · "),
   ]);
-  fireEvent.click(within(show).getByRole("button", { name: "Needs human 1" }));
-  expect(await rows()).toEqual([expect.stringContaining("Needs human · ")]);
+  fireEvent.click(within(show).getByRole("button", { name: "Needs instruction 1" }));
+  expect(await rows()).toEqual([expect.stringContaining("Needs instruction · ")]);
   fireEvent.click(within(show).getByRole("button", { name: "All 2" }));
   fireEvent.click(within(sidebar).getByRole("switch", { name: "Resolved" }));
   await expect
     .poll(rows)
     .toEqual([
       expect.stringContaining("Run failed · "),
-      expect.stringContaining("Needs human · "),
+      expect.stringContaining("Needs instruction · "),
       expect.stringContaining("Review · "),
     ]);
 });
@@ -417,7 +509,7 @@ test("a resolved item is never opened by its id: an empty inbox shows empty", as
 
 test("answering an item opens the next one; a type that hides the opened item opens its first", async () => {
   serve([
-    notification({ id: 1, created_at: new Date().toISOString() }),
+    notification({ id: 1, human_need: "instruction", created_at: new Date().toISOString() }),
     notification({
       id: 2,
       notification_type: "run_failed",
@@ -442,13 +534,11 @@ test("answering an item opens the next one; a type that hides the opened item op
     )[0];
 
   await expect.poll(async () => (await title())?.textContent).toContain("#31 failed");
-  fireEvent.click(await screen.findByRole("button", { name: /^Questions/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Needs instruction/ }));
   await expect.poll(async () => (await title())?.textContent).toContain("#30");
-  fireEvent.click(
-    within(await screen.findByRole("complementary", { name: "Inbox item" })).getByRole("button", {
-      name: /Approve/,
-    }),
-  );
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  fireEvent.change(within(pane).getByLabelText("Your answer"), { target: { value: "yes" } });
+  fireEvent.click(within(pane).getByRole("button", { name: /Answer/ }));
   await expect.poll(async () => (await title())?.textContent).toContain("#32");
   // a type with nothing open is a filter's miss: a quiet line back to every type, no sketch
   fireEvent.click(screen.getByRole("button", { name: /^Reviews/ }));
@@ -492,7 +582,9 @@ test("a project running nothing is a row that opens its queue, and goes once a r
 });
 
 test("a public view's visitor reads a project's Inbox: every answer off, nothing marked read, no list of every project", async () => {
-  const posted = serve([notification({ id: 1, created_at: new Date().toISOString() })]);
+  const posted = serve([
+    notification({ id: 1, human_need: "instruction", created_at: new Date().toISOString() }),
+  ]);
   const across: string[] = [];
   server.use(
     http.untyped.get("/api/v1/projects", () => {
@@ -508,8 +600,8 @@ test("a public view's visitor reads a project's Inbox: every answer off, nothing
   renderWithRouter(asReader(<OpenInbox />));
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
-  await expectReadOnly(within(pane).getByRole("button", { name: /Approve/ }));
-  await expectReadOnly(within(pane).getByRole("button", { name: /Reject/ }));
+  await expectReadOnly(within(pane).getByRole("button", { name: /Answer/ }));
+  await expectReadOnly(within(pane).getByRole("button", { name: /Stop/ }));
   await expectReadOnly(within(pane).getByLabelText("Your answer"));
   fireEvent.keyDown(document, { key: "a" });
   expect(screen.queryByRole("link", { name: /Nothing is running/ })).not.toBeInTheDocument();
@@ -560,8 +652,47 @@ test("a filed idea's item has Drop, whose form drops the task with no note", asy
   await expect.poll(() => dropped).toEqual([["gh:Kahncode/fact#30", { note: "" }]]);
 });
 
-test("a filed task no longer an idea offers no Drop", async () => {
+test("a filed planned task's item has Plan, which starts its planning and opens the planning view", async () => {
   serveFiled({ state: "planned", labels: ["fact:planned"], queue: "not_ready" });
+  const planned: string[] = [];
+  server.use(
+    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
+      planned.push(params.key);
+      return response(201).json({
+        key: params.key,
+        run: {
+          run_id: "p1",
+          project: "demo",
+          temporal_url: "",
+          workflow_id: "wf",
+          workflow_type: "plan",
+        },
+      });
+    }),
+  );
+  const { router } = renderWithRouter(<OpenInbox item={4} />);
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  fireEvent.click(await within(pane).findByRole("button", { name: "Plan" }));
+  expect(within(pane).getByRole("button", { name: "Drop" })).toBeEnabled();
+
+  await expect.poll(() => planned).toEqual(["gh:Kahncode/fact#30"]);
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/projects/demo/tasks/${encodeURIComponent("gh:Kahncode/fact#30")}/plan`);
+});
+
+test("a reader sees a filed idea's Plan and Drop disabled", async () => {
+  serveFiled({ state: "idea", labels: ["fact:idea"], queue: "not_ready" });
+  renderWithRouter(asReader(<OpenInbox item={4} />));
+
+  const pane = await screen.findByRole("complementary", { name: "Inbox item" });
+  await expectReadOnly(await within(pane).findByRole("button", { name: "Plan" }));
+  await expectReadOnly(within(pane).getByRole("button", { name: "Drop" }));
+});
+
+test("a filed task already ready offers neither Plan nor Drop", async () => {
+  serveFiled({ state: "ready", labels: ["fact:ready"], queue: "next" });
   renderWithRouter(<OpenInbox item={4} />);
 
   const pane = await screen.findByRole("complementary", { name: "Inbox item" });
@@ -570,4 +701,5 @@ test("a filed task no longer an idea offers no Drop", async () => {
     expect(within(pane).queryByText("Loading its runs…")).toBeNull(); // the task as its tracker has it now
   });
   expect(within(pane).queryByRole("button", { name: "Drop" })).toBeNull();
+  expect(within(pane).queryByRole("button", { name: "Plan" })).toBeNull();
 });

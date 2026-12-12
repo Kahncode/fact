@@ -22,7 +22,9 @@ def test_default_title_has_no_scope(task_type: str, expected: str) -> None:
     ],
 )
 def test_assumptions_parse_from_the_answer(
-    outputs: dict, assumptions: list[str], ambiguous: bool  # noqa: FBT001 - a parametrize value
+    outputs: dict,
+    assumptions: list[str],
+    ambiguous: bool,  # noqa: FBT001 - a parametrize value
 ) -> None:
     result = StepResult(outcome=StepOutcome.PASSED, summary="done", outputs=outputs)
     assert assumptions_output(result) == assumptions

@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 
 import httpx
-from fact.core.pools import RunnerPoolSettings
 from fact.core.refusals import RefusalWorker
+from fact.core.runner_settings import RunnerPool
 from fact.worker.capacity import Advertiser
 from fact.worker.docker_watch import HOLD, DockerWatch
 from fact.worker.refusals import Who
@@ -44,7 +44,7 @@ async def test_a_runner_without_docker_holds_refuses_once_and_resolves_once_dock
     async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as http:
         who = Who(RefusalWorker.RUNNER, "kryopc", "docker")
         watch = DockerWatch(http, "http://api.test", who, ["docker"], holds, cwd=tmp_path, check=docker)
-        pools = {"docker": RunnerPoolSettings(name="docker", type="docker")}
+        pools = {"docker": RunnerPool(pool="acme/docker")}  # how it runs pool `docker`
         advertiser = Advertiser(http, "http://api.test", "kryopc", {"docker": slots}, holds=holds, pools=pools)
 
         await watch.check()

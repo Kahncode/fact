@@ -12,7 +12,12 @@ test("the avatar opens who is signed in and the menu; Sign out ends the session"
   let loggedOut = false;
   server.use(
     http.get("/api/v1/auth/session", ({ response }) =>
-      response(200).json({ auth_class: "user", name: "Ada Lovelace", provider: "github" }),
+      response(200).json({
+        auth_class: "user",
+        name: "Ada Lovelace",
+        provider: "github",
+        factory_admin: false,
+      }),
     ),
     http.post("/api/v1/auth/logout", ({ response }) => {
       loggedOut = true;
@@ -56,4 +61,28 @@ test("the theme choice sets the page's theme at once, is saved, and System forge
   expect(localStorage.getItem("fact-theme")).toBeNull();
   // jsdom has no system dark setting: System is light here
   expect(document.documentElement).toHaveAttribute("data-theme", "light");
+});
+
+test.each([
+  ["a factory admin sees Admin, which opens /admin/pools", true],
+  ["anyone else sees no Admin", false],
+])("%s", async (_, factoryAdmin) => {
+  server.use(
+    http.get("/api/v1/auth/session", ({ response }) =>
+      response(200).json({ auth_class: "user", name: "Ada", factory_admin: factoryAdmin }),
+    ),
+  );
+  const { router } = renderWithRouter(<UserMenu />);
+  fireEvent.click(await screen.findByRole("button", { name: "Account menu, Ada" }));
+  const admin = screen.queryByRole("menuitem", { name: "Admin" });
+  if (!factoryAdmin) {
+    expect(admin).toBeNull();
+    return;
+  }
+  // in its own group, right under who is signed in
+  expect(screen.getAllByRole("menuitem")[0]).toBe(admin);
+  fireEvent.click(screen.getByRole("menuitem", { name: "Admin" }));
+  await vi.waitFor(() => {
+    expect(router.state.location.pathname).toBe("/admin/pools");
+  });
 });

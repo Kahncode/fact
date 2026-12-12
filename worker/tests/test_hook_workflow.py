@@ -107,3 +107,4 @@ async def test_a_hook_that_cannot_answer_fails_naming_the_cause(
     assert isinstance(failure, ApplicationError)
     assert failure.type == HOOK_ERROR
     assert cause in failure.message
+    assert failure.details == (hook_class[2],)  # the build id of the version that answered

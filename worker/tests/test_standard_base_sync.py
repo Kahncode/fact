@@ -188,7 +188,10 @@ def _setups(fakes: FakeActivities) -> list[int]:
     ids=["not_behind", "merge_keeps_inputs", "merge_changes_inputs", "resolved_changes_inputs"],
 )
 async def test_a_resumed_branch_is_set_up_before_it_takes_the_base(
-    behind_base: bool, sync_script: list[SyncScript], changes_setup: bool, setups: int  # noqa: FBT001
+    behind_base: bool,  # noqa: FBT001
+    sync_script: list[SyncScript],
+    changes_setup: bool,  # noqa: FBT001
+    setups: int,
 ) -> None:
     fakes = FakeActivities(
         merges=True, behind_base=behind_base, sync_script=list(sync_script), merge_changes_setup=changes_setup

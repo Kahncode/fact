@@ -40,8 +40,6 @@ repositories:
 task_source:
   type: github
   repo: {OWNER}/shop
-workflows:
-  default: standard
 """
 
 # `empty`, a project with nothing in it, for its tabs' empty states (`seeded_api.py`)
@@ -53,8 +51,6 @@ repositories:
 task_source:
   type: github
   repo: {OWNER}/empty
-workflows:
-  default: standard
 """
 
 TASKS_REPO = f"{OWNER}/demo"

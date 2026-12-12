@@ -52,7 +52,7 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
     assert s.api_url == "http://api.railway.internal:8000"
     assert s.temporal.address == "temporal.railway.internal:7236"
     assert s.github_webhooks
-    assert {p.name: p.type for p in s.pools} == {"docker": "docker"}  # the factory's own pool alone
+    assert {p.name: p.type for p in s.pools} == {"docker": None}  # the factory's own pool alone, run by its runners
     assert s.factory.runner_pool == "docker"
     assert s.projects == []  # fact.yaml's deprecated list is not imported hosted
 
@@ -60,8 +60,10 @@ def test_the_production_overlay_loads(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_fact_yaml_holds_only_the_factorys_own_pool(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("FACT_CONFIG", str(REPO_ROOT / "fact.yaml"))
     s = Settings()
-    assert [(p.name, p.type) for p in s.pools] == [("docker", "docker")]  # every other pool is its project's
+    assert [(p.name, p.type) for p in s.pools] == [("docker", None)]  # every other pool is its project's
     assert s.factory.runner_pool == "docker"
+    # the entry the runner `fact dev` starts serves it with: how it runs it is the runner's
+    assert [(e.pool, e.type, e.token) for e in s.runner.pools] == [("_factory/docker", "docker", None)]
 
 
 def test_yaml_loading(tmp_path: Path) -> None:

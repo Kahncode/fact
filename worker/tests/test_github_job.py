@@ -20,7 +20,7 @@ from fact.core.activity_contract import github_runner_queue
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github.actions import run_name
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings
+from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import Settings
 from fact.core.version import VERSION
 from fact.worker import github_job_role
@@ -178,7 +178,7 @@ async def test_the_job_polls_only_its_runs_queue_and_exits_once_the_run_ends(
     settings: Settings, tmp_path: Path, last: httpx.Response, ended: str
 ) -> None:
     env = await time_skipping_env()
-    pool = RunnerPoolSettings(name="actions", type="github")
+    pool = keyed("acme", RunnerPoolSettings(name="actions", type="github"))
     project = ProjectWorkflows("acme", "acme/home", "b" * 40, tmp_path, VERSION, (), pool=pool)
     running = httpx.Response(200, json={"run_id": RUN, "status": "running"})
     seen: list[str] = []

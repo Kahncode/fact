@@ -53,7 +53,7 @@ export function useRunActions(run: Run): { buttons: ReactNode; panel: ReactNode 
   );
   const panel = (open !== null || notice) && (
     <div className="flex flex-col gap-3">
-      {open === "stop" && <StopForm run={run} onDone={close} />}
+      {open === "stop" && <StopForm runId={run.id} onDone={close} />}
       {open === "instruction" && <InstructionForm run={run} onDone={close} />}
       {notice && (
         <p role="status" className="text-sm text-muted-foreground">

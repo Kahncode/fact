@@ -40,7 +40,8 @@ from fact.core.auth_models import PoolToken
 from fact.core.capacity import GONE_AFTER, RunnerSeen
 from fact.core.models import MirroredTask, Project, Run
 from fact.core.pool_pause import PoolPause
-from fact.core.pools import PoolType, RunnerPoolSettings, find_pool, pool_key, pool_owner
+from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
+from fact.core.runner_settings import RunType
 from fact.core.scheduler import PoolLoad
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -77,7 +78,7 @@ class RunnerOut(BaseModel):
     name: str | None  # the token's name
     machine_id: str
     connected: bool  # seen within the last two minutes; else it shows Disconnected
-    type: PoolType | None = None  # how it runs the pool, as its heartbeat said: `docker` or `local`
+    type: RunType | None = None  # how it runs the pool, as its heartbeat said: `docker` or `local`
     slots: int = 0
     free: int = 0
     last_seen: datetime | None = None  # None: bound, yet no heartbeat of this pool is kept

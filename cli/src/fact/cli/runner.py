@@ -24,10 +24,10 @@ GitHub runners job (`templates/fact-runner.yaml` of `fact.worker`): this checkou
 it ends, with the credentials the job's OIDC token gets and nothing but the run id, step names and exit codes on its
 output (`fact.worker.github_job_role`).
 
-A runner serves one or more pools, each keyed `<project>/<pool>` with its own pool token and slots: `--pool` (repeatable)
-and `runner.pools` in its settings; with none, every pool its credential may serve (`fact dev`'s: the factory's pool and
-every local project's). A pool's slots (`--slots`, for every pool named here) default to the pool's
-`max_concurrent_runs`, its machine id (`--machine-id`) to the host name.
+A runner serves one or more pools, each keyed `<project>/<pool>` with its own pool token and slots: exactly `--pool`
+(repeatable, each with its `--token`) and `runner.pools` in its settings, each run as its entry says; with none it says
+so and exits (the factory's own credential is never a runner credential). A pool's slots (`--slots`, for every pool
+without its own) default to 1, its machine id (`--machine-id`) to the host name.
 
 A runner on a machine outside the cloud joins with its pool tokens alone: `--api <url> --pool <project>/<pool> --token
 <pool token>`, one `--token` per `--pool` in the same order (or `FACT_API__URL` and `runner.pools`, each entry naming
@@ -63,7 +63,7 @@ from fact.cli.worker_pins import factory_repo, prepare_version
 from fact.core.factory_sha import FACTORY_SHA_VAR
 from fact.core.generations import Generation
 from fact.core.local_auth import auth_headers
-from fact.core.runner_auth import API_URL_VAR, runner_env, runner_headers, token_problem
+from fact.core.runner_auth import API_URL_VAR, NO_POOL, runner_env, runner_headers, token_problem
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, config_file, get_settings
 from pydantic import SecretStr, ValidationError
@@ -77,12 +77,10 @@ def runner(  # noqa: PLR0913 - its command-line options
     *,
     pool: Annotated[
         list[str] | None,
-        typer.Option(
-            help="A pool to serve, <project>/<pool> (repeatable; default: `runner.pools`, else every pool it may)."
-        ),
+        typer.Option(help="A pool to serve, <project>/<pool>, with its --token (repeatable; beside `runner.pools`)."),
     ] = None,
     slots: Annotated[
-        int | None, typer.Option(min=1, help="Workspaces held at once (default: the pool's max_concurrent_runs).")
+        int | None, typer.Option(min=1, help="Workspaces held at once per pool without its own slots (default: 1).")
     ] = None,
     machine_id: Annotated[
         str | None, typer.Option(help="This machine's id in its queue `runner-<pool>-<id>` (default: the host name).")
@@ -206,6 +204,9 @@ def _runner_settings(api: str | None, pools: list[str], tokens: list[str]) -> Se
     except ValueError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(2) from None
+    if not settings.runner.pools:
+        typer.echo(f"error: {NO_POOL}", err=True)
+        raise typer.Exit(2)
     if problem := token_problem(settings):
         typer.echo(f"error: {problem}", err=True)
         raise typer.Exit(2)
@@ -264,7 +265,8 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
 
     `ValueError` for tokens not one per pool, or a pool not `<project>/<pool>`. A pool named here with a token replaces
     its entry's token; without one it keeps its entry's (its `token_env`); either keeps how the entry runs the pool
-    (`type`, limits, slots). The others stay.
+    (`type`, limits, slots). The others stay when they have a token: one without (such as `fact.yaml`'s entry of a
+    factory pool, whose token only `fact dev` makes) is dropped, so it does not stop the runner serving the named ones.
     """
     if tokens and len(tokens) != len(pools):
         msg = f"{len(tokens)} --token for {len(pools)} --pool: give one token per pool, in the same order"
@@ -279,7 +281,7 @@ def with_credential(settings: Settings, api: str | None, pools: list[str], token
         except ValidationError as exc:
             msg = f"--pool names a pool as <project>/<pool>: {', '.join(pools)}"
             raise ValueError(msg) from exc
-        kept = [e for e in settings.runner.pools if e.pool not in set(pools)]
+        kept = [e for e in settings.runner.pools if e.pool not in set(pools) and e.pool_token() is not None]
         update["runner"] = settings.runner.model_copy(update={"pools": [*kept, *named]})
     return settings.model_copy(update=update) if update else settings
 

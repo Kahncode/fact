@@ -16,7 +16,7 @@ from fact.worker.loader import version_id
 from fact.worker.runners import LocalRunner
 from home_repo import HELLO, HomeRepo
 
-pytestmark = pytest.mark.usefixtures("harness_token")  # a runner loads it: its harness's secret is there
+pytestmark = pytest.mark.usefixtures("harness_token", "runs_local")  # a runner loads it: its harness's secret is there
 
 
 @pytest.fixture(autouse=True)

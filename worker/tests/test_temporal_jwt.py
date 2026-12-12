@@ -14,6 +14,7 @@ import httpx
 import jwt
 import pytest
 from change_set_github import private_key
+from fact.api.auth import pool_tokens
 from fact.api.temporal_jwt import TemporalJwtSigner
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
 from fastapi import FastAPI
@@ -57,6 +58,9 @@ async def test_a_runner_keeps_polling_across_a_jwt_expiry(app: FastAPI, client: 
     signer = TemporalJwtSigner(private_key(), LIFETIME)
     app.state.temporal_jwt = signer
     jwks = (await client.get("/api/v1/temporal/jwks")).json()
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, "_factory/docker", "pc")).token
+    client.headers.update({"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"})  # a runner's
     jwts = TemporalJwts(client, "http://test")
     first = await jwts.issue()
     env = await time_skipping_env()
@@ -88,5 +92,5 @@ async def test_a_runner_keeps_polling_across_a_jwt_expiry(app: FastAPI, client: 
     with pytest.raises(jwt.ExpiredSignatureError):
         _verify(first.token, signer, jwks)
     claims = _verify(seen, signer, jwks)  # unexpired now, signed by the published key
-    assert "default:worker" in claims["permissions"]  # the factory credential's: every namespace, the factory's too
-    assert claims["sub"] == "service"  # the worker's own credential here; a pool token gives `pool:<pool>`
+    assert claims["permissions"] == ["default:worker"]  # the factory's namespace: its pool's project is `_factory`
+    assert claims["sub"] == "pool:_factory/docker"

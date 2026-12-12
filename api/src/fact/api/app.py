@@ -41,6 +41,7 @@ from fact.api.routers import (
     projects,
     repository_confirmations,
     repository_setup,
+    route_holds,
     run_outputs,
     run_slots,
     run_start,
@@ -119,24 +120,28 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
 
 
 def _mount_routers(app: FastAPI, settings: Settings) -> None:
-    mount(app, health.router)
-    mount(app, projects.router)
-    mount(app, project_settings.router)
-    mount(app, repository_setup.router)
-    mount(app, repository_confirmations.router)
-    mount(app, onboarding.router)
-    mount(app, project_onboarding.router)
-    mount(app, project_repositories.router)
-    mount(app, run_start.router)
-    mount(app, runs.router)
-    mount(app, run_slots.router)
-    mount(app, run_outputs.router)
-    mount(app, human.router)
-    mount(app, interactive.router)
-    mount(app, artifacts.router)
-    mount(app, presigned.router)
-    mount(app, notifications.router)
-    mount(app, scheduler.router)
+    for module in (
+        health,
+        projects,
+        project_settings,
+        repository_setup,
+        repository_confirmations,
+        onboarding,
+        project_onboarding,
+        project_repositories,
+        run_start,
+        route_holds,
+        runs,
+        run_slots,
+        run_outputs,
+        human,
+        interactive,
+        artifacts,
+        presigned,
+        notifications,
+        scheduler,
+    ):
+        mount(app, module.router)
     if settings.is_dev_environment():
         mount(app, scheduler.dev_router)  # the on/off switch exists only in dev
     for module in (
@@ -168,8 +173,8 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         search,
         stream,
         github_webhook,
+        session,
     ):
         mount(app, module.router)
-    mount(app, session.router)
     if settings.is_dev_environment():
         mount(app, auth.router)  # the local provider's sign-in

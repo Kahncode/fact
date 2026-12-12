@@ -44,13 +44,16 @@ def limit_text(s: str, max_bytes: int) -> str:
 CUT_MARKER = "[fact cut this text"  # starts every notice `cut_text` adds, so a reader can tell a cut input
 
 
-def cut_text(s: str, max_bytes: int, *, tail: bool = False, whole: str = "", total: int | None = None) -> str:
+def cut_text(  # noqa: PLR0913 - the notice's parts, each a keyword
+    s: str, max_bytes: int, *, tail: bool = False, whole: str = "", total: int | None = None, cut: str = ""
+) -> str:
     """
     Cut `s` to at most `max_bytes` of UTF-8 (`tail`: keep its end), saying so in a notice inside the text.
 
     For text an agent is given: it is never cut silently, the agent reads the notice, and the agent step records a
     warning for each value carrying `CUT_MARKER`. `whole` says where the whole text is, when it is kept somewhere;
-    `total` is the whole text's size in bytes when `s` is already only part of it (a command's last lines).
+    `total` is the whole text's size in bytes when `s` is already only part of it (a command's last lines), and `cut`
+    then says what of it was left out, when that is not simply its start or end (a CI log's lines away from the failure).
     """
     encoded = s.encode("utf-8")
     size = len(encoded) if total is None else total
@@ -59,11 +62,11 @@ def cut_text(s: str, max_bytes: int, *, tail: bool = False, whole: str = "", tot
     where = f"; the whole text is {whole}" if whole else ""
 
     def notice(kept: int) -> str:
-        part = "start" if tail else "end"
-        return f"{CUT_MARKER}: its {part} is cut, {kept} of {size} bytes kept, the limit is {max_bytes}{where}]"
+        part = cut or f"its {'start' if tail else 'end'}"
+        return f"{CUT_MARKER}: {part} is cut, {kept} of {size} bytes kept, the limit is {max_bytes}{where}]"
 
     budget = max(0, max_bytes - len(notice(max_bytes).encode("utf-8")) - 2)
-    kept = (encoded[len(encoded) - budget :] if tail else encoded[:budget]).decode("utf-8", errors="ignore")
+    kept = (encoded[max(0, len(encoded) - budget) :] if tail else encoded[:budget]).decode("utf-8", errors="ignore")
     note = notice(len(kept.encode("utf-8")))
     return f"{note}\n\n{kept}" if tail else f"{kept}\n\n{note}"
 

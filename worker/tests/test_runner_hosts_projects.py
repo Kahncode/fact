@@ -101,6 +101,7 @@ def test_a_runner_holding_the_app_key_or_the_service_token_does_not_start() -> N
 
 
 @pytest.mark.skipif(DEV_SERVER is None, reason="no Temporal dev server")
+@pytest.mark.usefixtures("runs_local")
 async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -123,7 +124,13 @@ async def test_a_runner_serves_its_projects_runs_and_follows_its_fact_changes(
     async with env_cm as env, httpx.AsyncClient(transport=httpx.MockTransport(_api)) as http:
         clients = TemporalClients(env.client, settings.temporal)
         workers = VersionWorkers(
-            clients, settings, http, clones, None, Machine("pc", {}), control=ControlCredentials(http, None)  # type: ignore[arg-type]
+            clients,
+            settings,
+            http,
+            clones,
+            None,
+            Machine("pc", {}),
+            control=ControlCredentials(http, None),  # type: ignore[arg-type]
         )
         served = Served([first], current=True)
         registry = StaticRegistry([ProjectRef(name=project, home=HOME)])

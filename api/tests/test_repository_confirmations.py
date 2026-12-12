@@ -28,9 +28,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.18"
-workflows:
-  default: standard
+fact: "~0.20"
 runner_pool: local
 repositories:
   - full_name: {HOME}

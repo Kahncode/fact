@@ -21,6 +21,7 @@ import {
   ListOrdered,
   LogOut,
   MessageSquareDot,
+  MessageCircleQuestionMark,
   MessageSquareWarning,
   Pause,
   Pencil,
@@ -54,6 +55,8 @@ import {
   Lock,
   KeyRound,
   UserCheck,
+  Server,
+  ShieldUser,
   type LucideIcon,
 } from "lucide-react";
 
@@ -80,7 +83,8 @@ export const Icons = {
   script: Terminal,
   checks: ShieldCheck,
   held: Pause, // every pause: a paused project or pool, Pause on a planning session
-  needsHuman: Hand, // a task held for a person (`fact:needs-human`): it waits on someone's action, not a pause
+  needsHuman: Hand, // Needs human action: a person does what is asked (a gate's steps, a held task), then Done
+  question: MessageCircleQuestionMark, // Needs instruction: a person answers a question or says how to go on
   failed: CircleX,
   error: TriangleAlert, // something to fix in a project's setup (`error` notifications)
   secret: KeyRound, // a secret scrubbed from what fact posted to GitHub (`secret_scrubbed` notifications)
@@ -98,6 +102,8 @@ export const Icons = {
   shortcuts: Keyboard,
   signOut: LogOut,
   user: User, // a session without an account: local `fact dev`
+  admin: ShieldUser, // the factory's admin pages (`/admin`), the user menu's Admin
+  pools: Server, // runner pools: Admin's Pools
   // actions: a button that does something gets its verb's icon before its label (navigation and Cancel get none)
   start: Play, // starts work now: Run now, Resume project
   ready: ListPlus, // Mark ready: the task joins the scheduler's queue

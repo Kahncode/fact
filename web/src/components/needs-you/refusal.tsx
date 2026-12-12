@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { projectQuery, versionQuery } from "@/api/queries";
+import { OpenPools } from "@/components/admin/open-pools";
 import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { fixMessage } from "@/components/needs-you/fix-message";
@@ -19,7 +20,8 @@ import { homeBranch } from "@/lib/github";
 // by its `refusal.class`. A project's problem leads to the file to fix at the refused SHA; access to the project's
 // Settings. A project's problem leads with Fix with AI: its AI edit, the first message prefilled from the refusal and
 // sent only by Send (an admin's, as Settings' AI edit). A factory problem (`factory`, `machine`) says no change in a project fixes it and who does, and never
-// sends a project's maintainers into its `.fact/` for it, but for a pool or harness the project could name another of.
+// sends a project's maintainers into its `.fact/` for it, but for a pool or harness the project could name another of;
+// it links to Admin's Pools.
 
 type Refusal = Schemas["Refusal"];
 type Project = Schemas["ProjectOut"];
@@ -211,6 +213,7 @@ function FactoryRefusal({
           Open {PROJECT_YAML}
         </External>
       )}
+      <OpenPools />
     </NeedsYouCard>
   );
 }
@@ -257,7 +260,9 @@ function MachineRefusal({
           {FIXED_BY} on that machine: {machineFix(cause, machine)}.
         </p>
       }
-    />
+    >
+      <OpenPools />
+    </NeedsYouCard>
   );
 }
 

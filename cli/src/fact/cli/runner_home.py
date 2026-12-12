@@ -32,10 +32,11 @@ from fact.cli.api_client import HTTP_TIMEOUT_S
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError, ServiceState, service_for
 from fact.core.capacity import GONE_AFTER
-from fact.core.pools import DOCKER_ONLY_FIELDS
+from fact.core.factory_project import is_factory
+from fact.core.pools import pool_owner
 from fact.core.runner_auth import MACHINE_HEADER, default_machine_id
 from fact.core.runner_home import DATA_DIR_VAR, HEARTBEATS_SUBDIR, pool_env_file, runner_home
-from fact.core.runner_settings import RunnerPool, RunnerSettings, RunType
+from fact.core.runner_settings import DOCKER_ONLY_FIELDS, RunnerPool, RunnerSettings, RunType
 from fact.core.settings import CONFIG_VAR, reset_settings
 from pydantic import ValidationError
 
@@ -136,10 +137,18 @@ def _client(api: str, token: str) -> httpx.Client:
 
 
 def check_token(api: str, pool: str, token: str) -> None:
-    """Raise `HomeError` unless the API lets `token` serve `pool` (`GET /api/v1/runner/pools`)."""
+    """
+    Raise `HomeError` unless the API takes `token` as a pool token of `pool`'s project (`GET /api/v1/runner/projects`).
+
+    The API gives a runner nothing of its pools (`docs/spec/19-cloud.md`, A runner decides how it runs a pool): the
+    projects its token reaches say the token is a pool token, of that project's. The factory project is listed for
+    every pool token, so a token of a factory pool is one that reaches no other project. Which pool of its project
+    the token is of, the API does not say: a token of another pool of the same project passes here, and the runner's
+    calls are refused once it serves it.
+    """
     try:
         with _client(api, token) as http:
-            response = http.get(f"{API_PREFIX}/runner/pools")
+            response = http.get(f"{API_PREFIX}/runner/projects")
     except httpx.HTTPError as exc:
         msg = f"the API at {api} did not answer: {exc}"
         raise HomeError(msg) from exc
@@ -147,9 +156,11 @@ def check_token(api: str, pool: str, token: str) -> None:
         msg = f"the API refuses this token ({response.status_code}): make a new one for {pool}"
         raise HomeError(msg)
     if response.is_error:
-        msg = f"the API answered {response.status_code} for the token's pools"
+        msg = f"the API answered {response.status_code} for the token's projects"
         raise HomeError(msg)
-    if pool not in {p.get("key") for p in response.json()}:
+    owner = pool_owner(pool)
+    projects = {name for p in response.json() if not is_factory(name := str(p.get("name")))}
+    if projects if is_factory(owner) else owner not in projects:
         msg = f"this token is not a token of {pool}: make one in that project's Settings, Runners"
         raise HomeError(msg)
 

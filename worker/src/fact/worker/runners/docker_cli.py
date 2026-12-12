@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from fact.core.logging import get_logger
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_RUN, container_name, volume_name
 from fact.worker.runners.base import ExecExit, ExecLine, ExecOutput, RunnerError
 from fact.worker.runners.process import spawn, stream
@@ -54,7 +54,7 @@ class ExecOptions:
     merge_stderr: bool = True
 
 
-def _hardening(pool: RunnerPoolSettings) -> list[str]:
+def _hardening(pool: RunnerPool) -> list[str]:
     return [
         "--cap-drop", "ALL",
         "--security-opt", "no-new-privileges",
@@ -67,7 +67,7 @@ def _hardening(pool: RunnerPoolSettings) -> list[str]:
 def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow's arguments, and its volumes
     run_id: str,
     image: str,
-    pool: RunnerPoolSettings,
+    pool: RunnerPool,
     sandbox_args: Sequence[str],
     repos_volume: str | None = None,
     *,
@@ -104,7 +104,7 @@ def cache_container(run_id: str) -> str:
     return f"{container_name(run_id)}-cache"
 
 
-def cache_run_args(run_id: str, image: str, pool: RunnerPoolSettings, repos_volume: str) -> list[str]:
+def cache_run_args(run_id: str, image: str, pool: RunnerPool, repos_volume: str) -> list[str]:
     """
     `docker run` arguments of the cache container: the run's hardening and the pool's `run_args`, the cache writable.
 

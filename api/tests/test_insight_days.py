@@ -18,7 +18,11 @@ def _at(day: int, hour: int = 12) -> datetime:
 
 
 def _step(
-    stage: str, ended: datetime, cost: str | None, harness: str | None = "claude", **fields: Any  # noqa: ANN401
+    stage: str,
+    ended: datetime,
+    cost: str | None,
+    harness: str | None = "claude",
+    **fields: Any,  # noqa: ANN401
 ) -> Step:
     usd = Decimal(cost) if cost is not None else None
     values = {"executor": "agent", "status": "finished", "started_at": ended - timedelta(minutes=5)} | fields

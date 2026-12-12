@@ -25,8 +25,6 @@ repositories:
 task_source:
   type: github
   repo: acme/widget
-workflows:
-  default: standard
 """
 IDEA = Proposal(
     create=[

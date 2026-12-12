@@ -68,6 +68,7 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     assert "@sofact-dev" in opened.detail
     assert _events(fakes).count("gate_answered") == 1  # removes `fact:needs-human`
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
+    assert (gate.details["human_need"], gate.details["question"]) == ("instruction", QUESTION)
     (wait,) = fakes.of(WAIT_FOR_ANSWER)
     assert (wait.repo, wait.number, wait.since, wait.handled) == (REPO, ISSUE, gate.opened_at, [])
     (collect,) = fakes.of(COLLECT_COMMENTS)
@@ -205,3 +206,35 @@ async def test_fact_gate_wins_over_the_issue() -> None:
     assert len(fakes.of(WAIT_FOR_ANSWER)) == 1
     _, resumed = _sessions(fakes, "implement")
     assert (resumed.resume_session_id, "v2" in resumed.context) == ("s-1", True)
+
+
+async def test_an_action_gate_asks_for_the_steps_and_its_done_resumes_the_session_then_closes_the_task() -> None:
+    steps = "Add the secret `DEPLOY_KEY` to the repository's Actions secrets."
+    thread = [_mention(41, "done, it is named DEPLOY_KEY_2")]
+    fakes = FakeActivities(
+        implement_script=[blocked(action=steps, blocker="no deploy key")],
+        issue_answers=[thread],
+        comments=thread,
+        answers=[answer("continue", instructions="It is named DEPLOY_KEY_2.")],
+        gate_decisions=None,
+        changed=False,  # the person did the work: nothing is left to change in the repositories
+    )
+    result, _ = await run_standard(fakes, "run-ask-action", issue_run_input())
+
+    (gate,) = fakes.gates(RECORD_GATE_OPENED)
+    assert (gate.details["human_need"], gate.details["action"]) == ("action", steps)
+    assert "question" not in gate.details
+    opened = next(r for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened")
+    assert f"needs a person to do this:\n\n> {steps}" in opened.detail
+    assert "Once it is done, say so by mentioning @sofact-dev" in opened.detail
+    (session,) = _sessions(fakes, "answer")
+    assert steps in session.context
+    assert "human_need: action" in session.context
+    _, resumed = _sessions(fakes, "implement")
+    assert resumed.resume_session_id == "s-1"
+    assert "## A person did what you asked" in resumed.context
+    assert "It is named DEPLOY_KEY_2." in resumed.context
+    # no change after the person's Done: the run ends `nothing_to_do` and closes the task
+    assert result.outcome == RunOutcome.NOTHING_TO_DO
+    assert result.summary == "implement done"  # the resumed session's summary
+    assert _events(fakes)[-1] == "nothing_to_do"

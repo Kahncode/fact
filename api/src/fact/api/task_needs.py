@@ -6,17 +6,15 @@ or of the run that asks for something: every notification type but the informati
 render it with the inbox's Needs you card.
 """
 
+from fact.api.human_needs import gate_id_of, human_needs
 from fact.api.run_schemas import TaskNeeds
-from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, NotificationType
+from fact.core.enums import INFORMATIONAL_NOTIFICATION_TYPES, HumanNeed
 from fact.core.models import Notification
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-GATE_KEY = ":gate:"  # a `gate_waiting`'s dedupe key: `<run id>:gate:<gate id>`
 
-
-def _needs(found: Notification) -> TaskNeeds:
-    _, gate, gate_id = found.dedupe_key.partition(GATE_KEY)
+def _needs(found: Notification, human_need: HumanNeed | None) -> TaskNeeds:
     return TaskNeeds(
         notification_id=found.id,
         run_id=found.run_id,
@@ -25,7 +23,8 @@ def _needs(found: Notification) -> TaskNeeds:
         body=found.body,
         task_key=found.task_key,
         link=found.link,
-        gate_id=(gate_id or None) if gate and found.notification_type == NotificationType.GATE_WAITING else None,
+        gate_id=gate_id_of(found),
+        human_need=human_need,
     )
 
 
@@ -41,7 +40,9 @@ async def _newest(session: AsyncSession, about: ColumnElement[bool]) -> TaskNeed
         .limit(1)
     )
     found = await session.scalar(query)
-    return None if found is None else _needs(found)
+    if found is None:
+        return None
+    return _needs(found, (await human_needs(session, [found])).get(found.id))
 
 
 async def task_needs(session: AsyncSession, task_key: str, run_ids: list[str]) -> TaskNeeds | None:

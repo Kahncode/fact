@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePath, PurePosixPath
 
-from fact.core.pools import RunnerPoolSettings
+from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_REPOS, repos_volume
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.runners import docker_cli
@@ -84,7 +84,7 @@ def cached_checkout(spec: WorkspaceSpec, repo: RepoCheckout, url: str) -> Cached
 async def refresh(  # noqa: PLR0913 - the run's parts, then where its lock is
     spec: WorkspaceSpec,
     image: str,
-    pool: RunnerPoolSettings,
+    pool: RunnerPool,
     remote_url: Callable[[str], str],
     token_env: TokenEnv,
     *,

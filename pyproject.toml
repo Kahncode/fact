@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.18.0"
+version = "0.20.1"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -10,12 +10,9 @@ package = false
 
 [tool.uv.workspace]
 members = ["core", "api", "worker", "sdk", "cli", "harness"]
-# tare is a project of its own, on its way to its own repository (tare/README.md)
-exclude = ["tare"]
 
 [dependency-groups]
 dev = [
-    "black>=26.10.1",
     "ruff>=0.17.6",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
@@ -47,22 +44,15 @@ fact-sdk = { workspace = true }
 fact-cli = { workspace = true }
 fact-harness = { workspace = true }
 
-[tool.black]
-line-length = 120
-target-version = ['py315']
-skip-string-normalization = false
-extend-exclude = '^/tare/' # its own project, with its own config
-
 [tool.ruff]
 line-length = 120
 target-version = "py315"
 fix = true
-extend-exclude = ["tare"] # its own project, with its own config
 lint.fixable = ["ALL"]
 lint.select = ["ALL"]
 lint.ignore = ["D100", "D101", "D102", "D103", "D104", "D107", "D200", "D202", "D212", "D203", # Docstring rules for public modules, classes, functions.
     "COM812", "RET505", # Code style customizations
-    "E501", # Line too long (handled by Black)
+    "E501", # Line too long (handled by ruff format)
     "FIX", "TD", # Fixme and TODO comments
     "CPY",
     "TC001", "TC002", "TC003"] # typing-only imports: conflict with FastAPI/pydantic runtime annotations

@@ -39,3 +39,8 @@ export function holdsDraft(run: Run | undefined): boolean {
 export function hasDraft(task: { runs: Schemas["RunOut"][] }): boolean {
   return holdsDraft(lastRun(task.runs));
 }
+
+/** Plan's label on a task: Resume planning while it holds a draft, else Plan. */
+export function planLabel(task: { runs: Schemas["RunOut"][] }): string {
+  return hasDraft(task) ? "Resume planning" : "Plan";
+}

@@ -1,6 +1,7 @@
-# fact's own tare dashboard (tare/README.md): once a day, the composite action `./tare` measures the days not stored
-# yet, commits them to the orphan branch `tare-data` (never `main`, so nothing here runs CI or adds to its history),
-# builds the page and deploys it to GitHub Pages.
+# fact's own tare dashboard: once a day, tare's composite action (https://github.com/Kahncode/tare) measures the days
+# not stored yet, commits them to the orphan branch `tare-data` (never `main`, so nothing here runs CI or adds to its
+# history), builds the page and deploys it to GitHub Pages. The action checks the repository out itself, with its whole
+# history, so this job needs no checkout of its own.
 name: tare
 
 on:
@@ -25,10 +26,6 @@ jobs:
       name: github-pages
       url: ${{ steps.tare.outputs.page-url }}
     steps:
-      # only the action's own files: the action checks the repository out again, with its whole history
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: tare
-          persist-credentials: false
+      # follows tare's main on purpose, so each daily run uses the latest tare
       - id: tare
-        uses: ./tare
+        uses: Kahncode/tare@main

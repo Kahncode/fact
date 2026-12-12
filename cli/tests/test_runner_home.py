@@ -23,7 +23,7 @@ from fact.core.settings import CONFIG_VAR, get_settings, reset_settings
 from typer.testing import CliRunner
 
 API = "https://app.example"
-TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box"}  # each token's one pool
+TOKENS = {"tok-acme": "acme/docker", "tok-beta": "beta/box", "tok-factory": "_factory/docker"}  # each token's pool
 
 
 class StandInApi:
@@ -34,8 +34,9 @@ class StandInApi:
         token = request.headers["Authorization"].removeprefix("Bearer ")
         if token not in TOKENS or token in self.revoked:
             return httpx.Response(401)
-        if request.method == "GET" and request.url.path == "/api/v1/runner/pools":
-            return httpx.Response(200, json=[{"key": TOKENS[token], "project": TOKENS[token].split("/")[0]}])
+        if request.method == "GET" and request.url.path == "/api/v1/runner/projects":
+            owner = TOKENS[token].split("/")[0]  # the factory project is listed for every pool token
+            return httpx.Response(200, json=[{"name": n} for n in dict.fromkeys([owner, "_factory"])])
         if request.method == "DELETE" and request.url.path == "/api/v1/runner/token":
             self.revoked.append(token)
             return httpx.Response(204)
@@ -193,6 +194,16 @@ def test_join_with_a_token_the_api_refuses_writes_nothing(home: Path, api: Stand
     bad = CliRunner().invoke(app, ["runner", "join", "--api", API, "--pool", "acme/docker", "--token", "tok-beta"])
     assert bad.exit_code == 1
     assert "not a token of acme/docker" in bad.output
+
+
+@pytest.mark.usefixtures("started")
+def test_join_a_factory_pool_takes_only_a_token_of_a_factory_pool(home: Path, api: StandInApi) -> None:  # noqa: ARG001
+    args = ["runner", "join", "--api", API, "--pool", "_factory/docker", "--token"]
+    bad = CliRunner().invoke(app, [*args, "tok-acme"])  # its projects list the factory's too
+    assert bad.exit_code == 1
+    assert "not a token of _factory/docker" in bad.output
+    good = CliRunner().invoke(app, [*args, "tok-factory"])
+    assert good.exit_code == 0, good.output
 
 
 @pytest.mark.usefixtures("started")

@@ -23,6 +23,9 @@ from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 from home_repo import ROUTE, ROUTE_FILE
 
+pytestmark = pytest.mark.usefixtures("runs_local")  # these runners run their pools `local`
+
+
 HELLO = """
 from fact.sdk import Workflow, workflow
 
@@ -175,7 +178,7 @@ async def test_the_newest_generation_records_the_projects_it_refuses_as_incompat
 ) -> None:
     yaml = home.seed / ".fact" / "project.yaml"
     yaml.parent.mkdir(parents=True, exist_ok=True)
-    body = f"name: {project}\nfact: '~0.0'\nrepositories: [{{full_name: acme/home, role: app}}]\nworkflows: {{default: hello}}\n"
+    body = f"name: {project}\nfact: '~0.0'\nrepositories: [{{full_name: acme/home, role: app}}]\n"
     yaml.write_text(body, encoding="utf-8")
     home.push("first")
     created = generations.create(_dir(settings), await factory_sha())

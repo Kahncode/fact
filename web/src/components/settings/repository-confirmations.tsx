@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api, type Schemas } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { repositoryConfirmationsQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { Section } from "@/components/settings/fields";
 import { ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipTarget } from "@/components/ui/tooltip";
-import { detailOf } from "@/lib/api-errors";
 
 // The repositories a project's config names that no admin of them has confirmed yet (docs/spec/19-cloud.md, A
 // repository is confirmed once): no run gets a token for one until a project admin who is admin on it on GitHub
@@ -20,12 +20,12 @@ function ConfirmButton({ project, repo }: { project: string; repo: Waiting }) {
   const [owner = "", name = ""] = repo.full_name.split("/");
   const confirm = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST(
+      const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/repositories/{owner}/{name}/confirm",
         { params: { path: { project, owner, name } } },
       );
       if (error) {
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
       return data;
     },

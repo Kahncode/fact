@@ -1,8 +1,8 @@
 import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 
-import { Page } from "@/components/page";
+import { NotFoundPage } from "@/components/not-found";
 import { AppShell } from "@/components/shell/app-shell";
-import { Empty } from "@/components/states";
+import { AdminPage } from "@/routes/admin";
 import { HomePage, ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
@@ -23,7 +23,7 @@ import { parseTasksSearch } from "@/lib/tasks-search";
 import { LOGIN_PATH, openSignedOut, signedIn } from "@/lib/session";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/projects`,
-// `/new/project`, and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// `/new/project`, `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` (outside the app shell) and the pages of a public project, read only (Public view);
 // any other page goes to `/login`, and back to the page it asked for once signed in.
@@ -37,13 +37,7 @@ const rootRoute = createRootRoute({
     }
   },
   component: AppShell,
-  notFoundComponent: () => (
-    <Page title="Not found" width="narrow">
-      <Empty title="There is no page here" sketch="signpost" size="page">
-        Wrong turn?
-      </Empty>
-    </Page>
-  ),
+  notFoundComponent: NotFoundPage,
 });
 
 const loginRoute = createRoute({
@@ -76,6 +70,27 @@ const newProjectRoute = createRoute({
       />
     );
   },
+});
+
+// Admin: `/admin` opens its first page, Pools; each page is a fixed word under it.
+const adminRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin",
+});
+
+const adminIndexRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "/",
+  beforeLoad: () => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+    throw redirect({ to: "/admin/pools", replace: true });
+  },
+});
+
+const adminPoolsRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "pools",
+  component: () => <AdminPage page="pools" />,
 });
 
 const projectRoute = createRoute({
@@ -289,6 +304,7 @@ export const routeTree = rootRoute.addChildren([
   homeRoute,
   projectsRoute,
   newProjectRoute,
+  adminRoute.addChildren([adminIndexRoute, adminPoolsRoute]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

@@ -56,6 +56,7 @@ from fact.worker.refusals import (
     sweep_runner,
 )
 from fact.worker.registry import Registry
+from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_repositories import admit
@@ -187,6 +188,7 @@ def _runner_ops(workers: VersionWorkers, served: Served) -> dict[str, Any]:
     async def make_current(loaded: ProjectWorkflows) -> None:
         await set_current_version(workers.clients.of(loaded.project), loaded)
         await resolve_refusals(workers.http, settings.api_url, loaded.project, who)  # its version loads now
+        await release_route_holds(workers.http, settings.api_url, loaded.project, loaded.version, runner=True)
 
     async def refused(item: Refused) -> None:
         await notify_refused(workers.http, settings.api_url, [item], who)

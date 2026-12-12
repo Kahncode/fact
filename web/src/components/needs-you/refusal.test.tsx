@@ -169,9 +169,13 @@ test("a missing pool is the factory's: no project fixes it, both fixes, and the 
   expect(
     await within(card).findByRole("link", { name: /Open \.fact\/project\.yaml/ }),
   ).toHaveAttribute("href", `https://github.com/example/acme/blob/${SHA}/.fact/project.yaml`);
+  expect(within(card).getByRole("link", { name: "Open Pools" })).toHaveAttribute(
+    "href",
+    "/admin/pools",
+  );
 });
 
-test("a machine refusal names the runner and its pool, gives the fix on it, and links nowhere", async () => {
+test("a machine refusal names the runner and its pool, gives the fix on it, and links to Admin's Pools", async () => {
   const item = refused(
     { class: "machine", worker: "runner", machine_id: "kryopc", pool: "docker" },
     { project_id: null, dedupe_key: "machine_refused:runner:kryopc:docker" },
@@ -181,7 +185,10 @@ test("a machine refusal names the runner and its pool, gives the fix on it, and 
     "Runner `kryopc` of pool `docker`: Docker is not available. It is in the factory: no change in a project fixes it.",
   );
   expect(card).toHaveTextContent("on that machine: start Docker Desktop on `kryopc`.");
-  expect(within(card).queryByRole("link")).toBeNull();
+  expect(within(card).getByRole("link", { name: "Open Pools" })).toHaveAttribute(
+    "href",
+    "/admin/pools",
+  );
 });
 
 test("a control worker's machine refusal gives the fix on worker `control`, never a host", async () => {

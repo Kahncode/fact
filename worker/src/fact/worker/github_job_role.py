@@ -125,7 +125,7 @@ def job_workers(  # noqa: PLR0913, PLR0917 - what the run's workers are built fr
     runner = DockerRunner(
         settings,
         project.sandbox_images,
-        project.pool,
+        project.run_as,  # a default entry: `docker`, fact's default limits
         remote_url=local.remote_url,
         github=github,
         task_queue=queue,

@@ -1,6 +1,6 @@
 // "The same address twice in an hour sends one mail": a mark per address that lasts an hour, set before the mail is
-// sent and cleared if sending fails. No database: on Pages the mark is a Cache API entry. That makes it a brake on
-// repeats, not a guarantee: the cache is kept per Cloudflare location, cache writes do nothing on *.pages.dev
+// sent and cleared if sending fails. No database: on Cloudflare the mark is a Cache API entry. That makes it a brake on
+// repeats, not a guarantee: the cache is kept per Cloudflare location, cache writes do nothing on *.workers.dev
 // preview hosts, and two requests in the same instant can both pass the check. The local preview keeps it in memory.
 
 /** One hour, in seconds: an address marked within it gets no second mail. */

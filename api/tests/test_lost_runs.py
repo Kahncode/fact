@@ -92,6 +92,7 @@ async def test_a_lost_run_is_stopped_and_its_task_restarted_as_a_manual_start_to
     assert NEEDS_HUMAN not in acme_github.issues[4].labels
     assert report.reconciled == [LOST]
     assert temporal.started == [LOST, RESTART]  # the pool's one slot went to the restart, not to #5
+    assert temporal.routed[-1].trigger == "restart"  # routed again, as a restart
     spec = temporal.inputs[RESTART][1]
     assert isinstance(spec, RunInput)
     assert spec.handoff_ref == handoff_key(run_id)  # in its agent sessions' task block

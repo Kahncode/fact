@@ -128,6 +128,9 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_project_onboarding.test_nothing_reads_an_onboarding_project_until_it_is_activated",
         "test_projects.test_an_onboarded_project_runs_tasks_without_fact_yaml",
     ],
+    ("/api/v1/projects/{project}/route-holds/release", "POST"): [
+        "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+    ],
     ("/api/v1/projects/{project}/repositories", "PUT"): [
         "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
     ],
@@ -431,6 +434,10 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
     ],
+    ("/api/v1/runner/projects/{project}/route-holds/release", "POST"): [
+        "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+        "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
+    ],
     ("/api/v1/runner/refusals/resolve", "POST"): [
         "test_runner_routes.test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys",
         "test_runner_routes.test_another_pools_token_is_refused_on_each_route_about_a_run_or_project",
@@ -468,9 +475,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/pools/{project}/{pool}/tokens/{token_id}", "DELETE"): [
         "test_pool_tokens.test_a_used_token_records_when_and_a_revoked_one_is_refused",
-    ],
-    ("/api/v1/runner/pools", "GET"): [
-        "test_pool_tokens.test_one_runner_with_the_tokens_of_two_pools_reaches_the_runs_of_both",
     ],
     ("/api/v1/upgrade/runs", "GET"): [
         "test_upgrade_runs.test_lists_the_open_runs_on_older_versions_and_which_wait_long"

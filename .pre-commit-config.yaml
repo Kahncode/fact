@@ -27,27 +27,8 @@ repos:
         types: [python]
         args: [--fix]
       # Run the formatter.
-      # Disabled as it conflicts with black.
-      #- id: ruff-format
-      #  types: [python]
-
-  - repo: https://github.com/psf/black
-    rev: 26.10.1
-    hooks:
-      - id: black
-        name: black
-        language_version: python3 # use the Python 3 interpreter pre-commit provides
+      - id: ruff-format
         types: [python]
-        stages: [pre-commit]
-        exclude: ^tare/ # its own project, formatted with its own config below
-      # tare (tare/README.md) targets Python 3.12: fact's config would format it for 3.15
-      - id: black
-        name: black (tare)
-        language_version: python3
-        types: [python]
-        files: ^tare/
-        args: [--config, tare/pyproject.toml]
-        stages: [pre-commit]
 
   - repo: local
     hooks:

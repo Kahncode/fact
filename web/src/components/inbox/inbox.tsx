@@ -68,11 +68,11 @@ function isFactory(row: InboxRow): boolean {
   return row.items[0]?.project_id == null;
 }
 
-/** Whether the row's newest item is of the chosen notification type. */
+/** Whether the row's newest item is one the chosen filter shows. */
 function ofNotificationType(row: InboxRow, notificationType: NotificationTypeChoice): boolean {
   if (notificationType === "all") return true;
-  const types: readonly string[] = NOTIFICATION_TYPE_FILTERS[notificationType].notificationTypes;
-  return types.includes(row.items[0]?.notification_type ?? "");
+  const [item] = row.items;
+  return item !== undefined && NOTIFICATION_TYPE_FILTERS[notificationType].matches(item);
 }
 
 function countNotificationTypes(rows: readonly InboxRow[]): Record<NotificationTypeFilter, number> {
@@ -140,18 +140,18 @@ function useRows(
 }
 
 const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
-  gate_waiting: undefined,
+  action: undefined,
+  instruction: undefined,
   prs_ready: undefined,
   run_failed: undefined,
-  task_held: undefined,
   draft_saved: undefined,
   task_filed: undefined,
 };
 
 function emptyText(notificationType: NotificationTypeChoice): string {
-  return notificationType === "all"
-    ? "Nothing in your inbox"
-    : `No ${NOTIFICATION_TYPE_FILTERS[notificationType].label.toLowerCase()}`;
+  if (notificationType === "all") return "Nothing in your inbox";
+  const filter: { label: string; empty?: string } = NOTIFICATION_TYPE_FILTERS[notificationType];
+  return filter.empty ?? `No ${filter.label.toLowerCase()}`;
 }
 
 export function Inbox({
@@ -306,6 +306,8 @@ export function Inbox({
               onDecide={item.decide}
               answering={item.answering}
               error={item.error}
+              stopping={item.stopping}
+              onStopping={item.setStopping}
             />
           </OpenedAccess>
         )}

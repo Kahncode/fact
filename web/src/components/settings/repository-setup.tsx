@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "@/api/client";
+import { refusal } from "@/api/refusal";
 import { repositorySetupQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
 import { SetupChecklist } from "@/components/repository-setup/setup-checklist";
 import { Section } from "@/components/settings/fields";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { detailOf } from "@/lib/api-errors";
 import type { RepositorySetup } from "@/lib/repository-setup";
 
 // The Settings tab's Repository setup sections (docs/spec/12-integrations.md, Repository setup): one per repository,
@@ -18,11 +18,11 @@ function SyncLabels({ project }: { project: string }) {
   const queryClient = useQueryClient();
   const sync = useMutation({
     mutationFn: async () => {
-      const { data, error } = await api.POST("/api/v1/projects/{project}/labels/sync", {
+      const { data, error, response } = await api.POST("/api/v1/projects/{project}/labels/sync", {
         params: { path: { project } },
       });
       if (error) {
-        throw new Error(detailOf(error, "the API refused"));
+        throw refusal(error, response);
       }
       return data;
     },

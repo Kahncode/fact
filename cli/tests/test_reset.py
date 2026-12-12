@@ -99,7 +99,11 @@ def test_reset_refuses_while_fact_dev_runs(data: Path, source: Path) -> None:  #
 
 @pytest.mark.parametrize("dry_run", [True, False])
 def test_reset_deletes_the_scheduled_tasks_temporal_schedules(
-    data: Path, source: Path, monkeypatch: pytest.MonkeyPatch, *, dry_run: bool  # noqa: ARG001
+    data: Path,  # noqa: ARG001
+    source: Path,  # noqa: ARG001
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    dry_run: bool,
 ) -> None:
     schedules = ["fact-schedule-acme-nightly", "fact-schedule-acme-weekly"]
     deleted: list[str] = []

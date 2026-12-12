@@ -8,14 +8,17 @@ The `workflow(name)` decorator (`fact.sdk.base.define`) gives the class its Temp
 run, whatever happened:
 
 - `steps()` returns None (or a `RunResult` the project chose: `needs_human`, `failed`, `stopped`): the outcome is
-  `succeeded`, or `nothing_to_do` when no step recorded an output;
+  `succeeded`, or `nothing_to_do` when no step recorded an output, or when an agent said so (`Run.nothing_to_do`: its
+  `nothing_to_do` answer, or its answer after a person did what it asked) and the run recorded only the tasks it
+  filed; that reason is then its summary;
 - a step ends the run (`RunEnded`: a required step that did not pass, a loop a person ended): its outcome;
 - a Temporal failure escapes `steps()`: outcome `failed`, and the workflow fails after its end is recorded;
 - a person stopped the run (Stop on its page): `stop` (`fact.sdk.stop`).
 
 Every end writes the run's handoff note first (`StopSteps.write_note`, best effort: a note that fails to write never
 changes the end), so a run shown finished already has it and the task's next run gets it in its sessions' task block; then it records the outcome, reports it to the task (`end_run`: a `succeeded` run with a change set reports its
-state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`), sends the run-end notification
+state, one with only a `tasks` output, as a design's follow-ups, closes the task as `completed`, and `nothing_to_do`
+closes it too, with the run's reason), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
 sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
@@ -59,7 +62,8 @@ with workflow.unsafe.imports_passed_through():
 BAD_ENDS = frozenset({RunOutcome.FAILED, RunOutcome.NEEDS_HUMAN})
 DONE_ENDS = frozenset({RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO})
 # how a run's end reaches its task: a merged change set closes it, and so does a `succeeded` run with no change set
-# but a `tasks` output (`completed`: what it filed was its work); the others hold it (`fact:needs-human`,
+# but a `tasks` output (`completed`: what it filed was its work) and a `nothing_to_do` one (the work was already there,
+# or a person did it); the others hold it (`fact:needs-human`,
 # `task_held`), but a planning run's `stopped` says nothing (`_planning_stop`); a failed end says nothing (the scheduler retries it, and the run end that reaches the failure cap holds the task)
 END_EVENTS: dict[RunOutcome, TaskEvent] = {
     RunOutcome.STOPPED: "stopped",
@@ -123,6 +127,9 @@ class LifecycleSteps(Component):
         await run.record(RECORD_RUN_FINISHED, finished)
         if (event := self._end_event(result)) == "completed":
             await run.tasks.report_end(event, _filed(result))
+        elif event == "nothing_to_do":
+            filed = f"\n\nIt filed {filed}." if (filed := _filed(result)) else ""
+            await run.tasks.report_end(event, f"{result.summary if detail is None else detail}{filed}")
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
@@ -212,12 +219,22 @@ class LifecycleSteps(Component):
         )
 
     def _result(self, ended: RunResult | None) -> RunResult:
-        """Return the run's end with its outputs and PRs: `succeeded` unless the project said otherwise, if it made any."""
+        """
+        Return the run's end with its outputs and PRs: `succeeded` unless the project said otherwise, if it made any.
+
+        A run that made none, or only filed tasks while an agent said it had nothing to do (`Run.nothing_to_do`), ends
+        `nothing_to_do`, the agent's reason its summary.
+        """
         outputs = list(self.run.outputs.values())
         outcome = RunOutcome.SUCCEEDED if ended is None else ended.outcome
-        if outcome == RunOutcome.SUCCEEDED and not outputs:
+        reason = self.run.nothing_to_do
+        only_filed = reason is not None and all(o.key == TASKS_KEY for o in outputs)
+        if outcome == RunOutcome.SUCCEEDED and (not outputs or only_filed):
             outcome = RunOutcome.NOTHING_TO_DO
-        summary = ended.summary if ended is not None and ended.summary else ", ".join(o.url for o in outputs if o.url)
+        summary = ended.summary if ended is not None and ended.summary else ""
+        if not summary:
+            nothing = reason if outcome == RunOutcome.NOTHING_TO_DO else None
+            summary = nothing or ", ".join(o.url for o in outputs if o.url)
         end = ended.end if ended is not None else None
         return RunResult(outcome=outcome, prs=list(self.run.prs), summary=summary, outputs=outputs, end=end)
 
@@ -233,6 +250,8 @@ class LifecycleSteps(Component):
     def _end_event(self, result: RunResult) -> TaskEvent | None:
         if self._planning_stop(result):
             return None
+        if result.outcome == RunOutcome.NOTHING_TO_DO and type(self.run.workflow).planning:
+            return None  # a planning run's task is the one it plans: it stays open, as after a stop
         if result.outcome != RunOutcome.SUCCEEDED:
             return END_EVENTS.get(result.outcome)
         if (state := self.change_set_state()) is not None:

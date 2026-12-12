@@ -52,7 +52,8 @@ def github(monkeypatch: pytest.MonkeyPatch) -> AccessGitHub:
 
 @pytest.fixture
 async def hosted(
-    settings: Settings, github: AccessGitHub  # noqa: ARG001 - serves the GitHub App before the API starts
+    settings: Settings,
+    github: AccessGitHub,  # noqa: ARG001 - serves the GitHub App before the API starts
 ) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
     hosted = prod(settings, github_webhooks=True, github_webhook_secret=WEBHOOK_SECRET)
     async with hosted_api(hosted, accounts=ACCOUNTS) as (app, client):
@@ -115,6 +116,7 @@ async def test_sign_in_stores_the_role_from_the_permission_on_the_home(
     if expected:
         assert response.status_code == HTTPStatus.NO_CONTENT
         assert "set-cookie" in response.headers
+        assert (await client.get("/api/v1/auth/session")).json()["factory_admin"] is False  # no Admin entry
     else:  # no role anywhere and no admin flag: no session
         assert response.status_code == HTTPStatus.FORBIDDEN
         assert "set-cookie" not in response.headers

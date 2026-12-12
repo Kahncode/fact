@@ -60,13 +60,9 @@ repositories:
 task_source:
   type: github
   repo: o/{name}
-workflows:
-  default: standard
 pools:
   - name: local
-    type: local
   - name: docker
-    type: docker
 runner_pool: local
 """
 

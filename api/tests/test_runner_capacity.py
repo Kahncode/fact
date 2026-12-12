@@ -44,6 +44,13 @@ async def temporal(app: FastAPI, acme_app: FakeApp) -> FakeTemporal:
     return app.state.temporal
 
 
+async def _runner(app: FastAPI, machine: str = "m1") -> dict[str, str]:
+    """Return the headers of a runner of `POOL` on `machine`, with a pool token of its own."""
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, POOL, machine)).token
+    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": machine}
+
+
 def _heartbeat(free: int, machine: str = "m1") -> dict:
     return {"machine_id": machine, "pools": [{"pool": POOL, "slots": 2, "free": free}]}
 
@@ -109,17 +116,20 @@ async def test_a_runner_unseen_for_two_minutes_is_gone_and_its_return_fills_the_
     await connect_runner(app.state, free=2, seen=utcnow() - timedelta(minutes=2, seconds=1))
     assert (await start_next(app.state, POOL)).reason == NONE_CONNECTED
 
-    response = await client.put(HEARTBEAT, json=_heartbeat(free=2))
+    response = await client.put(HEARTBEAT, json=_heartbeat(free=2), headers=await _runner(app))
 
     assert response.status_code == HTTPStatus.OK, response.text
     assert response.json()["woke"] == [POOL]
     assert len(temporal.started) == 2  # started after the response, with no sync pass  # noqa: PLR2004
 
 
-async def test_a_heartbeat_that_keeps_free_slots_wakes_nothing(client: AsyncClient, temporal: FakeTemporal) -> None:
-    assert (await client.put(HEARTBEAT, json=_heartbeat(free=0))).json()["woke"] == []
-    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == [POOL]
-    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1))).json()["woke"] == []
+async def test_a_heartbeat_that_keeps_free_slots_wakes_nothing(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    runner = await _runner(app)
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=0), headers=runner)).json()["woke"] == []
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1), headers=runner)).json()["woke"] == [POOL]
+    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1), headers=runner)).json()["woke"] == []
     assert temporal.started == ["run-gh-acme-app-4-1"]
 
 
@@ -135,11 +145,14 @@ async def test_a_pool_token_advertises_only_its_own_pool_and_machine(app: FastAP
 
 
 async def test_a_runner_holding_its_pool_advertises_no_slot_and_the_pool_says_why(
-    client: AsyncClient, temporal: FakeTemporal  # noqa: ARG001 - the pool's tasks synced
+    app: FastAPI,
+    client: AsyncClient,
+    temporal: FakeTemporal,  # noqa: ARG001 - the pool's tasks synced
 ) -> None:
     held = {"pool": POOL, "slots": 2, "free": 2, "hold": "Docker is not available on this runner"}
     beat = {"machine_id": "kryopc", "pools": [held]}
-    assert (await client.put("/api/v1/runner/heartbeat", json=beat)).json() == {"woke": []}
+    runner = await _runner(app, "kryopc")
+    assert (await client.put("/api/v1/runner/heartbeat", json=beat, headers=runner)).json() == {"woke": []}
 
     preview = (await client.get("/api/v1/scheduler/preview")).json()
 
@@ -166,10 +179,11 @@ async def test_a_github_pool_is_held_until_a_long_lived_runner_of_its_project_ho
         assert await pool_held(session, github) is None
 
 
-async def test_each_connected_runner_says_how_it_runs_the_pool(client: AsyncClient) -> None:
+async def test_each_connected_runner_says_how_it_runs_the_pool(app: FastAPI, client: AsyncClient) -> None:
     docker = {"machine_id": "m1", "pools": [{"pool": POOL, "type": "docker", "slots": 1, "free": 1}]}
-    assert (await client.put(HEARTBEAT, json=docker)).status_code == HTTPStatus.OK
-    assert (await client.put(HEARTBEAT, json=_heartbeat(free=1, machine="m2"))).status_code == HTTPStatus.OK  # silent
+    assert (await client.put(HEARTBEAT, json=docker, headers=await _runner(app))).status_code == HTTPStatus.OK
+    silent = await client.put(HEARTBEAT, json=_heartbeat(free=1, machine="m2"), headers=await _runner(app, "m2"))
+    assert silent.status_code == HTTPStatus.OK
 
     pools = (await client.get("/api/v1/pools")).json()
     preview = (await client.get("/api/v1/scheduler/preview")).json()

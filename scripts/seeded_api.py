@@ -31,6 +31,7 @@ its interactive step, whose actions `seeded_planning` takes as the `plan` workfl
 
 import argparse
 import asyncio
+import json
 import os
 import shutil
 import signal
@@ -57,6 +58,7 @@ from fact.api import organizations
 from fact.api.app import create_app
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import ANSWER_GATE, SEND_MESSAGE, STATUS, GateAnswer, GateDecision, SessionAction, WorkflowStatus
+from fact.core.hooks import HOOK_WORKFLOW, ROUTE, HookInput, HookOutput, TaskInfo
 from fact.core.local_auth import TOKEN_FILE as LOCAL_TOKEN
 from fact.core.local_auth import auth_headers, ensure_local_token
 from fact.core.models import Project
@@ -124,7 +126,6 @@ task_source:
   type: github
   repo: example/{PROJECT}
 workflows:
-  default: standard
   plan: plan
 """
 WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
@@ -134,9 +135,7 @@ WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
 class Standard(Workflow):
     ship = ChangeSet(merge_method="rebase")
 """
-WORKFLOW_YAML = """serves:
-  types: [feature, bug]
-stages:
+WORKFLOW_YAML = """stages:
   implement:
     prompt: implement
 """
@@ -185,14 +184,23 @@ async def _notify(client: httpx.AsyncClient, run_id: str, key: str, fields: dict
     await _send(client, "POST", "/api/v1/notifications", notification)
 
 
+GATE_QUESTION = "Which settings should the form show first?"
+GATE_ASKS = f"implement asks: {GATE_QUESTION}"
+
+
 async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
-    """Open gate `needs_human-1` as `record_gate_opened` and the workflow's notification would."""
+    """Open gate `needs_human-1`, an agent's question, as `record_gate_opened` and the workflow's notification would."""
     step = await _send(client, "POST", f"/api/v1/runs/{run_id}/steps", {"stage_id": "needs_human", "executor": "gate"})
-    outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": {"summary": "Approve to go on."}}
+    details = {"summary": GATE_ASKS, "human_need": "instruction", "question": GATE_QUESTION, "stage": "implement"}
+    outputs = {"gate_id": GATE_ID, "stage": "needs_human", "details": details}
     await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", {"status": "waiting", "outputs": outputs})
     await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "waiting"})
     title = f"{GATE_TASK} waits for you at gate {GATE_ID} (needs_human)"
-    fields = {"notification_type": "gate_waiting", "title": title, "body": "Approve to go on."}
+    fields = {
+        "notification_type": "gate_waiting",
+        "title": title,
+        "body": f"{GATE_ASKS}\n\nApprove or reject it in the inbox.",
+    }
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 
 
@@ -327,12 +335,23 @@ class _SeededHandle:
         return WorkflowStatus(session=session)
 
 
+SEEDED_BUILD = "seeded+config"  # the build id the seeded projects' `route` answers with
+
+
 class _SeededClient:
     def __init__(self, app: FastAPI) -> None:
         self._app = app
 
     def get_workflow_handle(self, workflow_id: str) -> _SeededHandle:
         return _SeededHandle(self._app, workflow_id)
+
+    async def execute_workflow(self, workflow: str, arg: HookInput, **_: object) -> HookOutput:
+        """Answer `fact.hook` as the `route` hooks would: an onboarding task runs `onboard`, any other `standard`."""
+        if workflow != HOOK_WORKFLOW or arg.hook != ROUTE:
+            raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API runs no {workflow}")
+        task = TaskInfo.model_validate_json(arg.input)
+        chosen = "onboard" if task.type == "onboard" else "standard"
+        return HookOutput(result=json.dumps(chosen), build_id=SEEDED_BUILD)
 
     async def start_workflow(self, workflow: str, arg: object, *, id: str, **_: object) -> None:  # noqa: A002
         """Accept a start (Run now), as Temporal would: its run stays `queued`, as no worker picks it up."""

@@ -3,7 +3,7 @@ An agent step's outcome from its harness's result: how the session ended, then i
 
 | End | Outcome |
 | --- | --- |
-| `answered` | judged by the answer, validated against the step's schema: `done` passes, else `needs_human` |
+| `answered` | judged by the answer, validated against the step's schema: `done` passes; `nothing_to_do` passes with its `reason` as the summary (`failed_error` without one); else `needs_human` |
 | `no_answer` | `failed_error`; `stopped_by_monitor` at the turn limit (final, not tried again) |
 | `credential_error` | `failed_error`, marked `outputs.session_end` so the session is not tried again |
 | `rate_limited` | `failed_error`, naming the limit and its reset when known |
@@ -20,6 +20,7 @@ from fact.core.enums import StepOutcome
 from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessResult
 from fact.core.types import cut_text
 
+NOTHING_TO_DO = "nothing_to_do"  # the answer's `status` when nothing in the repositories needs changing
 OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact
 
 
@@ -63,6 +64,11 @@ def _judge_end(result: HarnessResult, schema: dict[str, Any] | None) -> tuple[St
                 return StepOutcome.FAILED_ERROR, error
             if answer.get("status") == "done":
                 return StepOutcome.PASSED, str(answer.get("summary") or result.final_message)
+            if answer.get("status") == NOTHING_TO_DO:  # passed with no change: the steps that need one skip
+                reason = answer.get("reason")
+                if not isinstance(reason, str) or not reason.strip():
+                    return StepOutcome.FAILED_ERROR, "the answer is nothing_to_do without a `reason` saying why"
+                return StepOutcome.PASSED, reason.strip()
             return StepOutcome.NEEDS_HUMAN, str(answer.get("blocker") or answer.get("summary") or result.final_message)
         case "answered" | "no_answer" if not result.turn_limit_reached:
             return StepOutcome.FAILED_ERROR, f"the agent ended without a structured answer: {result.final_message}"

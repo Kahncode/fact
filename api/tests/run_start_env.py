@@ -7,6 +7,7 @@ from typing import Any
 from fact.core.activity_contract import workflow_queue
 from fact.core.types import RunInput
 from httpx import AsyncClient
+from routing_env import FakeRoute, pin_of
 from task_repo import PROJECT, PROJECT_YAML, write
 from temporalio.client import Client
 
@@ -56,18 +57,31 @@ class Connection:
         return self._client
 
 
-class FailingClient:
-    """Raise `errors` in turn from `start_workflow`, then accept."""
+class FailingClient(FakeRoute):
+    """Raise `errors` in turn from `start_workflow`, then accept; `route` routes each start (`FakeRoute`)."""
 
     def __init__(self, *errors: Exception) -> None:
+        super().__init__()
         self.errors = list(errors)
         self.ids: list[str] = []
+        self.types: list[str] = []
         self.inputs: list[RunInput] = []
+        self.pins: list[str | None] = []  # the build id each start was pinned to
 
-    async def start_workflow(self, _type: str, arg: RunInput, *, id: str, task_queue: str) -> None:  # noqa: A002
+    async def start_workflow(
+        self,
+        wf_type: str,
+        arg: RunInput,
+        *,
+        id: str,  # noqa: A002
+        task_queue: str,
+        **kwargs: Any,  # noqa: ANN401
+    ) -> None:
         assert task_queue == workflow_queue(PROJECT)
         self.ids.append(id)
+        self.types.append(wf_type)
         self.inputs.append(arg)
+        self.pins.append(pin_of(kwargs))
         if self.errors:
             raise self.errors.pop(0)
 

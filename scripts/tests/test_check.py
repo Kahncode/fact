@@ -25,7 +25,12 @@ def load_script() -> ModuleType:
 
 
 check = load_script()
-LINT = ["uv run ruff check .", "uv run black --check .", "uv run lint-imports", "uv run python scripts/docs_inert.py"]
+LINT = [
+    "uv run ruff check .",
+    "uv run ruff format --check .",
+    "uv run lint-imports",
+    "uv run python scripts/docs_inert.py",
+]
 FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]
 WEB_LINT = ["(in web/) pnpm lint", "(in web/) pnpm typecheck"]
 
@@ -105,15 +110,6 @@ def test_lint_runs_the_python_checks_and_the_web_ones_by_path(paths: list[str], 
 
 def test_a_web_change_runs_the_web_checks_and_no_pytest() -> None:
     assert planned(["web/src/routes/plan.tsx"]) == [*WEB_LINT, "(in web/) pnpm test"]
-
-
-def test_a_tare_change_runs_only_tares_own_checks_in_its_folder() -> None:
-    assert planned(["tare/src/tare/detect.py", "tare/uv.lock"]) == [
-        "(in tare/) uv run ruff check .",
-        "(in tare/) uv run black --check .",
-        "(in tare/) uv run pytest",
-    ]
-    assert planned(["tare/README.md"]) == []
 
 
 def test_paths_with_backslashes_are_read_as_posix() -> None:

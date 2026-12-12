@@ -771,11 +771,6 @@
       "RunnerPoolSettings": {
         "additionalProperties": false,
         "properties": {
-          "cpus": {
-            "default": 4,
-            "exclusiveMinimum": 0,
-            "type": "number"
-          },
           "job_deadline_margin": {
             "default": "PT30M",
             "format": "duration",
@@ -786,35 +781,21 @@
             "minimum": 1,
             "type": "integer"
           },
-          "memory": {
-            "default": "8g",
-            "pattern": "^[0-9]+[bkmgBKMG]?$",
-            "type": "string"
-          },
           "name": {
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "type": "string"
           },
-          "pids": {
-            "default": 4096,
-            "minimum": 1,
-            "type": "integer"
-          },
-          "run_args": {
-            "default": [],
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
           "type": {
-            "default": "local",
-            "enum": [
-              "local",
-              "docker",
-              "github"
+            "anyOf": [
+              {
+                "const": "github",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "type": "string"
+            "default": null
           },
           "workflow": {
             "default": "fact-runner.yaml",
@@ -896,9 +877,6 @@
       "WorkflowsConfig": {
         "additionalProperties": false,
         "properties": {
-          "default": {
-            "type": "string"
-          },
           "plan": {
             "anyOf": [
               {
@@ -911,9 +889,6 @@
             "default": null
           }
         },
-        "required": [
-          "default"
-        ],
         "type": "object"
       }
     },
@@ -1010,14 +985,16 @@
         "default": null
       },
       "workflows": {
-        "$ref": "#/$defs/WorkflowsConfig"
+        "$ref": "#/$defs/WorkflowsConfig",
+        "default": {
+          "plan": null
+        }
       }
     },
     "required": [
       "name",
       "fact",
-      "repositories",
-      "workflows"
+      "repositories"
     ],
     "type": "object"
   },
@@ -2014,5 +1991,5 @@
       "passed": 0
     }
   },
-  "version": "0.18.0"
+  "version": "0.20.1"
 }
