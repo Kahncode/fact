@@ -8,11 +8,14 @@ run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome
 holds (`PUSH_SECRET_REFUSED`) ends the run `needs_human`. Every push records the change set as the run's output (`record_output`),
 `open`; a merge of all its PRs records it `merged`, saying how it merged (`MergeReview`: `human_review` once the
 run acted on a maintainer's approval or a person merged a PR, `Run.human_review`; else `auto_merged`). Waiting for review is in `fact.sdk.review_wait`.
+Each wait for CI keeps the jobs its PR's head waits on for a deployment approval (`awaiting_approval`, from the step's
+outputs), which hold the change set for a person (`fact.sdk.change_set_flow`) and which the review wait watches.
 """
 
 import itertools
 from collections.abc import Sequence
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
@@ -25,6 +28,7 @@ with workflow.unsafe.imports_passed_through():
         PUSH_BRANCH,
         PUSH_SECRET_REFUSED,
         WAIT_FOR_CI,
+        AwaitedApproval,
         CIPoll,
         MergeChangeSetInput,
         MergeMethod,
@@ -47,6 +51,9 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.component import Component
     from fact.sdk.outcomes import needs_human
 
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
+
 PUSH_STAGE = "push"
 OPEN_PR_STAGE = "open_pr"
 CI_STAGE = "wait_for_ci"
@@ -56,6 +63,24 @@ CI_POLL = timedelta(seconds=30)  # between two polls of the wait for CI: a workf
 
 
 class PullRequestSteps(Component):
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        # by PR, as the last wait for CI on it read them: its head, and its jobs waiting for a deployment approval
+        self._approvals: dict[tuple[str, int], tuple[PRRef, list[dict[str, str]]]] = {}
+
+    def approvals(self, prs: Sequence[PRRef]) -> list[dict[str, str]]:
+        """Return the CI jobs of `prs` waiting for a deployment approval at the last CI read: `{check, environment, url}`."""
+        return [w for pr in prs for w in self._approvals.get((pr.repo, pr.number), (pr, []))[1]]
+
+    def awaited(self, prs: Sequence[PRRef]) -> list[AwaitedApproval]:
+        """Return the same for the review wait to watch: each PR at the head CI was read on, with its waiting checks."""
+        found = [self._approvals.get((pr.repo, pr.number)) for pr in prs]
+        return [
+            AwaitedApproval(pr=read, checks=sorted({w["check"] for w in waits}))
+            for read, waits in filter(None, found)
+            if waits
+        ]
+
     def pr_text(self) -> tuple[str, str]:
         """
         PR title and summary: what an agent wrote to its outputs, else a conventional title from the task.
@@ -174,6 +199,8 @@ class PullRequestSteps(Component):
             if polled.head is not None:  # pushed to by someone else: the run ends, CI green or red
                 run.heads.check(polled.head)
             if polled.result is not None:
+                waits = polled.result.outputs.get("awaiting_approval") or []
+                self._approvals[pr.repo, pr.number] = (pr, [dict(w) for w in waits])
                 return polled.result
             done = polled.done
             await run.wakes.sleep(targets, CI_POLL, since=mark)

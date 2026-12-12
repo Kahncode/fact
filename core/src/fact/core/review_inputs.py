@@ -11,8 +11,11 @@ from fact.core.types import BranchHead, PRRef
 from pydantic import BaseModel, ConfigDict, Field
 
 # what `wait_for_review` saw on a PR: a person merged or closed it, pushed a commit the run did not make to it (its
-# branch was taken over), approved it, requested changes, or commented
-ReviewEventType = Literal["merged", "closed", "taken_over", "approved", "changes_requested", "commented"]
+# branch was taken over), approved it, requested changes, or commented; or a CI job that waited for a person to approve
+# its deployment has finished (`approval_settled`: approved and run, or rejected), so CI is read again
+ReviewEventType = Literal[
+    "merged", "closed", "taken_over", "approved", "changes_requested", "commented", "approval_settled"
+]
 # the events that answer a review request (`prs_ready`): a Comment review's reply-only round still waits for one
 ANSWERING_REVIEW_EVENTS: frozenset[str] = frozenset({"approved", "changes_requested", "merged", "closed"})
 # a review's own body, an inline comment on the diff (`review_comment`), or a conversation comment (`comment`)
@@ -23,6 +26,13 @@ class _Input(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class AwaitedApproval(_Input):
+    """CI jobs on a PR's head that waited for a person to approve their deployment when CI was last read."""
+
+    pr: PRRef  # at the head CI was read on
+    checks: list[str]  # the check runs' names
+
+
 class WaitForReviewInput(_Input):
     run_id: str
     prs: list[PRRef]  # the PRs still open; each is polled until something happens on it
@@ -30,6 +40,8 @@ class WaitForReviewInput(_Input):
     # reviews submitted before this are ignored: on a PR an earlier run opened, earlier runs answered them
     reviews_since: datetime | None = None
     own_heads: list[str] = Field(default_factory=list)  # the run's own commits: a PR head outside them was taken over
+    # CI jobs waiting for a deployment approval: one that finished is an `approval_settled` event on its PR
+    awaiting_approval: list[AwaitedApproval] = Field(default_factory=list)
 
 
 class ReviewEvent(_Input):

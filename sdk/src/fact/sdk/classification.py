@@ -7,7 +7,7 @@ review-before-merge path, the task closed during the run, high risk, a one-way d
 no valid answer, so nothing unjudged is merged. Otherwise `auto_merge`. Assumptions alone never force a review.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
 from fact.core.classification import Classification, ClassifySignal, Door, Risk, SecurityFinding, SignalName
 from fact.core.enums import StepOutcome
@@ -25,6 +25,23 @@ SIGNAL_REASONS: dict[SignalName, str] = {
     "task_closed": "the task was closed during the run",
 }
 MAX_LISTED_PATHS = 5  # per signal, in a reason
+
+
+def approval_reasons(waits: Iterable[Mapping[str, str]]) -> list[str]:
+    """
+    Say, once per environment and Actions run, that a CI job waits for a person to approve its deployment, with where.
+
+    `waits` are a CI wait's `awaiting_approval` outputs (`{check, environment, url}`).
+    """
+    reasons: list[str] = []
+    for wait in waits:
+        reason = (
+            f"`{wait['environment']}` waits for your approval before this can merge: **Review deployments** on "
+            f"{wait['url']}"
+        )
+        if reason not in reasons:
+            reasons.append(reason)
+    return reasons
 
 
 class ClassifyAnswer(BaseModel):

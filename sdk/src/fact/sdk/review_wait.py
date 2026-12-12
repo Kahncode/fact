@@ -7,8 +7,9 @@ review requesting changes and each Comment review to the workflow; a PR fact mer
 `closed`, `taken_over` (the PR's head is a commit the run did not push: the run ends `needs_human` before any review
 event is acted on, `fact.sdk.heads`), `approved` (an `APPROVED` review on any commit: it holds through fact's own pushes), `changes_requested` (a
 `CHANGES_REQUESTED` review, which a later approval replaces) or `commented` (a `COMMENTED` review with a body or inline
-comments, answered by a reply-only round; an approval overtakes those submitted before it). `merged`, `approved` and
-`commented` end the wait's step passed, anything else `needs_human`; the step's `details.review_event_types` lists
+comments, answered by a reply-only round; an approval overtakes those submitted before it) or `approval_settled` (a CI
+job that waited for a person to approve its deployment, `PullRequestSteps.awaited`, has finished: the workflow reads CI
+again). `merged`, `approved`, `commented` and `approval_settled` end the wait's step passed, anything else `needs_human`; the step's `details.review_event_types` lists
 the events that ended it, which tells the API whether the review answered the run's `prs_ready` (a Comment round does
 not, `fact.api.notification_resolve`).
 Every review it returns (and every `COMMENTED` review an approval overtakes) is added to `handled_reviews`, workflow state that survives worker restarts, so the same
@@ -20,13 +21,14 @@ one of the PRs cancels that timer and polls at once (`fact.sdk.wakes`); the time
 comment since fact last pushed or last replied, deciding `implement` or `reply` for a review requesting changes and only
 `reply` for a Comment review; `request_review` asks the reviewer to look again;
 `note_pushed_after_approval` says on a PR fact merged what it pushed after the approval; `ask_review_after_merge`
-mentions the repository owner on a PR `merge_all` merged although classify asked for a review.
+mentions the repository owner on a PR `merge_all` merged although classify asked for a review;
+`note_approval_pending` says on an approved PR that it merges once its deployment approval has run green.
 
 `ReviewWaitSteps` uses the run's `input`, `next_attempt`, `prs`, `pushed_at`, `conversations.converse`, `activity`,
 `pull_requests.record_change_set`, and `human` (its notes, notifications and gate recording helpers).
 """
 
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -62,7 +64,7 @@ REVIEW_REPLY_STAGE = "review_reply"
 REVIEW_DECISIONS = ("implement", "reply")
 COMMENT_DECISIONS = ("reply",)  # a Comment review's round only answers: it never changes the code
 MIN_WAIT = timedelta(minutes=1)  # once the 30 days are spent, the next wait times out after this and fails the run
-PASSING_EVENTS = frozenset({"merged", "approved", "commented"})
+PASSING_EVENTS = frozenset({"merged", "approved", "commented", "approval_settled"})
 
 
 class ReviewWaitSteps(Component):
@@ -133,6 +135,7 @@ class ReviewWaitSteps(Component):
             handled_reviews=list(self.handled_reviews),
             reviews_since=workflow.info().start_time,  # a reused PR's older reviews were earlier runs' to answer
             own_heads=self.run.heads.owned(),
+            awaiting_approval=self.run.pull_requests.awaited(prs),
         )
         await self.run.long_waits.enter()  # a long wait: a review asking for changes asks for a slot and a workspace
         try:
@@ -236,6 +239,15 @@ class ReviewWaitSteps(Component):
                 f"fact:\n\n{lines}"
             )
             await self.post_comment(pr, body, "review_after_merge")
+
+    async def note_approval_pending(self, event: ReviewEvent, waits: Sequence[Mapping[str, str]]) -> None:
+        """Say on an approved PR that it merges once the deployment approvals its CI waits for have run green."""
+        lines = "\n".join(f"- `{w['environment']}` ({w['check']}): **Review deployments** on {w['url']}" for w in waits)
+        body = (
+            f"Approved by {event.reviewer}. fact merges this once CI is green on its head, the jobs below included: "
+            f"each waits for a person to approve its deployment.\n\n{lines}"
+        )
+        await self.post_comment(event.pr, body, f"approval_pending:{event.review_id}")
 
     async def post_comment(self, pr: PRRef, body: str, key: str) -> None:
         """Comment on the PR once per `key`, best effort: a failure is logged and the run goes on."""
