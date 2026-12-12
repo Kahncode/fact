@@ -14,11 +14,10 @@ from fact.worker.generation import (
     GenerationMismatchError,
     Served,
     make_current,
-    record_drained,
-    record_replaced,
     serve,
     still_newest,
 )
+from fact.worker.generation_records import record_drained, record_replaced
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 from home_repo import ROUTE, ROUTE_FILE
