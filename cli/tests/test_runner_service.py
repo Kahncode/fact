@@ -9,8 +9,10 @@ from collections.abc import Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
-from fact.cli import runner_service
-from fact.cli.runner_service import Done, LaunchAgent, ScheduledTask, Service, ServiceState, SystemdService
+from fact.cli import runner_service, runner_service_posix, runner_service_windows
+from fact.cli.runner_service import Done, Service, ServiceState
+from fact.cli.runner_service_posix import LaunchAgent, SystemdService
+from fact.cli.runner_service_windows import ScheduledTask
 
 PYTHON = Path("/tools/fact-cli/bin/python")
 ROUNDS = 3
@@ -39,6 +41,8 @@ class FakeOs:
 def os_commands(monkeypatch: pytest.MonkeyPatch) -> FakeOs:
     fake = FakeOs()
     monkeypatch.setattr(runner_service, "RUN", fake)
+    monkeypatch.setattr(runner_service_posix, "RUN", fake)
+    monkeypatch.setattr(runner_service_windows, "RUN", fake)
     return fake
 
 

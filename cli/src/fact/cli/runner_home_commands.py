@@ -15,6 +15,7 @@ operates this machine alone (`docs/spec/16-decisions.md`, The UI is the product)
 """
 
 import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated
@@ -23,9 +24,22 @@ import typer
 from fact.cli.runner_home import Home, HomeError, use_home
 from fact.cli.runner_home_pools import add_pool, remove_pool, revoke_all
 from fact.cli.runner_home_status import pool_runs, runner_running, status_lines, wait_dropped, wait_stopped
-from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError, service_for
+from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
+from fact.cli.runner_service_posix import LaunchAgent, SystemdService
+from fact.cli.runner_service_windows import ScheduledTask
 from fact.core.runner_home import runner_home
 from fact.core.runner_settings import RunType
+
+
+def service_for(folder: Path, platform: str | None = None) -> Service:
+    """Return this platform's user service for the runner of the home `folder`."""
+    platform = platform or sys.platform
+    if platform == "win32":
+        return ScheduledTask(folder)
+    if platform == "darwin":
+        return LaunchAgent(folder)
+    return SystemdService(folder)
+
 
 SERVICE: Callable[[Path], Service] = service_for  # tests put a stand-in here
 
