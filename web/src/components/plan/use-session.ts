@@ -57,6 +57,9 @@ export function useSession(runId: string | undefined, status: string | undefined
       messages
         .slice(pending.after)
         .some((m) => m.author_type === "person" && m.body === pending.text));
+  // once landed it is the queue's or the conversation's to show: dropped, it never comes back as sending when the queued
+  // message is cancelled, or in the moment the workflow moves it from the queue into the next turn
+  if (landed) setPending(null);
   return {
     runId: id,
     run: run.data,
@@ -83,6 +86,14 @@ export function useSession(runId: string | undefined, status: string | undefined
     append: (text: string) => {
       setComposing(composing.trim() ? `${composing.trimEnd()}\n${text}` : text);
       field.current?.focus();
+    },
+    /** Cancel the queued message: the one sent, whether or not the session was read since, no longer shows. */
+    onCancel: () => {
+      cancel.mutate(undefined, {
+        onSuccess: () => {
+          setPending(null);
+        },
+      });
     },
     onSend: (text: string) => {
       setSentAt(Date.now()); // before the request: the session read after it answers is fresh again

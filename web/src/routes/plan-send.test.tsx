@@ -5,7 +5,7 @@ import { expect, test, vi } from "vitest";
 import type { Schemas } from "@/api/client";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanPage } from "@/routes/plan";
-import { KEY, OK, RUN, SESSION, serve } from "@/routes/plan.fixtures";
+import { KEY, OK, RUN, SENT, SESSION, serve } from "@/routes/plan.fixtures";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -101,4 +101,37 @@ test("a message sent while a turn runs is queued in the conversation, and Cancel
   await vi.waitFor(() => {
     expect(cancelled).toHaveBeenCalledOnce();
   });
+});
+
+test("a message sent while a turn runs, then cancelled, does not come back as sending", async () => {
+  serve(THINKING);
+  let session: Schemas["SessionStatus"] = THINKING;
+  server.use(
+    http.get("/api/v1/runs/{run_id}/session", ({ response }) => response(200).json(session)),
+    http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
+      const { text } = await request.json();
+      session = { ...THINKING, queued: { text, author: "Ada", at: "2026-11-29T08:02:00Z" } };
+      return response(200).json({ ...SENT, queued: true });
+    }),
+    http.post("/api/v1/runs/{run_id}/session/cancel", ({ response }) => {
+      session = THINKING;
+      return response(200).json(OK);
+    }),
+  );
+  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+
+  const composer = await screen.findByRole("textbox", { name: "Message" });
+  await waitFor(() => {
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled(); // nothing typed yet
+  });
+  fireEvent.change(composer, { target: { value: "Rather the widget" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  const message = await screen.findByLabelText(/^Queued: .*: Rather the widget$/);
+  expect(screen.queryByLabelText("Sending: Rather the widget")).not.toBeInTheDocument();
+
+  fireEvent.click(within(message).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => {
+    expect(screen.queryByLabelText(/^Queued: /)).not.toBeInTheDocument();
+  });
+  expect(screen.queryByLabelText("Sending: Rather the widget")).not.toBeInTheDocument();
 });

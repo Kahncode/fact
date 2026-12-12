@@ -93,9 +93,7 @@ export function SessionView({
             onSend={model.onSend}
             pending={model.pending}
             cancelling={model.cancel.isPending}
-            onCancel={() => {
-              model.cancel.mutate();
-            }}
+            onCancel={model.onCancel}
             empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
           />
         }
