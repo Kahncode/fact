@@ -30,7 +30,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.types import StepResult
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
-    from fact.sdk.human import steering_context
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.sessions import (
         INTERRUPTED,
@@ -41,6 +40,7 @@ with workflow.unsafe.imports_passed_through():
         interrupted_session,
         retry_reason,
     )
+    from fact.sdk.steering import steering_context
     from fact.sdk.step_defaults import resolve, timeout_s
 
 
