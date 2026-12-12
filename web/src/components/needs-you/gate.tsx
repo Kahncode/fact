@@ -10,6 +10,7 @@ import { StopForm } from "@/components/run/run-actions";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
 import { Field } from "@/components/ui/input";
+import { GATE_NOTE_MAX, noteTooLong } from "@/lib/gate-note";
 import { Textarea } from "@/components/ui/textarea";
 
 // A gate's card, by what it needs (docs/spec/11-ui-and-notifications.md, Needs you card): an action gate shows the
@@ -58,7 +59,7 @@ function NoteField({
   controls: GateControls;
 }) {
   return (
-    <Field label={label}>
+    <Field label={label} limit={{ value: controls.note, max: GATE_NOTE_MAX }}>
       <Writes className="flex w-full flex-col">
         {(readOnly) => (
           <Textarea
@@ -105,6 +106,7 @@ function NeedCard({
   const setStopping = controls.onStopping ?? setOwnStopping;
   const fields = FIELDS[need];
   const unanswered = need === "instruction" && !controls.note.trim();
+  const tooLong = noteTooLong(controls.note);
   const body = (
     <>
       <form
@@ -112,7 +114,7 @@ function NeedCard({
         className="flex flex-col gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!unanswered) controls.onDecide("approve");
+          if (!unanswered && !tooLong) controls.onDecide("approve");
         }}
       >
         <Asked text={question} />
@@ -142,7 +144,7 @@ function NeedCard({
         type="submit"
         form={form}
         size="sm"
-        disabled={busy || unanswered}
+        disabled={busy || unanswered || tooLong}
         pending={answering === "approve"}
       >
         <Icon name={need === "action" ? "done" : "send"} />
@@ -169,15 +171,16 @@ function NeedCard({
 
 /** A gate asking no need (onboarding's, checks out of fixes): Approve or Reject, with a reply, as it always was. */
 function DecisionCard({ question, controls }: { question: string; controls: GateControls }) {
-  const { onDecide, answering, error, shortcuts = false } = controls;
+  const { note, onDecide, answering, error, shortcuts = false } = controls;
   const form = useId();
+  const blocked = answering !== undefined || noteTooLong(note);
   const body = (
     <form
       id={form}
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        onDecide("approve");
+        if (!blocked) onDecide("approve");
       }}
     >
       <Asked text={question} />
@@ -195,7 +198,7 @@ function DecisionCard({ question, controls }: { question: string; controls: Gate
       form={value === "approve" ? form : undefined}
       size="sm"
       variant={value === "approve" ? "default" : "secondary"}
-      disabled={answering !== undefined}
+      disabled={blocked}
       pending={answering === value}
       onClick={
         value === "reject"

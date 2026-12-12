@@ -1,4 +1,5 @@
 import { cva } from "class-variance-authority";
+import { createContext } from "react";
 
 // The one field recipe (docs/web/design/DESIGN.md, Components: Input, Textarea): filled with `field` (the sunken
 // paper) so it reads as an inset well on the page, a card, a dialog or a side panel; hover darkens the border, focus
@@ -19,3 +20,6 @@ export const fieldVariants = cva(
     defaultVariants: { size: "default", mono: false },
   },
 );
+
+/** What the field around an `Input` or `Textarea` says of its value: `invalid` marks it (`aria-invalid`). */
+export const FieldState = createContext<{ invalid: boolean }>({ invalid: false });

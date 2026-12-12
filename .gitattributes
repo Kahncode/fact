@@ -24,3 +24,4 @@ api/openapi.json text eol=lf
 sdk/api-snapshot.json text eol=lf
 # Generated from api/openapi.json by `pnpm gen:api`: LF everywhere so `pnpm gen:api:check` compares byte for byte
 web/src/api/schema.ts text eol=lf linguist-generated=true
+web/src/api/limits.ts text eol=lf linguist-generated=true

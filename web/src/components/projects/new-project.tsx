@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { api, type Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
 import { refusal } from "@/api/refusal";
 import { repositoryConfigQuery } from "@/api/queries";
 import { Icon } from "@/components/icons";
@@ -13,6 +14,7 @@ import { Callout } from "@/components/ui/callout";
 import { Field, Input } from "@/components/ui/input";
 import { type RadioCardOption, RadioCards } from "@/components/ui/radio-cards";
 import { suggestedName } from "@/lib/factory";
+import { overLimit } from "@/lib/limits";
 
 // New project (docs/spec/11-ui-and-notifications.md, Projects and New project): pick a repository the GitHub App
 // reaches, name the project and, for a home without `.fact/project.yaml`, choose the template's options; Where its
@@ -208,11 +210,15 @@ function Create({
       className="flex flex-col gap-8"
       onSubmit={(event) => {
         event.preventDefault();
-        create.mutate();
+        if (!overLimit(name, LIMITS.ProjectCreate.name)) create.mutate();
       }}
     >
       <Section title="Name the project">
-        <Field label="Project name" className="max-w-sm">
+        <Field
+          label="Project name"
+          className="max-w-sm"
+          limit={{ value: name, max: LIMITS.ProjectCreate.name }}
+        >
           <Input
             required
             mono
@@ -243,7 +249,7 @@ function Create({
         <Button
           type="submit"
           className="self-start"
-          disabled={!name.trim() || !config.isSuccess}
+          disabled={!name.trim() || overLimit(name, LIMITS.ProjectCreate.name) || !config.isSuccess}
           pending={create.isPending}
         >
           <Icon name="add" />
