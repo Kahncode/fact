@@ -19,12 +19,15 @@ from fact.core.activity_contract import (
     RECORD_MESSAGE,
     RECORD_STEP_INSTRUCTIONS,
     STEERING_DELIVERED,
-    AgentStepInput,
-    DeliverSteeringInput,
-    RecordMessageInput,
-    SteeringDeliveredInput,
 )
-from fact.core.conversation import InstructionDelivery, InstructionSource, RunInstruction, StepInstruction
+from fact.core.activity_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
+from fact.core.conversation import (
+    InstructionDelivery,
+    InstructionSource,
+    RecordMessageInput,
+    RunInstruction,
+    StepInstruction,
+)
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import (
     INSTRUCT,

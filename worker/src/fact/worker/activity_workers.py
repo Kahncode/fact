@@ -17,7 +17,8 @@ enforce; how many workspaces one runner holds, its slots. Each run's workspace s
 from collections.abc import Callable, Sequence
 from typing import Any
 
-from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE, Zone, spec_for
+from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
+from fact.core.activity_specs import Zone, spec_for
 from fact.worker.deployments import deployment_config
 from fact.worker.experiments import ExperimentsInterceptor
 from fact.worker.heartbeats import HeartbeatInterceptor

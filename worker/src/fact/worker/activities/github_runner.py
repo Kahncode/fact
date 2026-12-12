@@ -20,14 +20,10 @@ from collections.abc import Awaitable, Callable
 from datetime import timedelta
 
 import httpx
-from fact.core.activity_contract import (
-    CANCEL_GITHUB_RUNNER,
-    DISPATCH_GITHUB_RUNNER,
-    CancelGitHubRunnerInput,
-    DispatchGitHubRunnerInput,
-)
+from fact.core.activity_contract import CANCEL_GITHUB_RUNNER, DISPATCH_GITHUB_RUNNER
 from fact.core.github import GitHubApp
 from fact.core.github.actions import cancel_run, dispatch_inputs, dispatch_workflow, find_run, run_name
+from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.logging import bind_run, get_logger
 from fact.worker.heartbeats import previous_details, report
 from fact.worker.loader import factory_sha

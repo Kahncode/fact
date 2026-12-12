@@ -2,8 +2,6 @@
 The inputs and results of the change set's activities: describe, open, label, the polls of the wait for CI, logs.
 
 The last are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`).
-
-Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 """
 
 from datetime import datetime

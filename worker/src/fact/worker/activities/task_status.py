@@ -28,7 +28,8 @@ from pathlib import Path
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import REPORT_STATUS, ReportStatusInput
+from fact.core.activity_contract import REPORT_STATUS
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger

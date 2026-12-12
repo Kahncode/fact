@@ -1,6 +1,7 @@
 """Pure helpers behind opening the change set, its PR text and the assumptions: no I/O, safe in workflow code."""
 
-from fact.core.activity_contract import OpenChangeSetInput, PRDescription, PushBranchInput
+from fact.core.activity_inputs import PushBranchInput
+from fact.core.change_set_inputs import OpenChangeSetInput, PRDescription
 from fact.core.classification import Classification
 from fact.core.types import RepoCheckout, RunInput, StepResult, Task, WorkspaceHandle
 from temporalio.exceptions import ApplicationError

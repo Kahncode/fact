@@ -13,10 +13,10 @@ from fact.core.activity_contract import (
     CLASSIFY_SIGNALS,
     DESCRIBE_CHANGE_SET,
     OPEN_CHANGE_SET,
-    REVIEW_POLL,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
 )
+from fact.core.activity_specs import REVIEW_POLL
 from fact.core.enums import RunOutcome
 from fact.core.types import RunResult
 from fact.sdk.pull_requests import CI_POLL

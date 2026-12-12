@@ -40,12 +40,13 @@ with workflow.unsafe.imports_passed_through():
         RECORD_GATE_OPENED,
         RECORD_MESSAGE,
         STEERING_DELIVERED,
+    )
+    from fact.core.activity_inputs import (
         AgentStepInput,
         DeliverSteeringInput,
         GateAnsweredInput,
         GateOpenedInput,
         NotifyInput,
-        RecordMessageInput,
         SteeringDeliveredInput,
     )
     from fact.core.conversation import (
@@ -54,6 +55,7 @@ with workflow.unsafe.imports_passed_through():
         InstructionDelivery,
         InstructionSource,
         MessageSource,
+        RecordMessageInput,
         StepInstruction,
     )
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome

@@ -36,14 +36,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        FACT_DIR_CHANGED,
-        SHELL_STEP,
-        Check,
-        CheckResult,
-        FactDirChangedInput,
-        ShellStepInput,
-    )
+    from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
+    from fact.core.activity_inputs import Check, CheckResult, FactDirChangedInput, ShellStepInput
     from fact.core.enums import RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision

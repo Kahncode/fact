@@ -2,14 +2,8 @@
 
 import importlib
 
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    APPLY_PROPOSAL,
-    CHECKPOINT,
-    PREPARE_WORKSPACE,
-    RECORD_STEP_OUTCOME,
-    AgentStepInput,
-)
+from fact.core.activity_contract import AGENT_STEP, APPLY_PROPOSAL, CHECKPOINT, PREPARE_WORKSPACE, RECORD_STEP_OUTCOME
+from fact.core.activity_inputs import AgentStepInput
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.proposal import ApplyProposalInput, ApplyResult
 from fact.core.types import RunResult, StepResult

@@ -12,12 +12,9 @@ from fact.core.activity_contract import (
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     SCRIPT_STEP,
-    AgentStepInput,
-    CheckpointResult,
-    RecordMessageInput,
-    ScriptStepInput,
 )
-from fact.core.conversation import AuthorType
+from fact.core.activity_inputs import AgentStepInput, CheckpointResult, ScriptStepInput
+from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus

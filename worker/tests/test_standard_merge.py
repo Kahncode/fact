@@ -13,10 +13,8 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_REVIEW,
-    GateAnsweredInput,
-    GateOpenedInput,
-    NotifyInput,
 )
+from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.gates import GateDecision

@@ -14,12 +14,13 @@ from pathlib import Path
 import httpx
 import pytest
 from docker_env import BASE_IMAGE, needs_docker
-from fact.core.activity_contract import AgentStepInput, SessionFileInput, ShellStepInput
+from fact.core.activity_inputs import AgentStepInput, ShellStepInput
 from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
 from fact.core.factory_sha import UNKNOWN
 from fact.core.harness_protocol import HarnessResult
 from fact.core.runner_settings import RunnerPool
+from fact.core.session_inputs import SessionFileInput
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, StepResult, Task, WorkspaceHandle, WorkspaceSpec
 from fact.sdk import claude_code

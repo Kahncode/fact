@@ -6,9 +6,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import ApplyProposalInput
 from fact.core.github import github_client
-from fact.core.proposal import Proposal, ProposedTask, TaskEdit
+from fact.core.proposal import ApplyProposalInput, Proposal, ProposedTask, TaskEdit
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import TaskStatus
 from fact.worker.activities import task_status

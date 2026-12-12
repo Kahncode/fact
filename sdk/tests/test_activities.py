@@ -4,14 +4,8 @@ import ast
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    CONTROL_QUEUE,
-    NOTIFY,
-    SHELL_STEP,
-    UnknownActivityError,
-    spec_for,
-)
+from fact.core.activity_contract import AGENT_STEP, CONTROL_QUEUE, NOTIFY, SHELL_STEP
+from fact.core.activity_specs import UnknownActivityError, spec_for
 from fact.core.types import WorkspaceHandle
 from fact.sdk.activities import task_queue
 

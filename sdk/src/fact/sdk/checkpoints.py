@@ -52,16 +52,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        BRANCH_HEADS,
-        CHECKPOINT,
-        RECORD_STEP_OUTCOME,
-        WORKTREE_STATES,
-        BranchHeadsInput,
-        CheckpointInput,
-        CheckpointResult,
-        StepOutcomeInput,
-    )
+    from fact.core.activity_contract import BRANCH_HEADS, CHECKPOINT, RECORD_STEP_OUTCOME, WORKTREE_STATES
+    from fact.core.activity_inputs import BranchHeadsInput, CheckpointInput, CheckpointResult, StepOutcomeInput
     from fact.core.enums import StepOutcome
     from fact.core.types import DISCARDED, SUMMARY_MAX_BYTES, StepResult, limit_text
     from fact.sdk.activities import call_activity

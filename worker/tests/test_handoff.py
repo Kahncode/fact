@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 from agent_env import FakeHarness
-from fact.core.activity_contract import HandoffInput, HandoffStep
+from fact.core.activity_inputs import HandoffInput, HandoffStep
 from fact.core.artifacts import handoff_key
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.settings import Settings

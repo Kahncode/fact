@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from fact.api.mirror import store
 from fact.api.mirror.internal import internal_source
-from fact.core.activity_contract import ReportStatusInput
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
 from fact.core.models import MirroredTask

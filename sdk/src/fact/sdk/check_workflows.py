@@ -15,7 +15,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, get_args
 
-from fact.core.activity_contract import Check
+from fact.core.activity_inputs import Check
 from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
 from fact.core.harness_spec import RESUME, Harness

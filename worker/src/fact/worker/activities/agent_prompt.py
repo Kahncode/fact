@@ -5,7 +5,7 @@ from pathlib import Path, PurePosixPath
 from string import Template
 from typing import Any
 
-from fact.core.activity_contract import AgentStepInput
+from fact.core.activity_inputs import AgentStepInput
 from fact.core.factory_project import factory_root
 from fact.core.types import WorkspaceHandle
 from fact.worker.prompts import (

@@ -21,7 +21,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import NotifyInput
+from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.logging import get_logger

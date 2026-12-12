@@ -45,6 +45,8 @@ from fact.core.activity_contract import (
     PUSH_SECRET_REFUSED,
     WORKSPACE_CHANGED,
     WORKTREE_STATES,
+)
+from fact.core.activity_inputs import (
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,

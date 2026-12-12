@@ -15,9 +15,10 @@ import asyncio
 from datetime import datetime
 
 import httpx
-from fact.core.activity_contract import WAIT_FOR_ANSWER, Comment, WaitForAnswerInput
+from fact.core.activity_contract import WAIT_FOR_ANSWER
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
+from fact.core.review_inputs import Comment, WaitForAnswerInput
 from fact.worker.outsiders import Action, reply_once
 from fact.worker.poll_cache import PollCache
 from fact.worker.reviews import Maintainers, by_person, login_of, mentions, paged

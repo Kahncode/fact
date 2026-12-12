@@ -15,10 +15,8 @@ from fact.core.activity_contract import (
     RECORD_GATE_OPENED,
     SCRIPT_STEP,
     SEED_HOME,
-    AgentStepInput,
-    GateOpenedInput,
-    ScriptStepInput,
 )
+from fact.core.activity_inputs import AgentStepInput, GateOpenedInput, ScriptStepInput
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision

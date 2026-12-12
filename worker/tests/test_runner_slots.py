@@ -19,11 +19,11 @@ from fact.core.activity_contract import (
     FACT_DIR_CHANGED,
     PREPARE_WORKSPACE,
     TEARDOWN_WORKSPACE,
-    FactDirChangedInput,
     machine_queue,
     past_cap_queue,
     runner_queue,
 )
+from fact.core.activity_inputs import FactDirChangedInput
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.sdk.activities import call_activity
 from fact.worker.activities.workspace import WorkspaceActivities

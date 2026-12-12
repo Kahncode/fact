@@ -10,7 +10,8 @@ through `uvx` elsewhere (`fact.core.fact_check`). `fact_dir_changed` says whethe
 import time
 from collections import deque
 
-from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP, FactDirChangedInput, ShellStepInput
+from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
+from fact.core.activity_inputs import FactDirChangedInput, ShellStepInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_CHECK, check_command
 from fact.core.project_config import (

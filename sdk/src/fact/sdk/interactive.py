@@ -60,8 +60,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
-    from fact.core.conversation import AuthorType, MessageSource
+    from fact.core.activity_contract import RECORD_MESSAGE
+    from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
     from fact.core.types import StepResult

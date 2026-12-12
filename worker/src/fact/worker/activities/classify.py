@@ -22,7 +22,8 @@ from typing import Any
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import CLASSIFY_SIGNALS, ClassifySignalsInput
+from fact.core.activity_contract import CLASSIFY_SIGNALS
+from fact.core.activity_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal, SignalName
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError, GitHubNotFoundError

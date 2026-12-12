@@ -30,10 +30,11 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WAIT_FOR_CI,
     WRITE_HANDOFF,
+)
+from fact.core.activity_inputs import (
     AgentStepInput,
     CheckpointInput,
     CheckpointResult,
-    CIPoll,
     HandoffInput,
     LandPlanInput,
     LandPlanResult,
@@ -41,11 +42,10 @@ from fact.core.activity_contract import (
     MergePlanPRResult,
     OpenPlanPRInput,
     OpenPlanPRResult,
-    RecordMessageInput,
-    WaitForCIInput,
 )
 from fact.core.artifacts import session_key
-from fact.core.conversation import AuthorType, RunInstruction
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
+from fact.core.conversation import AuthorType, RecordMessageInput, RunInstruction
 from fact.core.enums import NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult

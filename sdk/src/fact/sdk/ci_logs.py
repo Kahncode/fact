@@ -14,7 +14,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import WRITE_CI_LOGS, CILogsInput
+    from fact.core.activity_contract import WRITE_CI_LOGS
+    from fact.core.change_set_inputs import CILogsInput
     from fact.core.types import PRRef, StepResult
 
 if TYPE_CHECKING:

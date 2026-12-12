@@ -13,8 +13,8 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.activity_contract import Comment, WaitForAnswerInput
 from fact.core.github import GitHubApp
+from fact.core.review_inputs import Comment, WaitForAnswerInput
 from fact.worker.activities.answer_wait import AnswerWaitActivities
 from fact.worker.outsiders import ignored_marker
 from fact.worker.reviews import mentions

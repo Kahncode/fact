@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING, Literal
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import SYNC_BASE, SyncBaseInput
+    from fact.core.activity_contract import SYNC_BASE
+    from fact.core.activity_inputs import SyncBaseInput
     from fact.core.enums import RunEndCause, StepOutcome
     from fact.core.types import StepResult
     from fact.sdk.component import Component

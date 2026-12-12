@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import httpx
 import pytest
-from fact.core.activity_contract import ReportStatusInput, TaskEvent
+from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError, github_client
 from fact.core.github.app import AppInfo
 from fact.core.holds import HELD_ENDS

@@ -10,7 +10,7 @@ each block its share of `CONTEXT_MAX_BYTES`, never after, so no cut drops a bloc
 
 from collections.abc import Mapping, Sequence
 
-from fact.core.activity_contract import CheckResult
+from fact.core.activity_inputs import CheckResult
 from fact.core.types import PRRef, StepResult, limit_text, untrusted_block
 
 CONTEXT_MAX_BYTES = 32 * 1024  # failure context handed to a fix session

@@ -18,11 +18,9 @@ from fact.core.activity_contract import (
     RESTORE_SESSION,
     SAVE_SESSION,
     TEARDOWN_WORKSPACE,
-    AgentStepInput,
-    CheckpointResult,
-    RecordMessageInput,
 )
-from fact.core.conversation import AuthorType, MessageSource
+from fact.core.activity_inputs import AgentStepInput, CheckpointResult
+from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.types import RunResult, StepResult

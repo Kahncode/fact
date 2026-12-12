@@ -1,7 +1,7 @@
 """
 The inputs of the factory's activities and the literals they carry: small, frozen and JSON-serializable.
 
-Re-exported by `fact.core.activity_contract`, which names the activities and declares how each one runs.
+The activities are named in `fact.core.activity_contract`; how each one runs is declared in `fact.core.activity_specs`.
 """
 
 from datetime import datetime

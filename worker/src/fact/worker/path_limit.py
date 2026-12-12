@@ -19,7 +19,7 @@ unstaged), so the read-only step never takes away work that was not its own.
 
 from collections.abc import Callable
 
-from fact.core.activity_contract import CheckpointInput, CheckpointResult
+from fact.core.activity_inputs import CheckpointInput, CheckpointResult
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.project_config import path_allowed
 from fact.core.types import WorkspaceHandle

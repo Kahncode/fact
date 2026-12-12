@@ -15,7 +15,7 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.activity_contract import spec_for
+from fact.core.activity_specs import spec_for
 from fact.core.github import GitHubApp
 from fact.core.settings import Settings
 from fact.core.version import VERSION

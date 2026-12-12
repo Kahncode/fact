@@ -22,15 +22,11 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import (
-    NOTHING_YET,
-    WAIT_FOR_REVIEW,
-    AwaitedApproval,
-    ReviewEvent,
-    WaitForReviewInput,
-)
+from fact.core.activity_contract import WAIT_FOR_REVIEW
+from fact.core.activity_specs import NOTHING_YET
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
+from fact.core.review_inputs import AwaitedApproval, ReviewEvent, WaitForReviewInput
 from fact.core.types import PRRef
 from fact.worker.ci_checks import list_checks
 from fact.worker.outsiders import candidates, reply_once

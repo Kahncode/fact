@@ -17,7 +17,8 @@ import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
 
-from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP, AgentStepInput
+from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
+from fact.core.activity_inputs import AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF

@@ -17,9 +17,9 @@ from agent_env import (
     handle,  # noqa: F401 - fixture
     result,
 )
-from fact.core.activity_contract import SessionFileInput
 from fact.core.artifacts import session_key
 from fact.core.enums import StepOutcome
+from fact.core.session_inputs import SessionFileInput
 from fact.core.types import WorkspaceHandle
 from fact.worker.activities.sessions import SessionActivities, unbundle
 from fact.worker.reporting import StepReporter

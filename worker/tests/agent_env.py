@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.activity_contract import AgentStepInput
+from fact.core.activity_inputs import AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_protocol import (
     HarnessRequest,

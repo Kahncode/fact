@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 
 import httpx
 import pytest
-from fact.core.activity_contract import MergePlanPRInput, OpenPlanPRInput
+from fact.core.activity_inputs import MergePlanPRInput, OpenPlanPRInput
 from fact.core.github import GitHubApp
 from fact.core.types import PRRef
 from fact.worker.activities.plan_pr import PlanPRActivities

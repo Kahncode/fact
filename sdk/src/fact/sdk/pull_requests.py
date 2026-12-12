@@ -28,18 +28,13 @@ with workflow.unsafe.imports_passed_through():
         PUSH_BRANCH,
         PUSH_SECRET_REFUSED,
         WAIT_FOR_CI,
-        AwaitedApproval,
-        CIPoll,
-        MergeChangeSetInput,
-        MergeMethod,
-        MergeResult,
-        PostCostCommentInput,
-        PRDescription,
-        WaitForCIInput,
     )
+    from fact.core.activity_inputs import MergeChangeSetInput, MergeResult, PostCostCommentInput
+    from fact.core.change_set_inputs import CIPoll, PRDescription, WaitForCIInput
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
-    from fact.core.types import PRRef, StepResult, change_set_output
+    from fact.core.review_inputs import AwaitedApproval
+    from fact.core.types import MergeMethod, PRRef, StepResult, change_set_output
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import WaitForCIInput
+from fact.core.change_set_inputs import WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.types import PRRef, StepResult
 from fact.worker.activities.ci import EXCERPT_BYTES, CIActivities

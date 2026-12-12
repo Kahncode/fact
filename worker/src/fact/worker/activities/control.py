@@ -30,7 +30,8 @@ from fact.core.activity_contract import (
     RECORD_RUN_STARTED,
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
-    RecordMessageInput,
+)
+from fact.core.activity_inputs import (
     RecordOutputInput,
     RunFinishedInput,
     RunSlotInput,
@@ -38,6 +39,7 @@ from fact.core.activity_contract import (
     StepInstructionsInput,
     StepOutcomeInput,
 )
+from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
 from fact.core.version import VERSION

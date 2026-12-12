@@ -10,7 +10,6 @@ from fact.core.activity_contract import (
     DESCRIBE_CHANGE_SET,
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
-    NOTHING_YET,
     OPEN_CHANGE_SET,
     POST_COMMENT,
     POST_COST_COMMENT,
@@ -23,33 +22,40 @@ from fact.core.activity_contract import (
     WAIT_FOR_REVIEW,
     WORKTREE_STATES,
     WRITE_CI_LOGS,
+)
+from fact.core.activity_inputs import (
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
-    CILogsInput,
-    CIPoll,
     ClassifySignalsInput,
-    CollectCommentsInput,
-    Comment,
-    DescribeChangeSetInput,
-    LabelChangeSetInput,
     MergeChangeSetInput,
     MergeResult,
-    OpenChangeSetInput,
-    PostCommentInput,
     PostCostCommentInput,
-    PostRepliesInput,
-    PRDescription,
     PushBranchInput,
-    RequestReviewInput,
-    ReviewEvent,
-    ReviewEventType,
     SyncBaseInput,
+)
+from fact.core.activity_specs import NOTHING_YET
+from fact.core.change_set_inputs import (
+    CILogsInput,
+    CIPoll,
+    DescribeChangeSetInput,
+    LabelChangeSetInput,
+    OpenChangeSetInput,
+    PRDescription,
     WaitForCIInput,
-    WaitForReviewInput,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
+from fact.core.review_inputs import (
+    CollectCommentsInput,
+    Comment,
+    PostCommentInput,
+    PostRepliesInput,
+    RequestReviewInput,
+    ReviewEvent,
+    ReviewEventType,
+    WaitForReviewInput,
+)
 from fact.core.types import BranchHead, PRRef, StepResult
 from fact.worker.activities.classify import PATH_SIGNALS, matches
 from standard_inputs import PR, REPO

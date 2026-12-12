@@ -36,11 +36,8 @@ from temporalio import workflow
 from temporalio.exceptions import FailureError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        RECORD_OUTPUT,
-        RECORD_RUN_FINISHED,
-        RECORD_RUN_STARTED,
-        RECORD_STEP_OUTCOME,
+    from fact.core.activity_contract import RECORD_OUTPUT, RECORD_RUN_FINISHED, RECORD_RUN_STARTED, RECORD_STEP_OUTCOME
+    from fact.core.activity_inputs import (
         RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,

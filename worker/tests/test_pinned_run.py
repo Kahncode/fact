@@ -18,13 +18,10 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     REPORT_STATUS,
-    NotifyInput,
-    ReportStatusInput,
-    RunFinishedInput,
-    RunStartedInput,
     machine_queue,
     runner_queue,
 )
+from fact.core.activity_inputs import NotifyInput, ReportStatusInput, RunFinishedInput, RunStartedInput
 from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
 from fact.worker.activity_workers import activity_workers

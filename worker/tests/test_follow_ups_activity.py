@@ -6,8 +6,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import FileFollowUpsInput, OpenTasksInput
-from fact.core.follow_ups import CoveredFollowUp, FollowUpAppend
+from fact.core.follow_ups import CoveredFollowUp, FileFollowUpsInput, FollowUpAppend, OpenTasksInput
 from fact.core.proposal import Proposal, ProposedTask, TaskEdit
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks import TaskStatus

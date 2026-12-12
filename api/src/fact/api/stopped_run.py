@@ -16,7 +16,7 @@ from fact.api.run_totals import close_running_steps
 from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
-from fact.core.activity_contract import ReportStatusInput
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run

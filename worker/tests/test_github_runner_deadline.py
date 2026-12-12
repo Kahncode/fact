@@ -19,14 +19,10 @@ from fact.core.activity_contract import (
     PREPARE_WORKSPACE,
     SHELL_STEP,
     TEARDOWN_WORKSPACE,
-    AgentStepInput,
-    CheckpointInput,
-    CheckpointResult,
-    FileFollowUpsInput,
-    FileFollowUpsResult,
 )
+from fact.core.activity_inputs import AgentStepInput, CheckpointInput, CheckpointResult
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.follow_ups import OpenTask, OpenTasks
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTask, OpenTasks
 from fact.core.pools import GITHUB_JOB_LIMIT
 from fact.core.types import RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.github_runner import JOB_LIMIT_REACHED

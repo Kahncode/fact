@@ -1,7 +1,7 @@
 """The PR description: the default template filled from the run's data, and the framework's part around any body."""
 
 import pytest
-from fact.core.activity_contract import DescribeChangeSetInput
+from fact.core.change_set_inputs import DescribeChangeSetInput
 from fact.core.classification import ChangedPath, Classification, ClassifySignal, SecurityFinding
 from fact.core.enums import StepOutcome
 from fact.core.types import CUT_MARKER, RepoCheckout, Task, WorkspaceHandle, cut_text

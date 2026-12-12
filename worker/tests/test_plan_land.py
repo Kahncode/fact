@@ -10,7 +10,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import CheckpointInput, CheckpointResult, LandPlanInput, LandPlanResult
+from fact.core.activity_inputs import CheckpointInput, CheckpointResult, LandPlanInput, LandPlanResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.git_push import PushRefusedError
