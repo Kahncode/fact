@@ -42,7 +42,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import runner_home, runner_service, version_venvs
+from fact.cli import runner_home, runner_home_commands, runner_service, version_venvs
 from fact.cli.dev_commands import plain_env
 from fact.cli.dev_lock import LOCK_NAME, AlreadyRunningError, DevLock
 from fact.cli.relaunch import launch
@@ -116,15 +116,15 @@ def runner(  # noqa: PLR0913 - its command-line options
     )
 
 
-app.command("join")(runner_home.join)
-app.command("leave")(runner_home.leave)
-app.command("status")(runner_home.status)
-app.command("start")(runner_home.start)
-app.command("stop")(runner_home.stop)
-app.command("uninstall")(runner_home.uninstall)
+app.command("join")(runner_home_commands.join)
+app.command("leave")(runner_home_commands.leave)
+app.command("status")(runner_home_commands.status)
+app.command("start")(runner_home_commands.start)
+app.command("stop")(runner_home_commands.stop)
+app.command("uninstall")(runner_home_commands.uninstall)
 service_app = typer.Typer(help="Install or remove the runner's user service (it starts at sign-in).")
-service_app.command("install")(runner_home.service_install)
-service_app.command("uninstall")(runner_home.service_uninstall)
+service_app.command("install")(runner_home_commands.service_install)
+service_app.command("uninstall")(runner_home_commands.service_uninstall)
 app.add_typer(service_app, name="service")
 
 SERVICE_LOG_MAX_BYTES = 10_000_000
