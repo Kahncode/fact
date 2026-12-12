@@ -33,7 +33,6 @@ from fact.api.run_start import (
     StartError,
     active_run_id,
     admitted_workspace,
-    find_internal,
     find_task,
     latest_handoff,
     run_input,
@@ -42,6 +41,7 @@ from fact.api.run_start import (
     workflow_type,
 )
 from fact.api.run_start_checks import _planning, _release, _works_for_pool, scheduler_refusal
+from fact.api.run_start_internal import find_internal
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _trigger
 from fact.api.task_ref import TaskReadError
 from fact.api.temporal import connect_temporal
