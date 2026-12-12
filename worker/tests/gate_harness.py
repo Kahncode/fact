@@ -69,3 +69,30 @@ async def open_gate(handle: WorkflowHandle, after: Iterable[str] = ()) -> OpenGa
 
 async def answer(handle: WorkflowHandle, gate_id: str, decision: GateDecision, note: str = "") -> None:
     await handle.execute_update(ANSWER_GATE, GateAnswer(gate_id=gate_id, decision=decision, note=note))
+
+
+async def until_seen(handle: WorkflowHandle, activity_type: str) -> None:
+    """
+    Wait until the workflow saw the result of its last `activity_type` activity (a workflow task completed after it).
+
+    An activity that ends the moment another one completes (a session ending once it was handed an instruction) waits
+    on this first, so the workflow never cancels the other after it completed.
+    """
+    async with asyncio.timeout(WAIT_S):
+        while True:
+            history = await handle.fetch_history()
+            scheduled = {
+                e.event_id
+                for e in history.events
+                if e.activity_task_scheduled_event_attributes.activity_type.name == activity_type
+            }
+            completed = [
+                i
+                for i, e in enumerate(history.events)
+                if e.event_type == EventType.EVENT_TYPE_ACTIVITY_TASK_COMPLETED
+                and e.activity_task_completed_event_attributes.scheduled_event_id in scheduled
+            ]
+            after = history.events[completed[-1] + 1 :] if completed else []
+            if any(e.event_type == EventType.EVENT_TYPE_WORKFLOW_TASK_COMPLETED for e in after):
+                return
+            await asyncio.sleep(POLL_S)
