@@ -44,6 +44,11 @@ export default defineConfig([
     rules: { "react/no-unstable-nested-components": "error" },
   },
   {
+    // A test's fixtures never hot-reload: they share the component a test renders with its helpers.
+    files: ["**/*.fixtures.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
+  },
+  {
     // docs/ is inert (AGENTS.md): nothing imports it. Path strings that name it are scripts/docs_inert.py's.
     files: ["**/*.{ts,tsx}"],
     rules: {
