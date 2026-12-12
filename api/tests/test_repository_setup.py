@@ -12,8 +12,8 @@ from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
+from settings_env import HOME, FakeGitHub
 from sqlalchemy import select
-from test_project_settings import HOME, FakeGitHub
 
 OTHER = "Kahncode/remote-lib"
 REPO = {

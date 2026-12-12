@@ -46,9 +46,9 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_repository_setup.test_without_the_app_every_check_it_reads_is_unknown_and_the_answer_is_200",
     ],
     ("/api/v1/projects/{project}/visibility", "PUT"): [
-        "test_project_settings.test_a_project_is_public_only_while_every_repository_is",
-        "test_project_settings.test_making_a_project_private_always_succeeds",
-        "test_project_settings.test_the_internal_project_is_never_public",
+        "test_project_visibility.test_a_project_is_public_only_while_every_repository_is",
+        "test_project_visibility.test_making_a_project_private_always_succeeds",
+        "test_project_visibility.test_the_internal_project_is_never_public",
     ],
     ("/api/v1/github/repositories", "GET"): [
         "test_onboarding.test_reachable_repositories_say_which_are_homes_already",
