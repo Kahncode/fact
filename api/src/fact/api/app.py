@@ -21,6 +21,7 @@ from fact.api.routers import (
     human,
     insights,
     interactive,
+    notification_inbox,
     notifications,
     onboarding,
     open_tasks,
@@ -138,6 +139,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         artifacts,
         presigned,
         notifications,
+        notification_inbox,
         scheduler,
     ):
         mount(app, module.router)
