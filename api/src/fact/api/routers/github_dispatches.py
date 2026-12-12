@@ -1,8 +1,9 @@
 """
 A `github` pool's dispatch record (`docs/spec/09-runners-and-harnesses.md`, GitHub runners: Dispatch).
 
-`PUT /api/v1/runs/{run_id}/github-dispatch` (`service`: the control worker's `dispatch_github_runner`) records the
-Actions run the run's runner workflow was dispatched as, in table `github_dispatches`, which the job's OIDC exchange
+`PUT /api/v1/runs/{run_id}/github-dispatch` (`service`: the factory project's `dispatch_github_runner`; a project run's
+job is recorded by `routers.runner_github_jobs`, which its runner calls with the run's token) records the Actions run
+the run's runner workflow was dispatched as, in table `github_dispatches`, which the job's OIDC exchange
 checks (`fact.api.github_jobs`). Recording it again changes nothing, so a retried activity is harmless; 409 when that
 Actions run is recorded as another run's job, 404 for an unknown run.
 """

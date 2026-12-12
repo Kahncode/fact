@@ -32,10 +32,10 @@ FORBIDDEN_NAMES = {"GitHubApp", "shared_app", "from_settings", "auth_headers", "
 FACTORY_ONLY = {
     # the factory project's onboarding (`_factory`): registered for its version alone, the factory's own code
     "onboarding.py": "onboarding is the factory's code, registered only for the factory project's version",
-    # a `github` pool's dispatch records what a GitHub runners job's OIDC exchange trusts: never a run's to write
-    "github_runner.py": "the dispatch record is what a job's credentials are exchanged against",
+    # a `github` pool's dispatch through the App (`AppGitHubJobs`): the factory project's alone; a project's version
+    # dispatches through the API with its run's token (`ApiGitHubJobs`)
+    "github_runner.py": "the factory project's dispatch uses the App; a project's asks the API",
 }
-DISPATCH = {"dispatch_github_runner", "cancel_github_runner"}  # github_runner.py's
 ONBOARDING = {"detect_home", "seed_home", "activate_project", "repository_setup"}
 
 
@@ -93,8 +93,8 @@ async def test_a_projects_control_activities_get_only_the_run_scoped_credentials
         activity_name(fn)
         for fn in activities
         if spec_for(activity_name(fn)).zone == "control"
-        and activity_name(fn) not in DISPATCH
         and any(held is service or isinstance(held, GitHubApp) for held in _held(fn.__self__))
     }
-    assert leaks == set()
+    assert leaks == set()  # the dispatch included: it asks the API with the run's token
+    assert {"dispatch_github_runner", "cancel_github_runner"} <= names
     assert not names & ONBOARDING  # the factory's own code is never a project's

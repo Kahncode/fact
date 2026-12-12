@@ -1,7 +1,9 @@
 """
 The project registry, as the worker reads it: `GET /api/v1/projects` (the worker never touches the database).
 
-A runner reads `GET /api/v1/runner/projects` instead, a `runner` route its pool token passes: the projects on its pool.
+A runner reads `GET /api/v1/runner/projects` instead, a `runner` route its pool token passes: the projects on its pool,
+whose workflows it serves. The control worker serves the factory project alone (`FactoryRegistry`): every other
+project's workflows run on its own runners (`docs/spec/16-decisions.md`, Project isolation).
 
 Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
 activities that need a project's local checkout.
@@ -15,6 +17,7 @@ from pathlib import Path
 from typing import Protocol
 
 import httpx
+from fact.core.factory_project import is_factory
 from fact.core.settings_sections import ProjectRef
 
 API_PREFIX = "/api/v1"
@@ -59,3 +62,16 @@ class StaticRegistry:
 
     async def get(self, name: str) -> ProjectRef | None:
         return next((r for r in self._refs if r.name == name), None)
+
+
+class FactoryRegistry:
+    """The control worker's view of `registry`: the factory project (`_factory`) alone, whatever else it lists."""
+
+    def __init__(self, registry: Registry) -> None:
+        self._registry = registry
+
+    async def projects(self) -> list[ProjectRef]:
+        return [r for r in await self._registry.projects() if is_factory(r.name)]
+
+    async def get(self, name: str) -> ProjectRef | None:
+        return await self._registry.get(name) if is_factory(name) else None

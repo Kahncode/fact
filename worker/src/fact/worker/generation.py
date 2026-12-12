@@ -143,9 +143,10 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
     """
     Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
 
-    Only a runner (`build_sandboxes`) builds a `docker` version's sandbox images (`loader.load_project`). The control
-    worker (`records`) records the home SHAs a generation's first start loads; a runner records nothing: it starts
-    once the control worker is through its start (`wait_started`), so both load the same SHAs.
+    Only a runner (`build_sandboxes`) builds a `docker` version's sandbox images (`loader.load_project`). Each process
+    (`records`) records the home SHAs a generation's first start loads of the projects it serves: the control worker
+    the factory project's, the runner, which starts once the control worker is through its start (`wait_started`),
+    its pools' projects'.
     """
     factory = await factory_sha()
     refused: list[Refused] = []
@@ -168,7 +169,7 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
         settings, runner, factory, refs, pins, only_pinned=not current, refused=refused, build_sandboxes=build_sandboxes
     )
     if records:
-        _record(directory, generation, projects, refused if current else None)
+        _record(directory, generation, projects, refused if current else None, {ref.name for ref in refs})
     homes = {ref.name: ref.home for ref in refs}
     draining = await _load_draining(
         settings, runner, factory, generation, projects, homes=homes, build_sandboxes=build_sandboxes
@@ -282,19 +283,26 @@ def record_dropped(settings: Settings, generation_id: str | None, project: str) 
 
 
 def _record(
-    directory: Path, generation: Generation, projects: list[ProjectWorkflows], refused: list[Refused] | None
+    directory: Path,
+    generation: Generation,
+    projects: list[ProjectWorkflows],
+    refused: list[Refused] | None,
+    names: set[str],
 ) -> None:
     """
     Record the home SHA of each project loaded for the first time, so every later start loads the same one.
 
     With it goes its config version, which makes the version's build id (`Generation.versions`). The newest generation
     (given `refused`) also records the projects it refused as incompatible, as of this start, for the API to hold.
+    `names` are the projects this process loads: the control worker records the factory project's, the runner its
+    pools' projects', both in the one record of a generation, so neither forgets what the other refused.
     """
     added = {p.project: p.home_sha for p in projects if p.project not in generation.projects}
     configs = {p.project: p.config_version for p in projects if generation.configs.get(p.project) != p.config_version}
     incompatible = generation.incompatible
     if refused is not None:
-        incompatible = {r.project: r.error for r in refused if r.incompatible}
+        kept = {p: why for p, why in generation.incompatible.items() if p not in names}
+        incompatible = kept | {r.project: r.error for r in refused if r.incompatible and r.project is not None}
     if added or configs or incompatible != generation.incompatible:
         updated = replace(
             generation,

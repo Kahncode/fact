@@ -1,19 +1,30 @@
 """
 `python -m fact.worker --role runner` (`fact runner`): everything that touches a workspace, on one machine.
 
+A runner hosts its pools' projects (`docs/spec/16-decisions.md`, Project isolation): for each project of the pools it
+serves (`GET /api/v1/runner/projects`) but the factory's, it loads the project from its home at a pinned SHA, checks it
+with `fact.sdk.check` and serves its workflows on `wf-<project>` and its control activities on the project's `control`
+queue, in the project's namespace, on the credentials of the run each acts for (`run_scoped`, `fact.worker.run_scope`:
+run tokens asked with its pool tokens, GitHub tokens through the API). The newest generation's runner makes those
+versions current (releasing the routing holds an older version answered), records them in its generation, and follows
+each project's `.fact/` changes with the config rounds (`config_versions.py`), loading the new version beside the old
+and draining the old one; a project served by several runners has them all poll, and Temporal gives each task to one.
+It holds no GitHub App key and no service token: its settings and environment are checked at its start
+(`fact.core.runner_auth.factory_secrets_held`), and it refuses to start with any.
+
 A runner serves one or more runner pools, each keyed `<project>/<pool>` with its own pool token and its own slots:
 exactly those of `runner.pools` and `--pool`, each run as its entry says (`runner_pools.py`); with none it says so and
-exits. It loads each project version it serves as the control worker does, building its
-sandbox images (`docker`), and joins its build id: for each, every workspace activity on its machine's queue
+exits. It builds each version's sandbox images (`docker`) and joins its build id: for each, every workspace activity on
+its machine's queue
 `runner-<project>.<pool>-<machine id>`, and `prepare_workspace` on the pool's `runner-<project>.<pool>`
 (`version_workers.py`). A run's later workspace activities name the machine's queue in their handle, so they stick to
 the machine that prepared its workspace until teardown. It holds at most its slots of a pool's workspaces at once (the
 entry's, else `--slots`, else 1), polls the pool's queue only while one is free, and
 frees it at teardown (`slots.py`): a full pool never stops another from taking a run. It advertises its free slots to the API every 30 s
 (`capacity.py`); it watches its Claude account's usage from its agent steps (a draining generation's too; only the
-newest generation's reads the usage endpoint) and, once a window reaches its reserve, pauses every pool it serves until the window's reset (`usage_watch.py`). Like
-the control worker it loads each project's new `.fact/` versions and drains the old ones, but makes none current and records nothing in its generation: with `--generation`
-it starts only once the generation's control worker is through its start, so both serve the same home SHAs. While
+newest generation's reads the usage endpoint) and, once a window reaches its reserve, pauses every pool it serves until
+the window's reset (`usage_watch.py`). With `--generation` it starts only once the generation's control worker is
+through its start, then records the home SHAs it loads. While
 its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Docker it stays up: it holds its `docker`
 pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
 each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`).
@@ -22,7 +33,7 @@ It reads its settings again every `READ_AGAIN_S` (`read_again`): a pool `fact ru
 home is served from then on, with its token on every call and its project loaded at the next config round, and one
 `leave` removed is served no more (`runner_pools.py`), without a restart.
 
-It holds no GitHub App key: every token its commands need, and the identity its clones commit as, come from the API
+Every token its commands need, and the identity its clones commit as, come from the API
 for its runs (`run_github.py`). Every call it makes to the API carries the pool token of each pool it serves and its
 machine id (`fact.core.runner_auth`), never the factory's own credential, and goes to `runner` routes only. With `temporal.jwt` on it
 connects to Temporal with a JWT the API issues and replaces it before it expires (`temporal_jwt.py`), over TLS with
@@ -30,7 +41,8 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
+import os
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -38,14 +50,18 @@ from pathlib import Path
 import httpx
 from fact.core import generations
 from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
+from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import (
     MACHINE_HEADER,
     NO_POOL,
     POOL_TOKENS_HEADER,
     default_machine_id,
+    factory_secrets_held,
     runner_headers,
     token_problem,
+    without_factory_secrets,
 )
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
@@ -53,12 +69,14 @@ from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
-from fact.worker.generation import serve, still_newest
+from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
-from fact.worker.loader import factory_sha
+from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.namespaces import TemporalClients
-from fact.worker.process import HTTP_TIMEOUT_S, runner_who, stop_task, version_ops
+from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
+from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
+from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
 from fact.worker.runner_pools import RunnerPools, wanted
 from fact.worker.runners import LocalRunner
@@ -223,11 +241,41 @@ async def keep_reading(  # noqa: PLR0913
             logger.exception("runner_settings_read_failed")
 
 
+def checked_settings(settings: Settings, environ: Mapping[str, str]) -> Settings:
+    """
+    Return the runner's settings once they and its environment hold none of the factory's secrets; raise otherwise.
+
+    The App key's path alone is dropped (`fact.core.runner_auth.without_factory_secrets`): `fact dev`'s runner reads
+    the checkout's `.env`, which names it for the factory's own processes.
+    """
+    if held := factory_secrets_held(settings, environ):
+        msg = (
+            f"a runner holds no GitHub App key and no service token, but {', '.join(held)} is set: remove it from "
+            "the runner's settings and environment (it runs its projects' workflow code)"
+        )
+        raise ValueError(msg)
+    return without_factory_secrets(settings)
+
+
+async def _make_current(
+    clients: TemporalClients, served: Served, http: httpx.AsyncClient, settings: Settings, who: Who
+) -> list[ProjectWorkflows]:
+    """Make the projects it serves current (`_factory`'s is the control worker's): resolve their refusals and holds."""
+    projects = [p for p in served.projects if not is_factory(p.project)]
+    await make_current(clients, replace(served, projects=projects))
+    if served.current:
+        for loaded in projects:
+            await resolve_refusals(http, settings.api_url, loaded.project, who)
+            await release_route_holds(http, settings.api_url, loaded.project, loaded.version, runner=True)
+    return projects
+
+
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
     settings = get_settings()
     configure_logging(settings.env)
     log = get_logger("fact.worker")
+    settings = checked_settings(settings, os.environ)
     if problem := pools_problem(settings, options.pools):
         raise ValueError(problem)
     if generation is not None:
@@ -271,9 +319,13 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
         registry = ApiRegistry(http, settings.api_url, runner=True)
         refs = await registry.projects()
-        served = await serve(settings, local, generation, refs, records=False)
+        served = await serve(settings, local, generation, refs)
+        if not served.current:  # an older generation never watches: its `machine` refusals are notified now
+            machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
+            await notify_refused(http, settings.api_url, machine, runner_who(machine_))
         usage.newest = lambda: still_newest(settings, served)  # a draining generation never reads the endpoint
-        workers = VersionWorkers(clients, settings, http, local, None, machine_, run_github=run_github)
+        control = await run_scoped(stack, settings, http, github=run_github is not None)
+        workers = VersionWorkers(clients, settings, http, local, None, machine_, run_github=run_github, control=control)
 
         ops = version_ops(
             workers,
@@ -291,7 +343,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         versions = ConfigVersions(ops, watch=lambda: still_newest(settings, served))
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
+        projects = await _make_current(clients, served, http, settings, runner_who(machine_))
         queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
+        queues += [p.task_queue for p in projects]
         log.info(
             "worker_started",
             role="runner",

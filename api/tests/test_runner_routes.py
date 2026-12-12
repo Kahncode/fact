@@ -45,6 +45,9 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
         ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]}),
         ("POST", "/api/v1/runner/notifications", REFUSAL),
+        ("PUT", "/api/v1/runner/projects/fact/repositories", {"repositories": []}),
+        ("POST", "/api/v1/runner/refusals/resolve", {"project": "fact"}),
+        ("POST", "/api/v1/runner/projects/fact/route-holds/release", {"build_id": "abc+def"}),
     ]
 
 
@@ -121,6 +124,58 @@ async def test_a_runner_lists_its_pools_projects_and_active_runs_and_notifies_a_
     assert (await client.post(url, json=foreign_key, headers=own)).status_code == HTTPStatus.BAD_REQUEST
     errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()["items"]
     assert [(n["dedupe_key"], n["body"]) for n in errors] == [(REFUSAL["dedupe_key"], REFUSAL["body"])]
+
+
+async def test_a_runner_records_its_projects_versions_and_resolves_their_refusals_never_the_factorys(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """It serves its pools' projects' versions: their repositories and refusals are its to record and resolve."""
+    own = await _runner(app, OWN)
+    await client.post("/api/v1/runner/notifications", json=REFUSAL, headers=own)
+    version = {"repositories": [{"full_name": "Kahncode/fact", "role": "factory"}]}
+
+    recorded = await client.put("/api/v1/runner/projects/fact/repositories", json=version, headers=own)
+    resolved = await client.post("/api/v1/runner/refusals/resolve", json={"project": "fact"}, headers=own)
+
+    assert recorded.status_code == HTTPStatus.OK, recorded.text
+    assert resolved.status_code == HTTPStatus.NO_CONTENT
+    open_errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()
+    assert open_errors["items"] == []  # resolved
+    factory = f"/api/v1/runner/projects/{FACTORY_PROJECT}/repositories"
+    assert (await client.put(factory, json=version, headers=own)).status_code == HTTPStatus.FORBIDDEN
+    machine_key = {"dedupe_key": "machine_refused:control:git"}
+    refused = await client.post("/api/v1/runner/refusals/resolve", json=machine_key, headers=own)
+    assert refused.status_code == HTTPStatus.BAD_REQUEST
+
+
+async def _factory_held(client: AsyncClient) -> list[str]:
+    problems = (await client.get("/api/v1/projects/fact/problems")).json()
+    return [p["dedupe_key"] for p in problems if p["case"] == "factory_held"]
+
+
+async def test_a_runner_notifies_and_resolves_a_factory_refusal_of_its_project_only(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    """A `fact` range or a shared home is the factory's to fix: addressed to it, naming the project, which it holds."""
+    own, other = await _runner(app, OWN), await _runner(app, OTHER)
+    key = "factory_refused:fact_version:~9.0"
+    refusal = {"class": "factory", "worker": "runner", "machine_id": "pc", "project": "fact"}
+    body = {"title": "Project fact needs fact `~9.0`", "body": "no", "dedupe_key": key, "refusal": refusal}
+    url, resolve = "/api/v1/runner/notifications", "/api/v1/runner/refusals/resolve"
+
+    nameless = {**body, "refusal": {**refusal, "project": None}}
+    assert (await client.post(url, json=nameless, headers=own)).status_code == HTTPStatus.FORBIDDEN
+    assert (await client.post(url, json=body, headers=other)).status_code == HTTPStatus.FORBIDDEN
+    assert (await client.post(url, json=body, headers=own)).status_code == HTTPStatus.NO_CONTENT
+    assert await _factory_held(client) == [key]
+    assert (await client.post(resolve, json={"dedupe_key": key}, headers=other)).status_code == HTTPStatus.FORBIDDEN
+    assert (await client.post(resolve, json={"dedupe_key": key}, headers=own)).status_code == HTTPStatus.NO_CONTENT
+    assert await _factory_held(client) == []
+
+    await client.post(url, json=body, headers=own)  # again, then a version of the project loads
+    assert (await client.post(resolve, json={"project": "fact"}, headers=own)).status_code == HTTPStatus.NO_CONTENT
+    open_errors = (await client.get("/api/v1/notifications", params={"notification_type": "error"})).json()
+    assert open_errors["items"] == []
 
 
 async def test_the_factorys_own_credential_serves_no_pool(client: AsyncClient) -> None:
