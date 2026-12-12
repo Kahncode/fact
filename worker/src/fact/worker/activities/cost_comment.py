@@ -4,7 +4,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import POST_COST_COMMENT
-from fact.core.activity_inputs import PostCostCommentInput
+from fact.core.change_set_inputs import PostCostCommentInput
 from fact.core.github import GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.worker.cost_comment import render_cost_comment, upsert_comment

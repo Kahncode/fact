@@ -37,9 +37,9 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import RECORD_STEP_OUTCOME, SCRIPT_STEP
-    from fact.core.activity_inputs import ScriptStepInput, StepNotice, StepOutcomeInput
     from fact.core.activity_specs import spec_for
     from fact.core.enums import NotificationType, StepExecutor, StepOutcome
+    from fact.core.step_inputs import ScriptStepInput, StepNotice, StepOutcomeInput
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult, limit_text
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended

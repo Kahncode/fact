@@ -18,7 +18,6 @@ import json
 from collections.abc import Awaitable, Callable, Mapping
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
-from fact.core.activity_inputs import AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF
@@ -26,6 +25,7 @@ from fact.core.fact_harness import FACT_HARNESSES, harness_command
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.harness_protocol import SESSION_END_OUTPUT, STEERING_ENV, HarnessRequest, HarnessResult
 from fact.core.harness_spec import FACT_HARNESS
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import StepResult
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, final_text, judge

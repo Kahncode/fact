@@ -16,8 +16,8 @@ import pytest
 from docker_env import BASE_IMAGE, needs_docker
 from fact.core import betterleaks
 from fact.core.activity_contract import PUSH_SECRET_REFUSED
-from fact.core.activity_inputs import PushBranchInput
 from fact.core.factory_sha import UNKNOWN
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github.run_access import Access
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings

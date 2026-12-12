@@ -31,17 +31,11 @@ from fact.core.activity_contract import (
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
 )
-from fact.core.activity_inputs import (
-    RecordOutputInput,
-    RunFinishedInput,
-    RunSlotInput,
-    RunStartedInput,
-    StepInstructionsInput,
-    StepOutcomeInput,
-)
+from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunSlotInput, RunStartedInput
 from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
+from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
 from fact.core.version import VERSION
 from temporalio import activity
 from temporalio.exceptions import ApplicationError

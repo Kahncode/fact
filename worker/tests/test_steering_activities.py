@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from fact.core.activity_inputs import DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.harness_protocol import MessageEvent, SteeringMessage, event_line
+from fact.core.step_inputs import DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.types import WorkspaceHandle
 from fact.worker import harness_files
 from fact.worker.activities.steering import SteeringActivities

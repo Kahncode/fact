@@ -21,8 +21,7 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import CLASSIFY_SIGNALS, LABEL_CHANGE_SET
-    from fact.core.activity_inputs import ClassifySignalsInput
-    from fact.core.change_set_inputs import LabelChangeSetInput
+    from fact.core.change_set_inputs import ClassifySignalsInput, LabelChangeSetInput
     from fact.core.classification import Classification, ClassifyRules, ClassifySignal
     from fact.core.enums import StepOutcome
     from fact.core.types import PRRef

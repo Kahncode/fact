@@ -11,9 +11,9 @@ import time
 from collections import deque
 
 from fact.core.activity_contract import FACT_DIR_CHANGED, SHELL_STEP
-from fact.core.activity_inputs import FactDirChangedInput, ShellStepInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_CHECK, check_command
+from fact.core.git_inputs import FactDirChangedInput
 from fact.core.project_config import (
     FACT_DIR,
     REPO_FILE,
@@ -21,6 +21,7 @@ from fact.core.project_config import (
     RepoConfig,
     parse_repo_config,
 )
+from fact.core.step_inputs import ShellStepInput
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, cut_text, limit_text
 from fact.worker.factory_clone import is_factory_clone
 from fact.worker.reporting import StepContext, StepReporter

@@ -20,7 +20,6 @@ from fact.core.activity_contract import (
     RECORD_STEP_INSTRUCTIONS,
     STEERING_DELIVERED,
 )
-from fact.core.activity_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.conversation import (
     InstructionDelivery,
     InstructionSource,
@@ -38,6 +37,7 @@ from fact.core.gates import (
     SteeringState,
     WorkflowStatus,
 )
+from fact.core.step_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.types import RunResult, StepResult
 from fact.sdk.human import STEERING_HEADING
 from fact.sdk.sessions import INTERRUPTED

@@ -18,8 +18,8 @@ import json
 from collections import deque
 
 from fact.core.activity_contract import SCRIPT_STEP
-from fact.core.activity_inputs import ScriptStepInput
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.step_inputs import ScriptStepInput
 from fact.core.step_protocol import NEEDS_HUMAN_EXIT, RESULT_ENV, run_context
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult, limit_text
 from fact.worker.reporting import StepContext, StepReporter

@@ -7,7 +7,7 @@ It commits what the clone holds and records what the branch changes against `mai
 from pathlib import Path
 
 import httpx
-from fact.core.activity_inputs import CheckpointInput, CheckpointResult
+from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter

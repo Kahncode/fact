@@ -6,7 +6,7 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.activity_inputs import MergeChangeSetInput, PostCostCommentInput
+from fact.core.change_set_inputs import MergeChangeSetInput, PostCostCommentInput
 from fact.core.github import GitHubApp
 from fact.core.review_inputs import CollectCommentsInput, WaitForReviewInput
 from fact.core.types import PRRef

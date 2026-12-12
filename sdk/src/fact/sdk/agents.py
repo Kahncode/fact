@@ -18,11 +18,11 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import AGENT_STEP, RECORD_STEP_INSTRUCTIONS
-    from fact.core.activity_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.enums import HumanNeed, StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
+    from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.types import StepResult
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component

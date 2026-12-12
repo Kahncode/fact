@@ -8,8 +8,8 @@ from typing import Any, cast
 
 import pytest
 from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES
-from fact.core.activity_inputs import CheckpointResult
 from fact.core.enums import StepOutcome
+from fact.core.git_inputs import CheckpointResult
 from fact.core.types import StepResult, WorkspaceHandle
 from fact.sdk.checkpoints import CheckpointSteps, wip_message
 

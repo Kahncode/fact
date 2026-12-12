@@ -46,14 +46,14 @@ from fact.core.activity_contract import (
     WORKSPACE_CHANGED,
     WORKTREE_STATES,
 )
-from fact.core.activity_inputs import (
+from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.git_inputs import (
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     PushBranchInput,
     WorkspaceChangedInput,
 )
-from fact.core.enums import StepExecutor, StepOutcome
 from fact.worker.activities.plan_push import CHECKPOINT_STAGE, PlanPushActivities
 from fact.worker.activities.push_common import Branch, last_attempt, secret_refused
 from fact.worker.git_push import (

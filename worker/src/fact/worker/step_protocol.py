@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from fact.core.activity_inputs import StepNotice
+from fact.core.step_inputs import StepNotice
 from fact.core.step_protocol import (
     CONTEXT_ENV,
     EVENTS_ENV,

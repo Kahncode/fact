@@ -10,8 +10,8 @@ from fact.core.activity_contract import (
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
 )
-from fact.core.activity_inputs import CheckpointResult
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.git_inputs import CheckpointResult
 from fact.core.types import RunResult
 from lifecycle_workflows import WritesOnly
 from standard_env import WORKFLOW_QUEUE

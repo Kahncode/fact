@@ -19,10 +19,11 @@ from fact.core.activity_contract import (
     SAVE_SESSION,
     TEARDOWN_WORKSPACE,
 )
-from fact.core.activity_inputs import AgentStepInput, CheckpointResult
 from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
+from fact.core.git_inputs import CheckpointResult
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
 from interactive_workflows import LightPlanning, OwnHarnessPlanning, Planning

@@ -13,8 +13,8 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import SYNC_BASE
-    from fact.core.activity_inputs import SyncBaseInput
     from fact.core.enums import RunEndCause, StepOutcome
+    from fact.core.git_inputs import SyncBaseInput
     from fact.core.types import StepResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end

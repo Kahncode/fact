@@ -10,9 +10,9 @@ import pytest
 import structlog
 from change_set_github import READ_TOKEN, AppRunGitHub, FakeGitHub, private_key
 from docker_env import BASE_IMAGE, needs_docker
-from fact.core.activity_inputs import PushBranchInput
 from fact.core.change_set_inputs import OpenChangeSetInput
 from fact.core.factory_sha import UNKNOWN
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github.run_access import Access
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings

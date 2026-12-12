@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 from change_set_github import private_key as make_key
-from fact.core.activity_inputs import ClassifySignalsInput
+from fact.core.change_set_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.github import GitHubApp
 from fact.core.settings import ProjectRef, Settings

@@ -15,11 +15,11 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, get_args
 
-from fact.core.activity_inputs import Check
 from fact.core.enums import StepExecutor
 from fact.core.fact_check import FACT_CHECK
 from fact.core.harness_spec import RESUME, Harness
 from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig
+from fact.core.step_inputs import Check
 from fact.sdk.base import FactWorkflow
 from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files

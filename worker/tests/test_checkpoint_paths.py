@@ -11,7 +11,7 @@ left uncommitted before it.
 from pathlib import Path
 
 import httpx
-from fact.core.activity_inputs import BranchHeadsInput, CheckpointInput, CheckpointResult
+from fact.core.git_inputs import BranchHeadsInput, CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter

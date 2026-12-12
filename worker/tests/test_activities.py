@@ -6,8 +6,8 @@ from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 import pytest
-from fact.core.activity_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.fact_check import check_command
+from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities

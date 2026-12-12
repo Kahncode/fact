@@ -29,8 +29,6 @@ from fact.core.activity_contract import (
     WRITE_HANDOFF,
 )
 from fact.core.activity_inputs import (
-    AgentStepInput,
-    FactDirChangedInput,
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
@@ -40,15 +38,13 @@ from fact.core.activity_inputs import (
     RunFinishedInput,
     RunSlotInput,
     RunStartedInput,
-    ShellStepInput,
-    StepInstructionsInput,
-    StepOutcomeInput,
-    WorkspaceChangedInput,
 )
 from fact.core.enums import StepOutcome
 from fact.core.follow_ups import OpenTasks, OpenTasksInput
 from fact.core.gates import GateDecision
+from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.session_inputs import SessionFileInput
+from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
 from fact.core.types import BranchHead, RunInput, RunResult, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
 from fact.sdk.experiments import ExperimentsInterceptor

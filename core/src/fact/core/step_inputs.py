@@ -1,0 +1,152 @@
+"""
+The inputs of the step activities: an agent, shell or script step, and a person's instructions to a running session.
+
+With what a step reports: its outcome, or a notice for a person.
+
+Small, frozen and JSON-serializable; the activities are named in `fact.core.activity_contract`.
+"""
+
+from datetime import datetime
+from typing import Any, Literal
+
+from fact.core.conversation import StepInstruction
+from fact.core.enums import StepOutcome
+from fact.core.harness_spec import Harness
+from fact.core.types import Task, WorkspaceHandle
+from pydantic import BaseModel, ConfigDict, Field
+
+# `fact_check` is the framework's: `fact.sdk.check` on the home repository's `.fact/`, added when the change touches it
+Check = Literal["lint", "test", "build", "setup", "fact_check"]
+
+
+class _Input(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+
+class AgentStepInput(_Input):
+    run_id: str
+    stage_id: str
+    attempt: int
+    handle: WorkspaceHandle
+    task: Task
+    prompt_name: str  # `.fact/prompts/<prompt_name>.md` in the home repository
+    context: str = ""  # `$context` in the prompt, such as failing check output
+    # what the session runs with (`fact.sdk.harness`): its command, environment (secrets by name, never their values),
+    # arguments, model, tools and capabilities, the step's own, else its workflow's, else the SDK's default
+    harness: Harness
+    max_turns: int | None = None  # None: the harness's own limit
+    permission_mode: str | None = None  # None: the harness's default
+    home_repo: str | None = None  # full name in `handle.repos` holding `.fact/`; None: the first repository
+    resume_session_id: str | None = None  # resume this session with the resume prompt; `context` says why
+    handoff_ref: str | None = None  # artifact key of the task's last run's handoff note, in the task block
+    writes: bool = True  # False: a branch head the session moved is a warning on its step (`Agent(writes=False)`)
+    # with `resume_session_id`: `context` is the resumed session's prompt as is (a person's message in an interactive
+    # step), not the resume prompt
+    message: bool = False
+    # properties added to the prompt's answer schema, as its `.schema.json` would (an interactive step's `reply` and
+    # `output`): `{"properties": {...}, "required": [...], "$defs": {...}}`
+    output_schema: dict[str, Any] | None = None
+    # when the person's message was taken (workflow time): the step logs how long it took to its first answer
+    message_at: datetime | None = None
+    # an interactive turn on a harness declaring `live_session`: keep the agent alive this long after the turn (the
+    # step's `idle_stop`), for the next turn to reach (`HarnessRequest.keep_alive_s`); None: a batch session
+    keep_alive_s: float | None = None
+    # the prompt and its schema come from the factory project's `.fact/prompts/` in the worker's own checkout, never
+    # from the workspace: a run of the factory project works on another project's repository
+    factory_prompts: bool = False
+    # the session takes a person's instructions while it runs (a harness declaring `steer`, never an interactive
+    # turn): the runner gives the harness `FACT_HARNESS_STEERING`, which `deliver_steering` appends to
+    steering: bool = False
+    # every instruction a person gave that this session gets in its context (`fact.core.conversation`), oldest first:
+    # the step records them on its row (`steps.instructions`)
+    instructions: list[StepInstruction] = Field(default_factory=list)
+
+
+class DeliverSteeringInput(_Input):
+    """A person's instruction for the running session of agent step `stage_id` at `attempt` (`deliver_steering`)."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    stage_id: str
+    attempt: int
+    steering_id: str
+    text: str  # the user message the session gets, as it is
+
+
+class SteeringDeliveredInput(_Input):
+    """Which instructions the session of agent step `stage_id` at `attempt` took (`steering_delivered`)."""
+
+    run_id: str
+    handle: WorkspaceHandle
+    stage_id: str
+    attempt: int
+
+
+class StepInstructionsInput(_Input):
+    """
+    Every instruction an agent step's session received, its context's and those delivered while it ran, oldest first.
+
+    The workflow records them on the step's row (`steps.instructions`) once the step ended, replacing the ones the step
+    recorded at its start (`AgentStepInput.instructions`). `step_id` is the row (`StepResult.outputs["step_id"]`).
+    """
+
+    run_id: str
+    step_id: str
+    instructions: list[StepInstruction]
+
+
+class ShellStepInput(_Input):
+    run_id: str
+    stage_id: str
+    attempt: int
+    handle: WorkspaceHandle
+    repo: str  # full name, a key of `handle.repos`
+    check: Check
+    timeout_s: float = 900.0  # for the whole check, all commands together
+
+
+class ScriptStepInput(_Input):
+    """
+    A project `Script` step: run `argv` in the runner by the step protocol (`worker/README.md`, Step protocol).
+
+    `repo` is the clone it runs in (a key of `handle.repos`); None runs it without a checkout, in the step's own
+    folder of the workspace. `input` is the step's input as JSON data, written to the file `FACT_INPUT` names.
+    `project` and `task` are the run's, filled by the SDK and never by the workflow: with the run, stage and attempt
+    they make the run context the worker writes to the file `FACT_CONTEXT` names (`fact.core.step_protocol`).
+    """
+
+    run_id: str
+    stage_id: str
+    attempt: int
+    project: str
+    task: Task
+    handle: WorkspaceHandle
+    argv: list[str] = Field(min_length=1)
+    input: dict[str, Any] = Field(default_factory=dict)
+    repo: str | None = None
+    timeout_s: float = 900.0
+    wants_result: bool = True  # the step declares an output: a pass without a result in `FACT_RESULT` fails
+    name: str | None = None  # the step's name in the UI: its label
+    writes: bool = True  # False: a branch head the script moved is a warning on its step (`Script(writes=False)`)
+
+
+class StepOutcomeInput(_Input):
+    """
+    The workflow corrects what a step activity reported, after the step ended.
+
+    A `Script` whose result does not match its output, or the tasks an Apply filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
+    Without `outcome` the row keeps its own.
+    """
+
+    run_id: str
+    step_id: str
+    outcome: StepOutcome | None = None
+    outputs: dict[str, Any] = Field(default_factory=dict)
+
+
+class StepNotice(_Input):
+    """A notification a step asks fact to send a person (a `Script`'s `notify` event)."""
+
+    title: str = Field(min_length=1, max_length=300)
+    body: str = ""
+    link: str | None = None

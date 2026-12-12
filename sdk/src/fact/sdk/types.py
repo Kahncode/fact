@@ -1,6 +1,6 @@
 """Shared run, step and task types and outcomes, re-exported from `fact.core` for workflow authors."""
 
-from fact.core.activity_inputs import Check, CheckResult, CriterionResult
+from fact.core.activity_inputs import CheckResult, CriterionResult
 from fact.core.enums import (
     ChangeSetState,
     NotificationType,
@@ -14,6 +14,7 @@ from fact.core.experiments import Assignment, RunExperiments
 from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, WorkflowStatus
 from fact.core.review_inputs import Comment, Reply, ReviewEvent
 from fact.core.run_end import RunEnd
+from fact.core.step_inputs import Check
 from fact.core.types import (
     CHANGE_SET_KEY,
     SUMMARY_MAX_BYTES,

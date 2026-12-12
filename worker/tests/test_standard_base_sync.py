@@ -6,8 +6,9 @@ A resumed branch takes it once set up (and sets up again when the merge changed 
 
 import pytest
 from fact.core.activity_contract import MERGE_CHANGE_SET, NOTIFY, OPEN_CHANGE_SET, SHELL_STEP, SYNC_BASE, WAIT_FOR_CI
-from fact.core.activity_inputs import NotifyInput, SyncBaseInput
+from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationType, RunEndCause, RunOutcome, StepOutcome
+from fact.core.git_inputs import SyncBaseInput
 from fact.core.run_end import RunEnd
 from fact.core.types import RunResult
 from fact.sdk.base_sync import MAX_RESOLVE_ATTEMPTS

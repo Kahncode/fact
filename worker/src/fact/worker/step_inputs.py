@@ -18,8 +18,8 @@ import asyncio
 import json
 from typing import Any
 
-from fact.core.activity_inputs import AgentStepInput, ScriptStepInput
 from fact.core.factory_project import FACTORY_DIR
+from fact.core.step_inputs import AgentStepInput, ScriptStepInput
 from fact.core.types import CUT_MARKER
 from fact.worker.prompts import prompt_file
 from fact.worker.reporting import StepContext

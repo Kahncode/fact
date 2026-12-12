@@ -29,8 +29,14 @@ with workflow.unsafe.imports_passed_through():
         PUSH_SECRET_REFUSED,
         WAIT_FOR_CI,
     )
-    from fact.core.activity_inputs import MergeChangeSetInput, MergeResult, PostCostCommentInput
-    from fact.core.change_set_inputs import CIPoll, PRDescription, WaitForCIInput
+    from fact.core.change_set_inputs import (
+        CIPoll,
+        MergeChangeSetInput,
+        MergeResult,
+        PostCostCommentInput,
+        PRDescription,
+        WaitForCIInput,
+    )
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.review_inputs import AwaitedApproval

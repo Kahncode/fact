@@ -1,15 +1,21 @@
 """
 The inputs and results of the change set's activities: describe, open, label, the polls of the wait for CI, logs.
 
-The last are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`).
+The logs are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`). With the classification of
+the change set's PRs, the run's cost comment on them and their merge.
 """
 
 from datetime import datetime
+from typing import Literal
 
 from fact.core.activity_inputs import CheckResult, CriterionResult
 from fact.core.classification import Classification
-from fact.core.types import BranchHead, PRRef, RepoCheckout, StepResult, Task, WorkspaceHandle
+from fact.core.types import BranchHead, MergeMethod, PRRef, RepoCheckout, StepResult, Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
+
+# how `merge_change_set` ended: `out_of_date` when GitHub refused because the branch conflicts with or is behind its
+# base (`mergeable_state` `dirty` or `behind`), which a merge of the base fixes; `refused` for anything else
+MergeResult = Literal["merged", "out_of_date", "refused"]
 
 
 class _Input(BaseModel):
@@ -96,3 +102,28 @@ class CILogsInput(_Input):
     run_id: str
     handle: WorkspaceHandle
     logs: list[str]
+
+
+class PostCostCommentInput(_Input):
+    run_id: str
+    prs: list[PRRef]  # each gets the run's cost comment, created or updated in place
+
+
+class MergeChangeSetInput(_Input):
+    run_id: str
+    prs: list[PRRef]  # merged in this order, each only at its `head_sha`
+    method: MergeMethod = "squash"  # the `ChangeSet` step's `merge_method`
+
+
+class ClassifySignalsInput(_Input):
+    """The change set to classify: the files of each of its PRs, as GitHub lists them."""
+
+    run_id: str
+    project: str  # the project whose `.fact/project.yaml` (in its registered checkout) holds the task source
+    task_key: str
+    prs: list[PRRef]
+    # the `ChangeSet` step's `classify` globs (`fact.core.classification.ClassifyRules`)
+    schema_paths: list[str] = Field(default_factory=list)
+    api_paths: list[str] = Field(default_factory=list)
+    always_review_paths: list[str] = Field(default_factory=list)
+    review_before_merge_paths: list[str] = Field(default_factory=list)

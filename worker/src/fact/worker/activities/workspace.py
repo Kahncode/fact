@@ -16,8 +16,8 @@ reported as a `shell` step; it names what the merge changed of what `setup` read
 """
 
 from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE
-from fact.core.activity_inputs import SyncBaseInput
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.git_inputs import SyncBaseInput
 from fact.core.project_config import FACT_DIR, REPO_FILE, Command, ConfigError, parse_repo_config
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base

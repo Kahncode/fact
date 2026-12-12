@@ -23,29 +23,23 @@ from fact.core.activity_contract import (
     WORKTREE_STATES,
     WRITE_CI_LOGS,
 )
-from fact.core.activity_inputs import (
-    BranchHeadsInput,
-    CheckpointInput,
-    CheckpointResult,
-    ClassifySignalsInput,
-    MergeChangeSetInput,
-    MergeResult,
-    PostCostCommentInput,
-    PushBranchInput,
-    SyncBaseInput,
-)
 from fact.core.activity_specs import NOTHING_YET
 from fact.core.change_set_inputs import (
     CILogsInput,
     CIPoll,
+    ClassifySignalsInput,
     DescribeChangeSetInput,
     LabelChangeSetInput,
+    MergeChangeSetInput,
+    MergeResult,
     OpenChangeSetInput,
+    PostCostCommentInput,
     PRDescription,
     WaitForCIInput,
 )
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.enums import StepOutcome
+from fact.core.git_inputs import BranchHeadsInput, CheckpointInput, CheckpointResult, PushBranchInput, SyncBaseInput
 from fact.core.review_inputs import (
     CollectCommentsInput,
     Comment,

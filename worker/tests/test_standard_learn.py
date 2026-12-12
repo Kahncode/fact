@@ -6,8 +6,8 @@ The PR text comes from `implement`, and from an `address` that answers a new tit
 
 import pytest
 from fact.core.activity_contract import BRANCH_HEADS, CHECKPOINT, DESCRIBE_CHANGE_SET, RECORD_STEP_OUTCOME
-from fact.core.activity_inputs import CheckpointResult
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.git_inputs import CheckpointResult
 from fact.core.types import StepResult
 from standard_harness import FakeActivities, agent_sessions, finished, run_standard
 from standard_inputs import HIGH, LEARNED, MET, REPO

@@ -17,7 +17,7 @@ from typing import Any
 
 import httpx
 from fact.core.activity_contract import MERGE_CHANGE_SET
-from fact.core.activity_inputs import MergeChangeSetInput, MergeResult
+from fact.core.change_set_inputs import MergeChangeSetInput, MergeResult
 from fact.core.github import GitHubAccess, GitHubError
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
