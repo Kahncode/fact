@@ -28,10 +28,12 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
+from fact.core.activity_contract import WAIT_FOR_CI
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef, limit_text
+from fact.core.payload_text import limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, PRRef
 from fact.worker.ci_checks import (
     ApprovalWait,
     CICheck,

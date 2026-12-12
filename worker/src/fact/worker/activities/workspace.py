@@ -15,9 +15,11 @@ reported as a `shell` step; it names what the merge changed of what `setup` read
 `teardown_workspace`: remove it once the run's work is pushed, and free its slot; bookkeeping, not reported as a step.
 """
 
-from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE, SyncBaseInput
+from fact.core.activity_contract import PREPARE_WORKSPACE, SYNC_BASE, TEARDOWN_WORKSPACE
+from fact.core.config_files import ConfigError
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.project_config import FACT_DIR, REPO_FILE, Command, ConfigError, parse_repo_config
+from fact.core.git_inputs import SyncBaseInput
+from fact.core.project_config import FACT_DIR, REPO_FILE, Command, parse_repo_config
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.base_merge import merge_base
 from fact.worker.reporting import StepContext, StepReporter

@@ -14,17 +14,8 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        CONTROL_QUEUE,
-        HEARTBEAT_TIMEOUT,
-        PREPARE_WORKSPACE,
-        ActivitySpec,
-        Cancellation,
-        Retry,
-        past_cap_queue,
-        runner_queue,
-        spec_for,
-    )
+    from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE, past_cap_queue, runner_queue
+    from fact.core.activity_specs import HEARTBEAT_TIMEOUT, ActivitySpec, Cancellation, Retry, spec_for
     from fact.core.types import WorkspaceHandle, WorkspaceSpec
 
 _CANCELLATION: dict[Cancellation, workflow.ActivityCancellationType] = {

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import DescribeChangeSetInput
+from fact.core.change_set_inputs import DescribeChangeSetInput
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.pr_body import FOOTER_MARKER, PROJECT_TEMPLATE, full_body

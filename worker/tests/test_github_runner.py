@@ -12,8 +12,8 @@ from datetime import timedelta
 import httpx
 import pytest
 from change_set_github import private_key
-from fact.core.activity_contract import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.github import GitHubApp
+from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.worker.activities.github_runner import DISPATCHED, ApiGitHubJobs, AppGitHubJobs, GitHubRunnerActivities
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment

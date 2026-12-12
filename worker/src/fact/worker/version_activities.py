@@ -20,8 +20,8 @@ import httpx
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubApp
+from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
-from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings
 from fact.worker.activities.agent import AgentActivities, Secrets
 from fact.worker.activities.answer_wait import AnswerWaitActivities

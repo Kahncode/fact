@@ -41,16 +41,14 @@ with workflow.unsafe.imports_passed_through():
         RECORD_GATE_ANSWERED,
         RECORD_GATE_OPENED,
         REQUEST_REVIEW,
-        REVIEW_TIMEOUT,
         WAIT_FOR_REVIEW,
-        PostCommentInput,
-        RequestReviewInput,
-        ReviewEvent,
-        WaitForReviewInput,
     )
+    from fact.core.activity_specs import REVIEW_TIMEOUT
     from fact.core.enums import ChangeSetState, NotificationType, StepOutcome
     from fact.core.gates import NOTE_MAX_CHARS, GateAnswer, GateDecision, OpenGate, wake_target
-    from fact.core.types import PRRef, RunResult, cut_text
+    from fact.core.payload_text import cut_text
+    from fact.core.review_inputs import PostCommentInput, RequestReviewInput, ReviewEvent, WaitForReviewInput
+    from fact.core.types import PRRef, RunResult
     from fact.sdk.component import Component
     from fact.sdk.converse import Conversation, comments_text
     from fact.sdk.failures import CONTEXT_MAX_BYTES

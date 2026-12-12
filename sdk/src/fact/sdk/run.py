@@ -19,25 +19,22 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        PREPARE_WORKSPACE,
-        TEARDOWN_WORKSPACE,
+    from fact.core.activity_contract import PREPARE_WORKSPACE, TEARDOWN_WORKSPACE
+    from fact.core.activity_inputs import (
         CheckResult,
         CriterionResult,
-        OpenChangeSetInput,
-        PostCostCommentInput,
-        RecordMessageInput,
         RecordOutputInput,
         RunFinishedInput,
         RunStartedInput,
-        StepInstructionsInput,
-        StepOutcomeInput,
     )
+    from fact.core.change_set_inputs import OpenChangeSetInput, PostCostCommentInput
+    from fact.core.conversation import RecordMessageInput
     from fact.core.enums import StepOutcome
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
     from fact.core.harness_spec import Harness
     from fact.core.sandboxes import LIGHT_SANDBOX
+    from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
     from fact.core.types import (
         PRRef,
         RunInput,

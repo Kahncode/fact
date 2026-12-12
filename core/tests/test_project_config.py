@@ -1,10 +1,10 @@
 from pathlib import Path
 
 import pytest
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
-    ConfigError,
     for_project,
     load_project_config,
     load_repo_config,

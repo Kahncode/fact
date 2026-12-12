@@ -6,7 +6,7 @@ view's Spec tab (`docs/spec/11-ui-and-notifications.md`, Planning view). The dif
 base (`origin/<default>...HEAD`), so what the default branch gained meanwhile never shows as the session's change.
 """
 
-from fact.core.types import cut_text
+from fact.core.payload_text import cut_text
 from fact.worker.workspace_git import WorkspaceGit
 
 FILE_DIFF_MAX_BYTES = 50_000  # one file's diff kept on the checkpoint step, cut with a notice past it

@@ -16,7 +16,7 @@ from collections.abc import Iterable
 
 from fact.core.activity_contract import WORKFLOW_QUEUE_PREFIX
 from fact.core.factory_project import is_factory
-from fact.core.settings import TemporalSettings
+from fact.core.settings_sections import TemporalSettings
 
 PROJECT_PREFIX = "fact-"  # a project's namespace: the prefix and its name (`fact.core.factory_project.PROJECT_NAME`)
 

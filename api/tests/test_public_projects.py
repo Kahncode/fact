@@ -22,7 +22,8 @@ from fact.core.artifacts import step_key
 from fact.core.enums import ProjectVisibility, StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
-from fact.core.models import MirroredTask, Notification, Project, Run, RunOutputRow, Step
+from fact.core.models import Notification, Project, Run, RunOutputRow, Step
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update

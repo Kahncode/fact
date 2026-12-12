@@ -23,8 +23,8 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import Comment, CommentType, ReviewEvent
 from fact.core.github.permissions import is_maintainer
+from fact.core.review_inputs import Comment, CommentType, ReviewEvent
 from fact.core.types import PRRef
 
 PAGE_SIZE = 100

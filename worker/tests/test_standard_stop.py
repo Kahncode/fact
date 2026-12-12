@@ -14,13 +14,12 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WAIT_FOR_REVIEW,
     WRITE_HANDOFF,
-    AgentStepInput,
-    CheckpointResult,
-    HandoffInput,
-    ReviewEvent,
-    WaitForReviewInput,
 )
+from fact.core.activity_inputs import HandoffInput
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
+from fact.core.git_inputs import CheckpointResult
+from fact.core.review_inputs import ReviewEvent, WaitForReviewInput
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from fact.sdk.review_wait import REVIEW_STAGE
 from fact.worker.loader import sandbox_runner

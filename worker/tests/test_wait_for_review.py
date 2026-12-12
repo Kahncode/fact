@@ -11,7 +11,8 @@ from datetime import UTC, datetime
 
 import httpx
 import pytest
-from fact.core.activity_contract import NOTHING_YET, AwaitedApproval, ReviewEvent, WaitForReviewInput
+from fact.core.activity_specs import NOTHING_YET
+from fact.core.review_inputs import AwaitedApproval, ReviewEvent, WaitForReviewInput
 from fact.core.types import PRRef
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.run_scope import acting

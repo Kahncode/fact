@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fact.api.pool_lock import PoolLease
-from fact.core.models import PoolLock
+from fact.core.scheduler_models import PoolLock
 from fastapi import FastAPI
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

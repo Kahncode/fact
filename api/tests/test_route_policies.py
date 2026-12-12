@@ -14,8 +14,8 @@ from fact.api.auth import AuthClass
 from fact.api.auth.access import Action
 from fact.api.auth.guard import route_classes
 from fact.api.auth.policy import PolicyType, route_policies
-from fact.core.models import MirroredTask
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from fastapi.dependencies.models import Dependant
 from httpx import AsyncClient

@@ -11,7 +11,7 @@ tests replace to move the clock.
 
 from datetime import UTC, datetime
 
-from fact.core.models import utcnow
+from fact.core.model_columns import utcnow
 from fact.core.pool_pause import NO_END, PoolPause
 from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import PoolPause as PoolPauseRow

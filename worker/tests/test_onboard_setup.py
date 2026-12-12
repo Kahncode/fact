@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from fact.core.activity_contract import REPOSITORY_SETUP
 from fact.core.enums import RunOutcome
 from fact.core.onboarding import HomeState, RepositorySetupInput, RepositorySetupResult
-from fact.core.repository_setup import RepositorySetup, SetupCheck, SetupCheckId, SetupStatus
+from fact.core.repository_setup_models import RepositorySetup, SetupCheck, SetupCheckId, SetupStatus
 from fact.core.types import RunInput, RunResult
 from standard_env import WORKFLOW_QUEUE
 from standard_harness import FakeActivities, workers

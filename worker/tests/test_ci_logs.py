@@ -5,8 +5,8 @@ import subprocess
 from pathlib import Path
 
 import httpx
-from fact.core.activity_contract import CILogsInput
 from fact.core.artifacts import step_key
+from fact.core.change_set_inputs import CILogsInput
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle
 from fact.worker.activities.ci_logs import CILogActivities

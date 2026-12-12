@@ -33,7 +33,8 @@ from fact.api.onboarding_connect import answer_connect, onboarding_owners
 from fact.api.project_problems import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.auth_models import PoolToken
-from fact.core.models import Project, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Project
 from fact.core.pools import pool_owner
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field

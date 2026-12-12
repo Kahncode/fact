@@ -32,7 +32,7 @@ from fact.core import claude_usage
 from fact.core.claude_usage import ClaudeUsage, UsageRefusedError, UsageUnavailableError
 from fact.core.logging import get_logger
 from fact.core.runner_auth import MACHINE_HEADER
-from fact.core.settings import ClaudeSettings
+from fact.core.settings_sections import ClaudeSettings
 from fact.core.usage_reserve import full_reason, paused_until, reserve_windows
 
 log = get_logger(__name__)

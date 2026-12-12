@@ -26,16 +26,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import (
-    FILE_FOLLOW_UPS,
-    READ_OPEN_TASKS,
-    FileFollowUpsInput,
-    FileFollowUpsResult,
-    OpenTasks,
-    OpenTasksInput,
-)
+from fact.core.activity_contract import FILE_FOLLOW_UPS, READ_OPEN_TASKS
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.follow_ups import FollowUpAppend
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, FollowUpAppend, OpenTasks, OpenTasksInput
 from fact.core.github import GitHubAccess
 from fact.core.logging import bind_run, get_logger
 from fact.core.settings import Settings, get_settings

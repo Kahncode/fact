@@ -6,7 +6,7 @@ the SDK and the workflows that use it pass together. Any other project runs it w
 version a change targets until 1.0 (there are no tags before then), as its CI does through `.github/actions/check`.
 """
 
-FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.activity_inputs.Check`)
+FACT_CHECK = "fact_check"  # the check's name among a `Checks` step's (`fact.core.step_inputs.Check`)
 FACTORY_ROLE = "factory"  # the role of fact's own repository in its `.fact/project.yaml`
 FACT_GIT = "https://github.com/Kahncode/fact"
 FACT_REF = "main"

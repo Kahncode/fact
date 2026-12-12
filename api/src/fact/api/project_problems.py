@@ -42,7 +42,8 @@ from fact.core.capacity import RunnerSeen
 from fact.core.enums import NotificationSeverity, NotificationType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
-from fact.core.models import Notification, Project, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Project
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings, find_pool
 from fact.core.refusals import FACTORY_REFUSED, MACHINE_REFUSED, VERSION_REFUSED, Refusal, RefusalClass

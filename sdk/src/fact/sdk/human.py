@@ -40,20 +40,15 @@ with workflow.unsafe.imports_passed_through():
         RECORD_GATE_OPENED,
         RECORD_MESSAGE,
         STEERING_DELIVERED,
-        AgentStepInput,
-        DeliverSteeringInput,
-        GateAnsweredInput,
-        GateOpenedInput,
-        NotifyInput,
-        RecordMessageInput,
-        SteeringDeliveredInput,
     )
+    from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
     from fact.core.conversation import (
         AUTHOR_MAX_CHARS,
         AuthorType,
         InstructionDelivery,
         InstructionSource,
         MessageSource,
+        RecordMessageInput,
         StepInstruction,
     )
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
@@ -69,6 +64,7 @@ with workflow.unsafe.imports_passed_through():
         SteeringStatus,
         WorkflowStatus,
     )
+    from fact.core.step_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
     from fact.core.types import PRRef, StepResult, WorkspaceHandle
     from fact.sdk.component import Component
 

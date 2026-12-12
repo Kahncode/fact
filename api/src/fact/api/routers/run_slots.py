@@ -17,7 +17,8 @@ from fact.api.deps import get_session
 from fact.api.run_totals import lock_run
 from fact.api.scheduler import start_project_pool
 from fact.core.enums import RunStatus
-from fact.core.models import Project, Run, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Run
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select

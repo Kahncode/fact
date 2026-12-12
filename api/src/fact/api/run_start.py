@@ -30,14 +30,17 @@ from fact.api.project_schedules import read_prompt
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_files, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
+from fact.core.config_files import ConfigError
 from fact.core.enums import ProjectStatus, RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Repository, Run
-from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig, project_pool
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.models import Project, Repository, Run
+from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import branch_name, is_edit_task, parse_key, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages

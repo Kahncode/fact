@@ -23,13 +23,15 @@ from fact.api.notification_resolve import task_released
 from fact.api.routing import RoutingError
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
+from fact.core.config_files import ConfigError
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Notification, Project
-from fact.core.project_config import ConfigError
-from fact.core.settings import ProjectRef, Settings
+from fact.core.models import Notification, Project
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.events import hold
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError

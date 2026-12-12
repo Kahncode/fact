@@ -11,12 +11,12 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from fact.core.config_files import ConfigError
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
     SANDBOX_NAME,
-    ConfigError,
     ProjectConfig,
     incompatible,
     load_project_config,

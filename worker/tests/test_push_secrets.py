@@ -15,7 +15,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import PUSH_SECRET_REFUSED, CheckpointInput, CheckpointResult, PushBranchInput
+from fact.core.activity_contract import PUSH_SECRET_REFUSED
+from fact.core.git_inputs import CheckpointInput, CheckpointResult, PushBranchInput
 from fact.core.github.run_access import Access
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec

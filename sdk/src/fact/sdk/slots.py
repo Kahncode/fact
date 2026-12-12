@@ -23,14 +23,9 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        PREPARE_WORKSPACE,
-        RECORD_RUN_SLOT,
-        SAVE_SESSION,
-        TEARDOWN_WORKSPACE,
-        RunSlotInput,
-        spec_for,
-    )
+    from fact.core.activity_contract import PREPARE_WORKSPACE, RECORD_RUN_SLOT, SAVE_SESSION, TEARDOWN_WORKSPACE
+    from fact.core.activity_inputs import RunSlotInput
+    from fact.core.activity_specs import spec_for
     from fact.sdk.component import Component
 
 if TYPE_CHECKING:

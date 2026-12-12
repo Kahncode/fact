@@ -2,9 +2,10 @@
 
 from typing import Protocol
 
-from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT, RECORD_RUN_FINISHED, SHELL_STEP, ShellStepInput
+from fact.core.activity_contract import AGENT_STEP, RECORD_OUTPUT, RECORD_RUN_FINISHED, SHELL_STEP
 from fact.core.enums import RunOutcome
 from fact.core.run_end import RunEnd
+from fact.core.step_inputs import ShellStepInput
 
 
 class Calls(Protocol):

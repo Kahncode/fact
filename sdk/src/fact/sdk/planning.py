@@ -35,23 +35,18 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        APPLY_PROPOSAL,
-        LAND_PLAN,
-        MERGE_PLAN_PR,
-        OPEN_PLAN_PR,
-        ApplyProposalInput,
-        ApplyResult,
+    from fact.core.activity_contract import APPLY_PROPOSAL, LAND_PLAN, MERGE_PLAN_PR, OPEN_PLAN_PR
+    from fact.core.change_set_inputs import PRDescription
+    from fact.core.enums import StepOutcome
+    from fact.core.plan_inputs import (
         LandPlanInput,
         LandPlanResult,
         MergePlanPRInput,
         MergePlanPRResult,
         OpenPlanPRInput,
         OpenPlanPRResult,
-        PRDescription,
     )
-    from fact.core.enums import StepOutcome
-    from fact.core.proposal import Proposal, subject_refusal
+    from fact.core.proposal import ApplyProposalInput, ApplyResult, Proposal, subject_refusal
     from fact.core.types import PRRef
     from fact.sdk.component import Component
 

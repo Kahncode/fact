@@ -20,7 +20,7 @@ class Standard(Workflow):
 ```
 """
 
-from fact.core.activity_contract import ChangeSetFacts, PRDescription
+from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
 from fact.core.gates import GateDecision

@@ -1,7 +1,5 @@
 """
 The inputs and results of the review activities: the wait for a PR's review, and the conversation steps of `converse`.
-
-Re-exported by `fact.core.activity_contract`, like `fact.core.activity_inputs`.
 """
 
 from datetime import datetime

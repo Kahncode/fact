@@ -12,8 +12,9 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
-from fact.core.models import AuditEntry, MirroredTask, Project
+from fact.core.models import AuditEntry, Project
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from issues_env import PROJECT, write_issues_config

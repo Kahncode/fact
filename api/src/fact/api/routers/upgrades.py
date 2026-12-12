@@ -12,7 +12,8 @@ from fact.api.auth import SERVICE
 from fact.api.auth.policy import service
 from fact.api.deps import get_session
 from fact.api.upgrade_restarts import RestartIn, RestartOut, RestartUpdate, UpgradeRunsOut, restart_out, upgrade_runs
-from fact.core.models import Run, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Run
 from fact.core.version_models import UpgradeRestart
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError

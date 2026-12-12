@@ -11,7 +11,7 @@ can be paused). The factory stores no window: the reserve is the runner's busine
 from datetime import datetime, timedelta
 
 from fact.core.claude_usage import ClaudeUsage
-from fact.core.settings import ClaudeSettings
+from fact.core.settings_sections import ClaudeSettings
 from pydantic import BaseModel, ConfigDict
 
 WEEKLY_WINDOWS = ("seven_day", "seven_day_opus", "seven_day_sonnet")

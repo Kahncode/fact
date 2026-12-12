@@ -24,7 +24,7 @@ from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import GitHubIssuesSource, is_issue, parse_key
 from fact.core.tasks.events import hold
 from fact.core.tasks.github_fields import READY_LABEL

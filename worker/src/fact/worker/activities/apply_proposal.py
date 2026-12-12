@@ -19,11 +19,12 @@ made (a planning session's Commit plan, an interactive Apply). The framework's `
 from urllib.parse import quote
 
 import httpx
-from fact.core.activity_contract import APPLY_PROPOSAL, ApplyProposalInput, ApplyResult, NotifyInput
+from fact.core.activity_contract import APPLY_PROPOSAL
+from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationType
 from fact.core.github import GitHubError
 from fact.core.logging import bind_run, get_logger
-from fact.core.proposal import ProposedTask
+from fact.core.proposal import ApplyProposalInput, ApplyResult, ProposedTask
 from fact.core.settings import get_settings
 from fact.core.tasks.proposals import TaskWriter, apply
 from fact.worker.activities.task_status import API_PREFIX, TaskStatusActivities, permanent

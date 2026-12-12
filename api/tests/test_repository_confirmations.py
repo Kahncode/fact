@@ -20,7 +20,7 @@ from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import AuditEntry, Project, Repository
 from fact.core.project_config import ProjectConfig, RepositoryConfig
-from fact.core.settings import ProjectRef
+from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person

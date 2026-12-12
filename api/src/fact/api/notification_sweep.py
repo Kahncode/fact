@@ -24,7 +24,8 @@ from fact.api.held_notifications import is_held
 from fact.api.notification_resolve import ENDED_CHANGE_SET, answers_review, resolve
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import NotificationType, OutputType, RunStatus, StepExecutor, StepStatus
-from fact.core.models import MirroredTask, Notification, Run, RunOutputRow, Step
+from fact.core.models import Notification, Run, RunOutputRow, Step
+from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 

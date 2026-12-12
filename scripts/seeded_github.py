@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.api.mirror.compute import refresh
 from fact.core.github import GitHubApp
 from fact.core.github import app as github_app
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import priority, work_type
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 

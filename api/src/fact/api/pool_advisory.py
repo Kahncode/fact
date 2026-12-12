@@ -15,7 +15,7 @@ took it meanwhile started after the request and serves it. So no call is lost.
 import contextlib
 import hashlib
 
-from fact.core.models import PoolRequest
+from fact.core.scheduler_models import PoolRequest
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

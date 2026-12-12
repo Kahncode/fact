@@ -2,16 +2,10 @@
 
 import importlib
 
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    APPLY_PROPOSAL,
-    CHECKPOINT,
-    PREPARE_WORKSPACE,
-    RECORD_STEP_OUTCOME,
-    AgentStepInput,
-)
+from fact.core.activity_contract import AGENT_STEP, APPLY_PROPOSAL, CHECKPOINT, PREPARE_WORKSPACE, RECORD_STEP_OUTCOME
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE, load_standard
 from standard_harness import FakeActivities, workers

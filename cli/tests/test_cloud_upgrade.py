@@ -9,7 +9,8 @@ from fact.cli.cloud_upgrade import REASON, CloudUpgrade
 from fact.cli.generations import Generations
 from fact.cli.upgrade_api import OpenRun, Restart, UpgradeApiError, UpgradeRun, UpgradeRuns
 from fact.core.enums import RunOutcome, RunStatus
-from fact.core.settings import Settings, UpgradeSettings
+from fact.core.settings import Settings
+from fact.core.settings_sections import UpgradeSettings
 from follow_fakes import NEW, NEWER, OLD, Clock, make_workers, prepare, started
 
 T0 = datetime(2026, 12, 1, 12, tzinfo=UTC)  # when OLD stopped being current

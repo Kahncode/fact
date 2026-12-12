@@ -1,7 +1,8 @@
 """`Standard` notifies a person: once per gate it waits at, when its PRs are ready, and when it ends badly."""
 
 import pytest
-from fact.core.activity_contract import NOTIFY, PREPARE_WORKSPACE, NotifyInput
+from fact.core.activity_contract import NOTIFY, PREPARE_WORKSPACE
+from fact.core.activity_inputs import NotifyInput
 from fact.core.enums import NotificationType, RunOutcome, StartedBy, StepOutcome
 from fact.core.gates import GateDecision
 from fact.core.types import StepResult

@@ -19,7 +19,8 @@ from datetime import timedelta
 
 from fact.core.activity_contract import workflow_queue
 from fact.core.hooks import HOOK_WORKFLOW, ROUTE, HookInput, HookOutput, RouteTrigger, TaskInfo
-from fact.core.models import MirroredTask, new_id
+from fact.core.model_columns import new_id
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, safe_key
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL
 from fact.core.tasks.views import open_state

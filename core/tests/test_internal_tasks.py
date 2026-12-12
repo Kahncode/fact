@@ -1,7 +1,7 @@
 """The internal task source: a run end holds an internal task on its row as it holds an issue."""
 
 import pytest
-from fact.core.activity_contract import ReportStatusInput, TaskEvent
+from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.tasks import InternalTask, InternalTaskSource
 from fact.core.tasks.events import report

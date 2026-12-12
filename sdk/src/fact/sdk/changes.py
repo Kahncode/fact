@@ -18,7 +18,8 @@ from typing import TYPE_CHECKING
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import WORKSPACE_CHANGED, WorkspaceChangedInput
+    from fact.core.activity_contract import WORKSPACE_CHANGED
+    from fact.core.git_inputs import WorkspaceChangedInput
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run

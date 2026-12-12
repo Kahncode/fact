@@ -7,7 +7,8 @@ branch like the prompts, so a change to it applies to the run that makes it; wit
 of the description (`## Review`, the footer) is added when the PR is opened, whatever body a slot wrote.
 """
 
-from fact.core.activity_contract import DESCRIBE_CHANGE_SET, DescribeChangeSetInput, PRDescription
+from fact.core.activity_contract import DESCRIBE_CHANGE_SET
+from fact.core.change_set_inputs import DescribeChangeSetInput, PRDescription
 from fact.worker.pr_body import PROJECT_TEMPLATE, PRTemplateError, default_template, describe_values, render_description
 from fact.worker.runners.base import Runner, RunnerError
 from fact.worker.workspace_read import read_text

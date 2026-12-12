@@ -5,7 +5,8 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
+from fact.core.activity_contract import RECORD_MESSAGE
+from fact.core.conversation import RecordMessageInput
 from fact.core.gates import SteeringDelivery, SteeringInstruction, SteeringState
 from fact.sdk.base import FactWorkflow
 from fact.sdk.human import STEER_MAX_CHARS, STEERING_HEADING

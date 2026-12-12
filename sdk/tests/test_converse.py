@@ -3,8 +3,8 @@
 from datetime import UTC, datetime
 
 import pytest
-from fact.core.activity_contract import Comment
 from fact.core.enums import StepOutcome
+from fact.core.review_inputs import Comment
 from fact.core.types import StepResult
 from fact.sdk.converse import parse_conversation
 

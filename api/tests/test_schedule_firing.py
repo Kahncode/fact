@@ -16,8 +16,8 @@ from fact.api.schedule_firing import Wanted, put_schedules, wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE
-from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from scheduler_env import write_config

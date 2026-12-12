@@ -5,8 +5,9 @@ Its `.fact/project.yaml` gives fact's own the role `factory`; a clone in the mid
 its own code (`has_unmerged_paths`).
 """
 
+from fact.core.config_files import ConfigError
 from fact.core.fact_check import FACTORY_ROLE
-from fact.core.project_config import FACT_DIR, PROJECT_FILE, ConfigError, parse_project_repositories
+from fact.core.project_config import FACT_DIR, PROJECT_FILE, parse_project_repositories
 from fact.core.types import WorkspaceHandle
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.workspace_git import WorkspaceGit

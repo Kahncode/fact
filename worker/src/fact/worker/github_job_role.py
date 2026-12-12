@@ -27,8 +27,8 @@ from pathlib import Path
 
 import httpx
 from fact.core.activity_contract import github_runner_queue
+from fact.core.held_secrets import held_from_settings
 from fact.core.logging import get_logger
-from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.core.temporal_namespaces import project_namespace
 from fact.worker.activity_workers import activity_workers

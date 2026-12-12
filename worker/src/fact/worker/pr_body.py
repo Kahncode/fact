@@ -11,7 +11,8 @@ set is classified, and its footer: the marker, the line linking (or closing) the
 from pathlib import Path
 from string import Template
 
-from fact.core.activity_contract import CheckResult, CriterionResult, DescribeChangeSetInput
+from fact.core.activity_inputs import CheckResult, CriterionResult
+from fact.core.change_set_inputs import DescribeChangeSetInput
 from fact.core.classification import Classification
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL
 from fact.core.tasks import parse_key

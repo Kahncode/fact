@@ -31,8 +31,9 @@ from fact.core.enums import StepExecutor, StepOutcome, StepStatus
 from fact.core.github import ScrubbedField, scrubbed_posts
 from fact.core.http_retry import RETRY_STATUSES, WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
+from fact.core.payload_text import limit_text
 from fact.core.secrets import Held, SecretsError, scrub_held
-from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage, limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, StepResult, Usage
 from fact.worker import presigned
 from fact.worker.cancellation import cancellation
 from fact.worker.live_output import LIVE_INTERVAL, LiveOutput

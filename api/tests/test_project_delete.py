@@ -12,18 +12,9 @@ from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import (
-    AuditEntry,
-    MirroredTask,
-    Notification,
-    Project,
-    Repository,
-    Run,
-    RunOutputRow,
-    Step,
-    TaskCursor,
-)
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import func, select

@@ -26,21 +26,12 @@ from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
-from fact.core.models import (
-    AuditEntry,
-    MirroredTask,
-    Notification,
-    Project,
-    Repository,
-    Run,
-    RunOutputRow,
-    Step,
-    TaskCursor,
-)
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.version_models import UpgradeRestart
 from sqlalchemy import Delete, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

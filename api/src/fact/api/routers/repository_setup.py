@@ -22,7 +22,7 @@ from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.setup_reads import repository_setup
 from fact.core.models import Project, Repository
-from fact.core.repository_setup import MergePolicy, RepositorySetup
+from fact.core.repository_setup_models import MergePolicy, RepositorySetup
 from fact.core.settings import Settings
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel

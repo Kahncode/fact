@@ -8,10 +8,9 @@ from fact.core.activity_contract import (
     PREPARE_WORKSPACE,
     RECORD_RUN_FINISHED,
     TEARDOWN_WORKSPACE,
-    CancelGitHubRunnerInput,
-    DispatchGitHubRunnerInput,
 )
 from fact.core.enums import RunOutcome
+from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.types import RunResult
 from gate_harness import open_gate
 from github_runner_harness import ACTIONS_RUN, QUEUE, GitHubPool, names, started

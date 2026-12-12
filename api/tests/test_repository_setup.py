@@ -8,6 +8,7 @@ import pytest
 from fact.api import organizations
 from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.github import app as github_app
+from fact.core.github.app_models import GitHubAppConfigError
 from fact.core.models import Project, Repository
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -94,7 +95,7 @@ async def test_without_the_app_every_check_it_reads_is_unknown_and_the_answer_is
 ) -> None:
     def unconfigured(_settings: object = None) -> None:
         msg = "set FACT_GITHUB_APP_ID"
-        raise github_app.GitHubAppConfigError(msg)
+        raise GitHubAppConfigError(msg)
 
     monkeypatch.setattr(github_app, "shared_app", unconfigured)
     response = await client.get(URL)

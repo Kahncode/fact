@@ -8,7 +8,8 @@ the poll times show which happened).
 
 from datetime import datetime
 
-from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
+from fact.core.activity_contract import WAIT_FOR_CI
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
 from fact.core.types import RunResult, StepResult

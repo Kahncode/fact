@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.activity_contract import AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_protocol import (
     HarnessRequest,
@@ -25,6 +24,7 @@ from fact.core.harness_protocol import (
     event_line,
 )
 from fact.core.settings import Settings
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import StepResult, Task, Usage, WorkspaceHandle
 from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
