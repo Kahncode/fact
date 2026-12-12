@@ -11,7 +11,7 @@ import { http, server } from "@/test/server";
 type Item = Schemas["NotificationOut"];
 
 export const STEP = step({ run_id: "r1", stage_id: "checks", executor: "shell" });
-export const TASK = task({
+const TASK = task({
   key: "gh:Kahncode/fact#30",
   id: "30",
   title: "Plan the login",
