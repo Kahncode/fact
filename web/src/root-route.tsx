@@ -1,0 +1,17 @@
+import { createRootRoute, redirect } from "@tanstack/react-router";
+
+import { NotFoundPage } from "@/components/not-found";
+import { AppShell } from "@/components/shell/app-shell";
+import { LOGIN_PATH, openSignedOut, signedIn } from "@/lib/session";
+
+export const rootRoute = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    if (location.pathname === LOGIN_PATH || (await signedIn())) return;
+    if (!(await openSignedOut(location.pathname))) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+      throw redirect({ to: LOGIN_PATH, search: { redirect: location.href } });
+    }
+  },
+  component: AppShell,
+  notFoundComponent: NotFoundPage,
+});
