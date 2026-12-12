@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-from fact.core.project_config import ConfigError
+from fact.core.config_files import ConfigError
 from fact.core.schedule_config import ScheduleConfig, load_schedules, next_fire
 
 

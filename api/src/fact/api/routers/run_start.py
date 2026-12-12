@@ -55,6 +55,7 @@ from fact.api.task_sources import key_source
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
+from fact.core.config_files import ConfigError
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.generations import refused_incompatible
@@ -64,7 +65,7 @@ from fact.core.logging import get_logger
 from fact.core.model_columns import new_id
 from fact.core.models import Project, Run
 from fact.core.pools import RunnerPoolSettings, find_pool
-from fact.core.project_config import ConfigError, incompatible, project_pool
+from fact.core.project_config import incompatible, project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import ProjectRef, Settings
 from fact.core.task_mirror_models import MirroredTask

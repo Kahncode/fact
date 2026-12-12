@@ -17,12 +17,12 @@ from fact.api.projects import registered_ref
 from fact.api.run_counts import run_histories
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
+from fact.core.config_files import ConfigError
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType
 from fact.core.github import GitHubError
 from fact.core.holds import NEEDS_HUMAN, failure_cap_reason, held_text, held_title
 from fact.core.logging import get_logger
 from fact.core.models import Notification, Run
-from fact.core.project_config import ConfigError
 from fact.core.scheduler import Hold, ReadyTask, run_history_hold
 from fact.core.settings import ProjectRef, Settings
 from fact.core.tasks.events import hold

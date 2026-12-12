@@ -17,10 +17,10 @@ from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
 from fact.core.activity_inputs import ReportStatusInput
+from fact.core.config_files import ConfigError
 from fact.core.enums import RunOutcome, RunStatus
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
 from fact.core.temporal_namespaces import project_namespace

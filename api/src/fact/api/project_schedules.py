@@ -16,8 +16,9 @@ from pathlib import Path
 
 import httpx
 from fact.api.project_home import RAW, HomeError
+from fact.core.config_files import ConfigError, parse_config
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
-from fact.core.project_config import FACT_DIR, ConfigError, parse_config
+from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULE_SUFFIX, SCHEDULES_DIR, ScheduleConfig
 from fact.core.settings import ProjectRef, project_path
 

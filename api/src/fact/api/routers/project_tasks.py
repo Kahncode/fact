@@ -50,12 +50,12 @@ from fact.api.task_run_waits import RunWhere, run_waits
 from fact.api.task_schedules import project_schedules, with_prompt_text
 from fact.api.task_schemas import TaskDetail, TaskOut, TaskRun
 from fact.api.task_totals import TaskTotals, task_totals
+from fact.core.config_files import ConfigError
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fact.core.project_config import ConfigError
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import TaskSource, TaskState, TaskView, is_internal, is_issue, parse_key

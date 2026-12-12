@@ -25,10 +25,11 @@ import httpx
 from fact.core.activity_contract import CLASSIFY_SIGNALS
 from fact.core.change_set_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal, SignalName
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.logging import bind_run, get_logger
-from fact.core.project_config import ConfigError, ProjectConfig, load_project_config
+from fact.core.project_config import ProjectConfig, load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import source_for
 from fact.core.types import PRRef

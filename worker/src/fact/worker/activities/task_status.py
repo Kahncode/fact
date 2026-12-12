@@ -30,10 +30,11 @@ from urllib.parse import quote
 import httpx
 from fact.core.activity_contract import REPORT_STATUS
 from fact.core.activity_inputs import ReportStatusInput
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubAccess, GitHubAppConfigError, GitHubError
 from fact.core.logging import bind_run, get_logger
-from fact.core.project_config import ConfigError, load_project_config
+from fact.core.project_config import load_project_config
 from fact.core.settings import Settings, get_settings, project_path
 from fact.core.tasks import InternalTask, InternalTaskSource, TaskSource, is_internal, is_issue, source_for
 from fact.core.tasks.events import report

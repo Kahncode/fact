@@ -14,18 +14,11 @@ from pathlib import Path
 
 import httpx
 from fact.api.workflow_steps import SOURCE_SUFFIX
+from fact.core.config_files import ConfigError, parse_config
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError, GitHubNotFoundError
 from fact.core.github import app as github_app
-from fact.core.project_config import (
-    FACT_DIR,
-    PROJECT_FILE,
-    ConfigError,
-    ProjectConfig,
-    for_project,
-    parse_config,
-    parse_project_config,
-)
+from fact.core.project_config import FACT_DIR, PROJECT_FILE, ProjectConfig, for_project, parse_project_config
 from fact.core.settings import ProjectRef, Settings, project_path
 from fact.core.workflow_config import WORKFLOW_SUFFIX, WORKFLOWS_DIR, WorkflowConfig
 

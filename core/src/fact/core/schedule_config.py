@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Self
 
 from croniter import croniter
-from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
+from fact.core.config_files import ConfigError, load_config_file
+from fact.core.project_config import FACT_DIR
 from fact.core.types import PROMPT_NAME, Complexity, Priority, TaskType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
