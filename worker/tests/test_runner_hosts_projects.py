@@ -26,7 +26,7 @@ from fact.worker.loader import ProjectWorkflows, load_project
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import version_ops
 from fact.worker.registry import FactoryRegistry, StaticRegistry
-from fact.worker.runner_role import checked_settings
+from fact.worker.runner_config import checked_settings
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HOME, HomeRepo

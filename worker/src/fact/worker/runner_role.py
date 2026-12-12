@@ -29,7 +29,7 @@ its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Doc
 pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
 each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`).
 
-It reads its settings again every `READ_AGAIN_S` (`read_again`): a pool `fact runner join` added to the runner
+It reads its settings again every `READ_AGAIN_S` (`runner_config.read_again`): a pool `fact runner join` added to the runner
 home is served from then on, with its token on every call and its project loaded at the next config round, and one
 `leave` removed is served no more (`runner_pools.py`), without a restart.
 
@@ -42,7 +42,7 @@ connects to Temporal with a JWT the API issues and replaces it before it expires
 
 import asyncio
 import os
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -53,16 +53,7 @@ from fact.core.activity_contract import machine_queue, runner_queue
 from fact.core.factory_project import is_factory
 from fact.core.logging import configure_logging, get_logger
 from fact.core.refusals import RefusalClass
-from fact.core.runner_auth import (
-    MACHINE_HEADER,
-    NO_POOL,
-    POOL_TOKENS_HEADER,
-    default_machine_id,
-    factory_secrets_held,
-    runner_headers,
-    token_problem,
-    without_factory_secrets,
-)
+from fact.core.runner_auth import NO_POOL, default_machine_id, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
 from fact.worker.capacity import Advertiser
@@ -78,6 +69,7 @@ from fact.worker.refusals import Who, notify_refused, resolve_refusals
 from fact.worker.registry import ApiRegistry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_github import api_github
+from fact.worker.runner_config import Reissue, checked_settings, keep_reading
 from fact.worker.runner_pools import RunnerPools, wanted
 from fact.worker.runners import LocalRunner
 from fact.worker.temporal_jwt import TemporalJwts, keep_fresh
@@ -86,7 +78,6 @@ from fact.worker.version_workers import Machine, VersionWorkers
 
 START_POLL_S = 1.0  # how often a generation's runner looks whether its control worker is through its start
 logger = get_logger(__name__)
-READ_AGAIN_S = 60.0  # how often the runner reads its settings again: a pool joined or left needs no restart
 
 
 class GenerationGoneError(RuntimeError):
@@ -154,9 +145,6 @@ async def wait_started(settings: Settings, generation: str) -> None:
         await asyncio.sleep(START_POLL_S)
 
 
-type Reissue = Callable[[], Awaitable[None]]
-
-
 async def _connect(
     settings: Settings, http: httpx.AsyncClient, stack: AsyncExitStack
 ) -> tuple[TemporalClients, Reissue | None]:
@@ -182,79 +170,6 @@ async def _connect(
             logger.warning("temporal_jwt_reissue_failed", error=str(exc) or type(exc).__name__)
 
     return TemporalClients(client, settings.temporal), reissue
-
-
-def set_credential(http: httpx.AsyncClient, settings: Settings, machine_id: str) -> None:
-    """Make every later call of `http` carry `settings`' pool tokens (`runner_headers`), and no token it dropped."""
-    for header in ("Authorization", POOL_TOKENS_HEADER, MACHINE_HEADER):
-        http.headers.pop(header, None)
-    http.headers.update(runner_headers(settings, machine_id))
-
-
-async def read_again(
-    pools: RunnerPools,
-    http: httpx.AsyncClient,
-    machine_id: str,
-    read: Callable[[], Settings],
-    *,
-    reissue: Reissue | None = None,
-) -> bool:
-    """
-    Read the runner's settings again and serve the pools they name now; return whether the pools changed.
-
-    A pool joined: its token on every call from now on, then served (`RunnerPools.reread`); a pool left: no longer
-    served, its token no longer sent. Settings that do not read (a hand edit with a mistake) change nothing.
-    """
-    try:
-        fresh = read()
-    except ValueError as exc:  # pydantic's ValidationError: a hand edit that does not validate
-        logger.warning("runner_settings_unread", error=str(exc))
-        return False
-    if problem := token_problem(fresh):
-        logger.warning("runner_settings_unread", error=problem)
-        return False
-    before = pools.settings
-    if fresh.runner == before.runner and runner_headers(fresh, machine_id) == runner_headers(before, machine_id):
-        return False
-    set_credential(http, fresh, machine_id)
-    added, left = pools.reread(fresh)
-    if (added or left) and reissue is not None:
-        await reissue()
-    return bool(added or left)
-
-
-async def keep_reading(  # noqa: PLR0913
-    pools: RunnerPools,
-    http: httpx.AsyncClient,
-    machine_id: str,
-    read: Callable[[], Settings],
-    *,
-    reissue: Reissue | None = None,
-    interval_s: float = READ_AGAIN_S,
-) -> None:
-    """`read_again` every `interval_s`, until canceled."""
-    while True:
-        await asyncio.sleep(interval_s)
-        try:
-            await read_again(pools, http, machine_id, read, reissue=reissue)
-        except Exception:  # a bug here must not stop the runner: it serves the pools it has
-            logger.exception("runner_settings_read_failed")
-
-
-def checked_settings(settings: Settings, environ: Mapping[str, str]) -> Settings:
-    """
-    Return the runner's settings once they and its environment hold none of the factory's secrets; raise otherwise.
-
-    The App key's path alone is dropped (`fact.core.runner_auth.without_factory_secrets`): `fact dev`'s runner reads
-    the checkout's `.env`, which names it for the factory's own processes.
-    """
-    if held := factory_secrets_held(settings, environ):
-        msg = (
-            f"a runner holds no GitHub App key and no service token, but {', '.join(held)} is set: remove it from "
-            "the runner's settings and environment (it runs its projects' workflow code)"
-        )
-        raise ValueError(msg)
-    return without_factory_secrets(settings)
 
 
 async def _make_current(
