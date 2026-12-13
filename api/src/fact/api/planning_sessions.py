@@ -30,6 +30,7 @@ from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, RunOutputRow
+from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     DROPPED,
@@ -39,7 +40,7 @@ from fact.core.tasks import (
     is_session_task,
     session_task_number,
 )
-from fact.core.types import DISCARDED, PROPOSAL_KEY, SESSION_KEY, TASKS_KEY, SavedSession
+from fact.core.types import SavedSession
 from fastapi import HTTPException, status
 from pydantic import ValidationError
 from sqlalchemy import func, select

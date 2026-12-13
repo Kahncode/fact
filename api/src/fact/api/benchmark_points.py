@@ -18,7 +18,8 @@ from datetime import datetime
 from fact.api.run_start import counts_as_run
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus
-from fact.core.models import Run, RunScore, Step
+from fact.core.models import Run, Step
+from fact.core.score_models import RunScore
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
