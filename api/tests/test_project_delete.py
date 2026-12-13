@@ -12,18 +12,9 @@ from fact.core.artifacts import STEP_LOGS, run_prefix
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import (
-    AuditEntry,
-    MirroredTask,
-    Notification,
-    Project,
-    Repository,
-    Run,
-    RunOutputRow,
-    Step,
-    TaskCursor,
-)
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, RunScore, Step
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
 from httpx import AsyncClient, Response
 from sqlalchemy import func, select
@@ -40,7 +31,7 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
     """
     Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
 
-    Its run has a step, an output, a message and two notifications; one instruction it took, one is pending.
+    Its run has a step, an output, a score, a message and two notifications; one instruction it took, one is pending.
     """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
@@ -53,6 +44,7 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
             [
                 Step(run_id=run.id, stage_id="implement", executor="agent"),
                 RunOutputRow(run_id=run.id, key="change_set", output_type="change_set"),
+                RunScore(run_id=run.id, name="quality", value=0.8, scorer="judge", scoring_run_id=run.id),
                 TaskMessage(
                     project_id=project_id,
                     task_key=key,
@@ -97,6 +89,7 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "runs": select(func.count()).select_from(Run).where(Run.project_id == project_id),
             "steps": select(func.count()).where(Step.run_id.in_(runs)),
             "outputs": select(func.count()).where(RunOutputRow.run_id.in_(runs)),
+            "scores": select(func.count()).where(RunScore.run_id.in_(runs)),
             "messages": select(func.count()).where(TaskMessage.run_id.in_(runs)),
             "notifications": select(func.count()).where(Notification.project_id == project_id),
             "tasks": select(func.count()).where(MirroredTask.project == project),

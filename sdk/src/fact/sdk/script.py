@@ -36,16 +36,13 @@ from pydantic import BaseModel, ValidationError
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        RECORD_STEP_OUTCOME,
-        SCRIPT_STEP,
-        ScriptStepInput,
-        StepNotice,
-        StepOutcomeInput,
-        spec_for,
-    )
+    from fact.core.activity_contract import RECORD_STEP_OUTCOME, SCRIPT_STEP
+    from fact.core.activity_specs import spec_for
     from fact.core.enums import NotificationType, StepExecutor, StepOutcome
-    from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult, limit_text
+    from fact.core.git_inputs import StepChangesInput
+    from fact.core.payload_text import limit_text
+    from fact.core.step_inputs import ScriptStepInput, StepNotice, StepOutcomeInput
+    from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, StepResult
     from fact.sdk.checkpoints import wip_message
     from fact.sdk.outcomes import RunEnded, step_ended
     from fact.sdk.steps import Step
@@ -116,6 +113,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
         step `failed_error`, in its record too.
         """
         handle = await run.workspace() if self.workspace else await run.runner()
+        since = await run.checkpoints.heads() if self.writes else None  # for what the step changed
         spec = ScriptStepInput(
             run_id=run.input.run_id,
             stage_id=self.id,
@@ -138,7 +136,12 @@ class Script[I: BaseModel, O: BaseModel](Step):
         finally:
             if self.writes:  # a step that did not pass commits its uncommitted work first, as WIP
                 wip = wip_message(self.id, spec.attempt, ended, stopped=run.stop_requested())
-                await run.checkpoints.checkpoint(wip=wip)
+                changes = (
+                    None if since is None else StepChangesInput(stage_id=self.id, attempt=spec.attempt, since=since)
+                )
+                await run.checkpoints.checkpoint(wip=wip, changes=changes)
+        if self.writes:
+            reported = await run.checkpoints.record_changes(reported)
         for output in reported.outputs.get("outputs", []):
             await run.lifecycle.record_output(RunOutput.model_validate(output))
         for number, notice in enumerate(reported.outputs.get("notices", []), start=1):

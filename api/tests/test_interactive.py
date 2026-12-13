@@ -14,6 +14,7 @@ from fact.core.factory_project import DEFAULT_ORGANIZATION
 from fact.core.gates import (
     SEND_MESSAGE,
     STATUS,
+    SessionAck,
     SessionAction,
     SessionActionType,
     SessionState,
@@ -47,8 +48,11 @@ class OneSession:
         return [f"{a.action}:{a.author}:{a.text or a.output or ''}" for a in self._actions]
 
     @workflow.update(name=SEND_MESSAGE)
-    def send_message(self, action: SessionAction) -> None:
+    def send_message(self, action: SessionAction) -> SessionAck:
+        """Take the action; a message after the first is queued behind the turn it started, as a running turn queues one."""
+        sends = sum(a.action == SessionActionType.SEND for a in self._actions)
         self._actions.append(action)
+        return SessionAck(queued=action.action == SessionActionType.SEND and sends > 0, replaced=sends > 1)
 
     @send_message.validator
     def _validate(self, action: SessionAction) -> None:
@@ -124,9 +128,12 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
         assert blank.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
         sent = await client.post(f"{base}/messages", json={"text": "plan the widget"})
-        assert sent.json() == {"run_id": run_id, "human_touches": 1}
+        assert sent.json() == {"run_id": run_id, "human_touches": 1, "queued": False, "replaced": False}
+        queued = await client.post(f"{base}/messages", json={"text": "and the gadget"})
+        assert (queued.json()["queued"], queued.json()["replaced"]) == (True, False)
+        assert (await client.post(f"{base}/cancel")).status_code == HTTPStatus.OK
         live = await client.get(base)
-        assert (live.json()["state"], live.json()["turns"]) == ("waiting", 2)
+        assert (live.json()["state"], live.json()["turns"]) == ("waiting", 4)
         edited = await client.put(f"{base}/output", json={"output": {"create": []}})
         assert edited.status_code == HTTPStatus.OK, edited.text
         assert (await client.post(f"{base}/commit")).status_code == HTTPStatus.OK
@@ -136,6 +143,8 @@ async def test_send_edit_commit_pause_apply_finish_and_the_sessions_state(
 
         assert await handle.result() == [
             "send:you:plan the widget",
+            "send:you:and the gadget",
+            "cancel:you:",
             "edit:you:{'create': []}",
             "commit:you:",
             "pause:you:",

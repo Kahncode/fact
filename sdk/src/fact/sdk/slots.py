@@ -14,7 +14,8 @@ Both the request and the grant survive a worker restart: the request is on the r
 history. A release or a request the API refuses is logged and the run goes on, as with any bookkeeping: the run's work
 matters more than the cap.
 
-`SlotSteps` uses the run's `input`, `activity`, `human` (its `waiting` note) and `stop_requested`.
+`SlotSteps` uses the run's `input`, `activity`, `human` (its `waiting` note), `interactive` (a turn's phase) and
+`stop_requested`.
 """
 
 from typing import TYPE_CHECKING
@@ -23,14 +24,10 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        PREPARE_WORKSPACE,
-        RECORD_RUN_SLOT,
-        SAVE_SESSION,
-        TEARDOWN_WORKSPACE,
-        RunSlotInput,
-        spec_for,
-    )
+    from fact.core.activity_contract import PREPARE_WORKSPACE, RECORD_RUN_SLOT, SAVE_SESSION, TEARDOWN_WORKSPACE
+    from fact.core.activity_inputs import RunSlotInput
+    from fact.core.activity_specs import spec_for
+    from fact.core.gates import SessionPhase
     from fact.sdk.component import Component
 
 if TYPE_CHECKING:
@@ -83,10 +80,13 @@ class SlotSteps(Component):
         if not holds:
             workflow.logger.info("the run waits for a slot")
             self.run.human.note_waiting(WAITING_FOR_SLOT)
+            self.run.interactive.note_phase(SessionPhase.WAITING_FOR_SLOT)  # a turn waits on it
+            since = workflow.now()
             try:
                 await workflow.wait_condition(lambda: self._granted)
             finally:
                 self.run.human.note_waiting(None)
+                self.run.interactive.note_slot_wait(since)
         self._asking = False
         self.holding = True
 

@@ -18,7 +18,8 @@ import pytest
 from fact.api.auth import pool_tokens
 from fact.api.event_topics import Topic
 from fact.core.auth_models import PoolToken
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select

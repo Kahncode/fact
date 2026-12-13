@@ -8,18 +8,14 @@ because of it; without a signal (a lost delivery) the next 60 s poll still finds
 import asyncio
 from datetime import datetime
 
-from fact.core.activity_contract import (
-    NOTHING_YET,
-    RECORD_GATE_ANSWERED,
-    REVIEW_POLL,
-    WAIT_FOR_REVIEW,
-    ReviewEvent,
-    WaitForReviewInput,
-)
+from fact.core.activity_contract import RECORD_GATE_ANSWERED, WAIT_FOR_REVIEW
+from fact.core.activity_specs import NOTHING_YET, REVIEW_POLL
 from fact.core.gates import GITHUB_EVENT, GitHubEvent
+from fact.core.review_inputs import ReviewEvent, WaitForReviewInput
 from fact.core.types import RunResult
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from temporalio import activity

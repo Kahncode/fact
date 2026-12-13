@@ -11,8 +11,8 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   review. A round asking for review again sends its own (`fact.sdk.change_set_flow`, one ask per review round).
 - `run_failed`: its run ended `stopped`.
 - `run_failed` and `task_held`: a later run of the same task was created (Run now releases a hold).
-- `draft_saved` (a planning run stopped idle, its draft waiting): a later run of the same task was created (Resume
-  planning, which a commit needs too), or its draft was discarded (`draft_resolved`).
+- `draft_saved` (retired 13 Dec 2026: nothing sends it, a draft waits in Chats; one sent before): a later run of the
+  same task was created (a message resumed the draft), or its draft was discarded (`draft_resolved`).
 - `task_held` (its runs', and the run-less one of a task held outside fact, `fact.api.held_notifications`): the task
   lost its hold in the task mirror (`fact:needs-human` removed, or the issue closed), as a hydrate or the task sync
   wrote it (`fact.api.mirror.store.upsert`); a run-less one also once one of the task's runs sends its own.
@@ -53,7 +53,8 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
-from fact.core.models import Notification, Run, Step, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession

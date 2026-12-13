@@ -8,13 +8,13 @@ from fact.core.activity_contract import (
     PUSH_BRANCH,
     REPORT_STATUS,
     WORKSPACE_CHANGED,
-    FileFollowUpsInput,
-    FileFollowUpsResult,
 )
 from fact.core.enums import NotificationSeverity, NotificationType, OutputType, RunOutcome, StepOutcome
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult
 from fact.core.types import RunResult, StepResult
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import STANDARD, FakeActivities, agent_sessions, checks, run_standard, workers
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, agent_sessions, checks, run_standard, workers
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

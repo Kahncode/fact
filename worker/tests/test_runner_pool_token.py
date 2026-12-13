@@ -18,7 +18,8 @@ from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.runner_auth import MACHINE_HEADER, POOL_TOKENS_HEADER, runner_headers
 from fact.core.runner_models import PoolPause, RunnerHeartbeat
 from fact.core.runner_settings import RunnerPool, RunnerSettings
-from fact.core.settings import ClaudeSettings, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ClaudeSettings
 from fact.core.types import RepoCheckout, WorkspaceSpec
 from fact.worker.activities.shell import ShellActivities, ShellStepInput
 from fact.worker.activities.workspace import WorkspaceActivities

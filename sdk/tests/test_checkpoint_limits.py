@@ -1,18 +1,25 @@
 """
 `CheckpointSteps.limit_to` and `unlimit`: a read-only limit set inside another (a `converse` in a limited step).
 
-And the WIP commits a failed step's checkpoint makes: their message, and which the handoff note names.
+And the WIP commits a failed step's checkpoint makes: their message, and which the handoff note names; and what a
+writing step changed, recorded on its outputs as counts alone.
 """
 
 from typing import Any, cast
 
 import pytest
-from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES, CheckpointResult
+from fact.core.activity_contract import BRANCH_HEADS, WORKTREE_STATES
 from fact.core.enums import StepOutcome
+from fact.core.git_inputs import CheckpointResult, StepChanges
+from fact.core.step_inputs import StepOutcomeInput
 from fact.core.types import StepResult, WorkspaceHandle
 from fact.sdk.checkpoints import CheckpointSteps, wip_message
 
 HANDLE = WorkspaceHandle(run_id="run-1", root="/w", task_queue="runner-local-1", repos={"acme/widget": "/w/widget"})
+
+
+class RunInputStub:
+    run_id = "run-1"
 
 
 class _Run:
@@ -20,6 +27,11 @@ class _Run:
 
     def __init__(self) -> None:
         self.reads = 0
+        self.input = RunInputStub()
+        self.recorded: list[tuple[str, object]] = []
+
+    async def record(self, name: str, spec: object) -> None:
+        self.recorded.append((name, spec))
 
     async def workspace(self) -> WorkspaceHandle:
         return HANDLE
@@ -75,3 +87,26 @@ def test_a_later_push_drops_the_wip_commit_it_built_on() -> None:
     checkpoints._note_wip(CheckpointResult(pushed={"a/one": "c2"}))  # noqa: SLF001 - the next step committed on top
 
     assert checkpoints.wip == {"a/two": "w2"}
+
+
+async def test_a_step_s_changes_go_on_its_outputs_as_counts_and_on_its_row_as_the_artifact() -> None:
+    run = _Run()
+    checkpoints = CheckpointSteps(cast("Any", run))
+    step = StepResult(outcome=StepOutcome.PASSED, outputs={"step_id": "s-1", "summary": "done"})
+    assert await checkpoints.record_changes(step) == step  # nothing changed: nothing recorded
+    assert run.recorded == []
+    ref = "runs/run-1/implement/1/changes.json"
+    checkpoints.changes = StepChanges(files_changed=2, lines_added=5, lines_removed=1, ref=ref)
+
+    recorded = await checkpoints.record_changes(step)
+
+    counts = {"files_changed": 2, "lines_added": 5, "lines_removed": 1}
+    assert recorded.outputs == {"step_id": "s-1", "summary": "done"} | counts
+    ((_, spec),) = run.recorded
+    assert isinstance(spec, StepOutcomeInput)
+    assert (spec.step_id, spec.outputs, spec.changes_ref, spec.outcome) == (
+        "s-1",
+        {"summary": "done"} | counts,
+        ref,
+        None,
+    )

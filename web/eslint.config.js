@@ -8,7 +8,13 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig([
-  globalIgnores(["dist", "playwright-report", "test-results", "src/api/schema.ts"]),
+  globalIgnores([
+    "dist",
+    "playwright-report",
+    "test-results",
+    "src/api/schema.ts",
+    "src/api/limits.ts",
+  ]),
   {
     files: ["**/*.{ts,tsx}"],
     extends: [
@@ -36,6 +42,11 @@ export default defineConfig([
     // "detect" calls an API ESLint 10 removed: the React version web/package.json pins.
     settings: { react: { version: "19.3" } },
     rules: { "react/no-unstable-nested-components": "error" },
+  },
+  {
+    // A test's fixtures never hot-reload: they share the component a test renders with its helpers.
+    files: ["**/*.fixtures.tsx"],
+    rules: { "react-refresh/only-export-components": "off" },
   },
   {
     // docs/ is inert (AGENTS.md): nothing imports it. Path strings that name it are scripts/docs_inert.py's.

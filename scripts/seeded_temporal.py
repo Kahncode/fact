@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from http import HTTPStatus
 
+import seeded_chats
 import seeded_edit
 import seeded_planning
 from fact.api.app import create_app
@@ -68,7 +69,11 @@ class _SeededHandle:
         """Answer the status query a running run's page polls: the seeded runs report nothing beyond their rows."""
         if name != STATUS:
             raise HTTPException(HTTPStatus.NOT_IMPLEMENTED, f"the seeded API has no {name}")
-        session = seeded_edit.status(self._workflow_id) or seeded_planning.status(self._workflow_id)
+        session = (
+            seeded_edit.status(self._workflow_id)
+            or seeded_planning.status(self._workflow_id)
+            or seeded_chats.status(self._workflow_id)
+        )
         return WorkflowStatus(session=session)
 
 

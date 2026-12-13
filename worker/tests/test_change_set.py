@@ -11,14 +11,14 @@ from pathlib import Path
 import httpx
 import pytest
 from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, AppRunGitHub, FakeGitHub, private_key
-from fact.core.activity_contract import PushBranchInput
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github import GitHubApp, GitHubAuthError
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities, OpenChangeSetInput
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.workspace import WorkspaceActivities
-from fact.worker.git_push import auth_header
+from fact.worker.git_token import auth_header
 from fact.worker.pr_body import FOOTER_MARKER
 from fact.worker.reporting import StepReporter
 from fact.worker.run_github import ApiGitHub

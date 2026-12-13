@@ -51,6 +51,22 @@ export function runQuery(runId: string) {
   });
 }
 
+/** The run's scores (docs/spec/21-experiments-and-benchmarks.md, Measures): named numbers its scorers wrote. */
+export function runScoresQuery(runId: string) {
+  return queryOptions({
+    queryKey: ["runs", "scores", runId],
+    queryFn: async () => {
+      const { data, error } = await api.GET("/api/v1/runs/{run_id}/scores", {
+        params: { path: { run_id: runId } },
+      });
+      if (error) {
+        throw new Error("could not load the run's scores", { cause: error });
+      }
+      return data;
+    },
+  });
+}
+
 /** The workflow's own view: the open gate, why it waits, the instructions still queued. Only while it runs. */
 export function liveStatusQuery(runId: string, active: boolean) {
   return queryOptions({

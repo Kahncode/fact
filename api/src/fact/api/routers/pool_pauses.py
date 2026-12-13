@@ -25,7 +25,7 @@ from fact.api.auth.policy import pool_writer
 from fact.api.authors import LOCAL_AUTHOR, author_of
 from fact.api.deps import get_session
 from fact.api.pools import all_pools
-from fact.api.project_problems import keep_soon
+from fact.api.project_problem_inbox import keep_soon
 from fact.api.scheduler import start_ready
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import find_pool, pool_key
@@ -36,11 +36,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 router = APIRouter(prefix="/api/v1")
 
 Session = Annotated[AsyncSession, Depends(get_session)]
+PAUSE_REASON_MAX_CHARS = 2000  # a person's or a runner's reason; longer is refused (422), never cut
 
 
 class PauseIn(BaseModel):
     until: datetime | None = None  # a runner's, required (an offset-less time is UTC); a person's pause has none
-    reason: str = Field(min_length=1, max_length=2000)
+    reason: str = Field(min_length=1, max_length=PAUSE_REASON_MAX_CHARS)
 
 
 class PauseSet(BaseModel):

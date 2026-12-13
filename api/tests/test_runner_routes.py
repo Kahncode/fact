@@ -42,6 +42,7 @@ def _scoped(run_id: str, step_id: int) -> list[Call]:
         ("PATCH", f"{log}?offset=0", None),
         ("HEAD", log, None),
         ("POST", "/api/v1/artifact-urls", {"key": log.removeprefix("/api/v1/artifacts/"), "method": "PUT"}),
+        ("POST", "/api/v1/artifact-writes", {"key": log.removeprefix("/api/v1/artifacts/")}),
         ("POST", f"/api/v1/runner/runs/{run_id}/github-token", {"access": "read", "repositories": ["Kahncode/fact"]}),
         ("PUT", "/api/v1/runner/heartbeat", {"machine_id": "pc", "pools": [{"pool": OWN, "slots": 1, "free": 1}]}),
         ("POST", "/api/v1/runner/notifications", REFUSAL),

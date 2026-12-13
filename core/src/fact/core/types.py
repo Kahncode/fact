@@ -5,13 +5,14 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 `ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
 """
 
-import re
 from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
+from fact.core.classification import ClassifyPaths
 from fact.core.conversation import RunInstruction
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
+from fact.core.payload_text import limit_text
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.run_end import RunEnd
 from fact.core.step_defaults import StepDefaultsConfig
@@ -29,76 +30,6 @@ Priority = Literal["urgent", "high", "medium", "low"]  # highest first
 PRIORITIES: tuple[Priority, ...] = ("urgent", "high", "medium", "low")
 
 SUMMARY_MAX_BYTES = 2048
-
-
-def limit_text(s: str, max_bytes: int) -> str:
-    """Cut `s` to at most `max_bytes` of UTF-8, on a character boundary. Use for any text that goes in a payload."""
-    if max_bytes <= 0:
-        return ""
-    encoded = s.encode("utf-8")
-    if len(encoded) <= max_bytes:
-        return s
-    return encoded[:max_bytes].decode("utf-8", errors="ignore")
-
-
-CUT_MARKER = "[fact cut this text"  # starts every notice `cut_text` adds, so a reader can tell a cut input
-
-
-def cut_text(  # noqa: PLR0913 - the notice's parts, each a keyword
-    s: str, max_bytes: int, *, tail: bool = False, whole: str = "", total: int | None = None, cut: str = ""
-) -> str:
-    """
-    Cut `s` to at most `max_bytes` of UTF-8 (`tail`: keep its end), saying so in a notice inside the text.
-
-    For text an agent is given: it is never cut silently, the agent reads the notice, and the agent step records a
-    warning for each value carrying `CUT_MARKER`. `whole` says where the whole text is, when it is kept somewhere;
-    `total` is the whole text's size in bytes when `s` is already only part of it (a command's last lines), and `cut`
-    then says what of it was left out, when that is not simply its start or end (a CI log's lines away from the failure).
-    """
-    encoded = s.encode("utf-8")
-    size = len(encoded) if total is None else total
-    if size <= max_bytes:
-        return s
-    where = f"; the whole text is {whole}" if whole else ""
-
-    def notice(kept: int) -> str:
-        part = cut or f"its {'start' if tail else 'end'}"
-        return f"{CUT_MARKER}: {part} is cut, {kept} of {size} bytes kept, the limit is {max_bytes}{where}]"
-
-    budget = max(0, max_bytes - len(notice(max_bytes).encode("utf-8")) - 2)
-    kept = (encoded[max(0, len(encoded) - budget) :] if tail else encoded[:budget]).decode("utf-8", errors="ignore")
-    note = notice(len(kept.encode("utf-8")))
-    return f"{note}\n\n{kept}" if tail else f"{kept}\n\n{note}"
-
-
-# Untrusted text fact puts in a prompt (CI logs, check output) goes in one block, which the prompt calls data, never
-# instructions (`docs/spec/14-dogfooding-and-safety.md`, Security strategy, layer 4).
-UNTRUSTED_TAG = "untrusted-data"
-UNTRUSTED_OPEN = f"<{UNTRUSTED_TAG}>"
-UNTRUSTED_CLOSE = f"</{UNTRUSTED_TAG}>"
-_DELIMITER = re.compile(rf"<(?=\s*/?\s*{UNTRUSTED_TAG})", re.IGNORECASE)  # anything that could open or close a block
-_SOURCE_MAX_BYTES = 512
-
-
-def _inert(text: str) -> str:
-    """Escape every `<` that starts a block delimiter, in any case or spacing, so the text cannot end its block."""
-    return _DELIMITER.sub("&lt;", text)
-
-
-def untrusted_block(source: str, text: str, max_bytes: int | None = None, *, tail: bool = False) -> str:
-    """
-    Wrap untrusted `text` in the untrusted-data block, after a line saying where it came from (`source`).
-
-    The text cannot end the block early: every delimiter in it, and in `source` (which may carry a CI job's name), is
-    escaped. With `max_bytes`, the text is cut (`cut_text`, `tail`: keep its end) so the whole block fits; never cut
-    the block itself afterwards, which would drop its closing delimiter.
-    """
-    origin = limit_text(" ".join(source.split()), _SOURCE_MAX_BYTES)
-    head, foot = f"{UNTRUSTED_OPEN}\nsource: {_inert(origin)}\n\n", f"\n{UNTRUSTED_CLOSE}"
-    body = _inert(text)
-    if max_bytes is not None:
-        body = cut_text(body, max(0, max_bytes - len(f"{head}{foot}".encode())), tail=tail)
-    return f"{head}{body}{foot}"
 
 
 class _Model(BaseModel):
@@ -136,6 +67,9 @@ class WorkspaceSpec(_Model):
     # a light workspace: each repository a worktree of the runner's repository cache, after a fetch, never a fresh
     # clone; prepared past the pool's cap (`past_cap_queue`), since a person waits on it
     light: bool = False
+    # a chat's light workspace (planning, AI edit): a session folder in its pool's shared light sandbox, deleted at
+    # every end of its run (`fact.core.light_sandbox`)
+    chat: bool = False
 
 
 class BranchHead(_Model):
@@ -165,6 +99,10 @@ class WorkspaceHandle(_Model):
     remote_heads: dict[str, BranchHead] = Field(default_factory=dict)
     # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
     job_started_at: datetime | None = None
+    # on `docker`, a chat's: the pool's shared light container its session folder (`root`) is in; None: the run's own
+    container: str | None = None
+    # how long its container took to start, when preparing it started one (`docker`): an interactive turn's timings
+    container_start_ms: int | None = None
 
 
 class Usage(_Model):
@@ -276,11 +214,15 @@ class RunInput(_Model):
     # a `github` pool's `job_deadline_margin`: this close to the job's limit the run starts no step and ends `needs_human`
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
+    classify: ClassifyPaths = Field(default_factory=ClassifyPaths)  # the project's `classify:` paths
     # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
     idle_stop: timedelta = timedelta(minutes=30)
     # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
     # it, and falls back to a new session (the handoff and the stored proposal) when its file is missing
     resumed_session: SavedSession | None = None
+    # a chat resumed by a person's message (`docs/spec/08-planning.md`, Drafts): its interactive step records it in the
+    # conversation and makes it its first turn's prompt (the restored session's, or after a new session's context)
+    resume_message: RunInstruction | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI

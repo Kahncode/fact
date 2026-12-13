@@ -25,3 +25,4 @@ Read only the sections a task points you to.
 | [18-sources.md](18-sources.md) | Links |
 | [19-cloud.md](19-cloud.md) | M5: hosted control plane on Railway and Supabase, runner connectivity and credentials, auth on every route, webhooks |
 | [20-site.md](20-site.md) | The site on sofact.dev: hosting, `site/`, the landing page's sections, the look, illustrations, signup and privacy, the docs plan, the self-updating page, approved mockups |
+| [21-experiments-and-benchmarks.md](21-experiments-and-benchmarks.md) | Measures and scores, scorers as project code, experiments (exposure, analysis agent, ship through AI edit), dry runs, benchmark tasks and their timeline |

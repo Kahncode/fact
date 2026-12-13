@@ -9,7 +9,14 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor
-    from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
+    from fact.core.gates import (
+        QueuedMessage,
+        SessionAction,
+        SessionActionType,
+        SessionPhase,
+        SessionState,
+        SessionStatus,
+    )
     from fact.core.harness_spec import Harness
     from fact.sdk.interactive_turns import commit_refusal, edit_refusal
     from fact.sdk.script import Script
@@ -97,6 +104,8 @@ class Session:
     commit_error: str | None = None  # why the last commit failed, until the next action
     check_passed: bool | None = None  # the last check after a turn passed (`Interactive.check`); None: not run yet
     check_summary: str | None = None
+    phase: SessionPhase | None = None  # where the running turn is (`state` thinking)
+    queued: QueuedMessage | None = None  # the message sent while a turn ran: the next turn's, once this one ends
 
     def refusal(self, task_key: str) -> str | None:
         """Say why the commit cannot run now; None when it can."""
@@ -123,16 +132,31 @@ class Session:
             commit_error=self.commit_error,
             check_passed=self.check_passed,
             check_summary=self.check_summary,
+            phase=self.phase if self.state == SessionState.THINKING else None,
+            queued=self.queued,
         )
 
 
-def action_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:  # noqa: PLR0911
-    """Say why the step cannot take `action` now; None when it can. `task_key`: the run's task, a commit's subject."""
+def action_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:
+    """
+    Say why the step cannot take `action` now; None when it can. `task_key`: the run's task, a commit's subject.
+
+    A message while a turn runs is taken (queued, `Session.queued`); Cancel only while one is queued.
+    """
+    if action.action == SessionActionType.SEND and not action.text.strip():
+        return "the message is blank"
+    if action.action == SessionActionType.CANCEL:
+        return None if session.queued is not None else "no message is queued"
+    if action.action == SessionActionType.SEND and session.state == SessionState.THINKING:
+        return None  # queued behind the turn
     if session.state != SessionState.WAITING:
         return f"the step is {session.state}: wait for it to finish"
+    return _waiting_refusal(session, action, task_key)
+
+
+def _waiting_refusal(session: Session, action: SessionAction, task_key: str) -> str | None:  # noqa: PLR0911
+    """Say why the step, waiting for the person, cannot take `action`; None when it can."""
     match action.action:
-        case SessionActionType.SEND if not action.text.strip():
-            return "the message is blank"
         case SessionActionType.EDIT:
             return edit_refusal(session.step.output, session.step.id, action.output)
         case SessionActionType.COMMIT if session.commit is None:

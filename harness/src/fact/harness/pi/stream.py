@@ -3,13 +3,17 @@ Pi's JSON event stream (`pi --mode json`), read into fact's events and the sessi
 
 Each line is one Pi event. The session header (`type: session`) gives the session id; an assistant `message_end`
 gives the agent's text and that model call's usage (tokens, cache reads and writes, cost in USD, as Pi reports them);
-`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn. The
+`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn; the
+model each assistant message names is the one that served it (the last one kept). The
 answer is the `details` of the last `submit_answer` call that did not fail (`fact.harness.pi.extension`).
 
 Pi retries a transient provider error itself (`auto_retry_start`); one it gives up on ends the session with an
 assistant message whose `stopReason` is `error` and whose `errorMessage` says why, and a key it cannot find stops it
 before the session starts, on stderr. That text decides `credential_error` (an invalid or missing key) and
 `rate_limited` (a usage or rate limit, its reset read from the text when it gives one).
+
+A retry (`auto_retry_start`) and a compaction (`compaction_start`) are each a progress line and a notice; an event type
+not read here (`EVENT_TYPES`) is an `unknown` notice, once per type (`fact.harness.notices`).
 """
 
 import json
@@ -20,6 +24,7 @@ from typing import Any
 from fact.core.claude_usage import MILLIS_THRESHOLD
 from fact.core.harness_protocol import (
     MessageEvent,
+    NoticeEvent,
     ProgressEvent,
     SessionEnd,
     SessionEvent,
@@ -28,6 +33,7 @@ from fact.core.harness_protocol import (
     UsageEvent,
 )
 from fact.core.types import Usage
+from fact.harness.notices import UnknownTypes
 from fact.harness.pi.extension import SUBMIT_TOOL
 from pydantic import BaseModel
 
@@ -42,6 +48,14 @@ LIMIT_RE = re.compile(
     r"usage[ _]?limit|rate[ _-]?limit|too many requests|limit reached|limit exceeded|quota|out of budget"
     r"|insufficient[ _](?:credits|balance)|resource[ _]?exhausted|(?<![a-z0-9])(?:402|429)(?![a-z0-9])",
     re.IGNORECASE,
+)
+# The event types read here or knowingly passed over: the agent's and turns' bounds, partial messages and tool updates,
+# a retry's or compaction's end (its start says it), the steering queue
+EVENT_TYPES = frozenset(
+    {"session", "agent_start", "agent_end", "agent_settled", "turn_start", "turn_end", "queue_update"}
+    | {"message_start", "message_update", "message_end"}
+    | {"tool_execution_start", "tool_execution_update", "tool_execution_end"}
+    | {"auto_retry_start", "auto_retry_end", "compaction_start", "compaction_end"}
 )
 _ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
 _EPOCH_RE = re.compile(r"\"?(?:resets?_?at|reset_time)\"?\s*[:=]\s*(\d{9,13})", re.IGNORECASE)
@@ -79,6 +93,18 @@ def error_end(text: str) -> SessionEnd:
     if LIMIT_RE.search(text):
         return "rate_limited"
     return "error"
+
+
+def _retry_notice(event: dict[str, Any]) -> NoticeEvent:
+    """Return the notice of a model call Pi tries again: rate limited or failed, when and which attempt."""
+    error = str(event.get("errorMessage") or "")
+    text = "Rate limited" if LIMIT_RE.search(error) else "API request failed"
+    if isinstance(delay := event.get("delayMs"), int | float):
+        text += f" · retrying in {max(1, round(delay / 1000))} s"
+    attempt, most = event.get("attempt"), event.get("maxAttempts")
+    if isinstance(attempt, int) and isinstance(most, int):
+        text += f" (attempt {attempt} of {most})"
+    return NoticeEvent(notice_type="api_retry", severity="warning", text=f"{text}: {error}" if error else text)
 
 
 def parse_line(line: str) -> dict[str, Any] | None:
@@ -119,10 +145,12 @@ class Stream:
         self.final_message = ""
         self.stop_reason = "no_message"  # the last assistant message's `stopReason`
         self.error = ""  # the last assistant message's `errorMessage`, when it ended in error
+        self.served_model: str | None = None  # the model the last assistant message naming one names
         self._tokens = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
         self._cost: float | None = None
         self._peak: int | None = None
         self._announced: str | None = None
+        self._unknown = UnknownTypes("Pi")
 
     def events(self, event: dict[str, Any]) -> list[BaseModel]:
         kind = event.get("type")
@@ -151,8 +179,12 @@ class Stream:
                     text=f"Pi retries the model call (attempt {event.get('attempt')}): {event.get('errorMessage')}"
                 )
             )
+            out.append(_retry_notice(event))
         elif kind == "compaction_start":
             out.append(ProgressEvent(text=f"Pi compacts the session's context ({event.get('reason')})"))
+            out.append(NoticeEvent(notice_type="compaction", text=f"Context compacting ({event.get('reason')})"))
+        elif isinstance(kind, str) and kind and kind not in EVENT_TYPES:
+            out += self._unknown.events(kind)
         return out
 
     def _message(self, message: dict[str, Any]) -> list[BaseModel]:
@@ -164,6 +196,8 @@ class Stream:
             self.final_message = text
             out.append(MessageEvent(role="assistant", text=text))
         self.stop_reason = str(message.get("stopReason") or "unknown")
+        if isinstance(model := message.get("model"), str) and model:
+            self.served_model = model
         error = message.get("errorMessage")
         self.error = error if self.stop_reason == "error" and isinstance(error, str) else ""
         if isinstance(usage := message.get("usage"), dict):

@@ -14,6 +14,7 @@ from fact.api.routers import (
     ai_edit,
     artifacts,
     auth,
+    chats,
     github_dispatches,
     github_jobs,
     github_webhook,
@@ -21,6 +22,7 @@ from fact.api.routers import (
     human,
     insights,
     interactive,
+    notification_inbox,
     notifications,
     onboarding,
     open_tasks,
@@ -35,6 +37,7 @@ from fact.api.routers import (
     project_settings,
     project_task_drop,
     project_task_labels,
+    project_task_ready,
     project_task_sync,
     project_tasks,
     project_tracker,
@@ -43,8 +46,10 @@ from fact.api.routers import (
     repository_setup,
     route_holds,
     run_outputs,
+    run_scores,
     run_slots,
     run_start,
+    runner_bases,
     runner_github,
     runner_github_jobs,
     runner_heartbeat,
@@ -68,9 +73,9 @@ from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
 from fact.core.factory_sha import UNKNOWN, factory_sha
+from fact.core.held_secrets import held_from_settings
 from fact.core.logging import configure_logging
 from fact.core.s3_artifacts import open_store
-from fact.core.secrets import held_from_settings
 from fact.core.settings import Settings, get_settings
 from fact.core.version import VERSION
 from fastapi import FastAPI
@@ -134,11 +139,13 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         runs,
         run_slots,
         run_outputs,
+        run_scores,
         human,
         interactive,
         artifacts,
         presigned,
         notifications,
+        notification_inbox,
         scheduler,
     ):
         mount(app, module.router)
@@ -148,8 +155,10 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         tasks,
         open_tasks,
         project_tasks,
+        project_task_ready,
         planning,
         planning_drafts,
+        chats,
         ai_edit,
         project_task_labels,
         project_task_drop,
@@ -164,6 +173,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         github_jobs,
         github_dispatches,
         runner_projects,
+        runner_bases,
         temporal_tokens,
         version,
         upgrades,

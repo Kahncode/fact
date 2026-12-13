@@ -10,7 +10,8 @@ from fact.cli.generations import Generations
 from fact.cli.processes import ChildSpec
 from fact.cli.supervisor import Changes
 from fact.core import generations
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from follow_fakes import HOME, NEW, NEWER, OLD, Clock, Remote, make_workers, worker_specs
 from follow_fakes import started as _started
 

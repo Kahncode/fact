@@ -12,9 +12,9 @@ from http import HTTPStatus
 import pytest
 from fact.core.gates import GateAnswer, GateDecision
 from httpx import AsyncClient
+from onboarding_env import HOME, NAME
 from task_repo import PROJECT_YAML
 from test_onboarding_choices import FakeTemporal, LabelledHome, ada, github, temporal  # noqa: F401 - fixtures
-from test_project_onboarding import HOME, NAME
 
 MACHINE = "pc-1"
 

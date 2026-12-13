@@ -236,6 +236,7 @@ noscript { display: block; padding: 24px; }
 .fx-switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 3px; background: var(--paper-raised); transition: left .15s; }
 .fx-switch.on .track { background: var(--sage); } .fx-switch.on .track::after { left: 14px; }
 .fx-help { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-help.err { color: var(--status-failed); }
+.fx-limit { display: flex; align-items: flex-start; gap: 8px; } .fx-count { margin-left: auto; flex-shrink: 0; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--muted-foreground); } .fx-count.err { color: var(--status-failed); }
 .fx-ctabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .fx-ctabs button { padding: 4px 10px; border: 0; border-radius: var(--radius); background: none; color: var(--ink-muted); font: 14px/20px var(--font-sans); cursor: pointer; }
 .fx-ctabs button:hover { background: var(--accent); color: var(--ink); } .fx-ctabs button[aria-selected="true"] { background: var(--secondary); color: var(--ink); font-weight: 500; }
@@ -245,6 +246,27 @@ noscript { display: block; padding: 24px; }
 .fx-instr { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; }
 .fx-instr.queued { border-style: dashed; } .fx-instr .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; } .fx-instr .meta b { color: var(--foreground); font-weight: 500; }
 .fx-instr .text { overflow-x: auto; white-space: pre; padding-bottom: 4px; }
+.fx-notice { display: flex; align-items: baseline; gap: 8px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius); background: var(--paper-sunken); color: var(--muted-foreground); font: 12px/18px var(--font-mono); }
+.fx-notice.warning { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--ink); }
+.fx-notice.error { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
+.fx-notice.unknown { background: none; border: 1px dashed var(--border); }
+.fx-latest-wrap { position: relative; max-width: 520px; }
+.fx-latest-wrap .fx-log { height: 140px; overflow: hidden; }
+.fx-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 12px; gap: 4px; border-radius: var(--radius); font-size: 12px; box-shadow: var(--shadow-popover); }
+.fx-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fx-tsearch { display: inline-flex; align-items: center; gap: 6px; height: 28px; width: 160px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--ink); font-size: 13px; }
+.fx-tpos { font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-errors { display: inline-flex; align-items: center; height: 28px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); color: var(--status-failed); font-size: 12px; font-weight: 600; overflow: hidden; }
+.fx-errors > span { padding: 0 10px; }
+.fx-errors .steps { display: flex; height: 100%; padding: 0; border-left: 1px solid color-mix(in oklab, var(--status-failed) 30%, transparent); }
+.fx-errors button { all: unset; display: inline-flex; align-items: center; padding: 0 6px; font-size: 14px; cursor: pointer; }
+.fx-errors button:hover { background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-trow { display: flex; align-items: baseline; gap: 10px; }
+.fx-trow .n { width: 28px; flex-shrink: 0; text-align: right; font: 11px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .m { font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .failed { color: var(--status-failed); font-weight: 600; }
+.fx-fcall { border-radius: 4px; padding: 1px 4px; background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--status-failed); font: 12px/18px var(--font-mono); }
+.fx-flash { border-radius: var(--radius); box-shadow: 0 0 0 2px color-mix(in oklab, var(--status-failed) 60%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
@@ -298,6 +320,16 @@ noscript { display: block; padding: 24px; }
 .fx-seg button:hover { color: var(--ink); }
 .fx-seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 500; box-shadow: var(--shadow-sm); }
 .fx-seg b { font: 700 12px/16px var(--font-mono); }
+.fx-count-pill { margin-left: 2px; padding: 0 6px; border-radius: 999px; background: var(--sage-soft); color: var(--sage-ink); font: 700 12px/16px var(--font-mono); }
+.fx-chats { display: flex; flex-direction: column; gap: 2px; width: 300px; margin: 0; padding: 0; list-style: none; }
+.fx-chats li { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: var(--radius); }
+.fx-chats li:hover { background: color-mix(in srgb, var(--paper-sunken) 60%, transparent); }
+.fx-chats li[aria-current] { background: var(--sage-soft); }
+.fx-chats .fx-dot { width: 8px; height: 8px; margin-top: 6px; }
+.fx-chats .body { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; font-size: 14px; }
+.fx-chats .body .state { font-size: 12px; font-weight: 500; }
+.fx-chats .body .last { color: var(--ink-muted); font-size: 12px; }
+.fx-chats .side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; color: var(--muted-foreground); font-size: 12px; white-space: nowrap; }
 .fx-field { height: 36px; min-width: 0; padding: 0 12px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--foreground); font: 14px/20px var(--font-sans); transition: border-color .15s; }
 .fx-field.sm { height: 32px; padding: 0 10px; } .fx-field.mono { font-family: var(--font-mono); }
 .fx-field::placeholder { color: var(--ink-muted); }
@@ -431,6 +463,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <body data-view="both" data-theme="light">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
   <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></symbol>
@@ -572,7 +605,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
     <div class="stack" style="gap:16px">
       <div class="stack" style="gap:6px"><span class="fx-label">Hierarchy: primary, secondary, tertiary, destructive</span><div class="row"><button class="fx-btn default">Run now</button><button class="fx-btn secondary">Add instruction</button><button class="fx-btn tertiary">Mark ready</button><button class="fx-btn destructive">Stop run</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">A confirm pair: the dismissal is secondary, never bare text</span><div class="row"><button class="fx-btn secondary">Cancel</button><button class="fx-btn default">Save changes</button></div></div>
-      <div class="stack" style="gap:6px"><span class="fx-label">Every call to action has its icon, one per meaning: the planning composer, then its draft's actions</span><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-pause"/></svg>Pause</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-send"/></svg>Send</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-check"/></svg>Commit plan</button></div><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard draft</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Resume planning</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-plus"/></svg>New task</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Continue</button></div><div class="row"><button class="fx-btn destructive"><svg class="fx-icon"><use href="#i-ban"/></svg>Drop</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-user-check"/></svg>Confirm</button><button class="fx-btn secondary" disabled><svg class="fx-icon"><use href="#i-user-check"/></svg>Confirm</button></div><p class="note">Icons in <code>icons.ts</code>: <code>drop</code> (Ban: Drop a task, closed as not planned, a form and no confirmation), <code>delete</code> (Trash), <code>held</code> (Pause), <code>send</code> (SendHorizontal; Answer on a question gate), <code>done</code> (CircleCheck: Commit plan, Done on a held task or an action gate, a finished run), <code>stop</code> (CircleStop: Stop a run, on its page and on a gate's card), <code>needsHuman</code> (Hand: Needs human action) and <code>question</code> (MessageCircleQuestionMark: Needs instruction), the two needs' icons on an Inbox row, its chip and the Needs you card, <code>ai</code> (Plan, Resume planning, Continue), <code>add</code> (New task), <code>confirm</code> (UserCheck: Confirm a repository a project names, disabled with its reason for whom GitHub does not show as its admin).</p></div>
+      <div class="stack" style="gap:6px"><span class="fx-label">Every call to action has its icon, one per meaning: the planning composer, then its draft's actions</span><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-pause"/></svg>Pause</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-send"/></svg>Send</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-check"/></svg>Commit plan</button></div><div class="row"><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-trash"/></svg>Discard draft</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Open draft</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-plus"/></svg>New task</button><button class="fx-btn default"><svg class="fx-icon"><use href="#i-ai"/></svg>Continue</button></div><div class="row"><button class="fx-btn destructive"><svg class="fx-icon"><use href="#i-ban"/></svg>Drop</button><button class="fx-btn secondary"><svg class="fx-icon"><use href="#i-user-check"/></svg>Confirm</button><button class="fx-btn secondary" disabled><svg class="fx-icon"><use href="#i-user-check"/></svg>Confirm</button></div><p class="note">Icons in <code>icons.ts</code>: <code>drop</code> (Ban: Drop a task, closed as not planned, a form and no confirmation), <code>delete</code> (Trash), <code>held</code> (Pause), <code>send</code> (SendHorizontal; Answer on a question gate), <code>done</code> (CircleCheck: Commit plan, Done on a held task or an action gate, a finished run), <code>stop</code> (CircleStop: Stop a run, on its page and on a gate's card), <code>needsHuman</code> (Hand: Needs human action) and <code>question</code> (MessageCircleQuestionMark: Needs instruction), the two needs' icons on an Inbox row, its chip and the Needs you card, <code>ai</code> (Plan, Open draft, Continue, Chats and New chat), <code>add</code> (New task), <code>confirm</code> (UserCheck: Confirm a repository a project names, disabled with its reason for whom GitHub does not show as its admin).</p></div>
       <div class="stack" style="gap:6px"><span class="fx-label">Sizes</span><div class="row"><button class="fx-btn default sm">Small 32</button><button class="fx-btn default">Default 36</button><button class="fx-btn default lg">Large 40</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">States</span><div class="row"><button class="fx-btn default" disabled aria-busy="true"><svg class="fx-icon fx-spin"><use href="#i-spin"/></svg>Starting</button><button class="fx-btn default" disabled>Disabled</button><button class="fx-btn tertiary" disabled>Disabled</button><button class="fx-btn secondary" disabled>Disabled</button><button class="fx-btn secondary is-focus">Focus ring</button></div></div>
       <div class="stack" style="gap:6px"><span class="fx-label">Icon-only (ghost is allowed here), and link</span><div class="row"><button class="fx-btn ghost icon-xs" aria-label="Copy (icon-xs, 28 px)"><svg class="fx-icon"><use href="#i-copy"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Search"><svg class="fx-icon"><use href="#i-search"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Copy"><svg class="fx-icon"><use href="#i-copy"/></svg></button><button class="fx-btn ghost icon-sm" aria-label="Close"><svg class="fx-icon"><use href="#i-close"/></svg></button><button class="fx-btn secondary icon-sm" aria-label="Retry"><svg class="fx-icon"><use href="#i-retry"/></svg></button><button class="fx-btn link">Open on GitHub</button></div></div>
@@ -641,6 +674,8 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       <div class="stack" style="gap:4px"><label class="fx-label">Focus, error, disabled</label><div class="row"><input class="fx-field is-focus" style="width:130px" value="Focused"><input class="fx-field error" style="width:130px" value="Invalid"><input class="fx-field" style="width:130px" value="Disabled" disabled></div><span class="fx-help err">A project with this name exists.</span></div>
       <div class="row"><div style="position:relative"><svg class="fx-icon" style="position:absolute;left:10px;top:8px;color:var(--ink-muted)"><use href="#i-search"/></svg><input class="fx-field sm" style="width:220px;padding-left:32px" placeholder="Filter tasks…"></div><span class="fx-selectwrap"><select class="fx-field sm"><option>All priorities</option><option>Urgent</option></select><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4z"/></svg></span></div>
       <textarea class="fx-field" rows="2" placeholder="Add an instruction for the next agent step…"></textarea>
+      <div class="stack" style="gap:4px;max-width:420px"><label class="fx-label">Limit: near it, a counter</label><textarea class="fx-field" rows="2">The deploy key is set; rerun the checks and merge once green.</textarea><span class="fx-limit"><span class="fx-count">3,702 / 4,000</span></span></div>
+      <div class="stack" style="gap:4px;max-width:420px"><label class="fx-label">Limit: past it, invalid and the submit off</label><textarea class="fx-field error" rows="2">The deploy key is set; rerun the checks and merge once green, then…</textarea><span class="fx-limit"><span class="fx-help err">Too long: 4,000 characters at most, this has 4,312.</span><span class="fx-count err">4,312 / 4,000</span></span><div class="row"><button class="fx-btn default sm" disabled><svg class="fx-icon"><use href="#i-check"/></svg>Approve</button><button class="fx-btn secondary sm" disabled><svg class="fx-icon"><use href="#i-x"/></svg>Reject</button></div></div>
       <div class="row" style="gap:20px"><label class="fx-opt"><input class="fx-check" type="checkbox" checked> Auto-merge</label><label class="fx-opt"><input class="fx-check" type="checkbox"> Draft</label><label class="fx-opt"><input class="fx-radio" type="radio" name="r" checked> Squash</label><label class="fx-opt"><input class="fx-radio" type="radio" name="r"> Merge</label></div>
       <div class="stack" style="gap:8px;max-width:340px"><div class="fx-switch on"><span>Ready<span class="cap"> · the scheduler may start it</span></span><span class="track"></span></div><div class="fx-switch"><span>Planned<span class="cap"> · not approved yet</span></span><span class="track"></span></div></div>
       <div class="row"><div class="fx-seg" role="group" aria-label="View"><button aria-pressed="true">Queue <b>12</b></button><button aria-pressed="false">All tasks <b>86</b></button><button aria-pressed="false">Scheduled</button></div></div>
@@ -686,18 +721,34 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <section id="nav">
   <header>
     <h2>Navigation</h2>
-    <p>A project's tabs, like a GitHub repository's; Settings sits apart. The active tab is circled by hand: the one place the pencil touches navigation. Inside a tab, a left sidebar (<code>SideNav</code>) picks the view.</p>
+    <p>A project's tabs, like a GitHub repository's; Settings sits apart. Chats, after Inbox, carries the <code>ai</code> icon and the Your turn count; Home has its own two tabs, Overview and Chats. The active tab is circled by hand: the one place the pencil touches navigation. Inside a tab, a left sidebar (<code>SideNav</code>) picks the view.</p>
   </header>
   <div class="pair"><div class="specimen">
     <ul class="fx-tabs" style="padding-left:20px">
       <li><a href="#nav" aria-current="page"><svg class="fx-icon"><use href="#i-home"/></svg>Home<svg class="loop" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M44 3.2 C 72 2, 96.5 8, 97 19.5 C 97.5 31, 75 37.8, 50 37.5 C 25 37.2, 2.5 31.5, 3 20 C 3.4 9.5, 26 2.4, 57 4.6" stroke-width="1.7" vector-effect="non-scaling-stroke"/><path d="M30 5.5 C 50 3, 80 4.2, 93 12" stroke-width="1.1" opacity=".7" vector-effect="non-scaling-stroke"/></svg></a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-inbox"/></svg>Inbox</a></li>
+      <li><a href="#nav"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-count-pill">1</span></a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-tasks"/></svg>Tasks</a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-runs"/></svg>Runs</a></li>
       <li><a href="#nav"><svg class="fx-icon"><use href="#i-chart"/></svg>Insights</a></li>
       <li class="apart"><a href="#nav"><svg class="fx-icon"><use href="#i-settings"/></svg>Settings</a></li>
     </ul>
     <div class="row" style="margin-top:16px;padding-left:20px"><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">3</span></span><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">12</span></span><span class="fx-badge"><svg viewBox="0 0 40 40" preserveAspectRatio="none"><path class="blob" d="M20 2 C 31 1, 39 9, 38 20 C 38 31, 30 39, 19 38 C 8 38, 1 30, 2 19 C 3 9, 10 3, 20 2 Z"/><path d="M14 4 C 26 0, 39 7, 38 21 C 37 33, 27 40, 16 37 C 5 34, 0 24, 4 13 C 6 8, 10 5, 17 3" fill="none" stroke="var(--ink)" stroke-width="1.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span style="position:relative">99+</span></span><span class="cap">The inbox badge, a hand-drawn blob. 24 px high and as wide as its digits need (3, 12, 99+). In dark the blob is the amber at 38% over the page (token <code>badge-fill</code>).</span></div>
+  </div></div>
+  <h3 class="sub">Chats</h3>
+  <div class="pair"><div class="specimen">
+    <div class="stack" style="gap:8px;width:300px">
+      <div class="row"><b style="font-family:var(--font-heading);font-size:18px">Chats</b><button class="fx-btn default sm" style="margin-left:auto"><svg class="fx-icon"><use href="#i-ai"/></svg>New chat</button></div>
+      <div class="fx-seg"><button aria-pressed="true">All <b>4</b></button><button>Your turn <b>1</b></button></div>
+      <ul class="fx-chats">
+        <li aria-current="true"><i class="fx-dot queued"></i><span class="body"><span>Group runs by workflow</span><span class="state" style="color:var(--ink-muted)">Draft</span><span class="last">Which view first?</span></span><span class="side">2 h ago<span class="fx-tag muted">plan</span></span></li>
+        <li><i class="fx-dot passed"></i><span class="body"><b style="font-weight:600">Retry flaky checks once</b><span class="state" style="color:var(--status-passed)">Ready to commit</span><span class="last">The plan is complete: one task, ready to commit.</span></span><span class="side">1 d ago<span class="fx-tag muted">plan</span></span></li>
+        <li><i class="fx-dot waiting"></i><span class="body"><b style="font-weight:600">Rename the queue states</b><span class="state">Your turn</span><span class="last">1.1 Should Blocked become Waiting? Recommended: yes.</span></span><span class="side">2 d ago<span class="fx-tag muted">plan</span></span></li>
+        <li><i class="fx-dot running"></i><span class="body"><span>Edit .fact/ of demo</span><span class="state" style="color:var(--status-running)">Answering…</span><span class="last">Add a deploy step after merge</span></span><span class="side">3 d ago<span class="fx-tag muted">AI edit</span></span></li>
+      </ul>
+      <p class="cap" style="font-size:12px"><kbd class="fx-kbd">j</kbd> <kbd class="fx-kbd">k</kbd> move · <kbd class="fx-kbd">c</kbd> new chat</p>
+    </div>
+    <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, the opened chat beside the list. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit <code>passed</code>; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code> or <code>AI edit</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. On Home, New chat asks which project first.</p>
   </div></div>
   <h3 class="sub">Side navigation</h3>
   <p class="lede"><code>SideNav</code>: a tab's left sidebar, 13rem, not collapsible, navigation only. Items are links with an icon and an optional mono count; a group's title is in the Label style with its items indented on a left rule; the current item is <code>sage-soft</code>. Shown as on Insights, then a group with a count.</p>
@@ -901,6 +952,22 @@ uv run pytest core/tests</pre></div>
         <div class="fx-node todo"><span class="n"><i class="fx-dot queued"></i>Review</span><span class="m">not started</span></div>
       </div>
       <pre class="fx-log"></pre>
+      <span class="cap">Following a live log or transcript (<code>VirtualList</code>): at the bottom it follows; scrolled up it stops, and a <code>Button</code> over the list, centred 10 px from its bottom, a pill with the popover shadow, counts what arrived since (<code>↓ Latest</code> once the step ended) and brings it back</span>
+      <div class="fx-latest-wrap"><pre class="fx-log"></pre><button class="fx-btn default fx-latest"><svg class="fx-icon"><use href="#i-arrow-down"/></svg>6 new</button></div>
+      <span class="cap">Notice rows (<code>NoticeRow</code>): what happened to the session, between the transcript's rows and in planning's live turn; a warning on the waiting tint, an error in the failed colour, one not understood yet dashed with its native type</span>
+      <div class="stack" style="gap:4px;max-width:520px">
+        <div class="fx-notice"><span aria-hidden="true">⟲</span>Context compacted · 182K → 41K tokens</div>
+        <div class="fx-notice warning"><span aria-hidden="true">↻</span>Rate limited · retrying in 30 s (attempt 2 of 10)</div>
+        <div class="fx-notice"><span aria-hidden="true">▶</span>Background task started: pnpm e2e (task 4)</div>
+        <div class="fx-notice error"><span aria-hidden="true">◷</span>Usage limit reached (five-hour) · resets 15:00 UTC</div>
+        <div class="fx-notice unknown"><span aria-hidden="true">?</span>Not understood yet: system/vcs_state_changed</div>
+      </div>
+      <span class="cap">Transcript bar and rows (<code>SearchBox</code>, shared with the log; <code>ErrorStepper</code>, only when there are errors): numbered rows, a folded line counting its failed calls, an opened failed call, one the stepper moved to</span>
+      <div class="stack" style="gap:6px;max-width:520px">
+        <div class="fx-tbar"><span class="fx-tsearch"><span aria-hidden="true">⌕</span>pytest</span><span class="fx-tpos">2 of 7</span><span class="fx-errors"><span>4 errors</span><span class="steps"><button aria-label="Previous error">‹</button><button aria-label="Next error">›</button></span></span></div>
+        <div class="fx-trow"><span class="n">15</span><span>I'll run the candidate tests.</span></div>
+        <div class="fx-trow"><span class="n">16</span><div class="stack" style="gap:4px"><span class="m">▾ Worked 3m 05s · ran 22 commands · edited 1 file · <span class="failed">● 3 failed</span></span><span><span class="fx-fcall">Bash: uv run pytest api/tests/test_candidates.py · failed</span></span><span class="fx-flash" style="padding:1px 4px;width:max-content"><span class="fx-fcall" style="background:none">Bash: uv run ruff check · failed</span></span></div></div>
+      </div>
       <span class="cap">Instructions: queued on the run page (dashed), received in a step's Instructions tab; a long line scrolls sideways, never breaks mid-token</span>
       <ul class="stack" style="gap:8px;list-style:none;padding:0;margin:0;max-width:520px">
         <li class="fx-instr queued"><span class="meta"><b>octo</b><span>2 minutes ago</span></span><div class="text">Keep the public API as it is.</div></li>
@@ -946,6 +1013,7 @@ uv run pytest core/tests</pre></div>
           <ul class="fx-tabs" style="padding:0 0 8px;margin-left:-8px">
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-home"/></svg>Home</a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-inbox"/></svg>Inbox</a></li>
+            <li><a href="#pages"><svg class="fx-icon"><use href="#i-ai"/></svg>Chats<span class="fx-count-pill">1</span></a></li>
             <li><a href="#pages" aria-current="page"><svg class="fx-icon"><use href="#i-tasks"/></svg>Tasks<svg class="loop" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M60 2.6 C 84 3.4, 97.4 11, 96 21.5 C 94.6 32, 72 38.4, 46 37 C 21 35.8, 3.2 29, 4 18.5 C 4.8 8.4, 30 1.8, 51 3.8 C 58 4.4, 64 5.6, 69 7.4" stroke-width="1.7" vector-effect="non-scaling-stroke"/><path d="M8 26 C 14 33, 30 36.6, 48 36.2" stroke-width="1.1" opacity=".7" vector-effect="non-scaling-stroke"/></svg></a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-runs"/></svg>Runs</a></li>
             <li><a href="#pages"><svg class="fx-icon"><use href="#i-chart"/></svg>Insights</a></li>

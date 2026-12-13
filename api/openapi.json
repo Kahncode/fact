@@ -138,6 +138,20 @@
         "title": "ArtifactUrlRequest",
         "type": "object"
       },
+      "ArtifactWrite": {
+        "description": "A running step's live output a runner just uploaded through a presigned URL.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ArtifactWrite",
+        "type": "object"
+      },
       "AttemptRuns": {
         "description": "The runs that ran a stage once, twice, three times, and four times or more.",
         "properties": {
@@ -186,6 +200,45 @@
         ],
         "title": "AuthorType",
         "type": "string"
+      },
+      "BaseTokenIn": {
+        "properties": {
+          "repository": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository"
+        ],
+        "title": "BaseTokenIn",
+        "type": "object"
+      },
+      "BaseTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at",
+          "repository"
+        ],
+        "title": "BaseTokenOut",
+        "type": "object"
       },
       "Bucket": {
         "description": "How a run ended, as Insights' runs per day stacks it.",
@@ -287,6 +340,75 @@
         "title": "ChangeType",
         "type": "string"
       },
+      "ChatOut": {
+        "description": "One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "last_author_type": {
+            "$ref": "#/components/schemas/AuthorType"
+          },
+          "last_message": {
+            "title": "Last Message",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "answering",
+              "your_turn",
+              "ready_to_commit",
+              "draft"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "workflow": {
+            "enum": [
+              "plan",
+              "edit"
+            ],
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "workflow",
+          "state",
+          "run_id",
+          "last_message",
+          "last_author_type",
+          "last_at",
+          "unread"
+        ],
+        "title": "ChatOut",
+        "type": "object"
+      },
       "Closing": {
         "properties": {
           "reason": {
@@ -297,6 +419,81 @@
           }
         },
         "title": "Closing",
+        "type": "object"
+      },
+      "ConfigPushes": {
+        "description": "The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.\n\nRecorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round\ncompares them.",
+        "properties": {
+          "base_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Pushed At"
+          },
+          "base_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Ref"
+          },
+          "base_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Repo"
+          },
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha"
+          },
+          "home_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Pushed At"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          }
+        },
+        "title": "ConfigPushes",
         "type": "object"
       },
       "ConfirmedRepository": {
@@ -2439,27 +2636,8 @@
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "harness": {
-            "default": "claude_code",
-            "enum": [
-              "claude_code",
-              "codex",
-              "pi"
-            ],
-            "title": "Harness",
-            "type": "string"
-          },
-          "merging": {
-            "default": "wait",
-            "enum": [
-              "wait",
-              "merge"
-            ],
-            "title": "Merging",
-            "type": "string"
-          },
           "runner_pool": {
             "default": "docker",
             "enum": [
@@ -2882,6 +3060,18 @@
           "config_version"
         ],
         "title": "PinnedOut",
+        "type": "object"
+      },
+      "PlanIn": {
+        "properties": {
+          "message": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "PlanIn",
         "type": "object"
       },
       "PlannedBy": {
@@ -3366,6 +3556,16 @@
             "title": "Access",
             "type": "string"
           },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -3493,6 +3693,16 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "items": {
@@ -3777,6 +3987,16 @@
             "title": "Access",
             "type": "string"
           },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -4043,6 +4263,31 @@
           }
         },
         "title": "ProjectWorkflows",
+        "type": "object"
+      },
+      "QueuedMessage": {
+        "description": "A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "default": "",
+            "title": "Author",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "at"
+        ],
+        "title": "QueuedMessage",
         "type": "object"
       },
       "ReachableRepositories": {
@@ -4429,6 +4674,29 @@
           }
         },
         "title": "ReleaseIn",
+        "type": "object"
+      },
+      "ReportedBase": {
+        "description": "A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).",
+        "properties": {
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "ref"
+        ],
+        "title": "ReportedBase",
         "type": "object"
       },
       "RepositoryAccess": {
@@ -6218,6 +6486,16 @@
       },
       "RunnerProject": {
         "properties": {
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "home_repo": {
             "title": "Home Repo",
             "type": "string"
@@ -6486,6 +6764,147 @@
         "title": "SchedulerState",
         "type": "object"
       },
+      "ScoreIn": {
+        "description": "A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "scorer": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer"
+          },
+          "scorer_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer Version"
+          },
+          "scoring_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Run Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ScoreIn",
+        "type": "object"
+      },
+      "ScoreOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "scorer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer"
+          },
+          "scorer_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer Version"
+          },
+          "scoring_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Run Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "scorer",
+          "scorer_version",
+          "scoring_run_id",
+          "note",
+          "recorded_at"
+        ],
+        "title": "ScoreOut",
+        "type": "object"
+      },
       "SearchProject": {
         "properties": {
           "name": {
@@ -6634,6 +7053,35 @@
         "title": "SearchTask",
         "type": "object"
       },
+      "Sent": {
+        "description": "A message taken: at once, or `queued` behind the running turn (`replaced`: instead of the one queued before).",
+        "properties": {
+          "human_touches": {
+            "title": "Human Touches",
+            "type": "integer"
+          },
+          "queued": {
+            "default": false,
+            "title": "Queued",
+            "type": "boolean"
+          },
+          "replaced": {
+            "default": false,
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "human_touches"
+        ],
+        "title": "Sent",
+        "type": "object"
+      },
       "SessionIn": {
         "properties": {
           "message": {
@@ -6709,6 +7157,20 @@
         ],
         "title": "SessionOut",
         "type": "object"
+      },
+      "SessionPhase": {
+        "description": "Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on.",
+        "enum": [
+          "waiting_for_slot",
+          "preparing_workspace",
+          "restoring_session",
+          "starting_agent",
+          "requesting",
+          "answering",
+          "checkpointing"
+        ],
+        "title": "SessionPhase",
+        "type": "string"
       },
       "SessionState": {
         "enum": [
@@ -6802,10 +7264,30 @@
             ],
             "title": "Output"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_complete": {
             "default": false,
             "title": "Plan Complete",
             "type": "boolean"
+          },
+          "queued": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueuedMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reply": {
             "default": "",
@@ -7434,6 +7916,17 @@
             "title": "Cache Write Tokens",
             "type": "integer"
           },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -7471,6 +7964,17 @@
               }
             ],
             "title": "Harness"
+          },
+          "harness_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
           },
           "id": {
             "title": "Id",
@@ -7585,6 +8089,17 @@
             "title": "Run Id",
             "type": "string"
           },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
+          },
           "stage_id": {
             "title": "Stage Id",
             "type": "string"
@@ -7669,6 +8184,7 @@
           "peak_context_tokens",
           "log_ref",
           "transcript_ref",
+          "changes_ref",
           "inputs",
           "outputs"
         ],
@@ -7724,6 +8240,17 @@
             ],
             "title": "Cache Write Tokens"
           },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -7750,6 +8277,18 @@
               }
             ],
             "title": "Ended At"
+          },
+          "harness_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
           },
           "inputs": {
             "anyOf": [
@@ -7821,6 +8360,18 @@
               }
             ],
             "title": "Peak Context Tokens"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
           },
           "started_at": {
             "anyOf": [
@@ -9279,6 +9830,16 @@
       },
       "VersionRepositories-Input": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryConfig-Input"
@@ -9296,6 +9857,16 @@
       },
       "VersionRepositories-Output": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
@@ -9920,6 +10491,38 @@
         "summary": "Presign Artifact"
       }
     },
+    "/api/v1/artifact-writes": {
+      "post": {
+        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at\nstorage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).",
+        "operationId": "artifact_written_api_v1_artifact_writes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtifactWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Artifact Written"
+      }
+    },
     "/api/v1/artifacts/{key}": {
       "get": {
         "operationId": "get_artifact_api_v1_artifacts__key__get",
@@ -10135,6 +10738,29 @@
           }
         },
         "summary": "Create Session"
+      }
+    },
+    "/api/v1/chats": {
+      "get": {
+        "description": "List the unsettled chats of every project the person's pages list, newest message first.",
+        "operationId": "chats_api_v1_chats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatOut"
+                  },
+                  "title": "Response Chats Api V1 Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Chats"
       }
     },
     "/api/v1/github/repositories": {
@@ -11158,6 +11784,50 @@
           }
         },
         "summary": "Activate Project"
+      }
+    },
+    "/api/v1/projects/{project}/chats": {
+      "get": {
+        "description": "List the project's unsettled chats (its AI edits included), newest message first.",
+        "operationId": "project_chats_api_v1_projects__project__chats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatOut"
+                  },
+                  "title": "Response Project Chats Api V1 Projects  Project  Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Chats"
       }
     },
     "/api/v1/projects/{project}/edit": {
@@ -13044,7 +13714,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts\na new session task with the old conversation and the keys it created as its first context.",
+        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -13066,6 +13736,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -13852,7 +14539,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools, and the factory's.",
+        "description": "List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
@@ -13871,6 +14558,56 @@
           }
         },
         "summary": "Runner Projects"
+      }
+    },
+    "/api/v1/runner/projects/{project}/base-token": {
+      "post": {
+        "description": "Mint a read token of a project's base, through its home's own account's installation only.",
+        "operationId": "base_token_api_v1_runner_projects__project__base_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Base Token"
       }
     },
     "/api/v1/runner/projects/{project}/repositories": {
@@ -14916,6 +15653,39 @@
         "summary": "Update Run"
       }
     },
+    "/api/v1/runs/{run_id}/chat/read": {
+      "post": {
+        "description": "Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.",
+        "operationId": "read_chat_api_v1_runs__run_id__chat_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chat"
+      }
+    },
     "/api/v1/runs/{run_id}/conversation": {
       "get": {
         "description": "Read the run's task's whole conversation, across all its runs, oldest first.",
@@ -15121,7 +15891,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}": {
       "put": {
-        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.",
+        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.\n\nA new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it\nonce the session waits).",
         "operationId": "record_message_api_v1_runs__run_id__messages__key__put",
         "parameters": [
           {
@@ -15330,9 +16100,110 @@
         "summary": "Record Output"
       }
     },
+    "/api/v1/runs/{run_id}/scores": {
+      "get": {
+        "description": "Read the run's scores, by name then scorer.",
+        "operationId": "list_scores_api_v1_runs__run_id__scores_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreOut"
+                  },
+                  "title": "Response List Scores Api V1 Runs  Run Id  Scores Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scores"
+      },
+      "put": {
+        "description": "Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).\n\nA run token records only about a run of its own project, and is the scoring run of what it writes. Returns every\nscore of the run.",
+        "operationId": "record_scores_api_v1_runs__run_id__scores_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ScoreIn"
+                },
+                "maxItems": 200,
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreOut"
+                  },
+                  "title": "Response Record Scores Api V1 Runs  Run Id  Scores Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Scores"
+      }
+    },
     "/api/v1/runs/{run_id}/session": {
       "get": {
-        "description": "Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.",
+        "description": "Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.\n\nWhile a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).",
         "operationId": "session_status_api_v1_runs__run_id__session_get",
         "parameters": [
           {
@@ -15408,6 +16279,46 @@
           }
         },
         "summary": "Apply"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/cancel": {
+      "post": {
+        "description": "Drop the message queued behind the running turn: it never runs. 409 when none is queued.",
+        "operationId": "cancel_queued_api_v1_runs__run_id__session_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Queued"
       }
     },
     "/api/v1/runs/{run_id}/session/commit": {
@@ -15492,7 +16403,7 @@
     },
     "/api/v1/runs/{run_id}/session/messages": {
       "post": {
-        "description": "Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).",
+        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).",
         "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
         "parameters": [
           {
@@ -15520,7 +16431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Touched"
+                  "$ref": "#/components/schemas/Sent"
                 }
               }
             },
@@ -15592,7 +16503,7 @@
     },
     "/api/v1/runs/{run_id}/session/pause": {
       "post": {
-        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
+        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
         "operationId": "pause_api_v1_runs__run_id__session_pause_post",
         "parameters": [
           {

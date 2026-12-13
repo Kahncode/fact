@@ -4,14 +4,15 @@ The failure context a fix session gets: what failed (a check or a CI job), how, 
 A CI job gives the excerpt of its log that shows where it failed, and the path of its whole log in the workspace.
 
 Output and logs come from code the change itself can edit, so each goes in the untrusted-data block
-(`fact.core.types.untrusted_block`), which the fix prompts call data, never instructions. The context is cut by giving
+(`fact.core.payload_text.untrusted_block`), which the fix prompts call data, never instructions. The context is cut by giving
 each block its share of `CONTEXT_MAX_BYTES`, never after, so no cut drops a block's closing delimiter.
 """
 
 from collections.abc import Mapping, Sequence
 
-from fact.core.activity_contract import CheckResult
-from fact.core.types import PRRef, StepResult, limit_text, untrusted_block
+from fact.core.activity_inputs import CheckResult
+from fact.core.payload_text import limit_text, untrusted_block
+from fact.core.types import PRRef, StepResult
 
 CONTEXT_MAX_BYTES = 32 * 1024  # failure context handed to a fix session
 HEADING_MAX_BYTES = 512  # room for each failure's heading, outside its block

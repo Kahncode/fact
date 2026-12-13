@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 
 import { CompactNumber } from "@/components/compact-number";
 import { LinkifiedText } from "@/components/linkified-text";
@@ -8,20 +8,102 @@ import {
   JsonBlock,
   type FieldsView,
 } from "@/components/output/fields-view";
+import { DiffBlock } from "@/components/plan/spec-changes";
 import { CopyBox } from "@/components/ui/copy-button";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
+import { failed } from "@/lib/transcript-places";
+import { editRows, readEdit, rowStat, type EditedFile } from "@/lib/tool-edits";
+import { relativeTo } from "@/lib/files-edited";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
 import { StatusDot } from "@/components/ui/status-dot";
 
 // The rows of a transcript: an agent's message in full, a folded work row (a Disclosure line: mono 12 px, the card
-// fill and a border once open), a subagent's one line, the answer card.
+// fill and a border once open), a subagent's one line, the answer card. Each row of a pane sits beside its number in
+// a gutter (`NumberedRow`). Errors are never hidden: a failed call is red on the failed tint, a folded line counts its
+// failed calls, a subagent line the errors its transcript holds. A row or call the error stepper or a search moved
+// to is highlighted and brought to the middle of the pane (`Highlight`). An edit call (any harness's edit tool,
+// `readEdit`) opens on its diff, whole, with `+N −M` after its label, its input one click away; a Codex patch, which
+// carries no text, lists its files and how each changed.
 
-export function TextRow({ role, text }: { role: "agent" | "user"; text: string }) {
+/** A row or call moved to: by the error stepper (`error`, for a moment) or a search (`match`, while it is current).
+ * Each move is a new object, so moving to the same place again brings it back into view. */
+export interface Highlight {
+  tone: "error" | "match";
+}
+
+const HIGHLIGHT = {
+  error: "ring-2 ring-status-failed/60 bg-status-failed/10",
+  match: "ring-2 ring-status-waiting",
+} as const;
+
+/** The moves already brought into view: a row the list unmounts and mounts again (scrolled out of its overscan and
+ * back, or its pane shown again) keeps its highlight, and must not pull the view back to it. */
+const scrolled = new WeakSet<Highlight>();
+
+/** Brings the element to the middle of its pane once per move that highlights it. */
+function useScrollIntoView<T extends HTMLElement>(highlight: Highlight | undefined) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const element = ref.current;
+    if (!highlight || !element || scrolled.has(highlight)) return;
+    scrolled.add(highlight);
+    // jsdom has no scrolling
+    if (typeof element.scrollIntoView === "function") element.scrollIntoView({ block: "center" });
+  }, [highlight]);
+  return ref;
+}
+
+/** A search's matches marked in `text`, or the text alone without a search. */
+export type Mark = ((text: string) => ReactNode) | undefined;
+
+/** A pane's top-level row beside its number (mono 11, muted, right-aligned, 28 px); a row with none leaves it blank. */
+export function NumberedRow({
+  number,
+  highlight,
+  children,
+}: {
+  number: number | undefined;
+  highlight?: Highlight | undefined;
+  children: ReactNode;
+}) {
+  const ref = useScrollIntoView<HTMLDivElement>(highlight);
+  return (
+    <div className="flex items-baseline gap-2.5">
+      <span
+        aria-hidden="true"
+        className="w-7 shrink-0 text-right font-mono text-[11px] text-muted-foreground tabular-nums select-none"
+      >
+        {number}
+      </span>
+      <div
+        ref={ref}
+        data-highlight={highlight?.tone}
+        className={cn(
+          "min-w-0 flex-1 rounded-md",
+          // the ring a little off the text, which stays where it was
+          highlight && ["-mx-1 px-1", HIGHLIGHT[highlight.tone]],
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function TextRow({
+  role,
+  text,
+  mark,
+}: {
+  role: "agent" | "user";
+  text: string;
+  mark?: Mark;
+}) {
   return (
     <div
       className={cn(
@@ -29,13 +111,23 @@ export function TextRow({ role, text }: { role: "agent" | "user"; text: string }
         role === "user" && "border-l-2 pl-3 text-muted-foreground",
       )}
     >
-      <LinkifiedText text={text} />
+      <LinkifiedText text={text} mark={mark} />
     </div>
   );
 }
 
 /** `capped`: a result may be a whole file, so it scrolls past most of the window; an input shows whole. */
-function Block({ label, text, capped }: { label: string; text: string; capped: boolean }) {
+function Block({
+  label,
+  text,
+  capped,
+  mark,
+}: {
+  label: string;
+  text: string;
+  capped: boolean;
+  mark: Mark;
+}) {
   if (!text) return null;
   return (
     <div className="flex flex-col gap-0.5">
@@ -46,39 +138,158 @@ function Block({ label, text, capped }: { label: string; text: string; capped: b
         className="rounded-md bg-paper-sunken"
         scroll={capped ? "max-h-[60vh]" : undefined}
       >
-        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">{text}</pre>
+        <pre className="p-2 font-mono text-xs break-words whitespace-pre-wrap">
+          {mark ? mark(text) : text}
+        </pre>
       </CopyBox>
     </div>
   );
 }
 
-function CallRow({ call }: { call: ToolCall }) {
-  const failed = call.result?.isError === true;
+const PATCH_CHANGES: Record<string, string> = { add: "new", delete: "deleted", update: "changed" };
+
+/** `+N −M`, the added count green and the removed one red. */
+function EditStat({ added, removed }: { added: number; removed: number }) {
   return (
-    <details className="group rounded-md border border-transparent px-2 py-1 open:border-border open:bg-card">
+    <span aria-label={`${String(added)} lines added, ${String(removed)} removed`}>
+      {" "}
+      <span className="text-status-passed">+{added}</span>{" "}
+      <span className="text-status-failed">−{removed}</span>
+    </span>
+  );
+}
+
+/** What an edit call changed: its diff, or a patch's files with how each changed. */
+function EditBody({ files, cwd }: { files: EditedFile[]; cwd: string | undefined }) {
+  const patched = files.filter((file) => file.replacements === undefined);
+  return (
+    <>
+      {files.map((file) =>
+        file.replacements === undefined ? null : (
+          <div
+            key={file.path}
+            aria-label={`Diff of ${relativeTo(file.path, cwd)}`}
+            role="group"
+            className="overflow-hidden rounded-md bg-paper-sunken"
+          >
+            <DiffBlock rows={editRows(file.replacements)} />
+          </div>
+        ),
+      )}
+      {patched.length > 0 && (
+        <ul
+          aria-label="Files changed"
+          className="flex flex-col gap-0.5 rounded-md bg-paper-sunken px-3 py-2 font-mono text-xs"
+        >
+          {patched.map((file) => (
+            <li key={file.path} className="flex gap-2">
+              <span className="min-w-0 wrap-anywhere">{relativeTo(file.path, cwd)}</span>
+              <span className="text-muted-foreground">
+                {PATCH_CHANGES[file.change] ?? file.change}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** A tool call; open or not is kept by the transcript, as a row out of view is unmounted. */
+function CallRow({
+  call,
+  cwd,
+  open,
+  onOpenChange,
+  highlight,
+  mark,
+}: {
+  call: ToolCall;
+  cwd: string | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  highlight: Highlight | undefined;
+  mark: Mark;
+}) {
+  const failed = call.result?.isError === true;
+  const ref = useScrollIntoView<HTMLDetailsElement>(highlight);
+  const label = callLabel(call, cwd);
+  const files = readEdit(call);
+  const texts = files?.flatMap((file) => file.replacements ?? []) ?? [];
+  const stat = files && texts.length > 0 ? rowStat(editRows(texts)) : undefined;
+  const input = (
+    <Block label="Input" text={JSON.stringify(call.input, null, 2)} capped={false} mark={mark} />
+  );
+  return (
+    <details
+      ref={ref}
+      open={open}
+      onToggle={(event) => {
+        if (event.currentTarget.open !== open) onOpenChange(event.currentTarget.open);
+      }}
+      data-call={call.id}
+      data-highlight={highlight?.tone}
+      className={cn(
+        "group rounded-md border border-transparent px-2 py-1 open:border-border open:bg-card",
+        highlight && HIGHLIGHT[highlight.tone],
+      )}
+    >
       <summary className="cursor-pointer truncate font-mono text-xs">
-        <span className={cn(failed && "text-status-failed")}>{callLabel(call)}</span>
+        <span className={cn(failed && "rounded-sm bg-status-failed/12 px-1 text-status-failed")}>
+          {mark ? mark(label) : label}
+          {failed && " · failed"}
+        </span>
+        {stat && <EditStat {...stat} />}
         {!call.result && <span className="text-muted-foreground"> · running</span>}
-        {failed && <span className="text-status-failed"> · failed</span>}
       </summary>
       <div className="flex flex-col gap-2 py-2">
-        <Block label="Input" text={JSON.stringify(call.input, null, 2)} capped={false} />
-        <Block label={failed ? "Error" : "Result"} text={call.result?.text ?? ""} capped />
+        {files ? (
+          <>
+            <EditBody files={files} cwd={cwd} />
+            {/* a search shows its matches in the input, so it opens it */}
+            <details key={mark ? "search" : "plain"} open={mark !== undefined}>
+              <summary className="cursor-pointer text-xs text-muted-foreground">Input</summary>
+              <div className="pt-1">{input}</div>
+            </details>
+          </>
+        ) : (
+          input
+        )}
+        <Block
+          label={failed ? "Error" : "Result"}
+          text={call.result?.text ?? ""}
+          capped
+          mark={mark}
+        />
       </div>
     </details>
   );
 }
 
-/** Folded tool activity; open or not is kept by the list, as a row out of view is unmounted. */
+/** Folded tool activity; open or not is kept by the transcript, as a row out of view is unmounted. */
 export function WorkRow({
   calls,
+  cwd,
   open,
   onToggle,
+  openCalls,
+  onCallOpen,
+  highlighted,
+  mark,
 }: {
   calls: ToolCall[];
+  /** The session's folder, which an edit's path shows relative to. */
+  cwd?: string | undefined;
   open: boolean;
   onToggle: () => void;
+  /** The open tool calls, by id. */
+  openCalls: ReadonlySet<string>;
+  onCallOpen: (id: string, open: boolean) => void;
+  /** A call moved to, by id, and how it shows. */
+  highlighted?: { call: string; highlight: Highlight } | undefined;
+  mark?: Mark;
 }) {
+  const failures = calls.filter(failed).length;
   return (
     <div
       className={cn("my-1 rounded-md border border-transparent", open && "border-border bg-card")}
@@ -90,12 +301,33 @@ export function WorkRow({
         className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left font-mono text-xs text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <span aria-hidden="true">{open ? "▾" : "▸"}</span>
-        {workSummary(calls)}
+        <span>
+          {workSummary(calls)}
+          {failures > 0 && (
+            <>
+              {" · "}
+              <span className="font-semibold text-status-failed">
+                <span aria-hidden="true">● </span>
+                {failures} failed
+              </span>
+            </>
+          )}
+        </span>
       </button>
       {open && (
         <div role="group" aria-label="Tool calls" className="mb-1 ml-6 flex flex-col border-l pl-2">
           {calls.map((call) => (
-            <CallRow key={call.id} call={call} />
+            <CallRow
+              key={call.id}
+              call={call}
+              cwd={cwd}
+              open={openCalls.has(call.id)}
+              onOpenChange={(next) => {
+                onCallOpen(call.id, next);
+              }}
+              highlight={highlighted?.call === call.id ? highlighted.highlight : undefined}
+              mark={mark}
+            />
           ))}
         </div>
       )}
@@ -113,10 +345,13 @@ export function SubagentLine({
   agent,
   open,
   onOpen,
+  errors,
 }: {
   agent: Agent;
   open: boolean;
   onOpen: () => void;
+  /** The errors its transcript holds (its own subagents' included). */
+  errors: number;
 }) {
   const status = agentStatus(agent);
   const seconds = agentSeconds(agent);
@@ -134,11 +369,29 @@ export function SubagentLine({
         <StatusDot status={AGENT_STATUS[status]} size={8} pulse={status === "running"} />
         <span className="font-semibold">{agent.name}</span>
         <span className="min-w-0 flex-1 truncate">{agent.task}</span>
+        {errors > 0 && (
+          <span className="font-mono text-xs font-semibold text-status-failed">
+            <span aria-hidden="true">● </span>
+            {errors} {errors === 1 ? "error" : "errors"}
+          </span>
+        )}
         <span className="text-xs text-muted-foreground">{status}</span>
         {seconds !== undefined && (
           <span className="font-mono text-xs text-muted-foreground">{formatDuration(seconds)}</span>
         )}
       </button>
+    </div>
+  );
+}
+
+/** The step's own failure, after its session's last row: its outcome, as an error notice shows. */
+export function FailedEndRow({ outcome }: { outcome: string }) {
+  return (
+    <div className="py-1">
+      <div className="flex items-baseline gap-2 rounded-md bg-status-failed/10 px-2 py-0.5 font-mono text-xs break-words text-status-failed">
+        <span aria-hidden="true">✕</span>
+        <span className="min-w-0">Step failed · {outcome}</span>
+      </div>
     </div>
   );
 }
@@ -223,13 +476,24 @@ export function AnswerCard({ answer }: { answer: Answer }) {
   );
 }
 
-export function ReturnedCard({ call }: { call: ToolCall }) {
+export function ReturnedCard({ call, mark }: { call: ToolCall; mark?: Mark }) {
   if (!call.result) return null;
   return (
-    <section aria-label="Returned" className={cn(CARD, "my-2 flex flex-col gap-2 p-3 text-sm")}>
-      <Heading level="subsection">{call.result.isError ? "Failed" : "Returned"}</Heading>
+    <section
+      aria-label="Returned"
+      className={cn(
+        CARD,
+        "my-2 flex flex-col gap-2 p-3 text-sm",
+        call.result.isError && "border-status-failed/50",
+      )}
+    >
+      <Heading level="subsection" className={cn(call.result.isError && "text-status-failed")}>
+        {call.result.isError ? "Failed" : "Returned"}
+      </Heading>
       <CopyBox text={call.result.text} label="Copy what it returned">
-        <p className="reading break-words whitespace-pre-wrap">{call.result.text}</p>
+        <p className="reading break-words whitespace-pre-wrap">
+          {mark ? mark(call.result.text) : call.result.text}
+        </p>
       </CopyBox>
     </section>
   );

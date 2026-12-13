@@ -1,0 +1,127 @@
+"""
+Import and check a version's workflows and hooks from its checkout (`fact.worker.loader` pins and loads the version).
+
+`.fact/workflows/*.py` are imported under module names unique to the project and SHA, found by a meta path finder, so
+the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
+`fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`). A version that fails
+`fact.sdk.check` is refused (`IncompatibleProjectError`), naming each problem.
+"""
+
+import importlib
+import importlib.abc
+import importlib.machinery
+import importlib.util
+import re
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from types import ModuleType
+
+from fact.core.factory_project import is_factory
+from fact.core.generations import SHORT_SHA
+from fact.core.project_config import FACT_DIR, ProjectConfig
+from fact.sdk import check
+from fact.sdk.base import FactWorkflow
+from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
+from fact.sdk.check_workflows import workflow_name
+from fact.sdk.hooks import Hook
+from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
+
+
+class _WorkflowFinder(importlib.abc.MetaPathFinder):
+    """Finds the loaded workflow modules by their unique names, in the host and inside the workflow sandbox."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, Path] = {}
+
+    def find_spec(
+        self,
+        fullname: str,
+        path: Sequence[str] | None = None,  # noqa: ARG002
+        target: ModuleType | None = None,  # noqa: ARG002
+    ) -> importlib.machinery.ModuleSpec | None:
+        file = self.files.get(fullname)
+        return importlib.util.spec_from_file_location(fullname, file) if file else None
+
+
+_FINDER = _WorkflowFinder()
+
+
+def _ident(text: str) -> str:
+    return re.sub(r"\W", "_", text)
+
+
+def module_name(project: str, sha: str, file: Path) -> str:
+    return f"fact_workflows_{_ident(project)}_{sha[:SHORT_SHA]}_{_ident(file.stem)}"
+
+
+def _import(name: str, file: Path) -> ModuleType:
+    if _FINDER not in sys.meta_path:
+        sys.meta_path.append(_FINDER)
+    if _FINDER.files.get(name, file) != file:
+        msg = f"{file}: its module name {name} is taken by {_FINDER.files[name]}; rename one of them"
+        raise WorkflowLoadError(msg)
+    _FINDER.files[name] = file
+    try:
+        return importlib.import_module(name)
+    except Exception as exc:
+        sys.modules.pop(name, None)
+        del _FINDER.files[name]
+        msg = f"{file}: {type(exc).__name__}: {exc}"
+        fact_dir = next((p for p in file.parents if p.name == FACT_DIR), file.parent)
+        problem = check.import_problem(fact_dir, file, exc)  # "the workflows import" is part of the check
+        raise IncompatibleProjectError(msg, file=problem.where, line=problem.line) from exc
+
+
+def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWorkflow], ...]:
+    """Import every `.fact/workflows/*.py` of the checkout (sorted, `_`-prefixed files skipped)."""
+    found: list[type[FactWorkflow]] = []
+    for file in check.workflow_files(checkout / FACT_DIR):
+        found.extend(check.workflow_classes(_import(module_name(project, sha, file), file)))
+    return tuple(found)
+
+
+def package_name(project: str, sha: str) -> str:
+    """Return the package a version's hooks are imported under, beside its workflow modules."""
+    return f"fact_project_{_ident(project)}_{sha[:SHORT_SHA]}"
+
+
+def load_hooks(
+    project: str, checkout: Path, sha: str, workflows: Sequence[type[FactWorkflow]]
+) -> tuple[dict[str, Hook], list[check.Problem]]:
+    """Import every `.fact/hooks/*.py` of the checkout and check them (`fact.sdk.check_hooks`); the hooks and problems."""
+    fact_dir = checkout / FACT_DIR
+    modules = {file.stem: sys.modules[module_name(project, sha, file)] for file in check.workflow_files(fact_dir)}
+    hooks, problems = import_hooks(fact_dir, package_name(project, sha), modules)
+    names = [workflow_name(cls) for cls in workflows]
+    return hooks, problems or hook_problems(fact_dir, hooks, names, factory=is_factory(project))
+
+
+def _refuse(project: str, problems: list[check.Problem]) -> None:
+    """Refuse the version when `fact.sdk.check` found problems, naming each one."""
+    if problems:
+        msg = f"project {project}: {FACT_DIR}/ fails fact.sdk.check: " + "; ".join(str(p) for p in problems)
+        first = next((p for p in problems if p.line is not None), problems[0])  # where to look first
+        file = first.where if first.where.startswith(f"{FACT_DIR}/") else None  # a file, not a workflow's name
+        raise IncompatibleProjectError(msg, file=file, line=first.line if file else None)
+
+
+def checked_workflows(
+    project: str, checkout: Path, sha: str, config: ProjectConfig | None
+) -> tuple[tuple[type[FactWorkflow], ...], dict[str, Hook]]:
+    """
+    Check the workflow and hook files, load them, then check what they declare (`fact.sdk.check`); refuse on a problem.
+
+    The workflows and the hooks by name.
+    """
+    fact_dir = checkout / FACT_DIR
+    static = check.repo_config_problems(fact_dir) + check.static_problems(fact_dir) + hook_file_problems(fact_dir)
+    _refuse(project, static)
+    workflows = load_workflows(project, checkout, sha)
+    problems = check.workflow_problems(workflows, fact_dir)
+    if config is not None:
+        problems += check.config_names_problems(config, workflows)
+    _refuse(project, problems)
+    hooks, problems = load_hooks(project, checkout, sha, workflows)
+    _refuse(project, problems)
+    return workflows, hooks

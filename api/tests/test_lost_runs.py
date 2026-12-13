@@ -15,7 +15,7 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.lost_runs import LOST_HEADING
 from fact.api.sync.run import sync_and_start, sync_pass
 from fact.core.artifacts import handoff_key
-from fact.core.enums import NotificationType, RunOutcome, RunStatus, RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.holds import NEEDS_HUMAN
 from fact.core.models import Notification, Run
 from fact.core.recovery_models import LostRun
@@ -116,9 +116,9 @@ async def test_a_lost_planning_run_keeps_its_draft_and_starts_nothing(app: FastA
     async with app.state.sessions() as session:
         notifications = (await session.scalars(select(Notification).where(Notification.run_id == run_id))).all()
         draft = await latest_draft(session, runs[LOST].project_id, runs[LOST].task_key)
-    assert [n.notification_type for n in notifications] == [NotificationType.DRAFT_SAVED]
+    assert notifications == []  # the draft waits in Chats, notifying no one
     assert draft is not None
-    assert draft.run.id == run_id  # Resume planning picks it up
+    assert draft.run.id == run_id  # a message resumes it
     assert (await _lost(app, run_id)).restart_run_id is None
 
 

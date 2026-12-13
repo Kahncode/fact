@@ -10,15 +10,16 @@ import pytest
 import structlog
 from change_set_github import READ_TOKEN, AppRunGitHub, FakeGitHub, private_key
 from docker_env import BASE_IMAGE, needs_docker
-from fact.core.activity_contract import OpenChangeSetInput, PushBranchInput
+from fact.core.change_set_inputs import OpenChangeSetInput
 from fact.core.factory_sha import UNKNOWN
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github.run_access import Access
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.push import PushActivities
-from fact.worker.git_push import auth_header
+from fact.worker.git_token import auth_header
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
 from fact.worker.runners.docker_cli import container_name, run_args, volume_name
@@ -175,6 +176,7 @@ async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app
         workspace_md = await _out(runner, handle, "cat", "/workspace/WORKSPACE.md")
 
     assert handle.repos == {FULL_NAME: "/workspace/widget"}
+    assert handle.container_start_ms is not None  # an interactive turn's timings take it
     assert out.splitlines() == ["/workspace/widget", "hello", "fact/task-146", TOKEN]
     assert fake_app.asked[-1] == (run_id, [FULL_NAME], "read")
     # one each for the clone and the LFS-smudging checkout, not one for all of prepare
@@ -226,7 +228,7 @@ async def test_prepare_reuses_a_finished_workspace_and_redoes_a_half_made_one(
     await _out(runner, handle, "touch", "marker")
 
     again = await runner.prepare(_spec(run_id, RESUMED))
-    assert again == handle
+    assert again == handle.model_copy(update={"container_start_ms": None})  # no container started this time
     await _out(runner, handle, "test", "-f", "marker")  # not cloned again
 
     await _out(runner, handle, "rm", "/workspace/WORKSPACE.md")  # as if an attempt died before finishing

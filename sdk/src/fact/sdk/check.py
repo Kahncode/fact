@@ -24,6 +24,10 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
   sample tasks (every work type and complexity, no labels, an idea, a child; the factory's are onboarding tasks),
   returns a workflow the version defines on each (`fact.sdk.check_hooks`).
 
+A `.fact/` whose `project.yaml` names a base (`extends`) is checked laid over it (`fact.sdk.extends.checked_tree`):
+`stock` is fact's own `.fact/` of the fact running the check, a repository at a ref is fetched with the git
+credentials of the environment.
+
 The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
 its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
 """
@@ -33,12 +37,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import factory_root
 from fact.core.project_config import (
     FACT_DIR,
     PROJECT_FILE,
     REPO_FILE,
-    ConfigError,
     ProjectConfig,
     incompatible,
     load_project_config,
@@ -64,6 +68,7 @@ from fact.sdk.check_workflows import (
     workflow_name,
     workflow_problems,
 )
+from fact.sdk.extends import ExtendsError, checked_tree
 
 __all__ = [
     "Problem",
@@ -148,8 +153,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not fact_dir.is_dir():
         print(f"{args.fact_dir}: no such folder", file=sys.stderr)  # noqa: T201
         return 2
-    sys.path.insert(0, str(fact_dir / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
-    problems = check(fact_dir)
+    try:
+        with checked_tree(fact_dir) as checked:  # laid over its base when its `project.yaml` names one (`extends`)
+            sys.path.insert(0, str(checked / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
+            problems = check(checked)
+    except (ConfigError, ExtendsError) as exc:
+        problems = [Problem(f"{FACT_DIR}/{PROJECT_FILE}", f"extends: {exc}")]
     for problem in problems:
         print(problem, file=sys.stderr)  # noqa: T201
     if problems:

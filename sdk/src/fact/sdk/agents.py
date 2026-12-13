@@ -17,20 +17,15 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        AGENT_STEP,
-        RECORD_STEP_INSTRUCTIONS,
-        AgentStepInput,
-        StepInstructionsInput,
-    )
+    from fact.core.activity_contract import AGENT_STEP, RECORD_STEP_INSTRUCTIONS
     from fact.core.enums import HumanNeed, StepOutcome
     from fact.core.factory_project import is_factory
     from fact.core.gates import GateDecision
     from fact.core.harness_spec import LIVE_SESSION, RESUME, STEER, Harness
+    from fact.core.step_inputs import AgentStepInput, StepInstructionsInput
     from fact.core.types import StepResult
     from fact.sdk.asking import need_of, resume_context, stopped_by, superseded
     from fact.sdk.component import Component
-    from fact.sdk.human import steering_context
     from fact.sdk.run_instructions import received, with_run_instructions
     from fact.sdk.sessions import (
         INTERRUPTED,
@@ -41,6 +36,7 @@ with workflow.unsafe.imports_passed_through():
         interrupted_session,
         retry_reason,
     )
+    from fact.sdk.steering import steering_context
     from fact.sdk.step_defaults import resolve, timeout_s
 
 
@@ -53,7 +49,7 @@ class Turn:
 
     output_schema: dict[str, Any]
     writes: bool = True
-    message_at: datetime | None = None  # when the person's message was taken: the step logs its time to a first answer
+    message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
 
 
 @dataclass(frozen=True)
@@ -221,7 +217,7 @@ class AgentSteps(Component):
             writes=options.writes,
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
-            message_at=options.turn.message_at if options.turn and options.message else None,
+            message_at=options.turn.message_at if options.turn else None,
             factory_prompts=is_factory(run.project),
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
             steering=steering,

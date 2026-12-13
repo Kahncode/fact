@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 import httpx
 import pytest
 from fact.core.s3_artifacts import S3ArtifactStore
-from fact.core.settings import S3Settings
+from fact.core.settings_sections import S3Settings
 
 KEY = "runs/r1/implement/1/output.log"
 

@@ -7,10 +7,11 @@ from typing import Any
 
 import httpx
 import pytest
-from fact.core.activity_contract import ReportStatusInput, TaskEvent
+from fact.core.activity_inputs import ReportStatusInput, TaskEvent
 from fact.core.github import GitHubError
 from fact.core.github.client import error_for
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
 from fact.core.tasks.events import NEEDS_HUMAN, report
 from fact.core.types import PRRef
@@ -22,7 +23,7 @@ from temporalio.exceptions import ApplicationError
 KEY = "gh:acme/widget#199"
 PR = PRRef(repo="acme/widget", number=3, url="https://github.com/acme/widget/pull/3", head_sha="abc")
 PROJECT_FILE = """name: acme
-fact: "~0.20"
+fact: "~0.22"
 repositories:
   - full_name: acme/widget
     role: app

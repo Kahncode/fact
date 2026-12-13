@@ -1,0 +1,64 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { expect, test } from "vitest";
+
+import type { Schemas } from "@/api/client";
+import { TaskDetail } from "@/components/tasks/task-detail";
+import { HELD } from "@/components/tasks/task-detail.fixtures";
+import { asReader, expectReadOnly } from "@/test/read-only";
+import { renderWithRouter } from "@/test/render";
+import { http, server } from "@/test/server";
+
+test("an open issue's fields are edited from its sidebar; the labels they show are not listed again", async () => {
+  const sent: unknown[] = [];
+  const open: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "planned",
+    labels: ["fact:planned", "priority:medium", "type:epic"],
+    blocked_by: [],
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+    http.patch("/api/v1/projects/{project}/tasks/{key}/labels", async ({ request, response }) => {
+      sent.push(await request.json());
+      return response(200).json({ ...open, priority: "high" });
+    }),
+  );
+  renderWithRouter(<TaskDetail project="acme" task={open} />);
+
+  expect(await screen.findByRole("list", { name: "Labels" })).toHaveTextContent(/^type:epic$/);
+  fireEvent.change(screen.getByRole("combobox", { name: "Priority" }), {
+    target: { value: "high" },
+  });
+  const ready = screen.getByRole("switch", { name: "Ready" });
+  await expect.poll(() => sent).toHaveLength(1);
+  await waitFor(() => {
+    expect(ready).toBeEnabled(); // off while the first change is written
+  });
+  fireEvent.click(ready);
+
+  await expect.poll(() => sent).toEqual([{ priority: "high" }, { ready: true }]);
+});
+
+test("a public view shows the task's actions and fields, each off with why", async () => {
+  const planned: Schemas["TaskDetail"] = {
+    ...HELD,
+    state: "planned",
+    labels: [],
+    blocked_by: [],
+    task_hold: null,
+  };
+  server.use(
+    http.get("/api/v1/projects/{project}/tasks", ({ response }) => response(200).json([])),
+  );
+  renderWithRouter(asReader(<TaskDetail project="acme" task={planned} />));
+
+  for (const name of ["Plan", "Mark ready"]) {
+    await expectReadOnly(await screen.findByRole("button", { name }));
+  }
+  // a planned task cannot run: Plan is its call to action
+  expect(screen.queryByRole("button", { name: "Run now" })).toBeNull();
+  await expectReadOnly(screen.getByRole("switch", { name: "Ready" }));
+  for (const name of ["Priority", "Type", "Complexity"]) {
+    await expectReadOnly(screen.getByRole("combobox", { name }));
+  }
+});

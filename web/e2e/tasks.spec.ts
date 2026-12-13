@@ -2,20 +2,24 @@ import { expect, test } from "./fixtures";
 
 // The Tasks tab against the seeded API (`scripts/seeded_api.py`), whose project `demo` takes its tasks from the fake
 // GitHub's issues of `example/demo` (`scripts/seeded_github.py`), mirrored at its start: #1 ready, #2 blocked by #3 and held for a person,
-// #3 planned; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it.
+// #3 planned; `demo` is paused, so the ready ones are held, and #1 shows in Next up as the queue would run it. The
+// chats' four session tasks (`scripts/seeded_chats.py`) are open too.
 
 test("All tasks lists every task in the Queue's table, and searches fact's copy", async ({
   page,
 }) => {
   await page.goto("/projects/demo/tasks");
-  await page
-    .getByRole("group", { name: "View" })
-    .getByRole("button", { name: "All tasks" })
-    .click();
+  const views = page.getByRole("navigation", { name: "Tasks" });
+  await expect(views.getByRole("link", { name: "Queue" })).toHaveAttribute("aria-current", "page");
+  await views.getByRole("link", { name: "All tasks" }).click();
 
   await expect(page).toHaveURL(/view=all/);
+  await expect(views.getByRole("link", { name: "All tasks" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const table = page.getByRole("table", { name: "Open tasks" });
-  await expect(page.getByRole("button", { name: "3 Open" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "7 Open" })).toBeVisible();
   await expect(table.getByRole("row").filter({ hasText: "Show the tasks page" })).toContainText(
     "gh:example/demo#1",
   );

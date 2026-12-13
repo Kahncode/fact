@@ -18,13 +18,14 @@ from fact.core.activity_contract import (
     SYNC_BASE,
     WAIT_FOR_CI,
     WAIT_FOR_REVIEW,
-    Comment,
 )
 from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
+from fact.core.review_inputs import Comment
 from fact.core.run_end import RunEnd
 from fact.core.types import StepResult
 from fact.worker.loader import sandbox_runner
-from standard_harness import FakeActivities, agent_sessions, finished, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import agent_sessions, finished, run_standard
 from standard_inputs import PR, REPO
 from standard_results import finished_end
 from standard_variants import Reviewed

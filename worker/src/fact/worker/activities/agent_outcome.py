@@ -18,7 +18,7 @@ from typing import Any
 import jsonschema
 from fact.core.enums import StepOutcome
 from fact.core.harness_protocol import SESSION_END_OUTPUT, HarnessResult
-from fact.core.types import cut_text
+from fact.core.payload_text import cut_text
 
 NOTHING_TO_DO = "nothing_to_do"  # the answer's `status` when nothing in the repositories needs changing
 OUTPUTS_MAX_BYTES = 64 * 1024  # outputs travel in the Temporal payload; anything bigger belongs in an artifact

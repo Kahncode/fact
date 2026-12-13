@@ -11,7 +11,8 @@ import pytest
 from docker_env import needs_docker
 from fact.core.refusals import RefusalClass
 from fact.core.runner_settings import RunnerPool, RunnerSettings
-from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.settings_sections import ProjectRef
 from fact.worker import sandboxes
 from fact.worker.generation import Refused, load_projects, serve
 from fact.worker.loader import load_project
@@ -37,7 +38,7 @@ class Plain(Workflow):
         return None
 """
 CONFIG = """name: p
-fact: "~0.20"
+fact: "~0.22"
 repositories: [{full_name: acme/home, role: app}]
 pools: [{name: docker}]
 runner_pool: docker

@@ -9,7 +9,6 @@ import { LinkifiedText } from "@/components/linkified-text";
 import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
-import { DraftCard } from "@/components/needs-you/draft";
 import { HeldCard } from "@/components/needs-you/held";
 import { NeedContext, PROBLEM_TYPES, questionOf, type Need } from "@/components/needs-you/need";
 import { ProblemCard } from "@/components/needs-you/problem";
@@ -31,8 +30,6 @@ export interface NeedsYouProps {
   run?: RunDetail | undefined;
   /** The run whose page this is: its links to that run are left out. */
   here?: string | undefined;
-  /** The task whose page this is: its links to that task are left out. */
-  taskHere?: string | undefined;
   /** The inbox answers a gate itself (its shortcuts); elsewhere the card does. */
   gate?: GateControls | undefined;
 }
@@ -143,7 +140,7 @@ export function NeedsYou(props: NeedsYouProps) {
 }
 
 function NeedCard(props: NeedsYouProps) {
-  const { need, project, here, taskHere, gate } = props;
+  const { need, project, here, gate } = props;
   const fetched = useQuery({
     ...runQuery(need.run_id ?? ""),
     enabled: Boolean(need.run_id) && props.run?.id !== need.run_id,
@@ -178,12 +175,6 @@ function NeedCard(props: NeedsYouProps) {
         handoffRef={need.run_id === here ? undefined : run?.handoff_ref}
         run={run}
       />
-    ) : null;
-  }
-  if (need.notification_type === "draft_saved") {
-    const taskKey = need.task_key ?? run?.task_key;
-    return taskKey ? (
-      <DraftCard project={project} taskKey={taskKey} showTask={taskKey !== taskHere} />
     ) : null;
   }
   return need.notification_type === "prs_ready" && need.run_id ? (

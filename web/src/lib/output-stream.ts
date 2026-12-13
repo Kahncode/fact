@@ -20,7 +20,10 @@ export interface OutputSnapshot<T> {
   readonly state: StreamState;
 }
 
-const FLUSH_MS = 50; // a burst of chunks (a large file sent at once) renders once
+// A chunk that comes after a quiet spell renders at once: an interactive turn's reply arrives in batches about 100 ms
+// apart, each shown as it arrives. The chunks that follow it within `FLUSH_MS` (a burst: a large file sent at once)
+// render together, once, when it is over.
+export const FLUSH_MS = 50;
 
 interface OutputEvent {
   offset: number;
@@ -37,6 +40,7 @@ export class OutputStream<T> {
   private readonly listeners = new Set<() => void>();
   private source: EventSource | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private flushedAt = -Infinity;
 
   constructor(
     private readonly step: StepAttempt,
@@ -115,14 +119,21 @@ export class OutputStream<T> {
   }
 
   private schedule() {
-    this.timer ??= setTimeout(() => {
+    if (this.timer !== undefined) return;
+    const wait = this.flushedAt + FLUSH_MS - Date.now();
+    if (wait <= 0) {
       this.flush();
-    }, FLUSH_MS);
+      return;
+    }
+    this.timer = setTimeout(() => {
+      this.flush();
+    }, wait);
   }
 
   private flush() {
     clearTimeout(this.timer);
     this.timer = undefined;
+    this.flushedAt = Date.now();
     this.snapshot = this.take();
     for (const listener of this.listeners) listener();
   }

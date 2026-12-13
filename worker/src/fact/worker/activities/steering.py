@@ -1,5 +1,5 @@
 """
-A person's instruction into an agent step's running session (`fact.sdk.human`, Steering), on the run's runner.
+A person's instruction into an agent step's running session (`fact.sdk.steering`), on the run's runner.
 
 `deliver_steering` appends a `SteeringMessage` to the attempt's `FACT_HARNESS_STEERING` file (once: a retry finds its
 line), then follows the attempt's events file until the harness says the session took it (a `user` `message` event
@@ -10,13 +10,9 @@ harness and the worker: a worker restart between the signal and the delivery nei
 
 import asyncio
 
-from fact.core.activity_contract import (
-    DELIVER_STEERING,
-    STEERING_DELIVERED,
-    DeliverSteeringInput,
-    SteeringDeliveredInput,
-)
+from fact.core.activity_contract import DELIVER_STEERING, STEERING_DELIVERED
 from fact.core.harness_protocol import SteeringMessage
+from fact.core.step_inputs import DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.types import WorkspaceHandle
 from fact.worker import harness_files
 from fact.worker.harness_files import EventsFollower, delivered_steering

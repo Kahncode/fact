@@ -1,5 +1,6 @@
 # fact's stock light image: the sandbox of every light workspace on a `docker` pool (`FactWorkflow.light_workspace`:
-# planning, onboarding), one container per run, whatever the project's own sandboxes are (fact.core.sandboxes).
+# planning, onboarding), whatever the project's own sandboxes are (fact.core.sandboxes): one container per run, but one
+# shared per pool for the chats, each a folder of its own (fact.core.light_sandbox).
 # git and git-lfs for the clones of the runner's repository cache (mounted read-only at /repos; fact fills it in a
 # container of its own from this image, which gives the volume /repos' owner the first time), Node and the CLIs of the
 # harnesses fact ships (Claude Code, Codex, Pi) for the agent sessions, Python 3.15 and uv for onboarding's scripts

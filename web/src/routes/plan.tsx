@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
 import { useTask } from "@/api/task-queries";
 import { CommitDialog } from "@/components/plan/commit-dialog";
@@ -10,7 +11,7 @@ import { PlanPanel, PlanTabs, type PlanTab } from "@/components/plan/plan-panel"
 import { PlanEnded, PlanGuide } from "@/components/plan/planning-parts";
 import { ProposalTasks } from "@/components/plan/proposal-tasks";
 import { CommitButton } from "@/components/plan/session-actions";
-import { FirstMessage, SessionMain, SessionView } from "@/components/plan/session-view";
+import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { useSession } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
@@ -18,13 +19,15 @@ import { ErrorState, Loading } from "@/components/states";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
 import { outputData, planSummary } from "@/lib/session-outputs";
+import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
 
-// The planning page (docs/spec/11-ui-and-notifications.md, Planning view), the session page's planning variant
-// (`SessionView`, shared with AI edit's): its panel is the plan, Spec and Tasks, and its commit Commit plan, through its
-// dialog. `/projects/<project>/tasks/<key>/plan` is a task's latest planning run (a session task's page opens on it);
-// once that run ended, the draft's actions take the composer's place (`PlanEnded`). `/projects/<project>/plan` is a new
-// session before its first message: nothing exists until Send creates the session task and opens its page.
+// The planning chat (docs/spec/11-ui-and-notifications.md, Planning view), the session page's planning variant
+// (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
+// commit Commit plan, through its dialog. `/projects/<project>/chats/<key>` is a task's latest planning run (a session
+// task's page opens on it); once that run ended, a draft keeps its composer, Send resuming it (`PlanEnded`).
+// `/projects/<project>/chats/new` is a new chat before its first message: nothing exists until Send creates the
+// session task and opens its chat.
 
 type Task = Schemas["TaskDetail"];
 
@@ -179,38 +182,40 @@ function Planning({ project, task }: { project: string; task: Task }) {
   );
 }
 
-export function PlanPage({ project, taskKey }: { project: string; taskKey: string }) {
+/** A planning chat (`/projects/<project>/chats/<key>`): the task's latest planning session, or Plan before its first. */
+export function PlanningChat({ project, taskKey }: { project: string; taskKey: string }) {
   const task = useTask(project, taskKey);
   return (
-    <SessionMain>
+    <SessionVariantContext value="planning">
       {task.isPending && <Loading label="Loading the planning session…" size="page" />}
       {task.isError && (
         <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
       )}
       {task.data && <Planning project={project} task={task.data} />}
-    </SessionMain>
+    </SessionVariantContext>
   );
 }
 
-/** A new session before its first message: an empty page; Send creates the session task and opens its page. */
-export function NewPlanPage({ project }: { project: string }) {
+/** A new chat before its first message (New chat, New task): Send creates the session task and opens its chat. */
+export function NewPlanningChat({ project }: { project: string }) {
   const create = useNewTask(project);
   const navigate = useNavigate();
   const [composing, setComposing] = useState("");
   const [tab, setTab] = useState<PlanTab>("tasks");
   return (
-    <SessionMain>
+    <SessionVariantContext value="planning">
       <FirstMessage
         project={project}
-        title="New task"
+        title="New chat"
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
         value={composing}
+        max={LIMITS.SessionIn.message}
         onChange={setComposing}
         onSend={(text) => {
           create.mutate(text, {
             onSuccess: (started) => {
               void navigate({
-                to: "/projects/$project/tasks/$key/plan",
+                to: "/projects/$project/chats/$key",
                 params: { project, key: started.key },
               });
             },
@@ -248,6 +253,6 @@ export function NewPlanPage({ project }: { project: string }) {
           />
         }
       />
-    </SessionMain>
+    </SessionVariantContext>
   );
 }

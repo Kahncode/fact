@@ -24,35 +24,21 @@ A credential limited to one run (a run token, `Caller.run_id`: a GitHub runners 
 activities') passes only `runner(run=True)`, the routes that check the run themselves (`fact.api.auth.scope`); a job's OIDC token passes only `github_job()`; both get 403 elsewhere.
 `runner(pool=True)` is a route only a runner calls about the pools it serves (its projects, heartbeat, notifications,
 Temporal JWT, its own token): only pool tokens pass it, the factory's own credential gets 403.
-
-`mount` refuses a router with a route that declares no policy, or two, as it refuses one with no class, and a `read`
-policy on a method other than GET or HEAD.
 """
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 from http import HTTPStatus
 
 from fact.api.auth.access import ANONYMOUS, Action, Principal, Viewer, can, is_factory_admin, is_public
 from fact.api.auth.authenticator import Caller
-from fact.api.auth.guard import (
-    INVALID,
-    READ_METHODS,
-    SIGNED_OUT,
-    UnclassedRouteError,
-    presigned_url,
-    route_class,
-    unauthorized,
-)
+from fact.api.auth.guard import INVALID, READ_METHODS, SIGNED_OUT, presigned_url, unauthorized
+from fact.api.auth.pool_writer import _pool_writer
 from fact.api.auth.resolvers import Resolver, find_project, not_found
 from fact.api.auth.viewer import lenient_viewer, resolve_viewer, with_access
 from fact.core.models import Project
-from fact.core.pools import pool_key
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
-from fastapi.dependencies.models import Dependant
+from fastapi import Depends, HTTPException, Request
 from fastapi.params import Depends as DependsParam
-from fastapi.routing import APIRoute
 
 
 class PolicyType(StrEnum):
@@ -209,42 +195,6 @@ def _require(policy_type: PolicyType, viewer: Viewer) -> None:
     raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} cannot call a {policy_type} route")
 
 
-def path_pool(request: Request) -> str:
-    """Return the key of the pool a route's path names, `/pools/{project}/{pool}/...`: `<project>/<pool>`."""
-    return pool_key(str(request.path_params.get("project", "")), str(request.path_params.get("pool", "")))
-
-
-async def _pool_writer(request: Request, viewer: Viewer) -> None:
-    """
-    Let a factory admin, a runner of the path's pool, or an admin of the pool's project pass.
-
-    A runner passes only with a token of the pool (the factory's own credential reaches any); a person who is an admin
-    of the pool's project (`<project>` of `/pools/{project}/{pool}`) passes too.
-
-    A person who may not read that project gets 404, one who reads it with a lower role 403, as on a project route.
-    """
-    pool, found = path_pool(request), None
-    if viewer.principal is Principal.USER:
-        async with request.app.state.sessions() as session:
-            found = await find_project(session, str(request.path_params.get("project", "")))
-        if found is not None:
-            request.state.project = found  # the audit log records the project acted on
-    if is_factory_admin(viewer):
-        return
-    if viewer.principal is Principal.RUNNER and (viewer.pools is None or pool in viewer.pools):
-        return
-    if viewer.principal is Principal.ANONYMOUS:
-        raise unauthorized(SIGNED_OUT)
-    if viewer.principal is Principal.USER:
-        if found is None or not can(viewer, found, Action.READ):
-            raise not_found()
-        if can(viewer, found, Action.ADMIN):
-            return
-        raise HTTPException(HTTPStatus.FORBIDDEN, f"Your role on {found.name} does not allow this")
-    held = ", ".join(sorted(viewer.pools or ())) or "none"
-    raise HTTPException(HTTPStatus.FORBIDDEN, f"a {viewer.principal} of pools {held} cannot write pool {pool}")
-
-
 def public() -> DependsParam:
     return Depends(Policy(PolicyType.PUBLIC))
 
@@ -313,43 +263,3 @@ def project(action: Action | str, resolver: Resolver, *, anonymous: bool = False
         msg = "only a read admits an anonymous visitor"
         raise TypeError(msg)
     return Depends(Policy(PolicyType.PROJECT, Action(action), resolver, anonymous=anonymous))
-
-
-def route_policies(dependant: Dependant) -> list[Policy]:
-    """Every policy in a route's dependency tree (`APIRoute.dependant`), outermost first."""
-    return list(_walk(dependant))
-
-
-def _walk(dependant: Dependant) -> Iterator[Policy]:
-    for sub in dependant.dependencies:
-        if isinstance(sub.call, Policy):
-            yield sub.call
-        yield from _walk(sub)
-
-
-def route_policy(route: APIRoute) -> Policy:
-    """Return the one policy `route` declares; raise `UnclassedRouteError` otherwise."""
-    policies = route_policies(route.dependant)
-    if len(policies) != 1:
-        msg = f"{sorted(route.methods)} {route.path} declares {len(policies)} policies, not one"
-        raise UnclassedRouteError(msg)
-    return policies[0]
-
-
-def mount(app: FastAPI, router: APIRouter) -> None:
-    """
-    Include `router`, once each of its routes declares exactly one class and exactly one policy.
-
-    A `read` policy (and the stream's, which an anonymous visitor passes) only on a GET or HEAD: a read never writes,
-    and an anonymous visitor never passes anything else.
-    """
-    for route in router.routes:
-        if not isinstance(route, APIRoute):
-            msg = f"{route!r} is not an API route: it cannot declare an auth class"
-            raise UnclassedRouteError(msg)
-        route_class(route)
-        policy = route_policy(route)
-        if (policy.action is Action.READ or policy.admits_anonymous) and not route.methods <= READ_METHODS:
-            msg = f"{sorted(route.methods)} {route.path} declares {policy}, a read, on a method that is not GET or HEAD"
-            raise UnclassedRouteError(msg)
-    app.include_router(router)

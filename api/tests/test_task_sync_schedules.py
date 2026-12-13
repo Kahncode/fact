@@ -12,8 +12,10 @@ from fact.api.schedule_firing import wanted_schedules
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.enums import NotificationType
-from fact.core.models import MirroredTask, Notification, Project, Run
-from fact.core.settings import CONFIG_VAR, ProjectRef, Settings, reset_settings
+from fact.core.models import Notification, Project, Run
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import write_config

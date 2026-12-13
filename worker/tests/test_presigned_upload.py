@@ -15,7 +15,8 @@ import httpx
 import pytest
 from fact.api.auth import pool_tokens
 from fact.core.enums import StepExecutor, StepOutcome
-from fact.core.settings import ArtifactStoreSettings, S3Settings, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ArtifactStoreSettings, S3Settings
 from fact.worker import presigned
 from fact.worker.reporting import StepReporter
 from fastapi import FastAPI

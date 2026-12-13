@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
-
 import type { Schemas } from "@/api/client";
 import { CompactNumber } from "@/components/compact-number";
 import { StepOutput } from "@/components/output/step-output";
+import { DetailRow } from "@/components/run/detail-row";
 import { GateStep } from "@/components/run/gate-answer";
+import { StepTimings } from "@/components/run/step-timings";
 import { StepTasks } from "@/components/run/step-tasks";
 import { RelativeTime } from "@/components/relative-time";
 import { Callout } from "@/components/ui/callout";
@@ -22,18 +22,10 @@ type Step = Schemas["StepOut"];
 
 // The panel of a step attempt, opened from its node in the graph or its row in the steps table
 // (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its stage, each with its log and
-// transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model,
-// cost and outputs) folded above them under a one-line summary; a gate also asks its question, and a step that filed
+// transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model
+// asked for and what ran behind them: the harness CLI's version and the model served, when the harness reported them,
+// cost, an interactive turn's phase timings and outputs) folded above them under a one-line summary; a gate also asks its question, and a step that filed
 // tasks lists them.
-
-function Row({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 border-b border-dashed py-1">
-      <dt className="text-muted-foreground">{term}</dt>
-      <dd className="text-right">{children}</dd>
-    </div>
-  );
-}
 
 function duration(step: Step, now: Date): string {
   const seconds = elapsedSeconds(step.started_at, step.ended_at, now);
@@ -49,26 +41,38 @@ function cost(step: Step): string {
 function Status({ step, now }: { step: Step; now: Date }) {
   return (
     <dl aria-label="Status" className="text-sm">
-      <Row term="State">
+      <DetailRow term="State">
         <span className="inline-flex items-center gap-1.5">
           <StatusDot status={stepStatus(step)} />
           {stepState(step)}
         </span>
-      </Row>
-      <Row term="Executor">{step.executor}</Row>
+      </DetailRow>
+      <DetailRow term="Executor">{step.executor}</DetailRow>
       {step.harness && (
-        <Row term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</Row>
+        <DetailRow term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</DetailRow>
       )}
-      <Row term="Started">
+      {step.harness_version && (
+        <DetailRow term="Harness version">
+          <span className="font-mono">{step.harness_version}</span>
+        </DetailRow>
+      )}
+      {step.served_model && (
+        <DetailRow term="Served model">
+          <span className="font-mono">{step.served_model}</span>
+        </DetailRow>
+      )}
+      <DetailRow term="Started">
         {step.started_at ? <RelativeTime value={step.started_at} /> : "Not yet"}
-      </Row>
-      <Row term="Ended">{step.ended_at ? <RelativeTime value={step.ended_at} /> : "—"}</Row>
-      <Row term="Duration">
+      </DetailRow>
+      <DetailRow term="Ended">
+        {step.ended_at ? <RelativeTime value={step.ended_at} /> : "—"}
+      </DetailRow>
+      <DetailRow term="Duration">
         <span className="font-mono">{duration(step, now)}</span>
-      </Row>
-      <Row term="Human wait">
+      </DetailRow>
+      <DetailRow term="Human wait">
         <span className="font-mono">{formatDuration(step.wait_seconds)}</span>
-      </Row>
+      </DetailRow>
     </dl>
   );
 }
@@ -76,25 +80,25 @@ function Status({ step, now }: { step: Step; now: Date }) {
 function Cost({ step }: { step: Step }) {
   return (
     <dl aria-label="Cost" className="text-sm">
-      <Row term="Cost">
+      <DetailRow term="Cost">
         <span className="font-mono font-semibold">{cost(step)}</span>
-      </Row>
-      <Row term="Tokens in · out">
+      </DetailRow>
+      <DetailRow term="Tokens in · out">
         <CompactNumber value={step.tokens_in} /> · <CompactNumber value={step.tokens_out} />
-      </Row>
-      <Row term="Cache read · write">
+      </DetailRow>
+      <DetailRow term="Cache read · write">
         <CompactNumber value={step.cache_read_tokens} /> ·{" "}
         <CompactNumber value={step.cache_write_tokens} />
-      </Row>
+      </DetailRow>
       {step.turns !== null && (
-        <Row term="Turns">
+        <DetailRow term="Turns">
           <CompactNumber value={step.turns} />
-        </Row>
+        </DetailRow>
       )}
       {step.peak_context_tokens !== null && (
-        <Row term="Peak context">
+        <DetailRow term="Peak context">
           <CompactNumber value={step.peak_context_tokens} />
-        </Row>
+        </DetailRow>
       )}
     </dl>
   );
@@ -138,6 +142,7 @@ function Details({ step, now, open }: { step: Step; now: Date; open: boolean }) 
       <div className="grid gap-x-6 gap-y-3 border-t px-3 py-2 @2xl:grid-cols-2">
         <Status step={step} now={now} />
         <Cost step={step} />
+        <StepTimings step={step} />
         <div className="@2xl:col-span-2">
           <Outputs step={step} />
         </div>

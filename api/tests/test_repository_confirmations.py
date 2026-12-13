@@ -20,7 +20,7 @@ from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
 from fact.core.models import AuditEntry, Project, Repository
 from fact.core.project_config import ProjectConfig, RepositoryConfig
-from fact.core.settings import ProjectRef
+from fact.core.settings_sections import ProjectRef
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person
@@ -28,7 +28,7 @@ from sqlalchemy import select
 
 NAME, HOME, LIB = "acme", "acme/home", "acme/lib"
 HOME_ONLY = f"""name: acme
-fact: "~0.20"
+fact: "~0.22"
 runner_pool: local
 repositories:
   - full_name: {HOME}

@@ -66,12 +66,13 @@ router = APIRouter(prefix="/api/v1")  # each route declares its class: `activate
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 ABANDONED = "abandoned"
+PROJECT_NAME_MAX_CHARS = 200
 
 
 class ProjectCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200, pattern=PROJECT_NAME)
+    name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX_CHARS, pattern=PROJECT_NAME)
     home: str = Field(max_length=300)  # GitHub "owner/repo", which will hold the project's `.fact/`
-    # the template's options; a home with `.fact/project.yaml` keeps its own and uses only `runner_pool`'s answer
+    # New project's options (`project.yaml`'s, which `scaffold` writes); a home with `.fact/project.yaml` keeps its own and uses only `runner_pool`'s answer
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)
 
     @field_validator("home")
@@ -150,7 +151,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     detail = {"home": body.home, "choices": body.choices.model_dump(mode="json")}
     await audit.record(session, request, "project.create", body.name, project=project, detail=detail)
     await session.commit()
-    out = await project_out(session, project, viewer)
+    out = await project_out(session, project, viewer, settings)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
 
@@ -190,7 +191,7 @@ async def get_onboarding(project: str, request: Request, session: Session) -> On
         close_reason=task.close_reason if task.state == "closed" else None,
         labels=list(task.labels or []),
     )
-    choices = OnboardingChoices.model_validate(task.onboarding_choices) if task.onboarding_choices else None
+    choices = OnboardingChoices.stored(task.onboarding_choices) if task.onboarding_choices else None
     pool = await _connect_pool(request, row)
     return Onboarding(project=row.name, status=row.status, task=state, run=run, choices=choices, connect_pool=pool)
 
@@ -236,7 +237,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await ensure_namespace(request.app.state.temporal, request.app.state.settings, row.name)  # its first runs'
-    return await project_out(session, row, request.state.viewer)
+    return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
 @router.post("/projects/{project}/abandon", dependencies=[USER, project("admin", by_project())])

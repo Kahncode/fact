@@ -13,7 +13,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any
 
 import httpx
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, has_label, label_names
 from fact.core.tasks.views import TaskView, is_running, open_state
 from fact.core.types import Task

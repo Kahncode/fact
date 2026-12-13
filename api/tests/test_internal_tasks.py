@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from fact.api.mirror import store
 from fact.api.mirror.internal import internal_source
-from fact.core.activity_contract import ReportStatusInput
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.conversation_models import PendingInstruction
 from fact.core.github import app as github_app
-from fact.core.models import MirroredTask
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.events import report
 from fastapi import FastAPI
 from httpx import AsyncClient

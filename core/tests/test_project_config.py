@@ -1,10 +1,11 @@
 from pathlib import Path
 
 import pytest
+from fact.core.classification import ClassifyPaths
+from fact.core.config_files import ConfigError
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import (
-    ConfigError,
     for_project,
     load_project_config,
     load_repo_config,
@@ -110,7 +111,7 @@ def test_github_task_source_needs_repo(tmp_path: Path) -> None:
     _write(
         tmp_path,
         "project.yaml",
-        "name: p\nfact: '~0.20'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
+        "name: p\nfact: '~0.22'\nrepositories: [{full_name: a/b, role: x}]\ntask_source: {type: github}\n",
     )
     with pytest.raises(ConfigError, match="task_source"):
         load_project_config(tmp_path)
@@ -127,12 +128,16 @@ def test_missing_file_named(tmp_path: Path) -> None:
         load_repo_config(tmp_path)
 
 
-BASE = "name: p\nfact: '~0.20'\nrepositories: [{full_name: a/b, role: x}]\n"
+BASE = "name: p\nfact: '~0.22'\nrepositories: [{full_name: a/b, role: x}]\n"
 
 
 @pytest.mark.parametrize(
     ("setting", "line"),
-    [("merge_method", "merge_method: squash"), ("auto_merge", "auto_merge: true"), ("classify", "classify: {}")],
+    [
+        ("merge_method", "merge_method: squash"),
+        ("auto_merge", "auto_merge: true"),
+        ("classify.schema_paths", "classify: {schema_paths: []}"),
+    ],
 )
 def test_merge_and_classify_settings_are_refused_as_the_change_set_steps(
     tmp_path: Path, setting: str, line: str
@@ -140,6 +145,17 @@ def test_merge_and_classify_settings_are_refused_as_the_change_set_steps(
     _write(tmp_path, "project.yaml", BASE + line + "\n")
     with pytest.raises(ConfigError, match=rf"{setting}: Extra inputs are not permitted"):
         load_project_config(tmp_path)
+
+
+def test_classify_paths_default_empty_and_load_from_the_file(tmp_path: Path) -> None:
+    assert load_project_config(_write(tmp_path, "project.yaml", BASE)).classify == ClassifyPaths()
+    _write(
+        tmp_path,
+        "project.yaml",
+        BASE + "classify: {always_review_paths: [core/**], review_before_merge_paths: [.github/**]}\n",
+    )
+    loaded = load_project_config(tmp_path).classify
+    assert (loaded.always_review_paths, loaded.review_before_merge_paths) == (["core/**"], [".github/**"])
 
 
 def test_an_old_runner_pool_mapping_says_where_its_fields_moved(tmp_path: Path) -> None:

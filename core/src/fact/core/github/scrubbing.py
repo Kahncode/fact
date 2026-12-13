@@ -20,8 +20,9 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from fact.core.held_secrets import process_held
 from fact.core.logging import get_logger
-from fact.core.secrets import Finding, process_held, scrub_texts
+from fact.core.secrets import Finding, scrub_texts
 
 WRITE_METHODS = frozenset({"POST", "PATCH", "PUT"})
 GRAPHQL_PATH = "/graphql"

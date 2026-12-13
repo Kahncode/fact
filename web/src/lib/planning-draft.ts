@@ -35,12 +35,12 @@ export function holdsDraft(run: Run | undefined): boolean {
   );
 }
 
-/** Whether the task holds a draft: its last run does (Resume planning, Discard draft). */
+/** Whether the task holds a draft: its last run does (Open draft, Discard draft). */
 export function hasDraft(task: { runs: Schemas["RunOut"][] }): boolean {
   return holdsDraft(lastRun(task.runs));
 }
 
-/** Plan's label on a task: Resume planning while it holds a draft, else Plan. */
+/** Plan's label on a task: Open draft while it holds a draft (its chat, where a message resumes it), else Plan. */
 export function planLabel(task: { runs: Schemas["RunOut"][] }): string {
-  return hasDraft(task) ? "Resume planning" : "Plan";
+  return hasDraft(task) ? "Open draft" : "Plan";
 }

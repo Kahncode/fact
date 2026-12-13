@@ -14,9 +14,11 @@ from pathlib import Path
 import httpx
 import pytest
 import temporal_server
-from fact.core.activity_contract import WRITE_HANDOFF, HandoffInput
+from fact.core.activity_contract import WRITE_HANDOFF
+from fact.core.activity_inputs import HandoffInput
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.temporal_namespaces import project_namespace
 from fact.core.types import RunInput, RunResult, Task
 from fact.worker import version_workers
@@ -26,7 +28,7 @@ from fact.worker.loader import ProjectWorkflows, load_project
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import version_ops
 from fact.worker.registry import FactoryRegistry, StaticRegistry
-from fact.worker.runner_role import checked_settings
+from fact.worker.runner_config import checked_settings
 from fact.worker.version_activities import ControlCredentials
 from fact.worker.version_workers import Machine, VersionWorkers
 from home_repo import HOME, HomeRepo

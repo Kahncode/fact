@@ -27,14 +27,9 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        CANCEL_GITHUB_RUNNER,
-        DISPATCH_GITHUB_RUNNER,
-        CancelGitHubRunnerInput,
-        DispatchGitHubRunnerInput,
-        github_runner_queue,
-        spec_for,
-    )
+    from fact.core.activity_contract import CANCEL_GITHUB_RUNNER, DISPATCH_GITHUB_RUNNER, github_runner_queue
+    from fact.core.activity_specs import spec_for
+    from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
     from fact.core.pools import GITHUB_JOB_LIMIT
     from fact.core.types import WorkspaceHandle
     from fact.sdk.component import Component

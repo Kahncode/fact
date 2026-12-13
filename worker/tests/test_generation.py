@@ -8,17 +8,17 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from fact.core import generations
 from fact.core.refusals import RefusalClass
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.worker.generation import (
     GenerationMismatchError,
     Served,
     make_current,
-    record_drained,
-    record_replaced,
     serve,
     still_newest,
 )
+from fact.worker.generation_records import record_drained, record_replaced
 from fact.worker.loader import ProjectWorkflows, factory_sha, load_project
 from fact.worker.runners import LocalRunner
 from home_repo import ROUTE, ROUTE_FILE

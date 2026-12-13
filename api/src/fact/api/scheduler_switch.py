@@ -4,7 +4,8 @@ Dev only: the scheduler's on/off switch (`fact scheduler on|off`), kept in the d
 One row in `scheduler_switch` (`id` 1); with no row yet the scheduler is on. `start_next` reads it at every call.
 """
 
-from fact.core.models import SchedulerSwitch, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.scheduler_models import SchedulerSwitch
 from sqlalchemy.ext.asyncio import AsyncSession
 
 SWITCH_ID = 1

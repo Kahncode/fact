@@ -19,9 +19,11 @@ from botocore.client import BaseClient
 from botocore.config import Config
 from botocore.exceptions import ClientError
 from fact.core.artifacts import ArtifactStore, LocalArtifactStore, PresignMethod, scrubbed, validate_key
+from fact.core.held_secrets import held_from_settings
 from fact.core.presign import URLSigner
-from fact.core.secrets import Held, held_from_settings
-from fact.core.settings import S3Settings, Settings
+from fact.core.secrets import Held
+from fact.core.settings import Settings
+from fact.core.settings_sections import S3Settings
 
 MISSING = frozenset({"404", "NoSuchKey", "NotFound"})
 PAST_THE_END = "InvalidRange"

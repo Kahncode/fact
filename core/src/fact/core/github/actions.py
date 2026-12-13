@@ -11,7 +11,7 @@ runs shows as `display_title`.
 from typing import Any
 
 import httpx
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.github.client import GitHubError, GitHubNotFoundError
 
 WORKFLOWS_DIR = ".github/workflows"

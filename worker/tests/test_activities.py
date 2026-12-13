@@ -6,8 +6,8 @@ from collections.abc import AsyncIterator, Sequence
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.fact_check import check_command
+from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.push import PushActivities
@@ -210,7 +210,7 @@ async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PL
     extra: str,
     command: list[str],
 ) -> None:
-    project = f"name: acme\nfact: '~0.20'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
+    project = f"name: acme\nfact: '~0.22'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
     project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)

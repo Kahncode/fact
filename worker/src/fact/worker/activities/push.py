@@ -19,6 +19,10 @@ The checkpoint of a step that did not pass (`CheckpointInput.wip`, its message `
 included; `wip` reports the repositories whose pushed head is such a commit. Never under a path limit, whose refusal
 and reset come first, nor in a clone with a merge or rebase stopped or off its task branch.
 
+The end checkpoint of a writing step (`CheckpointInput.changes`) also records, after any `wip` commit and before
+pushing, what the step's commits changed since its start, as its `changes.json` artifact (`fact.worker.step_changes`),
+and returns the counts and the key in `changes`, for the step's row.
+
 `workspace_changed`: whether the run has a change at all, a commit ahead of the PR's base or an uncommitted or
 untracked file in any clone; without one, the steps that check, review or ship a change do nothing (`fact.sdk.changes`).
 
@@ -45,13 +49,15 @@ from fact.core.activity_contract import (
     PUSH_SECRET_REFUSED,
     WORKSPACE_CHANGED,
     WORKTREE_STATES,
+)
+from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.git_inputs import (
     BranchHeadsInput,
     CheckpointInput,
     CheckpointResult,
     PushBranchInput,
     WorkspaceChangedInput,
 )
-from fact.core.enums import StepExecutor, StepOutcome
 from fact.worker.activities.plan_push import CHECKPOINT_STAGE, PlanPushActivities
 from fact.worker.activities.push_common import Branch, last_attempt, secret_refused
 from fact.worker.git_push import (
@@ -66,6 +72,7 @@ from fact.worker.path_limit import refuse_outside, worktree_states
 from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext
 from fact.worker.runners.base import RunnerError
+from fact.worker.step_changes import record_changes
 from fact.worker.workspace_git import WorkspaceGit, branch_heads
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -124,19 +131,20 @@ class PushActivities(PlanPushActivities):
             return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
         committed = await self._commit_wip(spec) if spec.wip and not spec.limited else []
+        changes = await record_changes(self._runner, self._reporter, spec)
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
         pushed = set(spec.pushed_heads)
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
         if not any(retry or b.head != b.remote for b in unpushed):
-            return CheckpointResult(dirty=dirty)
+            return CheckpointResult(dirty=dirty, changes=changes)
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
             for line in committed:
                 step.log(line)
             result = await self._push_all(spec, unpushed, step)
         wip = {b.repo.full_name: b.head for b in unpushed if result.pushed.get(b.repo.full_name) == b.head}
         wip = {name: sha for name, sha in wip.items() if spec.wip and await self._is_wip(spec, name, sha)}
-        return result.model_copy(update={"dirty": dirty, "wip": wip})
+        return result.model_copy(update={"dirty": dirty, "wip": wip, "changes": changes})
 
     @activity.defn(name=BRANCH_HEADS)
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:

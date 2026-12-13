@@ -27,6 +27,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artifact-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Artifact Written
+         * @description Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
+         *
+         *     Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
+         *     storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+         */
+        post: operations["artifact_written_api_v1_artifact_writes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{key}": {
         parameters: {
             query?: never;
@@ -102,6 +125,26 @@ export interface paths {
         put?: never;
         /** Create Session */
         post: operations["create_session_api_v1_auth_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chats
+         * @description List the unsettled chats of every project the person's pages list, newest message first.
+         */
+        get: operations["chats_api_v1_chats_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -475,6 +518,26 @@ export interface paths {
          *     A repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Chats
+         * @description List the project's unsettled chats (its AI edits included), newest message first.
+         */
+        get: operations["project_chats_api_v1_projects__project__chats_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1040,8 +1103,9 @@ export interface paths {
          * Plan Task
          * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
          *
-         *     On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
-         *     a new session task with the old conversation and the keys it created as its first context.
+         *     A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+         *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
+         *     conversation and the keys it created as its first context.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
         delete?: never;
@@ -1389,11 +1453,31 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: those of its pools, and the factory's.
+         * @description List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/base-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Base Token
+         * @description Mint a read token of a project's base, through its home's own account's installation only.
+         */
+        post: operations["base_token_api_v1_runner_projects__project__base_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1701,6 +1785,26 @@ export interface paths {
         patch: operations["update_run_api_v1_runs__run_id__patch"];
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Chat
+         * @description Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.
+         */
+        post: operations["read_chat_api_v1_runs__run_id__chat_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/conversation": {
         parameters: {
             query?: never;
@@ -1792,6 +1896,9 @@ export interface paths {
         /**
          * Record Message
          * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
+         *
+         *     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
+         *     once the session waits).
          */
         put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
         post?: never;
@@ -1844,6 +1951,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scores
+         * @description Read the run's scores, by name then scorer.
+         */
+        get: operations["list_scores_api_v1_runs__run_id__scores_get"];
+        /**
+         * Record Scores
+         * @description Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).
+         *
+         *     A run token records only about a run of its own project, and is the scoring run of what it writes. Returns every
+         *     score of the run.
+         */
+        put: operations["record_scores_api_v1_runs__run_id__scores_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/session": {
         parameters: {
             query?: never;
@@ -1854,6 +1988,8 @@ export interface paths {
         /**
          * Session Status
          * @description Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+         *
+         *     While a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).
          */
         get: operations["session_status_api_v1_runs__run_id__session_get"];
         put?: never;
@@ -1878,6 +2014,26 @@ export interface paths {
          * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
          */
         post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Queued
+         * @description Drop the message queued behind the running turn: it never runs. 409 when none is queued.
+         */
+        post: operations["cancel_queued_api_v1_runs__run_id__session_cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1938,7 +2094,9 @@ export interface paths {
         put?: never;
         /**
          * Send Message
-         * @description Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).
+         * @description Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
+         *
+         *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).
          */
         post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
@@ -1981,7 +2139,7 @@ export interface paths {
         put?: never;
         /**
          * Pause
-         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).
+         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).
          *
          *     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
          *     turn runs.
@@ -2600,6 +2758,14 @@ export interface components {
             method: "GET" | "PUT";
         };
         /**
+         * ArtifactWrite
+         * @description A running step's live output a runner just uploaded through a presigned URL.
+         */
+        ArtifactWrite: {
+            /** Key */
+            key: string;
+        };
+        /**
          * AttemptRuns
          * @description The runs that ran a stage once, twice, three times, and four times or more.
          */
@@ -2635,6 +2801,23 @@ export interface components {
          * @enum {string}
          */
         AuthorType: "person" | "agent" | "fact";
+        /** BaseTokenIn */
+        BaseTokenIn: {
+            /** Repository */
+            repository: string;
+        };
+        /** BaseTokenOut */
+        BaseTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Repository */
+            repository: string;
+            /** Token */
+            token: string;
+        };
         /**
          * Bucket
          * @description How a run ended, as Insights' runs per day stacks it.
@@ -2679,6 +2862,40 @@ export interface components {
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
+        /**
+         * ChatOut
+         * @description One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.
+         */
+        ChatOut: {
+            /** Key */
+            key: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            last_author_type: components["schemas"]["AuthorType"];
+            /** Last Message */
+            last_message: string;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "answering" | "your_turn" | "ready_to_commit" | "draft";
+            /** Title */
+            title: string;
+            /** Unread */
+            unread: boolean;
+            /**
+             * Workflow
+             * @enum {string}
+             */
+            workflow: "plan" | "edit";
+        };
         /** Closing */
         Closing: {
             /**
@@ -2686,6 +2903,27 @@ export interface components {
              * @default completed
              */
             reason: string;
+        };
+        /**
+         * ConfigPushes
+         * @description The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
+         *
+         *     Recorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round
+         *     compares them.
+         */
+        ConfigPushes: {
+            /** Base Pushed At */
+            base_pushed_at?: string | null;
+            /** Base Ref */
+            base_ref?: string | null;
+            /** Base Repo */
+            base_repo?: string | null;
+            /** Base Sha */
+            base_sha?: string | null;
+            /** Home Pushed At */
+            home_pushed_at?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
         };
         /** ConfirmedRepository */
         ConfirmedRepository: {
@@ -3501,23 +3739,12 @@ export interface components {
         };
         /**
          * OnboardingChoices
-         * @description New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         * @description New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.
          *
-         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's
+         *     request is refused a key it does not have; choices stored on a task are read with `stored`.
          */
         OnboardingChoices: {
-            /**
-             * Harness
-             * @default claude_code
-             * @enum {string}
-             */
-            harness: "claude_code" | "codex" | "pi";
-            /**
-             * Merging
-             * @default wait
-             * @enum {string}
-             */
-            merging: "wait" | "merge";
             /**
              * Runner Pool
              * @default docker
@@ -3697,6 +3924,14 @@ export interface components {
             home_sha: string | null;
             /** Project */
             project: string;
+        };
+        /** PlanIn */
+        PlanIn: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /**
          * PlannedBy
@@ -3892,6 +4127,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -3949,6 +4185,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4054,6 +4291,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4160,6 +4398,24 @@ export interface components {
              * @default []
              */
             workflows: components["schemas"]["WorkflowOut"][];
+        };
+        /**
+         * QueuedMessage
+         * @description A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.
+         */
+        QueuedMessage: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /** Text */
+            text: string;
         };
         /** ReachableRepositories */
         ReachableRepositories: {
@@ -4292,6 +4548,16 @@ export interface components {
              * @default
              */
             instructions: string;
+        };
+        /**
+         * ReportedBase
+         * @description A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).
+         */
+        ReportedBase: {
+            /** Ref */
+            ref: string;
+            /** Repo */
+            repo: string;
         };
         /** RepositoryAccess */
         RepositoryAccess: {
@@ -4882,6 +5148,7 @@ export interface components {
         };
         /** RunnerProject */
         RunnerProject: {
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Home Repo */
             home_repo: string;
             /** Name */
@@ -4976,6 +5243,44 @@ export interface components {
             /** Switch */
             switch: boolean;
         };
+        /**
+         * ScoreIn
+         * @description A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.
+         */
+        ScoreIn: {
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Scorer */
+            scorer?: string | null;
+            /** Scorer Version */
+            scorer_version?: string | null;
+            /** Scoring Run Id */
+            scoring_run_id?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** ScoreOut */
+        ScoreOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Scorer */
+            scorer: string | null;
+            /** Scorer Version */
+            scorer_version: string | null;
+            /** Scoring Run Id */
+            scoring_run_id: string | null;
+            /** Value */
+            value: number;
+        };
         /** SearchProject */
         SearchProject: {
             /** Name */
@@ -5024,6 +5329,26 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * Sent
+         * @description A message taken: at once, or `queued` behind the running turn (`replaced`: instead of the one queued before).
+         */
+        Sent: {
+            /** Human Touches */
+            human_touches: number;
+            /**
+             * Queued
+             * @default false
+             */
+            queued: boolean;
+            /**
+             * Replaced
+             * @default false
+             */
+            replaced: boolean;
+            /** Run Id */
+            run_id: string;
+        };
         /** SessionIn */
         SessionIn: {
             /** Message */
@@ -5046,6 +5371,12 @@ export interface components {
             /** Provider */
             provider?: string | null;
         };
+        /**
+         * SessionPhase
+         * @description Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on.
+         * @enum {string}
+         */
+        SessionPhase: "waiting_for_slot" | "preparing_workspace" | "restoring_session" | "starting_agent" | "requesting" | "answering" | "checkpointing";
         /**
          * SessionState
          * @enum {string}
@@ -5082,11 +5413,13 @@ export interface components {
             output?: {
                 [key: string]: unknown;
             } | null;
+            phase?: components["schemas"]["SessionPhase"] | null;
             /**
              * Plan Complete
              * @default false
              */
             plan_complete: boolean;
+            queued?: components["schemas"]["QueuedMessage"] | null;
             /**
              * Reply
              * @default
@@ -5346,6 +5679,8 @@ export interface components {
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
+            /** Changes Ref */
+            changes_ref: string | null;
             /** Cost Usd */
             cost_usd: string | null;
             /** Ended At */
@@ -5354,6 +5689,8 @@ export interface components {
             executor: string;
             /** Harness */
             harness: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Id */
             id: string;
             /** Inputs */
@@ -5380,6 +5717,8 @@ export interface components {
             queued_at: string | null;
             /** Run Id */
             run_id: string;
+            /** Served Model */
+            served_model?: string | null;
             /** Stage Id */
             stage_id: string;
             /** Started At */
@@ -5415,10 +5754,14 @@ export interface components {
             cache_read_tokens?: number | null;
             /** Cache Write Tokens */
             cache_write_tokens?: number | null;
+            /** Changes Ref */
+            changes_ref?: string | null;
             /** Cost Usd */
             cost_usd?: number | string | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Inputs */
             inputs?: {
                 [key: string]: unknown;
@@ -5434,6 +5777,8 @@ export interface components {
             } | null;
             /** Peak Context Tokens */
             peak_context_tokens?: number | null;
+            /** Served Model */
+            served_model?: string | null;
             /** Started At */
             started_at?: string | null;
             status?: components["schemas"]["StepStatus"] | null;
@@ -5922,11 +6267,13 @@ export interface components {
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
         };
@@ -6164,6 +6511,37 @@ export interface operations {
             };
         };
     };
+    artifact_written_api_v1_artifact_writes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_artifact_api_v1_artifacts__key__get: {
         parameters: {
             query?: never;
@@ -6370,6 +6748,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    chats_api_v1_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"][];
+                };
             };
         };
     };
@@ -7057,6 +7455,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_chats_api_v1_projects__project__chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"][];
                 };
             };
             /** @description Validation Error */
@@ -8003,7 +8432,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -8538,6 +8971,41 @@ export interface operations {
             };
         };
     };
+    base_token_api_v1_runner_projects__project__base_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaseTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     runner_version_repositories_api_v1_runner_projects__project__repositories_put: {
         parameters: {
             query?: never;
@@ -9067,6 +9535,35 @@ export interface operations {
             };
         };
     };
+    read_chat_api_v1_runs__run_id__chat_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     conversation_api_v1_runs__run_id__conversation_get: {
         parameters: {
             query?: never;
@@ -9339,6 +9836,72 @@ export interface operations {
             };
         };
     };
+    list_scores_api_v1_runs__run_id__scores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_scores_api_v1_runs__run_id__scores_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     session_status_api_v1_runs__run_id__session_get: {
         parameters: {
             query?: never;
@@ -9371,6 +9934,37 @@ export interface operations {
         };
     };
     apply_api_v1_runs__run_id__session_apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_queued_api_v1_runs__run_id__session_cancel_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -9484,7 +10078,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Touched"];
+                    "application/json": components["schemas"]["Sent"];
                 };
             };
             /** @description Validation Error */

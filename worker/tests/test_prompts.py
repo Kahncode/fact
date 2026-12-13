@@ -2,14 +2,14 @@
 
 import re
 from collections.abc import Callable
-from importlib import resources
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import CheckResult
+from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepOutcome
+from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.settings import REPO_ROOT
-from fact.core.types import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, PRRef, StepResult, Task
+from fact.core.types import PRRef, StepResult, Task
 from fact.sdk.failures import ci_failure_context, failure_context
 from fact.worker.prompts import (
     PROMPTS_DIR,
@@ -32,8 +32,6 @@ TASK = Task(
     acceptance_criteria=["one", "two"],
     labels=["type:bug", "fact:ready"],
 )
-
-TEMPLATE_PROMPTS = Path(str(resources.files("fact.sdk") / "template" / "prompts"))
 
 
 def _write(root: Path, name: str, text: str) -> None:
@@ -61,7 +59,7 @@ Body text
 ---
 
 """
-PROMPT_FOLDERS = [REPO_ROOT / PROMPTS_DIR, REPO_ROOT / "factory" / PROMPTS_DIR, TEMPLATE_PROMPTS]
+PROMPT_FOLDERS = [REPO_ROOT / PROMPTS_DIR, REPO_ROOT / "factory" / PROMPTS_DIR]
 
 
 def test_the_task_block_comes_before_the_steps_own_placeholders(tmp_path: Path) -> None:
@@ -169,12 +167,9 @@ def _fix_checks_context() -> str:
     return failure_context([(CheckResult(name="test", outcome=StepOutcome.FAILED_CHECKS), step)])
 
 
-@pytest.mark.parametrize("folder", [REPO_ROOT / PROMPTS_DIR, TEMPLATE_PROMPTS], ids=["fact", "template"])
 @pytest.mark.parametrize(("name", "context"), [("fix_ci", _fix_ci_context), ("fix_checks", _fix_checks_context)])
-def test_ci_and_check_output_reach_a_fix_only_as_untrusted_data(
-    folder: Path, name: str, context: Callable[[], str]
-) -> None:
-    text = render_template((folder / f"{name}.md").read_text(encoding="utf-8"), TASK, context(), "/ws")
+def test_ci_and_check_output_reach_a_fix_only_as_untrusted_data(name: str, context: Callable[[], str]) -> None:
+    text = render_template((REPO_ROOT / PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8"), TASK, context(), "/ws")
 
     start = text.index(f"{UNTRUSTED_OPEN}\nsource:")  # the block, not the prompt's note naming it
     end = text.index(UNTRUSTED_CLOSE, start)

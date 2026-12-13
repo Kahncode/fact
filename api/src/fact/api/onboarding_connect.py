@@ -3,7 +3,7 @@ Onboarding's `connect` stage, the API's side (`docs/spec/12-integrations.md`, A 
 
 The `onboard` workflow opens a gate at stage `connect` beside its other stages and waits on it only before `activate`.
 Before any config of the project is merged, the pool tokens route accepts the pool onboarding connects (`connect_pool`:
-the one its home's `.fact/project.yaml` names, else the template's `default`), so Connect a runner makes its token
+the one its home's `.fact/project.yaml` names, else the scaffold's `default`), so Connect a runner makes its token
 there. A heartbeat of an onboarding project's pool answers the gate (`answer_connect`, after the response; its data
 the machine id); a gate already answered, or a run that has none open, is left alone. Connect later is a person
 approving the same gate (`POST /runs/{id}/gates/{gate_id}`), whoever may answer `review`.
@@ -20,7 +20,7 @@ from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run, Step
-from fact.core.onboarding import TEMPLATE_POOL
+from fact.core.onboarding import SCAFFOLD_POOL
 from fact.core.pools import pool_owner
 from fact.core.settings import Settings
 from sqlalchemy import select
@@ -39,12 +39,12 @@ async def connect_pool(settings: Settings, project: Project) -> str:
     Return the name of the pool an onboarding project connects a runner to, before any of its config is merged.
 
     The `runner_pool` its home's `.fact/project.yaml` names, else (no file, or one that does not parse: onboarding
-    writes or repairs it) the template's `default`. `HomeAccessError` when the App cannot read the home.
+    writes or repairs it) the scaffold's `default`. `HomeAccessError` when the App cannot read the home.
     """
     try:
         return (await read_home_config(settings, project.home_repo)).runner_pool
     except HomeConfigError:
-        return TEMPLATE_POOL
+        return SCAFFOLD_POOL
 
 
 async def onboarding_owners(session: AsyncSession, pools: list[str]) -> list[str]:

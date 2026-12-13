@@ -3,7 +3,8 @@
 import pytest
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import delete, remove
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError

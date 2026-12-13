@@ -1,7 +1,7 @@
 """
 The PR half of a planning session's commit (`docs/spec/08-planning.md`, The planner), in the control zone.
 
-`land_plan` (`fact.worker.activities.plan_push`) merged the default branch into each work branch and pushed it; here
+`land_plan` (`fact.worker.activities.land_plan`) merged the default branch into each work branch and pushed it; here
 the work reaches the default branch, only through a PR, whatever the workspace's git said:
 
 - `open_plan_pr` (stage `plan_pr`) opens the work branch's PR, or reuses the session's open one, waits until GitHub shows
@@ -19,16 +19,10 @@ import asyncio
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import (
-    MERGE_PLAN_PR,
-    OPEN_PLAN_PR,
-    MergePlanPRInput,
-    MergePlanPRResult,
-    OpenPlanPRInput,
-    OpenPlanPRResult,
-)
+from fact.core.activity_contract import MERGE_PLAN_PR, OPEN_PLAN_PR
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import GitHubAccess, GitHubError, GitHubNotFoundError
+from fact.core.plan_inputs import MergePlanPRInput, MergePlanPRResult, OpenPlanPRInput, OpenPlanPRResult
 from fact.core.project_config import planning_path_allowed
 from fact.core.types import PRRef
 from fact.worker.activities.merge import REFUSED_STATUSES, not_green

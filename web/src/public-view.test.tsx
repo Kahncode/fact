@@ -54,6 +54,7 @@ function serve(role: Role) {
         : new HttpResponse(null, { status: 404 }),
     ),
     http.get("/api/v1/projects/{project}/runs", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/chats", ({ response }) => response(200).json([])),
     http.get("/api/v1/projects/{project}/workflows", ({ response }) =>
       response(200).json({ secrets: [], workflows: [] }),
     ),
@@ -134,7 +135,7 @@ test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, eve
   );
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
-  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
 });
@@ -170,7 +171,7 @@ test("a member acts: the Inbox, no Settings, New task on, no banner", async () =
   serve("member");
   const router = renderAt("/projects/demo/tasks");
 
-  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
   // every reader has the Inbox tab: New task turns on once the member's access is known
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
@@ -186,7 +187,7 @@ test("an admin has every tab, the switcher, and Settings with its Danger zone", 
   serve("admin");
   renderAt("/projects/demo/settings");
 
-  await tabsShown(["Home", "Inbox", "Tasks", "Runs", "Insights", "Settings"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Settings"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   expect(await screen.findByText("Danger zone")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Pause project" })).toBeEnabled();

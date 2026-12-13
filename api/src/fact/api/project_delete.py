@@ -1,7 +1,7 @@
 """
 Deleting a project (`docs/spec/16-decisions.md`, Deleting a project): everything fact holds of it goes, GitHub stays.
 
-`delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs,
+`delete_rows` removes, in the caller's transaction, the project's notifications, its runs with their steps, outputs, scores,
 upgrade restarts, lost-run records and conversation messages, its instructions for a next run (`pending_instructions`), its rows in the task mirror (through `fact.api.mirror.store.delete`, after its runs,
 then `compute.refresh` recomputes what the others wait on), the task cursors of repositories no other project syncs,
 its people's roles (`project_access`), its audit log rows, its repositories and the project row. It refuses (`ProjectBusyError`) the factory project and a project with an open run; the project row
@@ -26,21 +26,12 @@ from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
-from fact.core.models import (
-    AuditEntry,
-    MirroredTask,
-    Notification,
-    Project,
-    Repository,
-    Run,
-    RunOutputRow,
-    Step,
-    TaskCursor,
-)
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, RunScore, Step
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.version_models import UpgradeRestart
 from sqlalchemy import Delete, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -84,6 +75,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(Notification).where(about))
     for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
+    await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))

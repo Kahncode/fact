@@ -212,7 +212,7 @@ export function TaskSidebar({ project, task }: { project: string; task: Detail }
       {task.planned_by && (
         <Section term="Planned in">
           <Link
-            to="/projects/$project/tasks/$key/plan"
+            to="/projects/$project/chats/$key"
             params={{ project, key: task.planned_by.task_key }}
             className="font-mono text-sage-ink hover:underline"
           >

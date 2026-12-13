@@ -5,8 +5,8 @@ from pathlib import Path, PurePosixPath
 from string import Template
 from typing import Any
 
-from fact.core.activity_contract import AgentStepInput
 from fact.core.factory_project import factory_root
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import WorkspaceHandle
 from fact.worker.prompts import (
     SDK_API,
@@ -34,11 +34,17 @@ def non_retryable(exc: Exception) -> ApplicationError:
 
 
 class Prompts:
-    """`runner` holds the run's workspace, whose clones the prompts are read from."""
+    """
+    `runner` holds the run's workspace, whose clones the prompts are read from.
 
-    def __init__(self, runner: Runner, reporter: StepReporter) -> None:
+    `base_root`: the version's combined `.fact/` (its folder) when it extends a base (`extends`): a prompt the home's
+    clone lacks is its base's, read there on the runner, so a project file still replaces the base's.
+    """
+
+    def __init__(self, runner: Runner, reporter: StepReporter, base_root: Path | None = None) -> None:
         self._runner = runner
         self._reporter = reporter
+        self._base_root = base_root
 
     async def handoff(self, spec: AgentStepInput, step: StepContext) -> str:
         """Return the handoff note of the task's last run for the task block; "" if there is none or it is unreadable."""
@@ -87,16 +93,12 @@ class Prompts:
     async def _read_prompt(self, spec: AgentStepInput, relative: str) -> str | None:
         """Read a prompt file: the factory's own for a factory run, else the home repository's in the workspace."""
         if spec.factory_prompts:
-            path = Path(FACTORY_HOME, *PurePosixPath(relative).parts)
-            try:
-                return await asyncio.to_thread(path.read_text, encoding="utf-8")
-            except FileNotFoundError:
-                return None
-            except (OSError, UnicodeDecodeError) as exc:
-                msg = f"cannot read {path}: {exc}"
-                raise PromptError(msg) from exc
+            return await read_local(Path(FACTORY_HOME), relative)
         name, repo = home(spec)
-        return await self._read(spec.handle, repo, relative, name)
+        found = await self._read(spec.handle, repo, relative, name)
+        if found is None and self._base_root is not None:
+            return await read_local(self._base_root, relative)
+        return found
 
     async def _read(self, handle: WorkspaceHandle, repo: str, relative: str, name: str) -> str | None:
         try:
@@ -104,6 +106,18 @@ class Prompts:
         except (RunnerError, UnicodeDecodeError) as exc:
             msg = f"cannot read {relative} in {name}: {exc}"
             raise PromptError(msg) from exc
+
+
+async def read_local(root: Path, relative: str) -> str | None:
+    """Read a `.fact/` file of this machine (`relative` posix, under `root`); None when it is not there."""
+    path = Path(root, *PurePosixPath(relative).parts)
+    try:
+        return await asyncio.to_thread(path.read_text, encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        msg = f"cannot read {path}: {exc}"
+        raise PromptError(msg) from exc
 
 
 def home(spec: AgentStepInput) -> tuple[str, str]:

@@ -12,7 +12,8 @@ longer gives is left out (the excerpt still says what failed), and a write the r
 import re
 from pathlib import PurePosixPath
 
-from fact.core.activity_contract import WRITE_CI_LOGS, CILogsInput
+from fact.core.activity_contract import WRITE_CI_LOGS
+from fact.core.change_set_inputs import CILogsInput
 from fact.core.logging import bind_run, get_logger
 from fact.worker.harness_files import write_bytes
 from fact.worker.reporting import StepReporter

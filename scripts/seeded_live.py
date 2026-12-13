@@ -21,11 +21,54 @@ LIVE_MANIFEST = [
     {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
 SESSION = "seed-live-session"
-# fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows
+# fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows: its notices too, a row of
+# each look (info, warning, error, unknown), a folded line with a failed call and one with an edit (its diff), for the
+# themes scenario
 EVENTS = [
     {"event": "message", "role": "user", "text": "Fix the widget."},
     {"event": "session", "session_id": SESSION},
+    {
+        "event": "notice",
+        "notice_type": "compaction",
+        "severity": "info",
+        "text": "Context compacted · 182K → 41K tokens",
+    },
+    {
+        "event": "notice",
+        "notice_type": "api_retry",
+        "severity": "warning",
+        "text": "Rate limited · retrying in 30 s (attempt 2 of 10)",
+    },
+    {
+        "event": "notice",
+        "notice_type": "rate_limit",
+        "severity": "error",
+        "text": "Usage limit reached (five-hour) · resets 2026-12-13 15:00 UTC",
+    },
+    {
+        "event": "notice",
+        "notice_type": "unknown",
+        "severity": "info",
+        "text": "Not understood yet: system/vcs_state_changed",
+        "native_type": "system/vcs_state_changed",
+    },
     {"event": "message", "role": "assistant", "text": "Reading the widget."},
+    {"event": "tool_call", "id": "seed-ls", "name": "Bash", "input": {"command": "ls src"}},
+    {"event": "tool_result", "id": "seed-ls", "output": "widget.py"},
+    {"event": "tool_call", "id": "seed-pytest", "name": "Bash", "input": {"command": "uv run pytest"}},
+    {"event": "tool_result", "id": "seed-pytest", "output": "1 failed", "is_error": True},
+    {"event": "message", "role": "assistant", "text": "The widget returns 0: making it return 1."},
+    {
+        "event": "tool_call",
+        "id": "seed-edit",
+        "name": "Edit",
+        "input": {
+            "file_path": "src/widget.py",
+            "old_string": "def widget():\n    return 0\n",
+            "new_string": "def widget():\n    value = 1\n    return value\n",
+        },
+    },
+    {"event": "tool_result", "id": "seed-edit", "output": "The file src/widget.py has been updated."},
 ]
 # what the step's session received, as the agent step and the workflow record it (`fact.core.conversation.StepInstruction`)
 INSTRUCTIONS = [

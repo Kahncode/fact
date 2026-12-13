@@ -1,5 +1,7 @@
 import {
+  ArrowDown,
   Ban,
+  CalendarClock,
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
@@ -19,6 +21,7 @@ import {
   Lightbulb,
   Keyboard,
   ListOrdered,
+  ListChecks,
   LogOut,
   MessageSquareDot,
   MessageCircleQuestionMark,
@@ -75,6 +78,8 @@ export const Icons = {
   settings: Settings,
   workflow: DiagramFlowHorizontal,
   queue: ListOrdered,
+  scheduled: CalendarClock, // a scheduled task (a cron in `.fact/schedules/`): the Tasks tab's Scheduled view
+  finished: ListChecks, // the closed tasks, newest closed first: the Tasks tab's Finished view
   cost: Coins,
   time: Timer,
   gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
@@ -93,7 +98,7 @@ export const Icons = {
   more: ChevronRight, // a heading that opens the page listing all of it (Home's sections)
   navGroup: ChevronDown, // a side navigation group's title, its items listed below it (`SideNav`)
   edit: Pencil,
-  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Resume planning, Continue)
+  ai: BotMessageSquare, // any action that hands work to an agent (AI edit; Plan, Open draft, Continue)
   info: Info,
   search: Search,
   copy: Copy, // copies a value or a block to the clipboard (`CopyButton`)
@@ -121,6 +126,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
+  latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   mail: Mail, // sends an email (a sign-in link)
   // the user menu's theme choice
   themeLight: Sun,

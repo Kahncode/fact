@@ -9,7 +9,8 @@ calls `require_project_pool`: a pool token reaches its own pool's project. The r
 factory's own credential serves no pool. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
 serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
-other, `require_run_project` any other project than its run's, and `require_run_task` any task outside its run's
+other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
+another project, and `require_run_task` any task outside its run's
 project (an issue of another repository than the project's task repository, an internal task of another project); a
 pool token never writes a task (`require_run_task`). Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
@@ -23,7 +24,7 @@ from fact.api.projects import ref_of
 from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run
 from fact.core.pools import pool_owner
-from fact.core.settings import ProjectRef
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select
@@ -129,6 +130,12 @@ async def _run_project(session: AsyncSession, run_id: str) -> Project:
     if project is None:
         raise _other_run(run_id)
     return project
+
+
+async def require_project_run(request: Request, session: AsyncSession, run: Run) -> None:
+    """Refuse (403) a run token on a run of another project than its own run's: a scoring run scores its project's."""
+    if (own := caller_run(request)) is not None and (await _run_project(session, own)).id != run.project_id:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of run {own} reaches only its project's runs")
 
 
 async def require_run_project(request: Request, session: AsyncSession, name: str) -> None:

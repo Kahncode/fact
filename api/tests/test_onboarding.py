@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fact.core.github import GitHubAppConfigError, GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.github.app import AppInfo
+from fact.core.github.app_models import AppInfo
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person

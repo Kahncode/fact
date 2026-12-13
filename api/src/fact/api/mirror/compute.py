@@ -17,7 +17,8 @@ from collections.abc import Iterator
 
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import delete
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
 from fact.core.types import PRIORITIES

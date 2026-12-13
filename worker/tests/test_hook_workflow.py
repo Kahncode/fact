@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from fact.core.hooks import HOOK_WORKFLOW, HookInput, HookOutput, TaskInfo
 from fact.worker.hook_workflow import HOOK_ERROR, hook_workflow
-from fact.worker.loader import load_hooks, load_workflows, sandbox_runner
+from fact.worker.loader import sandbox_runner
+from fact.worker.workflow_imports import load_hooks, load_workflows
 from temporal_env import time_skipping_env
 from temporalio.client import WorkflowFailureError
 from temporalio.exceptions import ApplicationError

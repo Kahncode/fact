@@ -19,6 +19,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from fact.core.light_sandbox import LABEL_LIGHT
 from fact.core.logging import get_logger
 from fact.core.runner_settings import RunnerPool
 from fact.core.sandboxes import LABEL_RUN, container_name, volume_name
@@ -82,21 +83,52 @@ def run_args(  # noqa: PLR0913 - the run, its image and its pool's and workflow'
     executes too) and, for a light workspace, its repository cache volume at `/repos`, read-only (`repo_cache`): no
     bind mount, no Docker socket.
     """
-    own = [
-        "--name", container_name(run_id),
+    own = _own(container_name(run_id), f"{LABEL_RUN}={run_id}", volume_name(run_id))
+    own += _read_only(tools_volume, harness_volume, repos_volume)
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+
+
+def light_run_args(  # noqa: PLR0913 - the container, its image and its pool's and workflow's arguments, and its volumes
+    name: str,
+    image: str,
+    pool: RunnerPool,
+    sandbox_args: Sequence[str],
+    repos_volume: str,
+    *,
+    tools_volume: str | None = None,
+    harness_volume: str | None = None,
+) -> list[str]:
+    """
+    `docker run` arguments of a pool's shared light container (`fact.core.light_sandbox`): as a run's, but its own.
+
+    Labeled with the pool's key instead of a run, its volume (named as it) at `/workspace` holding one folder per
+    session; the same read-only mounts as a light run's container.
+    """
+    own = _own(name, f"{LABEL_LIGHT}={pool.name}", name)
+    own += _read_only(tools_volume, harness_volume, repos_volume)
+    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+
+
+def _own(name: str, label: str, volume: str) -> list[str]:
+    return [
+        "--name", name,
         "--init",
         "--user", USER,
-        "--label", f"{LABEL_RUN}={run_id}",
-        "--mount", f"type=volume,source={volume_name(run_id)},target={WORKSPACE}",
+        "--label", label,
+        "--mount", f"type=volume,source={volume},target={WORKSPACE}",
         "--workdir", str(WORKSPACE),
     ]  # fmt: skip
+
+
+def _read_only(tools_volume: str | None, harness_volume: str | None, repos_volume: str | None) -> list[str]:
+    own: list[str] = []
     if tools_volume is not None:
         own += ["--mount", f"type=volume,source={tools_volume},target={TOOLS},readonly"]
     if harness_volume is not None:
         own += ["--mount", f"type=volume,source={harness_volume},target={HARNESS},readonly"]
     if repos_volume is not None:
         own += ["--mount", f"type=volume,source={repos_volume},target={REPOS},readonly"]
-    return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, *sandbox_args, image, "sleep", "infinity"]
+    return own
 
 
 def cache_container(run_id: str) -> str:
@@ -205,13 +237,13 @@ async def _kill_group(container: str, pidfile: str, *, wait: bool) -> None:
         log.warning("exec_kill_failed", container=container, exit_code=code, output=lines[-5:])
 
 
-def workdir(cwd: Path | str | None) -> PurePosixPath:
-    """Resolve `cwd` (relative to `/workspace`, or a container path under it); `RunnerError` when it leaves it."""
+def workdir(cwd: Path | str | None, root: PurePosixPath = WORKSPACE) -> PurePosixPath:
+    """Resolve `cwd` (relative to `root`, or a container path under it); `RunnerError` when it leaves it."""
     if cwd is None or str(cwd) in {"", "."}:
-        return WORKSPACE
+        return root
     raw = cwd.as_posix() if isinstance(cwd, Path) else str(cwd).replace("\\", "/")
-    resolved = PurePosixPath(posixpath.normpath(posixpath.join(str(WORKSPACE), raw)))
-    if not resolved.is_relative_to(WORKSPACE):
+    resolved = PurePosixPath(posixpath.normpath(posixpath.join(str(root), raw)))
+    if not resolved.is_relative_to(root):
         msg = f"cwd {str(cwd)!r} is outside the workspace"
         raise RunnerError(msg)
     return resolved

@@ -6,16 +6,10 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import (
-    NOTIFY,
-    OPEN_CHANGE_SET,
-    PREPARE_WORKSPACE,
-    RECORD_OUTPUT,
-    SCRIPT_STEP,
-    ScriptStepInput,
-)
+from fact.core.activity_contract import NOTIFY, OPEN_CHANGE_SET, PREPARE_WORKSPACE, RECORD_OUTPUT, SCRIPT_STEP
 from fact.core.enums import NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.settings import Settings
+from fact.core.step_inputs import ScriptStepInput
 from fact.core.types import RunResult, StepResult, WorkspaceHandle
 from fact.sdk.script import REPORT_SLACK
 from fact.worker.activities.control import ControlActivities
@@ -25,7 +19,8 @@ from fact.worker.runners import LocalRunner
 from httpx import AsyncClient
 from script_workflows import DescribedByAScript, RunnerOnly, ScriptContext, Scripted, ScriptedWithoutACheckout
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import KEY, REPO, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

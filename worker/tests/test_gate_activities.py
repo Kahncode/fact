@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from fact.core.activity_contract import GateAnsweredInput, GateOpenedInput, RunStartedInput
+from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, RunStartedInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import GateDecision
 from fact.worker.activities.control import ControlActivities

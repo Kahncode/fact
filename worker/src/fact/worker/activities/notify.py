@@ -5,7 +5,8 @@ Idempotent: the API keeps one notification per `dedupe_key`, so the control queu
 """
 
 import httpx
-from fact.core.activity_contract import NOTIFY, NotifyInput
+from fact.core.activity_contract import NOTIFY
+from fact.core.activity_inputs import NotifyInput
 from fact.core.logging import bind_run, get_logger
 from temporalio import activity
 from temporalio.exceptions import ApplicationError

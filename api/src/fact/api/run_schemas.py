@@ -81,8 +81,12 @@ class StepUpdate(BaseModel):
     usage_partial: bool | None = None
     turns: int | None = Field(default=None, ge=0)  # agent steps: model calls over the whole session
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
+    # agent steps: what ran behind `harness` and `model`, as the harness reported it
+    harness_version: str | None = Field(default=None, max_length=100)
+    served_model: str | None = Field(default=None, max_length=100)
     log_ref: str | None = None
     transcript_ref: str | None = None
+    changes_ref: str | None = None  # a writing step's `changes.json`: what its commits changed, with the diffs
     inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
     # an agent step's: every instruction its session received, oldest first; the list replaces the row's
     instructions: list[StepInstruction] | None = None
@@ -102,6 +106,8 @@ class StepOut(BaseModel):
     outcome: str | None
     harness: str | None
     model: str | None
+    harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
+    served_model: str | None = None  # agent steps: the model the provider served, when the harness reported it
     queued_at: datetime | None
     started_at: datetime | None
     ended_at: datetime | None
@@ -116,6 +122,7 @@ class StepOut(BaseModel):
     peak_context_tokens: int | None
     log_ref: str | None
     transcript_ref: str | None
+    changes_ref: str | None  # a writing step's `changes.json` (files, lines and diffs); None: it changed nothing
     inputs: dict[str, Any] | None  # what the attempt received; None for steps recorded before inputs were
     # an agent step's: every instruction a person gave that its session received, oldest first; None when none
     instructions: list[StepInstruction] | None = None
@@ -143,6 +150,29 @@ class OutputOut(BaseModel):
     data: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+
+
+class ScoreIn(BaseModel):
+    """A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number."""
+
+    name: str = Field(min_length=1, max_length=100)
+    value: float = Field(allow_inf_nan=False)
+    scorer: str | None = Field(default=None, max_length=100)
+    scorer_version: str | None = Field(default=None, max_length=64)  # the config version of its scorer's `.fact/`
+    scoring_run_id: str | None = Field(default=None, max_length=32)  # the run that wrote it
+    note: str | None = Field(default=None, max_length=4000)  # a judge's reason
+
+
+class ScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    value: float
+    scorer: str | None
+    scorer_version: str | None
+    scoring_run_id: str | None
+    note: str | None
+    recorded_at: datetime
 
 
 class RunOut(BaseModel):

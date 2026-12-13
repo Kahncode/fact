@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 from fact.api.mirror.issue import Issue, from_graphql
 from fact.core.github import GitHubError, GitHubNotFoundError
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.tasks import parse_key
 from fact.core.tasks.issue_trust import HISTORY_FIELDS
 

@@ -3,22 +3,16 @@
 import asyncio
 
 import pytest
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    FILE_FOLLOW_UPS,
-    READ_OPEN_TASKS,
-    REPORT_STATUS,
-    AgentStepInput,
-    FileFollowUpsInput,
-    FileFollowUpsResult,
-)
+from fact.core.activity_contract import AGENT_STEP, FILE_FOLLOW_UPS, READ_OPEN_TASKS, REPORT_STATUS
 from fact.core.enums import RunOutcome, StepOutcome
-from fact.core.follow_ups import OpenTask, OpenTasks
+from fact.core.follow_ups import FileFollowUpsInput, FileFollowUpsResult, OpenTask, OpenTasks
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from gate_harness import POLL_S, WAIT_S
 from lifecycle_workflows import LeavesFollowUps, LeavesFollowUpsThenFails, LeavesFollowUpsThenStops
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, finished, workers
+from standard_fakes import FakeActivities
+from standard_harness import finished, workers
 from standard_inputs import RUN_URL, run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

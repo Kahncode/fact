@@ -1,6 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
+import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { RelativeTime } from "@/components/relative-time";
@@ -16,6 +17,7 @@ import {
 } from "@/lib/plan-changes";
 import { questionIds } from "@/lib/proposal";
 import { useSessionCopy } from "@/lib/session-variant";
+import { cn } from "@/lib/utils";
 
 // The planning view's conversation (docs/spec/11-ui-and-notifications.md, Planning view): the task's messages as the
 // runs recorded them, a note of what the planner edited where each checkpoint recorded it, the turn running streamed
@@ -25,15 +27,66 @@ import { useSessionCopy } from "@/lib/session-variant";
 type Message = Schemas["MessageOut"];
 type Session = Schemas["SessionStatus"];
 type Run = Schemas["RunDetail"];
+type Queued = Schemas["QueuedMessage"];
 
 type Item = { at: string; message: Message } | { at: string; edited: FileChange[] };
 
-export function PersonMessage({ author, body }: { author: string; body: string }) {
+/**
+ * A person's message. `note` marks one not taken yet (dashed, as a queued instruction is): sent and not answered by
+ * the API, or queued behind the running turn, with its `action` (Cancel).
+ */
+export function PersonMessage({
+  author,
+  body,
+  note,
+  action,
+}: {
+  author: string;
+  body: string;
+  note?: string | undefined;
+  action?: ReactNode;
+}) {
   return (
-    <li className="flex max-w-[72ch] flex-col gap-1 self-end rounded-md border bg-sage-soft px-3 py-2">
-      <span className="text-xs font-medium text-muted-foreground">{author}</span>
+    <li
+      aria-label={note && `${note}: ${body}`}
+      className={cn(
+        "flex max-w-[72ch] flex-col gap-1 self-end rounded-md border bg-sage-soft px-3 py-2",
+        note && "border-dashed",
+      )}
+    >
+      <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        {author}
+        {note && <span className="font-normal">· {note}</span>}
+      </span>
       <div className="text-sm whitespace-pre-wrap">{body}</div>
+      {action && <div className="flex justify-end">{action}</div>}
     </li>
+  );
+}
+
+/** The message queued behind the running turn: it runs as the next one, unless Cancel drops it. */
+function QueuedMessage({
+  queued,
+  onCancel,
+  cancelling,
+}: {
+  queued: Queued;
+  onCancel: () => void;
+  cancelling: boolean;
+}) {
+  const copy = useSessionCopy();
+  return (
+    <PersonMessage
+      author={queued.author || "You"}
+      body={queued.text}
+      note={`Queued: the ${copy.agent.toLowerCase()} reads it once this turn ends`}
+      action={
+        <Button writes size="sm" variant="secondary" pending={cancelling} onClick={onCancel}>
+          <Icon name="close" />
+          Cancel
+        </Button>
+      }
+    />
   );
 }
 
@@ -130,6 +183,9 @@ export function Conversation({
   onPick,
   onSend,
   empty,
+  pending,
+  onCancel,
+  cancelling = false,
 }: {
   project: string;
   run: Run | undefined;
@@ -143,10 +199,16 @@ export function Conversation({
   onSend: (text: string) => void;
   /** What an empty conversation says (a new session, before its first message). */
   empty?: ReactNode;
+  /** The person's message sent, the API not answered yet: shown at once, pending. */
+  pending?: string | undefined;
+  /** Cancel the message queued behind the running turn (`session.queued`). */
+  onCancel?: () => void;
+  cancelling?: boolean;
 }) {
   const copy = useSessionCopy();
   const listed = useMemo(() => items(messages, run), [messages, run]);
   const waiting = session?.state === "waiting";
+  const thinking = session?.state === "thinking";
   const last = messages.at(-1);
   const ids = waiting && last?.author_type === "agent" ? questionIds(last.body) : [];
   return (
@@ -169,8 +231,27 @@ export function Conversation({
             <Note key={item.message.id}>{item.message.body}</Note>
           ),
         )}
+        {pending !== undefined && !thinking && (
+          <PersonMessage author="You" body={pending} note="Sending" />
+        )}
         {session?.state === "thinking" && run && (
-          <LiveTurn run={run} stageId={session.stage_id} since={last?.at} project={project} />
+          <LiveTurn
+            run={run}
+            stageId={session.stage_id}
+            since={last?.at}
+            project={project}
+            phase={session.phase}
+          />
+        )}
+        {session?.queued && (
+          <QueuedMessage
+            queued={session.queued}
+            cancelling={cancelling}
+            onCancel={() => onCancel?.()}
+          />
+        )}
+        {pending !== undefined && thinking && (
+          <PersonMessage author="You" body={pending} note="Sending" />
         )}
         {session?.state === "committing" && <Note>{copy.committing}…</Note>}
         {ids.length > 0 && (

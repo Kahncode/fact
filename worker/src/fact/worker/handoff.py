@@ -1,6 +1,6 @@
 """The handoff note a run leaves at its end for the next run of its task, as markdown, worded by how it ended."""
 
-from fact.core.activity_contract import HandoffInput
+from fact.core.activity_inputs import HandoffInput
 from fact.core.enums import RunOutcome
 
 HANDOFF_HEADING = "## Handoff from the previous run"

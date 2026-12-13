@@ -10,7 +10,8 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.deps import get_session
 from fact.api.notification_resolve import output_recorded
 from fact.api.run_schemas import OutputIn, OutputOut
-from fact.core.models import Run, RunOutputRow, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Run, RunOutputRow
 from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy import select

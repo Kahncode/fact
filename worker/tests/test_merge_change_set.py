@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import httpx
 import pytest
-from fact.core.activity_contract import MergeChangeSetInput
+from fact.core.change_set_inputs import MergeChangeSetInput
 from fact.core.types import PRRef
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.run_scope import acting, for_merge

@@ -1,4 +1,4 @@
-"""`python -m fact.sdk.scaffold`: onboarding's template, written where `.fact/` lacks it, passes the check."""
+"""`python -m fact.sdk.scaffold`: `project.yaml` extending the stock and `repo.yaml`, written where `.fact/` lacks them."""
 
 import json
 import subprocess
@@ -32,54 +32,47 @@ def _clone(tmp_path: Path) -> Path:
     return clone
 
 
-def test_the_template_is_committed_and_passes_the_check(tmp_path: Path) -> None:
+def test_project_yaml_extending_the_stock_and_repo_yaml_alone_are_committed_and_pass_the_check(
+    tmp_path: Path,
+) -> None:
     clone = _clone(tmp_path)
 
     result = scaffold(clone, SPEC)
 
     assert _git(clone, "status", "--porcelain") == ""  # committed
-    assert check.check(clone / ".fact") == []
+    assert result.written == [".fact/project.yaml", ".fact/repo.yaml"]  # no workflow, hook or prompt: the stock's
+    assert sorted(p.name for p in (clone / ".fact").iterdir()) == ["project.yaml", "repo.yaml"]
+    assert check.main([str(clone / ".fact")]) == 0  # laid over fact's own `.fact/`, as `python -m fact.sdk.check .fact`
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
+    assert config["extends"] == "stock"
     assert [r["full_name"] for r in config["repositories"]] == ["acme/widget"]  # one repository per project
     assert config["task_source"] == {"type": "github", "repo": "acme/widget"}  # the home's issues
     assert config["runner_pool"] == "default"  # the pool onboarding's `connect` makes a token for
     assert config["pools"] == [{"name": "default", "max_concurrent_runs": 2}]  # how a runner runs it is its own
-    assert "defaults" not in config  # harnesses are in the workflows' code
     assert config["workflows"] == {"plan": "plan"}
     assert config["planning"] == {"direct_paths": ["docs/**", "*.md"]}
-    stock = [
-        ".fact/workflows/standard.py",
-        ".fact/workflows/plan.py",
-        ".fact/workflows/plan.yaml",
-        ".fact/hooks/route.py",
-    ]
-    assert {*stock, ".fact/prompts/plan.md"} <= set(result.written)
+    assert config["classify"] == {}
     assert "+name: widget" in result.diff
-    standard = (clone / ".fact" / "workflows" / "standard.py").read_text()
-    assert 'on_green="wait"' in standard  # a person reviews every PR
-    assert "harness = claude_code()" in standard
+    assert "+++ b/.fact/repo.yaml" in result.diff
 
 
-@pytest.mark.parametrize(
-    ("harness", "written"),
-    [("codex", "harness = codex()"), ("pi", 'harness = pi(provider="openrouter", model="moonshotai/kimi-k2")')],
-)
-def test_the_chosen_merging_harness_task_source_and_pool_are_written(
-    tmp_path: Path, harness: str, written: str
-) -> None:
+def test_fact_s_own_tasks_and_a_local_runner_are_written(tmp_path: Path) -> None:
     clone = _clone(tmp_path)
-    choices = OnboardingChoices(task_source="internal", merging="merge", harness=harness, runner_pool="local")
+    choices = OnboardingChoices(task_source="internal", runner_pool="local")
 
     scaffold(clone, SPEC.model_copy(update={"choices": choices}))
 
-    assert check.check(clone / ".fact") == []  # the harness is imported where it is used
-    standard = (clone / ".fact" / "workflows" / "standard.py").read_text()
-    assert 'on_green="merge"' in standard
-    assert written in standard
-    assert "claude_code" not in standard
     config = yaml.safe_load((clone / ".fact" / "project.yaml").read_text())
     assert "task_source" not in config  # fact's own tasks
     assert config["pools"] == [{"name": "default", "max_concurrent_runs": 2}]  # `local` is Connect a runner's `--type`
+
+
+def test_choices_stored_before_merging_and_harness_went_are_read() -> None:
+    stored = {"task_source": "internal", "merging": "merge", "harness": "codex", "runner_pool": "local"}
+
+    choices = OnboardingChoices.stored(stored)  # New project's request is refused them (`extra="forbid"`)
+
+    assert choices.model_dump() == {"task_source": "internal", "runner_pool": "local"}
 
 
 def test_a_person_s_files_are_kept_and_a_complete_fact_dir_needs_no_change(tmp_path: Path) -> None:

@@ -8,6 +8,9 @@ its tasks: an issue, an idea, a session task. Both are a person's start (`start_
 its pool's cap nor for the task's dependencies or ancestors, and both are refused (409) while the task has a run going,
 as any start is. Both answer the session task the run works on and the run.
 
+Plan takes an optional `{message}`: a chat's message sent to its draft (`08-planning.md`, Drafts). The new run gets it as
+`RunInput.resume_message`, which its interactive step records in the conversation and makes its first turn's prompt.
+
 Plan on a closed session task is Continue. After an abandoned or expired session (closed as dropped) the same task opens
 again and the new run gets the handoff, the conversation and the stored proposal. After a committed one (closed as
 completed) a new session task starts, its body the old conversation and the keys it created, and the old one is left as
@@ -21,6 +24,7 @@ from fact.api import audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
+from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.mirror.store import find
 from fact.api.planning_sessions import (
@@ -35,7 +39,7 @@ from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -51,6 +55,10 @@ class SessionIn(BaseModel):
     message: str = Field(min_length=1, max_length=MESSAGE_MAX_CHARS)  # the person's first message: the task's body
 
 
+class PlanIn(BaseModel):
+    message: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a chat's message: the new run's first prompt
+
+
 class PlanningStarted(BaseModel):
     key: str  # the task the planning run works on: a new session task `fact:<project>/plan-<n>` for New task
     run: RunStarted  # its planning run
@@ -61,18 +69,20 @@ async def _known(session: AsyncSession, project: str) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
 
 
-async def _plan(request: Request, session: AsyncSession, project: str, key: str) -> RunStarted:
+async def _plan(request: Request, session: AsyncSession, project: str, key: str, message: str = "") -> RunStarted:
     body = RunStart(task_key=key, project=project, override_deps=True)  # planning waits on nothing
-    return await start_task(request.app.state, body, session, plan=True, user=request.state.viewer.user_id)
+    author = await author_of(request, session) if message else ""
+    viewer = request.state.viewer.user_id
+    return await start_task(request.app.state, body, session, plan=True, user=viewer, author=author, message=message)
 
 
-async def _start_new(
-    request: Request, session: AsyncSession, project: str, message: str, title: str | None = None
+async def _start_new(  # noqa: PLR0913 - its first context, title and the person's message
+    request: Request, session: AsyncSession, project: str, message: str, *, title: str | None = None, said: str = ""
 ) -> PlanningStarted:
-    """Create a session task with `message` as its body and start its run; a failed start removes the task."""
+    """Create a session task with `message` as its body and start its run (`said` its first prompt); undone on failure."""
     key = (await create_session_task(session, project, message, title)).key
     try:
-        started = await _plan(request, session, project, key)
+        started = await _plan(request, session, project, key, said)
     except Exception:  # a refusal, Temporal down or anything else: the session task got no run, so it goes
         await session.rollback()
         await session_not_started(session, key)
@@ -103,13 +113,15 @@ async def _closed_session(session: AsyncSession, project: str, key: str) -> Mirr
     return row if row is not None and row.project == project and row.state == "closed" else None
 
 
-async def _resume(request: Request, session: AsyncSession, project: str, row: MirroredTask) -> PlanningStarted:
+async def _resume(
+    request: Request, session: AsyncSession, project: str, row: MirroredTask, message: str
+) -> PlanningStarted:
     """Open an uncommitted session's task again and start its new run; a failed start closes it again as it was."""
     key, closed = row.key, row.close_reason
     reopen_session_task(row)
     await session.commit()
     try:
-        started = await _plan(request, session, project, key)
+        started = await _plan(request, session, project, key, message)
     except Exception:
         await session.rollback()
         await session_not_started(session, key, closed or DROPPED)
@@ -122,13 +134,17 @@ async def _resume(request: Request, session: AsyncSession, project: str, row: Mi
     dependencies=[project("write", by_task())],
     status_code=status.HTTP_201_CREATED,
 )
-async def plan_task(project: str, key: str, request: Request, session: Session) -> PlanningStarted:
+async def plan_task(
+    project: str, key: str, request: Request, session: Session, body: PlanIn | None = None
+) -> PlanningStarted:
     """
     Plan: start the project's planning workflow on the task; 409 while it has a run going.
 
-    On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
-    a new session task with the old conversation and the keys it created as its first context.
+    A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+    Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
+    conversation and the keys it created as its first context.
     """
+    message = body.message.strip() if body is not None else ""
     try:
         parse_key(key)
     except ValueError as exc:
@@ -136,12 +152,12 @@ async def plan_task(project: str, key: str, request: Request, session: Session) 
     await _known(session, project)
     row = await _closed_session(session, project, key)
     if row is None:
-        started = PlanningStarted(key=key, run=await _plan(request, session, project, key))
+        started = PlanningStarted(key=key, run=await _plan(request, session, project, key, message))
     elif row.close_reason == COMPLETED:
         context = await continuation_body(session, row)
-        started = await _start_new(request, session, project, context, title=row.title)
+        started = await _start_new(request, session, project, context, title=row.title, said=message)
     else:
-        started = await _resume(request, session, project, row)
+        started = await _resume(request, session, project, row, message)
     await audit.record(session, request, "task.plan", started.key, detail={"run_id": started.run.run_id, "from": key})
     await session.commit()
     return started

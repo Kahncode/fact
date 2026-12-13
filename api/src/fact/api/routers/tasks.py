@@ -34,7 +34,7 @@ from fact.api.schedule_switch import is_off
 from fact.api.scheduler import start_project_pool
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_issue, parse_key
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field

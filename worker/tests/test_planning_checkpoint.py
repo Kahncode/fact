@@ -7,7 +7,7 @@ It commits what the clone holds and records what the branch changes against `mai
 from pathlib import Path
 
 import httpx
-from fact.core.activity_contract import CheckpointInput, CheckpointResult
+from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter
@@ -70,7 +70,7 @@ async def test_a_session_limited_to_paths_that_changed_another_is_restored_and_p
 ) -> None:
     clone = Path(handle.repos[REPO])
     start = git("rev-parse", "HEAD", cwd=clone)
-    commit(clone, ".fact/project.yaml", "fact: '~0.20'\n")
+    commit(clone, ".fact/project.yaml", "fact: '~0.22'\n")
     (clone / "app.py").write_text("print()\n", encoding="utf-8")  # AI edit's turns may change `.fact/**` only
     spec = CheckpointInput(
         run_id=handle.run_id,

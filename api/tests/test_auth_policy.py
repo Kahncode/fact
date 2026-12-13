@@ -7,13 +7,13 @@ import pytest
 from fact.api import organizations
 from fact.api.auth import pool_tokens
 from fact.api.auth.access import Action, Principal, Viewer, access_of, can, listed
+from fact.api.auth.mounting import route_policies
 from fact.api.auth.policy import (
     Policy,
     PolicyType,
     factory_admin,
     project,
     public,
-    route_policies,
     runner,
     service,
     webhook,
@@ -23,8 +23,9 @@ from fact.api.auth.session import COOKIE
 from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
-from fact.core.models import MirroredTask, Organization, Project, Run
+from fact.core.models import Organization, Project, Run
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute

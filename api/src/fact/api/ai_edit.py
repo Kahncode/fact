@@ -32,8 +32,9 @@ from fact.core.factory_project import EDIT_WORKFLOW, FACTORY_PROJECT
 from fact.core.github import GitHubAppConfigError, GitHubError, split_full_name
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import EDIT_TASK_PREFIX, internal_key, is_edit_task
 from fastapi import HTTPException, status
 from sqlalchemy import func, select

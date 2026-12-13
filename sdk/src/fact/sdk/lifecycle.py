@@ -36,17 +36,8 @@ from temporalio import workflow
 from temporalio.exceptions import FailureError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        RECORD_OUTPUT,
-        RECORD_RUN_FINISHED,
-        RECORD_RUN_STARTED,
-        RECORD_STEP_OUTCOME,
-        RecordOutputInput,
-        RunFinishedInput,
-        RunStartedInput,
-        StepOutcomeInput,
-        TaskEvent,
-    )
+    from fact.core.activity_contract import RECORD_OUTPUT, RECORD_RUN_FINISHED, RECORD_RUN_STARTED, RECORD_STEP_OUTCOME
+    from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunStartedInput, TaskEvent
     from fact.core.enums import (
         ChangeSetState,
         NotificationSeverity,
@@ -55,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import CHANGE_SET_KEY, TASKS_KEY, RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
@@ -133,7 +125,7 @@ class LifecycleSteps(Component):
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
-        if self._done(result) and not run.github_runner.enabled:
+        if (self._done(result) or self._chat_left(result)) and not run.github_runner.enabled:
             await run.teardown()
         await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
         await run.pull_requests.post_cost_comment(run.prs)
@@ -190,7 +182,7 @@ class LifecycleSteps(Component):
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
-        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`) nor
+        and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
         an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub).
         """
         if self._planning_stop(result):
@@ -242,6 +234,15 @@ class LifecycleSteps(Component):
     def _done(result: RunResult) -> bool:
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
+
+    def _chat_left(self, result: RunResult) -> bool:
+        """
+        Whether a chat's workspace is still to go: nothing of a chat stays on disk once its run ends.
+
+        A `stopped` chat tore it down already (`StopSteps.wind_down`); any other end (a failure included) does it here.
+        """
+        cls = type(self.run.workflow)
+        return cls.light_workspace and cls.planning and result.outcome != RunOutcome.STOPPED
 
     def _planning_stop(self, result: RunResult) -> bool:
         """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""

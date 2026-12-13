@@ -5,6 +5,7 @@ import { useState } from "react";
 import { projectQuery } from "@/api/queries";
 import { PencilImage } from "@/components/pencil-image";
 import { Header } from "@/components/shell/header";
+import { HomeTabs } from "@/components/shell/home-tabs";
 import { ProjectTabs } from "@/components/shell/project-tabs";
 import { Shortcuts } from "@/components/shell/shortcuts-help";
 import { VersionLine } from "@/components/shell/version-line";
@@ -14,12 +15,15 @@ import { usePageLiveUpdates } from "@/lib/live-updates";
 import { LOGIN_PATH } from "@/lib/session";
 
 /**
- * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs), then the
+ * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs or Home's), then the
  * page, under the banner of a paused project. Live updates, desktop notifications and the shortcuts that work on every
  * page are wired once; the stream follows the page's topics. The login page has no frame: signed out, there is nothing
  * to show around it. What the viewer may do to the open project is decided here, once, for every component under it
  * (`@/lib/access`): what the viewer's role, or a public view, does not allow is absent or disabled.
  */
+/** The paths of Home's tabs, Overview and Chats: the header's tab row shows Home's tabs on them. */
+const HOME_TABS = new Set(["/", "/chats"]);
+
 export function AppShell() {
   const { pathname } = useLocation();
   return pathname === LOGIN_PATH ? <Outlet /> : <SignedInShell />;
@@ -27,6 +31,7 @@ export function AppShell() {
 
 function SignedInShell() {
   const { project } = useParams({ strict: false });
+  const { pathname } = useLocation();
   const viewing = useProjectAccess(project);
   // signed out, the stream names the project's topic alone and nothing notifies
   const { signedIn } = allowed(viewing);
@@ -56,6 +61,7 @@ function SignedInShell() {
               }}
             />
             {project && !onboarding && <ProjectTabs project={project} />}
+            {!project && HOME_TABS.has(pathname) && <HomeTabs />}
           </div>
         </header>
         <Outlet />

@@ -6,16 +6,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
-from fact.core.activity_contract import (
-    CANCEL_GITHUB_RUNNER,
-    DISPATCH_GITHUB_RUNNER,
-    CancelGitHubRunnerInput,
-    DispatchGitHubRunnerInput,
-    github_runner_queue,
-)
+from fact.core.activity_contract import CANCEL_GITHUB_RUNNER, DISPATCH_GITHUB_RUNNER, github_runner_queue
+from fact.core.github_runner_inputs import CancelGitHubRunnerInput, DispatchGitHubRunnerInput
 from fact.core.types import RunInput, RunResult
 from standard_env import OPTIONS, WORKFLOW_QUEUE
-from standard_harness import STANDARD, FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, workers
 from standard_inputs import run_input
 from temporal_env import time_skipping_env
 from temporalio import activity

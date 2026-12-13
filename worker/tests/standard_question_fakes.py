@@ -3,8 +3,9 @@
 import asyncio
 from dataclasses import dataclass, field
 
-from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER, AppSlugInput, Comment, WaitForAnswerInput
+from fact.core.activity_contract import APP_SLUG, WAIT_FOR_ANSWER
 from fact.core.enums import StepOutcome
+from fact.core.review_inputs import AppSlugInput, Comment, WaitForAnswerInput
 from fact.core.types import StepResult
 from temporalio import activity
 

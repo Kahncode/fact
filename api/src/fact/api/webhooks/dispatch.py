@@ -1,13 +1,15 @@
 """
 Hand a stored delivery to what it is about.
 
-The task mirror for an issue event, the access rows for a collaborator or team event, the waiting runs for the others.
+The task mirror for an issue event, the access rows for a collaborator or team event, the project's recorded heads for a
+`push`, the waiting runs for the others.
 """
 
 from fact.api.webhooks.access import ACCESS_EVENTS, on_access_event
 from fact.api.webhooks.deliveries import forget_delivery
 from fact.api.webhooks.issues import on_issue_event
-from fact.api.webhooks.payloads import ISSUE_EVENTS, WAKE_EVENTS, Payload
+from fact.api.webhooks.payloads import ISSUE_EVENTS, PUSH_EVENT, WAKE_EVENTS, Payload
+from fact.api.webhooks.pushes import record_push
 from fact.api.webhooks.wake import wake_runs
 from fact.core.logging import get_logger
 from starlette.datastructures import State
@@ -26,6 +28,8 @@ async def handle(state: State, delivery: str, event: str, payload: Payload) -> N
             await on_issue_event(state, event, payload)
         if event in ACCESS_EVENTS:
             await on_access_event(state, event, payload)
+        if event == PUSH_EVENT:
+            await record_push(state, payload)
         if event in WAKE_EVENTS:
             await wake_runs(state, event, payload)
     except Exception:

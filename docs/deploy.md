@@ -244,7 +244,9 @@ In the App's settings (**Settings > Developer settings > GitHub Apps > the App >
 5. Check the App is installed on every repository the projects use.
 
 Hosted, the deliveries keep the task mirror current and wake waiting runs (`docs/spec/19-cloud.md`, Webhooks); GitHub
-stays the state, and the task sync and the runs' polls recover a lost delivery. `github_webhooks` is on in
+stays the state, and the task sync and the runs' polls recover a lost delivery. A `push` to a home's default branch (or
+a base's ref) is how the worker notices a `.fact/` change; it still asks each home and base with `git ls-remote` every
+`worker.config_fallback_seconds` (300), so a lost push delays a new config version by that much at most. `github_webhooks` is on in
 `fact.production.yaml`: the API accepts deliveries; a run's waits poll at the same intervals either way (CI every
 30 s, reviews and answers every 60 s), and a delivery only wakes them sooner. A delivery whose
 signature does not match is refused (401). GitHub does not redeliver a failed delivery by itself: **Advanced > Recent
@@ -542,7 +544,7 @@ on Temporal's definite *not found*:
 
 - a run open in the database whose workflow Temporal no longer has is recorded `stopped` (reason `lost`, logged
   `run_lost`) and its task started again as a manual start, which resumes its task branch and reuses its PR; a
-  planning run keeps its draft for Resume planning instead, a closed or dropped task is not started, and a restart
+  planning run keeps its draft instead (it waits in Chats), a closed or dropped task is not started, and a restart
   lost in turn holds its task (`fact:needs-human`) rather than starting again;
 - an open workflow no run row holds (the database restored older than Temporal) is terminated (logged
   `workflow_orphan_terminated`), except the factory's own `fire_schedule`.

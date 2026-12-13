@@ -145,7 +145,7 @@ class NotificationType(StrEnum):
     TASK_HELD = "task_held"  # a task carries `fact:needs-human`: nothing starts it until a person releases it
     TASK_FILED = "task_filed"  # a run created a task on its own (a `report`, a follow-up): news, not a request
     STEP_NOTICE = "step_notice"  # a step told a person something, such as a `Script`'s `notify` event
-    DRAFT_SAVED = "draft_saved"  # a planning session's run stopped idle: its draft waits for Resume planning or Discard
+    DRAFT_SAVED = "draft_saved"  # retired (13 Dec 2026): nothing sends it, a draft waits in Chats; kept for older rows
     ERROR = "error"  # the factory refused something a person must fix, such as a project version it cannot load
     # a secret was scrubbed from what a step posted to GitHub: rotate a real one
     SECRET_SCRUBBED = "secret_scrubbed"  # noqa: S105

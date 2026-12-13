@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fact.core.activity_contract import AgentStepInput
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.harness_protocol import (
     HarnessRequest,
@@ -25,6 +24,7 @@ from fact.core.harness_protocol import (
     event_line,
 )
 from fact.core.settings import Settings
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import StepResult, Task, Usage, WorkspaceHandle
 from fact.sdk import claude_code
 from fact.worker.activities.agent import AgentActivities
@@ -77,10 +77,12 @@ class FakeHarness:
 
     result: HarnessResult | None = field(default_factory=result)
     delay: float = 0.0
+    wait_for: Path | None = None  # the session ends once this file exists: the test says when
     exit: int = 0
     stderr: str = ""
     session_files: dict[str, str] = field(default_factory=dict)
     resume_check: bool = False
+    commands: list[list[str]] = field(default_factory=list)  # run as the session's shell commands, in its cwd
     folder: Path | None = None  # set by `Env`
 
     def script(self) -> Path:
@@ -90,10 +92,12 @@ class FakeHarness:
             "raw": RAW,
             "events": EVENTS,
             "delay": self.delay,
+            "wait_for": None if self.wait_for is None else str(self.wait_for),
             "exit": self.exit,
             "stderr": self.stderr,
             "session_files": self.session_files,
             "resume_check": self.resume_check,
+            "commands": self.commands,
             "result": None if self.result is None else self.result.model_dump(mode="json"),
         }
         path = self.folder / "script.json"
@@ -134,6 +138,7 @@ class Env:
     tmp_path: Path
     handle: WorkspaceHandle
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
+    base_root: Path | None = None  # the version's combined `.fact/` folder, when it extends a base
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
     session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session
 
@@ -145,20 +150,27 @@ class Env:
         client: AsyncClient | None = None,
         *,
         own_command: bool = False,
-        follow_interval: float = 0.02,
+        follow_interval: float | None = 0.02,
         **reporter: float,
     ) -> AgentActivities:
         """
         Return the activities running `harness`; with `own_command`, the step's harness value names its command.
 
-        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll.
+        A long `follow_interval` leaves the events to the poll after the command ended: all of them in one poll; None
+        follows at the step's own pace (an interactive turn's, or a background step's).
         """
         harness.folder = harness.folder or self.tmp_path
         logs = StepReporter("http://test", client or self.client, log_dir=self.tmp_path / "logs", **reporter)
         command = None if own_command else harness.command
         pool = dict(self.pool_env)
         return AgentActivities(
-            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=follow_interval
+            logs,
+            self.runner,
+            self.on_usage,
+            secrets=lambda: pool,
+            command=command,
+            follow_interval=follow_interval,
+            base_root=self.base_root,
         )
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401

@@ -11,12 +11,8 @@ from datetime import datetime
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import (
-    RECORD_GATE_ANSWERED,
-    RECORD_GATE_OPENED,
-    GateAnsweredInput,
-    GateOpenedInput,
-)
+from fact.core.activity_contract import RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
+from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput
 from fact.core.enums import RunStatus, StepExecutor, StepStatus
 from fact.core.logging import bind_run, get_logger
 from temporalio import activity

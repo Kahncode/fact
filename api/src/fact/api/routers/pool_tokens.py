@@ -14,7 +14,7 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   own pools.
 - `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares (the factory's pool:
   `_factory`), or, for an onboarding project, before any of its config is merged, the pool onboarding connects
-  (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the template's `default`); the response
+  (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the scaffold's `default`); the response
   is the only time the token is shown. A project's admin (who answers its onboarding's gates), a factory admin for the
   factory's.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.
@@ -38,11 +38,12 @@ from fact.api.projects import is_onboarding
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import GONE_AFTER, RunnerSeen
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
 from fact.core.runner_settings import RunType
 from fact.core.scheduler import PoolLoad
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -52,6 +53,7 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 ADMIN = project("admin", by_project())
+TOKEN_NAME_MAX_CHARS = 200  # a runner's name, its token's
 
 
 class PoolTokenOut(BaseModel):
@@ -102,7 +104,7 @@ class RunnerPoolOut(BaseModel):
 
 
 class PoolTokenCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=200)
+    name: str = Field(min_length=1, max_length=TOKEN_NAME_MAX_CHARS)
 
 
 class PoolTokenCreated(BaseModel):

@@ -12,11 +12,12 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WAIT_FOR_CI,
     WRITE_CI_LOGS,
-    Comment,
 )
 from fact.core.enums import RunEndCause, RunOutcome, StepOutcome
+from fact.core.review_inputs import Comment
 from fact.core.run_end import RunEnd
-from standard_harness import FakeActivities, agent_sessions, finished, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import agent_sessions, finished, run_standard
 from standard_inputs import PR, issue_run_input
 from standard_question_fakes import answer, blocked
 from standard_results import finished_end

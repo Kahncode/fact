@@ -12,10 +12,11 @@ from pathlib import Path
 import httpx
 import pytest
 from change_set_github import private_key as make_key
-from fact.core.activity_contract import ClassifySignalsInput
+from fact.core.change_set_inputs import ClassifySignalsInput
 from fact.core.classification import ChangedPath, ClassifySignal
 from fact.core.github import GitHubApp
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.types import PRRef
 from fact.worker.activities import classify
 from fact.worker.activities.classify import ClassifyActivities, matches, removes_or_changes
@@ -28,7 +29,7 @@ HEAD, BASE = "head1", "base1"
 PR = PRRef(repo=REPO, number=3, url=f"https://github.com/{REPO}/pull/3", head_sha=HEAD)
 TOKEN = "ghs_classify_secret_42"  # noqa: S105 - fake
 PROJECT_FILE = """name: acme
-fact: "~0.20"
+fact: "~0.22"
 repositories:
   - full_name: acme/widget
     role: app

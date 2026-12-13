@@ -7,7 +7,7 @@ run when one is open (reason `discarded`; that run pushes nothing more, `fact.sd
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch `fact/<safe key>` in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
-Plan starts afresh), closes a session task `dropped` and resolves the task's `draft_saved`. The runs and the
+Plan starts afresh), closes a session task `dropped` and resolves a `draft_saved` sent before it was retired. The runs and the
 conversation stay, as history.
 
 Refused (409) unless the task's last run is an uncommitted planning run (open or ended, not discarded already), and
@@ -33,7 +33,8 @@ from fact.core.enums import OutputType, RunOutcome, RunTrigger
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Repository, Run, RunOutputRow, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Repository, Run, RunOutputRow
 from fact.core.tasks import branch_name, is_session_task, parse_key
 from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import APIRouter, Depends, HTTPException, Request, status

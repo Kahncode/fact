@@ -13,7 +13,8 @@ Control activities: bookkeeping a workflow needs around its steps.
   again changes nothing, so a retry is harmless.
 - `record_step_outcome`: correct the outcome a step activity reported, when the workflow finds it did not pass (a
   `Script` whose result does not match its output model), or its outputs alone (the tasks an Apply filed after it
-  ended); patching it again changes nothing.
+  ended, an interactive turn's phase timings, `outputs.timings`, which it also logs as one `interactive_turn_timing`
+  event with the run's project and workflow, `fact.core.turn_timings`); patching it again changes nothing.
 - `record_step_instructions`: every instruction an agent step's session received, once the step ended, when some
   reached it while it ran (`fact.sdk.agents`); the list replaces the row's, so a retry is harmless.
 """
@@ -30,16 +31,13 @@ from fact.core.activity_contract import (
     RECORD_RUN_STARTED,
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
-    RecordMessageInput,
-    RecordOutputInput,
-    RunFinishedInput,
-    RunSlotInput,
-    RunStartedInput,
-    StepInstructionsInput,
-    StepOutcomeInput,
 )
+from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunSlotInput, RunStartedInput
+from fact.core.conversation import RecordMessageInput
 from fact.core.enums import RunStatus
 from fact.core.logging import bind_run, get_logger
+from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
+from fact.core.turn_timings import TIMING_EVENT, TIMINGS_KEY
 from fact.core.version import VERSION
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -115,12 +113,21 @@ class ControlActivities:
 
     @activity.defn(name=RECORD_STEP_OUTCOME)
     async def record_step_outcome(self, spec: StepOutcomeInput) -> None:
-        body: dict[str, Any] = {"outputs": spec.outputs}
+        outputs = spec.outputs
+        timings = None if spec.timings is None else spec.timings.model_dump(mode="json", exclude_none=True)
+        if timings is not None:
+            outputs = {**outputs, TIMINGS_KEY: timings}
+        body: dict[str, Any] = {"outputs": outputs}
         if spec.outcome is not None:
             body["outcome"] = spec.outcome
+        if spec.changes_ref is not None:
+            body["changes_ref"] = spec.changes_ref
         await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
         with bind_run(spec.run_id, spec.step_id):
             log.info("step_outcome_recorded", outcome=spec.outcome)
+            if timings is not None:  # an interactive turn's, aggregated from the logs
+                workflow = activity.info().workflow_type if activity.in_activity() else None
+                log.info(TIMING_EVENT, project=spec.project, workflow=workflow, **timings)
 
     @activity.defn(name=RECORD_STEP_INSTRUCTIONS)
     async def record_step_instructions(self, spec: StepInstructionsInput) -> None:

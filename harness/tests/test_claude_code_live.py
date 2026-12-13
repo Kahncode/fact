@@ -127,6 +127,9 @@ async def test_a_second_turn_is_answered_by_the_claude_the_first_turn_started(li
     assert (second.end, second.session_id, second.answer) == ("answered", SESSION, {"turn": 2})
     assert second.final_message == "reply 2 to split it"
     assert second.model_time_ms == TURN_API_MS  # the turn's own, not the process's running total
+    assert (first.live_reused, second.live_reused) == (False, True)  # a cold start, then a warm turn
+    # its `init` comes before the turn's echo, yet is read
+    assert (second.harness_version, second.served_model) == ("2.1.331", "claude-opus-5-5")
     assert second.session_files
     assert Path(second.session_files[0]).is_file()  # noqa: ASYNC240 - one stat
 
@@ -162,6 +165,7 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
     assert second["pid"] != first["pid"]
     assert (result.end, result.session_id, result.answer) == ("answered", SESSION, {"turn": 1})
     assert live.record().pid != record.pid  # the new one is live for the turn after
+    assert result.live_reused is False  # a cold resume
 
 
 async def test_a_live_claude_ends_after_its_keep_alive_without_a_turn(live: Live) -> None:
@@ -226,4 +230,5 @@ async def test_a_turn_without_keep_alive_runs_a_batch_claude_and_leaves_nothing_
             events.close()
 
     assert (result.end, result.session_id) == ("no_answer", "80ea6d1c-fe93-46a2-866a-e0872757af8d")
+    assert result.live_reused is None  # no live process kept
     assert not live_dir(live.cwd).exists()

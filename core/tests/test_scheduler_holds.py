@@ -7,7 +7,7 @@ from fact.core.capacity import RunnerSeen
 from fact.core.claude_usage import ClaudeUsage, UsageWindow
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.scheduler import Hold, PoolLoad, ProjectLoad, ReadyTask, ReadyTasks, RunRecord, plan, run_history_hold
-from fact.core.settings import ClaudeSettings
+from fact.core.settings_sections import ClaudeSettings
 from fact.core.usage_reserve import RESET_MARGIN, full_reason, paused_until, reserve_windows
 
 RESET = datetime(2026, 11, 26, 18, 0, tzinfo=UTC)

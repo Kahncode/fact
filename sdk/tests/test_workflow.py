@@ -1,5 +1,5 @@
 import pytest
-from fact.core.types import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
+from fact.core.payload_text import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.sdk import Agent, Checks, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context

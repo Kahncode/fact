@@ -2,14 +2,16 @@
 
 from datetime import UTC, datetime
 
-from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI, WAIT_FOR_REVIEW, Comment
+from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI, WAIT_FOR_REVIEW
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import SLOT_GRANTED
+from fact.core.review_inputs import Comment
 from fact.core.types import RunResult, StepResult
 from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import run_input
 from standard_variants import Reviewed
 from temporal_env import terminate_if_running, time_skipping_env

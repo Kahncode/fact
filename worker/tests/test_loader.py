@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 import temporal_server
 from fact.core.refusals import RefusalClass
-from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
 from fact.worker.generation import Refused, load_projects
@@ -18,17 +19,19 @@ from fact.worker.loader import (
     default_branch_sha,
     factory_sha,
     load_project,
-    load_workflows,
     sandbox_runner,
     version_id,
 )
 from fact.worker.project_pins import remove_project_pins
 from fact.worker.runners import LocalRunner
+from fact.worker.workflow_imports import load_workflows
 from home_repo import HELLO, HOME, HomeRepo, _git, _project
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 
 pytestmark = pytest.mark.usefixtures("runs_local")  # these runners run their pools `local`
+
+WINDOWS_MAX_PATH = 260
 
 
 @pytest.fixture
@@ -57,6 +60,24 @@ async def test_loads_workflows_pinned_to_the_default_branch(
     tree = _git("rev-parse", f"{sha}:.fact", cwd=loaded.checkout)
     assert (loaded.config_version, loaded.version) == (tree, f"{'f' * 12}+{tree}")
     assert loaded.task_queue == loaded.deployment_name == f"wf-{project}"
+
+
+async def test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit(
+    tmp_path: Path, home: HomeRepo, runner: LocalRunner
+) -> None:
+    sha = home.push({".fact/workflows/hello.py": HELLO})
+    project = _project()
+    # a runner's data dir under a user name such as `José` and deep enough that the clone's pack files pass 260
+    # characters (MAX_PATH), while the checkout and its `.fact/` files stay under it
+    folder = tmp_path / "José data"
+    pad = WINDOWS_MAX_PATH - 30 - len(str(folder / "x" / "projects" / project / sha))
+    pinned_dir = folder / ("p" * pad)
+
+    loaded = await load_project(project, HOME, runner.remote_url, pinned_dir, "f" * 40)
+
+    assert loaded.home_sha == sha
+    assert [cls.__name__ for cls in loaded.workflows] == ["Hello"]
+    assert max(len(str(p)) for p in (loaded.checkout / ".git" / "objects" / "pack").iterdir()) > WINDOWS_MAX_PATH
 
 
 async def test_reuses_the_checkout_and_follows_new_commits(
@@ -259,7 +280,7 @@ async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.20'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.22'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config})
     home.push({".fact/project.yaml": config + "runner_pool: gpu\n"})
     refused: list[Refused] = []

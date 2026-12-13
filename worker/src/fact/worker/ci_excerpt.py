@@ -17,7 +17,7 @@ excerpt with the bytes kept of the whole. A log with none of these marks gives i
 import re
 from dataclasses import dataclass
 
-from fact.core.types import cut_text
+from fact.core.payload_text import cut_text
 
 ERROR_MARK = "##[error]"  # how an Actions log marks the line where a step failed
 GROUP_MARK = "##[group]"  # and the start of each step (`##[group]Run <command>`)

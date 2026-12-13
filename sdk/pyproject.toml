@@ -5,12 +5,12 @@ description = "fact sdk package"
 requires-python = ">=3.15"
 dependencies = [
     "fact-core",
-    "temporalio>=1.37.0",
+    "temporalio>=1.38.0",
 ]
 
 [project.scripts]
 fact-check = "fact.sdk.check:main"  # `python -m fact.sdk.check`, for `uvx --from fact-sdk fact-check .fact`
-fact-scaffold = "fact.sdk.scaffold:main"  # onboarding's `scaffold` step: fact's template where `.fact/` lacks it
+fact-scaffold = "fact.sdk.scaffold:main"  # onboarding's `scaffold` step: `project.yaml` (`extends: stock`) and `repo.yaml`
 
 [build-system]
 requires = ["hatchling"]

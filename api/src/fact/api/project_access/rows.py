@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 from fact.core.access_models import ProjectAccess
 from fact.core.enums import AccessRole, AccessSource
-from fact.core.settings import AccessSettings
+from fact.core.settings_sections import AccessSettings
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
