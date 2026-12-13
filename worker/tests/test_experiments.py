@@ -1,52 +1,58 @@
-"""A run's experiments reach workflow code and every activity."""
+"""`self.experiment(name)`: the run's variant or None, one exposure per experiment, replayed without a second."""
 
-import uuid
-from datetime import timedelta
+import re
+from pathlib import Path
 
-import pytest
-from fact.core.experiments import Assignment, RunExperiments
-from fact.core.types import RunInput, Task
-from fact.sdk.base import FactWorkflow
-from fact.sdk.experiments import ExperimentsInterceptor as WorkflowExperiments
-from fact.worker.experiments import ExperimentsInterceptor, run_experiments
+from experiment_workflows import ExperimentFakes, ReadsExperiments
+from fact.core.experiments import Assignment
+from fact.core.types import RunResult
+from fact.worker.loader import sandbox_runner
+from standard_env import WORKFLOW_QUEUE
+from standard_fakes import FakeActivities
+from standard_harness import workers
+from standard_inputs import run_input
 from temporal_env import time_skipping_env
-from temporalio import activity, workflow
-from temporalio.worker import UnsandboxedWorkflowRunner, Worker
+from temporalio.client import WorkflowHistory
+from temporalio.contrib.pydantic import pydantic_data_converter
+from temporalio.worker import Replayer
 
-QUEUE = "experiments-test"
-ASSIGNED = {"greeting": Assignment(variant="formal", payload={"text": "Good morning"})}
-
-
-@activity.defn(name="read_experiments")
-async def read_experiments() -> RunExperiments:
-    return run_experiments()
-
-
-@workflow.defn(name="reads_experiments")
-class ReadsExperiments(FactWorkflow):
-    @workflow.run
-    async def run(self, run_input: RunInput) -> list[RunExperiments]:
-        self.fact_run.start(run_input)
-        seen = await workflow.execute_activity(
-            "read_experiments", result_type=RunExperiments, start_to_close_timeout=timedelta(seconds=30)
-        )
-        return [self.experiments, seen]
+SOURCES = [Path(__file__).parents[1] / "src", Path(__file__).parents[2] / "harness" / "src"]
+GONE = re.compile(
+    r"run_experiments|fact-experiments|EXPERIMENTS_HEADER|ExperimentsInterceptor|\w\)?\.experiments\b(?![ .\w]*import)"
+)
+# a run's experiments read off anything (`run.experiments`, `input.experiments`); a module path is not a read
 
 
-@pytest.mark.parametrize("experiments", [ASSIGNED, {}])
-async def test_workflow_and_activities_read_the_runs_experiments(experiments: RunExperiments) -> None:
+async def test_experiment_returns_the_variant_or_none_and_records_one_exposure_each() -> None:
+    fakes, experiments = FakeActivities(), ExperimentFakes()
+    run = run_input("run-exp").model_copy(
+        update={"experiments": {"greeting": Assignment(variant="formal", payload={"tone": "formal"})}}
+    )
     env = await time_skipping_env()
-    task = Task(key="gh:acme/widget#1", id="X-1", title="t")
-    run_input = RunInput(run_id=f"run-{uuid.uuid4().hex[:8]}", project="acme", task=task, experiments=experiments)
-    async with Worker(
-        env.client,
-        task_queue=QUEUE,
-        workflows=[ReadsExperiments],
-        activities=[read_experiments],
-        workflow_runner=UnsandboxedWorkflowRunner(),
-        interceptors=[WorkflowExperiments(), ExperimentsInterceptor()],
-    ):
-        result = await env.client.execute_workflow(
-            ReadsExperiments.run, run_input, id=run_input.run_id, task_queue=QUEUE, result_type=list[RunExperiments]
+    async with workers(env.client, fakes, ReadsExperiments, real=[experiments.record_exposure]):
+        handle = await env.client.start_workflow(
+            ReadsExperiments.run, run, id="run-exp", task_queue=WORKFLOW_QUEUE, result_type=RunResult
         )
-    assert result == [experiments, experiments]
+        result = await handle.result()
+        history = await handle.fetch_history()
+
+    assert result.summary == "['formal', 'formal', None]"
+    assert [(e.experiment, e.variant) for e in experiments.exposures] == [("greeting", "formal"), ("tone", "default")]
+    assert all(e.run_id == "run-exp" for e in experiments.exposures)
+
+    replayer = Replayer(
+        workflows=[ReadsExperiments], data_converter=pydantic_data_converter, workflow_runner=sandbox_runner()
+    )
+    await replayer.replay_workflow(WorkflowHistory.from_json("run-exp", history.to_json()))
+    assert len(experiments.exposures) == 2  # noqa: PLR2004 - the replay recorded nothing
+
+
+def test_nothing_outside_workflow_code_reads_experiments() -> None:
+    found = [
+        f"{path}: {line.strip()}"
+        for root in SOURCES
+        for path in root.rglob("*.py")
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if GONE.search(line) and not line.lstrip().startswith(("from ", "import ", "Experiments'"))
+    ]
+    assert found == []

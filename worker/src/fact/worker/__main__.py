@@ -8,9 +8,8 @@ The control worker (`control_role.py`) runs the workflows and the control activi
 `fact runner`, with `--pool`, `--slots` and `--machine-id`) runs everything that touches a workspace. `fact dev` runs
 one of each per worker generation. With `--generation`, a process serves that worker generation (`generation.py`):
 each project at the generation's home SHA, and only the newest generation makes its versions current. Without it,
-every project at its head, made current. Every activity heartbeats through `heartbeats.HeartbeatInterceptor`, and
-reads the run's experiments, which every workflow worker adds to each activity call, through
-`experiments.run_experiments()`. Started by `fact dev`, a process stops once its stop file appears (`process.py`).
+every project at its head, made current. Every activity heartbeats through `heartbeats.HeartbeatInterceptor`; no
+activity reads the run's experiments (only workflow code does, `self.experiment`). Started by `fact dev`, a process stops once its stop file appears (`process.py`).
 """
 
 import argparse

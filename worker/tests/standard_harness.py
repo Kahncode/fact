@@ -7,7 +7,6 @@ from typing import Any
 from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
 from fact.core.types import RunInput, RunResult
 from fact.sdk.change_set_flow import MAX_BASE_SYNCS  # noqa: F401 - re-exported
-from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activity_workers import activity_name, by_zone
 from fact.worker.loader import sandbox_runner
 from standard_env import OPTIONS, PAST_CAP_QUEUE, POOL_QUEUE, RUNNER_QUEUE, WORKFLOW_QUEUE, load_standard
@@ -89,7 +88,6 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
             task_queue=WORKFLOW_QUEUE,
             workflows=[workflow_cls],
             workflow_runner=sandbox_runner(),
-            interceptors=[ExperimentsInterceptor()],  # as the worker runs it
             **OPTIONS,
             **({} if cached else {"max_cached_workflows": 0}),
         )

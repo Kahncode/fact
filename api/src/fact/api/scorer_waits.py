@@ -7,6 +7,8 @@ for it and the scorer's current version has not scored it (no score of that scor
 - its `sample` rate, by a hash of scorer and run (`fact.core.scorers.sampled`), for the runs that ended since the
   scorer appeared;
 - a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it;
+- an experiment its project declares that lists it (`ExperimentConfig.scorers`), for every live run exposed to it, in
+  both arms (`experiments`, from the project's config, `scoring_starts`);
 - the project's benchmark settings listing it (`benchmarks.scorers`), for every benchmark run, as its fill recorded
   them (`BenchmarkRun.scorers`).
 
@@ -18,11 +20,13 @@ its scorer task instead (`fact.api.scoring_starts`).
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
 from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.exposures import RunExposure
 from fact.core.models import Run
 from fact.core.score_models import RunScore
 from fact.core.scorers import ScorerRow, sampled
@@ -64,6 +68,14 @@ async def tried_out(session: AsyncSession, scorer: ScorerRow) -> set[str]:
     return {run_id for run_id, count in tries.items() if count >= MAX_TRIES}
 
 
+def _exposed(experiments: Sequence[str]) -> ColumnElement[bool]:
+    """Select a live run exposed to one of `experiments`: a dry run is never part of an experiment's arms."""
+    if not experiments:
+        return false()
+    exposed = exists().where(RunExposure.run_id == Run.id, RunExposure.experiment.in_(experiments))
+    return and_(exposed, Run.dry.is_(False))
+
+
 async def benchmark_runs(session: AsyncSession, scorer: ScorerRow) -> list[str]:
     """Return the ids of the project's benchmark runs whose fill listed the scorer."""
     query = (
@@ -74,12 +86,19 @@ async def benchmark_runs(session: AsyncSession, scorer: ScorerRow) -> list[str]:
     return [run_id for run_id, scorers in await session.execute(query) if scorer.name in (scorers or [])]
 
 
-async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | None = None) -> list[str]:
-    """Return the ids of the scorer's waiting runs, oldest ended first, at most `limit` (its `batch` by default)."""
+async def waiting_runs(
+    session: AsyncSession, scorer: ScorerRow, limit: int | None = None, experiments: Sequence[str] = ()
+) -> list[str]:
+    """
+    Return the ids of the scorer's waiting runs, oldest ended first, at most `limit` (its `batch` by default).
+
+    `experiments`: the experiments of its project that list the scorer, whose exposed runs all wait for it.
+    """
     limit = scorer.batch if limit is None else limit
     ranges = _ranges(scorer)
     in_range = or_(*ranges) if ranges else false()
     since = Run.ended_at >= scorer.created_at if scorer.sample > 0 else false()
+    exposed = _exposed(experiments)
     benched = await benchmark_runs(session, scorer)
     asked = Run.id.in_(benched) if benched else false()
     given_up = await tried_out(session, scorer)
@@ -87,14 +106,14 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
         RunScore.run_id == Run.id, RunScore.scorer == scorer.name, RunScore.scorer_version == scorer.version
     )
     query = (
-        select(Run.id, or_(in_range, asked).label("asked"))
+        select(Run.id, or_(in_range, exposed, asked).label("asked"))
         .where(
             Run.project_id == scorer.project_id,
             Run.status == RunStatus.FINISHED,
             Run.ended_at.is_not(None),
             Run.started_at.is_not(None),
             Run.trigger != RunTrigger.SCORE,  # a scoring run is never scored
-            or_(in_range, asked, since),
+            or_(in_range, exposed, asked, since),
             ~scored,
             Run.id.not_in(given_up),
         )

@@ -1,20 +1,29 @@
 """
-Experiments: alternative paths a share of a project's runs takes (`docs/spec/06-workflow-authoring.md`, Experiments).
+Experiments: alternative paths a share of a project's runs takes (`docs/spec/21-experiments-and-benchmarks.md`).
 
-A project declares them under `experiments` in `.fact/project.yaml` (`ExperimentConfig`). When a run starts, `assign`
-gives it a variant or the default of each one, by hashing the experiment's name with the run's id; the run's
-*experiments* keep only those that gave a variant (`RunExperiments`). They are stored on the run (`runs.experiments`),
-passed in `RunInput.experiments`, and reach every activity in the `EXPERIMENTS_HEADER` Temporal header.
+A project declares them under `experiments` in `.fact/project.yaml` (`ExperimentConfig`: its variants, a prose
+`description` for the analysis agent, the `scorers` that score its exposed runs and an optional `analyze` cron). When a
+run starts, `assign` gives it a variant or the default of each one, by hashing the experiment's name with the run's id;
+the run's *experiments* keep only those that gave a variant (`RunExperiments`). They are stored on the run
+(`runs.experiments`) and passed in `RunInput.experiments`, which only the SDK reads: workflow code asks for one with
+`self.experiment(name)`, whose first call per experiment records the run's *exposure* (`RecordExposureInput`, table
+`run_exposures`, `fact.core.exposures`). Nothing outside workflow code reads them.
 """
 
 import hashlib
+import re
 from collections.abc import Mapping
-from typing import Any, Self
+from typing import Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from croniter import croniter
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, field_validator, model_validator
 
 DEFAULT_VARIANT = "default"  # reserved: the project as it is, never a variant's name
-EXPERIMENTS_HEADER = "fact-experiments"  # the Temporal header carrying a run's experiments to each activity
+NAME_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,62}$"  # an experiment's name: part of its analysis task's key
+_NAME = re.compile(NAME_PATTERN)
+CRON_FIELDS = 5  # `analyze`: minute, hour, day of month, month, day of week, in UTC
+ANALYZE_WORKFLOW = "analyze"  # the factory's workflow that analyses an experiment (`factory/.fact/workflows/`)
+REPORT_KEY = "report"  # an analysis run's output: its `ExperimentReport`
 _TOLERANCE = 1e-9  # probabilities such as 0.1 + 0.2 + 0.7 add up to a hair over 1
 _HASH_BYTES = 8
 
@@ -29,9 +38,29 @@ class VariantConfig(_Model):
 
 
 class ExperimentConfig(_Model):
-    """One experiment's variants, in config order; the runs none of them takes get the default."""
+    """One experiment's variants, in config order (the runs none of them takes get the default), and its analysis."""
 
     variants: dict[str, VariantConfig] = Field(min_length=1)
+    # prose for the analysis agent: what is tried, what would count as a win, what to watch
+    description: str = ""
+    scorers: list[str] = []  # the scorers that score every run exposed to it, in both arms, once it ended
+    analyze: str | None = None  # a 5-field cron (UTC): when its analysis runs on its own; None: only on demand
+
+    @field_validator("scorers")
+    @classmethod
+    def _scorer_names(cls, value: list[str]) -> list[str]:
+        if bad := [name for name in value if not _NAME.fullmatch(name)]:
+            msg = f"scorers: {', '.join(bad)} is not a scorer's name"
+            raise ValueError(msg)
+        return value
+
+    @field_validator("analyze")
+    @classmethod
+    def _cron(cls, value: str | None) -> str | None:
+        if value is not None and (len(value.split()) != CRON_FIELDS or not croniter.is_valid(value)):
+            msg = f"analyze: {value!r} is not a {CRON_FIELDS}-field cron expression (UTC)"
+            raise ValueError(msg)
+        return value
 
     @model_validator(mode="after")
     def _check_variants(self) -> Self:
@@ -99,11 +128,46 @@ def assign(
     return found
 
 
+def valid_name(name: str) -> bool:
+    """Whether `name` may name an experiment: lowercase letters, digits, `-` and `_`, as a task key holds."""
+    return bool(_NAME.fullmatch(name))
+
+
+def variant_of(experiments: RunExperiments, name: str) -> str:
+    """Return the arm of experiment `name` the run is in: its variant's name, else `DEFAULT_VARIANT`."""
+    got = experiments.get(name)
+    return got.variant if got is not None else DEFAULT_VARIANT
+
+
 def dump(experiments: RunExperiments) -> dict[str, Any]:
-    """Return the run's experiments as plain JSON data, as stored on the run and sent in the header."""
+    """Return the run's experiments as plain JSON data, as stored on the run."""
     return _ADAPTER.dump_python(experiments, mode="json")
 
 
 def load(raw: object) -> RunExperiments:
     """Read the run's experiments back from `dump`'s data."""
     return _ADAPTER.validate_python(raw)
+
+
+class RecordExposureInput(BaseModel):
+    """`record_exposure`: the run reached experiment `experiment` in arm `variant`, at stage `stage` (None: before any)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: str
+    experiment: str = Field(pattern=NAME_PATTERN)
+    variant: str
+    stage: str | None = None
+
+
+Recommendation = Literal["continue", "ship", "stop"]
+Confidence = Literal["directional", "moderate", "strong"]
+
+
+class ExperimentReport(BaseModel):
+    """An analysis run's `report` output: what changed, how sure it is and what it recommends."""
+
+    recommendation: Recommendation
+    confidence: Confidence  # `directional` until the counts allow more
+    summary: str = Field(min_length=1)  # one or two sentences
+    report: str = Field(min_length=1)  # the whole report, markdown
