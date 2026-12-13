@@ -68,7 +68,7 @@ test("the suggested name drops the leading underscores system names keep", async
   expect(await screen.findByRole("textbox", { name: "Project name" })).toHaveValue("tools");
 });
 
-test("a home without .fact/ asks the template's options, and creating sends the ones chosen", async () => {
+test("a home without .fact/ asks only Tasks and where its tasks run, and creating sends the ones chosen", async () => {
   serve();
   let sent: unknown;
   server.use(
@@ -84,16 +84,13 @@ test("a home without .fact/ asks the template's options, and creating sends the 
 
   const tasks = await screen.findByRole("radiogroup", { name: "Tasks" });
   expect(within(tasks).getByRole("radio", { name: /GitHub issues of acme\/home/ })).toBeChecked();
-  const merging = screen.getByRole("radiogroup", { name: "Merging" });
-  expect(within(merging).getByRole("radio", { name: /You review every PR/ })).toBeChecked();
-  const agent = screen.getByRole("radiogroup", { name: "Agent" });
-  expect(within(agent).getByRole("radio", { name: /Claude Code/ })).toBeChecked();
   const where = screen.getByRole("radiogroup", { name: "Where its tasks run" });
   expect(within(where).getByRole("radio", { name: /Docker on your machine/ })).toBeChecked();
+  // the project extends fact's stock workflows: how it merges and which agent it runs are theirs
+  expect(screen.queryByRole("radiogroup", { name: "Merging" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("radiogroup", { name: "Agent" })).not.toBeInTheDocument();
 
   fireEvent.click(within(tasks).getByRole("radio", { name: /fact's own tasks/ }));
-  fireEvent.click(within(merging).getByRole("radio", { name: /fact merges low-risk changes/ }));
-  fireEvent.click(within(agent).getByRole("radio", { name: /Codex/ }));
   fireEvent.click(within(where).getByRole("radio", { name: /without a sandbox/ }));
   fireEvent.click(screen.getByRole("button", { name: "Create and onboard" }));
 
@@ -101,7 +98,7 @@ test("a home without .fact/ asks the template's options, and creating sends the 
   expect(sent).toEqual({
     name: "home",
     home: "acme/home",
-    choices: { task_source: "internal", merging: "merge", harness: "codex", runner_pool: "local" },
+    choices: { task_source: "internal", runner_pool: "local" },
   });
 });
 

@@ -3691,23 +3691,12 @@ export interface components {
         };
         /**
          * OnboardingChoices
-         * @description New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         * @description New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.
          *
-         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's
+         *     request is refused a key it does not have; choices stored on a task are read with `stored`.
          */
         OnboardingChoices: {
-            /**
-             * Harness
-             * @default claude_code
-             * @enum {string}
-             */
-            harness: "claude_code" | "codex" | "pi";
-            /**
-             * Merging
-             * @default wait
-             * @enum {string}
-             */
-            merging: "wait" | "merge";
             /**
              * Runner Pool
              * @default docker

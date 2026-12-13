@@ -166,7 +166,7 @@ const CONNECTING = runDetail({
   manifest: [
     { id: "detect", label: "Detect the repository", executor: "github" },
     { id: "connect", label: "Connect a runner", executor: "gate" },
-    { id: "scaffold", label: "Write the template", executor: "shell" },
+    { id: "scaffold", label: "Scaffold .fact/", executor: "shell" },
     { id: "activate", label: "Activate the project", executor: "github" },
   ],
   steps: [
@@ -190,12 +190,7 @@ function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []
         status: "onboarding",
         task: { key: KEY, title: "Onboard widgets", state: "open", labels: [] },
         run: CONNECTING,
-        choices: {
-          task_source: "github",
-          merging: "wait",
-          harness: "codex",
-          runner_pool: runnerPool,
-        },
+        choices: { task_source: "github", runner_pool: runnerPool },
         connect_pool: "default",
       }),
     ),
@@ -229,14 +224,14 @@ test("while `connect` is open, Connect a runner shows beside the current stage, 
   renderWithRouter(<OnboardingPage project="widgets" onAbandoned={() => undefined} />);
 
   expect(
-    await screen.findByRole("listitem", { name: /^Write the template: Current/ }),
+    await screen.findByRole("listitem", { name: /^Scaffold \.fact\/: Current/ }),
   ).toHaveAttribute("aria-current", "step");
   const stages = within(screen.getByRole("navigation", { name: "Onboarding stages" }))
     .getAllByRole("listitem")
     .map((item) => item.textContent);
   expect(stages).toEqual([
     "Detect the repository",
-    "Write the template",
+    "Scaffold .fact/",
     "Connect a runner · meanwhile",
     "Activate the project",
   ]);
@@ -246,7 +241,7 @@ test("while `connect` is open, Connect a runner shows beside the current stage, 
   const command = await within(panel).findByLabelText("The command");
   expect(command.textContent).toContain("--pool widgets/default --token fact_pool_abc");
   expect(command.textContent).not.toContain("--type"); // Docker, the default
-  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent("CODEX_API_KEY=");
+  expect(within(panel).getByLabelText("The secrets")).toHaveTextContent("CLAUDE_CODE_OAUTH_TOKEN=");
   expect(within(panel).getByRole("list", { name: "Requirements" })).toHaveTextContent("Docker");
 
   fireEvent.click(screen.getByRole("button", { name: "Connect later" }));

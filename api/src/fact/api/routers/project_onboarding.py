@@ -72,7 +72,7 @@ PROJECT_NAME_MAX_CHARS = 200
 class ProjectCreate(BaseModel):
     name: str = Field(min_length=1, max_length=PROJECT_NAME_MAX_CHARS, pattern=PROJECT_NAME)
     home: str = Field(max_length=300)  # GitHub "owner/repo", which will hold the project's `.fact/`
-    # the template's options; a home with `.fact/project.yaml` keeps its own and uses only `runner_pool`'s answer
+    # New project's options (`project.yaml`'s, which `scaffold` writes); a home with `.fact/project.yaml` keeps its own and uses only `runner_pool`'s answer
     choices: OnboardingChoices = Field(default_factory=OnboardingChoices)
 
     @field_validator("home")
@@ -191,7 +191,7 @@ async def get_onboarding(project: str, request: Request, session: Session) -> On
         close_reason=task.close_reason if task.state == "closed" else None,
         labels=list(task.labels or []),
     )
-    choices = OnboardingChoices.model_validate(task.onboarding_choices) if task.onboarding_choices else None
+    choices = OnboardingChoices.stored(task.onboarding_choices) if task.onboarding_choices else None
     pool = await _connect_pool(request, row)
     return Onboarding(project=row.name, status=row.status, task=state, run=run, choices=choices, connect_pool=pool)
 
