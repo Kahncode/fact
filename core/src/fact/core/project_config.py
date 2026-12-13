@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
+from fact.core.classification import ClassifyPaths
 from fact.core.config_files import _parse, load_config_file
 from fact.core.experiments import ExperimentConfig
 from fact.core.factory_project import FACTORY_PROJECT
@@ -96,6 +97,8 @@ class ProjectConfig(_Model):
     step_defaults: StepDefaultsConfig = StepDefaultsConfig()  # overrides of the SDK's step limits
     experiments: dict[str, ExperimentConfig] = {}  # each run gets a variant or the default of every one
     planning: PlanningConfig = PlanningConfig()  # the paths a planning run pushes to the default branch
+    # the project's classify paths, added to every `ChangeSet`'s own `ClassifyRules` paths (`RunInput.classify`)
+    classify: ClassifyPaths = ClassifyPaths()
     # the base its `.fact/` is laid over: `stock` (fact's own `.fact/` at the factory SHA) or a repository at a ref;
     # None: its `.fact/` is the whole of it (`docs/spec/06-workflow-authoring.md`, Shared workflows: `extends`)
     extends: Extends | None = None

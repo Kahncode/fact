@@ -119,21 +119,3 @@ test("a step that ended without an answer shows its outcome and its last message
   expect(answer).toHaveTextContent("Done: the widget returns 1.");
   expect(answer).toHaveTextContent("cost unknown · 5K tokens in · 50 out · 22s"); // as the step recorded it
 });
-
-test("files edited lists each file with its lines, and a file opens its call in the transcript", async () => {
-  showTranscript({ edits: true });
-
-  fireEvent.click(await screen.findByRole("tab", { name: "Files edited" }));
-  const files = screen.getByRole("list", { name: "Files edited" });
-  const [widget, notes] = within(files).getAllByRole("button");
-  // relative to the session's folder
-  expect(widget).toHaveTextContent(/^src\/widget\.py1 edit\+2−1$/);
-  expect(notes).toHaveTextContent(/^notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
-
-  if (!widget) throw new Error("no file row");
-  fireEvent.click(widget);
-
-  expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
-  const calls = await screen.findByRole("group", { name: "Tool calls" });
-  expect(within(calls).getByText("Edit src/widget.py")).toBeInTheDocument();
-});

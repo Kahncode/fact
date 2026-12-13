@@ -796,6 +796,24 @@
         },
         "type": "object"
       },
+      "ClassifyPaths": {
+        "additionalProperties": false,
+        "properties": {
+          "always_review_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "review_before_merge_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ExperimentConfig": {
         "additionalProperties": false,
         "properties": {
@@ -1021,6 +1039,13 @@
           }
         ],
         "default": null
+      },
+      "classify": {
+        "$ref": "#/$defs/ClassifyPaths",
+        "default": {
+          "always_review_paths": [],
+          "review_before_merge_paths": []
+        }
       },
       "default_sandbox": {
         "anyOf": [
@@ -1284,6 +1309,7 @@
       "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
+        "classify_on": "def (self, run: Run) -> ClassifyRules",
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "max_ci_fixes_on": "def (self, run: Run) -> int",
@@ -2118,5 +2144,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.3"
+  "version": "0.21.4"
 }

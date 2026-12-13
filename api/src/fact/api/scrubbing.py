@@ -125,6 +125,7 @@ EXEMPT: dict[str, str] = {
     "steps.model": _NAME,
     "steps.log_ref": "an artifact key",
     "steps.transcript_ref": "an artifact key",
+    "steps.changes_ref": "an artifact key",
     "task_cursors.repo": _NAME,
     "task_cursors.etag": "GitHub's ETag",
     "task_cursors.budgets": "GitHub's rate limit numbers",

@@ -215,6 +215,8 @@ class Step(Base):
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn
     log_ref: Mapped[str | None] = mapped_column(Text)
     transcript_ref: Mapped[str | None] = mapped_column(Text)
+    # a writing step's: what its commits changed, each file with its diff (`changes.json`, `fact.worker.step_changes`)
+    changes_ref: Mapped[str | None] = mapped_column(Text)
     inputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # what the attempt received (`fact.worker.step_inputs`)
     # an agent step's: every instruction a person gave that its session received (`fact.core.conversation.StepInstruction`)
     instructions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)

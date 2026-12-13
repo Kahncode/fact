@@ -74,7 +74,9 @@ class ChangeSetFlow(ChangeSetCI):
         await run.tasks.report("prs_opened", prs=prs)
         await self.ci_loop(prs)
         if self.step.on_green != "wait":
-            await self.merge_or_review(await run.classifier.classify(run.prs, self.review, rules=self.step.classify))
+            await self.merge_or_review(
+                await run.classifier.classify(run.prs, self.review, rules=self.step.classify_on(run))
+            )
         else:
             reasons = approval_reasons(run.pull_requests.approvals(run.prs))
             self.held = [*self.held, *reasons]  # told again only while a job still waits (`ask_review`)
@@ -113,7 +115,7 @@ class ChangeSetFlow(ChangeSetCI):
             await self.take_base()
             await self.ci_loop(list(run.prs))
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
-                classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify)
+                classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify_on(run))
             prs = list(run.prs)
             classification = await self.hold_for_approval(prs, classification)
         await self.until_closed(prs, reasons=classification.reasons)

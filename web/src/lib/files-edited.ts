@@ -1,24 +1,78 @@
-import { editRows, readEdit, rowStat, wroteWhole } from "@/lib/tool-edits";
+import { useQuery } from "@tanstack/react-query";
+
+import type { Schemas } from "@/api/client";
+import { artifactTextQuery } from "@/api/run-queries";
+import { readEdit } from "@/lib/tool-edits";
 import type { Agent, ToolCall } from "@/lib/transcript";
 
-// The files an agent step edited, from its transcript's tool calls (its subagents' included), whichever harness's edit
-// tool made them (`readEdit`): one entry per file, with the lines its edits added and removed, as the transcript's
-// diff counts them. A write adds every line it wrote (what the file held before is not in the transcript); a Codex
-// patch names its files with no text, so it counts an edit and no line. A failed call counts nowhere but in `failed`.
-// No diff: the PR is where a change is reviewed.
+// The files a writing step changed, from git (docs/spec/11-ui-and-notifications.md, Step output): its end checkpoint
+// records what the step's commits changed since its start as the artifact `changes.json` (`StepOut.changes_ref`,
+// `fact.worker.step_changes`), each file with its status, lines added and removed and diff, whatever tool or command
+// changed it, so a Claude Code, a Codex and a Pi step that made the same change show the same rows. A file an edit
+// tool call in the transcript touched links to that call.
 
-export interface FileEdit {
-  /** Relative to the workspace when under it. */
+export interface FileChange {
+  /** The repository's full name. */
+  repo: string;
+  /** Relative to its repository. */
   path: string;
+  /** `A`, `M` or `D`, as git names it. */
+  status: string;
   added: number;
   removed: number;
-  /** Calls that changed it (a MultiEdit is one). */
-  edits: number;
-  failed: number;
-  /** A Write replaced it whole at least once. */
-  written: boolean;
-  /** The first call that touched it, to find in the transcript. */
-  callId: string;
+  diff: string;
+}
+
+export interface FileEdit extends FileChange {
+  /** The first transcript call that edited it, to open there; undefined when none did (a shell command). */
+  callId: string | undefined;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function count(value: unknown): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+/** The files of a `changes.json`; none when it does not parse. */
+export function parseChanges(json: string): FileChange[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return [];
+  }
+  const files = (data as { files?: unknown } | null)?.files;
+  if (!Array.isArray(files)) return [];
+  return files.flatMap((value: unknown) => {
+    if (typeof value !== "object" || value === null) return [];
+    const file = value as Record<string, unknown>;
+    if (!text(file.path)) return [];
+    return [
+      {
+        repo: text(file.repo),
+        path: text(file.path),
+        status: text(file.status) || "M",
+        added: count(file.added),
+        removed: count(file.removed),
+        diff: text(file.diff),
+      },
+    ];
+  });
+}
+
+/** The step's changed files, once its `changes.json` is read; empty for a step that changed nothing. */
+export function useStepChanges(step: Schemas["StepOut"]): FileChange[] {
+  const key = step.changes_ref;
+  const { data } = useQuery({
+    ...artifactTextQuery(key ?? ""),
+    enabled: key !== null,
+    retry: false,
+    select: parseChanges,
+  });
+  return key === null ? [] : (data ?? []);
 }
 
 /** `path` relative to `root` when it is under it, either slash. */
@@ -29,35 +83,40 @@ export function relativeTo(path: string, root: string | undefined): string {
   return normal.startsWith(prefix) ? normal.slice(prefix.length) : normal;
 }
 
-function* calls(agent: Agent): Generator<ToolCall> {
-  for (const item of agent.items) {
-    if (item.itemType === "work") yield* item.calls;
-    if (item.itemType === "subagent") yield* calls(item.agent);
-  }
+/** The paths an edit tool call names, whichever harness's edit tool made it (`readEdit`). */
+export function editedPaths(call: ToolCall): string[] {
+  return (readEdit(call) ?? []).map((file) => file.path);
 }
 
-export function filesEdited(root: Agent): FileEdit[] {
-  const files = new Map<string, FileEdit>();
-  for (const call of calls(root)) {
-    for (const edited of readEdit(call) ?? []) {
-      const path = relativeTo(edited.path, root.cwd);
-      let file = files.get(path);
-      if (!file) {
-        file = { path, added: 0, removed: 0, edits: 0, failed: 0, written: false, callId: call.id };
-        files.set(path, file);
-      }
-      if (call.result?.isError) {
-        file.failed += 1;
-        continue;
-      }
-      const { added, removed } = rowStat(editRows(edited.replacements ?? []));
-      file.added += added;
-      file.removed += removed;
-      file.edits += 1;
-      if (wroteWhole(edited)) file.written = true;
+/** Every path an edit call touched (relative to the session's root), with the first call that did, subagents' included. */
+function editCalls(root: Agent): [path: string, callId: string][] {
+  const found: [string, string][] = [];
+  const visit = (agent: Agent) => {
+    for (const item of agent.items) {
+      if (item.itemType === "work")
+        for (const call of item.calls)
+          for (const path of editedPaths(call)) found.push([relativeTo(path, root.cwd), call.id]);
+      if (item.itemType === "subagent") visit(item.agent);
     }
-  }
-  return [...files.values()];
+  };
+  visit(root);
+  return found;
+}
+
+/**
+ * Each changed file with the first edit call that touched it. The session runs at the workspace's root, where each
+ * repository is a folder named after it (`<name>/<path>`), or in the repository itself (`<path>`); a session that named
+ * no root leaves the path whole, matched by its end.
+ */
+export function filesEdited(changes: FileChange[], root: Agent): FileEdit[] {
+  const calls = editCalls(root);
+  return changes.map((change) => {
+    const inFolder = `${change.repo.split("/").at(-1) ?? ""}/${change.path}`;
+    const found = calls.find(
+      ([path]) => path === inFolder || path === change.path || path.endsWith(`/${inFolder}`),
+    );
+    return { ...change, callId: found?.[1] };
+  });
 }
 
 export interface CallPlace {
