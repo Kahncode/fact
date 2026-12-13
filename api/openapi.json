@@ -421,6 +421,81 @@
         "title": "Closing",
         "type": "object"
       },
+      "ConfigPushes": {
+        "description": "The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.\n\nRecorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round\ncompares them.",
+        "properties": {
+          "base_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Pushed At"
+          },
+          "base_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Ref"
+          },
+          "base_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Repo"
+          },
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha"
+          },
+          "home_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Pushed At"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          }
+        },
+        "title": "ConfigPushes",
+        "type": "object"
+      },
       "ConfirmedRepository": {
         "properties": {
           "confirmed_at": {
@@ -2561,27 +2636,8 @@
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "harness": {
-            "default": "claude_code",
-            "enum": [
-              "claude_code",
-              "codex",
-              "pi"
-            ],
-            "title": "Harness",
-            "type": "string"
-          },
-          "merging": {
-            "default": "wait",
-            "enum": [
-              "wait",
-              "merge"
-            ],
-            "title": "Merging",
-            "type": "string"
-          },
           "runner_pool": {
             "default": "docker",
             "enum": [
@@ -3500,6 +3556,16 @@
             "title": "Access",
             "type": "string"
           },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -3627,6 +3693,16 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "items": {
@@ -3910,6 +3986,16 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "items": {
@@ -4588,6 +4674,29 @@
           }
         },
         "title": "ReleaseIn",
+        "type": "object"
+      },
+      "ReportedBase": {
+        "description": "A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).",
+        "properties": {
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "ref"
+        ],
+        "title": "ReportedBase",
         "type": "object"
       },
       "RepositoryAccess": {
@@ -6377,6 +6486,16 @@
       },
       "RunnerProject": {
         "properties": {
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "home_repo": {
             "title": "Home Repo",
             "type": "string"
@@ -9665,6 +9784,16 @@
       },
       "VersionRepositories-Input": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryConfig-Input"
@@ -9682,6 +9811,16 @@
       },
       "VersionRepositories-Output": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
@@ -14354,7 +14493,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools, and the factory's.",
+        "description": "List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {

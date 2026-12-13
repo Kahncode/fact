@@ -25,6 +25,7 @@ from fact.api.auth.access import Viewer, access_of, listed_ids
 from fact.api.auth.policy import listed, project
 from fact.api.auth.resolvers import by_project
 from fact.api.config_lines import section_lines
+from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.pools import project_pool_load
 from fact.api.project_delete import ProjectBusyError, delete_rows, delete_schedules, forget_files, open_runs, publish
@@ -39,7 +40,7 @@ from fact.api.temporal_namespaces import delete_namespace
 from fact.core.db import byte_order
 from fact.core.models import Project, Repository
 from fact.core.project_config import project_pool
-from fact.core.settings import project_path
+from fact.core.settings import Settings, project_path
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -56,7 +57,7 @@ def _held(project: Project) -> list[RunsHeld]:
     return [RunsHeld(reason="paused", detail=f"project {project.name} is paused")] if project.paused else []
 
 
-async def project_out(session: AsyncSession, project: Project, viewer: Viewer) -> ProjectOut:
+async def project_out(session: AsyncSession, project: Project, viewer: Viewer, settings: Settings) -> ProjectOut:
     """Return the project as its routes answer it, with what `viewer` may do to it (`access`)."""
     query = select(Repository).where(Repository.project_id == project.id)
     repos = await session.scalars(query.order_by(Repository.merge_order, Repository.full_name))
@@ -73,6 +74,7 @@ async def project_out(session: AsyncSession, project: Project, viewer: Viewer) -
         access=access_of(viewer, project),
         held=_held(project),
         open_runs=await open_runs(session, project.id),
+        config_pushes=pushes_of(settings, project),
     )
 
 
@@ -89,13 +91,13 @@ async def list_projects(request: Request, session: Session) -> list[ProjectOut]:
     if (ids := listed_ids(request.state.viewer)) is not None:
         query = query.where(Project.id.in_(ids))
     projects = await session.scalars(query)
-    return [await project_out(session, p, request.state.viewer) for p in projects]
+    return [await project_out(session, p, request.state.viewer, request.app.state.settings) for p in projects]
 
 
 @router.get("/projects/{project}", dependencies=[project("read", by_project(), anonymous=True)])
 async def get_project(project: str, request: Request, session: Session) -> ProjectDetail:
     row = await find_project(session, project)
-    out = await project_out(session, row, request.state.viewer)
+    out = await project_out(session, row, request.state.viewer, request.app.state.settings)
     if is_onboarding(row):  # a name and a home: nothing of its `.fact/` is read
         return ProjectDetail(**out.model_dump())
     try:
@@ -156,7 +158,7 @@ async def pause_project(project: str, request: Request, session: Session, backgr
     await session.commit()
     state = request.app.state
     background.add_task(keep_soon, state.settings, state.sessions, [project])
-    return await project_out(session, row, request.state.viewer)
+    return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
 @router.post("/projects/{project}/resume", dependencies=[project("admin", by_project())])
@@ -168,4 +170,4 @@ async def resume_project(project: str, request: Request, session: Session, backg
     await session.commit()
     background.add_task(start_project_pool, request.app.state, project)
     background.add_task(keep_soon, request.app.state.settings, request.app.state.sessions, [project])
-    return await project_out(session, row, request.state.viewer)
+    return await project_out(session, row, request.state.viewer, request.app.state.settings)

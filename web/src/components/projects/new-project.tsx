@@ -17,16 +17,15 @@ import { suggestedName } from "@/lib/factory";
 import { overLimit } from "@/lib/limits";
 
 // New project (docs/spec/11-ui-and-notifications.md, Projects and New project): pick a repository the GitHub App
-// reaches, name the project and, for a home without `.fact/project.yaml`, choose the template's options; Where its
-// tasks run is always asked. Creating it starts its onboarding run with those choices
+// reaches, name the project and, for a home without `.fact/project.yaml`, choose where its tasks come from; Where its
+// tasks run is always asked. The project extends fact's stock workflows, so how it merges and which agent it runs are
+// theirs. Creating it starts its onboarding run with those choices
 // (docs/spec/12-integrations.md, Onboarding a project, Start).
 
 type Choices = Schemas["OnboardingChoices"];
 
 const DEFAULT_CHOICES: Choices = {
   task_source: "github",
-  merging: "wait",
-  harness: "claude_code",
   runner_pool: "docker",
 };
 
@@ -58,49 +57,6 @@ function taskOptions(home: string): RadioCardOption<Choices["task_source"]>[] {
   ];
 }
 
-const MERGING: RadioCardOption<Choices["merging"]>[] = [
-  {
-    value: "wait",
-    title: "You review every PR",
-    help: "fact opens the PR and you merge it on GitHub.",
-  },
-  {
-    value: "merge",
-    title: "fact merges low-risk changes",
-    help: "fact merges what it judges low-risk once CI is green; you review the rest.",
-  },
-];
-
-const AGENTS: RadioCardOption<Choices["harness"]>[] = [
-  {
-    value: "claude_code",
-    title: "Claude Code",
-    help: (
-      <>
-        Your runner needs <code>CLAUDE_CODE_OAUTH_TOKEN</code>.
-      </>
-    ),
-  },
-  {
-    value: "codex",
-    title: "Codex",
-    help: (
-      <>
-        Your runner needs <code>CODEX_API_KEY</code>.
-      </>
-    ),
-  },
-  {
-    value: "pi",
-    title: "Pi",
-    help: (
-      <>
-        Through OpenRouter. Your runner needs <code>OPENROUTER_API_KEY</code>.
-      </>
-    ),
-  },
-];
-
 const WHERE: RadioCardOption<Choices["runner_pool"]>[] = [
   {
     value: "docker",
@@ -114,8 +70,8 @@ const WHERE: RadioCardOption<Choices["runner_pool"]>[] = [
   },
 ];
 
-/** Tasks, Merging and Agent for a home without `.fact/project.yaml`; the note for one that has it. */
-function TemplateOptions({
+/** Tasks for a home without `.fact/project.yaml`; the note for one that has it. */
+function ConfigOptions({
   home,
   choices,
   onChange,
@@ -147,8 +103,8 @@ function TemplateOptions({
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        fact writes its template into <code>{home}</code> and opens a PR for you to merge. You can
-        change any of this later with AI edit in Settings.
+        fact writes its config into <code>{home}</code>, following fact&apos;s own workflows, and
+        opens a PR for you to merge. You can change any of this later with AI edit in Settings.
       </p>
       <RadioCards
         title="Tasks"
@@ -156,22 +112,6 @@ function TemplateOptions({
         options={taskOptions(home)}
         onChange={(task_source) => {
           onChange({ ...choices, task_source });
-        }}
-      />
-      <RadioCards
-        title="Merging"
-        value={choices.merging}
-        options={MERGING}
-        onChange={(merging) => {
-          onChange({ ...choices, merging });
-        }}
-      />
-      <RadioCards
-        title="Agent"
-        value={choices.harness}
-        options={AGENTS}
-        onChange={(harness) => {
-          onChange({ ...choices, harness });
         }}
       />
     </>
@@ -230,7 +170,7 @@ function Create({
         </Field>
       </Section>
       <Section title="Set up the project">
-        <TemplateOptions home={home} choices={choices} onChange={setChoices} />
+        <ConfigOptions home={home} choices={choices} onChange={setChoices} />
         <div className="flex flex-col gap-2">
           <RadioCards
             title="Where its tasks run"

@@ -92,6 +92,9 @@ class WorkerSettings(_Section):
     keep_awake: bool = True  # Windows: keep the machine awake while a run is queued, running or waiting
     # how often the worker asks each project's home for a new `.fact/` version, and stops drained versions' workers
     config_poll_seconds: float = 30.0
+    # with GitHub webhooks on (the API records each `push` to a home or base), how often the round still asks each home
+    # and base with `git ls-remote`, the fallback of a lost delivery (`fact.worker.config_heads`)
+    config_fallback_seconds: float = 300.0
 
 
 class FactorySettings(_Section):

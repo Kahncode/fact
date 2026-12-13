@@ -58,7 +58,8 @@ from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import NO_POOL, default_machine_id, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
-from fact.worker.bases import Bases, api_base_token
+from fact.worker.base_token import api_base_token
+from fact.worker.bases import Bases
 from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
@@ -257,6 +258,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             before_round=docker_watch.check,
             settings_now=lambda: pools.settings,
             bases=bases,
+            pushes=lambda: registry.pushes,
         )
         # it reads its pools again: one joined or left with no restart
         reading = asyncio.get_running_loop().create_task(

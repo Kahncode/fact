@@ -1,5 +1,6 @@
 """Response models of the API."""
 
+from datetime import datetime
 from typing import Any, Literal
 
 from fact.core.scheduler import PoolLoad
@@ -29,6 +30,22 @@ class RunsHeld(BaseModel):
     detail: str = ""
 
 
+class ConfigPushes(BaseModel):
+    """
+    The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
+
+    Recorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round
+    compares them.
+    """
+
+    home_sha: str | None = None
+    home_pushed_at: datetime | None = None
+    base_repo: str | None = None  # the repository base the API knows of (`owner/name`), None without one
+    base_ref: str | None = None
+    base_sha: str | None = None
+    base_pushed_at: datetime | None = None
+
+
 class ProjectOut(BaseModel):
     id: int
     name: str
@@ -47,6 +64,8 @@ class ProjectOut(BaseModel):
         default_factory=list
     )  # why its new runs are held, if they are: paused, then the usage limit
     open_runs: int = 0  # its runs queued, running or waiting: while any is open it cannot be deleted
+    # None while GitHub webhooks are off: the worker then asks each home with `git ls-remote` every config round
+    config_pushes: ConfigPushes | None = None
 
 
 class ProjectDetail(ProjectOut):
