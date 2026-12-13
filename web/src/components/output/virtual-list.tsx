@@ -115,7 +115,7 @@ export function VirtualList({
       {!following && more && (
         <Button
           size="sm"
-          className="absolute bottom-2.5 left-1/2 h-7 -translate-x-1/2 gap-1 rounded-full px-3 text-xs shadow-popover"
+          className="absolute bottom-3 left-1/2 h-7 -translate-x-1/2 gap-1 px-3 text-xs shadow-popover"
           onClick={() => {
             setStoppedAt(undefined);
           }}
