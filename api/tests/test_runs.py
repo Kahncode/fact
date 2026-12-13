@@ -168,11 +168,13 @@ async def test_a_step_refs_only_files_of_its_own_run(client: AsyncClient) -> Non
     run, other = await _make_run(client), await _make_run(client, workflow_id="wf-2")
     step = await _make_step(client, run["id"])
     for ref in (f"runs/{other['id']}/transcript.jsonl", f"runs/{other['id']}/handoff.md", f"runs/{run['id']}x/a.log"):
-        for field in ("log_ref", "transcript_ref"):
+        for field in ("log_ref", "transcript_ref", "changes_ref"):
             response = await client.patch(f"/api/v1/steps/{step['id']}", json={field: ref})
             assert response.status_code == HTTPStatus.UNPROCESSABLE_CONTENT, (field, ref)
     detail = (await client.get(f"/api/v1/runs/{run['id']}")).json()
-    assert (detail["steps"][0]["log_ref"], detail["steps"][0]["transcript_ref"]) == (None, None)
+    assert [detail["steps"][0][f] for f in ("log_ref", "transcript_ref", "changes_ref")] == [None, None, None]
+    own = f"runs/{run['id']}/{step['stage_id']}/1/changes.json"  # a writing step's: what it changed
+    assert (await client.patch(f"/api/v1/steps/{step['id']}", json={"changes_ref": own})).json()["changes_ref"] == own
 
 
 async def test_null_in_patch_is_ignored_for_required_fields(client: AsyncClient) -> None:

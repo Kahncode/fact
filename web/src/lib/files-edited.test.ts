@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
 
-import { filesEdited, findCall } from "@/lib/files-edited";
+import { filesEdited, findCall, parseChanges, type FileChange } from "@/lib/files-edited";
 import type { Agent, ToolCall } from "@/lib/transcript";
 
-function call(id: string, name: string, input: Record<string, unknown>, isError = false): ToolCall {
-  return { id, name, input, at: undefined, result: { text: "", isError, at: undefined } };
+function call(id: string, name: string, input: Record<string, unknown>): ToolCall {
+  return { id, name, input, at: undefined, result: { text: "", isError: false, at: undefined } };
 }
 
 function agent(id: string, calls: ToolCall[], items: Agent["items"] = []): Agent {
@@ -18,48 +18,59 @@ function agent(id: string, calls: ToolCall[], items: Agent["items"] = []): Agent
   };
 }
 
-test("each file sums its edits' lines, a write adds all it wrote, and a failed call counts nowhere", () => {
+function change(repo: string, path: string): FileChange {
+  return { repo, path, status: "M", added: 1, removed: 0, diff: "" };
+}
+
+test("a changes.json reads as its files; one that does not parse as none", () => {
+  const json = JSON.stringify({
+    files: [
+      { repo: "a/b", path: "x.py", status: "A", added: 3, removed: 0, diff: "+x" },
+      { nope: 1 },
+    ],
+  });
+
+  expect(parseChanges(json)).toEqual([
+    { repo: "a/b", path: "x.py", status: "A", added: 3, removed: 0, diff: "+x" },
+  ]);
+  expect(parseChanges("not json")).toEqual([]);
+});
+
+test("each file links to the first edit call that touched it, whichever harness's tool, a subagent's included", () => {
   const sub = agent("toolu_sub", [
-    call("e3", "Edit", {
-      file_path: "/workspace/fact/a.py",
-      old_string: "x\ny\n",
-      new_string: "z",
-    }),
+    call("pi", "edit", { path: "manual/guide.md", oldText: "a", newText: "b" }),
   ]);
   const root = agent(
     "",
     [
-      call("e1", "Edit", {
-        file_path: "/workspace/fact/a.py",
+      call("sh", "Bash", { command: "sed -i s/a/b/ /workspace/widget/src/a.py" }),
+      call("cx", "apply_patch", {
+        changes: [{ path: "/workspace/widget/src/a.py", kind: "update" }],
+      }),
+      call("cc", "Edit", {
+        file_path: "/workspace/widget/src/a.py",
         old_string: "a",
-        new_string: "b\nc\n",
+        new_string: "b",
       }),
-      call("m1", "MultiEdit", {
-        file_path: "/workspace/fact/a.py",
-        edits: [
-          { old_string: "1", new_string: "2" },
-          { old_string: "3\n4", new_string: "" },
-        ],
-      }),
-      call("w1", "Write", { file_path: "/workspace/fact/new.md", content: "one\ntwo\nthree\n" }),
-      call("e2", "Edit", { file_path: "/elsewhere/b.py", old_string: "p", new_string: "q" }, true),
-      call("r1", "Read", { file_path: "/workspace/fact/c.py" }),
+      call("w", "Write", { file_path: "/workspace/other/README.md", content: "x" }),
+      call("r", "Read", { file_path: "/workspace/widget/src/b.py" }),
     ],
     [{ itemType: "subagent", key: "s", agent: sub }],
   );
+  const changes = [
+    change("acme/widget", "src/a.py"),
+    change("acme/widget", "src/b.py"), // read, and changed by a shell command alone
+    change("acme/manual", "guide.md"),
+    change("acme/widget", "README.md"), // another repository's README was written, not this one's
+    change("acme/other", "README.md"),
+  ];
 
-  expect(filesEdited(root)).toEqual([
-    { path: "fact/a.py", added: 4, removed: 6, edits: 3, failed: 0, written: false, callId: "e1" },
-    { path: "fact/new.md", added: 3, removed: 0, edits: 1, failed: 0, written: true, callId: "w1" },
-    {
-      path: "/elsewhere/b.py",
-      added: 0,
-      removed: 0,
-      edits: 0,
-      failed: 1,
-      written: false,
-      callId: "e2",
-    },
+  expect(filesEdited(changes, root).map((file) => [file.repo, file.path, file.callId])).toEqual([
+    ["acme/widget", "src/a.py", "cx"],
+    ["acme/widget", "src/b.py", undefined],
+    ["acme/manual", "guide.md", "pi"],
+    ["acme/widget", "README.md", undefined],
+    ["acme/other", "README.md", "w"],
   ]);
-  expect(findCall(root, "e3")).toEqual({ path: ["toolu_sub"], index: 0, key: "w-toolu_sub" });
+  expect(findCall(root, "pi")).toEqual({ path: ["toolu_sub"], index: 0, key: "w-toolu_sub" });
 });

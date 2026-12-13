@@ -7656,6 +7656,17 @@
             "title": "Cache Write Tokens",
             "type": "integer"
           },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -7891,6 +7902,7 @@
           "peak_context_tokens",
           "log_ref",
           "transcript_ref",
+          "changes_ref",
           "inputs",
           "outputs"
         ],
@@ -7945,6 +7957,17 @@
               }
             ],
             "title": "Cache Write Tokens"
+          },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
           },
           "cost_usd": {
             "anyOf": [

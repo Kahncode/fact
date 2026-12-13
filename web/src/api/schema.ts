@@ -5590,6 +5590,8 @@ export interface components {
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
+            /** Changes Ref */
+            changes_ref: string | null;
             /** Cost Usd */
             cost_usd: string | null;
             /** Ended At */
@@ -5659,6 +5661,8 @@ export interface components {
             cache_read_tokens?: number | null;
             /** Cache Write Tokens */
             cache_write_tokens?: number | null;
+            /** Changes Ref */
+            changes_ref?: string | null;
             /** Cost Usd */
             cost_usd?: number | string | null;
             /** Ended At */

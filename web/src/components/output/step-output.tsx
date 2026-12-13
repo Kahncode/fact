@@ -9,7 +9,7 @@ import { InstructionsView } from "@/components/output/step-instructions";
 import { AnswerCard } from "@/components/output/transcript-items";
 import { TranscriptView } from "@/components/output/transcript-view";
 import { ContentTabs } from "@/components/ui/content-tabs";
-import { filesEdited, findCall, type CallPlace } from "@/lib/files-edited";
+import { filesEdited, findCall, useStepChanges, type CallPlace } from "@/lib/files-edited";
 import { useOutputStream } from "@/lib/output-stream";
 import { artifactKey, hasInputs, useStepInputs, type StepInputs } from "@/lib/step-input";
 import { stepAnswer } from "@/lib/step-answer";
@@ -17,8 +17,8 @@ import { stepInstructions } from "@/lib/step-instructions";
 import { buildTranscript, parseEvent } from "@/lib/transcript";
 
 // A step attempt's output in its side panel, as tabs from what it received to what it gave: for an agent step its
-// prompt (as the agent got it), its inputs, the instructions people gave that its session received, its transcript (the first shown), the log, the files the agent edited and
-// its answer; for another step its inputs, the log and its outputs. A tab with nothing to show for the step is left
+// prompt (as the agent got it), its inputs, the instructions people gave that its session received, its transcript (the first shown), the log, the files the step changed in git and
+// its answer; for another step its inputs, the log, the files it changed (a writing `Script`) and its outputs. A tab with nothing to show for the step is left
 // out. The transcript (fact's transcript events) and log follow the output stream; the download is the artifact file
 // itself, and the transcript's bar also downloads the raw transcript (the harness's own output).
 
@@ -104,7 +104,8 @@ function AgentOutput({
     () => buildTranscript(output.items, output.count),
     [output.items, output.count],
   );
-  const files = useMemo(() => filesEdited(root), [root]);
+  const changes = useStepChanges(step);
+  const files = useMemo(() => filesEdited(changes, root), [changes, root]);
   const answer = useMemo(() => stepAnswer(step, root), [step, root]);
   const instructions = useMemo(() => stepInstructions(step, steering), [step, steering]);
   const [tab, setTab] = useState<Tab>("transcript");
@@ -147,8 +148,8 @@ function AgentOutput({
       {shown === "files" && (
         <FilesEditedView
           files={files}
-          onOpen={(file) => {
-            const place = findCall(root, file.callId);
+          onOpen={(callId) => {
+            const place = findCall(root, callId);
             setFocus(place ? { place, n: (focus?.n ?? 0) + 1 } : undefined);
             setTab("transcript");
           }}
@@ -166,10 +167,16 @@ function AgentOutput({
 /** Any other step: its inputs, its log and the outputs it recorded. */
 function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
   const [tab, setTab] = useState<Tab>("log");
+  const changes = useStepChanges(step);
+  const files = useMemo(
+    () => changes.map((change) => ({ ...change, callId: undefined })),
+    [changes],
+  );
   const outputs = step.outputs && Object.keys(step.outputs).length > 0 ? step.outputs : undefined;
   const tabs = shownTabs([
     ["inputs", hasInputs(inputs)],
     ["log", true],
+    ["files", files.length > 0],
     ["answer", outputs],
   ]);
   const shown = tabs.includes(tab) ? tab : "log";
@@ -177,6 +184,7 @@ function PlainOutput({ step, inputs }: { step: Step; inputs: StepInputs }) {
     <Tabs tabs={tabs} shown={shown} onSelect={setTab}>
       {shown === "inputs" && <InputsView inputs={inputs} />}
       {shown === "log" && <Log step={step} />}
+      {shown === "files" && <FilesEditedView files={files} />}
       {shown === "answer" && outputs && (
         <div className="min-h-0 flex-1 overflow-auto">
           <JsonBlock value={outputs} label="Copy outputs" />
