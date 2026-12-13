@@ -161,11 +161,12 @@ async def test_the_drift_cron_adds_a_point_of_the_current_key(
     keys = await _tasks(client, 1)
     await _current(client, "cfg-1")
     await _fill_through(client, temporal, "cfg-1")
+    current = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)  # made current at noon, whatever the clock says now
     async with app.state.sessions() as session:
         state = await session.scalar(select(BenchmarkState))
         assert state is not None
-        current = state.current_at
-    assert current is not None
+        state.current_at = current
+        await session.commit()
 
     before = current.replace(hour=2, minute=0) + timedelta(days=1)  # the cron has not fired since
     assert await benchmark_triggers.drift_due(app.state, before) == []
