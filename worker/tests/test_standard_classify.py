@@ -146,3 +146,16 @@ async def test_a_base_sync_that_leaves_the_head_keeps_the_classification() -> No
     assert len(fakes.of(OPEN_CHANGE_SET)) == TWICE
     assert len(fakes.of(CLASSIFY_SIGNALS)) == 1
     assert len(fakes.of(LABEL_CHANGE_SET)) == 1
+
+
+async def test_merge_all_merges_a_change_set_routed_to_review_again_after_a_base_sync() -> None:
+    fakes = FakeActivities(signals=[SCHEMA], merge_script=["out_of_date"], merges=True, sync_script=["merged"])
+    result, _ = await run_standard(fakes, "run-merge-all-resync")
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    assert result.outputs[0].data["merge_review"] == "auto_merged"
+    assert len(fakes.of(CLASSIFY_SIGNALS)) == TWICE  # the base sync moved the head
+    assert len(fakes.of(MERGE_CHANGE_SET)) == TWICE
+    assert not fakes.of(WAIT_FOR_REVIEW)
+    (comment,) = fakes.of(POST_COMMENT)
+    assert "`core/migrations/0009.py`" in comment.body
