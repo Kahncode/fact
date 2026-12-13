@@ -19,7 +19,15 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
 )
 from fact.core.activity_specs import ACTIVITY_SPECS
-from fact.core.dry_run import BUNDLES_FIELD, READY, RESULT_KEY, StoredResult, StoreResultInput, result_key
+from fact.core.dry_run import (
+    BUNDLES_FIELD,
+    READY,
+    REFUSED_FIELD,
+    RESULT_KEY,
+    StoredResult,
+    StoreResultInput,
+    result_key,
+)
 from fact.core.enums import OutputType, RunOutcome, StepOutcome
 from fact.core.step_inputs import ScriptStepInput
 from fact.core.types import RunInput, RunResult, StepResult
@@ -44,14 +52,18 @@ def _dry(run_id: str) -> RunInput:
 class _Results:
     """The `store_result` and `script_step` activities, recording what they were asked."""
 
-    def __init__(self, fakes: FakeActivities) -> None:
+    def __init__(self, fakes: FakeActivities, refused: dict[str, str] | None = None) -> None:
         self.fakes = fakes
         self.scripts: list[ScriptStepInput] = []
+        self.refused = refused or {}  # full name -> the secret found: its bundle not stored
 
     @activity.defn(name=STORE_RESULT)
     async def store_result(self, spec: StoreResultInput) -> StoredResult:
         self.fakes.calls.append((STORE_RESULT, spec))
-        return StoredResult(bundles={repo.full_name: result_key(spec.run_id, repo.full_name) for repo in spec.repos})
+        stored = {
+            r.full_name: result_key(spec.run_id, r.full_name) for r in spec.repos if r.full_name not in self.refused
+        }
+        return StoredResult(bundles=stored, refused=self.refused)
 
     @activity.defn(name=SCRIPT_STEP)
     async def script_step(self, spec: ScriptStepInput) -> StepResult:
@@ -96,6 +108,22 @@ async def test_a_dry_standard_ends_at_the_change_set_calling_nothing_external() 
     assert [o.key for o in recorded] == [RESULT_KEY, RESULT_KEY]  # ready, then with its bundles; no change set
     assert len(fakes.of(STORE_RESULT)) == 1
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # its result kept, nothing stays on disk
+
+
+async def test_a_result_holding_a_held_secret_ends_the_dry_run_needing_a_human() -> None:
+    fakes = FakeActivities()
+    found = "a secret fact holds: commit 0123456789ab, key.txt, line 1: Claude Code OAuth token"
+    results = _Results(fakes, refused={REPO: found})
+    async with _started(fakes, "run-dry-secret", STANDARD, [results.store_result]) as result:
+        pass
+
+    assert result.outcome == RunOutcome.NEEDS_HUMAN
+    assert found in result.summary
+    (output,) = [o for o in result.outputs if o.key == RESULT_KEY]
+    assert output.pushed is False  # nothing stored: its workspace stays for a person
+    assert (output.data[BUNDLES_FIELD], output.data[REFUSED_FIELD]) == ({}, {REPO: found})
+    assert fakes.of(TEARDOWN_WORKSPACE) == []
+    assert _called(fakes) & EXTERNAL == set()
 
 
 async def test_a_question_in_a_dry_run_ends_it_needing_a_human() -> None:

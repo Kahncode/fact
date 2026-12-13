@@ -11,7 +11,9 @@ places that reach outside:
 - follow-ups and a planning proposal stay recorded on their steps, never written;
 - at the run's end (`keep_result`, from the lifecycle) each repository's commits since its base are stored as a git
   bundle in the artifact store (the `store_result` workspace activity), named in the `result` output; the lifecycle
-  writes no handoff note, reports nothing to the task, notifies no one and posts no cost comment.
+  writes no handoff note, reports nothing to the task, notifies no one and posts no cost comment. Commits holding a
+  secret the runner holds are never stored (`StoredResult.refused`, as a live push of them is refused): the run ends
+  `needs_human`, its workspace kept.
 
 `DryRunSteps` uses the run's `input`, `handle`, `checked_out`, `outputs`, `activity` and `lifecycle.record_output`.
 """
@@ -24,9 +26,10 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import STORE_RESULT
     from fact.core.change_set_inputs import PRDescription
-    from fact.core.dry_run import BUNDLES_FIELD, READY, RESULT_KEY, StoredResult, StoreResultInput
-    from fact.core.enums import OutputType
-    from fact.core.types import RunOutput, RunResult
+    from fact.core.dry_run import BUNDLES_FIELD, READY, REFUSED_FIELD, RESULT_KEY, StoredResult, StoreResultInput
+    from fact.core.enums import OutputType, RunOutcome
+    from fact.core.payload_text import limit_text
+    from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded, needs_human
 
@@ -56,7 +59,9 @@ class DryRunSteps(Component):
         Store each repository's commits since its base as a bundle and name them in the `result` output.
 
         Returns `result` with that output. Best effort, like the run's other bookkeeping: a failure is logged and the
-        output stays as it was (not pushed, so the workspace stays for a person). Nothing without a checkout.
+        output stays as it was (not pushed, so the workspace stays for a person). Nothing without a checkout. A
+        repository whose commits hold a secret the runner holds is refused, never stored: named in the output
+        (`refused`), not pushed, and the run ends `needs_human`, as a live run whose push is refused.
         """
         run = self.run
         if run.handle is None or not run.checked_out:
@@ -68,11 +73,19 @@ class DryRunSteps(Component):
             workflow.logger.warning("the result of dry run %s was not stored: %s", spec.run_id, exc.cause or exc)
             return result
         earlier = run.outputs.get(RESULT_KEY)
-        if earlier is None and not stored.bundles:
+        if earlier is None and not stored.bundles and not stored.refused:
             return result  # no change and nothing described: no output, so it ends as it would have
         data = {**(earlier.data if earlier is not None else {}), BUNDLES_FIELD: stored.bundles}
+        if stored.refused:
+            data[REFUSED_FIELD] = stored.refused
         state = earlier.state if earlier is not None else None
-        output = RunOutput(output_type=OutputType.RESULT, key=RESULT_KEY, state=state, pushed=True, data=data)
+        pushed = not stored.refused
+        output = RunOutput(output_type=OutputType.RESULT, key=RESULT_KEY, state=state, pushed=pushed, data=data)
         await run.lifecycle.record_output(output)
         outputs = [o for o in result.outputs if o.key != RESULT_KEY] + [output]
-        return result.model_copy(update={"outputs": outputs})
+        update: dict[str, Any] = {"outputs": outputs}
+        if stored.refused:
+            found = "; ".join(f"{repo}: {what}" for repo, what in stored.refused.items())
+            summary = limit_text(f"the result was not stored: {found}", SUMMARY_MAX_BYTES)
+            update |= {"outcome": RunOutcome.NEEDS_HUMAN, "summary": summary}
+        return result.model_copy(update=update)

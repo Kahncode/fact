@@ -287,7 +287,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
     await run_instructions.take(session, run, given)
-    await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    if not bases:  # a dry run leaves a person's notifications alone: no real run of the task happened
+        await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(

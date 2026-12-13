@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 RESULT_KEY = "result"  # the dry run's output: its change, ready to open as a PR, and each repository's bundle
 READY = "ready"  # the `result` output's state once a `ChangeSet` described the change it did not open
 BUNDLES_FIELD = "bundles"  # the `result` output's data: full name -> the bundle's artifact key
+REFUSED_FIELD = "refused"  # the `result` output's data: full name -> the secret found, its bundle never stored
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 
 
@@ -41,8 +42,14 @@ class StoreResultInput(BaseModel):
 
 
 class StoredResult(BaseModel):
-    """The bundles stored, full name -> artifact key; a repository with no commit since its base has none."""
+    """
+    The bundles stored, full name -> artifact key; a repository with no commit since its base has none.
+
+    `refused`, full name -> what was found: a repository whose commits hold a secret the runner holds, never stored (as
+    a live run's push of them is refused, `fact.worker.push_check`).
+    """
 
     model_config = ConfigDict(frozen=True)
 
     bundles: dict[str, str] = Field(default_factory=dict)
+    refused: dict[str, str] = Field(default_factory=dict)

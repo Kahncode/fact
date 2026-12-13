@@ -45,6 +45,14 @@ def _spec(run_id: str, base: str) -> WorkspaceSpec:
     return WorkspaceSpec(run_id=run_id, task_key="fact:acme/bench-1", repos=[repo], dry=True)
 
 
+HELD_TOKEN = "sk-ant-oat01-" + "Zq7" * 20  # made up: the harness credential the runner holds
+HELD = {"Claude Code OAuth token": HELD_TOKEN}
+
+
+def _results(runner: LocalRunner, store: _Store) -> ResultActivities:
+    return ResultActivities(runner, store, lambda: HELD)  # type: ignore[arg-type]
+
+
 async def _prepare(settings: Settings, remote: Path, base: str) -> tuple[LocalRunner, WorkspaceHandle]:
     runner = LocalRunner(settings, remote_url=lambda _name: remote.as_uri())
     return runner, await runner.prepare(_spec("run-dry", base))
@@ -91,7 +99,7 @@ async def test_the_result_bundle_applied_on_the_base_reproduces_the_last_commit(
     store = _Store()
     spec = StoreResultInput(run_id="run-dry", handle=handle, repos=_spec("run-dry", base).repos)
 
-    stored = await ActivityEnvironment().run(ResultActivities(runner, store).store_result, spec)  # type: ignore[arg-type]
+    stored = await ActivityEnvironment().run(_results(runner, store).store_result, spec)
 
     key = result_key("run-dry", FULL_NAME)
     assert stored.bundles == {FULL_NAME: key}
@@ -114,8 +122,31 @@ async def test_a_repository_with_no_commit_since_its_base_stores_no_bundle(
     store = _Store()
     spec = StoreResultInput(run_id="run-dry", handle=handle, repos=_spec("run-dry", base).repos)
 
-    stored = await ActivityEnvironment().run(ResultActivities(runner, store).store_result, spec)  # type: ignore[arg-type]
+    stored = await ActivityEnvironment().run(_results(runner, store).store_result, spec)
 
     assert stored.bundles == {}
     assert store.files == {}
+    await runner.teardown(handle)
+
+
+async def test_a_result_holding_a_secret_the_runner_holds_is_never_stored(
+    settings: Settings, remote: tuple[Path, str, str]
+) -> None:
+    bare, base, _ = remote
+    runner, handle = await _prepare(settings, bare, base)
+    clone = Path(handle.repos[FULL_NAME])
+    (clone / "key.txt").write_text(f"{HELD_TOKEN}\n", encoding="utf-8")
+    _commit(clone, "after.md")  # commits key.txt with it
+    store = _Store()
+    spec = StoreResultInput(run_id="run-dry", handle=handle, repos=_spec("run-dry", base).repos)
+
+    stored = await ActivityEnvironment().run(_results(runner, store).store_result, spec)
+
+    assert stored.bundles == {}
+    assert store.files == {}  # nothing uploaded
+    (found,) = stored.refused.values()
+    assert list(stored.refused) == [FULL_NAME]
+    assert "key.txt" in found
+    assert "Claude Code OAuth token" in found
+    assert HELD_TOKEN not in found  # named, never repeated
     await runner.teardown(handle)

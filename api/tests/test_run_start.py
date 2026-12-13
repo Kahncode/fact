@@ -10,6 +10,8 @@ import pytest
 import temporal_server
 from fact.api.app import create_app
 from fact.api.auth.session import COOKIE, Identity
+from fact.api.dry_start import DryStart
+from fact.api.routers.run_start import RunStart, start_task
 from fact.api.run_start import FoundTask, next_run_number, run_input, safe_key, workflow_id
 from fact.api.task_ref import TaskCheck
 from fact.core.access_models import User
@@ -292,3 +294,22 @@ async def test_a_later_run_of_the_task_resolves_the_earlier_runs_failure_and_hol
 
     inbox = (await client.get("/api/v1/notifications")).json()["items"]
     assert [n["run_id"] for n in inbox] == [other]  # another task's failure still applies
+
+
+async def test_a_dry_start_leaves_the_tasks_notifications_alone(app: FastAPI, client: AsyncClient) -> None:
+    fake = FailingClient()
+    app.state.temporal = Connection(fake)  # type: ignore[arg-type]
+    first = (await start(client, task_key="gh:acme/app#6")).json()["run_id"]
+    failed = {"run_id": first, "notification_type": "run_failed", "title": "failed", "dedupe_key": f"{first}:failed"}
+    await client.post("/api/v1/notifications", json=failed)
+    await finish(client, first, "failed")
+
+    async with app.state.sessions() as session:
+        dry = DryStart(base_sha={"acme/app": "a" * 40, "acme/home": "b" * 40})
+        started = await start_task(app.state, RunStart(task_key="gh:acme/app#6", project=PROJECT), session, dry=dry)
+
+    assert fake.inputs[-1].dry
+    async with app.state.sessions() as session:
+        assert (await session.get(Run, started.run_id)).dry  # type: ignore[union-attr]
+    inbox = (await client.get("/api/v1/notifications")).json()["items"]
+    assert [n["run_id"] for n in inbox] == [first]  # a dry run asks no one, and answers no one either

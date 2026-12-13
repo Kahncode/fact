@@ -167,7 +167,7 @@ def _workspace_activities(
         sessions.restore_session,
         DescribeActivities(runner).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
-        ResultActivities(runner, reporter).store_result,
+        ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
     ]
 
 
