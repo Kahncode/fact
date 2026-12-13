@@ -4,7 +4,8 @@ Read CI for a commit through the GitHub REST API: check runs, commit statuses, a
 Only checks fact trusts decide whether CI is green (`docs/spec/14-dogfooding-and-safety.md`, Security strategy): the
 check runs of GitHub Actions, and the checks and statuses the default branch's rules require (its rulesets and its
 classic branch protection, read with the App's metadata and contents permissions). Any other app's check or status is
-ignored, neither green nor red; with no rule requiring a check, GitHub Actions alone decides.
+ignored, neither green nor red; with no rule requiring a check, GitHub Actions alone decides. A required check that has
+not reported on the commit yet is pending (`missing`): GitHub blocks the merge until it does.
 
 An Actions job held by a deployment protection rule (status `waiting`, its run listing `pending_deployments`) waits for
 a person to approve an environment, not for CI: `approval_waits` names each such job's environments and its run's link.
@@ -22,6 +23,7 @@ MAX_PAGES = 10  # 1,000 check runs on one commit is far more than any real CI
 ACTIONS_APP = "github-actions"  # a check run of this app has the id of its Actions job
 PASSING = frozenset({"success", "neutral", "skipped"})
 COMPLETED = "completed"
+EXPECTED = "expected"  # the status of a required check not reported yet, as GitHub shows it
 WAITING = "waiting"  # a check run held by a deployment protection rule, among others
 _TIMESTAMP = re.compile(r"^\d{4}-\d\d-\d\dT[\d:.]+Z ", re.MULTILINE)  # each Actions log line starts with one
 
@@ -156,6 +158,15 @@ async def required_checks(client: httpx.AsyncClient, full_name: str) -> list[Req
 def trusted(check: CICheck, required: list[RequiredCheck]) -> bool:
     """Whether `check` counts toward CI: a GitHub Actions check run, or a check or status the rules require."""
     return check.app == ACTIONS_APP or any(r.matches(check) for r in required)
+
+
+def missing(checks: list[CICheck], required: list[RequiredCheck]) -> list[CICheck]:
+    """Return a pending check for each required one no check on the commit matches yet, once per context."""
+    names: dict[str, CICheck] = {}
+    for r in required:
+        if r.context and r.context not in names and not any(r.matches(c) for c in checks):
+            names[r.context] = CICheck(name=r.context, status=EXPECTED, conclusion=None, url="")
+    return list(names.values())
 
 
 @dataclass(frozen=True)
