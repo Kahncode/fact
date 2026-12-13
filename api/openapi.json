@@ -8012,6 +8012,73 @@
         "title": "ScoreTarget",
         "type": "object"
       },
+      "ScorerOut": {
+        "properties": {
+          "batch": {
+            "title": "Batch",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "runs_as": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Runs As",
+            "type": "array"
+          },
+          "runs_scored": {
+            "default": 0,
+            "title": "Runs Scored",
+            "type": "integer"
+          },
+          "sample": {
+            "title": "Sample",
+            "type": "number"
+          },
+          "scores": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "used_by": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Used By",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "sample",
+          "batch",
+          "task_key"
+        ],
+        "title": "ScorerOut",
+        "type": "object"
+      },
       "ScorerSpec": {
         "description": "A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.",
         "properties": {
@@ -15368,6 +15435,50 @@
           }
         },
         "summary": "List Project Runs"
+      }
+    },
+    "/api/v1/projects/{project}/scorers": {
+      "get": {
+        "description": "List the project's scorers still defined, by name.",
+        "operationId": "list_scorers_api_v1_projects__project__scorers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScorerOut"
+                  },
+                  "title": "Response List Scorers Api V1 Projects  Project  Scorers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scorers"
       }
     },
     "/api/v1/projects/{project}/scorers/{name}/score": {

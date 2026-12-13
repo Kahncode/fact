@@ -1187,6 +1187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/scorers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scorers
+         * @description List the project's scorers still defined, by name.
+         */
+        get: operations["list_scorers_api_v1_projects__project__scorers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/scorers/{name}/score": {
         parameters: {
             query?: never;
@@ -6040,6 +6060,44 @@ export interface components {
             /** Workflow */
             workflow: string;
         };
+        /** ScorerOut */
+        ScorerOut: {
+            /** Batch */
+            batch: number;
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /** Name */
+            name: string;
+            /**
+             * Runs As
+             * @default []
+             */
+            runs_as: string[];
+            /**
+             * Runs Scored
+             * @default 0
+             */
+            runs_scored: number;
+            /** Sample */
+            sample: number;
+            /**
+             * Scores
+             * @default []
+             */
+            scores: string[];
+            /** Task Key */
+            task_key: string;
+            /**
+             * Used By
+             * @default []
+             */
+            used_by: string[];
+            /** Version */
+            version: string;
+        };
         /**
          * ScorerSpec
          * @description A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.
@@ -9490,6 +9548,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scorers_api_v1_projects__project__scorers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScorerOut"][];
                 };
             };
             /** @description Validation Error */

@@ -81,11 +81,17 @@ for (const theme of THEMES) {
       ["/projects/demo/chats/gh%3Aexample%2Fdemo%231", "demo-task-plan"],
       ["/chats", "home-chats"],
       ["/projects/demo/chats", "demo-chats"],
+      ["/projects/demo/improve/benchmarks", "demo-benchmarks"],
+      ["/projects/demo/improve/benchmarks/fact%3Ademo%2Fbench-1", "demo-benchmark-task"],
+      ["/projects/demo/improve/experiments", "demo-experiments"],
+      ["/projects/demo/improve/experiments/verify_tool", "demo-experiment"],
+      ["/projects/demo/improve/scorers", "demo-scorers"],
       // `empty` has nothing in it: each tab shows its empty state
       ["/projects/empty/tasks", "empty-tasks"],
       ["/projects/empty/runs", "empty-runs"],
       ["/projects/empty/inbox", "empty-inbox"],
       ["/projects/empty/insights", "empty-insights"],
+      ["/projects/empty/improve/benchmarks", "empty-benchmarks"],
     ];
     // one test loads every page in turn: the budget grows with the pages, as a test per page would get
     test.setTimeout(pages.length * 10_000);

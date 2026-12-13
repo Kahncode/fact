@@ -135,7 +135,7 @@ test("a signed-in viewer reads: the viewer's banner, its Inbox, no Settings, eve
   );
   expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
-  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Improve"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   await expectReadOnly(await screen.findByRole("button", { name: "New task" }), VIEWER_HINT);
 });
@@ -171,7 +171,7 @@ test("a member acts: the Inbox, no Settings, New task on, no banner", async () =
   serve("member");
   const router = renderAt("/projects/demo/tasks");
 
-  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Improve"]);
   // every reader has the Inbox tab: New task turns on once the member's access is known
   await waitFor(() => {
     expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
@@ -187,9 +187,27 @@ test("an admin has every tab, the switcher, and Settings with its Danger zone", 
   serve("admin");
   renderAt("/projects/demo/settings");
 
-  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Settings"]);
+  await tabsShown(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights", "Improve", "Settings"]);
   expect(screen.getByRole("button", { expanded: false, name: /^demo/ })).toBeInTheDocument();
   expect(await screen.findByText("Danger zone")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Pause project" })).toBeEnabled();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
+});
+
+test("Improve, after Insights, opens Benchmarks with its sidebar item current", async () => {
+  serve("member");
+  server.use(
+    http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/experiments", ({ response }) => response(200).json([])),
+    http.get("/api/v1/projects/{project}/scorers", ({ response }) => response(200).json([])),
+  );
+  const router = renderAt("/projects/demo/improve");
+
+  await expect.poll(() => router.state.location.pathname).toBe("/projects/demo/improve/benchmarks");
+  const nav = within(await screen.findByRole("navigation", { name: "Improve" }));
+  expect(nav.getByRole("link", { name: /^Benchmarks/ })).toHaveAttribute("aria-current", "page");
+  expect(nav.getByRole("link", { name: /^Experiments/ })).not.toHaveAttribute("aria-current");
+  expect(await screen.findByText("No benchmark task yet")).toBeInTheDocument();
+  const tabs = within(screen.getByRole("navigation", { name: "Project" }));
+  expect(tabs.getByRole("link", { name: "Improve" })).toHaveAttribute("aria-current", "page");
 });
