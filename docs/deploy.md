@@ -14,10 +14,14 @@ PC and then changed and deployed by CI: a version bump of `main` deploys the API
 | `sync` | `docker/api.Dockerfile` (cron, hourly) | private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal server) | TCP proxy, `temporal.sofact.dev` (DNS only), only while a runner connects |
 | `temporal-db` | Railway's Postgres | private |
+| `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's Web UI) | private: only through the Cloudflare Tunnel, `temporal-admin.sofact.dev` behind Cloudflare Access (§7) |
+| `cloudflared` | `docker/cloudflared.Dockerfile` (the Cloudflare Tunnel) | private: it dials out to Cloudflare |
 
 Every service, its build, start and pre-deploy commands, healthcheck, cron, volume, domain, private host, TCP proxy and
-variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui`
-(`docker/temporal-ui.Dockerfile`) is not deployed until a Cloudflare Tunnel can guard it (Not built yet, below).
+variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui` and `cloudflared`
+have no Railway domain and no TCP proxy: Railway's edge routes by Host and SNI, so a request sent straight to a Railway
+domain would reach Temporal's UI around Cloudflare Access, and the UI can terminate or reset runs. The Tunnel is the
+only way in.
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7236`, Temporal's internal frontend, and `api.railway.internal:8000`),
@@ -51,12 +55,6 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **fact's authorizer allows a worker JWT only to poll and complete activities**: a runner's other Temporal calls
   (reading a version's drainage, describing a run when a slot frees) are refused through the public frontend, so a
   runner there serves runs but logs those refusals. [None yet: the authorizer's list grows with them.]
-- **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
-  Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
-  reaches the UI without signing in, and the UI can terminate or reset runs; `19-cloud.md`'s "Neither is public" does
-  not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
-  check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [`temporal-ui` is not in `.railway/railway.py`:
-  there is no hosted Temporal UI until then.]
 
 ## 1. Before you start
 
@@ -160,17 +158,22 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
 4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
-   `temporal`, `api` with its `/data` volume, `control-worker` and the `sync` cron, each built from its Dockerfile in
-   the repository. The file is configuration only: it names no branch and no commit, so an apply deploys no code.
+   `temporal`, `api` with its `/data` volume, `control-worker`, the `sync` cron, `temporal-ui` and `cloudflared`, each
+   built from its Dockerfile in the repository. The file is configuration only: it names no branch and no commit, so an apply deploys no code.
+   Railway refuses to create a GitHub source with no branch, so a service the project does not have yet is declared
+   with `from_repository(..., first_deploy=True)`: its source names `main` (Wait for CI, watch paths on its Dockerfile
+   only) until the apply that creates it has run; a later PR drops `first_deploy` and its apply removes the trigger.
    Railway does not register a custom domain from its configuration (the plan fails on one it does not know): add
    `app.sofact.dev` and `api.sofact.dev` (port 8000) on the `api` service's **Settings > Networking** first, then the
    file's `domains` match them. No service has a branch trigger, so a push deploys nothing
    by itself (Deploys, below). Deploy each service once at a commit of `main`: `railway redeploy --service <service>
-   --commit <sha> --yes` for `temporal`, `api`, `sync` and `control-worker`; from then on CI's `deploy` job does it.
+   --commit <sha> --yes` for `temporal`, `api`, `sync`, `control-worker`, `temporal-ui` and `cloudflared`; from then
+   on CI's `deploy` job does it.
 5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
-   certificate is set, and `api` until its database URL is: their first deploys fail, which is expected.
+   certificate is set, `api` until its database URL is, and `cloudflared` until its tunnel token is (§7): their first
+   deploys fail, which is expected.
 6. **temporal-db**: turn on Railway's daily backups (**Backups**, daily) and nothing more: no other schedule, no
    copy elsewhere. Nothing but `temporal` uses it; it holds the runs in flight, but recovery never depends on it (Backup
    and recovery, below): an empty one is fine, and a backup only spares the restart of the runs in flight after a disk
@@ -184,8 +187,8 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
 compares it with the commit before the push), once every CI job but `check-windows` is green (a Windows-only failure
 turns `main` red but never holds a deploy). It applies `.railway/railway.py`, then deploys the pushed commit
-(`railway redeploy --commit`, `scripts/railway_deploy.py`) to `api` and `sync`, and to `control-worker` and `temporal`
-only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES`); Railway builds it
+(`railway redeploy --commit`, `scripts/railway_deploy.py`) to `api` and `sync`, and to `control-worker`, `temporal`,
+`temporal-ui` and `cloudflared` only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES`); Railway builds it
 (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once the API
 runs it. The apply alone deploys nothing: Railway's IaC holds configuration, never a commit to run (until 13 Dec 2026
 the file named one, which an apply never moved, and no deploy landed after 1 Dec). A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
@@ -360,6 +363,28 @@ In the file, nothing to set:
 
 A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
 
+### `temporal-ui`
+
+In the file, nothing to set:
+
+| Variable | Value |
+| --- | --- |
+| `TEMPORAL_ADDRESS` | `temporal.railway.internal:7236`, Temporal's internal frontend: no TLS and no JWT, the private network the trust boundary, as for `api` |
+| `TEMPORAL_DEFAULT_NAMESPACE` | `default`, the factory's namespace; the UI lists the projects' `fact-<project>` too |
+| `TEMPORAL_UI_PORT` | `8080`, the port the Tunnel's public hostname names (§7) |
+| `TEMPORAL_UI_IP` | `::`: Railway's private network is IPv6 |
+
+It has no Railway domain and no TCP proxy: `cloudflared` is the only way in.
+
+### `cloudflared`
+
+| Variable | Value |
+| --- | --- |
+| `TUNNEL_TOKEN` | the Tunnel's token (§7), set in Railway: `preserve()` in the file |
+
+It runs `cloudflared tunnel --no-autoupdate run`, dialing out to Cloudflare, so it needs no domain and no TCP proxy.
+Until `TUNNEL_TOKEN` is set it fails to start, as `temporal` does before its certificate.
+
 ## 7. Cloudflare: DNS and Access
 
 **DNS** (**sofact.dev > DNS > Records**):
@@ -387,15 +412,34 @@ runner (httpx), the GitHub App's webhook deliveries, the pool token command (ste
 Cloudflare caches the UI's static files, `/brand/*.png` included, past a deploy: after a deploy that fixes an image,
 purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or **Purge Everything**).
 
-Cloudflare Access for `temporal-admin.sofact.dev` comes with the Tunnel to `temporal-ui` (Not built yet, above): no
-Temporal UI is hosted until then, so there is no `temporal-admin` record. Delete one left from an earlier setup: it
-points at a Railway domain no service holds any more (Railway answers `Application not found`).
+**Temporal's UI** (`temporal-admin.sofact.dev`, factory admins only) is reached only through a Cloudflare Tunnel to
+`temporal-ui`, guarded by Cloudflare Access; neither `temporal-ui` nor `cloudflared` has a Railway domain. In order:
+
+1. **Create the Tunnel**: in Cloudflare Zero Trust, **Networks > Tunnels > Create a tunnel**, type **Cloudflared**,
+   named `fact-temporal-ui`. Skip the install step: Railway runs the connector.
+2. **Give `cloudflared` its token**: copy the token the install step shows (the string after `--token`, or after
+   `cloudflared service install`) into the `cloudflared` service's `TUNNEL_TOKEN` on Railway (**Variables**, or
+   `railway variables --service cloudflared --set "TUNNEL_TOKEN=<token>"`). The service redeploys and connects: the
+   tunnel shows **Healthy** in Zero Trust. Until then `cloudflared` fails to start, as `temporal` does before its
+   certificate.
+3. **Add the public hostname**: on the tunnel, **Public Hostname > Add a public hostname**: subdomain `temporal-admin`,
+   domain `sofact.dev`, service type `HTTP`, URL `temporal-ui.railway.internal:8080` (that is,
+   `http://temporal-ui.railway.internal:8080`). Cloudflare creates the proxied `temporal-admin` CNAME to the tunnel
+   itself; delete any older `temporal-admin` record first (one from an earlier setup points at a Railway domain no
+   service holds, which answers `Application not found`).
+4. **Guard it with Access**: **Access > Applications > Add an application > Self-hosted**, application domain
+   `temporal-admin.sofact.dev`, with an **Allow** policy whose rule is **Emails** listing the factory admins'
+   addresses, and as login methods GitHub or the **One-time PIN** (an email code).
+5. **Check it**: in a private window, `https://temporal-admin.sofact.dev` must ask you to sign in with Access, an
+   address outside the policy must be refused, and `curl -sI https://temporal-admin.sofact.dev` must answer a redirect
+   to `<team>.cloudflareaccess.com`, never the UI. Once signed in as an admin, the UI lists the `default` namespace.
 
 Every run link fact posts (the PR footer, the issue's "fact started run" comment, follow-up ideas, notifications)
 points to the run's page in the UI, `<ui.url>/projects/<project>/runs/<run id>`: `fact.production.yaml` sets
 `ui.url: https://app.sofact.dev`, the UI's public origin; without it fact posts no run link. fact never posts a
-Temporal link. A run page offers **Open in Temporal** to factory admins alone, and only once `temporal.ui_url` is set:
-`fact.production.yaml` leaves it unset until the Tunnel exists, then set it to `https://temporal-admin.sofact.dev`.
+Temporal link. A run page offers **Open in Temporal** to factory admins alone, as `temporal.ui_url` is set:
+`fact.production.yaml` sets it to `https://temporal-admin.sofact.dev`, which works once the Tunnel and Access above
+are set up.
 
 ## 8. Accounts and signing in
 

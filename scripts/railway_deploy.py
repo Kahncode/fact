@@ -10,8 +10,8 @@ CI green (`lost_deploys`), and a canceled deploy is never lost: the next job in 
 than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
 It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
-commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker` and
-`temporal` when what their image is built from changed since the commit the API runs (or the API cannot say), and
+commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker`,
+`temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
 waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. The apply alone
 deploys nothing: `.railway/railway.py` names no commit. `--confirm-destructive` is passed when the push
 changed `.railway/`, a change its PR's plan showed, and holds too when the deployed commit's `.railway/` differs from
@@ -45,10 +45,13 @@ RECENT_RUNS = 30
 EVERY_BUMP = ("api", "sync")
 # The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
 # runs Temporal's server, whose restart drops every worker's connection, and `control-worker` is a supervisor that
-# follows the API's version by itself (`docs/spec/19-cloud.md`, Upgrades 6), so only a change to it needs its image
+# follows the API's version by itself (`docs/spec/19-cloud.md`, Upgrades 6), so only a change to it needs its image;
+# `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
 IMAGE_SOURCES = {
     "control-worker": ("docker/control-worker.Dockerfile", "cli", "core", "uv.lock", ".python-version"),
     "temporal": ("docker/temporal.Dockerfile", "deploy/temporal"),
+    "temporal-ui": ("docker/temporal-ui.Dockerfile",),
+    "cloudflared": ("docker/cloudflared.Dockerfile",),
 }
 
 

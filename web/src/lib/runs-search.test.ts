@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { insightsChips, parseRunsSearch, runsQuery, withoutChip } from "@/lib/runs-search";
+import { insightsChips, withoutChip } from "@/lib/insights-chips";
+import { parseRunsSearch, runsQuery } from "@/lib/runs-search";
 
 test("a hand-edited URL keeps only valid filters", () => {
   expect(

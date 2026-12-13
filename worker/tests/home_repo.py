@@ -4,7 +4,7 @@ import subprocess
 import uuid
 from pathlib import Path
 
-from fact.worker.git_push import LONG_PATHS
+from fact.worker.host_git import LONG_PATHS
 
 HOME = "acme/home"
 HELLO = '''

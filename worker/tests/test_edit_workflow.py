@@ -18,9 +18,10 @@ from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.git_inputs import CheckpointResult
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import REPO_ROOT
 from fact.core.step_inputs import AgentStepInput, ScriptStepInput
-from fact.core.types import CHANGE_SET_KEY, RunInput, RunResult, StepResult, Task
+from fact.core.types import RunInput, RunResult, StepResult, Task
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities

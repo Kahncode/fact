@@ -97,6 +97,9 @@ def _test_targets(paths: list[str], exists: Callable[[str], bool]) -> list[str] 
 
 def lint_commands(paths: list[str]) -> list[Command]:
     commands: list[Command] = []
+    if not all(is_docs(path) for path in paths):
+        # no code file over 300 lines (AGENTS.md, Quality gates), whatever the change touches
+        commands.append(uv("python", "scripts/file_lengths.py"))
     if any(is_python(path) for path in paths):
         commands += [
             uv("ruff", "check", "."),

@@ -45,7 +45,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.classification import Classification
     from fact.core.enums import RunEndCause
     from fact.core.review_inputs import ReviewEvent
-    from fact.core.types import CHANGE_SET_KEY, PRRef, RunOutput
+    from fact.core.run_output_keys import CHANGE_SET_KEY
+    from fact.core.types import PRRef, RunOutput
     from fact.sdk.base_sync import SYNC_STAGE
     from fact.sdk.change_set_ci import ChangeSetCI, heads
     from fact.sdk.classification import approval_reasons

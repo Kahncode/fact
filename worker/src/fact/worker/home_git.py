@@ -9,7 +9,7 @@ from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR
 from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT
-from fact.worker.git_push import run_git
+from fact.worker.host_git import run_git
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
 from fact.worker.runners.workspace_files import make_writable_and_retry
 

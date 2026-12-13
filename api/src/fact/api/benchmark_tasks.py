@@ -17,8 +17,9 @@ from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
 from fact.api.projects import registered
-from fact.api.run_start import StartError, find_task
+from fact.api.run_start import StartError
 from fact.api.run_start_internal import find_internal
+from fact.api.run_start_search import find_task
 from fact.core.benchmarks import DELETED, BenchmarkTask, bench_task_name, is_benchmark_task
 from fact.core.dry_run import is_sha
 from fact.core.github.app import GitHubApp

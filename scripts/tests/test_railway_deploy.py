@@ -81,6 +81,8 @@ def test_deploys_the_newest_bump_on_main() -> None:
         ({}, ["api", "sync"]),  # a version bump that changes neither supervisor nor Temporal restarts neither
         ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "sync", "temporal"]),
         ({"cli": "cli/src/fact/cli/relaunch.py"}, ["api", "sync", "control-worker"]),
+        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "sync", "temporal-ui"]),
+        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "sync", "cloudflared"]),
     ],
 )
 def test_deploys_an_image_only_when_its_sources_changed(
@@ -99,4 +101,6 @@ def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
         "sync",
         "control-worker",
         "temporal",
+        "temporal-ui",
+        "cloudflared",
     ]

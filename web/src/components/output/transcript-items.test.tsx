@@ -1,7 +1,8 @@
 import { render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { type Highlight, NumberedRow } from "@/components/output/transcript-items";
+import type { Highlight } from "@/components/output/transcript-highlight";
+import { NumberedRow } from "@/components/output/transcript-items";
 
 afterEach(() => vi.restoreAllMocks());
 

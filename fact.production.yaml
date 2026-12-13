@@ -6,8 +6,8 @@ temporal:
   address: temporal.railway.internal:7236 # the internal frontend, on Railway's private network (deploy/temporal/config.yaml)
   namespace: default
   retention_days: 14
-# Every run link fact posts (PR footer, issue comments, notifications) points to the run's page here. No Temporal UI is
-# hosted yet, so `temporal.ui_url` is unset and the run page offers no Open in Temporal (`docs/deploy.md`)
+  ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access through the Tunnel (`docs/deploy.md` §7)
+# Every run link fact posts (PR footer, issue comments, notifications) points to the run's page here
 ui:
   url: https://app.sofact.dev
 api:

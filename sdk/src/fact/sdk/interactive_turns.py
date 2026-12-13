@@ -6,7 +6,8 @@ from typing import Any
 
 from fact.core.enums import OutputType
 from fact.core.proposal import ApplyResult, Proposal, subject_refusal
-from fact.core.types import PROPOSAL_KEY, RunOutput
+from fact.core.run_output_keys import PROPOSAL_KEY
+from fact.core.types import RunOutput
 from pydantic import BaseModel, ValidationError
 
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."

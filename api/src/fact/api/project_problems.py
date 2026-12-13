@@ -29,42 +29,30 @@ when it comes back), resolved once it passes, keyed by project and cause (and po
 `no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`, `project_paused:<project>`. The task sync's pass keeps every project's (`keep_all`), and the events that change them
 keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner connecting
 (`keep_soon`).
+
+The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
-from datetime import UTC, datetime
-from enum import StrEnum
+from datetime import UTC
 
-from fact.core.capacity import RunnerSeen
+from fact.api.project_problem_model import (
+    ProblemCase,
+    ProblemState,
+    ProjectProblem,
+    pool_name,
+    problem_of,
+    refusal_of,
+)
+from fact.api.project_problem_runners import runner_problems
 from fact.core.enums import NotificationSeverity, NotificationType
-from fact.core.models import Notification
-from fact.core.pool_pause import PoolPause
-from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings
 from fact.core.refusals import (
     FACTORY_REFUSED,
-    MACHINE_REFUSED,
     VERSION_REFUSED,
     Refusal,
     RefusalClass,
     RefusalWorker,
 )
-from pydantic import BaseModel, ValidationError
-
-
-class ProblemCase(StrEnum):
-    """The cases of Project problems, in their order within a severity."""
-
-    CONFIG_REFUSED = "config_refused"
-    FACTORY_HELD = "factory_held"
-    REPOSITORY_TO_CONFIRM = "repository_to_confirm"  # #750: no source yet
-    NO_RUNNER = "no_runner"
-    RUNNER_PROBLEM = "runner_problem"
-    DEPRECATED_CONFIG = "deprecated_config"  # #844: no source yet
-    POOL_RESERVE = "pool_reserve"
-    PROJECT_PAUSED = "project_paused"
-    POOL_PAUSED = "pool_paused"
-
 
 CASE_ORDER = list(ProblemCase)
 SEVERITY_ORDER = (NotificationSeverity.ERROR, NotificationSeverity.WARNING, NotificationSeverity.INFO)
@@ -90,64 +78,12 @@ KEPT_PREFIXES = (
     f"{NotificationType.PROJECT_PAUSED}:",
 )
 
-# a runner's `machine` refusal in a few words, by its cause (`fact.worker.load_errors`)
-MACHINE_PROBLEMS = {
-    "docker": "Docker is not running",
-    "secret": "a secret its harnesses need is missing from its environment",  # pragma: allowlist secret
-    "git": "git cannot reach the project's home",
-    "filesystem": "a disk or file-system error",
-}
-MACHINE_PROBLEM = "it cannot load the project"
-
-
-class ProjectProblem(BaseModel):
-    """One problem of a project: the banner's line and its Inbox item."""
-
-    case: ProblemCase
-    severity: NotificationSeverity
-    title: str  # the banner's line
-    detail: str = ""  # what it says whole: a refusal's error (what Fix with AI is prefilled with)
-    dedupe_key: str | None = None  # its Inbox item's key
-    notification_id: int | None = None  # its Inbox item in the project's Inbox, once there is one
-    pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
-    machine_id: str | None = None  # the runner it is about
-    refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
-    paused_until: datetime | None = None  # a usage reserve's pause: when it ends (the UI shows it in local time)
-    reason: str = ""  # a pool pause's reason, as its sender wrote it
-
-
-@dataclass(frozen=True)
-class ProblemState:
-    """What a project's problems are read from."""
-
-    project: str
-    paused: bool = False
-    incompatible: str = ""  # why the scheduler holds its tasks: no version of it runs ("" while one does)
-    factory_problem: bool = False  # `incompatible` is a factory problem (a range only a newer fact satisfies)
-    pool: RunnerPoolSettings | None = None  # the pool its runs use, keyed
-    runners: list[RunnerSeen] = field(default_factory=list)  # the pool's connected runners
-    pause: PoolPause | None = None  # the pause that holds the pool now
-    notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
-    config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
-
-
-def pool_name(key: str) -> str:
-    """Return the pool's own name, from its key `<project>/<pool>`."""
-    return key.rsplit(KEY_SEPARATOR, 1)[-1]
-
-
-def _refusal(notification: Notification) -> Refusal | None:
-    try:
-        return Refusal.model_validate(notification.refusal) if notification.refusal else None
-    except ValidationError:
-        return None
-
 
 def _config_refused(state: ProblemState) -> list[ProjectProblem]:
     found = []
     severity = NotificationSeverity.ERROR if state.incompatible else NotificationSeverity.WARNING
     for item in state.notifications:
-        refusal = _refusal(item)
+        refusal = refusal_of(item)
         if not item.dedupe_key.startswith(VERSION_REFUSED) or item.notification_type != NotificationType.ERROR:
             continue
         if refusal is None or refusal.refusal_class != RefusalClass.PROJECT:
@@ -156,7 +92,7 @@ def _config_refused(state: ProblemState) -> list[ProjectProblem]:
             title = f"The worker refused `.fact/` of {state.project}: no version of it runs until it is fixed."
         else:
             title = f"The worker refused the newest `.fact/` of {state.project}: runs use the previous version."
-        found.append(_of(ProblemCase.CONFIG_REFUSED, severity, title, item, refusal=refusal))
+        found.append(problem_of(ProblemCase.CONFIG_REFUSED, severity, title, item, refusal=refusal))
     if not found and state.config_error:  # a worker's refusal says it already, from the version it loaded
         found.append(_config_unreadable(state))
     return found
@@ -182,7 +118,7 @@ def is_kept(problem: ProjectProblem) -> bool:
 def _factory_held(state: ProblemState) -> list[ProjectProblem]:
     error = NotificationSeverity.ERROR
     found = [
-        _of(ProblemCase.FACTORY_HELD, error, f"Held by a factory problem: {item.title}.", item, linked=False)
+        problem_of(ProblemCase.FACTORY_HELD, error, f"Held by a factory problem: {item.title}.", item, linked=False)
         for item in state.notifications
         if item.dedupe_key.startswith(FACTORY_REFUSED)
     ]
@@ -193,72 +129,6 @@ def _factory_held(state: ProblemState) -> list[ProjectProblem]:
 
 def _held(why: str) -> str:
     return f"Held by a factory problem: {why.rstrip('.')}. Whoever runs the factory fixes it."
-
-
-def _of(  # noqa: PLR0913 - what a problem from a notification is made of
-    case: ProblemCase,
-    severity: NotificationSeverity,
-    title: str,
-    item: Notification,
-    *,
-    refusal: Refusal | None = None,
-    linked: bool = True,
-    machine_id: str | None = None,
-) -> ProjectProblem:
-    return ProjectProblem(
-        case=case,
-        severity=severity,
-        title=title,
-        detail=item.body,
-        dedupe_key=item.dedupe_key,
-        notification_id=item.id if linked else None,
-        refusal=refusal,
-        machine_id=machine_id,
-    )
-
-
-def _runner_problems(state: ProblemState) -> list[ProjectProblem]:
-    """One problem per runner of the pool that has one: its refusals first, else what its heartbeat says."""
-    if state.pool is None:
-        return []
-    refused: dict[str, Notification] = {}
-    for item in state.notifications:
-        if item.notification_type == NotificationType.RUNNER_PROBLEM and (machine := _machine_of(item)):
-            refused.setdefault(machine, item)
-    held = {r.machine_id: r for r in state.runners if r.hold or r.missing_secrets}
-    working = [r for r in state.runners if r.machine_id not in held and r.machine_id not in refused]
-    severity = NotificationSeverity.WARNING if working else NotificationSeverity.ERROR
-    after = (
-        " Other runners of the pool carry on." if working else " Nothing in this project runs on it until it is fixed."
-    )
-    found = []
-    for machine in sorted(set(refused) | set(held)):
-        if (item := refused.get(machine)) is not None:
-            cause = item.dedupe_key.rsplit(":", 1)[-1]
-            problem = MACHINE_PROBLEMS.get(cause, MACHINE_PROBLEM)
-            title = f"Runner `{machine}`: {problem}.{after}"
-            found.append(
-                _of(ProblemCase.RUNNER_PROBLEM, severity, title, item, refusal=_refusal(item), machine_id=machine)
-            )
-            continue
-        runner = held[machine]
-        problem = runner.hold.rstrip(".") if runner.hold else f"secrets {', '.join(runner.missing_secrets)} missing"
-        found.append(
-            ProjectProblem(
-                case=ProblemCase.RUNNER_PROBLEM,
-                severity=severity,
-                title=f"Runner `{machine}`: {problem}.{after}",
-                pool=state.pool.name,
-                machine_id=machine,
-            )
-        )
-    return [p.model_copy(update={"pool": state.pool.name}) for p in found]
-
-
-def _machine_of(item: Notification) -> str | None:
-    """Return the machine of a project's runner refusal, `machine_refused:<project>:<machine id>:<cause>`."""
-    parts = item.dedupe_key.removeprefix(MACHINE_REFUSED).split(":")
-    return parts[1] if len(parts) == 3 else None  # noqa: PLR2004 - <project>:<machine id>:<cause>
 
 
 def _pool_problems(state: ProblemState) -> list[ProjectProblem]:
@@ -307,7 +177,7 @@ def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
 
 def problems_of(state: ProblemState) -> list[ProjectProblem]:
     """Every problem of the project, ordered (`ordered`)."""
-    found = [*_config_refused(state), *_factory_held(state), *_pool_problems(state), *_runner_problems(state)]
+    found = [*_config_refused(state), *_factory_held(state), *_pool_problems(state), *runner_problems(state)]
     if state.paused:
         found.append(
             ProjectProblem(

@@ -47,7 +47,7 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.models import Run, RunOutputRow, Step
-from fact.core.types import MERGE_REVIEW_FIELD
+from fact.core.run_output_keys import MERGE_REVIEW_FIELD
 from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased

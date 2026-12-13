@@ -6,9 +6,10 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from fact.api.projects import registered
-from fact.api.run_start import FoundTask, StartError, admitted_workspace, find_task
+from fact.api.run_start import FoundTask, StartError, admitted_workspace
 from fact.api.run_start_checks import _planning
 from fact.api.run_start_internal import find_internal
+from fact.api.run_start_search import find_task
 from fact.api.task_ref import TaskReadError
 from fact.core.config_files import ConfigError
 from fact.core.generations import refused_incompatible
