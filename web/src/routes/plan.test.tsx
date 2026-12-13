@@ -52,7 +52,12 @@ test("Send posts the composer's message on Enter, and a question's recommendatio
     expect(composer).toHaveValue("");
   });
 
-  fireEvent.click(screen.getByRole("button", { name: "Take every recommendation" }));
+  // the composer empties at once, but the button stays pending until the first message's POST answers
+  const takeAll = screen.getByRole("button", { name: "Take every recommendation" });
+  await vi.waitFor(() => {
+    expect(takeAll).toBeEnabled();
+  });
+  fireEvent.click(takeAll);
   await vi.waitFor(() => {
     expect(sent).toHaveLength(2);
   });
