@@ -30,7 +30,8 @@ import { CARD } from "@/components/ui/surface";
 // which stays visible at any depth. Each pane numbers its own rows. The bar searches the transcript (the log's
 // search) and, when there are errors (failed tool calls, `error` notices, the step's own failure), steps through them
 // with `N errors ‹ ›`: a move opens the subagent and the folded line holding it, opens the call, brings it to the
-// middle and highlights it (an error for a moment, a search match while it is current), and stops following. The
+// middle and highlights it (an error for a moment, a search match while it is current), and stops following
+// (`VirtualList`). The
 // step's output (`StepOutput`) reads the stream, as its other tabs derive from it too; `focus` opens the transcript at
 // a tool call (a file of the Files edited tab).
 
@@ -71,8 +72,7 @@ function Pane({
   failure,
   opened,
   onOpen,
-  follow,
-  onFollowChange,
+  ended,
   expanded,
   onToggle,
   openCalls,
@@ -86,8 +86,8 @@ function Pane({
   failure: string | undefined;
   opened: string | undefined;
   onOpen: (id: string) => void;
-  follow: boolean;
-  onFollowChange: (follow: boolean) => void;
+  /** No more rows can arrive: the step ended. */
+  ended: boolean;
   expanded: ReadonlySet<string>;
   onToggle: (key: string) => void;
   openCalls: ReadonlySet<string>;
@@ -155,11 +155,11 @@ function Pane({
   };
   return (
     <VirtualList
+      key={agent.id}
       label={agent.id ? `Transcript of ${agent.name}` : "Transcript"}
       count={items.length + (returned || end !== undefined ? 1 : 0)}
       estimate={ROW_PX}
-      follow={follow}
-      onFollowChange={onFollowChange}
+      ended={ended}
       scrollTo={target?.place.index}
       scrollKey={target?.n}
       className={cn(CARD, "min-h-64 flex-1 px-3 py-1")}
@@ -199,15 +199,7 @@ function Breadcrumb({ chain, onPick }: { chain: Agent[]; onPick: (depth: number)
 
 type Shared = Pick<
   Parameters<typeof Pane>[0],
-  | "failure"
-  | "follow"
-  | "onFollowChange"
-  | "expanded"
-  | "onToggle"
-  | "openCalls"
-  | "onCallOpen"
-  | "errors"
-  | "mark"
+  "failure" | "ended" | "expanded" | "onToggle" | "openCalls" | "onCallOpen" | "errors" | "mark"
 >;
 
 /** The parent's transcript, and beside it the open subagent's: `chain` runs from the step's session to it. */
@@ -356,7 +348,6 @@ export function TranscriptView({
   const errorCounts = useMemo(() => errorsByAgent(errors), [errors]);
   // the open subagents, outermost first
   const [path, setPath] = useState<string[]>(() => focus?.path ?? []);
-  const [follow, setFollow] = useState(live && !focus);
   const [expanded, setExpanded] = useKeys(focus?.key);
   const [openCalls, setOpenCall] = useKeys(undefined);
   const [target, setTarget] = useState<Target | undefined>(() =>
@@ -389,13 +380,11 @@ export function TranscriptView({
     if (place.work !== undefined) setExpanded(place.work, true);
     if (place.call !== undefined) setOpenCall(place.call, true);
     setTarget((current) => ({ place, highlight: { tone }, n: (current?.n ?? 0) + 1 }));
-    setFollow(false);
   };
 
   const shared: Shared = {
     failure,
-    follow: follow && state !== "ended",
-    onFollowChange: setFollow,
+    ended: !live || state === "ended",
     expanded,
     onToggle: setExpanded,
     openCalls,
@@ -406,13 +395,7 @@ export function TranscriptView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar
-        state={state}
-        follow={follow}
-        onFollowChange={setFollow}
-        download={download}
-        raw={raw}
-      >
+      <OutputToolbar state={state} download={download} raw={raw}>
         <SearchBox
           label="Search the transcript"
           query={query}
