@@ -4,8 +4,8 @@ run dry: `runs.dry`, a dry run touching nothing outside it (`fact.core.dry_run`)
 The API refuses a dry run's GitHub tokens and task writes from it. Additive: one column with a server default.
 
 Revision ID: 3e7a9c1d5b2f
-Revises: ee581b02b0db
-Create Date: 2026-12-13 22:00:00.000000
+Revises: a4c6e8f0b2d3
+Create Date: 2026-12-13 23:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "3e7a9c1d5b2f"
-down_revision: str | None = "ee581b02b0db"
+down_revision: str | None = "a4c6e8f0b2d3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
