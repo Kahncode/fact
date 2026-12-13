@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   Ban,
   BotMessageSquare,
   ChartNoAxesCombined,
@@ -121,6 +122,7 @@ export const Icons = {
   makePublic: Globe, // Make public: anyone reads the project
   makePrivate: Lock, // Make private
   download: Download,
+  latest: ArrowDown, // brings a log or a transcript back to its last row, and follows it again (`VirtualList`)
   mail: Mail, // sends an email (a sign-in link)
   // the user menu's theme choice
   themeLight: Sun,

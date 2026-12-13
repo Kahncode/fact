@@ -3,25 +3,20 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/icons";
 import { ErrorState, Loading } from "@/components/states";
 import { Button } from "@/components/ui/button";
-import { FilterChip } from "@/components/ui/filter-chip";
 import { StatusDot } from "@/components/ui/status-dot";
 import type { StreamState } from "@/lib/output-stream";
 
-// What the log and the transcript share: the bar above them (live badge, follow toggle, download; for a transcript
+// What the log and the transcript share: the bar above them (live badge, download; for a transcript
 // the raw transcript's download too, the harness's own output for debugging) and the state shown before any output
 // arrived.
 
 export function OutputToolbar({
   state,
-  follow,
-  onFollowChange,
   download,
   raw,
   children,
 }: {
   state: StreamState;
-  follow: boolean;
-  onFollowChange: (follow: boolean) => void;
   download: string;
   raw?: string | undefined;
   children?: ReactNode;
@@ -32,20 +27,10 @@ export function OutputToolbar({
       {children}
       <span className="flex-1" />
       {live && (
-        <>
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <StatusDot status="running" size={8} pulse />
-            Live
-          </span>
-          <FilterChip
-            pressed={follow}
-            onClick={() => {
-              onFollowChange(!follow);
-            }}
-          >
-            Follow
-          </FilterChip>
-        </>
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <StatusDot status="running" size={8} pulse />
+          Live
+        </span>
       )}
       <Button variant="secondary" size="sm" asChild>
         <a href={download} download>
