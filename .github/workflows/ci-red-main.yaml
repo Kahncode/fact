@@ -1,0 +1,37 @@
+# A red `main` files a task: once CI ends red on a push to `main` (or a run by hand on it), each job that failed gets
+# one open issue, `fact:ready` and `priority:high`, for fact to fix, or a comment on the one already open
+# (scripts/ci_red_main.py). The deploy is a job of CI, so a failed deploy files one too. It runs from `main`'s own copy
+# of this file and checks out `main`, never a PR's code.
+name: ci-red-main
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+concurrency:
+  group: ci-red-main
+  cancel-in-progress: false
+
+jobs:
+  file:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure'
+      && github.event.workflow_run.head_branch == 'main'
+      && contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - run: uv run --no-project python scripts/ci_red_main.py ${{ github.event.workflow_run.id }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
