@@ -167,6 +167,7 @@ async def test_a_failed_step_s_uncommitted_work_is_pushed_as_one_wip_commit(  # 
 
     head = _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remotes[REPOS[0]])
     assert (result.pushed, result.wip, result.dirty) == ({REPOS[0]: head}, {REPOS[0]: head}, [])
+    assert result.committed == [REPOS[0]]
     assert _git("log", "-1", "--format=%s", head, cwd=one) == WIP
     assert _git("show", "--name-only", "--format=", head, cwd=one).split() == [".gitignore", "README.md", "new.txt"]
     assert _git("branch", "--list", BRANCH, cwd=remotes[REPOS[1]]) == ""  # a clean clone commits nothing
@@ -182,7 +183,7 @@ async def test_a_wip_checkpoint_after_a_commit_reports_no_wip(
 
     result = await _checkpoint(PushActivities(runner, None, reporter), handle, repos, wip=WIP)
 
-    assert (result.pushed, result.wip) == ({REPOS[0]: head}, {})
+    assert (result.pushed, result.wip, result.committed) == ({REPOS[0]: head}, {}, [])
 
 
 async def test_a_resumed_branch_nobody_committed_to_is_not_pushed_again(

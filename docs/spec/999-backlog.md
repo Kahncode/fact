@@ -120,7 +120,7 @@ Insights sidebar on narrow screens (decide) #536 · people shown with their GitH
 | Item | Issue |
 |---|---|
 | Detect and recover runs no worker serves | #374 |
-| Correctness bugs filed as planned: a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · a forced stop of a planning run holds its task #694 | #619, #694 |
+| Correctness bugs filed as planned: a forced stop of a planning run holds its task #694 | #694 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
 | No function over 50 lines (`AGENTS.md`, Quality gates) is not checked: decide how to measure it and check it in CI, as the 300-line file limit is | no issue |
 | `type:incident` is aliased to `bug` (`github_fields.py:16`): own type only if incidents need their own workflow | confirmed, decide |
