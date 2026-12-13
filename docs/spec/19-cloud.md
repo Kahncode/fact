@@ -164,6 +164,15 @@ So a recovery is: restore what was lost (Supabase from its daily backup, or Temp
 
 **Local dev runs the same split.** `fact dev` starts a control worker serving the factory's own work (`_factory`, `fire_schedule`) and a runner serving every local project's pool and hosting those projects' workflows (started without the App key's and the service token's variables), as two processes of one generation (`fact versions` lists both), with SQLite, the local artifact folder and the Temporal dev server, and the local auth provider below. Nothing in the split is exercised only in the cloud.
 
+## Kill switch
+
+Decided 13 Dec 2026. Two actions for a factory admin when something goes wrong across the factory (a bad release, a runaway loop, an incident), beside the narrower pause of a project or a pool:
+
+- **Halt** stops anything new from starting, factory-wide, in every environment: while halted, `start_next` starts no task and grants no slot (a run asking for one waits), and every start is refused (409, saying the factory is halted and since when): Run now, Plan, a new chat or a message resuming a draft, AI edit, onboarding and its Restart, a lost run's restart, an upgrade's restarts, scoring and benchmark runs; a scheduled task's fire is recorded (`due_since`) and starts once released. Runs holding a slot go on, and waits (reviews, gates) keep polling. It is one stored row (who, when, why; table `factory_halt`), so it survives every restart; it is set and released with a reason, and both are audited. The dev scheduler switch stays as it is: it stops only the scheduler's starts.
+- **Stop all** stops every open run gracefully, as Stop does one (`StopSteps`: checkpoint, handoff note, teardown, reason the person gave), and holds their tasks as a stopped run's. A run whose stop does not end within `upgrade.stop_limit` can then be terminated with Stop's "Terminate at once". It changes nothing else, so a person usually halts first.
+
+Both are API routes, policy `factory_admin()` (the service token passes, so `docs/deploy.md` documents each as one `curl` for when the UI is down): `GET`, `PUT` (`{reason}`) and `DELETE /api/v1/admin/halt`, and `POST /api/v1/admin/runs/stop` (`{reason}`). The UI has them on Admin's **Kill switch** page (`/admin/kill-switch`, `11-ui-and-notifications.md`, Admin), and while the factory is halted every page shows one banner saying so, with Release for a factory admin.
+
 ## Auth
 
 The deployment is on the public internet and runs code on your machine, so every route is authenticated, deny by default. Each route declares exactly one class:
