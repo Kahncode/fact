@@ -19,17 +19,22 @@ function useTimeline(project: string, key: string): Point[] | undefined {
   return points?.filter((point) => point.experiment === null || point.experiment === undefined);
 }
 
-/** A change for the worse (a rise in cost or time) in `status-failed`, for the better in `status-passed`. */
-export function Change({ fraction }: { fraction: number | undefined }) {
+/**
+ * A change for the worse in `status-failed`, for the better in `status-passed`: a rise in cost or time is worse, a rise
+ * in a score (`higherIsBetter`) better.
+ */
+export function Change({
+  fraction,
+  higherIsBetter = false,
+}: {
+  fraction: number | undefined;
+  higherIsBetter?: boolean;
+}) {
   if (fraction === undefined) return null;
+  const better = higherIsBetter ? fraction > 0.005 : fraction < -0.005;
+  const worse = higherIsBetter ? fraction < -0.005 : fraction > 0.005;
   return (
-    <span
-      className={cn(
-        "text-xs",
-        fraction > 0.005 && "text-status-failed",
-        fraction < -0.005 && "text-status-passed",
-      )}
-    >
+    <span className={cn("text-xs", worse && "text-status-failed", better && "text-status-passed")}>
       {formatChange(fraction)}
     </span>
   );
@@ -79,7 +84,12 @@ export function CostLine({
 }) {
   const timeline = useTimeline(project, taskKey) ?? [];
   const values = timeline.flatMap((point) => (point.cost_usd ? [point.cost_usd.median] : []));
-  return <Sparkline values={values} label={`Cost of ${title} over its points`} />;
+  return (
+    <Sparkline
+      values={values}
+      label={`Cost of ${title} over its points: ${values.map(formatUsd).join(", ")}`}
+    />
+  );
 }
 
 /** How many points the timeline holds. */

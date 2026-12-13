@@ -75,13 +75,13 @@ export const TASKS: Schemas["BenchmarkTaskOut"][] = [
 
 const estimate = (median: number, n = 6) => ({ n, median, low: median * 0.8, high: median * 1.2 });
 
-function arm(variant: string, runs: number, cost: number): Schemas["ArmSummary"] {
+function arm(variant: string, runs: number, cost: number, score: number): Schemas["ArmSummary"] {
   return {
     variant,
     runs,
     outcomes: { succeeded: runs - 1, failed: 1 },
     measures: { cost_usd: estimate(cost), machine_seconds: estimate(800), turns: estimate(60) },
-    scores: { code_quality: estimate(0.8) },
+    scores: { code_quality: estimate(score) },
     by_work_type: { feature: { cost_usd: estimate(cost) } },
     by_complexity: { standard: { cost_usd: estimate(cost) } },
   };
@@ -103,7 +103,7 @@ export const EXPERIMENT: Schemas["ExperimentDetail"] = {
   variants: { tool: 0.5 },
   scorers: ["code_quality"],
   analyze: null,
-  arms: [arm("default", 10, 3), arm("tool", 8, 2.4)],
+  arms: [arm("default", 10, 3, 0.8), arm("tool", 8, 2.4, 0.84)],
   latest_report: REPORT,
   runs: [],
   reports: [REPORT],

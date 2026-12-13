@@ -1,5 +1,5 @@
 // A line of a few values in a table cell (docs/web/design/DESIGN.md, Charts): a benchmark task's cost over its points,
-// in `sage-ink` as Insights draws a cost, scaled to its own range, the last value dotted. Decorative: its row's figures carry the numbers.
+// one 1.5 px `sage-ink` stroke as Insights draws a cost, scaled to its own range, no axis; `label` names its values.
 
 const WIDTH = 96;
 const HEIGHT = 24;
@@ -13,7 +13,6 @@ export function Sparkline({ values, label }: { values: readonly number[]; label:
     values.length === 1 ? WIDTH / 2 : PAD + (index / (values.length - 1)) * (WIDTH - 2 * PAD);
   const y = (value: number) => HEIGHT - PAD - ((value - low) / span) * (HEIGHT - 2 * PAD);
   const points = values.map((value, index) => `${String(x(index))},${String(y(value))}`);
-  const last = values.length - 1;
   return (
     <svg
       role="img"
@@ -25,11 +24,10 @@ export function Sparkline({ values, label }: { values: readonly number[]; label:
         points={points.join(" ")}
         fill="none"
         className="stroke-sage-ink"
-        strokeWidth={2}
+        strokeWidth={1.5}
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx={x(last)} cy={y(values[last] ?? 0)} r={2.5} className="fill-sage-ink" />
     </svg>
   );
 }

@@ -104,7 +104,7 @@ function columns(arms: readonly Arm[]): Column<Row>[] {
         if (!base || !other) return "—";
         return (
           <span className="inline-flex items-baseline gap-1.5">
-            <Change fraction={change(base.median, other.median)} />
+            <Change fraction={change(base.median, other.median)} higherIsBetter={row.score} />
             <span className="text-xs text-muted-foreground">
               ({row.format(other.low)} … {row.format(other.high)})
             </span>

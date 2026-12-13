@@ -31,7 +31,9 @@ test("Benchmarks lists each task with what it was copied from, its points, lates
   expect(copied.getByText("−10%")).toBeInTheDocument(); // $3.20 to $2.88
   expect(copied.getByText("2/3")).toBeInTheDocument();
   expect(
-    copied.getByRole("img", { name: "Cost of Retire the running label over its points" }),
+    copied.getByRole("img", {
+      name: "Cost of Retire the running label over its points: $4.00, $3.20, $2.88",
+    }),
   ).toBeInTheDocument();
   expect(
     rowOf("Benchmark tasks", "Rename the seeded runs").getByText("written by hand"),
@@ -90,6 +92,8 @@ test("an experiment's page shows its tiles, its latest report and its arms split
   expect(screen.getByText("The tool arm is cheaper at the same outcome.")).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "What changed" })).toBeInTheDocument();
   expect(rowOf("By arm", "Cost per run").getByText("$2.40")).toBeInTheDocument();
+  expect(rowOf("By arm", "Cost per run").getByText("−20%")).toHaveClass("text-status-passed");
+  expect(rowOf("By arm", "code_quality").getByText("+5%")).toHaveClass("text-status-passed");
 
   fireEvent.click(screen.getByRole("button", { name: "By work type" }));
 
