@@ -196,7 +196,7 @@ test("the sidebar adds up every run of the task, its unknown costs counted apart
   );
 });
 
-test("a task holding a planning draft reads Resume planning and offers Discard draft, confirmed", async () => {
+test("a task holding a planning draft reads Open draft and offers Discard draft, confirmed", async () => {
   const stopped = {
     ...runDetail({ id: "p1", status: "finished", outcome: "stopped" }),
     trigger: "plan",
@@ -222,7 +222,7 @@ test("a task holding a planning draft reads Resume planning and offers Discard d
   );
   renderWithRouter(<TaskDetail project="acme" task={drafted} />);
 
-  expect(await screen.findByRole("button", { name: "Resume planning" })).toBeEnabled();
+  expect(await screen.findByRole("button", { name: "Open draft" })).toBeEnabled();
   expect(screen.queryByRole("button", { name: "Plan" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
   const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });

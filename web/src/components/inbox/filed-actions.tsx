@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 import { DropButton, DropForm } from "@/components/tasks/drop-task";
 import { usePlan } from "@/components/tasks/use-plan";
 import { Button } from "@/components/ui/button";
-import { planLabel } from "@/lib/planning-draft";
+import { hasDraft, planLabel } from "@/lib/planning-draft";
 import { taskStatus } from "@/lib/task-status";
 
 // A filed task's inbox item (`task_filed`, docs/spec/11-ui-and-notifications.md, Notifications) has two actions while
@@ -38,7 +38,7 @@ export function FiledActions({ project, taskKey }: { project: string; taskKey: s
         size="sm"
         pending={plan.isPending}
         onClick={() => {
-          start(detail.key);
+          start(detail.key, hasDraft(detail));
         }}
       >
         <Icon name="ai" />

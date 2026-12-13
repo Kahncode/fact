@@ -1,16 +1,18 @@
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, redirect } from "@tanstack/react-router";
 
+import { NEW_CHAT } from "@/lib/chats";
 import { parseInsightsSearch } from "@/lib/insights";
 import { parseRunsSearch } from "@/lib/runs-search";
 import { parseTasksSearch } from "@/lib/tasks-search";
 import { rootRoute } from "@/root-route";
 import { inboxSearch } from "@/route-search";
+import { chatsSearch } from "@/lib/chats-search";
+import { ProjectChatPage, ProjectChatsPage } from "@/routes/chats";
 import { EditPage } from "@/routes/edit";
 import { ProjectHomePage } from "@/routes/home";
 import { InboxPage } from "@/routes/inbox";
 import { InsightsPage } from "@/routes/insights";
 import { OnboardingPage } from "@/routes/onboarding";
-import { NewPlanPage, PlanPage } from "@/routes/plan";
 import { ProjectLayout } from "@/routes/project";
 import { RunPage } from "@/routes/run";
 import { RunsPage } from "@/routes/runs";
@@ -85,24 +87,43 @@ export const projectTaskRoute = createRoute({
   },
 });
 
-// A task's planning view (a session task's page opens on it).
+// A task's planning view, now its chat (a session task's page opens on it).
 export const projectTaskPlanRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "tasks/$key/plan",
-  component: function ProjectTaskPlan() {
-    const { project, key } = projectTaskPlanRoute.useParams();
-    return <PlanPage project={project} taskKey={key} />;
+  beforeLoad: ({ params }) => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+    throw redirect({ to: "/projects/$project/chats/$key", params, replace: true });
   },
 });
 
-// A new planning session before its first message (New task): Send creates its session task and opens its view.
+// New task's empty planning page, now a new chat.
 export const projectNewPlanRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "plan",
-  component: function ProjectNewPlan() {
-    const { project } = projectNewPlanRoute.useParams();
-    return <NewPlanPage project={project} />;
+  beforeLoad: ({ params }) => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+    throw redirect({
+      to: "/projects/$project/chats/$key",
+      params: { project: params.project, key: NEW_CHAT },
+      replace: true,
+    });
   },
+});
+
+// The Chats tab: the project's unsettled chats, and one opened beside them (`new`: a new chat before its first message).
+export const projectChatsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "chats",
+  validateSearch: chatsSearch,
+  component: ProjectChatsPage,
+});
+
+export const projectChatRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "chats/$key",
+  validateSearch: chatsSearch,
+  component: ProjectChatPage,
 });
 
 // A project's AI edit, the session page's AI edit variant; `?message=` prefills its first message, sent only by Send.

@@ -106,7 +106,6 @@ export const NOTIFICATION_TYPE_FILTERS = {
     matches: (item: Notification) => needOfItem(item) === "instruction",
   },
   prs_ready: { label: "Reviews", icon: "pr", matches: ofTypes("prs_ready") },
-  draft_saved: { label: "Drafts", icon: "ai", matches: ofTypes("draft_saved") },
   task_filed: { label: "Ideas", icon: "planned", matches: ofTypes("task_filed") },
   run_failed: { label: "Failures", icon: "failed", matches: ofTypes("run_failed", "error") },
 } as const satisfies Record<

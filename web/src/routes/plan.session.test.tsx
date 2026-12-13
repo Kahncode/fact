@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { NewPlanPage, PlanPage } from "@/routes/plan";
+import { NewPlanningChat, PlanningChat } from "@/routes/plan";
 import {
   COMPLETE,
   KEY,
@@ -19,7 +19,7 @@ import { http, server } from "@/test/server";
 
 test("Discard asks first, naming what it deletes; Pause pauses and goes back to the Tasks tab", async () => {
   const { calls } = serve();
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
   const confirm = screen.getByRole("dialog", { name: "Discard this draft?" });
@@ -41,7 +41,7 @@ test("Discard asks first, naming what it deletes; Pause pauses and goes back to 
   );
 });
 
-test("a stopped session's draft opens with its proposal, Resume planning and Discard draft", async () => {
+test("a stopped session's draft keeps its composer: Send resumes it with the message, Discard draft beside it", async () => {
   const stopped = {
     ...RUN,
     status: "finished",
@@ -50,20 +50,22 @@ test("a stopped session's draft opens with its proposal, Resume planning and Dis
     outputs: [output("proposal", PROPOSAL)],
   };
   const { calls } = serve(SESSION, stopped);
-  const plans: string[] = [];
+  const plans: { key: string; message: string | undefined }[] = [];
   server.use(
-    http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
-      plans.push(params.key);
-      return response(201).json({ key: KEY, run: STARTED });
-    }),
+    http.post(
+      "/api/v1/projects/{project}/tasks/{key}/plan",
+      async ({ params, request, response }) => {
+        plans.push({ key: params.key, message: (await request.json())?.message });
+        return response(201).json({ key: KEY, run: STARTED });
+      },
+    ),
   );
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByText("Draft saved", { selector: "span" })).toBeInTheDocument();
   expect(
     await screen.findByRole("listitem", { name: "feat(api): the CSV route" }),
   ).toBeInTheDocument();
-  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Discard draft" }));
   fireEvent.click(
     within(screen.getByRole("dialog", { name: "Discard this draft?" })).getByRole("button", {
@@ -71,9 +73,12 @@ test("a stopped session's draft opens with its proposal, Resume planning and Dis
     }),
   );
   expect(calls).toEqual([]);
-  fireEvent.click(screen.getByRole("button", { name: "Resume planning" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "Leave archived items out" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
   await vi.waitFor(() => {
-    expect(plans).toEqual([KEY]);
+    expect(plans).toEqual([{ key: KEY, message: "Leave archived items out" }]);
   });
 });
 
@@ -86,11 +91,11 @@ test("a discarded session offers only Plan", async () => {
     outputs: [{ ...output("proposal", PROPOSAL), state: "discarded" }],
   };
   serve(SESSION, discarded);
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByText("Discarded", { selector: "span" })).toBeInTheDocument(); // the header's state
   expect(await screen.findByRole("button", { name: "Plan" })).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Resume planning" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Discard draft" })).not.toBeInTheDocument();
 });
 
@@ -113,7 +118,7 @@ test("a committed session links the tasks it created, and Continue opens the new
       response(201).json({ key: "fact:acme/plan-2", run: STARTED }),
     ),
   );
-  const { router } = renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  const { router } = renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(
     await within(
@@ -127,17 +132,17 @@ test("a committed session links the tasks it created, and Continue opens the new
   ).toBeDisabled();
   expect(screen.getByRole("link", { name: "New task" })).toHaveAttribute(
     "href",
-    "/projects/acme/plan",
+    "/projects/acme/chats/new",
   );
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   await vi.waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/tasks/fact%3Aacme%2Fplan-2/plan");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-2");
   });
 });
 
 test("a public view shows the planning's actions, each off with why", async () => {
   serve(COMPLETE);
-  renderWithRouter(asReader(<PlanPage project="acme" taskKey={KEY} />));
+  renderWithRouter(asReader(<PlanningChat project="acme" taskKey={KEY} />));
 
   await screen.findByText(/Archived items too/);
   const route = card("feat(api): the CSV route");
@@ -157,7 +162,7 @@ test("a public view shows the planning's actions, each off with why", async () =
   await expectReadOnly(screen.getByRole("textbox", { name: "Message" }));
 });
 
-test("a new session's page creates nothing until its first Send, which opens the session's page", async () => {
+test("a new chat creates nothing until its first Send, which opens its chat", async () => {
   const started: string[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
@@ -165,7 +170,7 @@ test("a new session's page creates nothing until its first Send, which opens the
       return response(201).json({ key: KEY, run: STARTED });
     }),
   );
-  const { router } = renderWithRouter(<NewPlanPage project="acme" />);
+  const { router } = renderWithRouter(<NewPlanningChat project="acme" />);
 
   expect(await screen.findByRole("button", { name: /Commit plan/ })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Discard" })).toBeDisabled();
@@ -176,7 +181,7 @@ test("a new session's page creates nothing until its first Send, which opens the
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   await vi.waitFor(() => {
-    expect(router.state.location.pathname).toBe("/projects/acme/tasks/fact%3Aacme%2Fplan-1/plan");
+    expect(router.state.location.pathname).toBe("/projects/acme/chats/fact%3Aacme%2Fplan-1");
   });
   expect(started).toEqual(["Export items as CSV"]);
 });

@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Conversation } from "@/components/plan/conversation";
-import { PlanPage } from "@/routes/plan";
+import { PlanningChat } from "@/routes/plan";
 import { KEY, OK, RUN, SENT, SESSION, serve } from "@/routes/plan.fixtures";
 import { runDetail } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
@@ -30,7 +30,7 @@ test("a sent message shows at once, before the API answers; a refused one is rem
       );
     }),
   );
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const composer = await screen.findByRole("textbox", { name: "Message" });
   await waitFor(() => {
@@ -88,7 +88,7 @@ test("a message sent while a turn runs is queued in the conversation, and Cancel
       return response(200).json(OK);
     }),
   );
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const message = await screen.findByLabelText(/^Queued: .*: And the gadget$/);
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
@@ -118,7 +118,7 @@ test("a message sent while a turn runs, then cancelled, does not come back as se
       return response(200).json(OK);
     }),
   );
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const composer = await screen.findByRole("textbox", { name: "Message" });
   await waitFor(() => {

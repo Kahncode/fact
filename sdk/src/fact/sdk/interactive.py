@@ -44,12 +44,13 @@ checkpoint, set here through `Run.activity`; the agent step's heartbeat says whe
 fails is said in the conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
 turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
 run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the run's
-`session` output, `SavedSession`), sends one `draft_saved` notification (not on Pause) and ends `stopped` with the
-reason `idle` (or `paused`), keeping its draft: the proposal, the conversation, the work branch and that file. Resume
-planning starts the next run with `RunInput.resumed_session`: the step restores the file and resumes that session
-(else, the file missing, it opens a new one from the stored proposal and the handoff); the run's instructions
-(`RunInput.instructions`, such as the message a person resumed it with) go into that resumed opening turn, as a new
-session gets them in its context. Any other step takes the long
+`session` output, `SavedSession`) and ends `stopped` with the reason `idle` (or `paused`), keeping its draft: the
+proposal, the conversation, the work branch and that file; it notifies no one (the draft waits in Chats). A message sent
+to the draft starts the next run with `RunInput.resumed_session` and the message (`RunInput.resume_message`): the step
+records the message in the conversation, restores the file and resumes that session with the message as its first
+turn's prompt (else, the file missing, it opens a new one from the stored proposal and the handoff, the message after
+that context); the run's instructions (`RunInput.instructions`) go into that resumed opening turn, as a new session
+gets them in its context. Any other step takes the long
 wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
 the session. Each turn records how long each of its phases took, from the person's message (the opening turn's from
 the run's start), on its agent step (`outputs.timings`, `fact.sdk.turn_clock`). A planning checkpoint finding
@@ -87,15 +88,15 @@ class InteractiveSteps(InteractiveTurnSteps):
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit)
         self._session = session
+        message = self.run.input.resume_message  # the person's message that resumed a draft, if any
         # the opening turn answers the request that started the run: its draft's restore counts in it
         opening = TurnClock(workflow.info().workflow_start_time)
         self._clock = opening
         if commit is not None:  # a continued planning session starts from its stored proposal
-            session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
-            if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
-                # what people said for this run reaches it here: a resumed session never gets the run's instructions
-                context = with_run_instructions(turns.RESUMED_SESSION, self.run.input.instructions)
+            context = await self._continued(session, context)
         try:
+            if message is not None:
+                await self._message(session, AuthorType.PERSON, message.author or "person", message.text)
             await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
@@ -123,6 +124,22 @@ class InteractiveSteps(InteractiveTurnSteps):
         finally:
             self._session = None
             self._clock = None
+
+    async def _continued(self, session: Session, context: str) -> str:
+        """
+        Return a planning session's opening context, from its stored proposal and the draft it may resume.
+
+        A restored session gets the person's message (`RunInput.resume_message`) as its prompt, else a word that it was
+        resumed; a new one its context, then the message.
+        """
+        run = self.run
+        message = run.input.resume_message
+        session.output, context = turns.resumed_proposal(run.input.proposal, session.step.output, context)
+        if await restore_draft(run, session):  # a draft resumed: the agent picks up its own session
+            # what people said for this run reaches it here: a resumed session never gets the run's instructions
+            opening = message.text if message is not None else turns.RESUMED_SESSION
+            return with_run_instructions(opening, run.input.instructions)
+        return turns.with_message(context, message.text) if message is not None else context
 
     def status(self) -> SessionStatus | None:
         if self._session is None:

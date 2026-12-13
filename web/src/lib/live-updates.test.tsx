@@ -122,6 +122,7 @@ afterEach(() => {
 
 const RUNS_LIST = ["runs", "list", { page: 1 }];
 const DETAIL = ["runs", "detail", "r1"];
+const CHATS = ["runs", "chats", "demo"];
 
 test("a burst of hints refetches a key once, after the window, and a later hint again", async () => {
   const live = streamWithHints();
@@ -131,38 +132,40 @@ test("a burst of hints refetches a key once, after the window, and a later hint 
   for (let each = 0; each < 5; each += 1) {
     live.send({ type: "step", id: `s${String(each)}`, project: "demo", run: "r1" });
   }
-  await expect.poll(() => live.windows()).toBe(3); // the run's detail, status and other detail
+  await expect.poll(() => live.windows()).toBe(4); // the run's detail, status and other detail, and the chats
   expect(live.count(DETAIL)).toBe(0);
   vi.advanceTimersByTime(COALESCE_MS);
   expect(live.count(DETAIL)).toBe(1);
   live.client.setQueryData(DETAIL, {}); // refetched: an invalidated query is not invalidated again
 
   live.send({ type: "step", id: "s5", project: "demo", run: "r1" });
-  await expect.poll(() => live.windows()).toBe(6);
+  await expect.poll(() => live.windows()).toBe(8);
   vi.advanceTimersByTime(COALESCE_MS);
   expect(live.count(DETAIL)).toBe(2);
 });
 
-test("a step hint refetches its run's reads, not the lists of runs nor insights", async () => {
+test("a step hint refetches its run's reads and the chats, not the lists of runs nor insights", async () => {
   const live = streamWithHints();
   for (const key of [
     DETAIL,
     ["runs", "detail", "r2"],
     RUNS_LIST,
     ["insights", "demo", "project", "7d"],
+    CHATS,
   ]) {
     live.client.setQueryData(key, {});
   }
   await live.ready();
 
   live.send({ type: "step", id: "s1", project: "demo", run: "r1" });
-  await expect.poll(() => live.windows()).toBe(3);
+  await expect.poll(() => live.windows()).toBe(4);
   vi.advanceTimersByTime(COALESCE_MS);
 
   expect(live.count(DETAIL)).toBe(1);
   expect(live.count(["runs", "detail", "r2"])).toBe(0);
   expect(live.count(RUNS_LIST)).toBe(0);
   expect(live.count(["insights", "demo", "project", "7d"])).toBe(0);
+  expect(live.count(CHATS)).toBe(1); // a turn's reply moves its chat up
 });
 
 test("a run hint refetches the open task's page only for a run of that task", async () => {

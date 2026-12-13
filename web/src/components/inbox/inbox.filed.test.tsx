@@ -45,7 +45,7 @@ test("a filed planned task's item has Plan, which starts its planning and opens 
   await expect.poll(() => planned).toEqual(["gh:Kahncode/fact#30"]);
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/projects/demo/tasks/${encodeURIComponent("gh:Kahncode/fact#30")}/plan`);
+    .toBe(`/projects/demo/chats/${encodeURIComponent("gh:Kahncode/fact#30")}`);
 });
 
 test("a reader sees a filed idea's Plan and Drop disabled", async () => {

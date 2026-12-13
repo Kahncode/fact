@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
-import { PlanPage } from "@/routes/plan";
+import { PlanningChat } from "@/routes/plan";
 import {
   COMPLETE,
   KEY,
@@ -18,7 +18,7 @@ import { http, server } from "@/test/server";
 
 test("the page shows the conversation, the proposal's cards and the spec's diff, and its header holds no action", async () => {
   serve();
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   expect(await screen.findByText("Waiting for you")).toBeInTheDocument();
   expect(screen.getByLabelText("Session")).toHaveTextContent("2 turns · $0.42");
@@ -38,7 +38,7 @@ test("the page shows the conversation, the proposal's cards and the spec's diff,
 
 test("Send posts the composer's message on Enter, and a question's recommendation is one click", async () => {
   const { sent } = serve();
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "1.2 yes" }));
   const composer = screen.getByRole("textbox", { name: "Message" });
@@ -61,7 +61,7 @@ test("Send posts the composer's message on Enter, and a question's recommendatio
 
 test("the planned/ready toggle stores the whole proposal, what becomes of the session's task included", async () => {
   const { edits } = serve({ ...SESSION, output: { ...PROPOSAL, subject: "supersede" } });
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const parent = await screen.findByRole("listitem", { name: "feat: export items as CSV" });
   fireEvent.click(within(parent).getByRole("button", { name: "Ready" }));
@@ -78,7 +78,7 @@ test("the planned/ready toggle stores the whole proposal, what becomes of the se
 
 test("editing a card sends its new title, body and criteria", async () => {
   const { edits } = serve();
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const route = await screen.findByRole("listitem", { name: "feat(api): the CSV route" });
   fireEvent.click(within(route).getByRole("button", { name: "Details" }));
@@ -103,7 +103,7 @@ test("editing a card sends its new title, body and criteria", async () => {
 
 test("editing an existing task's title leaves its body and criteria to its tracker", async () => {
   const { edits } = serve({ ...SESSION, output: { create: [], edit: [{ key: "gh:acme/app#4" }] } });
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const edited = await screen.findByRole("listitem", { name: TASK.title });
   fireEvent.click(within(edited).getByRole("button", { name: "Details" }));
@@ -124,7 +124,7 @@ test("editing an existing task's title leaves its body and criteria to its track
 
 test("Commit plan stays off, saying why, until the planner says its plan is complete", async () => {
   serve();
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   const commit = await screen.findByRole("button", { name: /Commit plan/ });
   expect(commit).toBeDisabled();
@@ -134,7 +134,7 @@ test("Commit plan stays off, saying why, until the planner says its plan is comp
 
 test("Commit plan opens the writes in order; its Commit plan commits, and a failure says why in the dialog", async () => {
   const { calls } = serve({ ...COMPLETE, commit_error: "the plan changes src/app.py" });
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   fireEvent.click(await screen.findByRole("button", { name: "Commit plan 1 + 2" }));
   const dialog = screen.getByRole("dialog", { name: "Commit plan" });
@@ -167,7 +167,7 @@ test("a new message turns Commit plan off again", async () => {
       return response(200).json(SENT);
     }),
   );
-  renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);
+  renderWithRouter(<PlanningChat project="acme" taskKey={KEY} />);
 
   await waitFor(() => {
     expect(screen.getByRole("button", { name: /Commit plan/ })).toBeEnabled();
