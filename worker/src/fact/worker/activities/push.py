@@ -13,11 +13,13 @@ failure is retried by the activity's policy; the last attempt reports it as a `w
 Every checkpoint also reports the clones with uncommitted changes (`dirty`, from `git status --porcelain`), so a long
 wait keeps a workspace whose teardown would lose them.
 
-The checkpoint of a step that did not pass (`CheckpointInput.wip`, its message `wip: <stage> #<attempt> ended
-<outcome>, uncommitted work`) first commits what each clone holds uncommitted, tracked changes and the untracked files
-`.gitignore` does not exclude, as one commit authored like the clone's others, then pushes as above, secret check
-included; `wip` reports the repositories whose pushed head is such a commit. Never under a path limit, whose refusal
-and reset come first, nor in a clone with a merge or rebase stopped or off its task branch.
+The end checkpoint of every writing step (`CheckpointInput.wip`, its message `wip: <stage> #<attempt> ended
+<outcome>, uncommitted work` for a step that did not pass, `wip: <stage> #<attempt> passed with uncommitted work` for
+one that did) first commits what each clone holds uncommitted, tracked changes and the untracked files `.gitignore`
+does not exclude, as one commit authored like the clone's others, then pushes as above, secret check included, so the
+next step starts from a clean tree; `committed` reports the repositories it committed in, `wip` those whose pushed head
+is such a commit. Never under a path limit, whose refusal and reset come first, nor in a clone with a merge or rebase
+stopped or off its task branch.
 
 The end checkpoint of a writing step (`CheckpointInput.changes`) also records, after any `wip` commit and before
 pushing, what the step's commits changed since its start, as its `changes.json` artifact (`fact.worker.step_changes`),
@@ -130,21 +132,21 @@ class PushActivities(PlanPushActivities):
         if spec.limited and (refused := await refuse_outside(spec, self._runner, self._reporter)) is not None:
             return refused
         retry = activity.info().attempt > 1 if activity.in_activity() else False
-        committed = await self._commit_wip(spec) if spec.wip and not spec.limited else []
+        committed, wip_log = await self._commit_wip(spec) if spec.wip and not spec.limited else ([], [])
         changes = await record_changes(self._runner, self._reporter, spec)
         branches = [b for repo in spec.repos if (b := await self._branch(spec, repo)) is not None]
         dirty = [repo.full_name for repo in spec.repos if await self._dirty(spec, repo)]
         pushed = set(spec.pushed_heads)
         unpushed = [b for b in branches if b.head not in pushed and not b.on_default]
         if not any(retry or b.head != b.remote for b in unpushed):
-            return CheckpointResult(dirty=dirty, changes=changes)
+            return CheckpointResult(dirty=dirty, changes=changes, committed=committed)
         async with self._reporter.step(spec.run_id, CHECKPOINT_STAGE, StepExecutor.SHELL, spec.attempt) as step:
-            for line in committed:
+            for line in wip_log:
                 step.log(line)
             result = await self._push_all(spec, unpushed, step)
         wip = {b.repo.full_name: b.head for b in unpushed if result.pushed.get(b.repo.full_name) == b.head}
         wip = {name: sha for name, sha in wip.items() if spec.wip and await self._is_wip(spec, name, sha)}
-        return result.model_copy(update={"dirty": dirty, "wip": wip, "changes": changes})
+        return result.model_copy(update={"dirty": dirty, "wip": wip, "changes": changes, "committed": committed})
 
     @activity.defn(name=BRANCH_HEADS)
     async def branch_heads(self, spec: BranchHeadsInput) -> dict[str, str]:
@@ -174,15 +176,16 @@ class PushActivities(PlanPushActivities):
                 return True
         return False
 
-    async def _commit_wip(self, spec: CheckpointInput) -> list[str]:
+    async def _commit_wip(self, spec: CheckpointInput) -> tuple[list[str], list[str]]:
         """
-        Commit what each clone holds uncommitted as one commit `spec.wip`, before a failed step's push; return the log.
+        Commit what each clone holds uncommitted as one commit `spec.wip`, before the push; return where, and the log.
 
         `git add --all` takes tracked changes and the untracked files `.gitignore` does not exclude. A clone whose
         merge or rebase is stopped, or whose head is not on its task branch, is left as it is: committing there would
         record conflict markers or a commit no push takes. A commit that fails is logged and that clone left dirty,
         which keeps the workspace (`dirty`).
         """
+        committed: list[str] = []
         lines: list[str] = []
         for repo in spec.repos:
             worktree = spec.handle.repos.get(repo.full_name)
@@ -198,10 +201,11 @@ class PushActivities(PlanPushActivities):
             lines.append(f"## {repo.full_name}: committing its uncommitted work")
             try:
                 if await commit_pending(git, lines.append, spec.wip):
+                    committed.append(repo.full_name)
                     lines.append(f"committed {await git.value('rev-parse', 'HEAD')}")
             except (PushError, RunnerError) as exc:
                 lines.append(f"warning: the uncommitted work of {repo.full_name} could not be committed: {exc}")
-        return lines
+        return committed, lines
 
     async def _is_wip(self, spec: CheckpointInput, name: str, sha: str) -> bool:
         """Whether commit `sha` of repository `name` is a step's uncommitted work: its subject is `spec.wip`."""

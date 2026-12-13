@@ -40,7 +40,8 @@ async def test_writing_steps_checkpoint_and_the_review_does_not() -> None:
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _checkpointed_after(fakes) == ["implement", "learn"]  # classify is the framework's, read-only
-    assert [spec.wip for spec in fakes.of(CHECKPOINT)] == ["", ""]  # a step that passed commits nothing for it
+    # a step that passed commits what it left uncommitted too; `learn`'s path limit decides what it may push
+    assert [spec.wip for spec in fakes.of(CHECKPOINT)] == ["wip: implement #1 passed with uncommitted work", ""]
     review = next(s for s in fakes.of(AGENT_STEP) if s.prompt_name == "review")
     assert review.writes is False  # a head it moves is a warning on its step
 

@@ -81,11 +81,13 @@ class CheckpointInput(_Input):
     changed since that tree counts, and a refused clone gets those files back after its reset, so changes another
     step left uncommitted before it are kept. Not with `planning`.
 
-    `wip`: the checkpoint of a step that ended without passing (`failed_error`, a stop, an interruption), this the
-    message of the commit it first makes in each clone holding uncommitted work (tracked changes and untracked files
-    `.gitignore` does not exclude), so that work is pushed too: `wip: <stage> #<attempt> ended <outcome>, uncommitted
-    work`. Empty: commit nothing (a step that passed). Ignored with a limit (`allowed_paths`, `read_only`) or
-    `planning`, and in a clone whose merge or rebase is stopped or whose head is not on its task branch.
+    `wip`: the end checkpoint of a writing step, this the message of the commit it first makes in each clone holding
+    uncommitted work (tracked changes and untracked files `.gitignore` does not exclude), so that work is pushed too
+    and the next step starts from a clean tree: `wip: <stage> #<attempt> ended <outcome>, uncommitted work` for a step
+    that ended without passing (`failed_error`, a stop, an interruption), `wip: <stage> #<attempt> passed with
+    uncommitted work` for one that passed. Empty: commit nothing (a long wait's checkpoint). Ignored with a limit
+    (`allowed_paths`, `read_only`) or `planning`, and in a clone whose merge or rebase is stopped or whose head is not
+    on its task branch.
 
     `changes`: the end checkpoint of a step that writes (`Agent`, `Script`): after any `wip` commit, it records what
     the step's commits changed since its start, each file with its diff, as the step's `changes.json` artifact
@@ -121,7 +123,8 @@ class CheckpointResult(_Input):
     ends the run `needs_human`. `warning`: another push failure, after the
     retries, which leaves the run going. `dirty`: the repositories whose clone holds changes no commit has (staged,
     unstaged or untracked), which a teardown would lose. `wip`: the repositories whose pushed head (full name -> its
-    SHA) is a commit of the uncommitted work `CheckpointInput.wip` asked for.
+    SHA) is a commit of the uncommitted work `CheckpointInput.wip` asked for. `committed`: the repositories where it
+    made that commit, pushed or not.
 
     A planning checkpoint only: `conflict` says which repository still has the merge of a commit (`land_plan`)
     stopped on a conflict in its clone, for the agent to resolve (nothing of that repository was pushed).
@@ -143,6 +146,7 @@ class CheckpointResult(_Input):
     dirty: list[str] = Field(default_factory=list)
     outside: dict[str, list[str]] = Field(default_factory=dict)
     wip: dict[str, str] = Field(default_factory=dict)
+    committed: list[str] = Field(default_factory=list)
     changes: StepChanges | None = None
 
 
