@@ -47,3 +47,17 @@ class PendingInstruction(Base):
     body: Mapped[str] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # when it was given
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), index=True)  # the run that took it
+
+
+class ChatRead(Base):
+    """
+    When a person last opened a chat (`docs/spec/11-ui-and-notifications.md`, Chats): its task, read by them alone.
+
+    A chat is unread while its last message is newer than this (`fact.api.chats`); opening it sets `read_at` to now.
+    """
+
+    __tablename__ = "chat_reads"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    task_key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

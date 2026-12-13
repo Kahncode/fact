@@ -16,6 +16,7 @@ import httpx
 import pytest
 from fact.api.app import create_app
 from fact.api.mirror import store
+from fact.core.gates import WorkflowStatus
 from fact.core.github import Installation, InstallationToken, github_client
 from fact.core.github import app as github_app
 from fact.core.models import RunOutputRow
@@ -36,6 +37,8 @@ class FakeTemporal(FakeRoute):
     """
     Accept every start (or raise `refuse` while it is set), recording its workflow type and input, each cancel and update.
 
+    A status query answers the workflow's `statuses` entry, and fails for a workflow without one.
+
     A workflow's result is there at once, unless `ending` is set: then it waits for that event. `cancelling` is set at
     the first cancel, for a test to wait for it.
     """
@@ -48,6 +51,7 @@ class FakeTemporal(FakeRoute):
         self.refuse: Exception | None = None
         self.ending: asyncio.Event | None = None
         self.cancelling = asyncio.Event()
+        self.statuses: dict[str, WorkflowStatus] = {}  # what each workflow's status query answers; others fail
 
     async def start_workflow(
         self,
@@ -78,6 +82,12 @@ class FakeTemporal(FakeRoute):
 
         async def execute_update(self, _name: str, action: object, **_kwargs: object) -> None:
             self.fake.updates.append((self.workflow_id, action))
+
+        async def query(self, _name: str, **_kwargs: object) -> WorkflowStatus:
+            if self.workflow_id not in self.fake.statuses:
+                msg = f"no status for {self.workflow_id}"
+                raise RuntimeError(msg)
+            return self.fake.statuses[self.workflow_id]
 
         async def result(self) -> None:
             if self.fake.ending is not None:
@@ -140,8 +150,9 @@ async def new_task(client: AsyncClient, message: str = MESSAGE) -> dict:
     return response.json()
 
 
-async def plan(client: AsyncClient, key: str) -> Response:
-    return await client.post(f"/api/v1/projects/{PROJECT}/tasks/{key.replace('#', '%23')}/plan")
+async def plan(client: AsyncClient, key: str, message: str | None = None) -> Response:
+    body = {"message": message} if message is not None else None
+    return await client.post(f"/api/v1/projects/{PROJECT}/tasks/{key.replace('#', '%23')}/plan", json=body)
 
 
 async def discard(client: AsyncClient, key: str) -> Response:

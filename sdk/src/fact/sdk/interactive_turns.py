@@ -83,10 +83,18 @@ RESUMED_SESSION = (
 )
 
 
+MESSAGE = "## The person's message"
+
+
+def with_message(context: str, text: str) -> str:
+    """Return a new session's opening context followed by the message the person resumed its draft with."""
+    return f"{context}\n\n{MESSAGE}\n\n{text}".strip()
+
+
 def stopped_text(*, idle: bool, after: timedelta) -> str:
-    """Say, in the conversation and the `draft_saved` notification, that a planning run stopped and kept its draft."""
+    """Say, in the conversation, that a planning run stopped and kept its draft."""
     why = f"No message for {_duration(after)}, so this planning run stopped." if idle else "Paused."
-    return f"{why} The draft is saved: Resume planning picks it up where it stopped, and Discard draft deletes it."
+    return f"{why} The draft is saved: a message picks it up where it stopped, and Discard draft deletes it."
 
 
 def _duration(span: timedelta) -> str:

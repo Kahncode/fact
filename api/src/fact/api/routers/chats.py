@@ -1,0 +1,57 @@
+"""
+Chats (`docs/spec/11-ui-and-notifications.md`, Chats; `fact.api.chats`): the list of a person's unsettled chats.
+
+`GET /projects/{project}/chats` lists a project's (an AI edit counts for its subject), `GET /chats` those of every
+project the person's pages list (`access.listed`), newest message first. `POST /runs/{run_id}/chat/read` marks the
+chat of a run's task read by the person who opened it, for them alone: like an Inbox item's read, it is a write, so a
+`viewer` of the project gets 403 and their list stays as it is.
+"""
+
+from typing import Annotated
+
+from fact.api.auth import USER
+from fact.api.auth.access import listed_ids
+from fact.api.auth.policy import listed, project
+from fact.api.auth.resolvers import by_project, by_run
+from fact.api.chats import ChatOut, list_chats, mark_read
+from fact.api.deps import get_session
+from fact.core.models import Project, Run
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+
+
+@router.get("/projects/{project}/chats", dependencies=[project("read", by_project())])
+async def project_chats(project: str, request: Request, session: Session) -> list[ChatOut]:
+    """List the project's unsettled chats (its AI edits included), newest message first."""
+    project_id = await session.scalar(select(Project.id).where(Project.name == project))
+    if project_id is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown project: {project}")
+    return await list_chats(request, session, frozenset({project_id}))
+
+
+@router.get("/chats", dependencies=[listed()])
+async def chats(request: Request, session: Session) -> list[ChatOut]:
+    """List the unsettled chats of every project the person's pages list, newest message first."""
+    return await list_chats(request, session, listed_ids(request.state.viewer))
+
+
+@router.post(
+    "/runs/{run_id}/chat/read",
+    dependencies=[project("write", by_run())],
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+async def read_chat(run_id: str, request: Request, session: Session) -> Response:
+    """Mark the chat of the run's task read by this person; the service, which is no person, marks nothing."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
+    user_id = request.state.viewer.user_id
+    if user_id is not None:
+        await mark_read(session, user_id, run.task_key)
+        await session.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

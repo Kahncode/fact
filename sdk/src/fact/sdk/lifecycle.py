@@ -190,7 +190,7 @@ class LifecycleSteps(Component):
         A run that waited for its PRs to merge or close was told `prs_ready` before that wait. Any other end sends
         `run_finished` only for a run a person started (`RunInput.started_by`), except `nothing_to_do`, which always
         does, as a warning. A change set fact merged itself (`merged_by_fact`) needs no one, so that end sends nothing,
-        and neither does a planning run's `stopped` (an idle one sent `draft_saved` itself, `fact.sdk.interactive`) nor
+        and neither does a planning run's `stopped` (its draft waits in Chats, `fact.sdk.interactive_drafts`) nor
         an editing session's open PR (AI edit's Open PR: the person who asked for it reviews it on GitHub).
         """
         if self._planning_stop(result):

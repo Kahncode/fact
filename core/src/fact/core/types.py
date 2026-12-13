@@ -281,6 +281,9 @@ class RunInput(_Model):
     # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes
     # it, and falls back to a new session (the handoff and the stored proposal) when its file is missing
     resumed_session: SavedSession | None = None
+    # a chat resumed by a person's message (`docs/spec/08-planning.md`, Drafts): its interactive step records it in the
+    # conversation and makes it its first turn's prompt (the restored session's, or after a new session's context)
+    resume_message: RunInstruction | None = None
     # what people said for this run on Done, Reschedule or Run now, oldest first: in every agent session's context
     instructions: list[RunInstruction] = Field(default_factory=list)
     # the start's own context for the workflow's first session, built by the API rather than said by a person: an AI

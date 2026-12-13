@@ -1,4 +1,4 @@
-"""New task, Plan and a session task's life: a commit closes it, a draft keeps it open, Resume planning (`planning_env`)."""
+"""New task, Plan and a session task's life: a commit closes it, a draft keeps it open, a message resumes it (`planning_env`)."""
 
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
@@ -9,8 +9,7 @@ import pytest
 from fact.api.mirror import store
 from fact.api.mirror.compute import is_ready
 from fact.core.conversation_models import TaskMessage
-from fact.core.enums import NotificationType
-from fact.core.models import Notification, Run
+from fact.core.models import Run
 from fact.core.settings import Settings, reset_settings
 from fact.core.types import SavedSession
 from fastapi import FastAPI
@@ -31,7 +30,6 @@ from planning_env import (
     task_row,
 )
 from run_start_env import finish, start
-from sqlalchemy import select
 from task_repo import PROJECT, TASK_REPO
 from temporalio.service import RPCError, RPCStatusCode
 
@@ -95,7 +93,7 @@ async def test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_h
     assert "already has an active run" in again.json()["detail"]
 
 
-async def test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_its_agent_session(
+async def test_a_message_sent_to_a_draft_starts_a_new_run_from_it_whose_first_prompt_is_the_message(
     app: FastAPI, client: AsyncClient, temporal: FakeTemporal
 ) -> None:
     stopped = await new_task(client)
@@ -103,36 +101,21 @@ async def test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_it
     saved = {"run_id": run_id, "stage_id": "plan", "session_id": "s-1"}
     await add_output(app, run_id, "proposal", PROPOSAL)
     await add_output(app, run_id, "session", saved)
-    async with app.state.sessions() as session:
-        run = await session.get(Run, run_id)
-        assert run is not None
-        session.add(  # the idle stop's `draft_saved`
-            Notification(
-                project_id=run.project_id,
-                run_id=run_id,
-                notification_type=NotificationType.DRAFT_SAVED,
-                severity="info",
-                title="Draft plan saved",
-                dedupe_key=f"{run_id}:draft_saved",
-            )
-        )
-        await session.commit()
     await finish(client, run_id, "stopped")
     assert (await task_row(app, stopped["key"]))[:2] == ("open", None)  # it holds a draft
     listed = (await client.get(f"/api/v1/projects/{PROJECT}/tasks")).json()
     assert stopped["key"] in [t["key"] for t in listed]
 
-    resumed = await plan(client, stopped["key"])  # Resume planning
+    resumed = await plan(client, stopped["key"], "Leave archived items out.")
 
     assert resumed.status_code == HTTPStatus.CREATED, resumed.text
     assert resumed.json()["key"] == stopped["key"]
     spec = temporal.started[-1][1]
     assert (spec.task.key, spec.proposal) == (stopped["key"], PROPOSAL)
     assert spec.resumed_session == SavedSession.model_validate(saved)
-    async with app.state.sessions() as session:
-        notification = await session.scalar(select(Notification).where(Notification.run_id == run_id))
-        assert notification is not None
-        assert notification.resolved_at is not None  # resumed: the draft no longer waits
+    assert spec.resume_message is not None
+    assert spec.resume_message.text == "Leave archived items out."  # its first turn's prompt
+    assert spec.instructions == []  # the message is no instruction: the turn says it
 
 
 async def test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys(

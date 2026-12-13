@@ -61,6 +61,12 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/chats",
+    "class": "user",
+    "policy": "listed"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/github/repositories",
     "class": "user",
     "policy": "home_admin"
@@ -196,6 +202,12 @@
     "path": "/api/v1/projects/{project}/activate",
     "class": "service",
     "policy": "service"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/chats",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
   },
   {
     "method": "GET",
@@ -562,6 +574,12 @@
     "path": "/api/v1/runs/{run_id}",
     "class": "runner",
     "policy": "runner(run)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/runs/{run_id}/chat/read",
+    "class": "user",
+    "policy": "project(write, by_run(run_id))"
   },
   {
     "method": "GET",

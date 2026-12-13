@@ -143,7 +143,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
 @router.post("/runs/{run_id}/session/pause", dependencies=[USER, project("write", by_run())])
 async def pause(run_id: str, request: Request, session: Session) -> Touched:
     """
-    Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).
+    Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).
 
     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
     turn runs.
