@@ -17,8 +17,9 @@ from acme_github import NEXT
 from fact.api import benchmark_bases
 from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.models import Project, Run, RunOutputRow, RunScore, Step
+from fact.core.models import Project, Run, RunOutputRow, Step
 from fact.core.project_config import RepositoryConfig
+from fact.core.score_models import RunScore
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import AsyncClient

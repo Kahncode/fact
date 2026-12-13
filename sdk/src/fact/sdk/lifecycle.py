@@ -50,8 +50,9 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
-    from fact.core.types import CHANGE_SET_KEY, TASKS_KEY, RunInput, RunOutput, RunResult
+    from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
 

@@ -38,7 +38,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.review_inputs import AwaitedApproval
-    from fact.core.types import MergeMethod, PRRef, StepResult, change_set_output
+    from fact.core.run_output_keys import change_set_output
+    from fact.core.types import MergeMethod, PRRef, StepResult
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,

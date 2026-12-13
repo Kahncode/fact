@@ -31,7 +31,7 @@ from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow
-from fact.core.types import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
+from fact.core.run_output_keys import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
 from sqlalchemy import select
 
 log = get_logger(__name__)

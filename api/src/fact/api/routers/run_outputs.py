@@ -12,7 +12,7 @@ from fact.api.notification_resolve import output_recorded
 from fact.api.run_schemas import OutputIn, OutputOut
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow
-from fact.core.types import DISCARDED, PROPOSAL_KEY
+from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError

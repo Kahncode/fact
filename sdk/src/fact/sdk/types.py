@@ -15,9 +15,9 @@ from fact.core.gates import GateAnswer, GateDecision, OpenGate, StageOutcome, Wo
 from fact.core.payload_text import cut_text, limit_text, untrusted_block
 from fact.core.review_inputs import Comment, Reply, ReviewEvent
 from fact.core.run_end import RunEnd
+from fact.core.run_output_keys import CHANGE_SET_KEY, change_set_output
 from fact.core.step_inputs import Check
 from fact.core.types import (
-    CHANGE_SET_KEY,
     SUMMARY_MAX_BYTES,
     ArtifactRef,
     BranchHead,
@@ -35,7 +35,6 @@ from fact.core.types import (
     Usage,
     WorkspaceHandle,
     WorkspaceSpec,
-    change_set_output,
 )
 
 __all__ = [

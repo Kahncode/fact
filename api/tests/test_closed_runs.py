@@ -14,8 +14,9 @@ from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start, sync_pass
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
+from fact.core.run_output_keys import change_set_output
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
-from fact.core.types import PRRef, RunResult, change_set_output
+from fact.core.types import PRRef, RunResult
 from fastapi import FastAPI
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config

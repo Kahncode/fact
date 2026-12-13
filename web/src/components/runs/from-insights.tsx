@@ -2,7 +2,8 @@ import { Icon } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { FilterChip } from "@/components/ui/filter-chip";
-import { insightsChips, withoutChip, type RunsSearch } from "@/lib/runs-search";
+import { insightsChips, withoutChip } from "@/lib/insights-chips";
+import type { RunsSearch } from "@/lib/runs-search";
 
 // What an Insights link opened the Runs page with (docs/spec/11-ui-and-notifications.md, Insights navigation,
 // drill-down and numbers): a "From Insights" row of the filters it set, each a pressed filter chip that a click removes,

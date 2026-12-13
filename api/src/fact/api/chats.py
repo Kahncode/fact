@@ -28,8 +28,8 @@ from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import MirroredTask, Project, Run, RunOutputRow
+from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
 from fact.core.tasks import is_edit_task
-from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import Request
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, and_, exists, func, or_, select

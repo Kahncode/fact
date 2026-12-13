@@ -23,7 +23,8 @@ from typing import Any
 
 from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
-from fact.core.models import Run, RunScore
+from fact.core.models import Run
+from fact.core.score_models import RunScore
 from fact.core.scorers import ScorerRow, sampled
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession

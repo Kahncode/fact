@@ -64,8 +64,9 @@ with workflow.unsafe.imports_passed_through():
         StepChanges,
         StepChangesInput,
     )
+    from fact.core.run_output_keys import DISCARDED
     from fact.core.step_inputs import StepOutcomeInput
-    from fact.core.types import DISCARDED, StepResult
+    from fact.core.types import StepResult
     from fact.sdk.activities import call_activity
     from fact.sdk.outcomes import RunEnded, needs_human
     from fact.sdk.path_limits import PathLimitSteps
