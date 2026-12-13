@@ -1,11 +1,11 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory
-project; every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's
-tasks run (default harness and model, step limits, its pools) is project config, `fact.core.project_config`, and each
-workflow's settings are its `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this
-machine serves, with each one's token and slots, is `runner.pools`.
+The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory project;
+every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's tasks run
+(step limits, its pools) is project config, `fact.core.project_config`, and each workflow's settings are its
+`.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this machine serves, with each one's
+token and slots, is `runner.pools`.
 
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """
