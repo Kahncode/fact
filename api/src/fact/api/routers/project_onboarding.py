@@ -151,7 +151,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     detail = {"home": body.home, "choices": body.choices.model_dump(mode="json")}
     await audit.record(session, request, "project.create", body.name, project=project, detail=detail)
     await session.commit()
-    out = await project_out(session, project, viewer)
+    out = await project_out(session, project, viewer, settings)
     run_id, error = await _start(request, session, key)
     return ProjectCreated(**out.model_dump(), task_key=key, run_id=run_id, start_error=error)
 
@@ -237,7 +237,7 @@ async def activate_project(project: str, request: Request, session: Session) -> 
     except HomeError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
     await ensure_namespace(request.app.state.temporal, request.app.state.settings, row.name)  # its first runs'
-    return await project_out(session, row, request.state.viewer)
+    return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
 @router.post("/projects/{project}/abandon", dependencies=[USER, project("admin", by_project())])

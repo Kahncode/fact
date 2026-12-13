@@ -218,7 +218,7 @@ async def set_project_visibility(
     row.visibility = body.visibility
     await audit.record(session, request, "project.visibility", project, project=row, detail={"to": body.visibility})
     await session.commit()
-    return await project_out(session, row, request.state.viewer)
+    return await project_out(session, row, request.state.viewer, request.app.state.settings)
 
 
 async def _repository_access(app: github_app.GitHubApp, full_name: str) -> RepositoryAccess:

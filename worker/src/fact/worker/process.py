@@ -23,7 +23,7 @@ import asyncio
 import contextlib
 import signal
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from contextlib import AsyncExitStack
 from typing import Any
 
@@ -35,6 +35,7 @@ from fact.core.refusals import FACTORY_REFUSED, VERSION_REFUSED, RefusalWorker, 
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
 from fact.worker.bases import Bases
+from fact.worker.config_heads import ConfigHeads, RecordedPushes
 from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import Refused, Served
 from fact.worker.generation_records import record_drained, record_dropped, record_replaced
@@ -219,6 +220,7 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     before_round: Callable[[], Awaitable[None]] | None = None,
     settings_now: Callable[[], Settings] | None = None,
     bases: Bases | None = None,
+    pushes: Callable[[], Mapping[str, RecordedPushes]] | None = None,
 ) -> VersionOps:
     """
     Return what the version manager does, on this process's Temporal client, git and API, by its role.
@@ -226,13 +228,18 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     `before_round` checks the machine each round (a runner's `docker info`). `settings_now`: the settings a version
     loads with, as last read (a runner's, which reads its pools again: `runner_pools.RunnerPools.reread`). `bases`: what
     resolves its projects' bases (`fact.worker.bases`, with the runner's token route), each ref asked once a round.
+    `pushes`: the heads the API recorded from GitHub's `push` webhook, as the registry last read them
+    (`ApiRegistry.pushes`), taken instead of `git ls-remote` but every `worker.config_fallback_seconds`
+    (`fact.worker.config_heads`); without them every home and base is asked each round.
     """
     settings, local = workers.settings, workers.local
     bases = bases or Bases.of(settings, local.remote_url)
     control = workers.machine is None
 
-    async def head(home: str) -> str:
+    async def ask(home: str) -> str:
         return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
+
+    heads = ConfigHeads(ask, bases, settings.worker.config_fallback_seconds)
 
     async def tree(current: ProjectWorkflows, sha: str) -> str:
         return await config_tree(local.remote_url(current.home), current.home_clone, sha)
@@ -262,17 +269,19 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
         return version
 
     async def homes() -> dict[str, str]:
-        return {ref.name: ref.home for ref in await registry.projects()}
+        listed = {ref.name: ref.home for ref in await registry.projects()}
+        heads.read(listed, pushes() if pushes is not None else {})
+        return listed
 
     return VersionOps(
         start=workers.run,
-        head=head,
+        head=heads.head,
         tree=tree,
         load=load,
         drained=lambda p: version_drained(workers.clients.of(p.project), p),
         homes=homes,
         before_round=before_round,
-        base=bases.moved,
+        base=heads.base,
         new_round=bases.new_round,
         **(_control_ops(workers) if control else _runner_ops(workers, served)),
     )

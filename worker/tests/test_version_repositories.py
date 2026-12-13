@@ -5,6 +5,7 @@ from dataclasses import replace
 import httpx
 from config_world import NEW_SHA, OLD_SHA, World, version
 from fact.core.project_config import RepositoryConfig
+from fact.worker.bases import BaseVersion
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.version_repositories import admit
@@ -56,3 +57,13 @@ async def test_the_api_not_answering_decides_nothing_and_the_version_is_tried_ag
     assert world.refusals == []  # a `machine` failure, notified only once it lasts
     assert api.statuses == []  # asked twice
     assert [[r["full_name"] for r in body["repositories"]] for body in api.sent][-1] == ["o/acme", "o/lib"]
+
+
+async def test_the_version_s_repository_base_is_sent_so_the_api_records_its_pushes() -> None:
+    api = FakeApi(httpx.codes.OK, httpx.codes.OK)
+    stock = BaseVersion("stock", None, ".fact", OLD_SHA, "t" * 40)
+    shared = BaseVersion("acme/shared", "v1", ".fact", NEW_SHA, "t" * 40)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(api.handle)) as http:
+        await admit(http, API, replace(version(OLD_SHA), base=stock))
+        await admit(http, API, replace(version(NEW_SHA), base=shared))
+    assert [body["base"] for body in api.sent] == [None, {"repo": "acme/shared", "ref": "v1"}]
