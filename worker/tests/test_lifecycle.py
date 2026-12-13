@@ -4,6 +4,7 @@ import pytest
 from fact.core.activity_contract import (
     NOTIFY,
     POST_COST_COMMENT,
+    PREPARE_WORKSPACE,
     RECORD_GATE_OPENED,
     RECORD_OUTPUT,
     RECORD_RUN_FINISHED,
@@ -13,7 +14,7 @@ from fact.core.activity_contract import (
 )
 from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, StartedBy
 from fact.core.types import RunInput, RunResult
-from lifecycle_workflows import Idle, OpensThenFails, TwoGates
+from lifecycle_workflows import ChatFails, Idle, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities
 from standard_harness import finished, workers
@@ -52,6 +53,18 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
     assert (note.outcome, note.prs) == (RunOutcome.FAILED, [PR])
     assert "the harness broke" in note.summary
     assert names.index(WRITE_HANDOFF) < names.index(RECORD_RUN_FINISHED)
+
+
+async def test_a_failed_chat_tears_its_session_folder_down() -> None:
+    fakes = FakeActivities(implement_script=[ApplicationError("the harness broke", non_retryable=True)])
+
+    with pytest.raises(WorkflowFailureError):
+        await _run(fakes, ChatFails, "run-chat-fails")
+
+    assert finished(fakes) == RunOutcome.FAILED
+    (prepared,) = fakes.of(PREPARE_WORKSPACE)
+    assert (prepared.light, prepared.chat) == (True, True)
+    assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # nothing of a chat stays on disk, whatever its end
 
 
 async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -> None:

@@ -100,7 +100,7 @@ class RunnerPools:
         if key in self.docker:
             self.docker.remove(key)
 
-    def _namespaces(self, key: str) -> list[Client]:
+    def namespaces(self, key: str) -> list[Client]:
         """Where the runs of pool `key` live: its project's namespace, then the factory's (AI edit on that pool)."""
         if self._clients is None:
             return []
@@ -115,7 +115,7 @@ class RunnerPools:
             path = self._folder / f"{self._owner}-{pool_slug(key)}.json"
             slots = self._left.pop(key, None)  # joined again: the slots its workers still hold
             if slots is None:
-                slots = Slots(key, size, path, self._namespaces(key))
+                slots = Slots(key, size, path, self.namespaces(key))
             else:
                 slots.size = size
                 slots.on_hold = lambda: False

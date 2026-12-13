@@ -125,7 +125,7 @@ class LifecycleSteps(Component):
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
         await self.notify_run_end(result)
-        if self._done(result) and not run.github_runner.enabled:
+        if (self._done(result) or self._chat_left(result)) and not run.github_runner.enabled:
             await run.teardown()
         await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
         await run.pull_requests.post_cost_comment(run.prs)
@@ -234,6 +234,15 @@ class LifecycleSteps(Component):
     def _done(result: RunResult) -> bool:
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
+
+    def _chat_left(self, result: RunResult) -> bool:
+        """
+        Whether a chat's workspace is still to go: nothing of a chat stays on disk once its run ends.
+
+        A `stopped` chat tore it down already (`StopSteps.wind_down`); any other end (a failure included) does it here.
+        """
+        cls = type(self.run.workflow)
+        return cls.light_workspace and cls.planning and result.outcome != RunOutcome.STOPPED
 
     def _planning_stop(self, result: RunResult) -> bool:
         """Whether the run is a planning session that ended `stopped`: its draft stays, and its task hears nothing."""

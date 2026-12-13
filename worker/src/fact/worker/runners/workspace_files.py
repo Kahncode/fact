@@ -51,6 +51,10 @@ def check_repos(spec: WorkspaceSpec) -> None:
                 raise RunnerError(msg)
 
 
+def is_run_id(name: str) -> bool:
+    return _RUN_ID.match(name) is not None
+
+
 def check_run_id(run_id: str) -> None:
     if not _RUN_ID.match(run_id):
         msg = f"invalid run id {run_id!r}"
