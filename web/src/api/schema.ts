@@ -1951,6 +1951,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runs/{run_id}/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scores
+         * @description Read the run's scores, by name then scorer.
+         */
+        get: operations["list_scores_api_v1_runs__run_id__scores_get"];
+        /**
+         * Record Scores
+         * @description Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).
+         *
+         *     A run token records only about a run of its own project, and is the scoring run of what it writes. Returns every
+         *     score of the run.
+         */
+        put: operations["record_scores_api_v1_runs__run_id__scores_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs/{run_id}/session": {
         parameters: {
             query?: never;
@@ -5191,6 +5218,44 @@ export interface components {
             on?: boolean | null;
             /** Switch */
             switch: boolean;
+        };
+        /**
+         * ScoreIn
+         * @description A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.
+         */
+        ScoreIn: {
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Scorer */
+            scorer?: string | null;
+            /** Scorer Version */
+            scorer_version?: string | null;
+            /** Scoring Run Id */
+            scoring_run_id?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** ScoreOut */
+        ScoreOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Scorer */
+            scorer: string | null;
+            /** Scorer Version */
+            scorer_version: string | null;
+            /** Scoring Run Id */
+            scoring_run_id: string | null;
+            /** Value */
+            value: number;
         };
         /** SearchProject */
         SearchProject: {
@@ -9724,6 +9789,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scores_api_v1_runs__run_id__scores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_scores_api_v1_runs__run_id__scores_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
                 };
             };
             /** @description Validation Error */

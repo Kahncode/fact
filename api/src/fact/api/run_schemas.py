@@ -147,6 +147,29 @@ class OutputOut(BaseModel):
     updated_at: datetime
 
 
+class ScoreIn(BaseModel):
+    """A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number."""
+
+    name: str = Field(min_length=1, max_length=100)
+    value: float = Field(allow_inf_nan=False)
+    scorer: str | None = Field(default=None, max_length=100)
+    scorer_version: str | None = Field(default=None, max_length=64)  # the config version of its scorer's `.fact/`
+    scoring_run_id: str | None = Field(default=None, max_length=32)  # the run that wrote it
+    note: str | None = Field(default=None, max_length=4000)  # a judge's reason
+
+
+class ScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    value: float
+    scorer: str | None
+    scorer_version: str | None
+    scoring_run_id: str | None
+    note: str | None
+    recorded_at: datetime
+
+
 class RunOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
