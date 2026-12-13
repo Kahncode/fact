@@ -62,7 +62,7 @@ async def test_approve_resumes_the_blocked_session_with_the_note() -> None:
     assert fakes.of(APP_SLUG) == fakes.of(WAIT_FOR_ANSWER) == []  # an internal task has no issue to watch
     opened = next(r for r in fakes.of("report_status") if r.event == "gate_opened")
     assert QUESTION in opened.detail
-    assert "Approve or reject it in fact's inbox." in opened.detail
+    assert "**Answer** it in fact's inbox (or **Stop** the run)." in opened.detail
 
     # The new shape replays: the gate, its update and its control activities are deterministic.
     replayed = WorkflowHistory.from_json("run-question-approve", history.to_json())
