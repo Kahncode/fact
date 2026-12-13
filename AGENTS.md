@@ -31,8 +31,8 @@ fact/
 ├── AGENTS.md, CLAUDE.md   instructions (CLAUDE.md is the @AGENTS.md shim)
 ├── fact.yaml              factory settings (the `fact dev` config); its `projects` list is deprecated, imported once into the DB registry (dev only)
 ├── fact.production.yaml   the hosted factory's overlay (`FACT_ENV=production`, `docs/deploy.md`)
-├── .railway/railway.py   the Railway project as Infrastructure as Code: `api`, `control-worker`, `sync`, `temporal`, `temporal-db`
-├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui
+├── .railway/railway.py   the Railway project as Infrastructure as Code: `api`, `control-worker`, `sync`, `temporal`, `temporal-db`, `temporal-ui`, `cloudflared`
+├── docker/                the Railway images: api (with the built UI), control-worker, temporal, temporal-ui, cloudflared
 ├── deploy/temporal/       the `temporal` image's config, entrypoint and server build with fact's JWT authorizer (README.md)
 ├── pyproject.toml         uv workspace root, ruff/import-linter/pytest config
 ├── core/                  fact.core: settings, logging, DB models, migrations, artifact store, shared types

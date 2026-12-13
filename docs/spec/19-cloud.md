@@ -28,7 +28,7 @@ flowchart LR
     GH["GitHub"]
     APP --> API
     APIH --> API
-    TA --> TUI --> T
+    TA -->|"Cloudflare Tunnel (cloudflared)"| TUI --> T
     API --> DB
     SY --> DB
     SY --> GH
@@ -52,7 +52,7 @@ flowchart LR
 | `control-worker` | Railway service, private | The factory's own workflows (`_factory`, `fire_schedule`) and their control activities only, never a project's code (below); the only worker holding the GitHub App key; stateless, scaled by replicas |
 | `temporal` | Railway service, `temporal.sofact.dev` (DNS-only to Railway's TCP proxy: Cloudflare's proxy does not pass raw TCP) | Self-hosted Temporal server, public frontend over TLS with Temporal's JWT claim mapper and fact's authorizer (below), an internal frontend for the private network; the factory's namespace (`default`) and one per project, `fact-<project>` (below) |
 | `temporal-db` | Railway Postgres, private, backups on | Temporal's own database, nothing else uses it |
-| `temporal-ui` | Railway service, `temporal-admin.sofact.dev` behind Cloudflare Access | Admins only (GitHub or one-time email code, an email allowlist) |
+| `temporal-ui` | Railway service, private (no Railway domain, no TCP proxy), `temporal-admin.sofact.dev` through a Cloudflare Tunnel (the `cloudflared` service) behind Cloudflare Access | Admins only (GitHub or one-time email code, an email allowlist); on Temporal's internal frontend |
 | Factory DB, Auth, Storage | Supabase (Pro) | Reached through Supabase's pooler in session mode (Railway has no outbound IPv6, Supabase's direct connection is IPv6 only) |
 | Email | Resend | Supabase Auth's emails in M5; notification email waits for user accounts |
 | Runner worker | Your PC (`fact runner`) | Its projects' workflows, control activities, workspaces, agents and checks; your Claude Code login |
