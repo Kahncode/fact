@@ -40,8 +40,10 @@ from fact.core.activity_contract import (
     POST_REPLIES,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
+    READ_EXPERIMENT,
     READ_OPEN_TASKS,
     READ_SCORE_TARGETS,
+    RECORD_EXPOSURE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_MESSAGE,
@@ -191,6 +193,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     READ_SCORE_TARGETS: _CONTROL,  # reads only
     # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
     RECORD_SCORES: _CONTROL,
+    # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs
+    RECORD_EXPOSURE: _CONTROL,
+    READ_EXPERIMENT: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _EXTERNAL,
     POST_COMMENT: _EXTERNAL,

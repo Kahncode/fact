@@ -1,8 +1,8 @@
 """
 Find an internal task to start (`fact.api.run_start`): its mirror row, its body, and its subject's repositories.
 
-An onboarding subject's are its registered rows; an AI edit's subject is its home alone, from its registered row,
-nothing of its `.fact/` read (it may be refused).
+An onboarding subject's are its registered rows; an AI edit's subject, and an experiment's analysis's, is its home
+alone, from its registered row, nothing of its `.fact/` read (it may be refused).
 """
 
 from fact.api.mirror.internal import task_of
@@ -21,7 +21,7 @@ from fact.core.project_config import RepositoryConfig
 from fact.core.settings import Settings, project_path
 from fact.core.settings_sections import ProjectRef
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.tasks import is_edit_task, parse_key
+from fact.core.tasks import is_analyze_task, is_edit_task, parse_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -57,7 +57,7 @@ async def find_internal(
         raise StartError(404, f"Task {task_key} not found in {f'project {project}' if project else 'any project'}")
     config, workflows = await project_files(settings, ref)
     task = task_of(row).model_copy(update={"body": await _internal_body(settings, ref, row)})
-    edit = is_edit_task(row.key)
+    edit = is_edit_task(row.key) or is_analyze_task(row.key)  # works for its subject, on its home alone
     subject = await _subject(settings, session, registered, row.subject, home_only=edit)
     return FoundTask(
         ref,

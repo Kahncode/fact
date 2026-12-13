@@ -1,0 +1,19 @@
+{
+  "properties": {
+    "recommendation": {
+      "type": "string",
+      "enum": ["continue", "ship", "stop"],
+      "description": "continue: keep the experiment running; ship: keep the variant as the project's code; stop: remove the variant."
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["directional", "moderate", "strong"],
+      "description": "How sure the analysis is: directional until the counts and intervals allow more."
+    },
+    "report": {
+      "type": "string",
+      "description": "The whole report in markdown: what is tried, the runs per arm, what changed with the figures, what the transcripts show, how sure and why, the recommendation and what to watch."
+    }
+  },
+  "required": ["recommendation", "confidence", "report"]
+}

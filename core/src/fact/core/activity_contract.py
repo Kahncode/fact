@@ -43,8 +43,10 @@ __all__ = [
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
+    "READ_EXPERIMENT",
     "READ_OPEN_TASKS",
     "READ_SCORE_TARGETS",
+    "RECORD_EXPOSURE",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
     "RECORD_MESSAGE",
@@ -114,6 +116,10 @@ STORE_RESULT = "store_result"
 CHECKOUT_RESULT = "checkout_result"
 READ_SCORE_TARGETS = "read_score_targets"  # what a scoring run scores: each scored run's facts (`fact.core.scorers`)
 RECORD_SCORES = "record_scores"  # a scoring run's scores, each scored run's through `PUT /runs/{id}/scores`
+# the run reached an experiment's branch (`self.experiment`): its arm and stage, once per experiment (`fact.core.exposures`)
+RECORD_EXPOSURE = "record_exposure"
+# what an analysis run analyses: its experiment's description, exposed runs per arm and sampled transcripts
+READ_EXPERIMENT = "read_experiment"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
 # then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged

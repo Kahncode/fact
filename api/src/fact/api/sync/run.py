@@ -17,7 +17,8 @@ the old webhook deliveries (`fact.api.webhooks.deliveries`).
 
 `sync_and_start` is what `python -m fact.api.sync` runs: the pass, then the end of every open run whose Temporal
 workflow already closed or is gone (`fact.api.sync.closed_runs`, a lost run's restart in `fact.api.sync.lost_runs`),
-then the termination of every open workflow no run row holds (`fact.api.sync.orphans`), then `start_next` for every pool (`start_all`), so a slot that
+then the termination of every open workflow no run row holds (`fact.api.sync.orphans`), then the analyses of the
+experiments whose `analyze` cron fired (`fact.api.analyses.start_due_analyses`), then `start_next` for every pool (`start_all`), so a slot that
 frees is used in the same pass: the safety net for anything time-based (a usage window's reset) and for whatever the pass found ready.
 
 The mirror is recomputed (`compute.refresh`) after each phase. The time box is checked between pages and batches, so
@@ -29,6 +30,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fact.api.analyses import start_due_analyses
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
@@ -79,6 +81,7 @@ class SyncReport:
     orphans: list[str] = field(default_factory=list)  # open workflows with no run row, terminated
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
+    analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses their cron started
 
 
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
@@ -195,5 +198,6 @@ async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline
     report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
     report.reconciled = await record_closed_runs(state)
     report.orphans = await terminate_orphans(state, datetime.now(UTC))
+    report.analyses = await start_due_analyses(state)
     report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report

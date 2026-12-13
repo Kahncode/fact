@@ -72,6 +72,148 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "ArmRun": {
+        "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "measures": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Measures",
+            "type": "object"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "run_id",
+          "variant",
+          "task_key"
+        ],
+        "title": "ArmRun",
+        "type": "object"
+      },
+      "ArmSummary": {
+        "description": "An arm's exposed runs: how many, how they ended, and the estimates of each measure and score, whole and split.",
+        "properties": {
+          "by_complexity": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Estimate"
+              },
+              "type": "object"
+            },
+            "title": "By Complexity",
+            "type": "object"
+          },
+          "by_work_type": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Estimate"
+              },
+              "type": "object"
+            },
+            "title": "By Work Type",
+            "type": "object"
+          },
+          "measures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Measures",
+            "type": "object"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scores": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "ArmSummary",
+        "type": "object"
+      },
       "ArtifactSize": {
         "description": "Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).",
         "properties": {
@@ -854,6 +996,310 @@
           "resumed"
         ],
         "title": "EditStarted",
+        "type": "object"
+      },
+      "Estimate": {
+        "description": "A median over `n` runs, with its bootstrap interval (`low` to `high`, `LEVEL` coverage).",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "median",
+          "low",
+          "high"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "ExperimentData": {
+        "description": "Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.",
+        "properties": {
+          "arms": {
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "default": true,
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scorers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "transcripts": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSample"
+            },
+            "title": "Transcripts",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project",
+          "experiment"
+        ],
+        "title": "ExperimentData",
+        "type": "object"
+      },
+      "ExperimentDetail": {
+        "properties": {
+          "analyze": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyze"
+          },
+          "arms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportOut"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "runs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scorers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "declared"
+        ],
+        "title": "ExperimentDetail",
+        "type": "object"
+      },
+      "ExperimentOut": {
+        "properties": {
+          "analyze": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyze"
+          },
+          "arms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scorers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "declared"
+        ],
+        "title": "ExperimentOut",
+        "type": "object"
+      },
+      "ExposureIn": {
+        "properties": {
+          "stage": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "variant": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "ExposureIn",
+        "type": "object"
+      },
+      "ExposureOut": {
+        "properties": {
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "variant": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant",
+          "experiment"
+        ],
+        "title": "ExposureOut",
         "type": "object"
       },
       "Figures": {
@@ -2942,7 +3388,8 @@
           "project",
           "session",
           "result",
-          "scores"
+          "scores",
+          "report"
         ],
         "title": "OutputType",
         "type": "string"
@@ -4676,6 +5123,55 @@
           }
         },
         "title": "ReleaseIn",
+        "type": "object"
+      },
+      "ReportOut": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "directional",
+              "moderate",
+              "strong"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "recommendation": {
+            "enum": [
+              "continue",
+              "ship",
+              "stop"
+            ],
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "report": {
+            "title": "Report",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "recorded_at",
+          "recommendation",
+          "confidence",
+          "summary",
+          "report"
+        ],
+        "title": "ReportOut",
         "type": "object"
       },
       "ReportedBase": {
@@ -7560,6 +8056,23 @@
         "title": "SetupStatus",
         "type": "string"
       },
+      "ShipIn": {
+        "properties": {
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "title": "ShipIn",
+        "type": "object"
+      },
       "SignInCodeOut": {
         "properties": {
           "code": {
@@ -9944,6 +10457,35 @@
           "search_url"
         ],
         "title": "TrackerLinks",
+        "type": "object"
+      },
+      "TranscriptSample": {
+        "description": "The end of one agent step's transcript of a sampled run (cut, saying so), for the agent to explain differences.",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "variant",
+          "stage_id",
+          "text"
+        ],
+        "title": "TranscriptSample",
         "type": "object"
       },
       "UpgradeRunOut": {
@@ -12383,6 +12925,260 @@
           }
         },
         "summary": "Discard Edit"
+      }
+    },
+    "/api/v1/projects/{project}/experiments": {
+      "get": {
+        "description": "List the project's experiments, declared ones first in config order, then ended ones by name.",
+        "operationId": "list_experiments_api_v1_projects__project__experiments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentOut"
+                  },
+                  "title": "Response List Experiments Api V1 Projects  Project  Experiments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Experiments"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}": {
+      "get": {
+        "description": "Read one experiment, with its exposed runs and every report.",
+        "operationId": "read_experiment_api_v1_projects__project__experiments__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/analyze": {
+      "post": {
+        "description": "Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.",
+        "operationId": "analyze_experiment_api_v1_projects__project__experiments__name__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/ship": {
+      "post": {
+        "description": "Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.",
+        "operationId": "ship_experiment_api_v1_projects__project__experiments__name__ship_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ship Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/stop": {
+      "post": {
+        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
+        "operationId": "stop_experiment_api_v1_projects__project__experiments__name__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Experiment"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -15268,6 +16064,46 @@
         "summary": "Runner Run"
       }
     },
+    "/api/v1/runner/runs/{run_id}/experiment": {
+      "get": {
+        "description": "Return what the analysis run analyses: its task's experiment of the project it works for.",
+        "operationId": "read_experiment_api_v1_runner_runs__run_id__experiment_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentData"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Experiment"
+      }
+    },
     "/api/v1/runner/runs/{run_id}/github-job/cancel": {
       "post": {
         "description": "Cancel the run's recorded Actions run, unless it already completed.",
@@ -16258,6 +17094,66 @@
           }
         },
         "summary": "Conversation"
+      }
+    },
+    "/api/v1/runs/{run_id}/exposures/{experiment}": {
+      "put": {
+        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).",
+        "operationId": "record_exposure_api_v1_runs__run_id__exposures__experiment__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "experiment",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Experiment",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExposureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExposureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Exposure"
       }
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {

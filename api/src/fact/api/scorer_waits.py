@@ -6,7 +6,9 @@ for it and the scorer's current version has not scored it (no score of that scor
 
 - its `sample` rate, by a hash of scorer and run (`fact.core.scorers.sampled`), for the runs that ended since the
   scorer appeared;
-- a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it.
+- a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it;
+- an experiment its project declares that lists it (`ExperimentConfig.scorers`), for every live run exposed to it, in
+  both arms (`experiments`, from the project's config, `scoring_starts`).
 
 Oldest ended first. A run the scorer gave no scores for keeps waiting, so a later batch takes it again, until
 `MAX_TRIES` scoring runs of its current version that answered (ended `succeeded` or `nothing_to_do`) were given it
@@ -16,10 +18,12 @@ its scorer task instead (`fact.api.scoring_starts`).
 """
 
 from collections import Counter
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
+from fact.core.exposures import RunExposure
 from fact.core.models import Run, RunScore
 from fact.core.scorers import ScorerRow, sampled
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
@@ -60,25 +64,40 @@ async def tried_out(session: AsyncSession, scorer: ScorerRow) -> set[str]:
     return {run_id for run_id, count in tries.items() if count >= MAX_TRIES}
 
 
-async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | None = None) -> list[str]:
-    """Return the ids of the scorer's waiting runs, oldest ended first, at most `limit` (its `batch` by default)."""
+def _exposed(experiments: Sequence[str]) -> ColumnElement[bool]:
+    """Select a live run exposed to one of `experiments`: a dry run is never part of an experiment's arms."""
+    if not experiments:
+        return false()
+    exposed = exists().where(RunExposure.run_id == Run.id, RunExposure.experiment.in_(experiments))
+    return and_(exposed, Run.dry.is_(False))
+
+
+async def waiting_runs(
+    session: AsyncSession, scorer: ScorerRow, limit: int | None = None, experiments: Sequence[str] = ()
+) -> list[str]:
+    """
+    Return the ids of the scorer's waiting runs, oldest ended first, at most `limit` (its `batch` by default).
+
+    `experiments`: the experiments of its project that list the scorer, whose exposed runs all wait for it.
+    """
     limit = scorer.batch if limit is None else limit
     ranges = _ranges(scorer)
     in_range = or_(*ranges) if ranges else false()
     since = Run.ended_at >= scorer.created_at if scorer.sample > 0 else false()
+    exposed = _exposed(experiments)
     given_up = await tried_out(session, scorer)
     scored = exists().where(
         RunScore.run_id == Run.id, RunScore.scorer == scorer.name, RunScore.scorer_version == scorer.version
     )
     query = (
-        select(Run.id, in_range.label("in_range"))
+        select(Run.id, or_(in_range, exposed).label("asked"))
         .where(
             Run.project_id == scorer.project_id,
             Run.status == RunStatus.FINISHED,
             Run.ended_at.is_not(None),
             Run.started_at.is_not(None),
             Run.trigger != RunTrigger.SCORE,  # a scoring run is never scored
-            or_(in_range, since),
+            or_(in_range, exposed, since),
             ~scored,
             Run.id.not_in(given_up),
         )
@@ -86,8 +105,8 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
         .limit(SCAN)
     )
     found: list[str] = []
-    for run_id, ranged in await session.execute(query):
-        if ranged or sampled(scorer.name, run_id, scorer.sample):
+    for run_id, asked in await session.execute(query):
+        if asked or sampled(scorer.name, run_id, scorer.sample):
             found.append(run_id)
             if len(found) >= limit:
                 break

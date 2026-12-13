@@ -12,7 +12,7 @@ from typing import Literal
 
 from fact.api.task_schemas import TaskOut
 from fact.core.scorers import is_scorer_task
-from fact.core.tasks import TaskState, is_session_task
+from fact.core.tasks import TaskState, is_analyze_task, is_session_task
 from pydantic import BaseModel, Field
 
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
@@ -58,7 +58,8 @@ class TaskFilter(BaseModel):
         fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
             return False
-        if self._hidden(task) or is_scorer_task(task.key):  # a scorer's task is internal: never in the Tasks list
+        # a scorer's task and an experiment's analysis task are internal: never in the Tasks list
+        if self._hidden(task) or is_scorer_task(task.key) or is_analyze_task(task.key):
             return False
         if self.label is not None and self.label.lower() not in (label.lower() for label in task.labels):
             return False

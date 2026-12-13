@@ -31,6 +31,9 @@ SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
 EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the factory project: `edit-<n>`
 _SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
 _EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
+# an experiment's analysis task's name, in the factory project: `analyze-<project>-<experiment>` (`analyze_task_name`)
+ANALYZE_TASK_PREFIX = "analyze-"
+_ANALYZE_TASK_RE = re.compile(r"^fact:[^/]+/analyze-[A-Za-z0-9._-]+$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -106,6 +109,16 @@ def is_session_task(key: str) -> bool:
 def is_edit_task(key: str) -> bool:
     """Whether `key` names an AI edit's session task (`fact:<project>/edit-<n>`), a session task of the factory's."""
     return _EDIT_TASK_RE.fullmatch(key) is not None
+
+
+def analyze_task_name(project: str, experiment: str) -> str:
+    """Return the name of the factory's analysis task of `project`'s experiment `experiment`; its subject is the project."""
+    return f"{ANALYZE_TASK_PREFIX}{project}-{experiment}"
+
+
+def is_analyze_task(key: str) -> bool:
+    """Whether `key` names an experiment's analysis task (`fact:_factory/analyze-<project>-<experiment>`)."""
+    return _ANALYZE_TASK_RE.fullmatch(key) is not None
 
 
 def is_issue(key: str) -> bool:

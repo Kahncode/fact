@@ -53,6 +53,8 @@ INSIDE = {
     names.CHECKOUT_RESULT,
     names.READ_SCORE_TARGETS,
     names.RECORD_SCORES,  # the scoring run's own result: scores of its project's runs
+    names.RECORD_EXPOSURE,  # the run's own bookkeeping: that it reached an experiment's branch
+    names.READ_EXPERIMENT,
     names.CLASSIFY_SIGNALS,
     names.DESCRIBE_CHANGE_SET,
     names.WRITE_CI_LOGS,

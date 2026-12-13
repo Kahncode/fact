@@ -1,0 +1,184 @@
+"""
+A project's experiments for the Experiments view (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+
+- `GET /api/v1/projects/{project}/experiments` (`project(read)`): every experiment, declared in `.fact/project.yaml`
+  or ended (only in its runs' exposures), each with its declaration, its arms (exposed live runs that ended, the
+  built-in measures and scores per arm: medians with bootstrap intervals, whole and by work type and complexity) and
+  its latest report.
+- `GET /api/v1/projects/{project}/experiments/{name}`: the same of one, with its exposed runs and every report, newest
+  first; 404 for an experiment neither declared nor exposed.
+- `POST .../experiments/{name}/analyze` (`project(write)`, audited `experiment.analyze`): starts its analysis, a run of
+  the factory's `analyze` for the project (`fact.api.analyses`); 409 while one runs.
+- `POST .../experiments/{name}/ship` (`{variant?}`) and `.../stop` (`project(admin)`, as AI edit; audited
+  `experiment.ship`, `experiment.stop`): start the project's AI edit seeded with the latest report and the instruction
+  (`fact.api.experiment_edits`); 409 while the project has an edit going.
+"""
+
+from datetime import datetime
+from http import HTTPStatus
+from typing import Annotated
+
+from fact.api import audit
+from fact.api.analyses import Report, reports, start_analysis
+from fact.api.auth import USER
+from fact.api.auth.policy import project as project_policy
+from fact.api.auth.resolvers import by_project
+from fact.api.authors import author_of
+from fact.api.deps import get_session
+from fact.api.experiment_edits import SHIP, STOP, ship_variant, start_decision
+from fact.api.experiments import declared, experiment_data, exposed_names
+from fact.api.projects import ref_of
+from fact.api.routers.ai_edit import EditStarted
+from fact.api.routers.projects import find_project
+from fact.api.routers.run_start import RunStarted
+from fact.core.experiment_stats import ArmRun, ArmSummary
+from fact.core.experiments import NAME_PATTERN, Confidence, ExperimentConfig, Recommendation
+from fact.core.factory_project import is_factory
+from fact.core.models import Project
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1", dependencies=[USER])
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+Name = Annotated[str, Path(pattern=NAME_PATTERN)]
+
+
+class ReportOut(BaseModel):
+    run_id: str  # the analysis run that wrote it
+    recorded_at: datetime
+    recommendation: Recommendation
+    confidence: Confidence
+    summary: str
+    report: str  # markdown
+
+
+class ExperimentOut(BaseModel):
+    name: str
+    declared: bool  # in `.fact/project.yaml` now; False: ended, or the config could not be read
+    description: str = ""
+    variants: dict[str, float] = {}  # each variant's probability
+    scorers: list[str] = []
+    analyze: str | None = None  # its analysis cron (UTC)
+    arms: list[ArmSummary] = []  # `default` first, then each variant
+    latest_report: ReportOut | None = None
+
+
+class ExperimentDetail(ExperimentOut):
+    runs: list[ArmRun] = []  # its exposed live runs that ended, oldest first
+    reports: list[ReportOut] = []  # newest first
+
+
+class ShipIn(BaseModel):
+    variant: str | None = None  # the variant to keep; None: the experiment's only one
+
+
+def _report(found: Report) -> ReportOut:
+    return ReportOut(run_id=found.run_id, recorded_at=found.recorded_at, **found.report.model_dump())
+
+
+async def _detail(request: Request, session: AsyncSession, project: Project, name: str) -> ExperimentDetail | None:
+    """Return the experiment's view; None when it is neither declared nor exposed."""
+    experiments = await declared(request.app.state.settings, ref_of(project))
+    config: ExperimentConfig | None = (experiments or {}).get(name)
+    data = await experiment_data(session, project, name, config)
+    if config is None and not data.runs and name not in await exposed_names(session, project):
+        return None
+    found = [_report(each) for each in await reports(session, project.name, name)]
+    return ExperimentDetail(
+        name=name,
+        declared=config is not None,
+        description=data.description,
+        variants=data.variants,
+        scorers=data.scorers,
+        analyze=config.analyze if config else None,
+        arms=data.arms,
+        latest_report=found[0] if found else None,
+        runs=data.runs,
+        reports=found,
+    )
+
+
+async def _found(request: Request, session: AsyncSession, project: Project, name: str) -> ExperimentDetail:
+    detail = await _detail(request, session, project, name)
+    if detail is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Project {project.name} has no experiment {name}")
+    return detail
+
+
+async def _project(session: AsyncSession, name: str) -> Project:
+    row = await find_project(session, name)
+    if is_factory(row.name):
+        raise HTTPException(HTTPStatus.CONFLICT, "The factory project's .fact/ ships with fact: it has no experiment")
+    return row
+
+
+@router.get("/projects/{project}/experiments", dependencies=[project_policy("read", by_project())])
+async def list_experiments(project: str, request: Request, session: Session) -> list[ExperimentOut]:
+    """List the project's experiments, declared ones first in config order, then ended ones by name."""
+    row = await _project(session, project)
+    names = list((await declared(request.app.state.settings, ref_of(row))) or {})
+    names += [name for name in await exposed_names(session, row) if name not in names]
+    details = [await _detail(request, session, row, name) for name in names]
+    return [
+        ExperimentOut.model_validate(each.model_dump(exclude={"runs", "reports"}))
+        for each in details
+        if each is not None
+    ]
+
+
+@router.get("/projects/{project}/experiments/{name}", dependencies=[project_policy("read", by_project())])
+async def read_experiment(project: str, name: Name, request: Request, session: Session) -> ExperimentDetail:
+    """Read one experiment, with its exposed runs and every report."""
+    return await _found(request, session, await _project(session, project), name)
+
+
+@router.post(
+    "/projects/{project}/experiments/{name}/analyze",
+    dependencies=[project_policy("write", by_project())],
+    status_code=HTTPStatus.CREATED,
+)
+async def analyze_experiment(project: str, name: Name, request: Request, session: Session) -> RunStarted:
+    """Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs."""
+    row = await _project(session, project)
+    await _found(request, session, row, name)
+    author = await author_of(request, session)
+    started = await start_analysis(
+        request.app.state, session, row.name, name, user=request.state.viewer.user_id, author=author
+    )
+    await audit.record(session, request, "experiment.analyze", name, project=row, detail={"run_id": started.run_id})
+    await session.commit()
+    return started
+
+
+@router.post(
+    "/projects/{project}/experiments/{name}/ship",
+    dependencies=[project_policy("admin", by_project())],
+    status_code=HTTPStatus.CREATED,
+)
+async def ship_experiment(project: str, name: Name, body: ShipIn, request: Request, session: Session) -> EditStarted:
+    """Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report."""
+    row = await _project(session, project)
+    experiments = await declared(request.app.state.settings, ref_of(row))
+    variant = ship_variant(name, (experiments or {}).get(name), body.variant)
+    key, run = await start_decision(request, session, row.name, name, SHIP.format(name=name, variant=variant))
+    detail = {"run_id": run.run_id, "variant": variant}
+    await audit.record(session, request, "experiment.ship", name, project=row, detail=detail)
+    await session.commit()
+    return EditStarted(key=key, run=run, resumed=False)
+
+
+@router.post(
+    "/projects/{project}/experiments/{name}/stop",
+    dependencies=[project_policy("admin", by_project())],
+    status_code=HTTPStatus.CREATED,
+)
+async def stop_experiment(project: str, name: Name, request: Request, session: Session) -> EditStarted:
+    """Start AI edit to remove the experiment's branch and declaration, seeded with its latest report."""
+    row = await _project(session, project)
+    await _found(request, session, row, name)
+    key, run = await start_decision(request, session, row.name, name, STOP.format(name=name))
+    await audit.record(session, request, "experiment.stop", name, project=row, detail={"run_id": run.run_id})
+    await session.commit()
+    return EditStarted(key=key, run=run, resumed=False)
