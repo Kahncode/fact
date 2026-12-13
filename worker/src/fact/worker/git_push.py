@@ -44,6 +44,10 @@ from fact.worker.runners.process import build_env, spawn, stream
 from fact.worker.workspace_git import WorkspaceGit
 
 GIT_TIMEOUT = 600.0
+# Git for Windows opens no path over 260 characters (MAX_PATH) unless `core.longpaths` is on, and a pinned clone's own
+# files (`.git/objects/pack/pack-<hash>.idx`) take 68 of them past the clone's folder: under a deep data dir it then
+# cannot read its own packs and finds no commit at all. Other platforms ignore the key.
+LONG_PATHS = ("-c", "core.longpaths=true")
 # how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
 # commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
 REJECTED = "\t[rejected]"
@@ -105,8 +109,12 @@ class PushRejectedError(PushError):
 async def run_git(
     args: list[str], cwd: Path, env: Mapping[str, str] | None = None, redact: Callable[[str], str] = str
 ) -> tuple[int, list[str]]:
-    """Run `git <args>` and return its exit code and its merged output lines, each passed through `redact`."""
-    proc = await spawn(["git", *args], cwd, build_env({"GIT_TERMINAL_PROMPT": "0", **(env or {})}))
+    """
+    Run `git <args>` and return its exit code and its merged output lines, each passed through `redact`.
+
+    It runs with `core.longpaths` on (`LONG_PATHS`), so a checkout under a deep data dir loads on Windows.
+    """
+    proc = await spawn(["git", *LONG_PATHS, *args], cwd, build_env({"GIT_TERMINAL_PROMPT": "0", **(env or {})}))
     lines: list[str] = []
     code = -1
     async for item in stream(proc, GIT_TIMEOUT):

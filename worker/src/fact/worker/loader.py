@@ -141,7 +141,7 @@ async def pinned_checkout(url: str, pinned_dir: Path, project: str, sha: str) ->
             return path
         log.warning("pinned_checkout_replaced", project=project, path=str(path))
     # A leading dot: never a SHA, so a clone cut short is never taken; the pid: two workers never share one folder.
-    # The short SHA keeps the clone's own paths (its pack files) under Windows' 260-character limit.
+    # Its own paths may pass Windows' 260-character limit: `run_git` turns `core.longpaths` on.
     partial = path.with_name(f".{sha[:12]}.{os.getpid()}.clone")
     for stale in (partial, path):
         if stale.exists():
