@@ -1,0 +1,39 @@
+"""
+A fake GitHub App and a runner's pool token, shared by the API tests of the GitHub routes for runners.
+
+Its own module rather than `test_runner_github`: `worker/tests` has a `test_runner_github` too, and both test folders
+are on `sys.path`, so a test importing helpers from that name may get the worker's module.
+"""
+
+from datetime import UTC, datetime, timedelta
+
+from fact.api.auth import pool_tokens
+from fact.core.github import BotIdentity, Installation, InstallationToken
+from fastapi import FastAPI
+
+REPO = "Kahncode/fact"
+TOKEN = "ghs_api_minted_31"  # noqa: S105 - fake
+T0 = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+class FakeApp:
+    def __init__(self) -> None:
+        self.minted: list[tuple[list[str], dict[str, str]]] = []
+        self.fresh: list[bool] = []
+
+    async def repositories_token(
+        self, full_names: list[str], permissions: dict[str, str], *, fresh: bool = False
+    ) -> InstallationToken:
+        self.minted.append((list(full_names), dict(permissions)))
+        self.fresh.append(fresh)
+        return InstallationToken(TOKEN, T0 + timedelta(hours=1), Installation(7, "Kahncode"))
+
+    async def bot_identity(self) -> BotIdentity:
+        return BotIdentity(slug="fact", name="fact[bot]", email="7+fact[bot]@users.noreply.github.com")
+
+
+async def runner_headers(app: FastAPI, pool: str) -> dict[str, str]:
+    """Return the headers of a runner of `pool`, with a fresh pool token."""
+    async with app.state.sessions() as session:
+        token = (await pool_tokens.create(session, pool, "test")).token
+    return {"Authorization": f"Bearer {token}", "X-Fact-Machine-Id": "machine-1"}

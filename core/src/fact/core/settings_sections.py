@@ -1,7 +1,7 @@
 """
 The sections of the factory settings (`fact.core.settings.Settings`), and a registered project's reference.
 
-The sections: Temporal, the API, the task sync, access, the interactive sessions, Claude, the worker, the factory,
+The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, the worker, the factory,
 upgrades, GitHub runners, Supabase and the artifact store.
 """
 
@@ -20,7 +20,9 @@ class _Section(BaseModel):
 class TemporalSettings(_Section):
     address: str = "localhost:7233"
     namespace: str = "default"
-    ui_url: str = "http://localhost:8233"  # Temporal Web UI, for run links
+    # Temporal's Web UI, for the run page's Open in Temporal (factory admins only); None: no link. Each environment sets
+    # it (`fact.yaml`: the one `fact dev` starts), the hosted factory none until one is hosted
+    ui_url: str | None = None
     retention_days: int = Field(default=30, ge=1)  # `fact dev` sets it on the namespace: closed histories go after it
     # A runner on another machine reaches the public frontend (`docs/spec/19-cloud.md`, How a runner connects): over
     # TLS, trusting only `ca_cert` (fact's own CA; None: the system's roots), checked against `server_name` (None: the
@@ -31,6 +33,12 @@ class TemporalSettings(_Section):
     jwt: bool = False
     # how long a Temporal JWT the API issues is valid (the API's setting)
     jwt_lifetime: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
+
+
+class UiSettings(_Section):
+    # The UI's public origin, which every run link fact writes outside itself points to (`<url>/projects/<project>/runs/
+    # <run id>`: the PR footer, the task's comments, notifications); None: no link. Each environment sets it
+    url: str | None = None
 
 
 class ApiSettings(_Section):
@@ -131,7 +139,7 @@ class SupabaseSettings(_Section):
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
     # The project's publishable (or legacy `anon`) key, public: sent as `apikey` when the session exchange reads the
     # account's GitHub identity from `<url>/auth/v1/user` (Supabase's gateway refuses a call without it)
-    api_key: str | None = None
+    publishable_key: str | None = None
 
 
 class S3Settings(_Section):

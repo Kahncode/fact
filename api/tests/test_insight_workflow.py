@@ -182,6 +182,16 @@ async def test_time_per_day_counts_each_run_on_the_day_it_ended(client: AsyncCli
     ]
     implement = body["stages"][0]
     assert [_spread(d["seconds"]) for d in implement["days"]] == [(112.5, 125.0, 137.5), (125.0, 150.0, 175.0), None]
+    # a day opens as many runs as it counts, `p` created before the window included
+    for day in body["time_days"]:
+        start = datetime.fromisoformat(day["day"]).replace(tzinfo=UTC)
+        params = {
+            "workflow_type": "task",
+            "ended_since": start.isoformat(),
+            "ended_until": (start + timedelta(days=1)).isoformat(),
+        }
+        response = await client.get("/api/v1/projects/fact/runs", params=params)
+        assert int(response.headers["X-Total-Count"]) == day["runs"], day["day"]
 
 
 @pytest.mark.usefixtures("seeded")

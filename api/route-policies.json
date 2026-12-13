@@ -205,6 +205,54 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/projects/{project}/benchmarks",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/benchmarks",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/benchmarks/compare",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/benchmarks/points",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/benchmarks/run",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}",
+    "class": "user",
+    "policy": "project(write, by_task(key))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}",
+    "class": "user",
+    "policy": "project(read, by_task(key))"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}/points",
+    "class": "user",
+    "policy": "project(read, by_task(key))"
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/projects/{project}/chats",
     "class": "user",
     "policy": "project(read, by_project(project))"
@@ -334,6 +382,12 @@
     "path": "/api/v1/projects/{project}/runs",
     "class": "user",
     "policy": "project(read, by_project(project), anonymous)"
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/projects/{project}/scorers/{name}/score",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
   },
   {
     "method": "POST",
@@ -504,12 +558,6 @@
     "policy": "runner(pool)"
   },
   {
-    "method": "GET",
-    "path": "/api/v1/runner/runs/{run_id}",
-    "class": "runner",
-    "policy": "runner(run)"
-  },
-  {
     "method": "POST",
     "path": "/api/v1/runner/runs/{run_id}/github-job/cancel",
     "class": "runner",
@@ -538,6 +586,12 @@
     "path": "/api/v1/runner/runs/{run_id}/run-token",
     "class": "runner",
     "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/score-targets",
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",
@@ -632,6 +686,18 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/scores",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/scores",
     "class": "runner",
     "policy": "runner(run)"
   },

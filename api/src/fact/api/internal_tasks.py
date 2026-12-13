@@ -15,7 +15,7 @@ from fact.api.mirror.store import find, link_runs
 from fact.core.logging import get_logger
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import internal_key, parse_key
-from fact.core.types import Priority, TaskType
+from fact.core.types import Complexity, Priority, TaskType
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -36,12 +36,14 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
     priority: Priority = "medium",
     subject: str | None = None,
     workflow: str | None = None,
+    labels: list[str] | None = None,
+    complexity: Complexity | None = None,
 ) -> MirroredTask:
     """
     Create internal task `fact:<project>/<name>`, ready at once, and commit it; return its row.
 
     `workflow` is the one its runs take (an AI edit's session task: `edit`); None: its project's `route` hook routes
-    each run.
+    each run. `labels` and `complexity`: a benchmark task's, copied (`fact.api.benchmark_tasks`).
     Raises ValueError when the key is not valid, and `InternalTaskExistsError` when the mirror already has it.
     """
     key = internal_key(project, name)
@@ -57,8 +59,9 @@ async def create_internal_task(  # noqa: PLR0913 - the task's own fields, all by
         minimal=False,
         title=title,
         state="open",
-        labels=[],
+        labels=list(labels or []),
         priority=priority,
+        complexity=complexity,
         work_type=work_type,
         body=body,
         subject=subject,

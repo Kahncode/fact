@@ -38,7 +38,7 @@ async def read_text(runner: Runner, handle: WorkspaceHandle, worktree: str, rela
     out: list[str] = []
     err: list[str] = []
     code = -1
-    stream = runner.exec(handle, ["sh", "-c", _READ, path], timeout=READ_TIMEOUT_S, merge_stderr=False)
+    stream = runner.exec(handle, [runner.fact_sh, "-c", _READ, path], timeout=READ_TIMEOUT_S, merge_stderr=False)
     async for item in stream:
         if isinstance(item, ExecLine):
             (err if item.stderr else out).append(item.text)

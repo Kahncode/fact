@@ -26,7 +26,7 @@ These cost more to keep than they catch; the diff shows them:
 - Constants, defaults, literal mappings and config values, ours or shipped (`fact.yaml`, `.fact/*`). Committed config gets one test that every file validates, never a test of its values.
 - Constructing a Pydantic model, dataclass or enum; field names; getters; one-line glue.
 - What a framework already guarantees: Pydantic validation, FastAPI 422s, SQLAlchemy, Typer parsing, httpx, Temporal itself.
-- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, cost comment, handoff note) gets one golden test per renderer.
+- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, handoff note) gets one golden test per renderer.
 - Private helpers already exercised through the public path.
 - Exact call order and exact mock arguments. Assert outcomes and the invariants the spec states ("`learn` runs before `mark_done`"), never the full sequence of calls.
 - Log lines, unless the log is the behavior (a token is never logged).
@@ -62,8 +62,9 @@ A test gives the same answer on every run, on every OS, under load:
 - A scan (`fact.core.secrets`) uses the betterleaks fact's sandbox image installs, or the one in `.tools/` (CI and `scripts/setup.py` install it there, or a developer once: `uv run python -I core/src/fact/core/betterleaks.py .tools`); the root `conftest.py` never lets a test download it.
 - A fixture that betterleaks would flag (it scans fact's repository in pre-commit and CI) is obviously fake text or built at runtime (`"ghp_" + "..."`). Never an inline allow comment (pre-commit and CI pass `--ignore-gitleaks-allow`) and never an entry in `.github/betterleaks.toml`, which is for known non-secrets outside tests.
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
+- A worker test that starts Temporal workers on the shared server starts them inside `temporal_env.holding_workers()`, as `standard_harness.workers` does. A test that pytest-timeout fails never leaves its `async with`. The autouse fixture `_no_abandoned_workers` (`worker/tests/conftest.py`) cancels its task, so its workers shut down, and replaces the server. The timed-out test then fails alone, and the next test can still register its workers on the same task queue.
 - A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
-- A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
+- A test that fails once without a code change is flaky: fix its cause, making it deterministic by the rules above. Never delete, skip, mark xfail, loosen its assertions or raise its timeout to make it pass, and never rerun until green: a test goes only when the behaviour it pins is gone (Adjust before adding), never because it is red.
 
 ## Paths
 

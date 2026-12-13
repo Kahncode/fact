@@ -63,7 +63,7 @@ function serve(edit: Schemas["CurrentEdit"], session = WAITING, run = RUN) {
       const started = { run_id: "r2", workflow_id: "w", workflow_type: "edit" };
       return response(201).json({
         key: "fact:_factory/edit-1",
-        run: { ...started, project: "_factory", temporal_url: "" },
+        run: { ...started, project: "_factory" },
         resumed: false,
       });
     }),

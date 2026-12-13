@@ -17,6 +17,7 @@ __all__ = [
     "APP_SLUG",
     "BRANCH_HEADS",
     "CANCEL_GITHUB_RUNNER",
+    "CHECKOUT_RESULT",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
     "COLLECT_COMMENTS",
@@ -38,11 +39,11 @@ __all__ = [
     "OPEN_CHANGE_SET",
     "OPEN_PLAN_PR",
     "POST_COMMENT",
-    "POST_COST_COMMENT",
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
     "READ_OPEN_TASKS",
+    "READ_SCORE_TARGETS",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
     "RECORD_MESSAGE",
@@ -50,6 +51,7 @@ __all__ = [
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_SLOT",
     "RECORD_RUN_STARTED",
+    "RECORD_SCORES",
     "RECORD_STEP_INSTRUCTIONS",
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
@@ -61,6 +63,7 @@ __all__ = [
     "SEED_HOME",
     "SHELL_STEP",
     "STEERING_DELIVERED",
+    "STORE_RESULT",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
     "WAIT_FOR_ANSWER",
@@ -104,6 +107,12 @@ PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
 # whether the run has a change at all: without one, the steps that check, review or ship it do nothing
 WORKSPACE_CHANGED = "workspace_changed"
+# a dry run's end: each repository's commits since its base as a git bundle in the artifact store (`fact.core.dry_run`)
+STORE_RESULT = "store_result"
+# a scoring run's workspace put at one scored run's result: its pushed head, or its base with its bundle applied
+CHECKOUT_RESULT = "checkout_result"
+READ_SCORE_TARGETS = "read_score_targets"  # what a scoring run scores: each scored run's facts (`fact.core.scorers`)
+RECORD_SCORES = "record_scores"  # a scoring run's scores, each scored run's through `PUT /runs/{id}/scores`
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
 # then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged
@@ -112,7 +121,6 @@ MERGE_PLAN_PR = "merge_plan_pr"
 # the tree of each clone's files as they are, uncommitted and untracked ones included: where a read-only step started
 WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
-POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"

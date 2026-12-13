@@ -6,8 +6,9 @@ slowest first; a page is `limit` runs after `offset`, and `count_rows` counts ev
 its task's title (from the task mirror), the stage it is at while active, and its change set's PRs, each with the
 change set's state and, once merged, how it merged (auto merged or human review, from its change set output).
 
-The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`, and
-`merged_since`, `merged_until` and `merged_by` for the change sets merged per day) are the
+The filters Insights links to (`version`, `stage`, attempts, `failed_stage`, `needed_person`, `merge`, `bucket`,
+`merged_since`, `merged_until` and `merged_by` for the change sets merged per day, `ended_since` and `ended_until` for
+how long a run takes and what a run costs, `cost_since` and `cost_until` for cost per day) are the
 expressions Insights counts with (`fact.api.run_predicates`); a version is a workflow version as Insights numbers it
 (`fact.api.insight_versions`).
 """
@@ -24,6 +25,8 @@ from fact.api.run_predicates import (
     Merge,
     MergedBy,
     attempts_between,
+    cost_between,
+    ended_between,
     failed_at,
     in_bucket,
     merge_review,
@@ -78,6 +81,10 @@ class ProjectRunFilter(BaseModel):
     merged_since: datetime | None = None  # a change set of the run merged at or after
     merged_until: datetime | None = None  # a change set of the run merged before
     merged_by: MergedBy | None = None  # a merged run a person acted on before the merge, or no one
+    ended_since: datetime | None = None  # ended at or after: How long a run takes and What a run costs count its day
+    ended_until: datetime | None = None  # ended before
+    cost_since: datetime | None = None  # a step cost per day counts ended at or after
+    cost_until: datetime | None = None  # a step cost per day counts ended before
     sort: RunSort | None = None  # the order; newest (active first) without
 
     @model_validator(mode="after")
@@ -146,11 +153,18 @@ def _insights_filters(scope: RunFilter) -> list[ColumnElement[bool]]:
     if scope.bucket is not None:
         found.append(in_bucket(scope.bucket))
     if any(value is not None for value in (scope.merged_since, scope.merged_until, scope.merged_by)):
-        since, until = (_utc(m) if m is not None else None for m in (scope.merged_since, scope.merged_until))
-        found.append(merged_between(since, until))
+        found.append(merged_between(*_bounds(scope.merged_since, scope.merged_until)))
     if scope.merged_by is not None:
         found.append(merged_by(scope.merged_by))
+    if scope.ended_since is not None or scope.ended_until is not None:
+        found.append(ended_between(*_bounds(scope.ended_since, scope.ended_until)))
+    if scope.cost_since is not None or scope.cost_until is not None:
+        found.append(cost_between(*_bounds(scope.cost_since, scope.cost_until)))
     return found
+
+
+def _bounds(since: datetime | None, until: datetime | None) -> tuple[datetime | None, datetime | None]:
+    return (_utc(since) if since is not None else None, _utc(until) if until is not None else None)
 
 
 async def _of_version(session: AsyncSession, scope: RunFilter) -> ColumnElement[bool] | None:

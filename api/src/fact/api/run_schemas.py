@@ -81,6 +81,9 @@ class StepUpdate(BaseModel):
     usage_partial: bool | None = None
     turns: int | None = Field(default=None, ge=0)  # agent steps: model calls over the whole session
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
+    # agent steps: what ran behind `harness` and `model`, as the harness reported it
+    harness_version: str | None = Field(default=None, max_length=100)
+    served_model: str | None = Field(default=None, max_length=100)
     log_ref: str | None = None
     transcript_ref: str | None = None
     changes_ref: str | None = None  # a writing step's `changes.json`: what its commits changed, with the diffs
@@ -103,6 +106,8 @@ class StepOut(BaseModel):
     outcome: str | None
     harness: str | None
     model: str | None
+    harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
+    served_model: str | None = None  # agent steps: the model the provider served, when the harness reported it
     queued_at: datetime | None
     started_at: datetime | None
     ended_at: datetime | None
@@ -145,6 +150,29 @@ class OutputOut(BaseModel):
     data: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+
+
+class ScoreIn(BaseModel):
+    """A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number."""
+
+    name: str = Field(min_length=1, max_length=100)
+    value: float = Field(allow_inf_nan=False)
+    scorer: str | None = Field(default=None, max_length=100)
+    scorer_version: str | None = Field(default=None, max_length=64)  # the config version of its scorer's `.fact/`
+    scoring_run_id: str | None = Field(default=None, max_length=32)  # the run that wrote it
+    note: str | None = Field(default=None, max_length=4000)  # a judge's reason
+
+
+class ScoreOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str
+    value: float
+    scorer: str | None
+    scorer_version: str | None
+    scoring_run_id: str | None
+    note: str | None
+    recorded_at: datetime
 
 
 class RunOut(BaseModel):
@@ -238,7 +266,7 @@ class RunDetail(RunOut):
     steps: list[StepOut]
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
-    temporal_url: str = ""  # the workflow in Temporal's Web UI
+    temporal_url: str = ""  # the workflow in Temporal's Web UI, for a factory admin alone; else ""
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks

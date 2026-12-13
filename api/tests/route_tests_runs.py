@@ -1,4 +1,4 @@
-"""The runs' routes (runs, steps, outputs, artifacts, upgrades) and the tests that cover them, for `test_routes.py`."""
+"""The runs' routes (runs, steps, outputs, scores, artifacts, upgrades) and the tests that cover them, for `test_routes.py`."""
 
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
@@ -62,6 +62,20 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
+    ("/api/v1/runs/{run_id}/scores", "PUT"): [
+        "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version",
+        "test_run_scores.test_a_run_token_scores_its_projects_runs_and_none_of_another_project",
+    ],
+    ("/api/v1/runs/{run_id}/scores", "GET"): [
+        "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version"
+    ],
+    ("/api/v1/runner/runs/{run_id}/score-targets", "GET"): [
+        "test_score_targets.test_score_targets_say_where_each_runs_result_is_and_scores_name_the_scoring_run",
+        "test_score_targets.test_score_targets_are_empty_for_a_run_that_scores_nothing",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/score", "POST"): [
+        "test_start_next_scoring.test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_another",
     ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",

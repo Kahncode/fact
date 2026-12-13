@@ -28,6 +28,7 @@ log = get_logger(__name__)
 
 SERVER_ERROR = 500
 RETRIES = 1  # one retry after the first failed call
+RUNTIME_MAX_CHARS = 100  # `steps.harness_version` and `steps.served_model`
 
 
 def _now() -> datetime:
@@ -80,14 +81,17 @@ class StepApi:
             log.warning("report_failed", what="create step", error="unexpected response body")
             return None
 
-    async def _patch_step(
+    async def _patch_step(  # noqa: PLR0913 - the runtime is keyword-only
         self,
         step_id: str,
         result: StepResult,
         log_ref: str | None,
         transcript_ref: str | None,
         started: datetime,
+        *,
+        runtime: dict[str, str | None] | None = None,
     ) -> None:
+        """`runtime`: an agent step's harness version and served model; each sent when known and within its column."""
         body: dict[str, Any] = {
             "status": StepStatus.FINISHED,
             "outcome": result.outcome,
@@ -100,6 +104,13 @@ class StepApi:
             body["log_ref"] = log_ref
         if transcript_ref is not None:
             body["transcript_ref"] = transcript_ref
+        for field, value in (runtime or {}).items():
+            if value is None:
+                continue
+            if len(value) > RUNTIME_MAX_CHARS:  # no version or model name: it would refuse the whole update
+                log.warning("report_skipped", what=f"step {field}", error=f"over {RUNTIME_MAX_CHARS} characters")
+                continue
+            body[field] = value
         await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
 
     async def send_inputs(

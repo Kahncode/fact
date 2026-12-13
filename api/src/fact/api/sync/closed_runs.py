@@ -14,7 +14,7 @@ more than `GRACE` ago is described in Temporal, in its project's namespace; a cl
 Any other error describing it (Temporal unreachable, a refusal, a timeout) leaves the run as it is.
 
 Each recorded end fires `run_ended`, which holds a failure-capped issue and fills the slot. What the run missed on its
-way out (task write-backs, the cost comment) is not retried.
+way out (task write-backs) is not retried.
 """
 
 from dataclasses import dataclass

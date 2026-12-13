@@ -1,8 +1,9 @@
 """
 `CheckpointSteps.limit_to` and `unlimit`: a read-only limit set inside another (a `converse` in a limited step).
 
-And the WIP commits a failed step's checkpoint makes: their message, and which the handoff note names; and what a
-writing step changed, recorded on its outputs as counts alone.
+And the WIP commits a writing step's checkpoint makes: their message, which the handoff note names (a failed step's
+only), and the warning a passed step that made one gets; and what a writing step changed, recorded on its outputs as
+counts alone.
 """
 
 from typing import Any, cast
@@ -66,13 +67,13 @@ async def test_a_read_only_limit_inside_a_path_limit_gives_it_back() -> None:
 @pytest.mark.parametrize(
     ("step", "stopped", "message"),
     [
-        (StepResult(outcome=StepOutcome.PASSED), False, ""),
+        (StepResult(outcome=StepOutcome.PASSED), False, "wip: implement #2 passed with uncommitted work"),
         (StepResult(outcome=StepOutcome.FAILED_ERROR), False, "wip: implement #2 ended failed_error, uncommitted work"),
         (None, True, "wip: implement #2 ended stopped, uncommitted work"),
         (None, False, "wip: implement #2 ended interrupted, uncommitted work"),
     ],
 )
-def test_only_a_step_that_did_not_pass_commits_its_work(
+def test_every_step_commits_its_work_named_by_its_outcome(
     step: StepResult | None,
     stopped: bool,  # noqa: FBT001 - a parametrize value
     message: str,
@@ -83,10 +84,39 @@ def test_only_a_step_that_did_not_pass_commits_its_work(
 def test_a_later_push_drops_the_wip_commit_it_built_on() -> None:
     checkpoints = CheckpointSteps(cast("Any", _Run()))
     wip = {"a/one": "w1", "a/two": "w2"}
-    checkpoints._note_wip(CheckpointResult(pushed=wip, wip=wip))  # noqa: SLF001
-    checkpoints._note_wip(CheckpointResult(pushed={"a/one": "c2"}))  # noqa: SLF001 - the next step committed on top
+    checkpoints._note_wip(CheckpointResult(pushed=wip, wip=wip), unfinished=True)  # noqa: SLF001
+    checkpoints._note_wip(CheckpointResult(pushed={"a/one": "c2"}), unfinished=True)  # noqa: SLF001 - committed on top
 
     assert checkpoints.wip == {"a/two": "w2"}
+
+
+def test_a_passed_step_s_wip_commit_is_not_unfinished_work() -> None:
+    checkpoints = CheckpointSteps(cast("Any", _Run()))
+    checkpoints._note_wip(CheckpointResult(pushed={"a/one": "w1"}, wip={"a/one": "w1"}), unfinished=True)  # noqa: SLF001
+    passed = CheckpointResult(pushed={"a/one": "w2"}, wip={"a/one": "w2"})
+    checkpoints._note_wip(passed, unfinished=False)  # noqa: SLF001 - the next step passed, leaving files uncommitted
+
+    assert checkpoints.wip == {}  # the handoff note names no unfinished work
+
+
+async def test_a_passed_step_that_left_work_uncommitted_gets_a_warning_on_its_row() -> None:
+    run = _Run()
+    checkpoints = CheckpointSteps(cast("Any", run))
+    checkpoints.committed = ("acme/widget",)
+    passed = StepResult(outcome=StepOutcome.PASSED, outputs={"step_id": "s-1", "warning": "earlier"})
+
+    recorded = await checkpoints.record_changes(passed)
+
+    warning = recorded.outputs["warning"]
+    assert warning.startswith("earlier\nthe step passed but left uncommitted work in acme/widget")
+    ((_, spec),) = run.recorded
+    assert isinstance(spec, StepOutcomeInput)
+    assert (spec.outputs, spec.changes_ref) == ({"warning": warning}, None)
+    failed = StepResult(outcome=StepOutcome.FAILED_ERROR)
+    assert await checkpoints.record_changes(failed) == failed  # its WIP commit is the handoff note's, no warning
+    checkpoints.committed = ()
+    clean = StepResult(outcome=StepOutcome.PASSED)
+    assert await checkpoints.record_changes(clean) == clean  # a clean tree: no commit, no warning
 
 
 async def test_a_step_s_changes_go_on_its_outputs_as_counts_and_on_its_row_as_the_artifact() -> None:

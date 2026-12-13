@@ -62,7 +62,7 @@ test("a task whose run asks a question is answered on the task's page, as in the
     run_id: "r1",
     notification_type: "gate_waiting",
     title: "gh:acme/app#1 waits for you at gate needs_human-1",
-    body: "Ship the plan?\n\nApprove or reject it in the inbox.",
+    body: "Ship the plan?",
     task_key: "gh:acme/app#1",
     link: null,
     gate_id: "needs_human-1",

@@ -8,6 +8,8 @@ import { RANGE_LABELS, RANGES, rangeStart, type Range } from "@/lib/insights";
 // workflow version, a stage reached and the attempts there, the failed stage, needed a person, how the change set
 // merged, the bucket and the sort: `?workflow=standard&stage=checks&failed_stage=checks&range=30d`. Change
 // sets merged per day links with `merged` (whether a person acted first), and then its range or day is the merge's.
+// How long a run takes and What a run costs link a day with `ended_day` (the runs that ended that UTC day), cost per
+// day with `cost_day` (the runs with a step in that day's cost); with either, the range counts that time too.
 
 export const RUN_STATUSES = ["queued", "running", "waiting", "finished"] as const;
 export const RUN_OUTCOMES = [
@@ -68,6 +70,10 @@ export interface RunsSearch {
   needed_person?: boolean | undefined;
   merge?: (typeof RUN_MERGES)[number] | undefined;
   bucket?: (typeof RUN_BUCKETS)[number] | undefined;
+  /** The runs that ended on one UTC day, `YYYY-MM-DD`, as How long a run takes and What a run costs count them. */
+  ended_day?: string | undefined;
+  /** The runs with a step in one UTC day's cost, `YYYY-MM-DD`, as cost per day counts them. */
+  cost_day?: string | undefined;
   /** Merged after a person acted, or with no one acting; `range` and `day` then count the merge's day. */
   merged?: (typeof RUN_MERGED_BY)[number] | undefined;
   /** The largest first; absent: in progress first, then the newest. */
@@ -79,6 +85,8 @@ export const INSIGHTS_KEYS = [
   "version",
   "range",
   "day",
+  "ended_day",
+  "cost_day",
   "stage",
   "attempts",
   "min_attempts",
@@ -153,6 +161,8 @@ export function parseRunsSearch(search: Record<string, unknown>): RunsSearch {
     page: Number.isInteger(page) && page > 1 ? page : undefined,
     range: oneOf(RANGES, search.range),
     day: utcDay(search.day),
+    ended_day: utcDay(search.ended_day),
+    cost_day: utcDay(search.cost_day),
     // A version is one workflow's, and attempts count at a stage: without them they mean nothing.
     version: workflow?.length === 1 ? count(search.version) : undefined,
     stage,
@@ -189,11 +199,30 @@ function earlier(a: string | null | undefined, b: string): string {
   return a && a < b ? a : b;
 }
 
+type Bounds = readonly [
+  "since" | "merged_since" | "ended_since" | "cost_since",
+  "until" | "merged_until" | "ended_until" | "cost_until",
+];
+
+const CREATED: Bounds = ["since", "until"];
+const MERGED: Bounds = ["merged_since", "merged_until"];
+const ENDED: Bounds = ["ended_since", "ended_until"];
+const COST: Bounds = ["cost_since", "cost_until"];
+
+/** Narrows the query's bounds `[since, until]` to one UTC day, `YYYY-MM-DD`. */
+function narrowToDay(query: RunsQuery, [since, until]: Bounds, day: string): void {
+  const start = new Date(`${day}T00:00:00Z`);
+  query[since] = later(query[since], start.toISOString());
+  start.setUTCDate(start.getUTCDate() + 1);
+  query[until] = earlier(query[until], start.toISOString());
+}
+
 /**
  * The `GET /api/v1/projects/{project}/runs` query for a page: one row more than the page shows, which says whether
  * another follows. `from` and `to` are whole local days on the run's creation time; `range` and `day` are UTC days,
- * as Insights counts them (`range` from its first day to now), on the merge's time with `merged`. Every date filter
- * narrows the others.
+ * as Insights counts them (`range` from its first day to now), on the merge's time with `merged`; `ended_day` and
+ * `cost_day` are UTC days on the run's end and its costed steps' ends, and `range` counts that time with them. Every
+ * date filter narrows the others.
  */
 export function runsQuery(search: RunsSearch, now: Date = new Date()): RunsQuery {
   const query: RunsQuery = {
@@ -207,18 +236,17 @@ export function runsQuery(search: RunsSearch, now: Date = new Date()): RunsQuery
   if (search.workflow?.length) query.workflow_type = search.workflow;
   if (search.from) query.since = new Date(localMidnight(search.from, 0)).toISOString();
   if (search.to) query.until = new Date(localMidnight(search.to, 1)).toISOString();
-  // Insights' range and day: on the run's creation, or with `merged` on its change set's merge.
-  const [since, until] = search.merged
-    ? (["merged_since", "merged_until"] as const)
-    : (["since", "until"] as const);
+  // Insights' day: on the run's creation, or with `merged` on its change set's merge; its range on the same time, or
+  // on the time `ended_day` or `cost_day` counts.
+  const created = search.merged ? MERGED : CREATED;
+  const ranged = search.ended_day ? ENDED : search.cost_day ? COST : created;
   if (search.merged) query.merged_by = search.merged;
-  if (search.range) query[since] = later(query[since], rangeStart(search.range, now).toISOString());
-  if (search.day) {
-    const start = new Date(`${search.day}T00:00:00Z`);
-    query[since] = later(query[since], start.toISOString());
-    start.setUTCDate(start.getUTCDate() + 1);
-    query[until] = earlier(query[until], start.toISOString());
+  if (search.range) {
+    query[ranged[0]] = later(query[ranged[0]], rangeStart(search.range, now).toISOString());
   }
+  if (search.day) narrowToDay(query, created, search.day);
+  if (search.ended_day) narrowToDay(query, ENDED, search.ended_day);
+  if (search.cost_day) narrowToDay(query, COST, search.cost_day);
   if (search.version !== undefined) query.version = search.version;
   if (search.stage !== undefined) query.stage = search.stage;
   if (search.attempts !== undefined) query.attempts = search.attempts;
@@ -241,6 +269,8 @@ const LABELS: Record<ChipKey, string> = {
   version: "Version",
   range: "Range",
   day: "Day",
+  ended_day: "Ended on",
+  cost_day: "Cost on",
   stage: "Stage",
   attempts: "Attempts",
   min_attempts: "Attempts at least",

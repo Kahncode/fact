@@ -5,8 +5,11 @@ data_dir: /data # the images' data folder; on `api` a Railway volume (artifacts,
 temporal:
   address: temporal.railway.internal:7236 # the internal frontend, on Railway's private network (deploy/temporal/config.yaml)
   namespace: default
-  ui_url: https://temporal-admin.sofact.dev # behind Cloudflare Access
   retention_days: 14
+# Every run link fact posts (PR footer, issue comments, notifications) points to the run's page here. No Temporal UI is
+# hosted yet, so `temporal.ui_url` is unset and the run page offers no Open in Temporal (`docs/deploy.md`)
+ui:
+  url: https://app.sofact.dev
 api:
   host: "::" # Railway's private network is IPv6; "::" takes IPv4 too
   port: 8000

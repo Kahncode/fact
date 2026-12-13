@@ -19,9 +19,6 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runner/runs/{run_id}/run-token", "POST"): [
         "test_run_scoped_routes.test_the_worker_gets_a_run_token_only_for_its_projects_run_of_that_workflow"
     ],
-    ("/api/v1/runner/runs/{run_id}", "GET"): [
-        "test_run_scoped_routes.test_the_bookkeeping_after_the_end_gets_through_within_the_grace"
-    ],
     ("/api/v1/auth/local/codes", "POST"): ["test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in"],
     ("/auth/local", "GET"): [
         "test_auth.test_the_sign_in_code_works_once_then_the_cookie_signs_in",

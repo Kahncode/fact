@@ -1,11 +1,11 @@
 """
 Factory settings, lowest to highest priority: defaults, fact.yaml, fact.<env>.yaml, .env, FACT_* variables.
 
-The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory
-project; every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's
-tasks run (default harness and model, step limits, its pools) is project config, `fact.core.project_config`, and each
-workflow's settings are its `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this
-machine serves, with each one's token and slots, is `runner.pools`.
+The factory's own runner pool is a factory setting (`pools`, `factory.runner_pool`) and serves only the factory project;
+every other pool is its project's, declared in its `.fact/project.yaml` (`fact.core.pools`). How a project's tasks run
+(step limits, its pools) is project config, `fact.core.project_config`, and each workflow's settings are its
+`.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this machine serves, with each one's
+token and slots, is `runner.pools`.
 
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """
@@ -32,6 +32,7 @@ from fact.core.settings_sections import (
     SupabaseSettings,
     TaskSyncSettings,
     TemporalSettings,
+    UiSettings,
     UpgradeSettings,
     WorkerSettings,
 )
@@ -157,6 +158,7 @@ class Settings(BaseSettings):
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     github_runners: GitHubRunnersSettings = Field(default_factory=GitHubRunnersSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
+    ui: UiSettings = Field(default_factory=UiSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)

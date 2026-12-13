@@ -44,6 +44,18 @@ async def _shared_temporal_server() -> AsyncIterator[None]:
     await temporal_env.shutdown()
 
 
+@pytest.fixture(autouse=True)
+async def _no_abandoned_workers() -> AsyncIterator[None]:
+    """
+    Unwind a test that pytest-timeout failed inside its workers' `async with`, so the next test can start its own.
+
+    Its run may hold the shared server's clock, so the server goes too: the next test starts a fresh one.
+    """
+    yield
+    if await temporal_env.unwind_abandoned():
+        await temporal_env.shutdown()
+
+
 @pytest.fixture
 def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
     config = tmp_path / "fact.yaml"

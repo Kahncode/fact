@@ -103,7 +103,9 @@ class RunWorkspace:
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
-            chat=cls.light_workspace and cls.planning,  # a session folder in its pool's shared light sandbox
+            # a session folder in its pool's shared light sandbox, which mounts the cache: never a dry run's
+            chat=cls.light_workspace and cls.planning and not self.input.dry,
+            dry=self.input.dry,  # each repository cut at its `base_sha`, no remote, no token (`fact.core.dry_run`)
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)

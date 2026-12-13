@@ -16,6 +16,8 @@ from typing import Any
 import httpx
 import typer
 from fact.cli.api_client import API, api_error, call_api
+from fact.core.run_links import run_link
+from fact.core.settings import get_settings
 
 app = typer.Typer(help="The scheduler: starts ready tasks on events while it is on.", no_args_is_help=True)
 
@@ -113,6 +115,7 @@ def run_next() -> None:
         for skipped in result.get("skipped", []):
             typer.echo(f"{pool}: skipped {skipped['task_key']}: {skipped['reason']}")
         for run in result.get("started", []):
-            typer.echo(f"{pool}: started {run['workflow_id']} ({run['temporal_url']})")
+            link = run_link(get_settings(), run["project"], run["run_id"]) or "no link: ui.url is not set"
+            typer.echo(f"{pool}: started {run['workflow_id']} ({link})")
         if not result.get("started"):
             typer.echo(f"{pool}: nothing started: {result.get('reason') or 'nothing ready'}")

@@ -81,7 +81,11 @@ class SteeringFakes(FakeActivities):
         self._call(AGENT_STEP, spec)
         self.running.set()
         await self.handed.wait()  # the person's instruction came while this session ran
-        if self.takes is not None and self.client is not None:  # it ends once the workflow saw what it took
+        # It ends once the workflow saw the delivery's result. Ended the moment the delivery completes, the step's end
+        # can reach the workflow first: it cancels the delivery it has not seen complete, and the legacy test server
+        # rejects a cancel of an activity it just completed (ACTIVITY_UNKNOWN), so the run hangs. The workflow is
+        # right either way: what a canceled delivery handed is settled from the events file (`steering_delivered`).
+        if self.takes is not None and self.client is not None:
             await until_seen(self.client.get_workflow_handle(activity.info().workflow_id), DELIVER_STEERING)
         if self.interrupted:
             msg = "the worker stopped during the implement session"

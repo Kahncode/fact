@@ -7,7 +7,6 @@ from fact.core.activity_contract import (
     AGENT_STEP,
     CHECKPOINT,
     OPEN_CHANGE_SET,
-    POST_COST_COMMENT,
     RECORD_RUN_FINISHED,
     REPORT_STATUS,
     SAVE_SESSION,
@@ -127,12 +126,9 @@ async def test_stop_in_review_keeps_the_pr_for_the_next_run() -> None:
     (note,) = fakes.of(WRITE_HANDOFF)
     assert (note.stage_id, note.prs, note.summary) == (REVIEW_STAGE, [PR], "")
     assert [s.stage_id for s in note.steps] == ["implement", "review", "learn", "classify"]
-    # the review wait tore the workspace down; the cost comment goes on the kept PR last, once the stop is recorded
+    # the review wait tore the workspace down
     assert _before(fakes, TEARDOWN_WORKSPACE, WRITE_HANDOFF)
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1
-    assert _before(fakes, RECORD_RUN_FINISHED, POST_COST_COMMENT)
-    (comment,) = fakes.of(POST_COST_COMMENT)
-    assert comment.prs == [PR]
 
     replayed = WorkflowHistory.from_json("run-stop-review", history.to_json())
     replayer = Replayer(workflows=[STANDARD], data_converter=pydantic_data_converter, workflow_runner=sandbox_runner())

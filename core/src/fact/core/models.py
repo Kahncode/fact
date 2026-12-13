@@ -1,7 +1,7 @@
 """
 ORM models: projects, runs and their records, notifications and the audit log.
 
-Projects, repositories, runs, run outputs, steps, notifications and the audit log; the task mirror (tasks and task
+Projects, repositories, runs, run outputs, run scores, steps, notifications and the audit log; the task mirror (tasks and task
 cursors, `fact.api.mirror`) is in `fact.core.task_mirror_models`, the scheduler switch and the pool locks in
 `fact.core.scheduler_models`, the column types they share in `fact.core.model_columns`; the users and their project
 access are in `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook
@@ -17,6 +17,7 @@ from typing import Any
 
 from fact.core.access_models import ProjectAccess, User  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.auth_models import PoolToken, SignInCode  # noqa: F401 (registers their tables on Base.metadata)
+from fact.core.benchmarks import BenchmarkTask  # noqa: F401 (registers the benchmark tables on Base.metadata)
 from fact.core.conversation_models import TaskMessage  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.db import Base
 from fact.core.enums import (
@@ -42,6 +43,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
     SchedulerSwitch,
     UsageGateAnswer,
 )
+from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.task_mirror_models import MirroredTask, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
@@ -177,6 +179,10 @@ class Run(Base):
     holds_slot: Mapped[bool] = mapped_column(Boolean, default=True, server_default=false(), index=True)
     # when the run, its long wait over with work to do, asked for a slot again: `start_next` grants the oldest first
     wants_slot_at: Mapped[datetime | None] = _ts()
+    # a dry run (`fact.core.dry_run`): it touches nothing outside it, and the API gives it no GitHub token or task write
+    dry: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # a scoring run's (`fact.core.scorers`): the runs it scores, its input (`RunInput.scores_runs`); None for any other
+    scores_runs: Mapped[list[str] | None] = mapped_column(JSON)
 
 
 class RunOutputRow(Base):
@@ -197,6 +203,30 @@ class RunOutputRow(Base):
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
+class RunScore(Base):
+    """
+    A score: a named number about a run, written any time after it ended (`21-experiments-and-benchmarks.md`, Measures).
+
+    One row per run, name, scorer and scorer version: writing the same again replaces its value. A changed scorer
+    (its version, the config version of the `.fact/` it ran from) starts a new series beside the old one.
+    """
+
+    __tablename__ = "run_scores"
+    __table_args__ = (
+        UniqueConstraint("run_id", "name", "scorer", "scorer_version", name="uq_run_scores_run_name_scorer_version"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)  # the scored run
+    name: Mapped[str] = mapped_column(String(100))  # whatever its scorer says: fact never knows the list
+    value: Mapped[float] = mapped_column(Float)
+    scorer: Mapped[str | None] = mapped_column(String(100))
+    scorer_version: Mapped[str | None] = mapped_column(String(64))
+    scoring_run_id: Mapped[str | None] = mapped_column(String(32))  # the run that wrote it
+    note: Mapped[str | None] = mapped_column(Text)  # a judge's reason
+    recorded_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
 class Step(Base):
     __tablename__ = "steps"
     __table_args__ = (UniqueConstraint("run_id", "stage_id", "attempt", name="uq_steps_run_stage_attempt"),)
@@ -211,6 +241,9 @@ class Step(Base):
     outcome: Mapped[str | None] = mapped_column(String(30))
     harness: Mapped[str | None] = mapped_column(String(50))
     model: Mapped[str | None] = mapped_column(String(100))
+    # agent steps: what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
+    harness_version: Mapped[str | None] = mapped_column(String(100))  # the harness CLI's version
+    served_model: Mapped[str | None] = mapped_column(String(100))  # the model the provider served
     queued_at: Mapped[datetime | None] = _ts()
     started_at: Mapped[datetime | None] = _ts()
     ended_at: Mapped[datetime | None] = _ts()

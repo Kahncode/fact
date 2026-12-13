@@ -26,7 +26,7 @@ $context
 
 ## Leaving work for later
 
-Filing a follow-up is the exception, held to a code review's bar: a real problem outside this task that you checked yourself and that is worth a person's time, such as the larger refactor behind a fix or what a design leads to. No nitpick, no speculation, nothing you did not check, and no restatement of the task. Most runs leave none: `[]` is the expected answer, and a fine one. What you do leave goes in `follow_ups` in your final answer, never in your summary or in the code. fact files all of a run's follow-ups as one idea issue when the run ends, one section each, which a person plans later; nothing starts by itself.
+Filing a follow-up is the exception, held to a code review's bar: a real problem outside this task that you checked yourself and that is worth a person's time, such as the larger refactor behind a fix or what a design leads to. No nitpick, no speculation, nothing you did not check, and no restatement of the task. What a static check could catch (a file or function over a limit, a lint or format rule, a dead export, a stale snapshot) is never filed as work to fix by hand: the follow-up worth filing is the check that catches it, run in CI and `scripts/check.py`, once. Most runs leave none: `[]` is the expected answer, and a fine one. What you do leave goes in `follow_ups` in your final answer, never in your summary or in the code. fact files all of a run's follow-ups as one idea issue when the run ends, one section each, which a person plans later; nothing starts by itself.
 
 Each has a conventional commit `title` and a markdown `body` written for a person who does not know that code. Open it in plain words with:
 

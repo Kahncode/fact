@@ -10,7 +10,9 @@ workspace (planning, onboarding), tagged `fact-sandbox/fact-stock/light:<hash>`.
 `docker` pool is one volume per set of repositories, `fact-repos-<project>.<pool>-<hash>` labeled `fact.repos`, mounted at
 `/repos` in each light container: a run sees no repository it may not read. `fact-harness` at a factory SHA is
 installed once per runner in a volume of its own, `fact-tools-harness-<sha>` labeled `fact.tools=harness`, mounted
-read-only in every run's container (`fact.worker.runners.sandbox_harness`).
+read-only in every run's container (`fact.worker.runners.sandbox_harness`), and the pinned betterleaks once per version
+and platform in `fact-tools-betterleaks-<version>-<platform>` labeled `fact.tools=betterleaks`
+(`fact.worker.runners.sandbox_tools`).
 A pool's shared light container, where its chats run (`fact-light-...`, labeled `fact.light`), is named in
 `fact.core.light_sandbox`.
 """
@@ -35,7 +37,9 @@ STOCK_PROJECT = "fact-stock"  # the project part of a stock sandbox's tag
 STOCK_SANDBOXES = Path(__file__).parent / "stock_sandboxes"
 REPOS_VOLUME_PREFIX = "fact-repos-"  # a `docker` pool's repository cache: `fact-repos-<project>.<pool>-<hash>`
 LABEL_REPOS = "fact.repos"  # `true` on every repository cache volume
+TOOLS_VOLUME_PREFIX = "fact-tools-"  # every tools volume: `fact-tools-<tool>-...`
 HARNESS_VOLUME_PREFIX = "fact-tools-harness-"  # `fact-harness` installed at a factory SHA: `fact-tools-harness-<sha>`
+BETTERLEAKS_VOLUME_PREFIX = "fact-tools-betterleaks-"  # `fact-tools-betterleaks-<version>-<platform>`
 LABEL_TOOLS = "fact.tools"  # the tool a tools volume holds: `betterleaks`, `harness`
 
 

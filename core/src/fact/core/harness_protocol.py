@@ -222,7 +222,8 @@ class HarnessResult(_Model):
     are the sandbox paths that hold the session: fact saves them over a long wait and puts them back at the same paths
     before a resume. `usage` covers the whole session, its cost None when the harness reported none. `detail` is the
     harness's own word for how the session stopped, for the step's log. `usage_windows` are the subscription usage
-    windows the agent reported (Claude Code's), for the runner's usage watch.
+    windows the agent reported (Claude Code's), for the runner's usage watch. `harness_version` and `served_model` are
+    what actually ran, recorded on the step beside the harness and model asked for; never guessed.
     """
 
     end: SessionEnd
@@ -240,6 +241,9 @@ class HarnessResult(_Model):
     live_reused: bool | None = None
     detail: str = ""
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
+    # what ran behind the request's harness and model, as the agent CLI reported them; None when it reported nothing
+    harness_version: str | None = None  # the agent CLI's own version (Claude Code's `2.1.331`)
+    served_model: str | None = None  # the model the provider served; the last one when it changed during the session
 
 
 def parse_event(line: str) -> HarnessEvent:

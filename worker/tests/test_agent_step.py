@@ -62,6 +62,19 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
     assert (await env.artifact(inputs["prompt_artifact"])) == request.prompt
 
 
+async def test_the_step_records_the_harness_version_and_served_model_its_harness_reported(env: Env) -> None:
+    await env.run(FakeHarness(result(harness_version="2.1.331", served_model="claude-opus-5-5")))
+    step = await env.step()
+    assert (step["harness"], step["model"]) == ("claude-code", "opus")  # what was asked
+    assert (step["harness_version"], step["served_model"]) == ("2.1.331", "claude-opus-5-5")  # what ran
+
+
+async def test_a_harness_reporting_neither_leaves_both_empty(env: Env) -> None:
+    await env.run(FakeHarness())
+    step = await env.step()
+    assert (step["harness_version"], step["served_model"]) == (None, None)
+
+
 async def test_each_step_runs_its_own_harness_value(env: Env) -> None:
     """Two steps of one run with different harness values: each its own command, model, arguments, tools, env."""
     glm, kimi = FakeHarness(folder=env.tmp_path / "glm"), FakeHarness(folder=env.tmp_path / "kimi")

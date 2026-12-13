@@ -26,6 +26,7 @@ from fact.api.planning_sessions import proposal_discarded
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
+from fact.core.benchmarks import Forced
 from fact.core.config_files import ConfigError
 from fact.core.enums import RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
@@ -74,6 +75,7 @@ class FoundTask:
     subject: Subject | None = None  # an internal task's subject project, when not its own
     works_for: ProjectRef | None = None  # an AI edit's subject: its pool runs it and its Insights count it
     onboarding_choices: dict[str, Any] | None = None  # an onboarding task's New project choices, as stored
+    forced: Forced | None = None  # a benchmark run's variant forced by Compare (`fact.api.benchmark_starts`)
 
 
 def workflow_id(task_key: str, n: int) -> str:
@@ -140,7 +142,9 @@ def counts_as_run() -> ColumnElement[bool]:
 
 
 def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
-    """Return the workflow's page in Temporal's Web UI, in its project's `namespace`."""
+    """Return the workflow's page in Temporal's Web UI, in its project's `namespace`; "" without `temporal.ui_url`."""
+    if not settings.temporal.ui_url:
+        return ""
     ns = quote(namespace, safe="")
     return f"{settings.temporal.ui_url.rstrip('/')}/namespaces/{ns}/workflows/{quote(wf_id, safe='')}"
 
@@ -215,8 +219,16 @@ async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTa
 
 
 def run_experiments(found: FoundTask, run_id: str) -> RunExperiments:
-    """Assign the run a variant or the default of each experiment its project declares; keep only the variants."""
-    return assign(found.config.experiments, run_id)
+    """
+    Assign the run a variant or the default of each experiment its project declares; keep only the variants.
+
+    A forced variant (`FoundTask.forced`) overrides its experiment's hash; one the config no longer declares is 409.
+    """
+    forced = (found.forced.experiment, found.forced.variant) if found.forced else None
+    try:
+        return assign(found.config.experiments, run_id, forced)
+    except ValueError as exc:
+        raise StartError(409, str(exc)) from exc
 
 
 def run_input(  # noqa: PLR0913 - the task and the run's own facts

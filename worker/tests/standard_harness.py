@@ -14,7 +14,7 @@ from standard_env import OPTIONS, PAST_CAP_QUEUE, POOL_QUEUE, RUNNER_QUEUE, WORK
 from standard_fakes import FakeActivities
 from standard_inputs import run_input
 from standard_results import agent_sessions, change_set_states, checks, finished  # noqa: F401 - re-exported
-from temporal_env import terminate_if_running, time_skipping_env
+from temporal_env import holding_workers, terminate_if_running, time_skipping_env
 from temporalio.client import Client, WorkflowHandle, WorkflowHistory
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Interceptor, Worker
@@ -55,7 +55,6 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.worktree_states,
         fakes.describe_change_set,
         fakes.open_change_set,
-        fakes.post_cost_comment,
         fakes.wait_for_ci,
         fakes.write_ci_logs,
         fakes.wait_for_review,
@@ -84,6 +83,7 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
     activities = [fn for fn in activities if activity_name(fn) not in replaced] + list(real)
     zones = by_zone(activities)  # each fake on the queue of its spec's zone, as the worker registers the real ones
     async with AsyncExitStack() as stack:
+        await stack.enter_async_context(holding_workers())  # a test the timeout fails still shuts them down
         workflows = Worker(
             client,
             task_queue=WORKFLOW_QUEUE,

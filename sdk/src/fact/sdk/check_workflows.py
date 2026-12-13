@@ -2,8 +2,8 @@
 The half of `fact.sdk.check` that reads imported workflows.
 
 Their manifests, the prompts and `Script` files they name, their step declarations (each agent session's harness a
-`Harness`, and one that can resume wherever a step resumes its session), and the `workflows` mapping of
-`.fact/project.yaml`.
+`Harness`, and one that can resume wherever a step resumes its session; each external `Script` its `dry`), and the
+`workflows` mapping of `.fact/project.yaml`.
 """
 
 import importlib.util
@@ -25,11 +25,12 @@ from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
-from fact.sdk.script import Script
+from fact.sdk.scorers import Scorer
+from fact.sdk.script import DRY_SELF, Script
 from fact.sdk.stages import declarations
 from fact.sdk.step_defaults import HARNESS
 from fact.sdk.steps import Agent
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 PROMPTS = "prompts"
 CHECKS: frozenset[str] = frozenset(get_args(Check)) - {"setup", FACT_CHECK}  # those two are the framework's
@@ -169,7 +170,7 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
 def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, PLR0912 - one rule per step type
     """Say what is wrong with the workflow's step declarations, each as a sentence."""
     found: list[str] = []
-    if cls.steps is FactWorkflow.steps:
+    if cls.steps is FactWorkflow.steps or cls.steps is Scorer.steps:
         found.append("defines no `steps` method")
     found += harness_problems(cls)
     for d in declarations(cls):
@@ -194,7 +195,29 @@ def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, P
                 found.append(f"{d.id}: max_ci_fixes must be 0 or more and max_base_syncs 1 or more")
         if isinstance(d, Script) and not (_is_model(d.input) and _is_model(d.output)):
             found.append(f"{d.id}: `input` and `output` must be pydantic models")
+        if isinstance(d, Script):
+            found += script_dry_problems(d)
     return found
+
+
+def script_dry_problems(script: Script[Any, Any]) -> list[str]:
+    """
+    Say what is wrong with how an external `Script` runs dry: it needs `dry`, "self" or an output matching `output`.
+
+    A dry run never reaches outside the run (`fact.sdk.dry_runs`), and fact cannot know what an external script does.
+    """
+    if not script.external:
+        return []
+    if script.dry is None:
+        how = "'self' (it reads `dry: true` from `FACT_CONTEXT`) or the output a dry run returns instead of running it"
+        return [f"{script.id}: `external=True` needs `dry`: {how}"]
+    if script.dry == DRY_SELF or not _is_model(script.output):
+        return []
+    try:
+        script.dry_output()
+    except ValidationError as exc:
+        return [f"{script.id}: its `dry` output does not match its `output` model: {exc.error_count()} errors"]
+    return []
 
 
 def workflow_problems(workflows: Sequence[type[FactWorkflow]], fact_dir: Path) -> list[Problem]:

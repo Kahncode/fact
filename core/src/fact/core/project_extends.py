@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 FACT_DIR = ".fact"
 PROJECT_FILE = "project.yaml"
 STOCK = "stock"  # `extends: stock`: fact's own `.fact/` at the factory SHA serving the project
-BASE_FOLDERS = ("workflows", "hooks", "prompts", "templates")  # what a base gives the project extending it
+BASE_FOLDERS = ("workflows", "scorers", "hooks", "prompts", "templates")  # what a base gives the project extending it
 REPOSITORY = r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$"  # GitHub's `owner/name`
 
 

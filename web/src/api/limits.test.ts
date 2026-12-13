@@ -30,6 +30,13 @@ const TYPED: Record<string, string[]> = {
 /** Limited fields no person types in the UI: picked, fixed, or sent by a runner, the worker or the service. */
 const NOT_TYPED = new Set([
   "BaseTokenIn.repository", // a runner's
+  // the benchmark routes have no UI yet (the Benchmarks view, in the Improve tab, comes later): move these to TYPED with it
+  "BenchmarkAdd.body",
+  "BenchmarkAdd.task_key",
+  "BenchmarkAdd.title",
+  "BenchmarkCompareAsk.experiment",
+  "BenchmarkCompareAsk.task_key",
+  "BenchmarkRunAsk.task_key",
   "Closing.reason", // the worker's
   "GitHubDispatchIn.repository", // the worker's
   "GitHubJobCancelIn.repository", // a runner's
@@ -45,6 +52,7 @@ const NOT_TYPED = new Set([
   "RecordedMessageIn.stage_id",
   "RefusalResolve.dedupe_key", // the worker's
   "RouteHoldsRelease.build_id", // the control worker's
+  "RouteHoldsRelease.fact_version",
   "RunTokenIn.project", // a runner's
   "RunTokenIn.workflow_id",
   "RunUpdate.config_version", // the worker's
@@ -56,6 +64,9 @@ const NOT_TYPED = new Set([
   "RunnerRefusal.title",
   "RunnerResolve.dedupe_key", // a runner's
   "StepCreate.name", // the worker's
+  "StepUpdate.harness_version", // the worker's
+  "StepUpdate.served_model",
+  "VersionRepositories-Input.config_version", // a runner's, with the version it loaded
   "fact__api__run_schemas__OutputIn.state", // the worker's
 ]);
 

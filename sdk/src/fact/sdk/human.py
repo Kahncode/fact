@@ -91,9 +91,11 @@ class HumanSteps(SteeringSteps):
 
         `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
         `gate_answered(gate.gate_id)`, then call `close_gate`. `waits` false leaves the run `running`: its other stages
-        go on.
+        go on. A dry run opens none: it ends `needs_human` (`RunEnded`).
         """
         stage_id = stage if isinstance(stage, str) else stage.id
+        if self.run.input.dry:  # asks no one: needing a person is its result (`fact.sdk.dry_runs`)
+            raise self.run.dry_runs.refuse_person(stage_id, details)
         attempt = self.run.next_attempt(stage_id)
         gate = OpenGate(
             gate_id=gate_id(stage_id, attempt),
@@ -177,14 +179,18 @@ class HumanSteps(SteeringSteps):
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
 
     def _gate_need(self, gate: OpenGate) -> str:
-        """Say what the gate needs, for the task's comment: its summary, and how to answer."""
+        """
+        Say what a gate asking no need needs, for the task's comment: its summary, and how to answer.
+
+        Only a gate with no `human_need` (onboarding's, checks out of fixes) is approved or rejected; `ask_person`
+        words its own comment by need (Done or Answer, or Stop).
+        """
         need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
         return f"{need} (approve or reject it in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
-        summary = str(gate.details.get("summary", ""))
-        answer = "Approve or reject it in the inbox."
-        body = f"{summary}\n\n{answer}" if summary else answer
+        """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""
+        body = str(gate.details.get("summary", ""))
         title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.stage})"
         await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 

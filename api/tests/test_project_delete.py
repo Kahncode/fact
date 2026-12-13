@@ -9,10 +9,11 @@ from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
 from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
+from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, RunScore, Step
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI
@@ -31,19 +32,30 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
     """
     Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
 
-    Its run has a step, an output, a message and two notifications; one instruction it took, one is pending.
+    Its run has a step, an output, a score, a message and two notifications; one instruction it took, one is pending.
+    A benchmark task, a point the run is of, a fill and the project's benchmark state.
     """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         key = f"gh:acme/{project}#1"
         run = Run(workflow_id=f"wf-{project}", project_id=project_id, task_key=key, workflow_type="std", status=status)
         user = User(supabase_id=f"u-{project}", created_at=datetime.now(UTC))
-        session.add_all([run, user])
+        point = BenchmarkPoint(project_id=project_id, task_key=key, config_version="c", fact_version="f")
+        session.add_all([run, user, point])
         await session.flush()
+        session.add_all(
+            [
+                BenchmarkRun(run_id=run.id, point_id=point.id),
+                BenchmarkTask(project_id=project_id, task_key=f"fact:{project}/bench-1"),
+                BenchmarkFill(project_id=project_id),
+                BenchmarkState(project_id=project_id),
+            ]
+        )
         session.add_all(
             [
                 Step(run_id=run.id, stage_id="implement", executor="agent"),
                 RunOutputRow(run_id=run.id, key="change_set", output_type="change_set"),
+                RunScore(run_id=run.id, name="quality", value=0.8, scorer="judge", scoring_run_id=run.id),
                 TaskMessage(
                     project_id=project_id,
                     task_key=key,
@@ -88,12 +100,18 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "runs": select(func.count()).select_from(Run).where(Run.project_id == project_id),
             "steps": select(func.count()).where(Step.run_id.in_(runs)),
             "outputs": select(func.count()).where(RunOutputRow.run_id.in_(runs)),
+            "scores": select(func.count()).where(RunScore.run_id.in_(runs)),
             "messages": select(func.count()).where(TaskMessage.run_id.in_(runs)),
             "notifications": select(func.count()).where(Notification.project_id == project_id),
             "tasks": select(func.count()).where(MirroredTask.project == project),
             "cursors": select(func.count()).where(TaskCursor.repo == f"acme/{project}"),
             "audit": select(func.count()).where(AuditEntry.project_id == project_id),
             "instructions": select(func.count()).where(PendingInstruction.project_id == project_id),
+            "benchmark_runs": select(func.count()).where(BenchmarkRun.run_id.in_(runs)),
+            **{
+                model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)
+                for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask)
+            },
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}
 

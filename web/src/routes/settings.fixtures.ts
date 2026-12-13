@@ -136,7 +136,6 @@ export function serve(state: State) {
         workflow_id: "w",
         workflow_type: "edit",
         project: "_factory",
-        temporal_url: "",
       };
       return response(201).json({ key: "fact:_factory/edit-1", run, resumed: false });
     }),

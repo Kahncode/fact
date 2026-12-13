@@ -44,7 +44,7 @@ async def commit_pending(git: WorkspaceGit, log: Callable[[str], None], message:
     """
     Commit whatever the clone holds uncommitted (staged, unstaged, untracked), without hooks; whether it did.
 
-    `message` is the commit's: a planning checkpoint's by default, or a failed step's uncommitted work
+    `message` is the commit's: a planning checkpoint's by default, or a writing step's uncommitted work
     (`CheckpointInput.wip`).
     """
     try:

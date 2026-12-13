@@ -1,7 +1,7 @@
 """
 A project's `.fact/` laid over its base (`extends` in `.fact/project.yaml`, `fact.core.project_extends`).
 
-`combine` builds the effective `.fact/`: the base's `workflows/`, `hooks/`, `prompts/` and `templates/`, then the
+`combine` builds the effective `.fact/`: the base's `workflows/`, `scorers/`, `hooks/`, `prompts/` and `templates/`, then the
 project's whole `.fact/` on top, so a project file at a base file's path replaces it whole and `project.yaml`,
 `repo.yaml`, `schedules/` and `sandboxes/` are only ever the project's. Its config version is `combined_version`: the
 base's tree hash and the project's `.fact/` tree hash together, so either moving makes a new version.

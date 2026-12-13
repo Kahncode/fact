@@ -106,6 +106,9 @@ class FactBetterleaks:
 class Runner(Protocol):
     task_queue: str  # the queue its handles name: the workers that reach its workspaces poll it
     fact_git: FactGit  # how fact runs its own git commands in its workspaces (`fact.worker.workspace_git`)
+    # the shell fact's own `sh -c` commands in its workspaces start by (reading and writing files in a container): an
+    # absolute path on `docker`, never looked up on the `PATH` the agent can write
+    fact_sh: str
     fact_betterleaks: Callable[[], FactBetterleaks]  # how it runs betterleaks there (the push check)
     # the URL each repository (`owner/repo`) is cloned from, its clones' `origin`: the only one a push with the write
     # token goes to (`fact.worker.git_push`)

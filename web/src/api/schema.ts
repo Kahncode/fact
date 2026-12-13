@@ -524,6 +524,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/benchmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Benchmark Tasks
+         * @description Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced.
+         */
+        get: operations["list_benchmark_tasks_api_v1_projects__project__benchmarks_get"];
+        put?: never;
+        /**
+         * Add Benchmark Task
+         * @description Add a benchmark task: a copy of a task of the project, or written by hand.
+         */
+        post: operations["add_benchmark_task_api_v1_projects__project__benchmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/compare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compare Benchmarks
+         * @description Fill one point per variant of the experiment, its default included, each with its variant forced.
+         */
+        post: operations["compare_benchmarks_api_v1_projects__project__benchmarks_compare_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Benchmark Points
+         * @description Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out.
+         */
+        get: operations["latest_benchmark_points_api_v1_projects__project__benchmarks_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Benchmarks
+         * @description Fill the current key's point of one benchmark task, or of every one; a full point is never run again.
+         */
+        post: operations["run_benchmarks_api_v1_projects__project__benchmarks_run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/tasks/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Benchmark Task
+         * @description Return the benchmark task with its latest point with no variant forced; 404 for none or a deleted one.
+         */
+        get: operations["read_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Benchmark Task
+         * @description Delete the benchmark task: it runs no more, and its runs and points stay as history.
+         */
+        delete: operations["delete_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/benchmarks/tasks/{key}/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Benchmark Task Points
+         * @description Return the benchmark task's points, oldest first: its timeline, comparisons included.
+         */
+        get: operations["benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/chats": {
         parameters: {
             query?: never;
@@ -953,6 +1081,26 @@ export interface paths {
         get: operations["list_project_runs_api_v1_projects__project__runs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/scorers/{name}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score Past Runs
+         * @description Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.
+         */
+        post: operations["score_past_runs_api_v1_projects__project__scorers__name__score_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1547,26 +1695,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/runs/{run_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Runner Run
-         * @description Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.
-         */
-        get: operations["runner_run_api_v1_runner_runs__run_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runner/runs/{run_id}/github-job/cancel": {
         parameters: {
             query?: never;
@@ -1661,6 +1789,26 @@ export interface paths {
          * @description Issue a token reaching only this run, for its control activities.
          */
         post: operations["issue_run_token_api_v1_runner_runs__run_id__run_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/score-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Score Targets
+         * @description Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+         */
+        get: operations["read_score_targets_api_v1_runner_runs__run_id__score_targets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1944,6 +2092,33 @@ export interface paths {
          *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scores
+         * @description Read the run's scores, by name then scorer.
+         */
+        get: operations["list_scores_api_v1_runs__run_id__scores_get"];
+        /**
+         * Record Scores
+         * @description Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).
+         *
+         *     A run token records only about a run of its own project, and is the scoring run of what it writes. Returns every
+         *     score of the run.
+         */
+        put: operations["record_scores_api_v1_runs__run_id__scores_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2792,6 +2967,90 @@ export interface components {
             token: string;
         };
         /**
+         * BenchmarkAdd
+         * @description A new benchmark task: a copy of `task_key`, or written by hand (`title`, `body` and the rest).
+         *
+         *     A copy takes the task's text, labels and base SHAs; `base_sha` given overrides the base of the repositories it
+         *     names. Written by hand, `base_sha` names every repository of the project.
+         */
+        BenchmarkAdd: {
+            /** Base Sha */
+            base_sha?: {
+                [key: string]: string;
+            };
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Complexity
+             * @default standard
+             * @enum {string}
+             */
+            complexity: "trivial" | "standard" | "complex";
+            /** Labels */
+            labels?: string[];
+            /** Task Key */
+            task_key?: string | null;
+            /** Title */
+            title?: string | null;
+            /**
+             * Work Type
+             * @default feature
+             * @enum {string}
+             */
+            work_type: "feature" | "chore" | "bug" | "onboard";
+        };
+        /**
+         * BenchmarkCompareAsk
+         * @description Compare: one point per variant of `experiment`, its default included, each with that variant forced.
+         */
+        BenchmarkCompareAsk: {
+            /** Experiment */
+            experiment: string;
+            /** Task Key */
+            task_key?: string | null;
+        };
+        /**
+         * BenchmarkRunAsk
+         * @description Run: fill the current key's point of one benchmark task (`task_key`), or of every one (None).
+         */
+        BenchmarkRunAsk: {
+            /** Task Key */
+            task_key?: string | null;
+        };
+        /**
+         * BenchmarkTaskOut
+         * @description A benchmark task: its copied text and routing fields, where each repository starts, and its latest point.
+         */
+        BenchmarkTaskOut: {
+            /** Base Sha */
+            base_sha?: {
+                [key: string]: string;
+            };
+            /** Body */
+            body: string;
+            /** Complexity */
+            complexity?: string | null;
+            /** Copied From */
+            copied_from?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Key */
+            key: string;
+            /** Labels */
+            labels?: string[];
+            latest?: components["schemas"]["PointOut"] | null;
+            /** Title */
+            title: string;
+            /** Work Type */
+            work_type?: string | null;
+        };
+        /**
          * Bucket
          * @description How a run ended, as Insights' runs per day stacks it.
          * @enum {string}
@@ -3125,6 +3384,23 @@ export interface components {
             runs: number;
             /** Success Rate */
             success_rate: number | null;
+        };
+        /**
+         * FillOut
+         * @description The project's open fill after a trigger: the points it runs, and what asked for it.
+         */
+        FillOut: {
+            /** Id */
+            id: number;
+            /** Points */
+            points: number[];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Triggers */
+            triggers: string[];
         };
         /** Fired */
         Fired: {
@@ -3861,7 +4137,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -3941,6 +4217,76 @@ export interface components {
             /** Key */
             key: string;
             run: components["schemas"]["RunStarted"];
+        };
+        /**
+         * PointOut
+         * @description One point of a benchmark task: its key, how full it is, and what its ended runs measured.
+         */
+        PointOut: {
+            /** Config Version */
+            config_version: string;
+            cost_usd?: components["schemas"]["PointSpread"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Experiment */
+            experiment?: string | null;
+            /** Fact Version */
+            fact_version: string;
+            /** Full */
+            full: boolean;
+            /** Id */
+            id: number;
+            machine_seconds?: components["schemas"]["PointSpread"] | null;
+            /** Repetitions */
+            repetitions: number;
+            /** Run Ids */
+            run_ids?: string[];
+            /** Running */
+            running: number;
+            /** Runs */
+            runs: number;
+            /** Runtime Versions */
+            runtime_versions?: components["schemas"]["PointRuntime"][];
+            /** Scores */
+            scores?: {
+                [key: string]: components["schemas"]["PointSpread"];
+            };
+            /** Succeeded */
+            succeeded: number;
+            /** Task Key */
+            task_key: string;
+            /** Variant */
+            variant?: string | null;
+            wall_seconds?: components["schemas"]["PointSpread"] | null;
+        };
+        /**
+         * PointRuntime
+         * @description What ran behind a harness name in a point's agent steps, as the harness reported it.
+         */
+        PointRuntime: {
+            /** Harness */
+            harness?: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
+            /** Served Model */
+            served_model?: string | null;
+        };
+        /**
+         * PointSpread
+         * @description A measure over a point's ended runs: its median, lowest and highest, over `count` runs that have it.
+         */
+        PointSpread: {
+            /** Count */
+            count: number;
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
         };
         /**
          * PoolLoad
@@ -4655,6 +5001,8 @@ export interface components {
         RouteHoldsRelease: {
             /** Build Id */
             build_id: string;
+            /** Fact Version */
+            fact_version?: string | null;
         };
         /** RouteHoldsReleased */
         RouteHoldsReleased: {
@@ -4981,8 +5329,6 @@ export interface components {
             project: string;
             /** Run Id */
             run_id: string;
-            /** Temporal Url */
-            temporal_url: string;
             /** Workflow Id */
             workflow_id: string;
             /** Workflow Type */
@@ -5014,7 +5360,7 @@ export interface components {
          * RunTrigger
          * @enum {string}
          */
-        RunTrigger: "manual" | "scheduler" | "plan";
+        RunTrigger: "manual" | "scheduler" | "plan" | "score" | "benchmark";
         /** RunUpdate */
         RunUpdate: {
             /** Config Version */
@@ -5215,6 +5561,137 @@ export interface components {
             on?: boolean | null;
             /** Switch */
             switch: boolean;
+        };
+        /**
+         * ScoreIn
+         * @description A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.
+         */
+        ScoreIn: {
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Scorer */
+            scorer?: string | null;
+            /** Scorer Version */
+            scorer_version?: string | null;
+            /** Scoring Run Id */
+            scoring_run_id?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** ScoreOut */
+        ScoreOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Scorer */
+            scorer: string | null;
+            /** Scorer Version */
+            scorer_version: string | null;
+            /** Scoring Run Id */
+            scoring_run_id: string | null;
+            /** Value */
+            value: number;
+        };
+        /**
+         * ScoreRange
+         * @description The runs that ended from `start` to `end` (UTC when naive), both included.
+         */
+        ScoreRange: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** ScoreStarted */
+        ScoreStarted: {
+            /** Scorer */
+            scorer: string;
+            /** Version */
+            version: string;
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * ScoreTarget
+         * @description A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).
+         */
+        ScoreTarget: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Dry
+             * @default false
+             */
+            dry: boolean;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Outputs */
+            outputs?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Results */
+            results?: components["schemas"]["TargetResult"][];
+            /** Run Id */
+            run_id: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Started At */
+            started_at?: string | null;
+            /** Steps */
+            steps?: components["schemas"]["TargetStep"][];
+            /** Task Key */
+            task_key: string;
+            /**
+             * Task Title
+             * @default
+             */
+            task_title: string;
+            /** Trigger */
+            trigger: string;
+            /** Workflow */
+            workflow: string;
+        };
+        /**
+         * ScorerSpec
+         * @description A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.
+         */
+        ScorerSpec: {
+            /**
+             * Batch
+             * @default 10
+             */
+            batch: number;
+            /** Name */
+            name: string;
+            /**
+             * Sample
+             * @default 0
+             */
+            sample: number;
         };
         /** SearchProject */
         SearchProject: {
@@ -5624,6 +6101,8 @@ export interface components {
             executor: string;
             /** Harness */
             harness: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Id */
             id: string;
             /** Inputs */
@@ -5650,6 +6129,8 @@ export interface components {
             queued_at: string | null;
             /** Run Id */
             run_id: string;
+            /** Served Model */
+            served_model?: string | null;
             /** Stage Id */
             stage_id: string;
             /** Started At */
@@ -5691,6 +6172,8 @@ export interface components {
             cost_usd?: number | string | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Inputs */
             inputs?: {
                 [key: string]: unknown;
@@ -5706,6 +6189,8 @@ export interface components {
             } | null;
             /** Peak Context Tokens */
             peak_context_tokens?: number | null;
+            /** Served Model */
+            served_model?: string | null;
             /** Started At */
             started_at?: string | null;
             status?: components["schemas"]["StepStatus"] | null;
@@ -5746,6 +6231,68 @@ export interface components {
             human_touches: number;
             /** Run Id */
             run_id: string;
+        };
+        /**
+         * TargetResult
+         * @description Where a scored run's result is in one repository.
+         *
+         *     A live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied
+         *     (`base` and `bundle`, an artifact key); neither: the run left no result there.
+         */
+        TargetResult: {
+            /** Base */
+            base?: string | null;
+            /** Bundle */
+            bundle?: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Head */
+            head?: string | null;
+        };
+        /**
+         * TargetStep
+         * @description One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.
+         */
+        TargetStep: {
+            /**
+             * Attempt
+             * @default 1
+             */
+            attempt: number;
+            /** Cost Usd */
+            cost_usd?: string | null;
+            /** Diff */
+            diff?: string | null;
+            /** Executor */
+            executor: string;
+            /** Harness */
+            harness?: string | null;
+            /** Log */
+            log?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Stage Id */
+            stage_id: string;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
+            /** Transcript */
+            transcript?: string | null;
+            /** Turns */
+            turns?: number | null;
         };
         /**
          * TaskDetail
@@ -6195,14 +6742,22 @@ export interface components {
         /** VersionRepositories */
         "VersionRepositories-Input": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Config Version */
+            config_version?: string | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
+            /** Scorers */
+            scorers?: components["schemas"]["ScorerSpec"][] | null;
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Config Version */
+            config_version?: string | null;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
+            /** Scorers */
+            scorers?: components["schemas"]["ScorerSpec"][] | null;
         };
         /** VersionStage */
         VersionStage: {
@@ -7395,6 +7950,269 @@ export interface operations {
             };
         };
     };
+    list_benchmark_tasks_api_v1_projects__project__benchmarks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkTaskOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_benchmark_task_api_v1_projects__project__benchmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkTaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    compare_benchmarks_api_v1_projects__project__benchmarks_compare_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkCompareAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    latest_benchmark_points_api_v1_projects__project__benchmarks_points_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_benchmarks_api_v1_projects__project__benchmarks_run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BenchmarkRunAsk"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkTaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkTaskOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_chats_api_v1_projects__project__chats_get: {
         parameters: {
             query?: never;
@@ -8100,6 +8918,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
@@ -8121,6 +8943,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunRow"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    score_past_runs_api_v1_projects__project__scorers__name__score_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreRange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreStarted"];
                 };
             };
             /** @description Validation Error */
@@ -9034,37 +9892,6 @@ export interface operations {
             };
         };
     };
-    runner_run_api_v1_runner_runs__run_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunDetail"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     cancel_github_job_api_v1_runner_runs__run_id__github_job_cancel_post: {
         parameters: {
             query?: never;
@@ -9238,6 +10065,37 @@ export interface operations {
             };
         };
     };
+    read_score_targets_api_v1_runner_runs__run_id__score_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreTarget"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     runner_run_status_api_v1_runner_runs__run_id__status_get: {
         parameters: {
             query?: never;
@@ -9330,6 +10188,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;
@@ -9750,6 +10612,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scores_api_v1_runs__run_id__scores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_scores_api_v1_runs__run_id__scores_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
                 };
             };
             /** @description Validation Error */

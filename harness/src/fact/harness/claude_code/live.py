@@ -243,6 +243,8 @@ async def _read_turn(turn: _Turn, collector: Collector, events: Events) -> tuple
         if not is_partial(message):
             _write_raw(line)
         echoed = echoed or (message is not None and turn.is_echo(message))
+        if message is not None and not echoed:  # the `init` of the turn comes before its echo
+            collector.take_init(message)
         if message is None or not echoed:  # what came before the echo of this turn's message is not this turn's
             continue
         collector.add(message)

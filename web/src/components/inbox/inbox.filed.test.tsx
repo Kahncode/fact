@@ -29,7 +29,6 @@ test("a filed planned task's item has Plan, which starts its planning and opens 
         run: {
           run_id: "p1",
           project: "demo",
-          temporal_url: "",
           workflow_id: "wf",
           workflow_type: "plan",
         },

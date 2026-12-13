@@ -8,7 +8,8 @@ answer comes through `--output-schema`, in the strict form Codex's model needs (
 resumes with `codex exec resume <id>`. Nothing waits on an approval (`approval_policy="never"`): Codex's sandbox decides
 what a command may do. Every `--json` line is printed on stdout as it comes (the raw transcript), translated into
 fact's events, and read into the result. Codex reports tokens but no cost, so the cost stays unknown, and has no turn
-limit, so `max_turns` is not applied.
+limit, so `max_turns` is not applied. Its version is what `codex --version` says, the model it ran on what the session's
+file records for its turns (`turn_context`): its `--json` events name neither.
 
 Its sandbox mode is the value's own when its arguments name one (`--sandbox <mode>`, `-c sandbox_mode=<mode>`), else
 the step's permission mode when it is one of Codex's modes, else from its tools: a value listing them gets
@@ -37,7 +38,7 @@ from fact.core.types import Usage
 from fact.harness.codex import sessions
 from fact.harness.codex.schema import answer_from, strict_schema
 from fact.harness.codex.stream import APPLY_PATCH, CREDENTIAL_RE, LIMIT_RE, Collector, EventTranslator, parse_line
-from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
+from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
 from fact.harness.protocol_io import Events
 
 API_KEY_ENV = "CODEX_API_KEY"  # what `codex exec` signs in with
@@ -186,6 +187,7 @@ async def run_codex(
     except HarnessError as exc:
         return HarnessResult(end="error", final_message=str(exc))
     home.mkdir(parents=True, exist_ok=True)  # Codex refuses a home that does not exist
+    version = await cli_version(list(command or _binary()), cwd, env)
     if schema_path is not None and request.answer_schema is not None:
         schema_path.write_text(json.dumps(strict_schema(request.answer_schema)), encoding="utf-8")
     earlier = (
@@ -211,7 +213,8 @@ async def run_codex(
     except BaseException:
         child.kill()
         raise
-    return protocol_result(collector, request, home, code, child.stderr_tail, earlier=earlier)
+    result = protocol_result(collector, request, home, code, child.stderr_tail, earlier=earlier)
+    return result.model_copy(update={"harness_version": version})
 
 
 def session_end(collector: Collector, answer: dict | None, exit_code: int, stderr: str) -> SessionEnd:
@@ -273,6 +276,7 @@ def protocol_result(  # noqa: PLR0913 - a resume's earlier usage is keyword-only
         session_files=[str(path)] if path is not None else [],
         usage=usage,
         denied_tools=collector.denials,
+        served_model=sessions.rollout_model(path, earlier),
         detail=(
             f"{collector.turns_completed} turn(s) completed, {usage.turns or 0} model calls,"
             f" peak context {usage.peak_context_tokens} tokens, exit code {exit_code}"

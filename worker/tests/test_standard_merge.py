@@ -7,10 +7,8 @@ from fact.core.activity_contract import (
     LABEL_CHANGE_SET,
     MERGE_CHANGE_SET,
     NOTIFY,
-    POST_COST_COMMENT,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
-    RECORD_RUN_FINISHED,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_REVIEW,
 )
@@ -64,7 +62,7 @@ async def test_run_succeeds_with_its_change_set_as_its_pr_ended_and_tears_down(
     assert answered.wait_seconds >= 0
 
 
-async def test_prs_ready_comes_before_the_wait_and_the_cost_comment_once_at_the_end() -> None:
+async def test_prs_ready_comes_before_the_wait() -> None:
     fakes = FakeActivities(merges=False)
     await run_standard(fakes, "run-pr-order")
 
@@ -77,8 +75,6 @@ async def test_prs_ready_comes_before_the_wait_and_the_cost_comment_once_at_the_
     )
     assert names.index(RECORD_GATE_OPENED) < wait
     assert ready < wait
-    assert names.count(POST_COST_COMMENT) == 1
-    assert names.index(POST_COST_COMMENT) > names.index(RECORD_RUN_FINISHED)  # covers every step
 
 
 async def test_a_failed_wait_ends_its_step_and_fails_the_run() -> None:
@@ -95,10 +91,6 @@ async def test_a_failed_wait_ends_its_step_and_fails_the_run() -> None:
     assert "wait_for_review is broken" in answered.note
     assert finished(fakes) == RunOutcome.FAILED
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # at the wait, whose branch holds every commit; none after it
-    (comment,) = fakes.of(POST_COST_COMMENT)  # a failed run with a PR still gets its cost, after the end is recorded
-    assert comment.prs == [PR]
-    names = [n for n, _ in fakes.calls]
-    assert names.index(POST_COST_COMMENT) > names.index(RECORD_RUN_FINISHED)
 
 
 def _prs_ready(fakes: FakeActivities) -> list[NotifyInput]:

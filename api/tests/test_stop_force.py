@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 import temporal_server
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.github import app as github_app
 from fact.core.models import Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -61,6 +61,8 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, github: FakeIssues
 ) -> None:
     app.state.temporal = _Connection(env.client)
+    settings = app.state.settings
+    app.state.settings = settings.model_copy(update={"ui": settings.ui.model_copy(update={"url": "http://fact.test"})})
     run_id = await _run(client, "run-force-1")
     handle = await env.client.start_workflow("waits", id="run-force-1", task_queue="no-worker-serves-this")
     step = {"stage_id": "implement", "executor": "agent", "attempt": 1, "started_at": "2026-01-01T00:00:00Z"}
@@ -89,6 +91,7 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     assert inbox == []  # a stopped run's failure no longer applies, and the stop sends no `task_held`
     assert github.labels(12) >= {"fact:needs-human", "fact:ready"}
     assert ("POST", "/repos/acme/app/issues/12/comments") in github.writes
+    assert f"http://fact.test/projects/{PROJECT}/runs/{run_id}" in github.comments[-1]  # the run page, not Temporal
 
 
 async def test_force_stop_records_a_run_already_gone_from_temporal(
@@ -103,3 +106,24 @@ async def test_force_stop_records_a_run_already_gone_from_temporal(
     assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
     assert (await client.get(f"/api/v1/runs/{run_id}")).json()["outcome"] == RunOutcome.STOPPED
     assert "fact:needs-human" in github.labels(12)
+
+
+async def test_force_stop_of_a_planning_run_leaves_its_task_alone(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, github: FakeIssues
+) -> None:
+    """A planning run's stop keeps its draft and tells its task nothing, as the workflow's own end would."""
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-force-3")
+    async with app.state.sessions() as session:
+        run = await session.get(Run, run_id)
+        assert run is not None
+        run.trigger = RunTrigger.PLAN
+        await session.commit()
+
+    stopped = await client.post(f"/api/v1/runs/{run_id}/stop", json={"force": True})
+
+    assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
+    assert stopped.json()["hold_error"] == ""
+    assert (await client.get(f"/api/v1/runs/{run_id}")).json()["outcome"] == RunOutcome.STOPPED
+    assert "fact:needs-human" not in github.labels(12)
+    assert ("POST", "/repos/acme/app/issues/12/comments") not in github.writes

@@ -9,7 +9,8 @@ calls `require_project_pool`: a pool token reaches its own pool's project. The r
 factory's own credential serves no pool. The factory project is on every pool (its AI edit runs on its subject's pool, and every pool's runners
 serve it), and a run working for another project (`Run.for_project_id`, an AI edit) is on that project's pool.
 A run token (`Caller.run_id`) reaches only its own run: `require_run_pool` and `require_artifact_pool` refuse (403) any
-other, `require_run_project` any other project than its run's, and `require_run_task` any task outside its run's
+other, `require_run_project` any other project than its run's, `require_project_run` (a run's scores) any run of
+another project, and `require_run_task` any task outside its run's
 project (an issue of another repository than the project's task repository, an internal task of another project); a
 pool token never writes a task (`require_run_task`). Every other caller that passed the route's class (the factory's own `service` credential) reaches any run and project.
 """
@@ -131,6 +132,12 @@ async def _run_project(session: AsyncSession, run_id: str) -> Project:
     return project
 
 
+async def require_project_run(request: Request, session: AsyncSession, run: Run) -> None:
+    """Refuse (403) a run token on a run of another project than its own run's: a scoring run scores its project's."""
+    if (own := caller_run(request)) is not None and (await _run_project(session, own)).id != run.project_id:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"a token of run {own} reaches only its project's runs")
+
+
 async def require_run_project(request: Request, session: AsyncSession, name: str) -> None:
     """Refuse (403) a run token on a project other than its run's, and a pool token on one of another pool."""
     if (own := caller_run(request)) is not None and (await _run_project(session, own)).name.lower() != name.lower():
@@ -150,7 +157,7 @@ async def require_run_project(request: Request, session: AsyncSession, name: str
 
 async def require_run_task(request: Request, session: AsyncSession, key: str) -> None:
     """
-    Refuse (403) a run token on a task outside its run's project, and a pool token on any task.
+    Refuse (403) a run token on a task outside its run's project, or of a dry run, and a pool token on any task.
 
     An internal task's key names its project; an issue must be in the repository the project's tasks come from.
     """
@@ -158,6 +165,8 @@ async def require_run_task(request: Request, session: AsyncSession, key: str) ->
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} write no task")
     if (own := caller_run(request)) is None:
         return
+    if (run := await session.get(Run, own)) is not None and run.dry:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"run {own} is a dry run: it writes no task")
     project = await _run_project(session, own)
     try:
         parsed = parse_key(key)

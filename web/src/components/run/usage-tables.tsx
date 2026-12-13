@@ -22,12 +22,12 @@ import {
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The run's usage (docs/spec/11-ui-and-notifications.md, Run detail): everything the PR's cost comment shows, from the
-// same computation (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total
-// row, or (a toggle, shown when the run used more than one) the same totals per harness and model. A cost the harness did not report is unknown, never $0; the total
+// The run's usage (docs/spec/11-ui-and-notifications.md, Run detail), from the same computation as Insights
+// (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming what ran
+// under it where that differs from what was asked (the models served, the harness versions). A cost the harness did not report is unknown, never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
-/** A count in its compact form (the exact value on hover), or `—` for none, as the comment shows them. */
+/** A count in its compact form (the exact value on hover), or `—` for none. */
 function amount(value: number | null): ReactNode {
   return value ? <CompactNumber value={value} /> : NONE;
 }
@@ -42,6 +42,26 @@ interface StepRow {
 interface RouteRow {
   id: string;
   usage: Usage;
+  /** What ran under the route where it differs from what was asked: the served models and harness versions. */
+  ran: string | null;
+}
+
+function distinct(values: readonly (string | null | undefined)[]): string[] {
+  return [...new Set(values.filter((value): value is string => Boolean(value)))];
+}
+
+/** The models served other than the one asked for, and the harness versions that ran, of a route's steps. */
+function ranUnder(steps: readonly Step[]): string | null {
+  const served = distinct(
+    steps.filter((step) => step.served_model !== step.model).map((step) => step.served_model),
+  );
+  const versions = distinct(steps.map((step) => step.harness_version));
+  const parts = [
+    served.length > 0 ? `served ${served.join(", ")}` : null,
+    versions.length > 0 ? `${steps[0]?.harness ?? "harness"} ${versions.join(", ")}` : null,
+  ];
+  const text = parts.filter(Boolean).join(" · ");
+  return text || null;
 }
 
 function cost(usage: Usage, isTotal: boolean): string {
@@ -148,7 +168,12 @@ const ROUTE_COLUMNS: Column<RouteRow>[] = [
   {
     id: "route",
     header: "Harness / model",
-    cell: (row) => row.id,
+    cell: (row) => (
+      <>
+        {row.id}
+        {row.ran && <div className="text-xs text-muted-foreground">{row.ran}</div>}
+      </>
+    ),
     sort: (row) => row.id,
     className: "whitespace-nowrap",
   },
@@ -162,7 +187,7 @@ const ROUTE_COLUMNS: Column<RouteRow>[] = [
   ...usageColumns<RouteRow>(() => true),
 ];
 
-/** The run's steps with usage, in the order the API lists them, as the comment lists them. */
+/** The run's steps with usage, in the order the API lists them. */
 function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
   const labels = new Map((run.manifest ?? []).map((stage) => [stage.id, stage.label]));
   return run.steps
@@ -195,6 +220,7 @@ export function UsageSection({
   const routes = [...byRoute(rows.map((row) => row.usage)).entries()].map(([name, group]) => ({
     id: name,
     usage: total(group),
+    ran: ranUnder(rows.flatMap((row) => (row.step && row.usage.route === name ? [row.step] : []))),
   }));
   // with one harness and model its table is the total row again
   const shown = routes.length > 1 ? view : "step";

@@ -81,6 +81,7 @@ class LocalRunner(LocalClones):
         self._github = github
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
+        self.fact_sh = shutil.which("sh") or "sh"  # unused so far: fact reads and writes local files directly
         self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
@@ -150,7 +151,7 @@ class LocalRunner(LocalClones):
                 return None
             repos[repo.full_name] = str(clone)
             branches[repo.full_name] = branch
-        return self._handle(spec.run_id, root, repos, branches)
+        return self._handle(spec.run_id, root, repos, branches).model_copy(update={"dry": spec.dry})
 
     async def _prepare(self, spec: WorkspaceSpec, root: Path) -> WorkspaceHandle:
         await self._remove(root)  # a retry after a crash mid-prepare finds this run's own half-made workspace
@@ -163,7 +164,9 @@ class LocalRunner(LocalClones):
             for repo in spec.repos:
                 clone = root / folder(repo.full_name)
                 repos[repo.full_name] = str(clone)
-                if spec.light:
+                if spec.dry:
+                    branches[repo.full_name] = await self._dry_worktree(repo, clone)
+                elif spec.light:
                     branches[repo.full_name] = await self._worktree(repo, clone, blobless=spec.shallow)
                 else:
                     branches[repo.full_name] = await self._clone(repo, clone, shallow=spec.shallow)
@@ -172,7 +175,7 @@ class LocalRunner(LocalClones):
             await self._remove(root)
             raise
         log.info("workspace_ready", run_id=spec.run_id, root=str(root), repos=list(repos), branches=branches)
-        return self._handle(spec.run_id, root, repos, branches)
+        return self._handle(spec.run_id, root, repos, branches).model_copy(update={"dry": spec.dry})
 
     def exec(  # noqa: PLR0913 - options are keyword-only
         self,

@@ -404,9 +404,10 @@ jobs:
         run: uv run --no-project python scripts/deploy_changes.py ${{ github.event.before }} ${{ github.sha }} >> "$GITHUB_OUTPUT"
 
   deploy:
-    # Applies .railway/ with `api` and `sync` at the pushed commit, which Railway builds and deploys (migrations first,
-    # `api`'s preDeploy), and waits until the API runs it; `.railway/` changes in the same push apply with it, once.
-    # The control worker is not redeployed: it follows the API's version (M5.4).
+    # Applies .railway/ (configuration only), then deploys the pushed commit to `api` and `sync` with `railway redeploy
+    # --commit`, which Railway builds and deploys (migrations first, `api`'s preDeploy), and waits until the API runs
+    # it; `.railway/` changes in the same push apply with it, once. `control-worker` and `temporal` are deployed only
+    # when their image changed: the control worker follows the API's version (M5.4).
     needs: [changes, check, postgres, web, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest
