@@ -74,7 +74,6 @@ test("once the run ended, Restart starts a new run of the onboarding task", asyn
         workflow_id: "run-2",
         workflow_type: "onboard",
         project: "_factory",
-        temporal_url: "",
       });
     }),
   );

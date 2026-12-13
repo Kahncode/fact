@@ -34,7 +34,6 @@ from fact.api.run_start import (
     latest_handoff,
     run_input,
     run_number,
-    temporal_link,
     workflow_type,
 )
 from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
@@ -51,6 +50,7 @@ from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import project_pool
+from fact.core.run_links import run_link
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -88,7 +88,6 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-    temporal_url: str
 
 
 async def _routed(  # noqa: PLR0913 - the start's facts
@@ -196,7 +195,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
-        link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
+        link, started_by = run_link(settings, found.ref.name, run.id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         spec = run_input(
             found,
@@ -247,5 +246,4 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         workflow_id=run.workflow_id,
         workflow_type=wf_type,
         project=found.ref.name,
-        temporal_url=temporal_link(settings, namespace, run.workflow_id),
     )

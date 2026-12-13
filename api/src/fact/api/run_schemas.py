@@ -266,7 +266,7 @@ class RunDetail(RunOut):
     steps: list[StepOut]
     task_title: str | None = None  # from the task mirror; None before its task is mirrored
     task_url: str | None = None  # the task's page in its tracker; None for an internal task
-    temporal_url: str = ""  # the workflow in Temporal's Web UI
+    temporal_url: str = ""  # the workflow in Temporal's Web UI, for a factory admin alone; else ""
     prs: list[RunPR] = Field(default_factory=list)
     handoff_ref: str | None = None  # the artifact key of the handoff note the run left at its end, once written
     needs: TaskNeeds | None = None  # what the run needs from a person; None when nothing asks

@@ -133,7 +133,6 @@ test("the task's newest run, failed, starts the task again with Run now", async 
       return response(201).json({
         project: "demo",
         run_id: "r2",
-        temporal_url: "",
         workflow_id: "run-gh-12-2",
         workflow_type: "standard",
       });

@@ -389,9 +389,13 @@ purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or *
 
 Cloudflare Access for `temporal-admin.sofact.dev` comes with the Tunnel to `temporal-ui` (Not built yet, above): no
 Temporal UI is hosted until then, so there is no `temporal-admin` record. Delete one left from an earlier setup: it
-points at a Railway domain no service holds any more (Railway answers `Application not found`). Until the Tunnel
-exists, the Temporal links fact posts (`temporal.ui_url` in `fact.production.yaml`, such as the issue's "fact started
-run" comment) lead nowhere; follow a run on its page in the UI instead.
+points at a Railway domain no service holds any more (Railway answers `Application not found`).
+
+Every run link fact posts (the PR footer, the issue's "fact started run" comment, follow-up ideas, notifications)
+points to the run's page in the UI, `<ui.url>/projects/<project>/runs/<run id>`: `fact.production.yaml` sets
+`ui.url: https://app.sofact.dev`, the UI's public origin; without it fact posts no run link. fact never posts a
+Temporal link. A run page offers **Open in Temporal** to factory admins alone, and only once `temporal.ui_url` is set:
+`fact.production.yaml` leaves it unset until the Tunnel exists, then set it to `https://temporal-admin.sofact.dev`.
 
 ## 8. Accounts and signing in
 
