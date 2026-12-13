@@ -82,7 +82,7 @@ async def read_bytes(runner: Runner, handle: WorkspaceHandle, path: str, offset:
     out: list[str] = []
     err: list[str] = []
     code = -1
-    argv = ["sh", "-c", _READ, path, str(offset + 1)]
+    argv = [runner.fact_sh, "-c", _READ, path, str(offset + 1)]
     async for item in runner.exec(handle, argv, timeout=IO_TIMEOUT_S, merge_stderr=False):
         if isinstance(item, ExecLine):
             (err if item.stderr else out).append(item.text)
@@ -119,7 +119,7 @@ async def write_bytes(runner: Runner, handle: WorkspaceHandle, path: str, data: 
         return
     output: list[str] = []
     code = -1
-    async for item in runner.exec(handle, ["sh", "-c", _WRITE, path], timeout=IO_TIMEOUT_S, stdin=data):
+    async for item in runner.exec(handle, [runner.fact_sh, "-c", _WRITE, path], timeout=IO_TIMEOUT_S, stdin=data):
         if isinstance(item, ExecExit):
             code = item.exit_code
         elif isinstance(item, ExecLine):
@@ -136,7 +136,7 @@ async def append_bytes(runner: Runner, handle: WorkspaceHandle, path: str, data:
         return
     output: list[str] = []
     code = -1
-    async for item in runner.exec(handle, ["sh", "-c", _APPEND, path], timeout=IO_TIMEOUT_S, stdin=data):
+    async for item in runner.exec(handle, [runner.fact_sh, "-c", _APPEND, path], timeout=IO_TIMEOUT_S, stdin=data):
         if isinstance(item, ExecExit):
             code = item.exit_code
         elif isinstance(item, ExecLine):

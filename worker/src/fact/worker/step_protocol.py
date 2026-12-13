@@ -82,7 +82,7 @@ async def prepare_folder(  # noqa: PLR0913 - the file names are keyword-only
     if local(runner):
         await asyncio.to_thread(_fresh_local, Path(folder), input_json, input_file, events_file)
         return
-    await _sh(runner, handle, ["sh", "-c", _FRESH, folder, input_file, events_file], input_json, folder)
+    await _sh(runner, handle, [runner.fact_sh, "-c", _FRESH, folder, input_file, events_file], input_json, folder)
 
 
 async def write_file(runner: Runner, handle: WorkspaceHandle, folder: str, name: str, text: str) -> None:
@@ -91,7 +91,7 @@ async def write_file(runner: Runner, handle: WorkspaceHandle, folder: str, name:
         await asyncio.to_thread(_write_local, Path(folder) / name, text)
         return
     path = str(PurePosixPath(folder, name))
-    await _sh(runner, handle, ["sh", "-c", _WRITE, path], text, path)
+    await _sh(runner, handle, [runner.fact_sh, "-c", _WRITE, path], text, path)
 
 
 async def _sh(runner: Runner, handle: WorkspaceHandle, argv: list[str], stdin: str, target: str) -> None:

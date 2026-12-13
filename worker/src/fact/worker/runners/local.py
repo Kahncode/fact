@@ -81,6 +81,7 @@ class LocalRunner(LocalClones):
         self._github = github
         self._factory_root = factory_root
         self.fact_git = FactGit((shutil.which("git") or "git",), clone_overrides(os.devnull))
+        self.fact_sh = shutil.which("sh") or "sh"  # unused so far: fact reads and writes local files directly
         self.fact_betterleaks = functools.partial(host_betterleaks, self.fact_git.command[0])  # for the push check
 
     def on_pool(self, pool: str, machine: str | None = None) -> LocalRunner:
