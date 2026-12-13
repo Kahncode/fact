@@ -51,7 +51,7 @@ async function openStage(name: RegExp) {
   return within(screen.getByRole("complementary", { name: /^Stage / }));
 }
 
-test("the Runs tile, a day's bar or column and a legend entry link to their runs in the workflow, version and range", async () => {
+test("the Runs tile and the per-run charts link to their runs in the workflow, version and range; the per-day charts to every version's", async () => {
   serve();
   open();
 
@@ -59,18 +59,18 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
   expect(drillOf(runs.getByRole("link"))).toEqual(SCOPE);
   expect(within(screen.getByRole("group", { name: "Succeeded" })).queryByRole("link")).toBeNull();
 
+  // the runs and merges of every version, as the per-day charts count them
+  const everyVersion = { path: SCOPE.path, workflow: SCOPE.workflow, range: SCOPE.range };
   const perDay = region("Runs per day");
   expect(drillOf(perDay.getByRole("link", { name: "Nov 28, Other: 1 runs" }))).toEqual({
-    ...SCOPE,
+    ...everyVersion,
     day: "2026-11-28",
     bucket: "other",
   });
   expect(drillOf(perDay.getByRole("link", { name: /^Auto merged/ }))).toEqual({
-    ...SCOPE,
+    ...everyVersion,
     bucket: "auto_merged",
   });
-  // the merges of every version, as the chart counts them
-  const everyVersion = { path: SCOPE.path, workflow: SCOPE.workflow, range: SCOPE.range };
   const merged = region("Change sets merged per day");
   expect(
     drillOf(merged.getByRole("link", { name: "Nov 27, No human action: 1 change sets" })),
