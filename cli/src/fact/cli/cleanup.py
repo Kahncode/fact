@@ -7,7 +7,8 @@ the `.trash-` folders an earlier cleanup could not delete, and the records of pr
 removed factory pins leave `git worktree list`. Ended runs (`fact.cli.retention`): the files of every run that has
 ended; open runs are never touched. The chats' sandboxes (`fact.cli.light_cleanup`): their session folders of those
 runs, and the shared light containers nothing uses. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes
-of those runs and the sandbox images no remaining project version names. `--older-than` is only a cutoff: it keeps the files and
+of those runs, the sandbox images no remaining project version names and the tools volumes (`fact-harness`,
+betterleaks) of versions no remaining factory pin uses. `--older-than` is only a cutoff: it keeps the files and
 sandboxes of runs that ended more recently. `--dry-run` prints what it would do and changes nothing.
 """
 

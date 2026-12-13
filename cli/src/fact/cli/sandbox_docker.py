@@ -8,7 +8,15 @@ import subprocess
 from dataclasses import dataclass
 
 from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, LIGHT_PREFIX, SESSIONS
-from fact.core.sandboxes import CONTAINER_PREFIX, IMAGE_PREFIX, LABEL_RUN, LABEL_SANDBOX, VOLUME_PREFIX
+from fact.core.sandboxes import (
+    CONTAINER_PREFIX,
+    IMAGE_PREFIX,
+    LABEL_RUN,
+    LABEL_SANDBOX,
+    LABEL_TOOLS,
+    TOOLS_VOLUME_PREFIX,
+    VOLUME_PREFIX,
+)
 
 DOCKER = "docker"  # the CLI, found on PATH
 TIMEOUT_S = 300.0
@@ -59,10 +67,16 @@ class Container:
 class Volume:
     name: str
     run_label: str
+    tools_label: str = ""  # its `fact.tools` label: the tool a tools volume holds
 
     @property
     def run_id(self) -> str | None:
         return _run_id(self.name, self.run_label, VOLUME_PREFIX)
+
+    @property
+    def is_tools(self) -> bool:
+        """A tools volume fact fills (`fact-tools-<tool>-...`), by its `fact.tools` label or its name."""
+        return bool(self.tools_label) or self.name.startswith(TOOLS_VOLUME_PREFIX)
 
 
 @dataclass(frozen=True)
@@ -121,8 +135,8 @@ class DockerCli:
         return [Container(*_fields(line, 3)) for line in lines]
 
     def volumes(self) -> list[Volume]:
-        lines = self._docker("volume", "ls", "--format", f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}')
-        return [Volume(*_fields(line, 2)) for line in lines]
+        fmt = f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}\t{{{{.Label "{LABEL_TOOLS}"}}}}'
+        return [Volume(*_fields(line, 3)) for line in self._docker("volume", "ls", "--format", fmt)]
 
     def light_containers(self) -> list[LightContainer]:
         """Every shared light container (`fact.core.light_sandbox`), by its label or its name, with its state."""
