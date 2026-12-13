@@ -16,10 +16,20 @@ const AT_BOTTOM_PX = 8;
 
 type Observe = typeof observeElementRect<HTMLDivElement>;
 
-// Before layout (or without any, as in tests) the element measures 0: lay out a screenful meanwhile.
+// The virtualizer measures the element's border box, and the rows start inside its padding: following to the last
+// row would stop short of the bottom by the border and the padding, never at it, and stop following. Its content
+// height lands the last row's end on the bottom. Before layout (or without any, as in tests) the element measures 0:
+// lay out a screenful meanwhile.
 const observe: Observe = (instance, cb) =>
   observeElementRect(instance, (rect) => {
-    cb(rect.height > 0 ? rect : { width: rect.width, height: window.innerHeight });
+    const element = instance.scrollElement;
+    if (rect.height === 0 || !element) {
+      cb({ width: rect.width, height: window.innerHeight });
+      return;
+    }
+    const style = getComputedStyle(element);
+    const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+    cb({ width: rect.width, height: element.clientHeight - padding });
   });
 
 export function VirtualList({
