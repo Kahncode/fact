@@ -31,6 +31,8 @@ from temporalio.worker import Worker
 
 pytestmark = pytest.mark.usefixtures("runs_local")  # these runners run their pools `local`
 
+WINDOWS_MAX_PATH = 260
+
 
 @pytest.fixture
 def home(tmp_path: Path) -> HomeRepo:
@@ -58,6 +60,24 @@ async def test_loads_workflows_pinned_to_the_default_branch(
     tree = _git("rev-parse", f"{sha}:.fact", cwd=loaded.checkout)
     assert (loaded.config_version, loaded.version) == (tree, f"{'f' * 12}+{tree}")
     assert loaded.task_queue == loaded.deployment_name == f"wf-{project}"
+
+
+async def test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit(
+    tmp_path: Path, home: HomeRepo, runner: LocalRunner
+) -> None:
+    sha = home.push({".fact/workflows/hello.py": HELLO})
+    project = _project()
+    # a runner's data dir under a user name such as `José` and deep enough that the clone's pack files pass 260
+    # characters (MAX_PATH), while the checkout and its `.fact/` files stay under it
+    folder = tmp_path / "José data"
+    pad = WINDOWS_MAX_PATH - 30 - len(str(folder / "x" / "projects" / project / sha))
+    pinned_dir = folder / ("p" * pad)
+
+    loaded = await load_project(project, HOME, runner.remote_url, pinned_dir, "f" * 40)
+
+    assert loaded.home_sha == sha
+    assert [cls.__name__ for cls in loaded.workflows] == ["Hello"]
+    assert max(len(str(p)) for p in (loaded.checkout / ".git" / "objects" / "pack").iterdir()) > WINDOWS_MAX_PATH
 
 
 async def test_reuses_the_checkout_and_follows_new_commits(
