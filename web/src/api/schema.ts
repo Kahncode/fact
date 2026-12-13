@@ -1423,6 +1423,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/runner/projects/{project}/base-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Base Token
+         * @description Mint a read token of a project's base, through its home's own account's installation only.
+         */
+        post: operations["base_token_api_v1_runner_projects__project__base_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runner/projects/{project}/repositories": {
         parameters: {
             query?: never;
@@ -2693,6 +2713,23 @@ export interface components {
          * @enum {string}
          */
         AuthorType: "person" | "agent" | "fact";
+        /** BaseTokenIn */
+        BaseTokenIn: {
+            /** Repository */
+            repository: string;
+        };
+        /** BaseTokenOut */
+        BaseTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Repository */
+            repository: string;
+            /** Token */
+            token: string;
+        };
         /**
          * Bucket
          * @description How a run ended, as Insights' runs per day stacks it.
@@ -8669,6 +8706,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunnerProject"][];
+                };
+            };
+        };
+    };
+    base_token_api_v1_runner_projects__project__base_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaseTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

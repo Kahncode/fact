@@ -32,16 +32,18 @@ from fact.core.logging import get_logger
 from fact.core.settings import Settings, get_settings
 from fact.core.temporal_namespaces import project_namespace
 from fact.worker.activity_workers import activity_workers
+from fact.worker.bases import Bases
 from fact.worker.client import api_http, connect
 from fact.worker.github_job import JobCredentials, JobError, JobJwts, RunWatch
 from fact.worker.job_output import job_output
 from fact.worker.live_output import LiveOutput
 from fact.worker.load_errors import WorkflowLoadError
-from fact.worker.loader import ProjectWorkflows, config_version_of, factory_sha, load_checkout
+from fact.worker.loader import ProjectWorkflows, factory_sha, load_home
 from fact.worker.process import HTTP_TIMEOUT_S, stop_task
 from fact.worker.registry import StaticRegistry
 from fact.worker.run_github import RunGitHub, api_github
 from fact.worker.runners import DockerRunner, LocalRunner
+from fact.worker.runners.local import github_url
 from fact.worker.sandboxes import GHA_CACHE
 from fact.worker.scrubbed_output import ScrubbedCopy
 from fact.worker.secrets import job_secrets
@@ -81,12 +83,20 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
     if (built := await factory_sha()) != options.factory_sha:
         msg = f"this fact is {built}, the run's factory is {options.factory_sha}: install fact at the run's SHA"
         raise JobRefusedError(msg)
-    project, checkout = credentials.project, options.checkout
-    config_version = await config_version_of(checkout, options.home_sha)
-    shas = (options.home_sha, config_version, options.factory_sha)
-    loaded = await load_checkout(
-        project, options.repository, checkout, shas, settings, build_sandboxes=False, secrets=options.secrets
+    project = credentials.project
+    shas = (options.home_sha, options.factory_sha)
+    bases = (Bases.of(settings, github_url), None)  # a repository base at its ref's SHA now; `stock` at the factory's
+    loaded = await load_home(
+        project,
+        options.repository,
+        options.checkout,
+        shas,
+        settings,
+        bases,
+        build_sandboxes=False,
+        secrets=options.secrets,
     )
+    checkout = loaded.checkout  # the combined `.fact/` of a home extending a base
     if loaded.pool.runner_workflow is None:
         msg = f"project {project}'s runner_pool {loaded.pool.name!r} is not a github pool"
         raise JobRefusedError(msg)

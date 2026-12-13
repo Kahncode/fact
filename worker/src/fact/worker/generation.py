@@ -28,6 +28,7 @@ from fact.core.logging import get_logger
 from fact.core.refusals import RefusalClass
 from fact.core.settings import Settings
 from fact.core.settings_sections import ProjectRef
+from fact.worker.bases import Bases
 from fact.worker.deployments import set_current_version
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.load_errors import Refused, WorkflowLoadError, refused_of
@@ -83,14 +84,26 @@ def check_duplicates(loaded: list[ProjectWorkflows], project: ProjectWorkflows) 
         raise DuplicateVersionError(msg, home_sha=project.home_sha, cause="shared_home", subject=project.home)
 
 
-async def _load(
-    settings: Settings, runner: LocalRunner, factory: str, what: tuple[str, str, str | None], *, build: bool
+async def _load(  # noqa: PLR0913 - options are keyword-only
+    settings: Settings,
+    runner: LocalRunner,
+    factory: str,
+    what: tuple[str, str, str | None],
+    *,
+    build: bool,
+    bases: Bases | None = None,
+    base_sha: str | None = None,
 ) -> ProjectWorkflows:
-    """Load (project, home, SHA or None for its head), its sandbox images built when `build` (a runner)."""
+    """
+    Load (project, home, SHA or None for its head), its sandbox images built when `build` (a runner).
+
+    `base_sha`: the SHA of its repository base the generation recorded for it, so it loads on the same base.
+    """
     (project, home, sha), url, pinned = what, runner.remote_url, settings.pinned_dir
     if is_factory(project):  # from this worker's own pin, whatever the registry or the generation says
         return await load_factory_project(factory, settings, build_sandboxes=build)
-    return await load_project(project, home, url, pinned, factory, sha=sha, settings=settings, build_sandboxes=build)
+    options = {"settings": settings, "build_sandboxes": build, "bases": bases, "base_sha": base_sha}
+    return await load_project(project, home, url, pinned, factory, sha=sha, **options)
 
 
 async def load_projects(  # noqa: PLR0913 - options are keyword-only
@@ -103,12 +116,14 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     only_pinned: bool = False,
     refused: list[Refused] | None = None,
     build_sandboxes: bool = True,
+    bases: tuple[Bases | None, dict[str, str]] = (None, {}),
 ) -> list[ProjectWorkflows]:
     """
     Load every registered project (`refs`), at `pins[name]` when given, else at its head; a failing one is skipped.
 
     With `only_pinned`, the projects `pins` does not name are skipped. Each failing one is appended to `refused`,
-    classified by where its fix is made; a project sharing a loaded one's home (and build id) is a `factory` one,
+    classified by where its fix is made; `bases`: what resolves the projects' bases, and the SHA of each one's base the
+    generation recorded (by project); a project sharing a loaded one's home (and build id) is a `factory` one,
     except the factory project, which may share its home (`check_duplicates`).
     """
     loaded: list[ProjectWorkflows] = []
@@ -116,7 +131,11 @@ async def load_projects(  # noqa: PLR0913 - options are keyword-only
     for ref in (r for r in refs if not only_pinned or r.name in pins):
         sha = pins.get(ref.name)
         try:
-            project = await _load(settings, runner, factory, (ref.name, ref.home, sha), build=build_sandboxes)
+            what = (ref.name, ref.home, sha)
+            base_sha = bases[1].get(ref.name)
+            project = await _load(
+                settings, runner, factory, what, build=build_sandboxes, bases=bases[0], base_sha=base_sha
+            )
             check_duplicates(loaded, project)
         except (WorkflowLoadError, RunnerError, OSError) as exc:
             log.error("workflow_load_failed", project=ref.name, error=str(exc))  # noqa: TRY400 - the message is enough
@@ -139,6 +158,7 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
     *,
     records: bool = True,
     build_sandboxes: bool = True,
+    bases: Bases | None = None,
 ) -> Served:
     """
     Load the registered projects to serve: at their heads without a generation, else at its home SHAs.
@@ -151,7 +171,9 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
     factory = await factory_sha()
     refused: list[Refused] = []
     if generation_id is None:
-        loaded = await load_projects(settings, runner, factory, refs, refused=refused, build_sandboxes=build_sandboxes)
+        loaded = await load_projects(
+            settings, runner, factory, refs, refused=refused, build_sandboxes=build_sandboxes, bases=(bases, {})
+        )
         return Served(loaded, current=True, refused=refused)
     directory = generations.generations_dir(settings.data_dir)
     generation = generations.read(directory, generation_id)
@@ -165,14 +187,23 @@ async def serve(  # noqa: PLR0913 - options are keyword-only
             if ref.name not in generation.projects:
                 log.info("project_not_in_generation", project=ref.name, generation=generation.id)
     pins = generation.projects
+    recorded = {p: generation.bases[c] for p, c in generation.configs.items() if c in generation.bases}
     projects = await load_projects(
-        settings, runner, factory, refs, pins, only_pinned=not current, refused=refused, build_sandboxes=build_sandboxes
+        settings,
+        runner,
+        factory,
+        refs,
+        pins,
+        only_pinned=not current,
+        refused=refused,
+        build_sandboxes=build_sandboxes,
+        bases=(bases, recorded),
     )
     if records:
         _record(directory, generation, projects, refused if current else None, {ref.name for ref in refs})
     homes = {ref.name: ref.home for ref in refs}
     draining = await _load_draining(
-        settings, runner, factory, generation, projects, homes=homes, build_sandboxes=build_sandboxes
+        settings, runner, factory, generation, projects, homes=homes, build_sandboxes=build_sandboxes, bases=bases
     )
     log.info("generation_loaded", generation=generation.id, current=current, projects=[p.project for p in projects])
     return Served(projects, current=current, refused=refused, draining=draining, generation=generation.id)
@@ -187,15 +218,19 @@ async def _load_draining(  # noqa: PLR0913
     *,
     homes: dict[str, str],
     build_sandboxes: bool,
+    bases: Bases | None = None,
 ) -> list[ProjectWorkflows]:
-    """Load each version the generation recorded as draining; one that fails or is served already is skipped."""
+    """Load each version the generation recorded as draining (on its recorded base); one failing or served is skipped."""
     found: list[ProjectWorkflows] = []
     for project, shas in sorted(generation.draining.items()):
         for sha in sorted(shas):
             if project not in homes:
                 continue
+            what, base_sha = (project, homes[project], sha), generation.bases.get(shas[sha])
             try:
-                version = await _load(settings, runner, factory, (project, homes[project], sha), build=build_sandboxes)
+                version = await _load(
+                    settings, runner, factory, what, build=build_sandboxes, bases=bases, base_sha=base_sha
+                )
             except (WorkflowLoadError, RunnerError, OSError) as exc:
                 log.error("draining_version_load_failed", project=project, home_sha=sha, error=str(exc))  # noqa: TRY400
                 continue
@@ -238,18 +273,21 @@ def _record(
     """
     added = {p.project: p.home_sha for p in projects if p.project not in generation.projects}
     configs = {p.project: p.config_version for p in projects if generation.configs.get(p.project) != p.config_version}
+    based = {p.config_version: p.base.sha for p in projects if p.base is not None and p.base.pinned_sha is not None}
     incompatible = generation.incompatible
     if refused is not None:
         kept = {p: why for p, why in generation.incompatible.items() if p not in names}
         incompatible = kept | {r.project: r.error for r in refused if r.incompatible and r.project is not None}
-    if added or configs or incompatible != generation.incompatible:
+    bases = {**generation.bases, **based}
+    if added or configs or incompatible != generation.incompatible or bases != generation.bases:
         updated = replace(
             generation,
             projects={**generation.projects, **added},
             configs={**generation.configs, **configs},
             incompatible=incompatible,
+            bases=bases,
         )
-        generations.write(directory, updated)
+        generations.write(directory, updated.in_use())
 
 
 async def make_current(clients: TemporalClients, served: Served) -> None:

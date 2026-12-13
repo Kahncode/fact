@@ -468,6 +468,12 @@
     "policy": "runner(pool)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runner/projects/{project}/base-token",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runner/projects/{project}/repositories",
     "class": "runner",

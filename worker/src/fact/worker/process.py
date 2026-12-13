@@ -34,7 +34,7 @@ from fact.core.logging import get_logger
 from fact.core.refusals import FACTORY_REFUSED, VERSION_REFUSED, RefusalWorker, runner_machine_prefix
 from fact.core.settings import Settings
 from fact.core.stop_file import stop_file_path, wait_for_stop_file
-from fact.worker.config_versions import VersionOps
+from fact.worker.bases import Bases
 from fact.worker.deployments import set_current_version, version_drained
 from fact.worker.generation import Refused, Served
 from fact.worker.generation_records import record_drained, record_dropped, record_replaced
@@ -54,6 +54,7 @@ from fact.worker.registry import Registry
 from fact.worker.route_holds import release_route_holds
 from fact.worker.run_scope import RunScopedGitHub, RunTokens, run_http, scoped_github
 from fact.worker.version_activities import ControlCredentials
+from fact.worker.version_ops import VersionOps
 from fact.worker.version_repositories import admit
 from fact.worker.version_workers import Machine, VersionWorkers
 
@@ -217,21 +218,24 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
     *,
     before_round: Callable[[], Awaitable[None]] | None = None,
     settings_now: Callable[[], Settings] | None = None,
+    bases: Bases | None = None,
 ) -> VersionOps:
     """
     Return what the version manager does, on this process's Temporal client, git and API, by its role.
 
     `before_round` checks the machine each round (a runner's `docker info`). `settings_now`: the settings a version
-    loads with, as last read (a runner's, which reads its pools again: `runner_pools.RunnerPools.reread`).
+    loads with, as last read (a runner's, which reads its pools again: `runner_pools.RunnerPools.reread`). `bases`: what
+    resolves its projects' bases (`fact.worker.bases`, with the runner's token route), each ref asked once a round.
     """
     settings, local = workers.settings, workers.local
+    bases = bases or Bases.of(settings, local.remote_url)
     control = workers.machine is None
 
     async def head(home: str) -> str:
         return await default_branch_sha(local.remote_url(home), settings.pinned_dir)
 
     async def tree(current: ProjectWorkflows, sha: str) -> str:
-        return await config_tree(local.remote_url(current.home), current.checkout, sha)
+        return await config_tree(local.remote_url(current.home), current.home_clone, sha)
 
     async def load(project: str, home: str, sha: str) -> ProjectWorkflows:
         # only a runner builds (or finds) its sandbox images: the control worker runs no container (nor watches one)
@@ -245,6 +249,7 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
                 sha=sha,
                 settings=settings_now() if settings_now is not None else settings,
                 build_sandboxes=not control,
+                bases=bases,
             )
         except WorkflowLoadError as exc:
             if workers.machine is not None and exc.cause == SECRET and exc.pool:  # its heartbeat names them
@@ -267,5 +272,7 @@ def version_ops(  # noqa: PLR0913 - a runner's round hooks
         drained=lambda p: version_drained(workers.clients.of(p.project), p),
         homes=homes,
         before_round=before_round,
+        base=bases.moved,
+        new_round=bases.new_round,
         **(_control_ops(workers) if control else _runner_ops(workers, served)),
     )
