@@ -14,7 +14,7 @@ project it records a factory-addressed `machine` refusal of its own machine, key
 the runner's, else to each project of its pools; the factory's own pools keep the factory's), and
 `POST /api/v1/runner/notifications/resolve` resolves one once the same cause passes on it, the projects' too.
 `PUT /api/v1/runner/projects/{project}/repositories` records the repositories a new config version of a project of its
-pools lists, before the runner serves it (as the service's `PUT /projects/{project}/repositories`; never the factory
+pools lists, and the repository base it names, before the runner serves it (as the service's `PUT /projects/{project}/repositories`; never the factory
 project's for a pool token), and `POST /api/v1/runner/refusals/resolve` resolves the `version_refused:<project>:`
 refusals of a project of its pools, by key or every one of the project, once a version of it loads (the runner serves
 its projects' versions, `fact.worker.process`). A `factory` refusal of a project of its pools (a `fact` range, a shared
@@ -33,17 +33,19 @@ from fact.api.auth import RUNNER
 from fact.api.auth.authenticator import Caller
 from fact.api.auth.policy import runner
 from fact.api.auth.scope import caller_pools, pool_projects, require_project_pool
+from fact.api.config_pushes import pushes_of
 from fact.api.deps import get_session
 from fact.api.notification_resolve import key_prefix, resolve
-from fact.api.projects import registered, registered_ref, set_repositories
+from fact.api.projects import registered, registered_ref
 from fact.api.routers.notifications import NotificationCreate, RefusalResolve, record_notification
-from fact.api.routers.project_repositories import VersionRepositories
+from fact.api.routers.project_repositories import VersionRepositories, record_version
 from fact.api.routers.projects import find_project
 from fact.api.routers.scheduler import ActiveRuns
 from fact.api.run_counts import active_by_project
+from fact.api.schemas import ConfigPushes
 from fact.core.enums import NotificationType
 from fact.core.factory_project import FACTORY_PROJECT, is_factory
-from fact.core.models import Notification
+from fact.core.models import Notification, Project
 from fact.core.pools import pool_owner
 from fact.core.refusals import (
     FACTORY_REFUSED,
@@ -68,6 +70,8 @@ class RunnerProject(BaseModel):
     name: str
     home_repo: str
     path: str | None  # the project's checkout on the API's machine, if it has one
+    # the pushes GitHub's webhook recorded for its config, None while webhooks are off (`fact.api.config_pushes`)
+    config_pushes: ConfigPushes | None = None
 
 
 class RunnerRefusal(BaseModel):
@@ -98,9 +102,19 @@ def _own_machine_key(request: Request, key: str, refusal: Refusal | None = None)
 
 @router.get("/runner/projects")
 async def runner_projects(request: Request, session: Session) -> list[RunnerProject]:
-    """List the projects the runner loads, by name: those of its pools, and the factory's."""
+    """List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes."""
     refs = await pool_projects(request, await registered(session))
-    return [RunnerProject(name=r.name, home_repo=r.home, path=r.path.as_posix() if r.path else None) for r in refs]
+    rows = {p.name: p for p in await session.scalars(select(Project).where(Project.name.in_([r.name for r in refs])))}
+    settings = request.app.state.settings
+    return [
+        RunnerProject(
+            name=r.name,
+            home_repo=r.home,
+            path=r.path.as_posix() if r.path else None,
+            config_pushes=pushes_of(settings, rows[r.name]) if r.name in rows else None,
+        )
+        for r in refs
+    ]
 
 
 @router.get("/runner/active-runs")
@@ -219,8 +233,7 @@ async def runner_version_repositories(
 ) -> VersionRepositories:
     """Record the repositories of a new version of a project of its pools; one it adds waits to be confirmed."""
     await own_project(request, session, project)
-    row = await find_project(session, project)
-    await set_repositories(session, row, body.repositories)
+    await record_version(session, await find_project(session, project), body)
     await session.commit()
     return body
 

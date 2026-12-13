@@ -101,6 +101,16 @@ class Project(Base):
         String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
     )
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+    # With GitHub webhooks on, the head of the last `push` to its home's default branch and when it came
+    # (`fact.api.webhooks.pushes`): the worker's config round compares it instead of asking GitHub
+    home_pushed_sha: Mapped[str | None] = mapped_column(String(40))
+    home_pushed_at: Mapped[datetime | None] = _ts()
+    # its repository base (`extends: {repo, ref}`) as its runner last reported it with a new version's repositories,
+    # and the head of the last `push` to that ref and when it came; None without one (or `stock`)
+    base_repo: Mapped[str | None] = mapped_column(String(200))
+    base_ref: Mapped[str | None] = mapped_column(String(255))
+    base_pushed_sha: Mapped[str | None] = mapped_column(String(40))
+    base_pushed_at: Mapped[datetime | None] = _ts()
 
 
 class Repository(Base):

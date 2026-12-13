@@ -1453,7 +1453,7 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: those of its pools, and the factory's.
+         * @description List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
@@ -2877,6 +2877,27 @@ export interface components {
              */
             reason: string;
         };
+        /**
+         * ConfigPushes
+         * @description The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
+         *
+         *     Recorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round
+         *     compares them.
+         */
+        ConfigPushes: {
+            /** Base Pushed At */
+            base_pushed_at?: string | null;
+            /** Base Ref */
+            base_ref?: string | null;
+            /** Base Repo */
+            base_repo?: string | null;
+            /** Base Sha */
+            base_sha?: string | null;
+            /** Home Pushed At */
+            home_pushed_at?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
+        };
         /** ConfirmedRepository */
         ConfirmedRepository: {
             /** Confirmed At */
@@ -4090,6 +4111,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4147,6 +4169,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4252,6 +4275,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4508,6 +4532,16 @@ export interface components {
              * @default
              */
             instructions: string;
+        };
+        /**
+         * ReportedBase
+         * @description A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).
+         */
+        ReportedBase: {
+            /** Ref */
+            ref: string;
+            /** Repo */
+            repo: string;
         };
         /** RepositoryAccess */
         RepositoryAccess: {
@@ -5098,6 +5132,7 @@ export interface components {
         };
         /** RunnerProject */
         RunnerProject: {
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Home Repo */
             home_repo: string;
             /** Name */
@@ -6170,11 +6205,13 @@ export interface components {
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
         };
