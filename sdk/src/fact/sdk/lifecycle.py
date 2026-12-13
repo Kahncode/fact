@@ -26,8 +26,12 @@ every output is pushed (any other end leaves it on disk for a person; a `github`
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
 `LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`, `stops.write_note`,
-`tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `pull_requests.post_cost_comment`, `teardown` and `record`, and the
-workflow's `steps`.
+`tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `pull_requests.post_cost_comment`, `dry_runs`, `teardown` and
+`record`, and the workflow's `steps`.
+
+A dry run (`fact.sdk.dry_runs`) ends otherwise: it stores its result (`keep_result`) instead of writing the note,
+reports nothing to its task, sends no notification and posts no cost comment, and its workspace goes once its result
+is kept, whatever its outcome.
 """
 
 import asyncio
@@ -114,9 +118,26 @@ class LifecycleSteps(Component):
         """Write the note, record the end, report it (`detail`, else the summary), notify, tear down, post the cost."""
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        await run.stops.write_note(result.outcome, result.summary)  # none if the stop path wrote it already
+        dry = run.input.dry  # a dry run keeps its result, and tells no one: no note, report, notification or comment
+        if dry:
+            result = await run.dry_runs.keep_result(result)
+        else:
+            await run.stops.write_note(result.outcome, result.summary)  # none if the stop path wrote it already
         finished = RunFinishedInput(run_id=run.input.run_id, outcome=result.outcome, end=result.end)
         await run.record(RECORD_RUN_FINISHED, finished)
+        if not dry:
+            await self._report_end(result, detail)
+            await self.notify_run_end(result)
+        if (self._done(result) or self._chat_left(result) or self._dry_kept(result)) and not run.github_runner.enabled:
+            await run.teardown()
+        await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
+        if not dry:
+            await run.pull_requests.post_cost_comment(run.prs)
+        return result
+
+    async def _report_end(self, result: RunResult, detail: str | None) -> None:
+        """Report the run's end to its task (`detail`, else the summary), naming the tasks it filed when it closes it."""
+        run = self.run
         if (event := self._end_event(result)) == "completed":
             await run.tasks.report_end(event, _filed(result))
         elif event == "nothing_to_do":
@@ -124,12 +145,6 @@ class LifecycleSteps(Component):
             await run.tasks.report_end(event, f"{result.summary if detail is None else detail}{filed}")
         elif event is not None:
             await run.tasks.report_end(event, result.summary if detail is None else detail)
-        await self.notify_run_end(result)
-        if (self._done(result) or self._chat_left(result)) and not run.github_runner.enabled:
-            await run.teardown()
-        await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
-        await run.pull_requests.post_cost_comment(run.prs)
-        return result
 
     async def record_output(self, output: RunOutput) -> None:
         """Record what the run produced, or how it changed (by `output.key`); unchanged, nothing is sent."""
@@ -234,6 +249,10 @@ class LifecycleSteps(Component):
     def _done(result: RunResult) -> bool:
         """Say whether the run did its work and every output is pushed: then nothing is left on the workspace."""
         return result.outcome in DONE_ENDS and all(o.pushed for o in result.outputs)
+
+    def _dry_kept(self, result: RunResult) -> bool:
+        """Whether a dry run's result is kept (every output pushed: its bundles stored), so nothing stays on disk."""
+        return self.run.input.dry and all(o.pushed for o in result.outputs)
 
     def _chat_left(self, result: RunResult) -> bool:
         """

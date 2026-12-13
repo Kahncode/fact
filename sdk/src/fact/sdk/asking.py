@@ -196,6 +196,8 @@ class AskSteps(Component):
         The wait is long: the run gives its slot back and tears its workspace down, `session`'s file saved to put back
         in the next one (`fact.sdk.long_waits`); each `answer` session prepares a workspace again, as any work does.
         """
+        if self.run.input.dry:  # asks no one, on the task or in fact (`fact.sdk.dry_runs`)
+            raise self.run.dry_runs.refuse_person(stage_id, _details(stage_id, need))
         issue = _issue(self.run.input.task.key)
         slug = await self._app_slug() if issue else None
         gate, step_id = await self.run.human.open_gate(

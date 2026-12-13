@@ -47,7 +47,7 @@ class StopSteps(Component):
         Best effort: a note that fails to write is logged and never changes the run's end. Written once per run: the
         stop path writes it before its end, and the lifecycle then (`end_run`) writes no second one.
         """
-        if self.noted:
+        if self.noted or self.run.input.dry:  # a dry run leaves no note: the task's next run is not its own
             return
         self.noted = True
         run = self.run

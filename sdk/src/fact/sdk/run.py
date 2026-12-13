@@ -47,6 +47,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.checkpoints import CheckpointSteps
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
+    from fact.sdk.dry_runs import DryRunSteps
     from fact.sdk.follow_ups import FollowUpSteps
     from fact.sdk.github_runner import GitHubRunnerSteps
     from fact.sdk.heads import HeadSteps
@@ -117,6 +118,7 @@ class Run(RunWorkspace):
         self.nothing_to_do: str | None = None
         self.last_step: StepResult | None = None  # the last agent step's result: an Apply records its tasks there
         self.slots = SlotSteps(self)
+        self.dry_runs = DryRunSteps(self)
         self.lifecycle = LifecycleSteps(self)
         self.human = HumanSteps(self)
         self.stops = StopSteps(self)
@@ -218,6 +220,7 @@ class Run(RunWorkspace):
             pool=self.input.runner_pool,
             max_duration=max_duration,
             run_queue=self.github_runner.queue,
+            dry=self.input.dry,
         )
         started = workflow.now()
         try:

@@ -91,9 +91,11 @@ class HumanSteps(SteeringSteps):
 
         `need` is the task comment's text (by default the summary and where to answer: fact's inbox). Wait until
         `gate_answered(gate.gate_id)`, then call `close_gate`. `waits` false leaves the run `running`: its other stages
-        go on.
+        go on. A dry run opens none: it ends `needs_human` (`RunEnded`).
         """
         stage_id = stage if isinstance(stage, str) else stage.id
+        if self.run.input.dry:  # asks no one: needing a person is its result (`fact.sdk.dry_runs`)
+            raise self.run.dry_runs.refuse_person(stage_id, details)
         attempt = self.run.next_attempt(stage_id)
         gate = OpenGate(
             gate_id=gate_id(stage_id, attempt),

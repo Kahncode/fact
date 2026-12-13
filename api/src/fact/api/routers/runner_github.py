@@ -11,7 +11,8 @@ push ends (`fact.worker.git_push`); the others are shared while fresh. It is gra
 it has ended; a `control` or `merge` token for `run_tokens.ENDED_GRACE` after, for the bookkeeping of its end) of the
 caller's pool (403 for a pool token of another pool, `fact.api.auth.scope`), or the caller's own run with a run token
 (a GitHub runners job's or a project run's control activities', `fact.api.auth.run_tokens`; 403 for another run). `GET /api/v1/runner/github-identity` (`runner`) is the App's bot
-user, which the runner's clones commit as: no run's data, so a run token gets it too.
+user, which the runner's clones commit as: no run's data, so a run token gets it too. A dry run (`runs.dry`) gets no
+token but a pool token's `read`, which refreshes the runner's repository cache (`refuse_dry`).
 503 while the API has no GitHub App.
 """
 
@@ -21,7 +22,7 @@ from typing import Annotated
 
 from fact.api.auth import RUNNER, run_tokens
 from fact.api.auth.policy import runner
-from fact.api.auth.scope import require_run_pool
+from fact.api.auth.scope import caller_run, require_run_pool
 from fact.api.deps import get_session
 from fact.api.mirror import store as mirror_store
 from fact.api.pools import project_config
@@ -77,6 +78,7 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     if run is None:
         raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
     await require_run_pool(request, session, run)
+    refuse_dry(request, run, access)
     if run.status == RunStatus.FINISHED and not (
         access in CONTROL_ACCESS and run_tokens.live(run.status, run.ended_at, datetime.now(UTC))
     ):
@@ -95,6 +97,21 @@ async def _run_repositories(request: Request, session: AsyncSession, run_id: str
     # only what the API admitted: a version the control worker refused grants nothing, whatever its home lists
     known = await confirmed_names(session, ref)
     return names if known is None else names & known
+
+
+def refuse_dry(request: Request, run: Run, access: Access) -> None:
+    """
+    Refuse (403) every GitHub token of a dry run (`fact.core.dry_run`) but a pool token's `read`.
+
+    Its run token gets none, `read` included, so its control activities reach no GitHub, and a pool token no `write`,
+    `control` or `merge`, so nothing pushes, comments, labels or merges even if a step ignores dry mode. The runner's
+    own `read` refreshes its repository cache, which the dry clone is made from; no command of the run gets it
+    (`WorkspaceHandle.dry`).
+    """
+    if not run.dry:
+        return
+    if caller_run(request) is not None or access != "read":
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"run {run.id} is a dry run: it gets no {access} GitHub token")
 
 
 async def _workspace_project(session: AsyncSession, run: Run) -> Project | None:

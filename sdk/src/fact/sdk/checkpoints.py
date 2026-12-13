@@ -192,8 +192,8 @@ class CheckpointSteps(Component):
         (a writing step's end) it records what the step's commits changed since its start, kept in `self.changes`.
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
-        checkpoint that found a merge conflict did not. Shielded: a stop arriving meanwhile waits for the
-        push, then goes on. A foreign push, or a push refused for a secret, ends the run.
+        checkpoint that found a merge conflict did not, nor a dry run's, which never pushes. Shielded: a stop arriving
+        meanwhile waits for the push, then goes on. A foreign push, or a push refused for a secret, ends the run.
         """
         self.dirty = None
         self.refused = self.conflict = None
@@ -201,6 +201,8 @@ class CheckpointSteps(Component):
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
+        if self.run.input.dry:  # pushes nothing: its commits stay in the workspace, kept as its result at its end
+            return False
         if self.run.github_runner.past_limit():  # the job is gone: its branch keeps what was pushed before
             return False
         if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch

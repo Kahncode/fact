@@ -3888,7 +3888,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result";
         /** PauseIn */
         PauseIn: {
             /** Reason */

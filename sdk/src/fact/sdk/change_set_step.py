@@ -44,7 +44,8 @@ round (the same session, deciding only `reply`), and the PR waits again. An appr
 an approved PR is synced with its base (at most `max_approved_syncs` times) and fixed for CI without a new approval.
 
 A run without a change (`fact.sdk.changes`: no commit ahead of the base, a clean working tree) ships nothing: the call
-pushes nothing, opens no PR, runs none of the stages above and returns None.
+pushes nothing, opens no PR, runs none of the stages above and returns None. A dry run (`fact.sdk.dry_runs`) stops
+after `describe`: the change, ready to open as a PR, is its `result` output, with no push, PR, CI or review.
 """
 
 from collections.abc import Awaitable, Callable, Sequence
@@ -231,7 +232,8 @@ class ChangeSet(Step):
 
         `review` (the review session's answer) gives the PR its criteria as reviewed and the classify session its
         result; `criteria` alone replaces the criteria. A run without a change (`fact.sdk.changes`) has nothing to
-        ship: no push, no remote branch and no PR, and it returns None.
+        ship: no push, no remote branch and no PR, and it returns None. A dry run ends at the change described: its
+        `result` output (`fact.sdk.dry_runs.ready`), with no push, PR, CI or review.
         """
         if await skips_without_change(run, OPEN_PR_STAGE):
             return None
@@ -239,4 +241,6 @@ class ChangeSet(Step):
             run.criteria = list(review.criteria)
         if criteria is not None:
             run.criteria = list(criteria)
+        if run.input.dry:  # a change ready to open as a PR: described, never pushed (`fact.sdk.dry_runs`)
+            return await run.dry_runs.ready(await self.describe_slot(self, run))
         return await ChangeSetFlow(self, run, review).ship()

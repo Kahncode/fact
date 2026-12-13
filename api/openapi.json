@@ -2940,7 +2940,8 @@
           "tasks",
           "proposal",
           "project",
-          "session"
+          "session",
+          "result"
         ],
         "title": "OutputType",
         "type": "string"

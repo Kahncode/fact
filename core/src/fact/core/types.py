@@ -55,6 +55,7 @@ class RepoCheckout(_Model):
     default_branch: str
     branch: str
     role: str = ""  # shown in WORKSPACE.md, such as "backend"
+    base_sha: str | None = None  # a dry run's: the commit its clone starts at, with nothing after it (`RunInput.dry`)
 
 
 class WorkspaceSpec(_Model):
@@ -70,6 +71,7 @@ class WorkspaceSpec(_Model):
     # a chat's light workspace (planning, AI edit): a session folder in its pool's shared light sandbox, deleted at
     # every end of its run (`fact.core.light_sandbox`)
     chat: bool = False
+    dry: bool = False  # a dry run's: each repository cut at its `base_sha`, no remote, no GitHub token (`RunInput.dry`)
 
 
 class BranchHead(_Model):
@@ -103,6 +105,7 @@ class WorkspaceHandle(_Model):
     container: str | None = None
     # how long its container took to start, when preparing it started one (`docker`): an interactive turn's timings
     container_start_ms: int | None = None
+    dry: bool = False  # a dry run's workspace: its commands get no GitHub token (`WorkspaceSpec.dry`)
 
 
 class Usage(_Model):
@@ -231,6 +234,8 @@ class RunInput(_Model):
     # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
     # which the `onboard` workflow parses); None for any other run
     onboarding_choices: dict[str, Any] | None = None
+    # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
+    dry: bool = False
 
 
 class RunOutput(_Model):

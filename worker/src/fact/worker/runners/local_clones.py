@@ -2,7 +2,8 @@
 A local run's clones (`fact.worker.runners.local`): cloned in full, or from the runner's repository cache, by host git.
 
 A full clone checks its task branch out from `origin/<branch>` if pushed, else new, with LFS; a light workspace's
-repositories are local clones of the repository cache (`<data_dir>/repos/cache/`, `repo_cache`) sharing its objects.
+repositories are local clones of the repository cache (`<data_dir>/repos/cache/`, `repo_cache`) sharing its objects,
+and a dry run's hold only its base SHA's history, fetched from the refreshed cache, with no remote (`dry_clone`).
 Clones commit as the App's bot user (`commit_identity`), else as the settings' fallback.
 """
 
@@ -15,9 +16,10 @@ from fact.core.settings import Settings
 from fact.core.types import RepoCheckout
 from fact.worker.run_github import RunGitHub
 from fact.worker.runners.base import ExecLine, RunnerError
+from fact.worker.runners.dry_clone import dry_clone
 from fact.worker.runners.process import build_env, spawn, stream
-from fact.worker.runners.repo_cache import CachedCheckout, cache_name, check_out
-from fact.worker.runners.workspace_files import SHALLOW_CLONE
+from fact.worker.runners.repo_cache import CachedCheckout, HostCache, cache_name, check_out, refresh
+from fact.worker.runners.workspace_files import SHALLOW_CLONE, cache_lock
 
 log = get_logger(__name__)
 
@@ -72,6 +74,21 @@ class LocalClones:
         checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name), blobless)
         resumed = await check_out(git, checkout, await commit_identity(self._github, self._settings))
         log.info("repo_cache_cloned", repo=repo.full_name, branch=repo.branch, resumed=resumed, cache=str(cache))
+        return repo.branch
+
+    async def _dry_worktree(self, repo: RepoCheckout, worktree: Path) -> str:
+        """Refresh the repository cache, then clone only its base SHA's history, with no remote (`dry_clone`)."""
+        cache = self._settings.data_dir / REPO_CACHE / cache_name(repo.full_name)
+        cache.parent.mkdir(parents=True, exist_ok=True)
+
+        async def git(args: Sequence[str], cwd: PurePath, *, network: bool = False) -> str:  # noqa: ARG001
+            return await self._git(*args, cwd=Path(cwd))  # the host's git credentials, for the cache's refresh
+
+        checkout = CachedCheckout(repo, cache, worktree, self.remote_url(repo.full_name))
+        async with cache_lock(cache):
+            await refresh(HostCache(git), checkout)
+            await dry_clone(git, checkout, await commit_identity(self._github, self._settings))
+        log.info("repo_dry_cloned", repo=repo.full_name, branch=repo.branch, base=repo.base_sha)
         return repo.branch
 
     async def _install_lfs(self, clone: Path, *, skip_smudge: bool = False) -> None:

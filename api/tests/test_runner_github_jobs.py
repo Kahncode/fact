@@ -20,9 +20,9 @@ from fact.core.pools import RunnerPoolSettings
 from fact.core.runner_models import GitHubDispatch
 from fastapi import FastAPI
 from httpx import AsyncClient
+from runner_github_env import REPO
 from sqlalchemy import select
 from test_run_scoped_routes import _run, _run_token
-from test_runner_github import REPO
 
 ACTIONS_RUN = 9001
 WORKFLOW = f"/repos/{REPO}/actions/workflows/fact-runner.yaml"

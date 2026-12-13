@@ -157,7 +157,7 @@ async def require_run_project(request: Request, session: AsyncSession, name: str
 
 async def require_run_task(request: Request, session: AsyncSession, key: str) -> None:
     """
-    Refuse (403) a run token on a task outside its run's project, and a pool token on any task.
+    Refuse (403) a run token on a task outside its run's project, or of a dry run, and a pool token on any task.
 
     An internal task's key names its project; an issue must be in the repository the project's tasks come from.
     """
@@ -165,6 +165,8 @@ async def require_run_task(request: Request, session: AsyncSession, key: str) ->
         raise HTTPException(HTTPStatus.FORBIDDEN, f"tokens of pools {_named(pools)} write no task")
     if (own := caller_run(request)) is None:
         return
+    if (run := await session.get(Run, own)) is not None and run.dry:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"run {own} is a dry run: it writes no task")
     project = await _run_project(session, own)
     try:
         parsed = parse_key(key)

@@ -23,6 +23,7 @@ from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.dry_start import DryStart, dry_bases, dry_input
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.projects import registered
@@ -207,6 +208,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     workflow: str | None = None,
     restart: bool = False,
     message: str = "",
+    dry: DryStart | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -219,7 +221,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
-    started pinned to the version that routed it.
+    started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
+    releases no hold and gets no handoff note.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -231,15 +234,16 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     trigger = _route_trigger(scheduled=body.scheduled, plan=plan, restart=restart)
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
-    if not body.scheduled and found.check.task.needs_human:
+    bases = dry_bases(found, dry)
+    if not body.scheduled and found.check.task.needs_human and not bases:
         await _release(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user)
+        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user, dry=bool(bases))
         given = await run_instructions.pending(session, run.project_id, run.task_key)
-        wants_handoff = body.handoff and not found.scheduled  # each scheduled run is new work
+        wants_handoff = body.handoff and not found.scheduled and not bases  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
@@ -264,6 +268,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
             }
         )
+        spec = dry_input(spec, bases)
         try:
             await client.start_workflow(
                 wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin
@@ -282,7 +287,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
     await run_instructions.take(session, run, given)
-    await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    if not bases:  # a dry run leaves a person's notifications alone: no real run of the task happened
+        await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(
