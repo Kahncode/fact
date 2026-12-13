@@ -31,6 +31,8 @@ const TYPED: Record<string, string[]> = {
 const NOT_TYPED = new Set([
   "BaseTokenIn.repository", // a runner's
   "Closing.reason", // the worker's
+  "ExposureIn.stage", // the worker's
+  "ExposureIn.variant",
   "GitHubDispatchIn.repository", // the worker's
   "GitHubJobCancelIn.repository", // a runner's
   "GitHubJobDispatchIn.ref",
