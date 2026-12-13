@@ -4,11 +4,14 @@ import { ProjectCard } from "@/components/projects/project-summary";
 import { useProjectSummaries } from "@/components/projects/summary";
 import { Empty, ErrorState, Loading } from "@/components/states";
 import { Section } from "@/components/ui/heading";
+import { isFactory } from "@/lib/factory";
 
-// The user home's Your projects (docs/spec/11-ui-and-notifications.md, Home): each card goes to its project.
+// The user home's Your projects (docs/spec/11-ui-and-notifications.md, Home): each card goes to its project. The
+// factory project has no card: it is the switcher's and All projects', never Home's.
 
 export function YourProjects({ summaries }: { summaries: ReturnType<typeof useProjectSummaries> }) {
   const { projects } = summaries;
+  const yours = summaries.summaries.filter((summary) => !isFactory(summary.project.name));
   return (
     <Section
       id="your-projects"
@@ -31,9 +34,9 @@ export function YourProjects({ summaries }: { summaries: ReturnType<typeof usePr
           Room to grow.
         </Empty>
       )}
-      {summaries.summaries.length > 0 && (
+      {yours.length > 0 && (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
-          {summaries.summaries.map((summary) => (
+          {yours.map((summary) => (
             <ProjectCard key={summary.project.id} summary={summary} />
           ))}
         </div>
