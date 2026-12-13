@@ -1,5 +1,5 @@
 """
-The Inbox items of a project's problems that are kept here (`fact.api.project_problems`, cases 4, 7, 8 and 9).
+The Inbox items of a project's problems kept here (`fact.api.project_problems`: case 1's own read, 4, 7, 8 and 9).
 
 Created while the case lasts (reopened when it comes back), resolved once it passes; the task sync's pass keeps every
 project's (`keep_all`), and the events that change them keep their project's at once (`keep_soon`).
@@ -8,13 +8,13 @@ project's (`keep_all`), and the events that change them keep their project's at 
 from collections.abc import Iterable
 
 from fact.api.project_problem_state import state_of
-from fact.api.project_problems import KEPT, KEPT_TYPES, ProjectProblem, problems_of
+from fact.api.project_problems import KEPT, KEPT_PREFIXES, KEPT_TYPES, ProjectProblem, is_kept, problems_of
 from fact.core.enums import ProjectStatus
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project
 from fact.core.settings import Settings
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 log = get_logger(__name__)
@@ -22,16 +22,17 @@ log = get_logger(__name__)
 
 async def keep_notifications(session: AsyncSession, project: Project, problems: list[ProjectProblem]) -> None:
     """
-    Keep the Inbox items of cases 4, 7, 8 and 9 in step with `problems`; the caller commits.
+    Keep the Inbox items kept here (`is_kept`) in step with `problems`; the caller commits.
 
-    Each problem has its item, reopened when it was resolved and comes back; each item of those types whose problem
-    passed is resolved.
+    Each problem has its item, reopened when it was resolved and comes back; each item kept here whose problem passed
+    is resolved (never a worker's refusal, though one of them shares its type).
     """
-    wanted = {p.dedupe_key: p for p in problems if p.case in KEPT and p.dedupe_key}
+    wanted = {p.dedupe_key: p for p in problems if is_kept(p) and p.dedupe_key}
     open_items = await session.scalars(
         select(Notification).where(
             Notification.project_id == project.id,
             Notification.notification_type.in_(KEPT_TYPES),
+            or_(*(Notification.dedupe_key.startswith(prefix, autoescape=True) for prefix in KEPT_PREFIXES)),
             Notification.resolved_at.is_(None),
         )
     )
@@ -48,14 +49,20 @@ async def keep_notifications(session: AsyncSession, project: Project, problems: 
                     notification_type=KEPT[problem.case],
                     severity=problem.severity,
                     title=problem.title[:300],
-                    body="",
+                    body=problem.detail,
                     dedupe_key=key,
+                    refusal=_refusal(problem),
                 )
             )
             continue
         if item.resolved_at is not None:  # it came back: in the inbox again, as now
             item.resolved_at, item.read_at, item.created_at = None, None, now
         item.title, item.severity = problem.title[:300], problem.severity
+        item.body, item.refusal = problem.detail, _refusal(problem)
+
+
+def _refusal(problem: ProjectProblem) -> dict[str, object] | None:
+    return problem.refusal.model_dump(mode="json") if problem.refusal is not None else None
 
 
 async def keep_project(settings: Settings, session: AsyncSession, project: Project) -> None:

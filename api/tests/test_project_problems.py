@@ -5,12 +5,16 @@ Project `fact` runs on its `docker` pool (`fact/docker`, its `.fact/project.yaml
 """
 
 from http import HTTPStatus
+from pathlib import Path
 
-from fact.api import pool_pauses
+import pytest
+from fact.api import pool_pauses, pools, project_home
 from fact.api.auth import pool_tokens
+from fact.api.project_home import HomeAccessError
 from fact.api.project_problem_inbox import keep_all
 from fact.core import generations
 from fact.core.generations import Generation
+from fact.core.settings import REPO_ROOT
 from fastapi import FastAPI
 from httpx import AsyncClient
 
@@ -49,6 +53,17 @@ async def _refuse(client: AsyncClient) -> None:
         "refusal": REFUSAL,
     }
     assert (await client.post("/api/v1/notifications", json=body)).status_code == HTTPStatus.CREATED
+
+
+def _checkout(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, project_yaml: str) -> Path:
+    """Read project `fact`'s `.fact/project.yaml` from a checkout of its own, written with `project_yaml`."""
+    (tmp_path / ".fact").mkdir()
+    (file := tmp_path / ".fact" / "project.yaml").write_text(project_yaml, encoding="utf-8")
+    monkeypatch.setattr(project_home, "project_path", lambda _ref: tmp_path)
+    return file
+
+
+INVALID = "task_source:\n  kind: github\n"  # a 0.9-era config: `type` required, `kind` not permitted
 
 
 async def _keep(app: FastAPI) -> None:
@@ -160,3 +175,53 @@ async def test_a_project_runners_machine_refusal_is_the_projects_and_not_the_fac
     assert (await client.post(resolve, json={"dedupe_key": key}, headers=runner)).status_code == HTTPStatus.NO_CONTENT
 
     assert (await _problems(client), await _inbox(client)) == ([], [])
+
+
+async def test_a_config_the_api_cannot_validate_is_config_refused_until_it_reads_again(
+    app: FastAPI, client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = _checkout(tmp_path, monkeypatch, INVALID)
+
+    (problem,) = (await client.get(PROBLEMS)).json()  # its pools unknown: no `no_runner`
+    assert (problem["case"], problem["severity"]) == ("config_refused", "error")
+    assert "task_source" in problem["detail"]
+    assert problem["refusal"]["file"] == ".fact/project.yaml"
+    await _keep(app)
+    assert await _inbox(client) == ["error"]
+    assert (await client.get(PROBLEMS)).json()[0]["notification_id"] is not None
+
+    file.write_text((REPO_ROOT / ".fact" / "project.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    await _keep(app)
+
+    assert await _problems(client) == [("no_runner", "error")]
+    assert await _inbox(client) == ["no_runner"]
+
+
+async def test_a_home_unreachable_is_no_config_refused_and_keeps_one_already_raised(
+    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def unreachable(*_args: object) -> None:
+        msg = "cannot read .fact/project.yaml of Kahncode/fact: GitHub is down"
+        raise HomeAccessError(msg)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(pools, "project_settings", unreachable)
+        assert await _problems(client) == []  # never read: no pool, no problem
+
+    _checkout(tmp_path, monkeypatch, INVALID)
+    assert await _problems(client) == [("config_refused", "error")]
+    monkeypatch.setattr(pools, "project_settings", unreachable)
+
+    assert await _problems(client) == [("config_refused", "error")]  # an outage does not clear it
+
+
+async def test_a_worker_refusal_and_the_apis_own_read_are_one_config_refused(
+    client: AsyncClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _checkout(tmp_path, monkeypatch, INVALID)
+    await _refuse(client)
+
+    (problem,) = (await client.get(PROBLEMS)).json()
+
+    assert (problem["case"], problem["severity"]) == ("config_refused", "error")
+    assert problem["dedupe_key"].startswith("version_refused:fact:")
