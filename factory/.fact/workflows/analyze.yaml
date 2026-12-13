@@ -1,0 +1,6 @@
+# Settings of the `analyze` workflow (analyze.py): an experiment's analysis, whose report recommends continue, ship or
+# stop. Its analysis tasks (`fact:_factory/analyze-<project>-<experiment>`) name it as their workflow, so they never
+# route. Its harness is in its code (analyze.py).
+stages:
+  analyze:
+    prompt: analyze

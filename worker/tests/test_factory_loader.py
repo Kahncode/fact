@@ -65,7 +65,7 @@ async def test_the_shipped_factory_project_loads_from_the_pin_with_its_workflows
 
     tree = _git("rev-parse", f"{sha}:factory/.fact", cwd=root)
     assert (loaded.project, loaded.task_queue) == (FACTORY_PROJECT, "wf-_factory")
-    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Edit", "Onboard"]
+    assert sorted(cls.__name__ for cls in loaded.workflows) == ["Analyze", "Edit", "Onboard"]
     onboarding = TaskInfo(key="fact:_factory/onboard-acme", source="internal", title="Onboard acme", type="onboard")
     assert loaded.hooks["route"](onboarding).__name__ == "Onboard"  # its route hook, beside its workflows
     assert (loaded.home_sha, loaded.config_version, loaded.version) == (sha, tree, version_id(sha, tree))

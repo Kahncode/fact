@@ -67,6 +67,7 @@ class OutputType(StrEnum):
     SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
     SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
+    REPORT = "report"  # an experiment's analysis: its recommendation (`fact.core.experiments.ExperimentReport`)
 
 
 class ChangeSetState(StrEnum):

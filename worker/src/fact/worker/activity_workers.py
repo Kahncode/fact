@@ -7,7 +7,7 @@ machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_work
 (`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`), and on its past-cap queue
 (`past-cap-<pool>`), which it polls always. Every worker joins the project's
 worker deployment version (`deployments.py`), so a run pinned to that version runs its activities on workers of the
-same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor`, `ExperimentsInterceptor` and `RunScopeInterceptor` (its run, the
+same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor` and `RunScopeInterceptor` (its run, the
 acting run of its run-scoped credentials, `fact.worker.run_scope`).
 
 How many runs go at once is the runner pool's `max_concurrent_runs`, which the scheduler and `POST /runs`
@@ -20,7 +20,6 @@ from typing import Any
 from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE
 from fact.core.activity_specs import Zone, spec_for
 from fact.worker.deployments import deployment_config
-from fact.worker.experiments import ExperimentsInterceptor
 from fact.worker.heartbeats import HEARTBEAT_THROTTLE, HeartbeatInterceptor
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.run_scope import RunScopeInterceptor
@@ -78,7 +77,7 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     zones = by_zone(activities)
     common: dict[str, Any] = {
         "deployment_config": deployment_config(project),
-        "interceptors": [HeartbeatInterceptor(), ExperimentsInterceptor(), RunScopeInterceptor(project.project)],
+        "interceptors": [HeartbeatInterceptor(), RunScopeInterceptor(project.project)],
         # an agent step's phase reaches the server when it changes (`heartbeats.beat_now`), not a minute later
         "max_heartbeat_throttle_interval": HEARTBEAT_THROTTLE,
     }

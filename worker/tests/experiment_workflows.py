@@ -1,0 +1,40 @@
+"""A small workflow on `Workflow` that reads experiments, and fakes of the experiment control activities."""
+
+from fact.core.activity_contract import READ_EXPERIMENT, RECORD_EXPOSURE
+from fact.core.enums import RunOutcome
+from fact.core.experiment_stats import ExperimentData, ReadExperimentInput
+from fact.core.experiments import RecordExposureInput
+from fact.core.types import RunResult
+from fact.sdk import Workflow, workflow
+from temporalio import activity
+
+
+@workflow("reads_experiments")
+class ReadsExperiments(Workflow):
+    """Reads `greeting` twice and `tone` once, and says what it got."""
+
+    async def steps(self) -> RunResult:
+        first = await self.experiment("greeting")
+        again = await self.experiment("greeting")
+        tone = await self.experiment("tone")
+        got = [a.variant if a else None for a in (first, again, tone)]
+        return RunResult(outcome=RunOutcome.SUCCEEDED, summary=repr(got))
+
+
+class ExperimentFakes:
+    """The exposures recorded and the experiment an analysis reads."""
+
+    def __init__(self, data: ExperimentData | None = None) -> None:
+        self.exposures: list[RecordExposureInput] = []
+        self.reads: list[ReadExperimentInput] = []
+        self.data = data
+
+    @activity.defn(name=RECORD_EXPOSURE)
+    async def record_exposure(self, spec: RecordExposureInput) -> None:
+        self.exposures.append(spec)
+
+    @activity.defn(name=READ_EXPERIMENT)
+    async def read_experiment(self, spec: ReadExperimentInput) -> ExperimentData:
+        self.reads.append(spec)
+        assert self.data is not None
+        return self.data
