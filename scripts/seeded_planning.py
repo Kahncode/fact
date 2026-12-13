@@ -7,8 +7,8 @@ the `plan` workflow would keep it. A message gets a reply carrying a proposal (a
 plan is complete, stored as the run's `proposal` output, and a planning checkpoint that changed one spec file
 (`outputs.changes`); an edit replaces the proposal; Pause ends the run `stopped`, keeping its draft; Commit plan says
 what it created (made-up issue numbers, nothing is written to the fake GitHub), records the `tasks` output and ends
-the run `succeeded`. Discard cancels an open run (`cancel`), which ends it `stopped`; Resume planning starts a new run
-that takes the stored proposal. The status query answers the step's `SessionStatus`.
+the run `succeeded`. Discard cancels an open run (`cancel`), which ends it `stopped`; a message to a draft starts a new
+run that takes the stored proposal, the message recorded before its reply. The status query answers the step's `SessionStatus`.
 """
 
 import asyncio
@@ -108,7 +108,14 @@ def record_start(client: Callable[[], httpx.AsyncClient], workflow: str, workflo
         return
     session = _Session(run_id=start.run_id, output=start.proposal)  # a continued session takes its stored proposal
     SESSIONS[workflow_id] = session
-    keep(started(client, session.run_id, lambda api: say(api, session, "agent", "Plan", OPENING), MANIFEST))
+    message = start.resume_message  # a message to a draft: the person's, then the planner's answer to it
+
+    async def opening(api: httpx.AsyncClient) -> None:
+        if message is not None:
+            await say(api, session, "person", message.author, message.text)
+        await say(api, session, "agent", "Plan", OPENING)
+
+    keep(started(client, session.run_id, opening, MANIFEST))
 
 
 def keep(coroutine: Coroutine[Any, Any, None]) -> None:

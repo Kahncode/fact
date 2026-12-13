@@ -80,7 +80,8 @@ function aboutTask(client: QueryClient, queryKey: QueryKey, change: Change): boo
 function targets(client: QueryClient, change: Change): Target[] {
   switch (change.type) {
     case "step":
-      return change.run ? runTargets(change.run) : [];
+      // a turn's reply is a step: the chats lists move its chat up and say whose turn it is
+      return change.run ? [...runTargets(change.run), byKey(["runs", "chats"])] : [];
     case "run": {
       const details = client
         .getQueryCache()

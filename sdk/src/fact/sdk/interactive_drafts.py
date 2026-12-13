@@ -3,7 +3,8 @@ A planning session's draft (`docs/spec/08-planning.md`, Drafts): its run's stop,
 
 `stop_draft` ends the run `stopped`, after `interactive.idle_stop` without a message (reason `idle`) or on Pause
 (`paused`), keeping the draft: the proposal, the conversation, the work branch and the agent's saved session file.
-`restore_draft` picks that file up in the next run (`RunInput.resumed_session`). `fact.sdk.interactive` calls both.
+`restore_draft` picks that file up in the next run (`RunInput.resumed_session`), which a message sent to the draft starts.
+`fact.sdk.interactive` calls both.
 """
 
 from collections.abc import Awaitable, Callable
@@ -13,7 +14,7 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType
-    from fact.core.enums import NotificationType, OutputType
+    from fact.core.enums import OutputType
     from fact.core.gates import SessionState
     from fact.core.types import SESSION_KEY, RunOutput, SavedSession
     from fact.sdk import interactive_turns as turns
@@ -25,18 +26,16 @@ if TYPE_CHECKING:
 
 IDLE = "idle"  # the stop reason of a planning run no message reached for `idle_stop`
 PAUSED = "paused"  # the stop reason of a planning run its person paused
-DRAFT_SAVED_TITLE = "Draft plan saved"
-
 Say = Callable[[Session, AuthorType, str, str], Awaitable[None]]  # records a message in the conversation
 
 
 async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoReturn:
     """
-    End the planning run `stopped` with `reason`, keeping its draft for Resume planning.
+    End the planning run `stopped` with `reason`, keeping its draft, which a message resumes.
 
     It checkpoints and saves the agent's session file (its run's `session` output), says so in the conversation
-    (`say`), sends `draft_saved` when idle (a pause is the person's choice), then writes the handoff note and tears the
-    workspace down (`StopSteps.wind_down`). The `stopped` end reports nothing to the task (`fact.sdk.lifecycle`).
+    (`say`), then writes the handoff note and tears the workspace down (`StopSteps.wind_down`). It notifies no one: the
+    draft waits in Chats. The `stopped` end reports nothing to the task (`fact.sdk.lifecycle`).
     """
     session.state = SessionState.STOPPING  # no action is taken meanwhile
     if await run.long_waits.keep(session.step.id, session.session_id) and session.session_id is not None:
@@ -46,8 +45,6 @@ async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoRet
         )
     text = turns.stopped_text(idle=reason == IDLE, after=run.input.idle_stop)
     await say(session, AuthorType.FACT, "fact", text)
-    if reason == IDLE:
-        await run.human.notify(NotificationType.DRAFT_SAVED, f"{DRAFT_SAVED_TITLE}: {run.input.task.key}", text)
     raise RunEnded(await run.stops.wind_down(reason))
 
 

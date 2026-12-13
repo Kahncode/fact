@@ -542,7 +542,7 @@ on Temporal's definite *not found*:
 
 - a run open in the database whose workflow Temporal no longer has is recorded `stopped` (reason `lost`, logged
   `run_lost`) and its task started again as a manual start, which resumes its task branch and reuses its PR; a
-  planning run keeps its draft for Resume planning instead, a closed or dropped task is not started, and a restart
+  planning run keeps its draft instead (it waits in Chats), a closed or dropped task is not started, and a restart
   lost in turn holds its task (`fact:needs-human`) rather than starting again;
 - an open workflow no run row holds (the database restored older than Temporal) is terminated (logged
   `workflow_orphan_terminated`), except the factory's own `fire_schedule`.

@@ -48,10 +48,12 @@ from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
 from fact.core.config_files import ConfigError
+from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
 from fact.core.generations import refused_incompatible
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
+from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import incompatible, project_pool
@@ -204,6 +206,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     opening_context: str = "",
     workflow: str | None = None,
     restart: bool = False,
+    message: str = "",
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -211,7 +214,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     With `plan`, the project's planning workflow runs on the task, a session task's only workflow. `user` is the person who
     starts it (`runs.started_by_user`), None for the scheduler or the factory itself; `author` names them on
     `body.instructions`. The run gets every instruction pending for the task (`fact.api.run_instructions`), and
-    `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR).
+    `opening_context` as `RunInput.opening_context` (AI edit's continuation of an open PR), and `message`, said by
+    `author`, as `RunInput.resume_message` (a chat's message that resumes its draft: its first turn's prompt).
 
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
@@ -253,7 +257,13 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
             proposal=draft.proposal if draft else None,
             resumed_session=draft.saved if draft else None,
             runner_pool=works_pool.name if works_pool else None,
-        ).model_copy(update={"instructions": [each.instruction for each in given], "opening_context": opening_context})
+        ).model_copy(
+            update={
+                "instructions": [each.instruction for each in given],
+                "opening_context": opening_context,
+                "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
+            }
+        )
         try:
             await client.start_workflow(
                 wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin

@@ -7,7 +7,7 @@ run when one is open (reason `discarded`; that run pushes nothing more, `fact.sd
 end, since a checkpoint push already under way finishes and would recreate the branch; then it deletes the work
 branch `fact/<safe key>` in each of the project's repositories where it exists, through the App
 (`fact.api.draft_branches`), marks the run's `proposal` output `discarded` (after which `latest_draft` finds none and
-Plan starts afresh), closes a session task `dropped` and resolves the task's `draft_saved`. The runs and the
+Plan starts afresh), closes a session task `dropped` and resolves a `draft_saved` sent before it was retired. The runs and the
 conversation stay, as history.
 
 Refused (409) unless the task's last run is an uncommitted planning run (open or ended, not discarded already), and

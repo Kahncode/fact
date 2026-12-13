@@ -1,0 +1,82 @@
+import { getRouteApi } from "@tanstack/react-router";
+
+import { ChatsView } from "@/components/chats/chats-view";
+import { asSearch, filterOf } from "@/lib/chats-search";
+
+// The Chats pages (docs/spec/11-ui-and-notifications.md, Chats): a project's tab at `/projects/<project>/chats`, the
+// chat opened beside the list at `/projects/<project>/chats/<key>` (`new`: a new chat), and Home's at `/chats`, whose
+// opened chat is in its search (`?project=&key=`). The Your turn filter is `?filter=your_turn` in both.
+
+const projectChats = getRouteApi("/projects/$project/chats");
+const projectChat = getRouteApi("/projects/$project/chats/$key");
+const homeChats = getRouteApi("/chats");
+
+/** A project's Chats tab, no chat opened. */
+export function ProjectChatsPage() {
+  const { project } = projectChats.useParams();
+  const search = projectChats.useSearch();
+  const navigate = projectChats.useNavigate();
+  return (
+    <ChatsView
+      project={project}
+      opened={undefined}
+      filter={filterOf(search)}
+      onFilter={(filter) => void navigate({ search: asSearch(filter), replace: true })}
+      onOpen={(chat) =>
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: chat.key },
+          search,
+        })
+      }
+    />
+  );
+}
+
+/** A project's chat, opened beside its Chats list. */
+export function ProjectChatPage() {
+  const { project, key } = projectChat.useParams();
+  const search = projectChat.useSearch();
+  const navigate = projectChat.useNavigate();
+  return (
+    <ChatsView
+      project={project}
+      opened={{ project, key }}
+      filter={filterOf(search)}
+      onFilter={(filter) =>
+        void navigate({ search: asSearch(filter), replace: true, resetScroll: false })
+      }
+      onOpen={(chat) =>
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: chat.key },
+          search,
+        })
+      }
+    />
+  );
+}
+
+/** Home's Chats tab: every project's chats, the opened one beside them. */
+export function HomeChatsPage() {
+  const search = homeChats.useSearch();
+  const navigate = homeChats.useNavigate();
+  const { project, key } = search;
+  return (
+    <ChatsView
+      opened={project && key ? { project, key } : undefined}
+      filter={filterOf(search)}
+      onFilter={(filter) =>
+        void navigate({
+          search: { ...asSearch(filter), ...(project && key && { project, key }) },
+          replace: true,
+        })
+      }
+      onOpen={(chat) =>
+        void navigate({
+          search: { ...asSearch(filterOf(search)), project: chat.project, key: chat.key },
+        })
+      }
+    />
+  );
+}

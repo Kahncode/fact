@@ -2,7 +2,7 @@
 A project's AI edit (`docs/spec/16-decisions.md`, AI edit; `fact.api.ai_edit`): start or continue it, read it, discard it.
 
 `POST /projects/{project}/edit` (`{message?}`, the project's admins) starts the project's edit, or continues the one it
-has: a draft resumes (its run gets the message, if any, as an instruction, which the resumed session is told); an edit
+has: a draft resumes (its run gets the message, if any, as its first prompt, `RunInput.resume_message`); an edit
 whose PR is open starts a new session on the same task and work branch, its first context the conversation, the PR's
 link and its review comments (`RunInput.opening_context`; the task's body stays the person's first message) and the
 message as an instruction; otherwise a new edit task of the factory project with the project as its subject
@@ -86,8 +86,14 @@ async def _project(session: AsyncSession, name: str) -> Project:
     return row
 
 
-async def _start(
-    request: Request, session: AsyncSession, key: str, instructions: str = "", opening_context: str = ""
+async def _start(  # noqa: PLR0913 - the start's own parts
+    request: Request,
+    session: AsyncSession,
+    key: str,
+    *,
+    instructions: str = "",
+    opening_context: str = "",
+    message: str = "",
 ) -> RunStarted:
     if len(instructions) > INSTRUCTIONS_MAX_CHARS:  # a message continuing an edit is the run's instruction
         detail = f"A message continuing an edit is at most {INSTRUCTIONS_MAX_CHARS} characters"
@@ -102,6 +108,7 @@ async def _start(
         user=request.state.viewer.user_id,
         author=author,
         opening_context=opening_context,
+        message=message,
     )
 
 
@@ -117,14 +124,13 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
     if edit.state == "running" and edit.run is not None:
         detail = f"{row.name} has an AI edit running: run {edit.run.id} ({edit.task.key if edit.task else ''})"
         raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up, told the new message
-        started = EditStarted(
-            key=edit.task.key, run=await _start(request, session, edit.task.key, body.message), resumed=True
-        )
+    if edit.state == "draft" and edit.task is not None:  # Resume: its saved session picks up the new message
+        run = await _start(request, session, edit.task.key, message=body.message.strip())
+        started = EditStarted(key=edit.task.key, run=run, resumed=True)
     elif edit.state == "open_pr" and edit.task is not None and edit.pr is not None:
         # the task's body stays the person's first message; the new message joins the conversation as an instruction
         context = await continuation(request.app.state.settings, session, edit.task, edit.pr)
-        run = await _start(request, session, edit.task.key, body.message, opening_context=context)
+        run = await _start(request, session, edit.task.key, instructions=body.message, opening_context=context)
         started = EditStarted(key=edit.task.key, run=run, resumed=True)
     else:
         task = edit.task or await create_task(session, row.name, body.message)

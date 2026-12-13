@@ -1,12 +1,15 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { usePlanTask } from "@/api/planning-queries";
+import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
+import { Composer } from "@/components/plan/composer";
 import { DiscardButton } from "@/components/plan/session-actions";
 import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
+import { NEW_CHAT } from "@/lib/chats";
 import { hasDraft, isDiscarded } from "@/lib/planning-draft";
 import { asApplied } from "@/lib/proposal";
 import { outputData, plural } from "@/lib/session-outputs";
@@ -97,7 +100,7 @@ function endedWords(
     return (
       <>
         <b>Draft saved.</b> The proposal, the conversation, the spec changes and the planner&apos;s
-        session are kept: Resume planning picks it up where it stopped.
+        session are kept: your message picks it up where it stopped.
       </>
     );
   }
@@ -108,9 +111,45 @@ function endedWords(
   );
 }
 
+/** A draft's composer: Send resumes it, the message the new run's first prompt; Discard draft beside it. */
+function DraftComposer({ project, task, run }: { project: string; task: Task; run: Run }) {
+  const plan = usePlanTask(project);
+  const [composing, setComposing] = useState("");
+  return (
+    <Composer
+      guide={<Callout>{endedWords(task, run, undefined)}</Callout>}
+      value={composing}
+      max={LIMITS.PlanIn.message}
+      onChange={setComposing}
+      onSend={(text) => {
+        plan.mutate(
+          { key: task.key, message: text },
+          {
+            onSuccess: () => {
+              setComposing("");
+            },
+          },
+        );
+      }}
+      canSend
+      sending={plan.isPending}
+      sendPrimary
+      placeholder="Answer the planner…"
+      error={
+        plan.error && (
+          <Callout tone="error" role="alert">
+            Could not resume the session: {plan.error.message}
+          </Callout>
+        )
+      }
+      before={<DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
+    />
+  );
+}
+
 /**
- * The composer's place once the session ended (or before a task's first one: Plan): Resume planning and Discard draft
- * while the task holds a draft, Continue and New task after a commit, else Plan.
+ * The composer's place once the session ended (or before a task's first one: Plan): while the task holds a draft, the
+ * composer stays, Send resuming it with Discard draft beside it; Continue and New task after a commit; else Plan.
  */
 export function PlanEnded({
   project,
@@ -125,27 +164,32 @@ export function PlanEnded({
   const navigate = useNavigate();
   const written = asApplied(outputData(run, "tasks"));
   const committed = run?.outcome === "succeeded";
-  const draft = run !== undefined && !committed && hasDraft(task);
+  if (run !== undefined && !committed && hasDraft(task)) {
+    return <DraftComposer project={project} task={task} run={run} />;
+  }
   const start = (
     <Button
       writes
       pending={plan.isPending}
       onClick={() => {
-        plan.mutate(task.key, {
-          onSuccess: (started) => {
-            // on a committed session, a new session task holds the new session
-            if (started.key !== task.key) {
-              void navigate({
-                to: "/projects/$project/tasks/$key/plan",
-                params: { project, key: started.key },
-              });
-            }
+        plan.mutate(
+          { key: task.key },
+          {
+            onSuccess: (started) => {
+              // on a committed session, a new session task holds the new session
+              if (started.key !== task.key) {
+                void navigate({
+                  to: "/projects/$project/chats/$key",
+                  params: { project, key: started.key },
+                });
+              }
+            },
           },
-        });
+        );
       }}
     >
       <Icon name="ai" />
-      {committed ? "Continue" : draft ? "Resume planning" : "Plan"}
+      {committed ? "Continue" : "Plan"}
     </Button>
   );
   return (
@@ -154,10 +198,9 @@ export function PlanEnded({
         tone={committed ? "success" : "neutral"}
         actions={
           <>
-            {draft && <DiscardButton project={project} taskKey={task.key} label="Discard draft" />}
             {committed && (
               <Button variant="secondary" asChild>
-                <Link to="/projects/$project/plan" params={{ project }}>
+                <Link to="/projects/$project/chats/$key" params={{ project, key: NEW_CHAT }}>
                   <Icon name="add" />
                   New task
                 </Link>

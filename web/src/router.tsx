@@ -2,6 +2,8 @@ import { createRoute, createRouter, redirect } from "@tanstack/react-router";
 
 import {
   inboxRoute,
+  projectChatRoute,
+  projectChatsRoute,
   projectEditRoute,
   projectHomeRoute,
   projectInsightsRoute,
@@ -18,13 +20,16 @@ import {
 import { rootRoute } from "@/root-route";
 import { homeSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
+import { homeChatsSearch } from "@/lib/chats-search";
+import { HomeChatsPage } from "@/routes/chats";
 import { HomePage } from "@/routes/home";
 import { LoginPage } from "@/routes/login";
 import { NewProjectPage } from "@/routes/new-project";
 import { ProjectsPage } from "@/routes/projects";
 import { LOGIN_PATH } from "@/lib/session";
 
-// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/projects`,
+// Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/chats` (every project's
+// chats), `/projects`,
 // `/new/project`, `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` (outside the app shell) and the pages of a public project, read only (Public view);
@@ -83,6 +88,13 @@ const adminPoolsRoute = createRoute({
   component: () => <AdminPage page="pools" />,
 });
 
+const homeChatsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/chats",
+  validateSearch: homeChatsSearch,
+  component: HomeChatsPage,
+});
+
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
@@ -93,12 +105,15 @@ const homeRoute = createRoute({
 export const routeTree = rootRoute.addChildren([
   loginRoute,
   homeRoute,
+  homeChatsRoute,
   projectsRoute,
   newProjectRoute,
   adminRoute.addChildren([adminIndexRoute, adminPoolsRoute]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,
+    projectChatsRoute,
+    projectChatRoute,
     projectTasksRoute,
     projectTaskRoute,
     projectTaskPlanRoute,

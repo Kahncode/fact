@@ -72,6 +72,7 @@ fact runs on Windows, macOS and Linux, and agents test on Linux alone: most Wind
 - Every `tmp_path` already holds a space and a non-ASCII character (the root `conftest.py` puts pytest's temp folders under `fact tmp é`): a path a test or the code quotes, escapes or joins by hand breaks on Linux too.
 - Expected text comes from the code's own formatter: build a quoted, escaped or joined path with the function the code uses (`_systemd_quote`, `shlex.join`, `subprocess.list2cmdline`, `Path.as_posix()`), or parse the output and compare the paths it reads back. Never write the quoting by hand (`f'"{path}"'`).
 - Paths are compared as paths, `Path(a) == Path(b)`, never by string equality or `startswith` on `str(path)`.
+- A path's length is the other Windows-only failure: Git for Windows opens no path over 260 characters unless `core.longpaths` is on, so the factory runs git through `fact.worker.git_push.run_git`, which turns it on. A test of a deep checkout pads its folder past 260 characters (`test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit` in `worker/tests/test_loader.py`).
 - Code that writes a path into a format for another platform (a unit file, a plist, a Scheduled Task, a command line) is tested with a `PureWindowsPath` and a `PurePosixPath` holding a space, read back from what it wrote (`cli/tests/test_runner_service.py`), so the Linux run checks the Windows spelling.
 
 ## Fast

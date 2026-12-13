@@ -176,23 +176,23 @@ class Slots:
         if not self._clients:
             return
         for run_id, workflow_id in list(self.held.items()):
-            if await self._closed(self._clients, workflow_id):
+            if await workflow_closed(self._clients, workflow_id):
                 log.info("slot_of_closed_run", pool=self.pool, run_id=run_id, workflow_id=workflow_id)
                 self.release(run_id)
 
-    @staticmethod
-    async def _closed(clients: Sequence[Client], workflow_id: str) -> bool:
-        """Whether the workflow is closed in the namespace that has it, or gone from every one of `clients`."""
-        for client in clients:
-            try:
-                described = await client.get_workflow_handle(workflow_id).describe()
-            except RPCError as exc:
-                if exc.status == RPCStatusCode.NOT_FOUND:
-                    continue
-                log.warning("slot_reconcile_failed", workflow_id=workflow_id, error=str(exc))
-                return False
-            return described.status != WorkflowExecutionStatus.RUNNING
-        return True
+
+async def workflow_closed(clients: Sequence[Client], workflow_id: str) -> bool:
+    """Whether the workflow is closed in the namespace that has it, or gone from every one of `clients`."""
+    for client in clients:
+        try:
+            described = await client.get_workflow_handle(workflow_id).describe()
+        except RPCError as exc:
+            if exc.status == RPCStatusCode.NOT_FOUND:
+                continue
+            log.warning("slot_reconcile_failed", workflow_id=workflow_id, error=str(exc))
+            return False
+        return described.status != WorkflowExecutionStatus.RUNNING
+    return True
 
 
 class SlotGate(CustomSlotSupplier):

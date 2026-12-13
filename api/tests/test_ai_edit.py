@@ -107,9 +107,9 @@ async def test_an_edit_resumes_its_draft_then_continues_its_open_pr_on_the_same_
 
     resumed = await _start(client, "Keep the old name")
     assert (resumed["key"], resumed["resumed"]) == (KEY, True)
-    assert [each.text for each in temporal.started[-1][1].instructions] == [
-        "Keep the old name"
-    ]  # told to the resumed session
+    said = temporal.started[-1][1].resume_message
+    assert said is not None
+    assert said.text == "Keep the old name"  # the resumed session's first prompt
     await finish(client, resumed["run"]["run_id"], "succeeded")  # Open PR
     await _open_pr(app, resumed["run"]["run_id"])
     assert (await task_row(app, KEY))[0] == "open"  # until its PR merges or closes

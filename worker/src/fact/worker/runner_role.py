@@ -27,7 +27,9 @@ the window's reset (`usage_watch.py`). With `--generation` it starts only once t
 through its start, then records the home SHAs it loads. While
 its pool's runs are active it keeps Windows awake (`keep_awake.py`). Without Docker it stays up: it holds its `docker`
 pools (0 free slots, the reason in its heartbeat), sends one `machine` refusal for itself, runs `docker info` again
-each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`).
+each config round and, once it answers, resolves the refusal and loads the pool's projects (`docker_watch.py`). At its
+start it removes the session folders of chats whose run ended, and it stops its pools' shared light containers once
+idle (`light_sessions.py`).
 
 It reads its settings again every `READ_AGAIN_S` (`runner_config.read_again`): a pool `fact runner join` added to the runner
 home is served from then on, with its token on every call and its project loaded at the next config round, and one
@@ -62,6 +64,7 @@ from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
 from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
+from fact.worker.light_sessions import LightSessions, runner_clients
 from fact.worker.loader import ProjectWorkflows, factory_sha
 from fact.worker.namespaces import TemporalClients
 from fact.worker.process import HTTP_TIMEOUT_S, run_scoped, runner_who, stop_task, version_ops
@@ -228,6 +231,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         machine_ = replace(machine_, on_usage=advertiser.after_step)
         advertising = asyncio.get_running_loop().create_task(advertiser.run())
         stack.push_async_callback(stop_task, advertising)
+        # the chats' leftover folders swept, then the shared light containers stopped once idle (`light_sessions.py`)
+        light = asyncio.get_running_loop().create_task(LightSessions(settings, pools, runner_clients(pools)).run())
+        stack.push_async_callback(stop_task, light)
         docker_watch = DockerWatch(http, settings.api_url, runner_who(machine_), pools.docker, holds, cwd=Path.cwd())
         await (
             docker_watch.check()

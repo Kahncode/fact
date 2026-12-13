@@ -14,6 +14,7 @@ export const LIMITS = {
   MessageIn: { text: 16000 },
   NotificationCreate: { dedupe_key: 300, title: 300 },
   PauseIn: { reason: 2000 },
+  PlanIn: { message: 16000 },
   PoolTokenCreate: { name: 200 },
   ProjectCreate: { home: 300, name: 200 },
   RecordedMessageIn: { author: 200, stage_id: 100 },
