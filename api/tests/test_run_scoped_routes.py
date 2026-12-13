@@ -14,7 +14,7 @@ import pytest
 from fact.api.auth.run_tokens import ENDED_GRACE
 from fact.core.github import app as github_app
 from httpx import AsyncClient
-from test_runner_github import REPO, FakeApp
+from runner_github_env import REPO, FakeApp
 
 
 @pytest.fixture

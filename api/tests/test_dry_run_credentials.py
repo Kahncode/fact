@@ -13,8 +13,8 @@ from fact.core.github import app as github_app
 from fact.core.models import Run
 from fastapi import FastAPI
 from httpx import AsyncClient
+from runner_github_env import REPO, FakeApp, runner_headers
 from test_run_scoped_routes import _run, _run_token, _token_url
-from test_runner_github import REPO, FakeApp, _runner
 
 
 @pytest.fixture
@@ -51,7 +51,7 @@ async def test_a_dry_runs_run_token_gets_no_github_token(
 async def test_a_pool_token_gets_only_a_read_token_for_a_dry_run(
     app: FastAPI, client: AsyncClient, fake: FakeApp
 ) -> None:
-    run_id, own = await _dry_run(app, client, "wf-dry"), await _runner(app, "fact/docker")
+    run_id, own = await _dry_run(app, client, "wf-dry"), await runner_headers(app, "fact/docker")
 
     read = await client.post(_token_url(run_id), json={"access": "read", "repositories": [REPO]}, headers=own)
     write = await client.post(_token_url(run_id), json={"access": "write", "repositories": [REPO]}, headers=own)
