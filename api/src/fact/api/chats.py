@@ -156,7 +156,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
     messages = await _last_messages(session, runs)
     tasks = await _tasks(session, runs)
     reads = await _reads(session, request.state.viewer.user_id, runs)
-    names = dict(await session.execute(select(Project.id, Project.name)))
+    names = dict((await session.execute(select(Project.id, Project.name))).all())
     waiting = [
         run
         for run in runs

@@ -101,11 +101,7 @@ export function TasksPage({
 export function TaskPage({ project, taskKey }: { project: string; taskKey: string }) {
   if (isSessionTaskKey(taskKey)) {
     return (
-      <Navigate
-        to="/projects/$project/tasks/$key/plan"
-        params={{ project, key: taskKey }}
-        replace
-      />
+      <Navigate to="/projects/$project/chats/$key" params={{ project, key: taskKey }} replace />
     );
   }
   return <TaskPageOf project={project} taskKey={taskKey} />;

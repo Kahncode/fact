@@ -13,6 +13,7 @@ const TYPED: Record<string, string[]> = {
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
   "InstructionIn.text": ["/src/components/run/run-actions.tsx"],
   "MessageIn.text": ["/src/components/plan/session-view.tsx"],
+  "PlanIn.message": ["/src/components/plan/planning-parts.tsx"],
   "PauseIn.reason": ["/src/components/runners/pool-card.tsx"],
   "PoolTokenCreate.name": ["/src/components/runners/connect-runner.tsx"],
   "ProjectCreate.name": ["/src/components/projects/new-project.tsx"],

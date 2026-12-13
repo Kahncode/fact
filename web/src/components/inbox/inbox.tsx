@@ -59,7 +59,6 @@ const NO_COUNTS: Record<NotificationTypeFilter, undefined> = {
   instruction: undefined,
   prs_ready: undefined,
   run_failed: undefined,
-  draft_saved: undefined,
   task_filed: undefined,
 };
 

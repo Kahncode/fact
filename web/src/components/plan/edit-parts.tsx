@@ -18,8 +18,9 @@ import { CHECK } from "@/lib/session-outputs";
 
 // The AI edit variant of the session page (docs/spec/11-ui-and-notifications.md, AI edit): its panel, the `.fact/`
 // diff of the session's work branch; its commit, Open PR, off with its reason until the last turn's `fact-check`
-// passed; its guide; and, once the run ended, what takes the composer's place: the PR's link, Resume or Discard a
-// draft, or a start, and a message from the page's address, prefilled and editable, that nothing sends before Send.
+// passed; its guide; and, once the run ended, what takes the composer's place: the PR's link, a draft's composer (Send
+// resumes it) beside Discard draft, or a start, and a message from the page's address, prefilled and editable, that
+// nothing sends before Send.
 
 type Edit = Schemas["CurrentEdit"];
 type Run = Schemas["RunDetail"];
@@ -133,7 +134,7 @@ function endedWords(edit: Edit, run: Run | undefined): ReactNode {
     return (
       <>
         <b>Draft saved.</b> The conversation, the <code>.fact/</code> changes and the agent&apos;s
-        session are kept: Resume picks it up where it stopped.
+        session are kept: a message picks it up where it stopped.
       </>
     );
   }
@@ -162,9 +163,9 @@ function startWords(edit: Edit): string {
 }
 
 /**
- * The composer's place once no run goes: with a message from the page's address, that message in an editable field
- * whose Send starts or continues the edit; else the edit's state in words with its actions (Continue, Resume and
- * Discard draft, AI edit), each starting with no message.
+ * The composer's place once no run goes: for a draft, or with a message from the page's address, an editable field
+ * whose Send starts or continues the edit (a draft resumes, the message its first prompt), Discard draft beside it;
+ * else the edit's state in words with its actions (Continue, AI edit), each starting with no message.
  */
 export function EditEnded({
   project,
@@ -182,8 +183,8 @@ export function EditEnded({
   const start = useStartEdit(project);
   const [composing, setComposing] = useState(message ?? "");
   const draft = edit.state === "draft";
-  // a message resuming a draft or continuing an open PR is its run's instructions, whose limit is lower
-  const continues = draft || edit.state === "open_pr";
+  // a message continuing an open PR is its run's instructions, whose limit is lower; a draft's is its first prompt
+  const continues = edit.state === "open_pr";
   const go = (text: string) => {
     // its page shows the new run at once, so this part is gone when the start answers: the promise still settles
     start.mutateAsync(text).then(onStarted, () => undefined);
@@ -193,7 +194,7 @@ export function EditEnded({
       Could not start the session: {start.error.message}
     </Callout>
   );
-  if (message !== undefined) {
+  if (message !== undefined || draft) {
     return (
       <Composer
         guide={<Callout>{startWords(edit)}</Callout>}
@@ -204,7 +205,9 @@ export function EditEnded({
         canSend
         sending={start.isPending}
         sendPrimary
-        placeholder="What would you improve in this project's workflows?"
+        placeholder={
+          draft ? "Answer the agent…" : "What would you improve in this project's workflows?"
+        }
         error={error}
         before={draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
       />
@@ -216,7 +219,6 @@ export function EditEnded({
         tone={edit.state === "open_pr" ? "success" : "neutral"}
         actions={
           <>
-            {draft && <DiscardButton project={project} taskKey="" label="Discard draft" />}
             <Button
               writes
               pending={start.isPending}
@@ -225,7 +227,7 @@ export function EditEnded({
               }}
             >
               <Icon name="ai" />
-              {edit.state === "open_pr" ? "Continue" : draft ? "Resume" : "AI edit"}
+              {edit.state === "open_pr" ? "Continue" : "AI edit"}
             </Button>
           </>
         }

@@ -52,7 +52,7 @@ function useTaskPageActions(project: string, task: TaskDetail, runNow: RunNow) {
 
 /**
  * Plan: start the project's planning workflow on the task, then open its planning view. Off while a run goes. While
- * the task holds a draft it reads Resume planning, with Discard draft (confirmed) beside it.
+ * the task holds a draft it reads Open draft (its chat), with Discard draft (confirmed) beside it.
  */
 function PlanButton({
   project,
@@ -72,7 +72,7 @@ function PlanButton({
         variant={primary || draft ? "default" : "secondary"}
         pending={plan.isPending}
         onClick={() => {
-          start(task.key);
+          start(task.key, draft);
         }}
       >
         <Icon name="ai" />
@@ -109,7 +109,7 @@ function GoingRun({
   return (
     <>
       <Button asChild>
-        <Link to="/projects/$project/tasks/$key/plan" params={{ project, key: task.key }}>
+        <Link to="/projects/$project/chats/$key" params={{ project, key: task.key }}>
           <Icon name="ai" />
           Open the planning view
         </Link>

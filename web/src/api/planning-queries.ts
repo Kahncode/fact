@@ -71,16 +71,17 @@ export function useNewTask(project: string) {
 }
 
 /**
- * Plan: start the project's planning workflow on the task. On a closed session task it is Continue: an uncommitted
- * session resumes on the same task, a committed one starts a new session task; the answer's `key` names it.
+ * Plan: start the project's planning workflow on the task. A draft resumes, `message` (a message sent to it) its first
+ * turn's prompt. On a closed session task it is Continue: an uncommitted session resumes on the same task, a committed
+ * one starts a new session task; the answer's `key` names it.
  */
 export function usePlanTask(project: string) {
   const refetch = useRefetchTasks();
   return useMutation({
-    mutationFn: async (key: string) => {
+    mutationFn: async ({ key, message = "" }: { key: string; message?: string }) => {
       const { data, error, response } = await api.POST(
         "/api/v1/projects/{project}/tasks/{key}/plan",
-        { params: { path: { project, key } } },
+        { params: { path: { project, key } }, body: { message } },
       );
       if (!response.ok || !data) throw refusal(error, response);
       return data;
@@ -143,7 +144,7 @@ export function useCommitPlan(runId: string) {
   return useSessionAction(runId, "/api/v1/runs/{run_id}/session/commit");
 }
 
-/** Pause: the planning run ends at once, keeping its draft; Resume planning picks it up. */
+/** Pause: the planning run ends at once, keeping its draft; a message resumes it. */
 export function usePause(runId: string) {
   return useSessionAction(runId, "/api/v1/runs/{run_id}/session/pause");
 }
@@ -153,7 +154,7 @@ export function usePause(runId: string) {
  * discarded and a session task closed; the conversation and the runs stay.
  */
 export function useDiscardDraft(project: string) {
-  const refetch = useRefetchTasks(); // the task's state, its runs and its `draft_saved`
+  const refetch = useRefetchTasks(); // the task's state, its runs, the chats
   return useMutation({
     mutationFn: async (key: string) => {
       const { data, error, response } = await api.POST(

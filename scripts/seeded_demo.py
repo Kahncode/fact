@@ -4,7 +4,7 @@ The seeded API's project `demo` (`scripts/seeded_api.py`): its home, and its run
 Runs, steps, outputs and notifications go through the API's own routes, so they are stored as the worker would store
 them, all of workflow `standard`: a failed run (`run_failed`), a passed one with a PR to review (`prs_ready`), a running
 one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), and one whose checks looped. `seed` also seeds the other
-modules' parts (`seeded_live`, `seeded_onboarding`, `seeded_history`, `seeded_roles`, `seeded_empty`, ...).
+modules' parts (`seeded_live`, `seeded_chats`, `seeded_onboarding`, `seeded_history`, `seeded_roles`, `seeded_empty`, ...).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -23,6 +23,7 @@ from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.settings import Settings
 from fastapi import FastAPI
+from seeded_chats import seed_chats
 from seeded_filed import seed_filed
 from seeded_history import seed_history
 from seeded_live import seed_live
@@ -198,6 +199,7 @@ async def seed(settings: Settings) -> dict[str, str]:
         await seed_live(client, PROJECT)
         await _seed_notifications(client, runs)
         await seed_filed(client, runs["seed-passed"])
+        await seed_chats(client, app.state.sessions, PROJECT)
         await seeded_github.mirror_tasks(app.state.sessions, PROJECT)
         await seed_onboarding(client, app.state.sessions, app.state.settings)
         await seed_demo_runners(app.state.sessions, PROJECT, runs["seed-running"])

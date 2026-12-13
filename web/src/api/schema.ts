@@ -131,6 +131,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chats
+         * @description List the unsettled chats of every project the person's pages list, newest message first.
+         */
+        get: operations["chats_api_v1_chats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/github/repositories": {
         parameters: {
             query?: never;
@@ -498,6 +518,26 @@ export interface paths {
          *     A repository it names beyond the home waits for an admin of it to confirm it: no run gets a token for it until then.
          */
         post: operations["activate_project_api_v1_projects__project__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Chats
+         * @description List the project's unsettled chats (its AI edits included), newest message first.
+         */
+        get: operations["project_chats_api_v1_projects__project__chats_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1063,8 +1103,9 @@ export interface paths {
          * Plan Task
          * @description Plan: start the project's planning workflow on the task; 409 while it has a run going.
          *
-         *     On a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts
-         *     a new session task with the old conversation and the keys it created as its first context.
+         *     A draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is
+         *     Continue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old
+         *     conversation and the keys it created as its first context.
          */
         post: operations["plan_task_api_v1_projects__project__tasks__key__plan_post"];
         delete?: never;
@@ -1722,6 +1763,26 @@ export interface paths {
          *     The notifications the change makes moot are resolved (`fact.api.notification_resolve.run_changed`).
          */
         patch: operations["update_run_api_v1_runs__run_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/chat/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Chat
+         * @description Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.
+         */
+        post: operations["read_chat_api_v1_runs__run_id__chat_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/runs/{run_id}/conversation": {
@@ -2710,6 +2771,40 @@ export interface components {
          * @enum {string}
          */
         ChangeType: "run" | "step" | "notification" | "project";
+        /**
+         * ChatOut
+         * @description One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.
+         */
+        ChatOut: {
+            /** Key */
+            key: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            last_author_type: components["schemas"]["AuthorType"];
+            /** Last Message */
+            last_message: string;
+            /** Project */
+            project: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "answering" | "your_turn" | "ready_to_commit" | "draft";
+            /** Title */
+            title: string;
+            /** Unread */
+            unread: boolean;
+            /**
+             * Workflow
+             * @enum {string}
+             */
+            workflow: "plan" | "edit";
+        };
         /** Closing */
         Closing: {
             /**
@@ -3728,6 +3823,14 @@ export interface components {
             home_sha: string | null;
             /** Project */
             project: string;
+        };
+        /** PlanIn */
+        PlanIn: {
+            /**
+             * Message
+             * @default
+             */
+            message: string;
         };
         /**
          * PlannedBy
@@ -6435,6 +6538,26 @@ export interface operations {
             };
         };
     };
+    chats_api_v1_chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"][];
+                };
+            };
+        };
+    };
     reachable_repositories_api_v1_github_repositories_get: {
         parameters: {
             query?: never;
@@ -7119,6 +7242,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_chats_api_v1_projects__project__chats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatOut"][];
                 };
             };
             /** @description Validation Error */
@@ -8065,7 +8219,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -9117,6 +9275,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunOut"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_chat_api_v1_runs__run_id__chat_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

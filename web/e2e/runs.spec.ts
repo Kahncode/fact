@@ -1,14 +1,15 @@
 import { expect, test } from "./fixtures";
 
 // The Runs page against the seeded API (`scripts/seeded_api.py`): two failed runs, two succeeded, two running, and
-// nine finished runs of the workflow's history (`scripts/seeded_history.py`), none failed.
+// nine finished runs of the workflow's history (`scripts/seeded_history.py`), none failed, and the chats' four planning
+// runs (`scripts/seeded_chats.py`), three going and a draft, on older days.
 
 test("the runs list filtered to failed runs shows only those, and the filter stays in the URL", async ({
   page,
 }) => {
   await page.goto("/projects/demo/runs");
   const table = page.getByRole("table", { name: "Runs" });
-  await expect(table.getByRole("row")).toHaveCount(16); // the header and fifteen runs
+  await expect(table.getByRole("row")).toHaveCount(20); // the header and nineteen runs
   await expect(table.getByRole("row").nth(1)).toContainText("task:seed-live"); // in progress first, newest first
 
   await page.getByLabel("Outcome").selectOption("failed");
