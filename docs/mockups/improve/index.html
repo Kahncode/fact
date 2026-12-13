@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>fact · Improve: experiments, benchmarks, scorers (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Fraunces:opsz,wght@9..144,600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens copied from web/design/index.html (generated from web/design/tokens.json). */
+:root,[data-theme="light"]{color-scheme:light;--paper:#f0ece1;--paper-raised:#f8f6ef;--paper-sunken:#e6e1d3;--sage:#5a7560;--sage-ink:#4f6553;--sage-soft:#dfe7dc;--ink:#2f2e2b;--ink-muted:#66625b;--line:#d5cebf;--status-queued:oklch(0.8 0.02 85);--status-waiting:oklch(0.72 0.14 70);--status-running:oklch(0.6 0.09 235);--status-passed:oklch(0.5 0.08 150);--status-failed:oklch(0.42 0.14 28);--primary-foreground:var(--paper-raised);--badge-fill:var(--status-waiting);--shadow-sm:0 1px 2px rgb(47 46 43/.08);--chart-a:oklch(0.65 0.11 240);--chart-b:oklch(0.647 0.119 57);--chart-c:oklch(0.56 0.12 150)}
+[data-theme="dark"]{color-scheme:dark;--paper:#1d1c19;--paper-raised:#272622;--paper-sunken:#161512;--sage:#86a28b;--sage-ink:#a9c5ae;--sage-soft:#2b372e;--ink:#ece7da;--ink-muted:#a49e91;--line:#3c3a34;--status-queued:oklch(0.5 0.02 85);--status-waiting:oklch(0.86 0.14 80);--status-running:oklch(0.78 0.09 235);--status-passed:oklch(0.72 0.11 150);--status-failed:oklch(0.68 0.15 28);--primary-foreground:var(--paper);--badge-fill:color-mix(in oklab,var(--status-waiting) 38%,var(--paper));--shadow-sm:0 1px 2px rgb(0 0 0/.4);--chart-a:oklch(0.72 0.1 240);--chart-b:oklch(0.76 0.12 57);--chart-c:oklch(0.68 0.12 150)}
+:root{--font-heading:"Fraunces",Georgia,serif;--font-sans:"DM Sans",system-ui,sans-serif;--font-mono:"JetBrains Mono",ui-monospace,monospace}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/20px var(--font-sans)}
+h1,h2,h3{font-family:var(--font-heading);font-weight:600;margin:0}
+.mono{font-family:var(--font-mono)}
+.muted{color:var(--ink-muted)}
+.xs{font-size:12px;line-height:16px}
+.doc{max-width:1320px;margin:0 auto;padding:24px}
+.doc>header{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.doc>header h1{font-size:30px;line-height:36px}
+.note{max-width:80ch;color:var(--ink-muted);margin:4px 0 0}
+.compare{margin:40px 0 0}
+.compare>h2{font-size:18px;line-height:28px;display:flex;gap:8px;align-items:center}
+.label{font:700 12px var(--font-mono);padding:2px 6px;border-radius:4px;border:1px solid var(--sage-ink);background:var(--sage-soft);color:var(--sage-ink)}
+.label.alt{background:var(--paper-raised);border-color:var(--line);color:var(--ink-muted)}
+.frame{margin-top:12px;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--paper)}
+.frame-inner{padding:0 24px 24px}
+.toggle{margin-left:auto}
+
+/* shell */
+.top{display:flex;align-items:center;gap:16px;padding:8px 0}
+.crumb{font:600 18px var(--font-heading)}
+.search{margin-left:auto;width:320px;height:32px;border:1px solid var(--line);background:var(--paper-sunken);border-radius:6px;padding:0 10px;display:flex;align-items:center;color:var(--ink-muted);font-size:12px}
+.avatar{width:28px;height:28px;border-radius:50%;background:var(--sage-soft);border:1px solid var(--line)}
+.badge{min-width:24px;height:24px;padding:0 6px;background:var(--badge-fill);font:700 12px/24px var(--font-mono);text-align:center;border-radius:9px 7px 10px 6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 24px}
+.tab{position:relative;display:flex;gap:6px;align-items:center;padding:8px 12px 10px;color:var(--ink-muted)}
+.tab.on{color:var(--ink);font-weight:500}
+.tab.on svg.loop{position:absolute;inset:-2px -4px;width:calc(100% + 8px);height:calc(100% + 4px);color:var(--sage);pointer-events:none}
+.tab .count{font:700 12px var(--font-mono);color:var(--ink)}
+.tab.apart{margin-left:auto}
+.tab.new::after{content:"new";position:absolute;top:-6px;right:-6px;font:700 9px var(--font-mono);background:var(--sage-soft);color:var(--sage-ink);border:1px solid var(--sage-ink);border-radius:4px;padding:0 3px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* components */
+.btn{display:inline-flex;gap:6px;align-items:center;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:var(--paper-raised);color:var(--ink);font:500 14px var(--font-sans);white-space:nowrap}
+.btn.primary{background:var(--sage);border-color:var(--sage);color:var(--primary-foreground)}
+.btn.destructive{background:var(--status-failed);border-color:var(--status-failed);color:#fff}
+.btn.sm{height:28px;padding:0 8px;font-size:12px}
+.surface{background:var(--paper-raised);border:1px solid var(--line);border-radius:6px}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.dot.running{background:var(--status-running)}
+.dot.waiting{background:var(--status-waiting)}
+.dot.passed{background:var(--status-passed)}
+.dot.queued{background:var(--status-queued)}
+.dot.failed{background:var(--status-failed)}
+.chip{display:inline-flex;gap:6px;align-items:center;font-size:12px;line-height:20px;padding:0 6px;border:1px solid var(--line);border-radius:6px;background:var(--paper-raised);white-space:nowrap}
+.tag{font:400 11px/16px var(--font-mono);padding:0 5px;border:1px solid var(--line);border-radius:4px;color:var(--ink-muted);white-space:nowrap}
+.seg{display:inline-flex;background:var(--paper-sunken);border-radius:6px;padding:2px;gap:2px}
+.seg span{padding:2px 10px;border-radius:4px;font-size:12px;color:var(--ink-muted)}
+.seg span.on{background:var(--paper-raised);box-shadow:var(--shadow-sm);color:var(--ink);font-weight:500}
+.up{color:var(--status-failed)} .down{color:var(--status-passed)}
+
+/* page layout with SideNav */
+.page{display:grid;grid-template-columns:208px 1fr;gap:24px}
+.sidenav{display:flex;flex-direction:column;gap:2px}
+.sidenav .gt{font:500 12px/16px var(--font-sans);color:var(--ink-muted);padding:8px 8px 4px}
+.sidenav a{display:flex;gap:8px;align-items:center;height:32px;padding:0 8px;border-radius:6px;color:var(--ink);text-decoration:none}
+.sidenav a.on{background:var(--sage-soft);font-weight:500}
+.sidenav a b{margin-left:auto;font:700 12px var(--font-mono)}
+.sidenav a.sub{padding-left:28px;font-size:13px;color:var(--ink-muted)}
+.main{display:flex;flex-direction:column;gap:24px;min-width:0}
+.ph{display:flex;align-items:flex-end;gap:12px}
+.ph h1{font-size:30px;line-height:36px}
+.ph .acts{margin-left:auto;display:flex;gap:8px}
+.ph .sub{color:var(--ink-muted);margin-top:4px}
+.sec{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sec h2{font-size:18px;line-height:28px}
+.sec .cnt{font:700 14px var(--font-mono)}
+.sec .acts{margin-left:auto;display:flex;gap:8px}
+
+table{width:100%;border-collapse:separate;border-spacing:0;background:var(--paper-raised);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+th{font:500 12px/16px var(--font-sans);color:var(--ink-muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:color-mix(in oklab,var(--paper-sunken) 50%,transparent)}
+td.n,th.n{text-align:right;font-family:var(--font-mono);white-space:nowrap}
+td .t{font-weight:500}
+td .l{font-size:12px;line-height:16px;color:var(--ink-muted);margin-top:2px;max-width:56ch}
+tr.grp td{background:var(--paper-sunken);font:500 12px var(--font-sans);color:var(--ink-muted);padding:6px 12px}
+
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.tile{padding:12px 16px}
+.tile .k{font:500 12px/16px var(--font-sans);color:var(--ink-muted)}
+.tile .v{font:700 24px/32px var(--font-mono)}
+.tile .d{font-size:12px;line-height:16px}
+
+.report{padding:16px;display:flex;flex-direction:column;gap:8px}
+.report p{margin:0;max-width:72ch}
+.report .head{display:flex;gap:8px;align-items:center}
+.callout{border:1px solid color-mix(in oklab,var(--status-waiting) 45%,transparent);background:color-mix(in oklab,var(--status-waiting) 12%,var(--paper-raised));border-radius:6px;padding:8px 12px;display:flex;gap:8px;align-items:center}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.chart{padding:12px 16px}
+.chart svg{width:100%;height:220px;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:8px;font-size:12px;color:var(--ink-muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:10px;height:10px;border-radius:2px;display:inline-block}
+.spark{width:96px;height:24px}
+.callouts{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:32px}
+.callouts .surface{padding:12px 16px}
+.callouts h3{font-size:16px;margin-bottom:4px}
+.callouts p{margin:0}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13L22 12v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/></symbol>
+  <symbol id="chats" viewBox="0 0 24 24"><path d="M20 16a2 2 0 0 1-2 2H8.8a2 2 0 0 0-1.4.6l-2.2 2.2A.7.7 0 0 1 4 20.3V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="tasks" viewBox="0 0 24 24"><path d="m3 6 2 2 4-4M3 14l2 2 4-4M13 6h8M13 14h8M13 20h8"/></symbol>
+  <symbol id="runs" viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></symbol>
+  <symbol id="insights" viewBox="0 0 24 24"><path d="M3 3v18h18M8 16v-5M13 16V8M18 16v-3"/></symbol>
+  <symbol id="improve" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3M7.5 14h9"/></symbol>
+  <symbol id="bench" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 13l3-3M12 3v2M9 2h6"/></symbol>
+  <symbol id="sched" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="scorer" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></symbol>
+  <symbol id="settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.3l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2.2-1.3L14 3h-4l-.4 2.4a7 7 0 0 0-2.2 1.3l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.6l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2.2 1.3L10 21h4l.4-2.4a7 7 0 0 0 2.2-1.3l2.4 1 2-3.4-2-1.6c.1-.4.1-.9.1-1.3z"/></symbol>
+  <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="ai" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
+  <symbol id="start" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+  <symbol id="done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6"/></symbol>
+  <symbol id="compare" viewBox="0 0 24 24"><path d="M8 3v18M16 3v18M3 8h5M16 16h5"/></symbol>
+  <symbol id="loop" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M8 22c2-12 30-17 52-16 20 1 34 6 32 15-2 9-26 14-48 13C20 33 5 28 9 17c3-7 14-10 24-11" stroke-width="2.2" vector-effect="non-scaling-stroke"/></symbol>
+</svg>
+
+<div class="doc">
+  <header>
+    <h1>Improve: experiments, benchmarks, scorers</h1>
+    <span class="tag">approved 13 Dec 2026 · layout</span>
+    <button class="btn sm toggle" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme==='dark'?'light':'dark'">Light / dark</button>
+  </header>
+  <p class="note">Where experiments, benchmarks and scorers live in a project (<span class="mono">docs/spec/21-experiments-and-benchmarks.md</span>). One tab, <b>Improve</b>, with a sidebar of three views, Benchmarks first. The last section unifies sub-navigation: Tasks moves its views from the segmented control to the same sidebar Insights, the Inbox and Improve use. Figures and copy are placeholders.</p>
+
+  <!-- ============ TABS ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">TAB</span> One tab, Improve, after Insights</h2>
+    <div class="frame"><div class="frame-inner">
+      <div class="top"><span class="crumb">fact</span><div class="search">Search or run a command…</div><span class="badge">3</span><span class="avatar"></span></div>
+      <nav class="tabs" style="margin:0">
+        <span class="tab"><svg class="i"><use href="#home"/></svg>Home</span>
+        <span class="tab"><svg class="i"><use href="#inbox"/></svg>Inbox <span class="count">3</span></span>
+        <span class="tab"><svg class="i"><use href="#chats"/></svg>Chats</span>
+        <span class="tab"><svg class="i"><use href="#tasks"/></svg>Tasks</span>
+        <span class="tab"><svg class="i"><use href="#runs"/></svg>Runs</span>
+        <span class="tab"><svg class="i"><use href="#insights"/></svg>Insights</span>
+        <span class="tab on new"><svg class="i"><use href="#improve"/></svg>Improve<svg class="loop" fill="none" stroke="currentColor"><use href="#loop"/></svg></span>
+        <span class="tab apart"><svg class="i"><use href="#settings"/></svg>Settings</span>
+      </nav>
+    </div></div>
+  </section>
+
+  <!-- ============ BENCHMARKS LIST ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">1</span> Benchmarks, the tab's first view <span class="muted xs mono" style="font-weight:400">/projects/fact/improve (= improve/benchmarks)</span></h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a class="on" href="#"><svg class="i"><use href="#bench"/></svg>Benchmarks<b>12</b></a>
+          <a href="#"><svg class="i"><use href="#improve"/></svg>Experiments<b>2</b></a>
+          <a href="#"><svg class="i"><use href="#scorer"/></svg>Scorers<b>3</b></a>
+        </nav>
+        <div class="main">
+          <div class="ph">
+            <div><h1>Benchmarks</h1><div class="sub">Copies of past tasks, run dry again whenever the workflow, fact or the harness changes.</div></div>
+            <div class="acts">
+              <span class="btn"><svg class="i"><use href="#add"/></svg>Add task</span>
+              <span class="btn"><svg class="i"><use href="#compare"/></svg>Compare</span>
+              <span class="btn primary"><svg class="i"><use href="#start"/></svg>Run</span>
+            </div>
+          </div>
+          <div class="callout"><span class="dot running"></span><span>Filling the point for config <span class="mono">3f9c2a1</span> · fact <span class="mono">0.4.2</span>: 22 of 36 runs done. Queued behind ready tasks.</span></div>
+          <table>
+            <thead><tr><th>Benchmark task</th><th>Copied from</th><th class="n">Points</th><th class="n">Cost (latest)</th><th class="n">Machine time (latest)</th><th class="n">Succeeded</th><th>Cost over time</th></tr></thead>
+            <tbody>
+              <tr><td><div class="t">Retire the fact:running label</div><div class="l"><span class="tag">type:refactor</span> <span class="tag">complexity:medium</span></div></td><td><span class="mono xs">gh:Kahncode/fact#812</span></td><td class="n">7</td><td class="n">$3.10 <span class="down xs">−9%</span></td><td class="n">16m <span class="up xs">+22%</span></td><td class="n">3/3</td>
+                <td><svg class="spark" viewBox="0 0 96 24"><polyline fill="none" stroke="var(--chart-a)" stroke-width="2" points="2,6 16,8 30,7 44,12 58,11 72,15 94,17"/></svg></td></tr>
+              <tr><td><div class="t">Drop a task from fact</div><div class="l"><span class="tag">type:feature</span> <span class="tag">complexity:high</span></div></td><td><span class="mono xs">gh:Kahncode/fact#874</span></td><td class="n">5</td><td class="n">$6.84 <span class="up xs">+4%</span></td><td class="n">41m <span class="up xs">+35%</span></td><td class="n">2/3</td>
+                <td><svg class="spark" viewBox="0 0 96 24"><polyline fill="none" stroke="var(--chart-a)" stroke-width="2" points="2,14 24,12 48,13 72,11 94,10"/></svg></td></tr>
+              <tr><td><div class="t">Fix the stale prs_ready after a close</div><div class="l"><span class="tag">type:bug</span> <span class="tag">complexity:low</span></div></td><td><span class="mono xs">gh:Kahncode/fact#901</span></td><td class="n">4</td><td class="n">$0.92 <span class="down xs">−21%</span></td><td class="n">6m <span class="up xs">+18%</span></td><td class="n">3/3</td>
+                <td><svg class="spark" viewBox="0 0 96 24"><polyline fill="none" stroke="var(--chart-a)" stroke-width="2" points="2,5 32,9 64,14 94,18"/></svg></td></tr>
+              <tr><td><div class="t">Rename seeded demo runs</div><div class="l"><span class="tag">type:chore</span> <span class="tag">written by hand</span></div></td><td class="muted">—</td><td class="n">2</td><td class="n">$0.40</td><td class="n">3m</td><td class="n">3/3</td>
+                <td><svg class="spark" viewBox="0 0 96 24"><polyline fill="none" stroke="var(--chart-a)" stroke-width="2" points="2,12 94,13"/></svg></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ============ BENCHMARK TASK ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">2</span> A benchmark task's timeline <span class="muted xs mono" style="font-weight:400">/projects/fact/improve/benchmarks/fact:fact%2Fbench-3</span></h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a class="on" href="#"><svg class="i"><use href="#bench"/></svg>Benchmarks<b>12</b></a>
+          <a class="sub" href="#">Retire the fact:running label</a>
+          <a href="#"><svg class="i"><use href="#improve"/></svg>Experiments<b>2</b></a>
+          <a href="#"><svg class="i"><use href="#scorer"/></svg>Scorers<b>3</b></a>
+        </nav>
+        <div class="main">
+          <div class="ph">
+            <div>
+              <h1>Retire the fact:running label</h1>
+              <div class="sub">Copied from <span class="mono">gh:Kahncode/fact#812</span> on 2 Dec · base <span class="mono">a41e0c7</span> · 3 runs per point</div>
+            </div>
+            <div class="acts"><span class="btn">Task text</span><span class="btn"><svg class="i"><use href="#start"/></svg>Run</span></div>
+          </div>
+
+          <div class="two">
+            <div class="surface chart">
+              <div class="sec" style="margin:0"><h2 style="font-size:16px">Cost per run</h2><span class="muted xs">median of each point</span></div>
+              <svg viewBox="0 0 520 220" preserveAspectRatio="none">
+                <g stroke="var(--line)" stroke-width="1"><line x1="40" y1="20" x2="510" y2="20"/><line x1="40" y1="80" x2="510" y2="80"/><line x1="40" y1="140" x2="510" y2="140"/><line x1="40" y1="190" x2="510" y2="190"/></g>
+                <g font-family="JetBrains Mono" font-size="10" fill="var(--ink-muted)"><text x="4" y="24">$4</text><text x="4" y="84">$3</text><text x="4" y="144">$2</text></g>
+                <g stroke="var(--ink-muted)" stroke-dasharray="3 3" stroke-width="1"><line x1="180" y1="14" x2="180" y2="190"/><line x1="320" y1="14" x2="320" y2="190"/><line x1="440" y1="14" x2="440" y2="190"/></g>
+                <g font-family="DM Sans" font-size="10" fill="var(--ink-muted)"><text x="184" y="12">config 7d1b…</text><text x="324" y="12">Claude Code 2.4</text><text x="444" y="12">fact 0.4.2</text></g>
+                <polygon fill="var(--chart-a)" opacity=".15" points="60,40 120,48 180,46 240,78 300,80 360,100 420,104 480,112 480,82 420,76 360,72 300,58 240,56 180,28 120,30 60,24"/>
+                <polyline fill="none" stroke="var(--chart-a)" stroke-width="2" points="60,32 120,40 180,38 240,66 300,70 360,86 420,90 480,98"/>
+                <g fill="var(--chart-a)"><circle cx="60" cy="32" r="3"/><circle cx="120" cy="40" r="3"/><circle cx="180" cy="38" r="3"/><circle cx="240" cy="66" r="3"/><circle cx="300" cy="70" r="3"/><circle cx="360" cy="86" r="3"/><circle cx="420" cy="90" r="3"/><circle cx="480" cy="98" r="3"/></g>
+                <g font-family="JetBrains Mono" font-size="10" fill="var(--ink-muted)"><text x="48" y="206">25 Nov</text><text x="228" y="206">3 Dec</text><text x="460" y="206">12 Dec</text></g>
+              </svg>
+              <div class="legend"><span><i class="sw" style="background:var(--chart-a)"></i>median $3.10</span><span><i class="sw" style="background:var(--chart-a);opacity:.3"></i>spread of the point's runs</span><span>┆ a change: config, fact, harness, model</span></div>
+            </div>
+            <div class="surface chart">
+              <div class="sec" style="margin:0"><h2 style="font-size:16px">Machine time per run</h2><span class="muted xs">median of each point</span></div>
+              <svg viewBox="0 0 520 220" preserveAspectRatio="none">
+                <g stroke="var(--line)" stroke-width="1"><line x1="40" y1="20" x2="510" y2="20"/><line x1="40" y1="80" x2="510" y2="80"/><line x1="40" y1="140" x2="510" y2="140"/><line x1="40" y1="190" x2="510" y2="190"/></g>
+                <g font-family="JetBrains Mono" font-size="10" fill="var(--ink-muted)"><text x="4" y="24">20m</text><text x="4" y="84">15m</text><text x="4" y="144">10m</text></g>
+                <g stroke="var(--ink-muted)" stroke-dasharray="3 3" stroke-width="1"><line x1="180" y1="14" x2="180" y2="190"/><line x1="320" y1="14" x2="320" y2="190"/><line x1="440" y1="14" x2="440" y2="190"/></g>
+                <g font-family="DM Sans" font-size="10" fill="var(--ink-muted)"><text x="184" y="12">config 7d1b…</text><text x="324" y="12">Claude Code 2.4</text><text x="444" y="12">fact 0.4.2</text></g>
+                <polyline fill="none" stroke="var(--chart-b)" stroke-width="2" points="60,150 120,146 180,140 240,138 300,136 360,96 420,88 480,84"/>
+                <g fill="var(--chart-b)"><circle cx="60" cy="150" r="3"/><circle cx="120" cy="146" r="3"/><circle cx="180" cy="140" r="3"/><circle cx="240" cy="138" r="3"/><circle cx="300" cy="136" r="3"/><circle cx="360" cy="96" r="3"/><circle cx="420" cy="88" r="3"/><circle cx="480" cy="84" r="3"/></g>
+                <g font-family="JetBrains Mono" font-size="10" fill="var(--ink-muted)"><text x="48" y="206">25 Nov</text><text x="228" y="206">3 Dec</text><text x="460" y="206">12 Dec</text></g>
+              </svg>
+              <div class="legend"><span><i class="sw" style="background:var(--chart-b)"></i>median 16m</span><span>time rose with Claude Code 2.4, not with a config change</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec"><h2>Points</h2><span class="cnt">8</span><div class="acts"><span class="seg"><span class="on">Default</span><span>verify_tool: tool vs default</span></span></div></div>
+            <table>
+              <thead><tr><th>Config</th><th>fact</th><th class="n">Runs</th><th class="n">Succeeded</th><th class="n">Cost</th><th class="n">Machine time</th><th class="n">code_quality</th><th>Ran on</th><th class="n">Filled</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">3f9c2a1</td><td class="mono">0.4.2</td><td class="n">3/3</td><td class="n">3</td><td class="n">$3.10</td><td class="n">16m 05s</td><td class="n">0.82</td><td><span class="tag">claude 2.4.1</span> <span class="tag">opus-5-5</span></td><td class="n muted">today</td></tr>
+                <tr><td class="mono">3f9c2a1</td><td class="mono">0.4.1</td><td class="n">3/3</td><td class="n">3</td><td class="n">$3.21</td><td class="n">15m 40s</td><td class="n">0.80</td><td><span class="tag">claude 2.4.0</span> <span class="tag">opus-5-5</span></td><td class="n muted">10 Dec</td></tr>
+                <tr><td class="mono">3f9c2a1</td><td class="mono">0.4.1</td><td class="n">3/3</td><td class="n">3</td><td class="n">$3.30</td><td class="n">15m 10s</td><td class="n">0.81</td><td><span class="tag">claude 2.4.0</span> <span class="tag">opus-5-5</span></td><td class="n muted">8 Dec · drift</td></tr>
+                <tr><td class="mono">7d1b9e4</td><td class="mono">0.4.0</td><td class="n">3/3</td><td class="n">2</td><td class="n">$3.62</td><td class="n">11m 50s</td><td class="n">0.77</td><td><span class="tag">claude 2.3.8</span> <span class="tag">opus-5-5</span></td><td class="n muted">4 Dec</td></tr>
+              </tbody>
+            </table>
+            <p class="muted xs" style="margin:8px 0 0">A row opens the point's runs. <b>Ran on</b> is what the harness reported (CLI version, served model): recorded, not part of the point's key.</p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ============ EXPERIMENTS LIST ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">3</span> Experiments <span class="muted xs mono" style="font-weight:400">/projects/fact/improve/experiments</span></h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a href="#"><svg class="i"><use href="#bench"/></svg>Benchmarks<b>12</b></a>
+          <a class="on" href="#"><svg class="i"><use href="#improve"/></svg>Experiments<b>2</b></a>
+          <a href="#"><svg class="i"><use href="#scorer"/></svg>Scorers<b>3</b></a>
+        </nav>
+        <div class="main">
+          <div class="ph">
+            <div><h1>Experiments</h1><div class="sub">Changes tried on a share of live runs, beside the runs that kept the default.</div></div>
+            <div class="acts"><span class="btn primary"><svg class="i"><use href="#ai"/></svg>New experiment</span></div>
+          </div>
+          <table>
+            <thead><tr><th>Experiment</th><th>Arms</th><th class="n">Exposed runs</th><th class="n">Cost (median)</th><th class="n">Machine time</th><th>Latest report</th><th class="n">Analysed</th></tr></thead>
+            <tbody>
+              <tr class="grp"><td colspan="7">Active</td></tr>
+              <tr>
+                <td><div class="t mono">verify_tool</div><div class="l">Give implement a verify tool with trimmed output instead of running checks by hand.</div></td>
+                <td><span class="tag">default 50%</span> <span class="tag">tool 50%</span></td>
+                <td class="n">31 · 30</td>
+                <td class="n"><span class="down">−18%</span></td>
+                <td class="n"><span class="down">−11%</span></td>
+                <td><span class="chip"><span class="dot running"></span>Continue · directional</span></td>
+                <td class="n muted">2 d ago</td>
+              </tr>
+              <tr>
+                <td><div class="t mono">plan_before_implement</div><div class="l">A short plan turn before implement, on complexity:high tasks only.</div></td>
+                <td><span class="tag">default 50%</span> <span class="tag">plan 50%</span></td>
+                <td class="n">6 · 5</td>
+                <td class="n muted">too few</td>
+                <td class="n muted">too few</td>
+                <td><span class="muted">Not analysed yet</span></td>
+                <td class="n muted">—</td>
+              </tr>
+              <tr class="grp"><td colspan="7">Ended</td></tr>
+              <tr>
+                <td><div class="t mono">session_labels</div><div class="l">Label Claude Code sessions by stage.</div></td>
+                <td><span class="tag">default</span> <span class="tag">labeled</span></td>
+                <td class="n">88 · 91</td>
+                <td class="n">+1%</td>
+                <td class="n">−0%</td>
+                <td><span class="chip"><span class="dot passed"></span>Shipped</span></td>
+                <td class="n muted">3 Dec</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ============ EXPERIMENT DETAIL ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">4</span> An experiment <span class="muted xs mono" style="font-weight:400">/projects/fact/improve/experiments/verify_tool</span></h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a href="#"><svg class="i"><use href="#bench"/></svg>Benchmarks<b>12</b></a>
+          <a class="on" href="#"><svg class="i"><use href="#improve"/></svg>Experiments<b>2</b></a>
+          <a class="sub" href="#">verify_tool</a>
+          <a href="#"><svg class="i"><use href="#scorer"/></svg>Scorers<b>3</b></a>
+        </nav>
+        <div class="main">
+          <div class="ph">
+            <div>
+              <div style="display:flex;gap:8px;align-items:center"><h1 class="mono" style="font-size:26px">verify_tool</h1><span class="chip"><span class="dot running"></span>Active since 4 Dec</span></div>
+              <div class="sub" style="max-width:72ch">Give implement a verify tool with trimmed output instead of running checks by hand. Expect fewer turns and checks fixes at the same outcome; watch that review rounds do not rise.</div>
+            </div>
+            <div class="acts">
+              <span class="btn"><svg class="i"><use href="#ai"/></svg>Analyze</span>
+              <span class="btn"><svg class="i"><use href="#done"/></svg>Ship</span>
+              <span class="btn"><svg class="i"><use href="#stop"/></svg>Stop</span>
+            </div>
+          </div>
+
+          <div class="tiles">
+            <div class="surface tile"><div class="k">Exposed runs</div><div class="v">61</div><div class="d muted">of 214 assigned · 31 default, 30 tool</div></div>
+            <div class="surface tile"><div class="k">Cost per run (median)</div><div class="v">$2.41</div><div class="d down">−18% vs $2.94</div></div>
+            <div class="surface tile"><div class="k">Succeeded</div><div class="v">87%</div><div class="d muted">default 84%</div></div>
+            <div class="surface tile"><div class="k">code_quality</div><div class="v">0.78</div><div class="d muted">default 0.80</div></div>
+          </div>
+
+          <div>
+            <div class="sec"><h2>Latest report</h2><span class="muted xs">analyze run #1412 · 2 d ago · $0.62</span><div class="acts"><span class="btn sm">Earlier reports</span></div></div>
+            <div class="surface report">
+              <div class="head"><span class="chip"><span class="dot running"></span>Continue</span><span class="muted xs">directional: 61 exposed runs, intervals overlap on time</span></div>
+              <p>The tool arm is cheaper mainly because <b>checks fixes</b> fall from 1.4 to 0.6 per run: implement now catches lint failures inside its own session. Machine time drops less than cost, since the verify calls add turns.</p>
+              <p>On <span class="tag">complexity:high</span> the tool arm failed 3 of 8 runs against 1 of 9, two of them with the agent looping on a flaky test. Review rounds are unchanged. Run 20 more exposed runs per arm before deciding, and look at the flaky-test loop.</p>
+            </div>
+          </div>
+
+          <div>
+            <div class="sec"><h2>By arm</h2><div class="acts"><span class="seg"><span class="on">All</span><span>By work type</span><span>By complexity</span></span></div></div>
+            <table>
+              <thead><tr><th>Measure</th><th class="n">default</th><th class="n">tool</th><th class="n">Change (90% interval)</th></tr></thead>
+              <tbody>
+                <tr class="grp"><td colspan="4">Built in</td></tr>
+                <tr><td>Cost per run</td><td class="n">$2.94</td><td class="n">$2.41</td><td class="n down">−18% (−29% … −4%)</td></tr>
+                <tr><td>Machine time</td><td class="n">14m 20s</td><td class="n">12m 45s</td><td class="n down">−11% (−24% … +3%)</td></tr>
+                <tr><td>Turns</td><td class="n">64</td><td class="n">71</td><td class="n up">+11% (−2% … +25%)</td></tr>
+                <tr><td>Checks fixes</td><td class="n">1.4</td><td class="n">0.6</td><td class="n down">−57%</td></tr>
+                <tr><td>Review rounds</td><td class="n">0.3</td><td class="n">0.3</td><td class="n">0%</td></tr>
+                <tr><td>Succeeded</td><td class="n">84%</td><td class="n">87%</td><td class="n">+3 pts</td></tr>
+                <tr class="grp"><td colspan="4">Scores</td></tr>
+                <tr><td><span class="mono">code_quality</span> <span class="muted xs">judge · v3</span></td><td class="n">0.80</td><td class="n">0.78</td><td class="n">−0.02 (−0.07 … +0.03)</td></tr>
+              </tbody>
+            </table>
+            <p class="muted xs" style="margin:8px 0 0">Counts exposed runs only. A benchmark comparison of the two arms shows under <b>Benchmarks</b> with <b>Compare</b>.</p>
+          </div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ============ SCORERS ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label">5</span> Scorers <span class="muted xs mono" style="font-weight:400">/projects/fact/improve/scorers</span></h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a href="#"><svg class="i"><use href="#bench"/></svg>Benchmarks<b>12</b></a>
+          <a href="#"><svg class="i"><use href="#improve"/></svg>Experiments<b>2</b></a>
+          <a class="on" href="#"><svg class="i"><use href="#scorer"/></svg>Scorers<b>3</b></a>
+        </nav>
+        <div class="main">
+          <div class="ph">
+            <div><h1>Scorers</h1><div class="sub">Project code in <span class="mono">.fact/scorers/</span> that scores finished runs. Built-in measures need none.</div></div>
+            <div class="acts"><span class="btn"><svg class="i"><use href="#ai"/></svg>New scorer</span></div>
+          </div>
+          <table>
+            <thead><tr><th>Scorer</th><th>Scores</th><th>Runs as</th><th>Used by</th><th class="n">Sample</th><th class="n">Runs scored</th><th class="n">Cost (30 d)</th><th></th></tr></thead>
+            <tbody>
+              <tr><td><div class="t mono">code_quality</div><div class="l">Judge with a rubric: readability, scope, tests. v3 since 6 Dec.</div></td><td><span class="tag">code_quality</span></td><td>Agent</td><td><span class="tag">verify_tool</span> <span class="tag">benchmarks</span></td><td class="n">0%</td><td class="n">143</td><td class="n">$38.20</td><td><span class="btn sm">Score past runs</span></td></tr>
+              <tr><td><div class="t mono">tests_pass</div><div class="l">Runs the original PR's tests against the result (benchmark tasks with a copied_from).</div></td><td><span class="tag">tests_pass</span></td><td>Script</td><td><span class="tag">benchmarks</span></td><td class="n">0%</td><td class="n">96</td><td class="n">$0.00</td><td><span class="btn sm">Score past runs</span></td></tr>
+              <tr><td><div class="t mono">diff_shape</div><div class="l">Lines changed, files touched, lint delta.</div></td><td><span class="tag">diff_lines</span> <span class="tag">files</span> <span class="tag">lint_delta</span></td><td>Script</td><td class="muted">—</td><td class="n">100%</td><td class="n">412</td><td class="n">$0.00</td><td><span class="btn sm">Score past runs</span></td></tr>
+            </tbody>
+          </table>
+          <p class="muted xs" style="margin:0">New scorer opens AI edit, as New experiment does. A scorer's page lists its scores over time and its scoring runs.</p>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- ============ TASKS: ONE SUB-NAVIGATION ============ -->
+  <section class="compare" data-approved="layout">
+    <h2><span class="label alt">BEFORE</span> Tasks today: picks its view in a segmented control</h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="main">
+        <div class="ph"><div><h1>Tasks</h1></div><div class="acts"><span class="btn primary"><svg class="i"><use href="#ai"/></svg>New task</span><span class="btn">Open in GitHub</span></div></div>
+        <span class="seg" style="align-self:flex-start"><span class="on">Queue</span><span>Scheduled</span><span>All tasks</span><span>Finished</span></span>
+        <table><thead><tr><th>Task</th><th>State</th><th>Priority</th><th class="n">Runs</th></tr></thead><tbody>
+          <tr class="grp"><td colspan="4">Running</td></tr>
+          <tr><td class="t">Stream turns as written</td><td><span class="dot running"></span> Running</td><td>high</td><td class="n">1</td></tr>
+          <tr class="grp"><td colspan="4">Next up</td></tr>
+          <tr><td class="t">Chats on Home across projects</td><td><span class="dot passed"></span> Ready</td><td>medium</td><td class="n">0</td></tr>
+        </tbody></table>
+      </div>
+    </div></div>
+    <h2 style="margin-top:24px"><span class="label">AFTER</span> Tasks picks its view in the sidebar, as Insights, the Inbox and Improve do</h2>
+    <div class="frame"><div class="frame-inner" style="padding-top:24px">
+      <div class="page">
+        <nav class="sidenav">
+          <a class="on" href="#"><svg class="i"><use href="#tasks"/></svg>Queue<b>9</b></a>
+          <a href="#"><svg class="i"><use href="#sched"/></svg>Scheduled<b>3</b></a>
+          <a href="#"><svg class="i"><use href="#tasks"/></svg>All tasks<b>142</b></a>
+          <a href="#"><svg class="i"><use href="#done"/></svg>Finished</a>
+        </nav>
+        <div class="main">
+          <div class="ph"><div><h1>Tasks</h1></div><div class="acts"><span class="btn primary"><svg class="i"><use href="#ai"/></svg>New task</span><span class="btn">Open in GitHub</span></div></div>
+          <table><thead><tr><th>Task</th><th>State</th><th>Priority</th><th class="n">Runs</th></tr></thead><tbody>
+            <tr class="grp"><td colspan="4">Running</td></tr>
+            <tr><td class="t">Stream turns as written</td><td><span class="dot running"></span> Running</td><td>high</td><td class="n">1</td></tr>
+            <tr class="grp"><td colspan="4">Next up</td></tr>
+            <tr><td class="t">Chats on Home across projects</td><td><span class="dot passed"></span> Ready</td><td>medium</td><td class="n">0</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </div></div>
+    <p class="muted xs">The rule: a tab's views are its sidebar (<span class="mono">SideNav</span>, a URL each); <span class="mono">Segmented</span> stays for a switch inside one view (By arm's All / By work type, a chart's range). All tasks' filters could follow the Inbox into the sidebar later; not part of this.</p>
+  </section>
+
+  <div class="callouts">
+    <div class="surface"><h3>Why one tab, benchmarks first</h3><p class="muted">One activity, improving the workflow: Compare runs benchmarks against an experiment's arms; scorers feed both. Benchmarks give a reading with few runs, so they lead; experiments need live volume. Eight tabs, not nine.</p></div>
+    <div class="surface"><h3>What stays in Insights</h3><p class="muted">The passive view: Insights' charts can split by variant, and mark where the harness version or served model changed.</p></div>
+    <div class="surface"><h3>Every write goes through a PR</h3><p class="muted">New experiment, Ship, Stop and New scorer open AI edit. Only benchmark tasks (copies, data) and Analyze write without one.</p></div>
+  </div>
+</div>
+</body>
+</html>

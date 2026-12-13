@@ -11,7 +11,11 @@ Experiments and benchmarks answer different questions:
 | Measures | Everything, the PR, CI, review and merge included | Up to a change ready to open as a PR: cost, time, outcome, scores of the result |
 | Ends | With a decision: ship the variant or stop it | Never: a timeline that grows as the config, fact and the harness change |
 
-They combine: a benchmark can compare an experiment's variants on its tasks, a cheap and controlled first read before (or beside) the live experiment.
+They combine: a benchmark can compare an experiment's variants on its tasks, a cheap and controlled first read before (or beside) the live experiment. Benchmarks come first: they give a reading from a few repeated runs, where an experiment needs enough live runs in both arms.
+
+## The Improve tab
+
+A project's **Improve** tab (`/projects/<project>/improve`, after Insights; mockup `docs/mockups/improve/`, approved 13 Dec 2026: layout) holds the three things a person acts on to improve the workflow, picked in its sidebar (`11-ui-and-notifications.md`, Sub-navigation), in this order: **Benchmarks** (`improve/benchmarks`, the tab's default, and a benchmark task at `improve/benchmarks/<key>`), **Experiments** (`improve/experiments`, `improve/experiments/<name>`) and **Scorers** (`improve/scorers`, `improve/scorers/<name>`). Insights keeps the passive views: its charts split by variant and mark where a harness version or a served model changed. Every change Improve makes to code goes through AI edit and a PR (New experiment, Ship, Stop, New scorer); only benchmark tasks (data) and Analyze write without one.
 
 Not designed here: lagging quality signals (a revert, a fix touching the same lines within days, a bug linking the PR) come later, and need nothing new, since a score can be written long after its run ended; budgets for scoring and benchmark runs are part of a budget design across every run fact starts by itself (scheduled tasks included), not this one.
 
@@ -34,7 +38,7 @@ A scorer runs only when something asks for it:
 
 - an active experiment that lists it scores every run exposed to the experiment, in both arms;
 - the project's benchmark settings that list it score every benchmark run;
-- **Score past runs** (on the scorer's Insights view) scores the runs of a date range not scored yet by this version;
+- **Score past runs** (on Improve's Scorers view) scores the runs of a date range not scored yet by this version;
 - its own `sample` rate, declared with it, default 0.
 
 Built-in measures need no scorer. A scoring run starts once its target run has ended.
@@ -63,7 +67,7 @@ The base is unchanged (`06-workflow-authoring.md`, Experiments): declared in `.f
 - **Analysis is an agent.** **Analyze** on an experiment's page, or its `analyze` cron, starts a run of the factory's `analyze` workflow for the project (as AI edit's runs work for their project: its cost is the project's). It reads the experiment's description, every exposed run's measures and scores per arm, and samples the transcripts of both arms to explain differences, then writes a report: what changed, how sure it is (fact's volume is small, so it says *directional* until the counts allow more, compares medians with bootstrap intervals and splits by work type and complexity), and a recommendation, **continue**, **ship** or **stop**. The report is the run's `report` output; the experiment's page shows the latest.
 - **Decided by a person.** **Ship** opens AI edit seeded with the report, to make the variant the code's only path and remove the experiment; **Stop** opens it to remove the branch and the experiment. Both end in a PR.
 
-The Experiments view (Insights, `/projects/<project>/insights/experiments`, an experiment at `.../experiments/<name>`) lists the project's experiments, active and ended (an experiment's history stays in its runs), each with its arms, exposed runs per arm, the built-in measures and its scores per arm, and the latest report. Insights' charts can split by variant.
+Improve's Experiments view lists the project's experiments, active and ended (an experiment's history stays in its runs), each with its arms, exposed runs per arm, the built-in measures and its scores per arm, and the latest report. Insights' charts can split by variant.
 
 ## Dry runs
 
@@ -100,4 +104,4 @@ benchmarks:
   drift: "0 3 * * 0"     # UTC
 ```
 
-The Benchmarks view (Insights, `/projects/<project>/insights/benchmarks`, a task at `.../benchmarks/<key>`) shows each benchmark task's timeline: its points in order, cost, time, outcome and each score, marked where the config version, the fact version, the harness version or the served model changed, and a comparison's points side by side.
+Improve's Benchmarks view lists the benchmark tasks (each with what it was copied from, its points, its latest cost and time with the change since the point before, and a line of its cost over time), and a task's page shows each benchmark task's timeline: its points in order, cost, time, outcome and each score, marked where the config version, the fact version, the harness version or the served model changed, and a comparison's points side by side.
