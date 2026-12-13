@@ -33,7 +33,7 @@ TEMPORAL_PUBLIC = True
 API_SECRETS = (
     "FACT_DATABASE_URL",
     "FACT_SUPABASE__URL",
-    "FACT_SUPABASE__API_KEY",
+    "FACT_SUPABASE__PUBLISHABLE_KEY",
     "FACT_SESSION_SECRET",
     "FACT_SERVICE_TOKEN",
     "FACT_GITHUB_APP_ID",
@@ -45,9 +45,14 @@ API_SECRETS = (
     "FACT_ARTIFACT_STORE__S3__BUCKET",
     "FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID",
     "FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY",
-    "VITE_SUPABASE_URL",
-    "VITE_SUPABASE_PUBLISHABLE_KEY",
 )
+
+# The UI's build arguments (`docker/api.Dockerfile`): Vite exposes only `VITE_` variables, so they reference the API's
+# values on the same service, set once
+UI_BUILD = {
+    "VITE_SUPABASE_URL": "${{FACT_SUPABASE__URL}}",
+    "VITE_SUPABASE_PUBLISHABLE_KEY": "${{FACT_SUPABASE__PUBLISHABLE_KEY}}",
+}
 
 # A service's private host is `<its name>.railway.internal`, Railway's default, which `fact.production.yaml` names
 # (`api.railway.internal:8000`, `temporal.railway.internal:7236`): so a service is never renamed, and never given
@@ -92,6 +97,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
             # The healthcheck's port: Railway picks one itself unless it is set, and the API binds 8000
             "PORT": "8000",
             **{name: preserve() for name in API_SECRETS},
+            **UI_BUILD,
         },
     )
 

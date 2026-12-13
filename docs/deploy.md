@@ -87,8 +87,8 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
    It is `FACT_DATABASE_URL` (fact switches the driver to asyncpg itself). Use the session pooler, never the direct
    connection: Railway has no outbound IPv6, and the direct connection is IPv6 only. The transaction pooler (port
    6543) breaks the scheduler's advisory locks.
-3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `VITE_SUPABASE_PUBLISHABLE_KEY` and
-   `FACT_SUPABASE__API_KEY`. The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
+3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `FACT_SUPABASE__PUBLISHABLE_KEY`
+   (`VITE_SUPABASE_PUBLISHABLE_KEY`, the UI's build argument, references it in `.railway/railway.py`). The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
    (`/auth/v1/user`, the account's `identities`, which the person cannot write): without it Supabase refuses that read,
    so a GitHub account gets no role (and no session unless it is a factory admin).
 4. **Database > Backups**: the day after the project is created, check that a daily backup is listed (Pro keeps
@@ -292,7 +292,7 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `PORT` | `8000`, in the file: the port Railway runs the `/health` healthcheck on. Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
 | `FACT_DATABASE_URL` | the Supabase session pooler URI (step 2) |
 | `FACT_SUPABASE__URL` | `https://<ref>.supabase.co`; the JWKS URL and the issuer derive from it |
-| `FACT_SUPABASE__API_KEY` | the publishable key (step 2, the same as `VITE_SUPABASE_PUBLISHABLE_KEY`): reading a signing-in account's GitHub identity needs it |
+| `FACT_SUPABASE__PUBLISHABLE_KEY` | the publishable key (step 2): reading a signing-in account's GitHub identity needs it, and the UI's build takes it as `VITE_SUPABASE_PUBLISHABLE_KEY` |
 | `FACT_SESSION_SECRET` | the session secret (step 1); the API refuses to start with `FACT_SUPABASE__URL` but without it |
 | `FACT_SERVICE_TOKEN` | the service token (step 1) |
 | `FACT_GITHUB_APP_ID` | the App ID |
@@ -305,8 +305,8 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
 | `FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID` | the S3 access key id |
 | `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` | its secret |
-| `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (a build argument: the UI is built with it) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
+| `VITE_SUPABASE_URL` | in the file, `${{FACT_SUPABASE__URL}}`: a build argument, the UI is built with it |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | in the file, `${{FACT_SUPABASE__PUBLISHABLE_KEY}}`: a build argument, public |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
