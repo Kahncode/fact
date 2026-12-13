@@ -204,6 +204,9 @@ class HarnessResult(_Model):
     limit_resets_at: datetime | None = None
     denied_tools: list[ToolDenial] = Field(default_factory=list)
     model_time_ms: float | None = None  # the model's own time over the session, when the harness reports it
+    # a live session's turn (`keep_alive_s`): True when its running process took it, False when one started for it;
+    # None for a harness that keeps none
+    live_reused: bool | None = None
     detail: str = ""
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
 

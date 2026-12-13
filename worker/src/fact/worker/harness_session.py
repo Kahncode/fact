@@ -39,6 +39,7 @@ from fact.core.harness_protocol import (
     parse_event,
 )
 from fact.core.secrets import scrub_held, scrub_held_head
+from fact.core.turn_timings import TurnTimings
 from fact.core.types import Usage, WorkspaceHandle
 from fact.worker.harness_files import EventsFollower
 from fact.worker.heartbeats import beat_now, report
@@ -64,6 +65,7 @@ class Progress:
     def __init__(self, stage_id: str, timing: TurnTiming | None = None) -> None:
         self.stage_id = stage_id
         self.timing = timing or TurnTiming(None)
+        self.timings: TurnTimings | None = None  # an interactive turn's, once its harness is done
         self.turns = 0
         self.session_id: str | None = None
         self.usage: Usage | None = None  # the last the harness reported: a cut-short session's

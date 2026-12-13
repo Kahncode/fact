@@ -15,6 +15,7 @@ fact's own betterleaks from the tools volume, mounted read-only (`sandbox_tools`
 runs from the harness volume, filled once per runner and SHA and mounted read-only (`sandbox_harness`).
 """
 
+import time
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from datetime import datetime
 from pathlib import Path, PurePosixPath
@@ -127,7 +128,9 @@ class DockerRunner(DockerClones):
             run = docker_cli.run_args(
                 spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
             )
+            started = time.monotonic()
             await docker_cli.docker_ok(run)
+            container_start_ms = round((time.monotonic() - started) * 1000)
             await self._run(spec.run_id, CHECK_GIT, WORKSPACE, {})  # fact's own git runs from there
             await self._run(spec.run_id, AGENT_HELPER, WORKSPACE, _GIT_ENV)  # the agent's git: fact's ignores it
             if cache is not None:  # light: clones of the cache volume, while no refresh resets it
@@ -140,7 +143,8 @@ class DockerRunner(DockerClones):
             await docker_cli.remove(spec.run_id)
             raise
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
-        return self._handle(spec, branches)
+        handle = self._handle(spec, branches)
+        return handle.model_copy(update={"container_start_ms": container_start_ms})
 
     async def _write(self, run_id: str, path: PurePosixPath, text: str) -> None:
         """Write a file in the container and rename it into place, so a half-written one never counts."""

@@ -51,7 +51,8 @@ planning starts the next run with `RunInput.resumed_session`: the step restores 
 (`RunInput.instructions`, such as the message a person resumed it with) go into that resumed opening turn, as a new
 session gets them in its context. Any other step takes the long
 wait instead (`fact.sdk.long_waits`); the next message asks for a slot again, prepares a fresh workspace and restores
-the session. Each turn's step logs how long the person waited for it (`Turn.message_at`). A planning checkpoint finding
+the session. Each turn records how long each of its phases took, from the person's message (the opening turn's from
+the run's start), on its agent step (`outputs.timings`, `fact.sdk.turn_clock`). A planning checkpoint finding
 a commit's merge still stopped is said, and every message is recorded through `record_message`, best effort; the
 session's state is `fact.sdk.interactive_session`, its draft's stop and restore `fact.sdk.interactive_drafts`.
 """
@@ -76,6 +77,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.interactive_turn_steps import InteractiveTurnSteps
     from fact.sdk.planning import CommitError
     from fact.sdk.run_instructions import with_run_instructions
+    from fact.sdk.turn_clock import TurnClock
 
 
 class InteractiveSteps(InteractiveTurnSteps):
@@ -85,13 +87,16 @@ class InteractiveSteps(InteractiveTurnSteps):
         """Run the opening turn, then each action of the person's until Finish or a commit; return the last output."""
         session = Session(step=step, apply=apply, commit=commit)
         self._session = session
+        # the opening turn answers the request that started the run: its draft's restore counts in it
+        opening = TurnClock(workflow.info().workflow_start_time)
+        self._clock = opening
         if commit is not None:  # a continued planning session starts from its stored proposal
             session.output, context = turns.resumed_proposal(self.run.input.proposal, step.output, context)
             if await restore_draft(self.run, session):  # Resume planning: the agent picks up its own session
                 # what people said for this run reaches it here: a resumed session never gets the run's instructions
                 context = with_run_instructions(turns.RESUMED_SESSION, self.run.input.instructions)
         try:
-            await self._turn(session, context)
+            await self._turn(session, context, opening)
             while True:
                 action = await self._next(session)
                 session.commit_error = None
@@ -112,11 +117,12 @@ class InteractiveSteps(InteractiveTurnSteps):
                     continue
                 session.state = SessionState.THINKING  # before recording it: no second action meanwhile
                 session.plan_complete = False  # a new message: the agent says again whether the plan is complete
-                taken_at = workflow.now()
+                clock = TurnClock(workflow.now())  # the turn is timed from here (`fact.sdk.turn_clock`)
                 await self._message(session, AuthorType.PERSON, action.author or "person", action.text)
-                await self._turn(session, "\n\n".join([*session.notes, action.text]), taken_at)
+                await self._turn(session, "\n\n".join([*session.notes, action.text]), clock)
         finally:
             self._session = None
+            self._clock = None
 
     def status(self) -> SessionStatus | None:
         if self._session is None:

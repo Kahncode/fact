@@ -10,7 +10,8 @@ from the step's log, transcripts and result), heartbeats with the progress its e
 its result names (for `save_session`), gives a session that takes a person's instructions its
 `FACT_HARNESS_STEERING` file (`fact.worker.activities.steering`), validates its structured answer and maps how the session ended to the step's
 outcome (`fact.worker.activities.agent_outcome`); a session that answered also returns the agent's final text
-(`StepResult.final_message`), an interactive turn's reply.
+(`StepResult.final_message`), an interactive turn's reply, and its part of the turn's timings
+(`outputs.timings`, `fact.worker.turn_timing`), which the workflow records on the step once the turn ended.
 """
 
 import asyncio
@@ -25,6 +26,7 @@ from fact.core.fact_harness import FACT_HARNESSES, harness_command
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.harness_protocol import SESSION_END_OUTPUT, STEERING_ENV, HarnessRequest, HarnessResult
 from fact.core.harness_spec import FACT_HARNESS
+from fact.core.turn_timings import TIMINGS_KEY
 from fact.core.types import StepResult
 from fact.worker import harness_files
 from fact.worker.activities.agent_outcome import denied, final_text, judge
@@ -104,6 +106,8 @@ class AgentActivities:
             msg = "step ended without a result"
             raise RuntimeError(msg)
         outputs = step.result.outputs if step.step_id is None else {**step.result.outputs, "step_id": step.step_id}
+        if progress.timings is not None:  # an interactive turn's: the workflow completes and records them
+            outputs = {**outputs, TIMINGS_KEY: progress.timings.model_dump(mode="json", exclude_none=True)}
         return step.result.model_copy(update={"session_id": progress.session_id, "outputs": outputs})
 
     async def _fact_harness(self, spec: AgentStepInput) -> list[str]:
@@ -208,7 +212,7 @@ class AgentActivities:
 
     async def _after(self, spec: AgentStepInput, step: StepContext, progress: Progress, result: HarnessResult) -> None:
         """Handle any result as the runner does: log it, feed the usage watch, keep its session files' paths."""
-        progress.timing.model_ms = result.model_time_ms
+        progress.timings = progress.timing.timings(result, resumed=spec.resume_session_id is not None)
         for line in progress.timing.lines():
             step.log(line)
         if result.usage_windows.windows:

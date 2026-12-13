@@ -86,10 +86,12 @@ class SlotSteps(Component):
             workflow.logger.info("the run waits for a slot")
             self.run.human.note_waiting(WAITING_FOR_SLOT)
             self.run.interactive.note_phase(SessionPhase.WAITING_FOR_SLOT)  # a turn waits on it
+            since = workflow.now()
             try:
                 await workflow.wait_condition(lambda: self._granted)
             finally:
                 self.run.human.note_waiting(None)
+                self.run.interactive.note_slot_wait(since)
         self._asking = False
         self.holding = True
 
