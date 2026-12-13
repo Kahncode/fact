@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 import temporal_server
-from fact.core.enums import RunOutcome, RunStatus
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.github import app as github_app
 from fact.core.models import Run
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
@@ -103,3 +103,24 @@ async def test_force_stop_records_a_run_already_gone_from_temporal(
     assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
     assert (await client.get(f"/api/v1/runs/{run_id}")).json()["outcome"] == RunOutcome.STOPPED
     assert "fact:needs-human" in github.labels(12)
+
+
+async def test_force_stop_of_a_planning_run_leaves_its_task_alone(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, github: FakeIssues
+) -> None:
+    """A planning run's stop keeps its draft and tells its task nothing, as the workflow's own end would."""
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-force-3")
+    async with app.state.sessions() as session:
+        run = await session.get(Run, run_id)
+        assert run is not None
+        run.trigger = RunTrigger.PLAN
+        await session.commit()
+
+    stopped = await client.post(f"/api/v1/runs/{run_id}/stop", json={"force": True})
+
+    assert stopped.status_code == HTTPStatus.ACCEPTED, stopped.text
+    assert stopped.json()["hold_error"] == ""
+    assert (await client.get(f"/api/v1/runs/{run_id}")).json()["outcome"] == RunOutcome.STOPPED
+    assert "fact:needs-human" not in github.labels(12)
+    assert ("POST", "/repos/acme/app/issues/12/comments") not in github.writes
