@@ -674,6 +674,17 @@
           ],
           "default": null
         },
+        "live_reused": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "model_time_ms": {
           "anyOf": [
             {
@@ -2061,5 +2072,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.1"
+  "version": "0.21.2"
 }

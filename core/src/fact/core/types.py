@@ -170,6 +170,8 @@ class WorkspaceHandle(_Model):
     job_started_at: datetime | None = None
     # on `docker`, a chat's: the pool's shared light container its session folder (`root`) is in; None: the run's own
     container: str | None = None
+    # how long its container took to start, when preparing it started one (`docker`): an interactive turn's timings
+    container_start_ms: int | None = None
 
 
 class Usage(_Model):

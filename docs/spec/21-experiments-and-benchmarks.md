@@ -11,7 +11,11 @@ Experiments and benchmarks answer different questions:
 | Measures | Everything, the PR, CI, review and merge included | Up to a change ready to open as a PR: cost, time, outcome, scores of the result |
 | Ends | With a decision: ship the variant or stop it | Never: a timeline that grows as the config, fact and the harness change |
 
-They combine: a benchmark can compare an experiment's variants on its tasks, a cheap and controlled first read before (or beside) the live experiment.
+They combine: a benchmark can compare an experiment's variants on its tasks, a cheap and controlled first read before (or beside) the live experiment. Benchmarks come first: they give a reading from a few repeated runs, where an experiment needs enough live runs in both arms.
+
+## The Improve tab
+
+A project's **Improve** tab (`/projects/<project>/improve`, after Insights; mockup `docs/mockups/improve/`, approved 13 Dec 2026: layout) holds the three things a person acts on to improve the workflow, picked in its sidebar (`11-ui-and-notifications.md`, Sub-navigation), in this order: **Benchmarks** (`improve/benchmarks`, the tab's default, and a benchmark task at `improve/benchmarks/<key>`), **Experiments** (`improve/experiments`, `improve/experiments/<name>`) and **Scorers** (`improve/scorers`, `improve/scorers/<name>`). Insights keeps the passive views: its charts split by variant and mark where a harness version or a served model changed. Every change Improve makes to code goes through AI edit and a PR (New experiment, Ship, Stop, New scorer); only benchmark tasks (data) and Analyze write without one.
 
 Not designed here: lagging quality signals (a revert, a fix touching the same lines within days, a bug linking the PR) come later, and need nothing new, since a score can be written long after its run ended; budgets for scoring and benchmark runs are part of a budget design across every run fact starts by itself (scheduled tasks included), not this one.
 
@@ -28,13 +32,13 @@ A *measure* is a number about a run. There are two sources, read the same way by
 
 A *scorer* is project code that scores a finished run: a small workflow in `.fact/scorers/<name>.py`, marked `@fact.sdk.scorer(name)`, whose `steps()` returns its scores (`fact.sdk.Scores`: names to floats, each with an optional note). It reads the run it scores (`self.target`: its task, workflow, outcome, outputs, steps and their measures, and its artifacts: diff, transcripts, logs) and uses the step types every workflow has: a `Script` for static analysis (a linter, complexity, the diff's size, tests run against the result), an `Agent` for a judge with a rubric in `.fact/prompts/`, both, or anything else. Its workspace is the scored run's result: a live run's last pushed head (its change set's merge commit once merged), a dry run's base SHA with its result bundle applied (Dry runs, below); a scorer that needs no files declares `light_workspace`. It can score anything about a run, not only its code: how its review went, how many questions it asked, whether its PR text matches its diff.
 
-A *scoring run* is one run of a scorer against one run: always dry, in the scored run's project and pool, its cost counted as scoring and never in the scored run's own. `fact.sdk.check` checks scorers like workflows. fact ships stock scorers in the project template (`sdk/src/fact/sdk/template/scorers/`, as it ships `plan.py`): a project keeps, changes or deletes them and writes its own.
+A *scoring run* is one run of a scorer against one run: always dry, in the scored run's project and pool, its cost counted as scoring and never in the scored run's own. `fact.sdk.check` checks scorers like workflows. Scorers are workflow code, so a base gives them (`06-workflow-authoring.md`, Shared workflows: `extends`): fact's stock scorers are fact's own `.fact/scorers/`, which every project extending `stock` gets; a project overrides one by a file at the same path, or writes its own.
 
 A scorer runs only when something asks for it:
 
 - an active experiment that lists it scores every run exposed to the experiment, in both arms;
 - the project's benchmark settings that list it score every benchmark run;
-- **Score past runs** (on the scorer's Insights view) scores the runs of a date range not scored yet by this version;
+- **Score past runs** (on Improve's Scorers view) scores the runs of a date range not scored yet by this version;
 - its own `sample` rate, declared with it, default 0.
 
 Built-in measures need no scorer. A scoring run starts once its target run has ended.
@@ -44,7 +48,7 @@ Built-in measures need no scorer. A scoring run starts once its target run has e
 The base is unchanged (`06-workflow-authoring.md`, Experiments): declared in `.fact/project.yaml`, variants with probabilities, assigned once per run at its start by hashing. This design adds:
 
 - **Only workflow code reads them, through `self.experiment(name)`**, called where the code branches. It returns the run's `Assignment` (variant and payload) or `None` for the default, and records the run's *exposure*: that the run reached the decision, in which arm, at which stage, the first time per experiment (durably, through a control activity, so a replay records nothing twice). The run's raw mapping is no longer handed to code, and nothing outside workflow code reads it: no step library, harness adapter or `Script` (a `Script` gets what the workflow passes in its input). Analysis counts only exposed runs, so a run that never reaches the branch (a docs task, a planning run) never dilutes the result.
-- **Experiments are `.fact/` only**, for fact's own project too. An experiment is a project's workflow change; a change to fact itself (the SDK, a harness adapter) is a task on fact.
+- **Experiments are the project's own `.fact/`, never shared or inherited** (as its scheduled tasks), for fact's own project too. Declared in its `project.yaml` and branched in its own `.fact/` files: a base never declares or carries one, and `fact.sdk.check` refuses `self.experiment` in a base's files. To experiment on a workflow it takes from a base, a project overrides that file in its own `.fact/` (a project file replaces the base's whole); Ship keeps the variant as the project's own code, Stop removes the branch (and the override, when nothing else in it differs from the base). An experiment never changes the base's repository. A change to fact itself (the SDK, a harness adapter) is a task on fact.
 - **Two more fields per experiment**: `description`, prose for the analysis agent (what is tried, what would count as a win, what to watch: no structured hypothesis or thresholds), and `scorers`, the scorers to run on its exposed runs. Optionally `analyze`, a cron (UTC) for scheduled analysis.
 
   ```yaml
@@ -63,7 +67,7 @@ The base is unchanged (`06-workflow-authoring.md`, Experiments): declared in `.f
 - **Analysis is an agent.** **Analyze** on an experiment's page, or its `analyze` cron, starts a run of the factory's `analyze` workflow for the project (as AI edit's runs work for their project: its cost is the project's). It reads the experiment's description, every exposed run's measures and scores per arm, and samples the transcripts of both arms to explain differences, then writes a report: what changed, how sure it is (fact's volume is small, so it says *directional* until the counts allow more, compares medians with bootstrap intervals and splits by work type and complexity), and a recommendation, **continue**, **ship** or **stop**. The report is the run's `report` output; the experiment's page shows the latest.
 - **Decided by a person.** **Ship** opens AI edit seeded with the report, to make the variant the code's only path and remove the experiment; **Stop** opens it to remove the branch and the experiment. Both end in a PR.
 
-The Experiments view (Insights, `/projects/<project>/insights/experiments`, an experiment at `.../experiments/<name>`) lists the project's experiments, active and ended (an experiment's history stays in its runs), each with its arms, exposed runs per arm, the built-in measures and its scores per arm, and the latest report. Insights' charts can split by variant.
+Improve's Experiments view lists the project's experiments, active and ended (an experiment's history stays in its runs), each with its arms, exposed runs per arm, the built-in measures and its scores per arm, and the latest report. Insights' charts can split by variant.
 
 ## Dry runs
 
@@ -100,4 +104,4 @@ benchmarks:
   drift: "0 3 * * 0"     # UTC
 ```
 
-The Benchmarks view (Insights, `/projects/<project>/insights/benchmarks`, a task at `.../benchmarks/<key>`) shows each benchmark task's timeline: its points in order, cost, time, outcome and each score, marked where the config version, the fact version, the harness version or the served model changed, and a comparison's points side by side.
+Improve's Benchmarks view lists the benchmark tasks (each with what it was copied from, its points, its latest cost and time with the change since the point before, and a line of its cost over time), and a task's page shows each benchmark task's timeline: its points in order, cost, time, outcome and each score, marked where the config version, the fact version, the harness version or the served model changed, and a comparison's points side by side.

@@ -17,18 +17,22 @@ with workflow.unsafe.imports_passed_through():
         AGENT_STEP,
         PREPARE_WORKSPACE,
         RECORD_MESSAGE,
+        RECORD_STEP_OUTCOME,
         RESTORE_SESSION,
         SHELL_STEP,
         RecordMessageInput,
+        StepOutcomeInput,
     )
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionPhase, SessionState
+    from fact.core.turn_timings import TIMINGS_KEY, TurnTimings
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
     from fact.sdk.agents import Turn
     from fact.sdk.component import Component
     from fact.sdk.interactive_session import Session
+    from fact.sdk.turn_clock import TurnClock
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -51,6 +55,7 @@ class InteractiveTurnSteps(Component):
         self._session: Session | None = None
         self._actions: list[SessionAction] = []
         self._messages = 0  # recorded in this run: each message's key
+        self._clock: TurnClock | None = None  # the running turn's, from the person's message
 
     def note_phase(self, phase: SessionPhase) -> None:
         """Say where the running turn is (`SessionStatus.phase`): nothing when no turn runs."""
@@ -64,25 +69,53 @@ class InteractiveTurnSteps(Component):
         if (phase := _PHASES.get(name)) is not None and session is not None and session.phase not in _AFTER_AGENT:
             self.note_phase(phase)
 
+    def note_ran(self, name: str, since: datetime) -> None:
+        """Count activity `name`, run from `since` until now, in the running turn's timings (`Run.activity`)."""
+        if self._clock is not None:
+            self._clock.ran(name, since)
+
+    def note_slot_wait(self, since: datetime) -> None:
+        """Count the wait for a slot, from `since` until now, in the running turn's timings (`SlotSteps.acquire`)."""
+        if self._clock is not None:
+            self._clock.waited_for_slot(since)
+
+    def note_container_start(self, ms: int | None) -> None:
+        """Count the prepared workspace's container start in the running turn's timings."""
+        if self._clock is not None:
+            self._clock.container_started(ms)
+
     async def _store_proposal(self, session: Session) -> None:
         """Record a planning session's current output as the run's `proposal` output (unchanged, nothing is sent)."""
         if session.commit is not None and session.output is not None:
             await self.run.lifecycle.record_output(turns.proposal_output(session.output))
 
-    async def _turn(self, session: Session, message: str, taken_at: datetime | None = None) -> None:
+    async def _turn(self, session: Session, message: str, clock: TurnClock | None = None) -> None:
         """
         Run one turn (the opening one without a session), take its reply and output, then checkpoint.
 
         The reply is recorded before the checkpoint (a commit and a push behind the secret scan), so the person reads
         it without waiting for git. The state stays `thinking` until the checkpoint is done: no Send or Commit plan
         runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
+        A turn with a person's message (`clock`, from it) records its phase timings on its agent step once it ended.
         """
+        self._clock = clock
+        try:
+            result = await self._turn_steps(session, message, clock)
+            if clock is not None and result is not None:
+                await self._record_timings(clock, result)
+        finally:
+            self._clock = None
+
+    async def _turn_steps(self, session: Session, message: str, clock: TurnClock | None) -> StepResult | None:
+        """Run the turn, its checkpoint and its check; return the agent step's result (None if it never returned)."""
         step, run = session.step, self.run
         session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
-        turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
+        message_at = None if clock is None else clock.message_at
+        turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=message_at)
         outside: dict[str, list[str]] = {}
         limited = False
+        result: StepResult | None = None
         try:
             if step.paths:
                 await run.checkpoints.limit_to(step.paths)
@@ -92,12 +125,15 @@ class InteractiveTurnSteps(Component):
             except ActivityError as exc:  # timed out, or interrupted twice: the person may try again
                 run.raise_if_stopped()
                 result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
+            if clock is not None:
+                clock.agent_done = True
             session.turns += 1
             session.session_id = result.session_id or session.session_id
             session.phase = SessionPhase.ANSWERING  # its reply is recorded
             await self._take(session, result)
         finally:
             session.phase = SessionPhase.CHECKPOINTING
+            checkpoint_at = workflow.now()
             try:
                 if step.writes:
                     await run.checkpoints.checkpoint()
@@ -110,6 +146,26 @@ class InteractiveTurnSteps(Component):
             await self._checkpoint_problem(session)
         if step.check is not None:
             await self._check(session)
+        if clock is not None and (step.writes or step.check is not None):  # a read-only turn has no checkpoint
+            clock.checkpointed(checkpoint_at)
+        return result
+
+    async def _record_timings(self, clock: TurnClock, result: StepResult) -> None:
+        """Record the turn's timings on its agent step (`outputs.timings`), with the agent step's own part."""
+        step_id, agent = result.outputs.get("step_id"), result.outputs.get(TIMINGS_KEY)
+        if not isinstance(step_id, str) or not isinstance(agent, dict):  # no step row, or the harness never answered
+            return
+        run = self.run
+        timings = clock.timings(TurnTimings.model_validate(agent))
+        recorded = {k: v for k, v in result.outputs.items() if k not in {"step_id", TIMINGS_KEY}}
+        spec = StepOutcomeInput(
+            run_id=run.input.run_id, step_id=step_id, outputs=recorded, timings=timings, project=run.input.project
+        )
+        await run.record(RECORD_STEP_OUTCOME, spec)
+        last = run.last_step
+        if last is not None and last.outputs.get("step_id") == step_id:  # a later patch (an Apply's tasks) keeps them
+            outputs = {**last.outputs, TIMINGS_KEY: timings.model_dump(mode="json", exclude_none=True)}
+            run.last_step = last.model_copy(update={"outputs": outputs})
 
     async def _outside(self, session: Session, outside: dict[str, list[str]]) -> None:
         """Say a turn's changes outside the step's paths, restored and not pushed, to the person and the agent."""

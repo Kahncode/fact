@@ -137,7 +137,9 @@ class DockerRunner(DockerClones, DockerSessions):
             run = docker_cli.run_args(
                 spec.run_id, image, self._pool, spec.sandbox_args, cache, tools_volume=tools, harness_volume=harness
             )
+            started = time.monotonic()
             await docker_cli.docker_ok(run)
+            container_start_ms = round((time.monotonic() - started) * 1000)
             container = container_name(spec.run_id)
             await self._set_up(container)
             if cache is not None:  # light: clones of the cache volume, while no refresh resets it
@@ -152,7 +154,8 @@ class DockerRunner(DockerClones, DockerSessions):
             await docker_cli.remove(spec.run_id)
             raise
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
-        return self._handle(spec, branches)
+        handle = self._handle(spec, branches)
+        return handle.model_copy(update={"container_start_ms": container_start_ms})
 
     async def _set_up(self, container: str) -> None:
         """Fact's own set-up of a new container: its git checked, and the agent's credential helper."""
