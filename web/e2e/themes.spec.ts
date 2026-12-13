@@ -162,6 +162,56 @@ for (const theme of THEMES) {
     expect(errors).toEqual([]);
   });
 
+  test(`a live log's latest button renders in the ${theme} theme`, async ({
+    page,
+    playwright,
+    seededApi,
+  }) => {
+    const errors = await withSystemTheme(page, theme);
+    // `task:seed-live`'s log (`scripts/seeded_live.py`) gets lines as the worker appends them
+    const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
+    await page.goto("/projects/demo/runs");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "task:seed-live" })
+      .getByText("Implement")
+      .click();
+    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
+    const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
+      name: "Output",
+    });
+    await output.getByRole("tab", { name: "log" }).click();
+    const runId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+    const append = async (text: string) => {
+      const url = `/api/v1/artifacts/runs/${runId}/implement/1/output.log`;
+      const size = Number((await request.head(url)).headers()["content-length"]);
+      expect((await request.patch(`${url}?offset=${String(size)}`, { data: text })).ok()).toBe(
+        true,
+      );
+    };
+    const lines = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => `line ${String(from + i)}\n`).join("");
+    await append(lines(1, 200));
+    const log = output.getByRole("list", { name: "Log lines" });
+    // at the bottom it follows; scrolled up it stops and counts what arrives
+    await expect(log.getByText("line 200", { exact: true })).toBeVisible();
+    await log.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    await append(lines(201, 203));
+    const latest = output.getByRole("button", { name: "3 new" });
+    await expect(latest).toBeVisible();
+    expect(await latest.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+      SAGE[theme],
+    );
+    await screenshot("log-latest", theme, await page.screenshot());
+    await latest.click();
+    await expect(log.getByText("line 203", { exact: true })).toBeVisible();
+    await expect(latest).toBeHidden();
+    await request.dispose();
+    expect(errors).toEqual([]);
+  });
+
   test(`an inbox item renders in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
     // the inbox opens its first item in the pane beside the list (which item depends on what the scenarios resolved)
