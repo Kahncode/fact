@@ -5,6 +5,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/session/messages", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],
+    ("/api/v1/runs/{run_id}/session/cancel", "POST"): [
+        "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
+    ],
     ("/api/v1/runs/{run_id}/session/apply", "POST"): [
         "test_interactive.test_send_edit_commit_pause_apply_finish_and_the_sessions_state"
     ],

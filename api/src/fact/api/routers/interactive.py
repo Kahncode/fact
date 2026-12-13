@@ -2,7 +2,7 @@
 An interactive step, for the UI: send, edit, commit, pause (apply, finish another step); the conversation.
 
 The actions are the workflow's `send_message` update (`fact.core.gates.SessionAction`), accepted at once: the agent's
-turn runs after the response, and the UI follows it through the session's state and the step's live transcript. A
+turn runs after the response (a message sent while a turn runs is queued as the next turn's, and Cancel drops it), and the UI follows it through the session's state and the step's live transcript. A
 person's message carries who sent it, from their sign-in. Each message joins the task's conversation, which the
 workflow records through `record_message` (`PUT /runs/{id}/messages/{key}`, `runner(run)`: a run token of that run).
 
@@ -20,9 +20,18 @@ from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
+from fact.api.session_phase import with_agent_phase
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
 from fact.core.conversation_models import TaskMessage
-from fact.core.gates import SEND_MESSAGE, STATUS, SessionAction, SessionActionType, SessionStatus, WorkflowStatus
+from fact.core.gates import (
+    SEND_MESSAGE,
+    STATUS,
+    SessionAck,
+    SessionAction,
+    SessionActionType,
+    SessionStatus,
+    WorkflowStatus,
+)
 from fact.core.logging import get_logger
 from fact.core.models import Run
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
@@ -73,33 +82,54 @@ class MessageOut(BaseModel):
     at: datetime
 
 
-async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> Run:
+class Sent(Touched):
+    """A message taken: at once, or `queued` behind the running turn (`replaced`: instead of the one queued before)."""
+
+    queued: bool = False
+    replaced: bool = False
+
+
+async def _act(request: Request, session: AsyncSession, run_id: str, action: SessionAction) -> tuple[Run, SessionAck]:
     """
-    Take `action` on the run's session and return the run; the caller records it, then counts the touch.
+    Take `action` on the run's session; return the run and what the workflow said. The caller records it, then counts.
 
     The caller records once the workflow took the action: the workflow may write through the API while it acts (the
     seeded API does), which an audit row flushed before would block on a single-writer database such as SQLite.
     """
     run, handle = await run_handle(request, session, run_id)
     try:
-        await handle.execute_update(SEND_MESSAGE, action, rpc_timeout=WORKER_TIMEOUT)
+        ack = await handle.execute_update(SEND_MESSAGE, action, rpc_timeout=WORKER_TIMEOUT, result_type=SessionAck)
     except WorkflowUpdateFailedError as exc:
         message = exc.cause.message if isinstance(exc.cause, FailureError) else str(exc)
         raise HTTPException(status.HTTP_409_CONFLICT, message) from exc
     except RPCError as exc:
         raise rpc_error(run, exc) from exc
     log.info("session_action", run_id=run.id, action=action.action, chars=len(action.text))
-    return run
+    return run, ack or SessionAck()  # an older workflow answers nothing
 
 
 @router.post("/runs/{run_id}/session/messages", dependencies=[USER, project("write", by_run())])
-async def send_message(run_id: str, body: MessageIn, request: Request, session: Session) -> Touched:
-    """Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking)."""
+async def send_message(run_id: str, body: MessageIn, request: Request, session: Session) -> Sent:
+    """
+    Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
+
+    409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).
+    """
     if not body.text.strip():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "The message is blank")
     action = SessionAction(action=SessionActionType.SEND, text=body.text, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
-    await audit.record(session, request, "session.message", run.id, detail={"text": body.text})
+    run, ack = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.message", run.id, detail={"text": body.text, "queued": ack.queued})
+    touched = await touch(session, run)
+    return Sent(**touched.model_dump(), queued=ack.queued, replaced=ack.replaced)
+
+
+@router.post("/runs/{run_id}/session/cancel", dependencies=[USER, project("write", by_run())])
+async def cancel_queued(run_id: str, request: Request, session: Session) -> Touched:
+    """Drop the message queued behind the running turn: it never runs. 409 when none is queued."""
+    action = SessionAction(action=SessionActionType.CANCEL, author=await author_of(request, session))
+    run, _ = await _act(request, session, run_id, action)
+    await audit.record(session, request, "session.cancel", run.id)
     return await touch(session, run)
 
 
@@ -112,7 +142,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
     reason when the step cannot take it now (it is thinking) or the output does not match its model.
     """
     action = SessionAction(action=SessionActionType.EDIT, output=body.output, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
+    run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.edit", run.id)
     return await touch(session, run)
 
@@ -121,7 +151,7 @@ async def edit_output(run_id: str, body: OutputIn, request: Request, session: Se
 async def apply(run_id: str, request: Request, session: Session) -> Touched:
     """Apply the session's current output (the workflow's apply callable); 409 when there is none to apply."""
     action = SessionAction(action=SessionActionType.APPLY, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
+    run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.apply", run.id)
     return await touch(session, run)
 
@@ -135,7 +165,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     with the workflow's reason while a turn runs, or when the planner's last answer did not say the plan is complete.
     """
     action = SessionAction(action=SessionActionType.COMMIT, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
+    run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
     return await touch(session, run)
 
@@ -149,7 +179,7 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
     turn runs.
     """
     action = SessionAction(action=SessionActionType.PAUSE, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
+    run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.pause", run.id)
     return await touch(session, run)
 
@@ -158,14 +188,18 @@ async def pause(run_id: str, request: Request, session: Session) -> Touched:
 async def finish(run_id: str, request: Request, session: Session) -> Touched:
     """End the interactive step: it returns its last output and the run goes on."""
     action = SessionAction(action=SessionActionType.FINISH, author=await author_of(request, session))
-    run = await _act(request, session, run_id, action)
+    run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.finish", run.id)
     return await touch(session, run)
 
 
 @router.get("/runs/{run_id}/session", dependencies=[USER, project("read", by_run())])
 async def session_status(run_id: str, request: Request, session: Session) -> SessionStatus:
-    """Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none."""
+    """
+    Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+
+    While a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).
+    """
     run, handle = await run_handle(request, session, run_id)
     try:
         live = await handle.query(STATUS, result_type=WorkflowStatus, rpc_timeout=WORKER_TIMEOUT)
@@ -175,7 +209,7 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
         raise rpc_error(run, exc) from exc
     if live.session is None:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Run {run.workflow_id} is not in an interactive step")
-    return live.session
+    return await with_agent_phase(handle, live.session, WORKER_TIMEOUT)
 
 
 @router.put("/runs/{run_id}/messages/{key}", dependencies=[RUNNER, runner(run=True)])

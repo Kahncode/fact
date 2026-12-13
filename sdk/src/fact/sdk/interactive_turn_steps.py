@@ -13,10 +13,17 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import RECORD_MESSAGE, RecordMessageInput
+    from fact.core.activity_contract import (
+        AGENT_STEP,
+        PREPARE_WORKSPACE,
+        RECORD_MESSAGE,
+        RESTORE_SESSION,
+        SHELL_STEP,
+        RecordMessageInput,
+    )
     from fact.core.conversation import AuthorType, MessageSource
     from fact.core.enums import StepOutcome
-    from fact.core.gates import SessionAction, SessionState
+    from fact.core.gates import SessionAction, SessionPhase, SessionState
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns
     from fact.sdk.agents import Turn
@@ -25,6 +32,15 @@ with workflow.unsafe.imports_passed_through():
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
+
+# what a turn waits on while the run runs these activities (`Run.activity`); the agent step's heartbeat says the rest
+_PHASES = {
+    PREPARE_WORKSPACE: SessionPhase.PREPARING_WORKSPACE,
+    SHELL_STEP: SessionPhase.PREPARING_WORKSPACE,  # the fresh workspace's setup
+    RESTORE_SESSION: SessionPhase.RESTORING_SESSION,
+    AGENT_STEP: SessionPhase.STARTING_AGENT,
+}
+_AFTER_AGENT = {SessionPhase.ANSWERING, SessionPhase.CHECKPOINTING}  # the turn has its reply: no activity goes back
 
 
 class InteractiveTurnSteps(Component):
@@ -35,6 +51,18 @@ class InteractiveTurnSteps(Component):
         self._session: Session | None = None
         self._actions: list[SessionAction] = []
         self._messages = 0  # recorded in this run: each message's key
+
+    def note_phase(self, phase: SessionPhase) -> None:
+        """Say where the running turn is (`SessionStatus.phase`): nothing when no turn runs."""
+        session = self._session
+        if session is not None and session.state == SessionState.THINKING:
+            session.phase = phase
+
+    def note_activity(self, name: str) -> None:
+        """Take the phase activity `name` puts a running turn in (`Run.activity`, once it holds its slot)."""
+        session = self._session
+        if (phase := _PHASES.get(name)) is not None and session is not None and session.phase not in _AFTER_AGENT:
+            self.note_phase(phase)
 
     async def _store_proposal(self, session: Session) -> None:
         """Record a planning session's current output as the run's `proposal` output (unchanged, nothing is sent)."""
@@ -50,7 +78,7 @@ class InteractiveTurnSteps(Component):
         runs against an unpushed work branch. A failed or stopped turn checkpoints too (shielded, in the `finally`).
         """
         step, run = session.step, self.run
-        session.state, session.notes = SessionState.THINKING, []
+        session.state, session.notes, session.phase = SessionState.THINKING, [], SessionPhase.STARTING_AGENT
         prompt = run.stage(step.id).prompt or step.prompt  # the workflow file's prompt over the code's
         turn = Turn(output_schema=turns.turn_schema(step.output), writes=step.writes, message_at=taken_at)
         outside: dict[str, list[str]] = {}
@@ -66,8 +94,10 @@ class InteractiveTurnSteps(Component):
                 result = StepResult(outcome=StepOutcome.FAILED_ERROR, summary=f"the turn failed: {exc.cause or exc}")
             session.turns += 1
             session.session_id = result.session_id or session.session_id
+            session.phase = SessionPhase.ANSWERING  # its reply is recorded
             await self._take(session, result)
         finally:
+            session.phase = SessionPhase.CHECKPOINTING
             try:
                 if step.writes:
                     await run.checkpoints.checkpoint()

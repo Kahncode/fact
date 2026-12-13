@@ -5,7 +5,7 @@ import { PlanPage } from "@/routes/plan";
 import {
   COMPLETE,
   KEY,
-  OK,
+  SENT,
   PROPOSAL,
   SESSION,
   TASK,
@@ -164,7 +164,7 @@ test("a new message turns Commit plan off again", async () => {
           answer(200).json({ ...SESSION, state: "thinking" }),
         ),
       );
-      return response(200).json(OK);
+      return response(200).json(SENT);
     }),
   );
   renderWithRouter(<PlanPage project="acme" taskKey={KEY} />);

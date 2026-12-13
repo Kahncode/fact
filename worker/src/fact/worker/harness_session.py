@@ -26,6 +26,7 @@ import contextlib
 from collections.abc import Mapping, Sequence
 from typing import IO
 
+from fact.core.gates import SessionPhase
 from fact.core.harness_protocol import (
     HarnessEvent,
     MessageEvent,
@@ -40,7 +41,7 @@ from fact.core.harness_protocol import (
 from fact.core.secrets import scrub_held, scrub_held_head
 from fact.core.types import Usage, WorkspaceHandle
 from fact.worker.harness_files import EventsFollower
-from fact.worker.heartbeats import report
+from fact.worker.heartbeats import beat_now, report
 from fact.worker.reporting import EVENTS_NAME, TRANSCRIPT_NAME, StepContext
 from fact.worker.runners import ExecExit, Runner, RunnerError
 from fact.worker.turn_timing import TurnTiming
@@ -52,7 +53,13 @@ STDERR_TAIL = 4096
 
 
 class Progress:
-    """What the events said so far: turns, the session id and the usage, for the heartbeats and a cut-short step."""
+    """
+    What the events said so far: turns, the session id, the usage and the phase, for the heartbeats and a cut-short step.
+
+    The phase (`SessionPhase`) is `starting_agent` until the harness's first event, `requesting` once it started its
+    session or sent the prompt, `answering` from the agent's first text or tool call; a change is sent at once
+    (`beat_now`), for a person waiting on an interactive turn.
+    """
 
     def __init__(self, stage_id: str, timing: TurnTiming | None = None) -> None:
         self.stage_id = stage_id
@@ -60,6 +67,7 @@ class Progress:
         self.turns = 0
         self.session_id: str | None = None
         self.usage: Usage | None = None  # the last the harness reported: a cut-short session's
+        self.phase = SessionPhase.STARTING_AGENT
 
     def on_event(self, event: HarnessEvent) -> None:
         self.timing.on_event(event)
@@ -68,14 +76,30 @@ class Progress:
         elif isinstance(event, UsageEvent):
             self.usage = event.usage
             self.turns = event.usage.turns or self.turns
+        phase = _phase_after(self.phase, event)
+        changed, self.phase = phase != self.phase, phase
         self.report()
+        if changed:
+            beat_now()
 
     def report(self) -> None:
-        report(f"{self.stage_id}: {self.turns} turns", self.session_id)
+        report(f"{self.stage_id}: {self.turns} turns", self.session_id, self.phase.value)
 
     def reported_usage(self) -> Usage:
         """Return the usage the events reported, marked partial; `Usage()` when the session never reported any."""
         return Usage() if self.usage is None else self.usage.model_copy(update={"partial": True})
+
+
+def _phase_after(phase: SessionPhase, event: HarnessEvent) -> SessionPhase:
+    """Return the agent step's phase once `event` came: answering stays, the agent's text or tool call starts it."""
+    answer = isinstance(event, (TextDeltaEvent, ToolCallEvent)) or (
+        isinstance(event, MessageEvent) and event.role == "assistant"
+    )
+    if phase == SessionPhase.ANSWERING or answer:
+        return SessionPhase.ANSWERING
+    if isinstance(event, (SessionEvent, MessageEvent)):
+        return SessionPhase.REQUESTING
+    return phase
 
 
 class HarnessRun:
