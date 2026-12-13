@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
+from fact.core.benchmarks import BenchmarksConfig
 from fact.core.classification import ClassifyPaths
 from fact.core.config_files import _parse, load_config_file
 from fact.core.experiments import ExperimentConfig
@@ -102,6 +103,8 @@ class ProjectConfig(_Model):
     # the base its `.fact/` is laid over: `stock` (fact's own `.fact/` at the factory SHA) or a repository at a ref;
     # None: its `.fact/` is the whole of it (`docs/spec/06-workflow-authoring.md`, Shared workflows: `extends`)
     extends: Extends | None = None
+    # how its benchmark tasks are replayed (`fact.core.benchmarks`): repetitions per point, scorers, the fill triggers
+    benchmarks: BenchmarksConfig = BenchmarksConfig()
 
     @field_validator("runner_pool", mode="before")
     @classmethod

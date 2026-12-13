@@ -93,6 +93,7 @@ class RunTrigger(StrEnum):
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
     SCORE = "score"  # a scoring run (`fact.core.scorers`): a dry run of a scorer over a batch of ended runs
+    BENCHMARK = "benchmark"  # a benchmark run (`fact.core.benchmarks`): a dry run of a benchmark task, for a point
 
 
 class AuditVia(StrEnum):

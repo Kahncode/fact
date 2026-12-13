@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import httpx
+from fact.api.benchmark_triggers import drift_due
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
@@ -77,6 +78,7 @@ class SyncReport:
     finished: bool = True  # False: the time box cut it
     reconciled: list[str] = field(default_factory=list)  # workflow ids of open runs recorded ended from Temporal
     orphans: list[str] = field(default_factory=list)  # open workflows with no run row, terminated
+    drifted: list[str] = field(default_factory=list)  # projects whose benchmark `drift` cron started a fill
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
 
@@ -190,10 +192,12 @@ async def sync_and_start(state: State, app: GitHubApp | None, deadline: Deadline
     """
     Run one pass, reconcile the runs with Temporal both ways, then `start_next` for every pool.
 
+    Before the starts, a project whose benchmark `drift` cron fired gets its drift fill (`benchmark_triggers`).
     `state` carries what a start needs (as `app.state` does).
     """
     report = await sync_pass(state.settings, state.sessions, app, deadline, state.temporal)
     report.reconciled = await record_closed_runs(state)
     report.orphans = await terminate_orphans(state, datetime.now(UTC))
+    report.drifted = await drift_due(state, datetime.now(UTC))
     report.started = [run.workflow_id for result in await start_all(state) for run in result.started]
     return report

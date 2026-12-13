@@ -72,6 +72,32 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/route-holds/release", "POST"): [
         "test_start_next_routing.test_a_new_config_version_made_current_releases_the_routing_hold",
+        "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
+    ],
+    ("/api/v1/projects/{project}/benchmarks", "POST"): [
+        "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",
+        "test_benchmark_tasks.test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history",
+    ],
+    ("/api/v1/projects/{project}/benchmarks", "GET"): [
+        "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/points", "GET"): [
+        "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/run", "POST"): [
+        "test_benchmark_fills.test_a_config_version_made_current_fills_its_point_to_repetitions_and_never_runs_a_full_one_again",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/compare", "POST"): [
+        "test_benchmark_fills.test_compare_records_one_point_per_variant_with_the_variant_forced",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/tasks/{key:path}", "GET"): [
+        "test_benchmark_tasks.test_adding_a_benchmark_task_copies_the_task_and_never_reads_it_again",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/tasks/{key:path}", "DELETE"): [
+        "test_benchmark_tasks.test_a_benchmark_task_written_by_hand_names_every_base_and_deletes_keeping_its_history",
+    ],
+    ("/api/v1/projects/{project}/benchmarks/tasks/{key:path}/points", "GET"): [
+        "test_benchmark_tasks.test_points_report_medians_of_cost_machine_time_and_each_score_and_the_runtime_versions_seen",
     ],
     ("/api/v1/projects/{project}/repositories", "PUT"): [
         "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",

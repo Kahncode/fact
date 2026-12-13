@@ -23,6 +23,7 @@ from fact.api.schedule_firing import wanted_schedules
 from fact.api.temporal import TemporalConnection, connect_temporal
 from fact.core.access_models import ProjectAccess
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
+from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
@@ -80,6 +81,9 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
     await _bulk(session, delete(ScorerRow).where(ScorerRow.project_id == project.id))
+    await _bulk(session, delete(BenchmarkRun).where(BenchmarkRun.run_id.in_(runs)))
+    for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask):
+        await _bulk(session, delete(model).where(model.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
     # the factory's runs that worked for it (its AI edits) stay the factory's history
     await session.execute(update(Run).where(Run.for_project_id == project.id).values(for_project_id=None))
