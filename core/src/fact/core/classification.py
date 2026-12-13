@@ -43,6 +43,36 @@ class ClassifyRules(_Model):
     review_before_merge_paths: list[str] = Field(default_factory=list)
 
 
+class ClassifyPaths(_Model):
+    """
+    A project's own classify paths, `classify:` in its `.fact/project.yaml`.
+
+    `ChangeSet` adds them to its step's `ClassifyRules` (both apply), so a workflow shared by several projects names
+    no path of its own. The run carries them (`RunInput.classify`); workflow code never reads the file.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    always_review_paths: list[str] = Field(default_factory=list)  # as `ClassifyRules.always_review_paths`
+    review_before_merge_paths: list[str] = Field(default_factory=list)  # as `ClassifyRules.review_before_merge_paths`
+
+
+def with_project_paths(rules: ClassifyRules, paths: ClassifyPaths) -> ClassifyRules:
+    """Return `rules` with the project's `paths` added to its own, each glob once, the step's first."""
+    if not paths.always_review_paths and not paths.review_before_merge_paths:
+        return rules
+    return rules.model_copy(
+        update={
+            "always_review_paths": _union(rules.always_review_paths, paths.always_review_paths),
+            "review_before_merge_paths": _union(rules.review_before_merge_paths, paths.review_before_merge_paths),
+        }
+    )
+
+
+def _union(first: list[str], second: list[str]) -> list[str]:
+    return list(dict.fromkeys([*first, *second]))
+
+
 class ChangedPath(_Model):
     repo: str  # full name, a key of the workspace's repositories
     path: str  # relative to the repository, with `/`
