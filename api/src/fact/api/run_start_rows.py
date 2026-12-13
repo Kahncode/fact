@@ -1,11 +1,13 @@
 """A start's run row (`fact.api.routers.run_start`): reserved under the next free workflow id, kept when the start fails."""
 
+from fact.api.dry_start import DryStart
 from fact.api.mirror import store as mirror_store
 from fact.api.run_start import FoundTask, next_run_number, run_experiments, workflow_id
 from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
+from fact.core.hooks import RouteTrigger
 from fact.core.model_columns import new_id
 from fact.core.models import Project, Run
 from fact.core.settings_sections import ProjectRef
@@ -25,6 +27,13 @@ def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
     return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
 
 
+def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
+    """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
+    if restart:
+        return "restart"
+    return _trigger(scheduled=scheduled, plan=plan).value  # type: ignore[return-value] - a value of both
+
+
 async def _reserve(  # noqa: PLR0913 - the run's fields
     session: AsyncSession,
     found: FoundTask,
@@ -33,12 +42,13 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     scheduled: bool,
     plan: bool,
     user: int | None,
-    dry: bool = False,
+    dry: DryStart | None = None,
+    scores: list[str] | None = None,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
-    The same commit clears a scheduled task's due marker: this run consumes its fire.
+    `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
     """
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
@@ -46,26 +56,26 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     task = found.check.task
     mirrored = await mirror_store.find(session, task.key)  # its row, once the mirror has it
     for _ in range(RESERVE_ATTEMPTS):
-        wf_id = workflow_id(task.key, await next_run_number(session, task.key))
         run_id = new_id()
         run = Run(
             id=run_id,
-            workflow_id=wf_id,
+            workflow_id=workflow_id(task.key, await next_run_number(session, task.key)),
             project_id=project.id,
             task_key=task.key,
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=_trigger(scheduled=scheduled, plan=plan),
-            started_by=StartedBy.SCHEDULER if scheduled else StartedBy.PERSON,
+            trigger=RunTrigger.SCORE if scores is not None else _trigger(scheduled=scheduled, plan=plan),
+            started_by=StartedBy.SCHEDULER if scheduled or scores is not None else StartedBy.PERSON,
             started_by_user=user,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
             for_project_id=await _project_id(session, found.works_for),
-            dry=dry,
+            dry=dry is not None,
+            scores_runs=scores,
         )
         session.add(run)
-        if mirrored is not None and is_internal(task.key):
+        if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire
             mirrored.due_since = None
         try:
             await session.commit()

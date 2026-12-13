@@ -110,7 +110,7 @@ class LifecycleSteps(Component):
     async def _steps(self) -> RunResult | None:
         """Run the project's `steps()`; a step that ends the run (`RunEnded`) gives its end."""
         try:
-            return await self.run.workflow.steps()
+            return await self.run.workflow.fact_steps()
         except RunEnded as end:
             return end.result
 

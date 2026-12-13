@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from fact.api.mirror.issue import TRUSTED
 from fact.api.mirror.store import delete
 from fact.core.models import Run
+from fact.core.scorers import is_scorer_task
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal, is_issue, is_session_task
 from fact.core.tasks.github_fields import IDEA_LABEL, READY_LABEL, unique_keys
@@ -45,6 +46,8 @@ def is_marked_ready(row: MirroredTask) -> bool:
     if row.minimal or row.state != "open":
         return False
     if is_internal(row.key):
+        if is_scorer_task(row.key):  # its scoring runs are background runs (`fact.api.scoring_starts`)
+            return False
         return (row.cron is None and not is_session_task(row.key)) or row.due_since is not None
     return is_issue(row.key) and has_label(row, READY_LABEL) and not has_label(row, IDEA_LABEL)
 

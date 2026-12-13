@@ -50,6 +50,9 @@ INSIDE = {
     names.WORKTREE_STATES,
     names.WORKSPACE_CHANGED,
     names.STORE_RESULT,
+    names.CHECKOUT_RESULT,
+    names.READ_SCORE_TARGETS,
+    names.RECORD_SCORES,  # the scoring run's own result: scores of its project's runs
     names.CLASSIFY_SIGNALS,
     names.DESCRIBE_CHANGE_SET,
     names.WRITE_CI_LOGS,

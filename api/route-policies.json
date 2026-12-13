@@ -337,6 +337,12 @@
   },
   {
     "method": "POST",
+    "path": "/api/v1/projects/{project}/scorers/{name}/score",
+    "class": "user",
+    "policy": "project(write, by_project(project))"
+  },
+  {
+    "method": "POST",
     "path": "/api/v1/projects/{project}/task-crawl",
     "class": "user",
     "policy": "project(admin, by_project(project))"
@@ -538,6 +544,12 @@
     "path": "/api/v1/runner/runs/{run_id}/run-token",
     "class": "runner",
     "policy": "runner"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runner/runs/{run_id}/score-targets",
+    "class": "runner",
+    "policy": "runner(run)"
   },
   {
     "method": "GET",

@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 RESULT_KEY = "result"  # the dry run's output: its change, ready to open as a PR, and each repository's bundle
 READY = "ready"  # the `result` output's state once a `ChangeSet` described the change it did not open
 BUNDLES_FIELD = "bundles"  # the `result` output's data: full name -> the bundle's artifact key
+BASES_FIELD = "bases"  # the `result` output's data: full name -> the base SHA its bundle applies on
 REFUSED_FIELD = "refused"  # the `result` output's data: full name -> the secret found, its bundle never stored
 _SHA = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
 

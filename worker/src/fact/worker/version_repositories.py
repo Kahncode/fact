@@ -6,7 +6,8 @@ A new config version's repositories, recorded by the API before the runner serve
 `fact.api.routers.runner_projects`), or the service's `PUT /api/v1/projects/{project}/repositories`
 (`fact.api.routers.project_repositories`), which record them, with the repository base it names: one the version adds waits for an admin of it to confirm
 it in the project's Settings, and no run gets a token for it until then (`docs/spec/19-cloud.md`, A repository is
-confirmed once), so the version is served all the same. A call that fails (the API restarting) decides nothing: a
+confirmed once), so the version is served all the same. The body names the version's scorers too, with its config
+version: the API makes each new one's scorer task and closes a deleted one's (`fact.api.scorer_tasks`). A call that fails (the API restarting) decides nothing: a
 `machine` failure, the version tried again next round.
 """
 
@@ -14,6 +15,8 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.refusals import RefusalClass
+from fact.core.scorers import ScorerSpec
+from fact.sdk.scorers import scorer_spec
 from fact.worker.load_errors import LOAD, WorkflowLoadError
 from fact.worker.loader import ProjectWorkflows
 
@@ -27,6 +30,9 @@ async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows
         "repositories": [r.model_dump(mode="json") for r in version.repositories],
         # its repository base, whose pushes the API then records (`fact.api.config_pushes`); None for none or `stock`
         "base": None if base is None or base.stock else {"repo": base.repo, "ref": base.ref},
+        # its scorers, whose tasks the API keeps (`fact.api.scorer_tasks`), and the config version they score with
+        "scorers": [s.model_dump(mode="json") for s in version_scorers(version)],
+        "config_version": version.config_version,
     }
     try:
         response = await http.put(url, json=body)
@@ -37,6 +43,12 @@ async def admit(http: httpx.AsyncClient, api_url: str, version: ProjectWorkflows
             f"cannot record the repositories of {version.project}'s new version: {response.status_code} {response.text}"
         )
         raise _refused(version, msg)
+
+
+def version_scorers(version: ProjectWorkflows) -> list[ScorerSpec]:
+    """Return the scorers the version defines (`.fact/scorers/`, its base's included), by name."""
+    found = [spec for cls in version.workflows if (spec := scorer_spec(cls)) is not None]
+    return sorted(found, key=lambda spec: spec.name)
 
 
 def _refused(version: ProjectWorkflows, message: str) -> WorkflowLoadError:

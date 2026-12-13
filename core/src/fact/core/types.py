@@ -56,6 +56,8 @@ class RepoCheckout(_Model):
     branch: str
     role: str = ""  # shown in WORKSPACE.md, such as "backend"
     base_sha: str | None = None  # a dry run's: the commit its clone starts at, with nothing after it (`RunInput.dry`)
+    # a scoring run's: the scored runs' commits its clone holds too; its base, when none, is the default branch's head
+    results: list[str] | None = None
 
 
 class WorkspaceSpec(_Model):
@@ -236,6 +238,7 @@ class RunInput(_Model):
     onboarding_choices: dict[str, Any] | None = None
     # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
     dry: bool = False
+    scores_runs: list[str] = Field(default_factory=list)  # a scoring run's: the runs it scores (`fact.core.scorers`)
 
 
 class RunOutput(_Model):

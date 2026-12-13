@@ -26,7 +26,15 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import STORE_RESULT
     from fact.core.change_set_inputs import PRDescription
-    from fact.core.dry_run import BUNDLES_FIELD, READY, REFUSED_FIELD, RESULT_KEY, StoredResult, StoreResultInput
+    from fact.core.dry_run import (
+        BASES_FIELD,
+        BUNDLES_FIELD,
+        READY,
+        REFUSED_FIELD,
+        RESULT_KEY,
+        StoredResult,
+        StoreResultInput,
+    )
     from fact.core.enums import OutputType, RunOutcome
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, RunOutput, RunResult
@@ -75,7 +83,8 @@ class DryRunSteps(Component):
         earlier = run.outputs.get(RESULT_KEY)
         if earlier is None and not stored.bundles and not stored.refused:
             return result  # no change and nothing described: no output, so it ends as it would have
-        data = {**(earlier.data if earlier is not None else {}), BUNDLES_FIELD: stored.bundles}
+        bases = {repo.full_name: repo.base_sha for repo in run.input.repos if repo.base_sha}  # what each bundle needs
+        data = {**(earlier.data if earlier is not None else {}), BUNDLES_FIELD: stored.bundles, BASES_FIELD: bases}
         if stored.refused:
             data[REFUSED_FIELD] = stored.refused
         state = earlier.state if earlier is not None else None

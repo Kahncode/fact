@@ -3,7 +3,9 @@ Import and check a version's workflows and hooks from its checkout (`fact.worker
 
 `.fact/workflows/*.py` are imported under module names unique to the project and SHA, found by a meta path finder, so
 the workflow sandbox can import them again by name. Its project hooks, `.fact/hooks/*.py`, are imported next, as
-`fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`). A version that fails
+`fact_project_<project>_<sha>.hooks.<stem>` beside its workflow modules (`fact.sdk.check_hooks`). Its scorers,
+`.fact/scorers/*.py`, are imported as workflows are (`fact_scorers_<project>_<sha>_<stem>`) and served beside them
+(`fact.sdk.scorers`): the workflows a version registers include them. A version that fails
 `fact.sdk.check` is refused (`IncompatibleProjectError`), naming each problem.
 """
 
@@ -23,6 +25,8 @@ from fact.core.project_config import FACT_DIR, ProjectConfig
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
+from fact.sdk.check_scorers import scorer_problems, scorers_of
+from fact.sdk.check_source import scorer_files
 from fact.sdk.check_workflows import workflow_name
 from fact.sdk.hooks import Hook
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError
@@ -51,8 +55,10 @@ def _ident(text: str) -> str:
     return re.sub(r"\W", "_", text)
 
 
-def module_name(project: str, sha: str, file: Path) -> str:
-    return f"fact_workflows_{_ident(project)}_{sha[:SHORT_SHA]}_{_ident(file.stem)}"
+def module_name(project: str, sha: str, file: Path, *, scorer: bool = False) -> str:
+    """Return a workflow file's module name, or a scorer file's (`scorer`), unique to the project and SHA."""
+    folder = "scorers" if scorer else "workflows"
+    return f"fact_{folder}_{_ident(project)}_{sha[:SHORT_SHA]}_{_ident(file.stem)}"
 
 
 def _import(name: str, file: Path) -> ModuleType:
@@ -79,6 +85,11 @@ def load_workflows(project: str, checkout: Path, sha: str) -> tuple[type[FactWor
     for file in check.workflow_files(checkout / FACT_DIR):
         found.extend(check.workflow_classes(_import(module_name(project, sha, file), file)))
     return tuple(found)
+
+
+def load_scorers(project: str, checkout: Path, sha: str) -> list[ModuleType]:
+    """Import every `.fact/scorers/*.py` of the checkout (sorted, `_`-prefixed files skipped): their modules."""
+    return [_import(module_name(project, sha, file, scorer=True), file) for file in scorer_files(checkout / FACT_DIR)]
 
 
 def package_name(project: str, sha: str) -> str:
@@ -122,6 +133,8 @@ def checked_workflows(
     if config is not None:
         problems += check.config_names_problems(config, workflows)
     _refuse(project, problems)
+    scorer_modules = load_scorers(project, checkout, sha)
+    _refuse(project, scorer_problems(fact_dir, scorer_modules, workflows))
     hooks, problems = load_hooks(project, checkout, sha, workflows)
     _refuse(project, problems)
-    return workflows, hooks
+    return (*workflows, *scorers_of(scorer_modules)), hooks

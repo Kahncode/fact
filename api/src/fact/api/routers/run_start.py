@@ -43,7 +43,7 @@ from fact.api.run_start import (
 )
 from fact.api.run_start_checks import _planning, _release, _works_for_pool, scheduler_refusal
 from fact.api.run_start_internal import find_internal
-from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _trigger
+from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.task_ref import TaskReadError
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
@@ -178,13 +178,6 @@ async def _routed(  # noqa: PLR0913 - the start's facts
     return replace(found, workflow=routed.workflow), {"versioning_override": pinned(found.ref.name, routed.build_id)}
 
 
-def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
-    """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
-    if restart:
-        return "restart"
-    return _trigger(scheduled=scheduled, plan=plan).value  # type: ignore[return-value] - a value of both
-
-
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 async def start_run(body: RunStart, request: Request, session: Session) -> RunStarted:
     """Start the task's workflow; the new run gets the handoff note its last run left (`RunInput.handoff_ref`)."""
@@ -209,6 +202,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     restart: bool = False,
     message: str = "",
     dry: DryStart | None = None,
+    scores_runs: list[str] | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -222,7 +216,8 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     A task naming no workflow is routed by its project's `route` hook (`fact.api.route_start`; `workflow` names one
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
     started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
-    releases no hold and gets no handoff note.
+    releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
+    `RunInput.scores_runs`, `fact.api.scoring_starts`).
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
@@ -235,15 +230,17 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     found, pin = await _routed(settings, session, client, found, pool=pool, body=body, trigger=trigger)
     wf_type = workflow_type(found)
     bases = dry_bases(found, dry)
-    if not body.scheduled and found.check.task.needs_human and not bases:
+    if not body.scheduled and found.check.task.needs_human and dry is None:
         await _release(settings, session, found)
     # pending until a start takes them: this one, or the next if it fails
     await run_instructions.add(session, found.ref.name, found.check.task.key, author, body.instructions)
     await session.commit()
     for _ in range(RESERVE_ATTEMPTS):
-        run = await _reserve(session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user, dry=bool(bases))
+        run = await _reserve(
+            session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user, dry=dry, scores=scores_runs
+        )
         given = await run_instructions.pending(session, run.project_id, run.task_key)
-        wants_handoff = body.handoff and not found.scheduled and not bases  # each scheduled or dry run is new work
+        wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
         link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
@@ -266,9 +263,10 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "instructions": [each.instruction for each in given],
                 "opening_context": opening_context,
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
+                "scores_runs": list(scores_runs or []),
             }
         )
-        spec = dry_input(spec, bases)
+        spec = dry_input(spec, bases, dry)
         try:
             await client.start_workflow(
                 wf_type, spec, id=run.workflow_id, task_queue=workflow_queue(found.ref.name), **pin
@@ -287,7 +285,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     else:
         raise HTTPException(status.HTTP_409_CONFLICT, f"Workflow ids for {found.check.task.key} are taken in Temporal")
     await run_instructions.take(session, run, given)
-    if not bases:  # a dry run leaves a person's notifications alone: no real run of the task happened
+    if dry is None:  # a dry run leaves a person's notifications alone: no real run of the task happened
         await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)

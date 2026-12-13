@@ -66,6 +66,7 @@ class OutputType(StrEnum):
     PROJECT = "project"  # the project an onboarding run made active
     SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
+    SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
 
 
 class ChangeSetState(StrEnum):
@@ -91,6 +92,7 @@ class RunTrigger(StrEnum):
     MANUAL = "manual"  # Run now (`POST /runs`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
+    SCORE = "score"  # a scoring run (`fact.core.scorers`): a dry run of a scorer over a batch of ended runs
 
 
 class AuditVia(StrEnum):

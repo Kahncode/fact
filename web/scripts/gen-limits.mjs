@@ -43,12 +43,17 @@ function requestLimits(spec) {
   return limits;
 }
 
+/** A key as TypeScript takes it: quoted unless an identifier (a split schema's `VersionRepositories-Input`). */
+function key(name) {
+  return /^[A-Za-z_$][\w$]*$/.test(name) ? name : JSON.stringify(name);
+}
+
 function render(limits) {
   const lines = Object.entries(limits).map(([name, fields]) => {
     const inner = Object.entries(fields)
-      .map(([field, max]) => `${field}: ${String(max)}`)
+      .map(([field, max]) => `${key(field)}: ${String(max)}`)
       .join(", ");
-    return `  ${name}: { ${inner} },`;
+    return `  ${key(name)}: { ${inner} },`;
   });
   return [
     "// Generated from api/openapi.json by `pnpm gen:api` (scripts/gen-limits.mjs): never edit it by hand.",

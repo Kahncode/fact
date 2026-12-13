@@ -30,6 +30,7 @@ from fact.core.models import AuditEntry, Notification, Project, Repository, Run,
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
+from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fact.core.version_models import UpgradeRestart
@@ -78,6 +79,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))
     await _bulk(session, delete(PendingInstruction).where(PendingInstruction.project_id == project.id))
+    await _bulk(session, delete(ScorerRow).where(ScorerRow.project_id == project.id))
     await _bulk(session, delete(Run).where(Run.project_id == project.id))
     # the factory's runs that worked for it (its AI edits) stay the factory's history
     await session.execute(update(Run).where(Run.for_project_id == project.id).values(for_project_id=None))

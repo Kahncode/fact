@@ -4,13 +4,14 @@ The filters of a project's task list (`GET /api/v1/projects/{project}/tasks`): e
 With `limit` the list comes in pages (`offset`), as the Tasks page's Finished view reads it while you scroll; the
 closed tasks (`scope` closed) come newest closed first. A closed planning session task, the record of a session, is
 left out of them unless `state` is `closed` (the Status filter's Closed and Done); `scope` all lists everything, as the
-Tasks page filters that list itself.
+Tasks page filters that list itself, but a scorer's task (`fact.core.scorers`), which no list shows.
 """
 
 from datetime import UTC, datetime
 from typing import Literal
 
 from fact.api.task_schemas import TaskOut
+from fact.core.scorers import is_scorer_task
 from fact.core.tasks import TaskState, is_session_task
 from pydantic import BaseModel, Field
 
@@ -57,7 +58,7 @@ class TaskFilter(BaseModel):
         fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
             return False
-        if self._hidden(task):
+        if self._hidden(task) or is_scorer_task(task.key):  # a scorer's task is internal: never in the Tasks list
             return False
         if self.label is not None and self.label.lower() not in (label.lower() for label in task.labels):
             return False

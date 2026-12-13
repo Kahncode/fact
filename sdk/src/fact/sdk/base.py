@@ -92,6 +92,10 @@ class FactWorkflow:
         """Run the project's graph: return None once done, or a `RunResult` to end the run another way."""
         raise NotImplementedError
 
+    async def fact_steps(self) -> RunResult | None:
+        """Run what the lifecycle runs: `steps()` (a scorer's also writes the scores it returns, `fact.sdk.scorers`)."""
+        return await self.steps()
+
     @property
     def input(self) -> RunInput:
         return self.fact_run.input

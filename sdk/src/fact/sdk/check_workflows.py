@@ -25,6 +25,7 @@ from fact.sdk.change_set_step import ChangeSet
 from fact.sdk.check_source import WORKFLOWS, Problem, import_problem, where_in, workflow_files
 from fact.sdk.checks import Checks
 from fact.sdk.interactive import Interactive
+from fact.sdk.scorers import Scorer
 from fact.sdk.script import DRY_SELF, Script
 from fact.sdk.stages import declarations
 from fact.sdk.step_defaults import HARNESS
@@ -169,7 +170,7 @@ def harness_problems(cls: type[FactWorkflow]) -> list[str]:
 def declaration_problems(cls: type[FactWorkflow]) -> list[str]:  # noqa: C901, PLR0912 - one rule per step type
     """Say what is wrong with the workflow's step declarations, each as a sentence."""
     found: list[str] = []
-    if cls.steps is FactWorkflow.steps:
+    if cls.steps is FactWorkflow.steps or cls.steps is Scorer.steps:
         found.append("defines no `steps` method")
     found += harness_problems(cls)
     for d in declarations(cls):

@@ -1,0 +1,15 @@
+{
+  "properties": {
+    "score": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The change's quality by the rubric, from 0 (broken) to 1 (nothing to improve)."
+    },
+    "reason": {
+      "type": "string",
+      "description": "Two to five sentences: what pulled the score down, what held it up."
+    }
+  },
+  "required": ["score", "reason"]
+}

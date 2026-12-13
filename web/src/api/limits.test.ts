@@ -58,6 +58,7 @@ const NOT_TYPED = new Set([
   "StepCreate.name", // the worker's
   "StepUpdate.harness_version", // the worker's
   "StepUpdate.served_model",
+  "VersionRepositories-Input.config_version", // a runner's, with the version it loaded
   "fact__api__run_schemas__OutputIn.state", // the worker's
 ]);
 
