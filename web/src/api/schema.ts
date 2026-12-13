@@ -8940,6 +8940,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
@@ -10237,6 +10241,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;
