@@ -29,11 +29,10 @@ Items below link the sections further down rather than repeat them. The road is 
 |---|---|
 | Three environments: development, staging, production; every version bump to staging, which runs a canary project; production on a release a person cuts by tag (`16-decisions.md`, Three environments) | no issue |
 | **Backup and recovery** (first, decided 9 Dec 2026, `19-cloud.md`, Backup and recovery): runs reconciled between the factory database and Temporal in the task sync, the runbook in `docs/deploy.md`, then one drill with a person, another on staging once it exists. Reconciliation done (#837) | #838 (needs you) |
-| Alerting: errors and health of `api`, `control-worker`, `sync`, `temporal` and the runners reach a person without the UI open | no issue |
-| Observability of the app: errors and traces from the UI (uncaught errors, failed API calls) and from `api`, `control-worker`, `sync` and the runners, grouped and searchable in one place, each carrying its `run_id` and request id; the source alerting reads. Tool to choose (PostHog's error tracking, Sentry, or OpenTelemetry to a hosted backend) | no issue |
-| Product analytics in the app (PostHog): which pages and actions people use, where they stop (onboarding, planning, the Inbox), with no task or code text captured, IP capture off, EU or self-hosted; the app's privacy notice says what is collected. The site stays without analytics unless decided (its privacy page promises none) | no issue, needs you |
-| Admin dashboard with a kill switch: start nothing factory-wide, stop every run, pause a pool or project; reachable through the API when the UI is down (outside dev there is no switch today) | no issue |
-| Retention: decide how long logs, transcripts and artifacts are kept (kept forever today, `10-observability.md`) | no issue |
+| Alerting (decided 13 Dec 2026, `10-observability.md`, Errors, monitors and alerts): only services down alert, by Sentry's email (`api` uptime, `sync` and `control-worker` check-ins); bugs become ideas through a weekly error report | #1045, #1049, #1050 |
+| Observability of the app (decided 13 Dec 2026: Sentry, `10-observability.md`, Errors, monitors and alerts): backend and runners #1045, the UI #1046, accounts and variables #1049 (needs you) | #1045, #1046, #1049 |
+| Product analytics in the app (decided 13 Dec 2026: PostHog, mostly from the API, `10-observability.md`, Product analytics) | #1047 |
+| Kill switch: halt and stop all (decided 13 Dec 2026, `19-cloud.md`, Kill switch) | #1048 |
 | Migrations go expand and contract, so a release can be rolled back and nothing stops every run (`19-cloud.md`, Upgrades 7); revisit the draining cap (Upgrades 5) | no issue |
 
 ### fact builds itself on production
