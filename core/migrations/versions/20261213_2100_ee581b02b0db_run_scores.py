@@ -3,9 +3,9 @@ run scores: named numbers about a run, written by scorers or anything with the r
 
 Additive: a new table.
 
-Revision ID: b6d8f0a2c4e7
-Revises: a5c7e9b1d3f6
-Create Date: 2026-12-13 20:00:00.000000
+Revision ID: ee581b02b0db
+Revises: b6d8f0a2c4e7
+Create Date: 2026-12-13 21:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -13,8 +13,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "b6d8f0a2c4e7"
-down_revision: str | None = "a5c7e9b1d3f6"
+revision: str = "ee581b02b0db"
+down_revision: str | None = "b6d8f0a2c4e7"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
