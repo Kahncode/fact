@@ -2,7 +2,7 @@
 An experiment's analyses (`docs/spec/21-experiments-and-benchmarks.md`, Experiments: Analysis is an agent).
 
 Each experiment of a project has an *analysis task*, an internal task of the factory project,
-`fact:_factory/analyze-<project>-<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its
+`fact:_factory/analyze-<project>.<experiment>` (`fact.core.tasks.analyze_task_name`), made at its first analysis, its
 subject the project and its workflow the factory's `analyze`. Its runs work for the project as AI edit's do (its pool,
 its cost: `Run.for_project_id`), in a light workspace of its home; never ready for the scheduler, never in the Tasks
 list. A run of it reads the experiment (`GET /runner/runs/{id}/experiment`) and records its report as its `report`
@@ -14,6 +14,7 @@ analysis, or since its first exposure when it has none (`start_due_analyses`). A
 analysis going makes another start 409, which the pass skips.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -23,7 +24,7 @@ from fact.api.internal_tasks import InternalTaskExistsError, create_internal_tas
 from fact.api.mirror.store import find
 from fact.api.projects import ref_of
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
-from fact.core.experiments import ANALYZE_WORKFLOW, REPORT_KEY, ExperimentReport
+from fact.core.experiments import ANALYZE_WORKFLOW, NAME_PATTERN, REPORT_KEY, ExperimentReport
 from fact.core.exposures import RunExposure
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
@@ -37,6 +38,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import State
 
 log = get_logger(__name__)
+
+_EXPERIMENT_NAME = re.compile(NAME_PATTERN)
 
 TITLE = "Analyze experiment {experiment} of {project}"
 BODY = "Analyze experiment `{experiment}` of project {project}: its exposed runs per arm, and recommend what to do."
@@ -58,7 +61,10 @@ def analysis_key(project: str, experiment: str) -> str:
 def experiment_of(task_key: str, project: str) -> str | None:
     """Return the experiment an analysis task of `project` analyses, from its key; None for another task."""
     prefix = analysis_key(project, "")
-    return task_key[len(prefix) :] if task_key.lower().startswith(prefix.lower()) else None
+    if not task_key.lower().startswith(prefix.lower()):
+        return None
+    name = task_key[len(prefix) :]
+    return name if _EXPERIMENT_NAME.fullmatch(name) else None  # `acme.web.tone` is `acme.web`'s, not `acme`'s
 
 
 async def analysis_task(session: AsyncSession, project: str, experiment: str) -> MirroredTask:
@@ -102,7 +108,12 @@ async def reports(session: AsyncSession, project: str, experiment: str) -> list[
     query = (
         select(RunOutputRow)
         .join(Run, Run.id == RunOutputRow.run_id)
-        .where(func.lower(Run.task_key) == analysis_key(project, experiment).lower(), RunOutputRow.key == REPORT_KEY)
+        .join(Project, Project.id == Run.for_project_id)  # only the runs that worked for this project
+        .where(
+            func.lower(Run.task_key) == analysis_key(project, experiment).lower(),
+            Project.name == project,
+            RunOutputRow.key == REPORT_KEY,
+        )
         .order_by(RunOutputRow.updated_at.desc(), RunOutputRow.id.desc())
     )
     found: list[Report] = []
@@ -118,7 +129,8 @@ async def _anchor(session: AsyncSession, project: Project, experiment: str) -> d
     """When the experiment was last analysed, else first exposed; None when no run of it was ever exposed."""
     last = await session.scalar(
         select(func.max(Run.created_at)).where(
-            func.lower(Run.task_key) == analysis_key(project.name, experiment).lower()
+            func.lower(Run.task_key) == analysis_key(project.name, experiment).lower(),
+            Run.for_project_id == project.id,
         )
     )
     if last is not None:

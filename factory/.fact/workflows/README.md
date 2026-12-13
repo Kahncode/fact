@@ -10,7 +10,7 @@ The factory project's workflows (`*.py`, loaded like any project's, each with it
   project (its pool, its cost), in a light workspace of its home; its turns may change only `.fact/**`, `fact-check`
   runs after each, and Open PR waits for it to pass. Its prompt is `edit`, given `$sdk_api` and the authoring rules.
 - `analyze.py`: an experiment's analysis (`docs/spec/21-experiments-and-benchmarks.md`, Experiments), started by
-  Analyze or the experiment's `analyze` cron on its analysis task (`fact:_factory/analyze-<project>-<experiment>`).
+  Analyze or the experiment's `analyze` cron on its analysis task (`fact:_factory/analyze-<project>.<experiment>`).
   Its run works for the subject project (its pool, its cost), in a light workspace of its home; one read-only agent
   session on `../prompts/analyze.md` reads the experiment's exposed runs per arm and sampled transcripts and answers
   the report (`ExperimentReport`: `continue`, `ship` or `stop`, and how sure), recorded as the run's `report` output.

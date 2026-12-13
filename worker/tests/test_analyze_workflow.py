@@ -53,7 +53,7 @@ class Agent:
 
 def _input() -> RunInput:
     task = Task(
-        key="fact:_factory/analyze-acme-greeting", id="analyze-acme-greeting", title="Analyze greeting", body=""
+        key="fact:_factory/analyze-acme.greeting", id="analyze-acme.greeting", title="Analyze greeting", body=""
     )
     return run_input().model_copy(
         update={"project": FACTORY_PROJECT, "subject": "acme", "task": task, "home_repo": REPO}

@@ -12,7 +12,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from fact.api.analyses import analysis_key
+from fact.api.analyses import analysis_key, experiment_of, reports
 from fact.api.scorer_tasks import keep_scorers
 from fact.api.scorer_waits import waiting_runs
 from fact.api.scoring_starts import listing
@@ -96,15 +96,15 @@ async def _runs(app: FastAPI) -> dict[str, str | None]:
     return arms
 
 
-async def _report(app: FastAPI) -> str:
-    """Write a finished analysis run of `always` with its report; return its id."""
+async def _report(app: FastAPI, run_id: str = "r-analysis", *, for_project: str = PROJECT) -> str:
+    """Write a finished analysis run of `always` working for `for_project` with its report; return its id."""
     async with app.state.sessions() as session:
         session.add(
             Run(
-                id="r-analysis",
-                workflow_id="wf-analysis",
+                id=run_id,
+                workflow_id=f"wf-{run_id}",
                 project_id=await _project_id(app, FACTORY_PROJECT),
-                for_project_id=await _project_id(app),
+                for_project_id=await _project_id(app, for_project),
                 task_key=analysis_key(PROJECT, "always"),
                 workflow_type="analyze",
                 status=RunStatus.FINISHED,
@@ -114,10 +114,25 @@ async def _report(app: FastAPI) -> str:
         )
         await session.flush()
         session.add(
-            RunOutputRow(run_id="r-analysis", key=REPORT_KEY, output_type=OutputType.REPORT, state="ship", data=REPORT)
+            RunOutputRow(run_id=run_id, key=REPORT_KEY, output_type=OutputType.REPORT, state="ship", data=REPORT)
         )
         await session.commit()
-    return "r-analysis"
+    return run_id
+
+
+async def test_an_experiments_reports_are_only_those_of_runs_working_for_its_project(app: FastAPI) -> None:
+    mine = await _report(app)
+    await _report(app, "r-elsewhere", for_project=FACTORY_PROJECT)
+
+    async with app.state.sessions() as session:
+        found = await reports(session, PROJECT, "always")
+
+    assert [each.run_id for each in found] == [mine]
+
+
+def test_an_analysis_task_names_the_experiment_of_its_own_project_only() -> None:
+    assert experiment_of(analysis_key(PROJECT, "always"), PROJECT) == "always"
+    assert experiment_of(analysis_key(f"{PROJECT}.web", "always"), PROJECT) is None
 
 
 async def test_a_runs_first_exposure_is_kept_and_recording_it_again_changes_nothing(

@@ -31,9 +31,9 @@ SESSION_TASK_PREFIX = "plan-"  # a planning session task's name: `plan-<n>`
 EDIT_TASK_PREFIX = "edit-"  # an AI edit's session task's name, in the factory project: `edit-<n>`
 _SESSION_TASK_RE = re.compile(r"^fact:[^/]+/(?:plan|edit)-([1-9]\d*)$")
 _EDIT_TASK_RE = re.compile(r"^fact:[^/]+/edit-[1-9]\d*$")
-# an experiment's analysis task's name, in the factory project: `analyze-<project>-<experiment>` (`analyze_task_name`)
+# an experiment's analysis task's name, in the factory project: `analyze-<project>.<experiment>` (`analyze_task_name`)
 ANALYZE_TASK_PREFIX = "analyze-"
-_ANALYZE_TASK_RE = re.compile(r"^fact:[^/]+/analyze-[A-Za-z0-9._-]+$")
+_ANALYZE_TASK_RE = re.compile(r"^fact:_factory/analyze-[A-Za-z0-9_][A-Za-z0-9._-]*\.[a-z0-9][a-z0-9_-]*$")
 
 TaskKeyPrefix = Literal["gh", "fact"]
 
@@ -112,12 +112,17 @@ def is_edit_task(key: str) -> bool:
 
 
 def analyze_task_name(project: str, experiment: str) -> str:
-    """Return the name of the factory's analysis task of `project`'s experiment `experiment`; its subject is the project."""
-    return f"{ANALYZE_TASK_PREFIX}{project}-{experiment}"
+    """
+    Return the name of the factory's analysis task of `project`'s experiment `experiment`; its subject is the project.
+
+    The two are joined by `.`, which an experiment's name never holds (`fact.core.experiments.NAME_PATTERN`): the last
+    `.` splits them, so no two pairs share a name even when a project's name holds `-` or `.`.
+    """
+    return f"{ANALYZE_TASK_PREFIX}{project}.{experiment}"
 
 
 def is_analyze_task(key: str) -> bool:
-    """Whether `key` names an experiment's analysis task (`fact:_factory/analyze-<project>-<experiment>`)."""
+    """Whether `key` names an experiment's analysis task (`fact:_factory/analyze-<project>.<experiment>`), only in the factory project."""
     return _ANALYZE_TASK_RE.fullmatch(key) is not None
 
 
