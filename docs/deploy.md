@@ -160,6 +160,9 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
 4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
    `temporal`, `api` with its `/data` volume, `control-worker`, the `sync` cron, `temporal-ui` and `cloudflared`, each
    built from its Dockerfile in the repository. The file is configuration only: it names no branch and no commit, so an apply deploys no code.
+   Railway refuses to create a GitHub source with no branch, so a service the project does not have yet is declared
+   with `from_repository(..., first_deploy=True)`: its source names `main` (Wait for CI, watch paths on its Dockerfile
+   only) until the apply that creates it has run; a later PR drops `first_deploy` and its apply removes the trigger.
    Railway does not register a custom domain from its configuration (the plan fails on one it does not know): add
    `app.sofact.dev` and `api.sofact.dev` (port 8000) on the `api` service's **Settings > Networking** first, then the
    file's `domains` match them. No service has a branch trigger, so a push deploys nothing
