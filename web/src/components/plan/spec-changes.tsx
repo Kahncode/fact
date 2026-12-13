@@ -16,9 +16,12 @@ const ROW_CLASSES: Record<DiffRow["kind"], string> = {
   same: "",
 };
 
-/** A file's diff: mono 12/18, an added line on a green tint, a removed one struck through on a red tint. */
-export function DiffBlock({ diff }: { diff: string }) {
-  const rows = diffRows(diff);
+/**
+ * A file's diff: mono 12/18, an added line on a green tint, a removed one struck through on a red tint. From git's
+ * diff, or `rows` already made (a transcript's edit call, `@/lib/tool-edits`).
+ */
+export function DiffBlock(props: { diff: string } | { rows: DiffRow[] }) {
+  const rows = "rows" in props ? props.rows : diffRows(props.diff);
   if (rows.length === 0)
     return <p className="px-3 py-2 text-xs text-muted-foreground">No line to show.</p>;
   return (

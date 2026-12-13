@@ -14,7 +14,7 @@ The runner pools and their pool tokens (`user` routes). A pool is keyed `<projec
   own pools.
 - `POST /api/v1/pools/{project}/{pool}/tokens`: create one (201) for a pool the project declares (the factory's pool:
   `_factory`), or, for an onboarding project, before any of its config is merged, the pool onboarding connects
-  (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the template's `default`); the response
+  (`fact.api.onboarding_connect.connect_pool`: its home's `runner_pool`, else the scaffold's `default`); the response
   is the only time the token is shown. A project's admin (who answers its onboarding's gates), a factory admin for the
   factory's.
 - `DELETE /api/v1/pools/{project}/{pool}/tokens/{id}`: revoke it (204): every runner using it is refused from then on.

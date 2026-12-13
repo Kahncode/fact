@@ -68,15 +68,27 @@ test("the Scheduled view, between Queue and All tasks, lists each scheduled task
     <TasksPage project="acme" search={{ view: "scheduled" }} onSearchChange={() => undefined} />,
   );
 
-  const views = await screen.findByRole("group", { name: "View" });
-  expect(
-    within(views)
-      .getAllByRole("button")
-      .map((b) => b.textContent),
-  ).toEqual(["Queue", "Scheduled", "All tasks", "Finished"]);
-  expect(within(views).getByRole("button", { name: "Scheduled" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  const views = await screen.findByRole("navigation", { name: "Tasks" });
+  const links = within(views).getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "Queue",
+    "Scheduled",
+    "All tasks",
+    "Finished",
+  ]);
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "/projects/acme/tasks",
+    "/projects/acme/tasks?view=scheduled",
+    "/projects/acme/tasks?view=all",
+    "/projects/acme/tasks?view=finished",
+  ]);
+  // one icon each, none the same
+  expect(new Set(links.map((link) => link.querySelector("svg")?.getAttribute("class"))).size).toBe(
+    4,
+  );
+  expect(within(views).getByRole("link", { name: "Scheduled" })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
   const table = await screen.findByRole("table", { name: "Scheduled tasks" });
   expect(

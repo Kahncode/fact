@@ -36,6 +36,7 @@ export const STEP: Schemas["StepOut"] = {
   peak_context_tokens: null,
   log_ref: null,
   transcript_ref: "runs/r1/implement/1/transcript.jsonl",
+  changes_ref: null,
   inputs: null,
   outputs: {
     status: "done",
@@ -44,32 +45,8 @@ export const STEP: Schemas["StepOut"] = {
   },
 };
 
-// an edit after the answer, in a work row of its own: two lines for one, and a failed write
-const EDITS = [
-  {
-    event: "tool_call",
-    id: "call_edit",
-    name: "Edit",
-    input: {
-      file_path: "/workspace/src/widget.py",
-      old_string: "return 0",
-      new_string: "x = 1\nreturn x\n",
-    },
-  },
-  {
-    event: "tool_call",
-    id: "call_w",
-    name: "Write",
-    input: { file_path: "/workspace/notes.md", content: "a" },
-  },
-  { event: "tool_result", id: "call_edit", output: "ok" },
-  { event: "tool_result", id: "call_w", output: "denied", is_error: true },
-]
-  .map((event) => JSON.stringify(event) + "\n")
-  .join("");
-
-export function showTranscript({ edits = false, step = STEP } = {}) {
-  const text = edits ? events + EDITS : events;
+export function showTranscript({ step = STEP } = {}) {
+  const text = events;
   const middle = text.indexOf("call_r2"); // a chunk ending inside a line
   server.use(
     serveOutput("transcript", [text.slice(0, middle), text.slice(middle)]).handler,

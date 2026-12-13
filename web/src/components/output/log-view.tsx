@@ -1,15 +1,15 @@
 import { useMemo, useState, type CSSProperties } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
-import { Icon } from "@/components/icons";
+import { Highlighted, SearchBox } from "@/components/output/search-box";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Input } from "@/components/ui/input";
 import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
+import { matchPosition, stepMatch } from "@/lib/search";
 
 // A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colors, line numbers, search,
-// follow while the step runs, download. It reads the output stream from the start and keeps up as lines arrive.
+// following while the step runs (`VirtualList`), download. It reads the output stream from the start and keeps up as lines arrive.
 
 const LINE_PX = 20;
 const asLine = (line: string) => line;
@@ -26,27 +26,6 @@ function css(segment: AnsiSegment): CSSProperties {
   };
 }
 
-function highlight(text: string, query: string) {
-  if (!query) return text;
-  const parts: (string | { match: string })[] = [];
-  const lower = text.toLowerCase();
-  let at = 0;
-  for (let found = lower.indexOf(query, at); found >= 0; found = lower.indexOf(query, at)) {
-    parts.push(text.slice(at, found), { match: text.slice(found, found + query.length) });
-    at = found + query.length;
-  }
-  parts.push(text.slice(at));
-  return parts.map((part, i) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <mark key={i} className="rounded-xs bg-status-waiting/40 text-inherit">
-        {part.match}
-      </mark>
-    ),
-  );
-}
-
 function LogLine({ number, line, query }: { number: number; line: string; query: string }) {
   return (
     <div className="flex w-max min-w-full font-mono text-xs leading-5 whitespace-pre">
@@ -56,7 +35,7 @@ function LogLine({ number, line, query }: { number: number; line: string; query:
       <span>
         {parseAnsi(line).map((segment, i) => (
           <span key={i} style={css(segment)}>
-            {highlight(segment.text, query)}
+            <Highlighted text={segment.text} needle={query} />
           </span>
         ))}
       </span>
@@ -76,43 +55,6 @@ function useMatches(items: readonly string[], count: number, tail: string, needl
   }, [items, count, tail, needle]);
 }
 
-function SearchBox({
-  query,
-  onQuery,
-  onStep,
-  position,
-}: {
-  query: string;
-  onQuery: (query: string) => void;
-  onStep: (by: number) => void;
-  position: string;
-}) {
-  return (
-    <>
-      <Input
-        type="search"
-        size="sm"
-        icon={<Icon name="search" />}
-        aria-label="Search the log"
-        placeholder="Search"
-        value={query}
-        onChange={(event) => {
-          onQuery(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") onStep(event.shiftKey ? -1 : 1);
-        }}
-        className="w-40"
-      />
-      {query && (
-        <span className="font-mono text-xs text-muted-foreground" aria-live="polite">
-          {position}
-        </span>
-      )}
-    </>
-  );
-}
-
 export function LogView({
   step,
   live,
@@ -123,9 +65,9 @@ export function LogView({
   download: string;
 }) {
   const output = useOutputStream(step, "log", asLine);
-  const [follow, setFollow] = useState(live); // a finished log opens at its start
   const [query, setQuery] = useState("");
   const [current, setCurrent] = useState(0);
+  const [moves, setMoves] = useState(0); // a step to a match brings it into view again
   const { items, count, tail } = output;
   const total = count + (tail ? 1 : 0);
   const needle = query.toLowerCase();
@@ -134,25 +76,20 @@ export function LogView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <OutputToolbar
-        state={output.state}
-        follow={follow}
-        onFollowChange={setFollow}
-        download={download}
-      >
+      <OutputToolbar state={output.state} download={download}>
         <SearchBox
+          label="Search the log"
           query={query}
           onQuery={(next) => {
             setQuery(next);
             setCurrent(0);
-            if (next) setFollow(false);
           }}
           onStep={(by) => {
             if (matches.length === 0) return;
-            setFollow(false);
-            setCurrent((at + by + matches.length) % matches.length);
+            setCurrent(stepMatch(at, by, matches.length));
+            setMoves(moves + 1);
           }}
-          position={matches.length ? `${String(at + 1)} of ${String(matches.length)}` : "No match"}
+          position={matchPosition(at, matches.length)}
         />
       </OutputToolbar>
       <StreamNote state={output.state} empty={total === 0} what="log" />
@@ -163,10 +100,9 @@ export function LogView({
             label="Log lines"
             count={total}
             estimate={LINE_PX}
-            follow={follow && output.state !== "ended"}
-            onFollowChange={setFollow}
+            ended={!live || output.state === "ended"}
             scrollTo={matches[at]}
-            className="min-w-0 flex-1 self-stretch"
+            scrollKey={moves}
             renderRow={(index) => (
               <LogLine
                 number={index + 1}

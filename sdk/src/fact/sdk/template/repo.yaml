@@ -1,4 +1,4 @@
-# This repository's commands, each an argv list, run in its clone in the run's workspace (fact's template).
+# This repository's commands, each an argv list, run in its clone in the run's workspace (written by onboarding).
 # `setup` runs once per run, right after the workspace is prepared; `lint` and `test` are the `standard` workflow's
 # checks; `build` is for workflows that name it. Fill them with the commands your CI runs, such as:
 #   test:

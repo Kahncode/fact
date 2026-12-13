@@ -1,4 +1,4 @@
-"""The runs' routes (runs, steps, outputs, artifacts, upgrades) and the tests that cover them, for `test_routes.py`."""
+"""The runs' routes (runs, steps, outputs, scores, artifacts, upgrades) and the tests that cover them, for `test_routes.py`."""
 
 # (path, method) -> tests as "module.test_name" inside api/tests; None marks a route deliberately left untested.
 RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
@@ -62,6 +62,13 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/runs/{run_id}/outputs", "GET"): [
         "test_run_outputs.test_an_output_is_recorded_again_as_it_changes_and_shown_with_its_run"
+    ],
+    ("/api/v1/runs/{run_id}/scores", "PUT"): [
+        "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version",
+        "test_run_scores.test_a_run_token_scores_its_projects_runs_and_none_of_another_project",
+    ],
+    ("/api/v1/runs/{run_id}/scores", "GET"): [
+        "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version"
     ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",

@@ -9,18 +9,18 @@ test("a new project is created onboarding and opens on its onboarding view", asy
   await page.getByRole("link", { name: "New project" }).click();
   await expect(page).toHaveURL(/\/new\/project$/);
 
-  // a home with `.fact/` is used as it is: no template options, but where its tasks run
+  // a home with `.fact/` is used as it is: no Tasks, but where its tasks run
   await page.getByRole("radio", { name: "example/shop" }).check();
   await expect(page.getByText(/already has a .fact\/ folder/)).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Tasks", exact: true })).toHaveCount(0);
   await expect(page.getByRole("radiogroup", { name: "Where its tasks run" })).toBeVisible();
 
-  // a home without one asks the template's options
+  // a home without one asks where its tasks come from, nothing of how it merges or which agent it runs
   await page.getByRole("radio", { name: "example/no-config" }).check();
   await expect(page.getByRole("textbox", { name: "Project name" })).toHaveValue("no-config");
-  const agent = page.getByRole("radiogroup", { name: "Agent" });
-  await expect(agent.getByRole("radio", { name: /Claude Code/ })).toBeChecked();
-  await agent.getByRole("radio", { name: /Codex/ }).check();
+  const tasks = page.getByRole("radiogroup", { name: "Tasks", exact: true });
+  await tasks.getByRole("radio", { name: /fact's own tasks/ }).check();
+  await expect(page.getByRole("radiogroup", { name: "Agent" })).toHaveCount(0);
   await page.getByRole("button", { name: "Create and onboard" }).click();
 
   await expect(page).toHaveURL(/\/projects\/no-config\/onboarding$/);
@@ -42,9 +42,7 @@ test("a new project is created onboarding and opens on its onboarding view", asy
   await expect(
     stages.getByRole("listitem", { name: /^Detect the repository: Current/ }),
   ).toBeVisible();
-  await expect(
-    stages.getByRole("listitem", { name: /^Write the template: To come/ }),
-  ).toBeVisible();
+  await expect(stages.getByRole("listitem", { name: /^Scaffold \.fact\/: To come/ })).toBeVisible();
   await expect(stages.getByRole("listitem", { name: /^Configure/ })).toHaveCount(0);
   // no tabs before the project is active
   await expect(page.getByRole("navigation", { name: "Project" })).toHaveCount(0);

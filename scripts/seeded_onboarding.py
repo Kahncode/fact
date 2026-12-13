@@ -3,23 +3,28 @@ The seeded API's onboarding project, for the Playwright scenario that answers it
 
 `widgets` (home `example/widgets`, which has no `.fact/` yet) is `onboarding`: registered and its task
 `fact:_factory/onboard-widgets` opened as New project does, with its run in the factory project waiting at `review`
-once the stages before it passed, the gate's inbox item open. Answering the gate moves the run on to its next stage (`move_on`),
+once the stages before it passed, the gate's inbox item open, its details the `.fact/` diff `fact-scaffold` writes in
+an empty home (`project.yaml` with `extends: stock` and `repo.yaml`, `_scaffolded`). Answering the gate moves the run on to its next stage (`move_on`),
 as the `onboard` workflow would, and a project New project creates has its run recorded started at `detect`
 (`record_start`).
 """
 
 import asyncio
+import subprocess
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 
 import httpx
 from fact.api.onboarding import open_task, register
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.onboarding import OnboardingChoices
+from fact.core.onboarding import OnboardingChoices, ScaffoldInput, ScaffoldResult
 from fact.core.settings import Settings
 from fact.core.types import RunInput
+from fact.sdk.scaffold import scaffold
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 PROJECT = "widgets"
@@ -30,7 +35,7 @@ RUN = {"workflow_id": f"seed-onboard-{PROJECT}", "workflow_type": "onboard"}
 # project): no `configure` gate, as New project asks the choices
 MANIFEST = [
     {"id": "detect", "label": "Detect the repository", "executor": "github"},
-    {"id": "scaffold", "label": "Write the template", "executor": "shell"},
+    {"id": "scaffold", "label": "Scaffold .fact/", "executor": "shell"},
     {"id": "write", "label": "Fill in the config", "executor": "agent"},
     {"id": "check", "label": "Check .fact/", "executor": "shell", "loops_to": "write"},
     {"id": "setup", "label": "Repository setup", "executor": "github"},
@@ -49,6 +54,21 @@ def _ok(response: httpx.Response) -> Any:  # noqa: ANN401
         msg = f"{response.request.method} {response.request.url} answered {response.status_code}: {response.text}"
         raise RuntimeError(msg)
     return response.json()
+
+
+def _scaffolded() -> ScaffoldResult:
+    """Return what `fact-scaffold` writes in an empty home with New project's defaults: the `review` gate's diff."""
+    with tempfile.TemporaryDirectory(prefix="seeded-onboarding-") as folder:
+        clone = Path(folder)
+        for args in (
+            ["init", "-q", "-b", "main"],
+            ["config", "user.name", "seed"],
+            ["config", "user.email", "seed@example.com"],
+            ["commit", "-q", "--allow-empty", "-m", "init"],  # `seed_home`'s first commit
+            ["update-ref", "refs/remotes/origin/main", "HEAD"],
+        ):
+            subprocess.run(["git", *args], cwd=clone, check=True, capture_output=True)  # noqa: S603, S607
+        return scaffold(clone, ScaffoldInput(project=PROJECT, home=HOME))
 
 
 async def _register(sessions: async_sessionmaker[AsyncSession], settings: Settings) -> str:
@@ -78,7 +98,9 @@ async def seed_onboarding(
         _ok(await client.patch(f"/api/v1/steps/{step['id']}", json=ended))
     gate = {"stage_id": "review", "executor": "gate", "started_at": at.isoformat()}
     step = _ok(await client.post(f"/api/v1/runs/{run['id']}/steps", json=gate))
-    outputs = {"gate_id": GATE_ID, "stage": "review", "details": {"summary": QUESTION}}
+    written = await asyncio.to_thread(_scaffolded)
+    details = {"summary": QUESTION, "diff": written.diff, "written": written.written, "notes": ""}
+    outputs = {"gate_id": GATE_ID, "stage": "review", "details": details}
     _ok(await client.patch(f"/api/v1/steps/{step['id']}", json={"status": "waiting", "outputs": outputs}))
     _ok(await client.patch(f"/api/v1/runs/{run['id']}", json={"status": "waiting"}))
     notification = {

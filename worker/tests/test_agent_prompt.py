@@ -167,3 +167,18 @@ async def test_a_step_given_no_instruction_records_none(env: Env) -> None:
     await env.run(FakeHarness())
 
     assert (await env.step())["instructions"] is None
+
+
+async def test_a_prompt_the_home_lacks_comes_from_the_base_and_the_homes_own_wins(env: Env) -> None:
+    combined = env.tmp_path / "combined"
+    (combined / ".fact" / "prompts").mkdir(parents=True)
+    (combined / ".fact" / "prompts" / "shared.md").write_text("from the base", encoding="utf-8")
+    (combined / ".fact" / "prompts" / "implement.md").write_text("the base's implement", encoding="utf-8")
+    env.base_root = combined
+    harness = FakeHarness()
+
+    await env.run(harness, prompt_name="shared")
+    await env.run(harness)
+
+    assert harness.requests[0].prompt.endswith("---\n\nfrom the base")
+    assert not harness.requests[1].prompt.endswith("the base's implement")  # the home's own file replaces it

@@ -17,6 +17,7 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
+from pathlib import Path
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
 from fact.core.claude_usage import ClaudeUsage
@@ -67,6 +68,7 @@ class AgentActivities:
         secrets: Secrets = runner_secrets,
         command: HarnessCommand | None = None,
         follow_interval: float | None = None,
+        base_root: Path | None = None,
     ) -> None:
         self._reporter = reporter
         self._runner = runner
@@ -74,7 +76,7 @@ class AgentActivities:
         self._secrets = secrets
         self._command = command or self._fact_harness
         self._follow_interval = follow_interval
-        self._prompts = Prompts(runner, reporter)
+        self._prompts = Prompts(runner, reporter, base_root)
 
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:

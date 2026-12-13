@@ -23,6 +23,40 @@ class PushBranchInput(_Input):
     attempt: int = 1  # of stage `push`: a CI fix or a review round pushes again as the next attempt
 
 
+class StepChangesInput(_Input):
+    """
+    The step whose change a checkpoint records (`CheckpointInput.changes`): its stage and attempt, the artifact's place.
+
+    `since`: full name -> the clone's head at the step's start (`branch_heads`); a repository it does not name is left
+    out.
+    """
+
+    stage_id: str
+    attempt: int
+    since: dict[str, str] = Field(default_factory=dict)
+
+
+class StepChanges(_Input):
+    """
+    What a step's commits changed, in sum (`CheckpointResult.changes`); every file with its diff is in artifact `ref`.
+
+    `ref` is `runs/<run>/<stage>/<attempt>/changes.json` (`fact.worker.step_changes`), the step's `changes_ref`.
+    """
+
+    files_changed: int
+    lines_added: int
+    lines_removed: int
+    ref: str
+
+    def summary(self) -> dict[str, int]:
+        """Return the step's outputs that say it: the counts alone, never the diff."""
+        return {
+            "files_changed": self.files_changed,
+            "lines_added": self.lines_added,
+            "lines_removed": self.lines_removed,
+        }
+
+
 class CheckpointInput(_Input):
     """
     Push each repository's task branch that has commits the run has not pushed (`fact.worker.activities.checkpoint`).
@@ -52,6 +86,10 @@ class CheckpointInput(_Input):
     `.gitignore` does not exclude), so that work is pushed too: `wip: <stage> #<attempt> ended <outcome>, uncommitted
     work`. Empty: commit nothing (a step that passed). Ignored with a limit (`allowed_paths`, `read_only`) or
     `planning`, and in a clone whose merge or rebase is stopped or whose head is not on its task branch.
+
+    `changes`: the end checkpoint of a step that writes (`Agent`, `Script`): after any `wip` commit, it records what
+    the step's commits changed since its start, each file with its diff, as the step's `changes.json` artifact
+    (`StepChanges`). None: a long wait's checkpoint, a planning one, or a step limited to paths whose change it refused.
     """
 
     run_id: str
@@ -65,6 +103,7 @@ class CheckpointInput(_Input):
     since: dict[str, str] = Field(default_factory=dict)
     since_trees: dict[str, str] = Field(default_factory=dict)
     wip: str = ""
+    changes: StepChangesInput | None = None
 
     @property
     def limited(self) -> bool:
@@ -89,6 +128,9 @@ class CheckpointResult(_Input):
 
     With `allowed_paths` or `read_only`: `outside` lists, per repository, the paths outside them the step touched; non-empty, every
     clone was restored to its head at the step's start, nothing was pushed and `refused` says so.
+
+    With `CheckpointInput.changes`: `changes` sums what the step's commits changed and names their artifact; None when
+    they changed no file (no artifact is written) or git could not say.
     """
 
     pushed: dict[str, str] = Field(default_factory=dict)
@@ -101,6 +143,7 @@ class CheckpointResult(_Input):
     dirty: list[str] = Field(default_factory=list)
     outside: dict[str, list[str]] = Field(default_factory=dict)
     wip: dict[str, str] = Field(default_factory=dict)
+    changes: StepChanges | None = None
 
 
 class WorkspaceChangedInput(_Input):

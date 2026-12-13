@@ -9,6 +9,7 @@ whose files are not there fails like an unknown session.
 
 import json
 import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -32,6 +33,8 @@ def main() -> int:
         for line in script.get("events", []):
             events.write(line + "\n")
             events.flush()
+    for argv in script.get("commands", []):
+        subprocess.run(argv, check=True)  # noqa: S603 - the test's own commands
     time.sleep(script.get("delay", 0))
     if script.get("wait_for"):
         released, deadline = Path(script["wait_for"]), time.monotonic() + 30  # a test that never releases still ends

@@ -5,7 +5,7 @@ Implement (the workspace is prepared and set up for it); loop lint and test with
 `ChangeSet` step (`fact.sdk.change_set_step`), which marks the task done, opens the PR (its description filled from
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
 GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
-rules): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
+rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
 the run ends `merged` with no notification.
 Otherwise the PRs are labeled `fact:needs-review`, `prs_ready` is sent and each PR follows GitHub's review flow: an
 approval on its head merges it once CI is green there, whatever `auto_merge` says (a push on the way needs a new
@@ -46,7 +46,6 @@ MAX_CI_FIX_ATTEMPTS = 2
 
 @workflow("standard")
 class Standard(Workflow):
-    sandbox = "python"  # .fact/sandboxes/python/: Python 3.15, uv, Node, Claude Code and Chromium for Playwright
     harness = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
 
     implement = Agent("Implement")
@@ -66,29 +65,9 @@ class Standard(Workflow):
         rework=implement,
         merge_method="squash",
         auto_merge=True,
-        # The paths that hand out secrets or run on the host always ask for a review
-        # (`docs/spec/14-dogfooding-and-safety.md`, Until 1.0, fact's own work merges itself): under `merge_all` such a
-        # change set still merges, and these paths are among the reasons of its after-merge comment; at 1.0 `merge_all`
-        # becomes `merge` and they wait for a person first. The paths CI's deploy runs with the production secrets wait
-        # for a person even now (`review_before_merge_paths`, decided 3 Dec 2026, #516). Schema and API changes go
-        # through the classify session like any other code before 1.0 (no backwards compatibility).
+        # fact's classify paths are its `.fact/project.yaml` `classify:` (added to these rules); before 1.0 an ambiguous
+        # spec is weighed by the classify session alone
         classify=ClassifyRules(
-            always_review_paths=[
-                ".fact/workflows/**",
-                "factory/.fact/workflows/**",
-                "worker/**",
-                "sdk/**",
-                "core/**",
-            ],
-            review_before_merge_paths=[
-                ".github/**",
-                ".railway/**",
-                "docker/**",
-                "deploy/**",
-                "scripts/railway_config.py",
-                "scripts/railway_deploy.py",
-                "scripts/deploy_changes.py",
-            ],
             review_spec_ambiguous=False,
         ),
     )

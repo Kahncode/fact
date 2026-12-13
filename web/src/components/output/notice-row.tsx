@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { Notice, NoticeType } from "@/lib/transcript";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +16,16 @@ const GLYPHS: Record<NoticeType, string> = {
   unknown: "?",
 };
 
-export function NoticeRow({ notice, className }: { notice: Notice; className?: string }) {
+export function NoticeRow({
+  notice,
+  className,
+  mark,
+}: {
+  notice: Notice;
+  className?: string;
+  /** Renders its text (a search's matches marked). */
+  mark?: ((text: string) => ReactNode) | undefined;
+}) {
   const unknown = notice.noticeType === "unknown";
   const text =
     unknown && notice.nativeType ? `Not understood yet: ${notice.nativeType}` : notice.text;
@@ -35,7 +46,7 @@ export function NoticeRow({ notice, className }: { notice: Notice; className?: s
         )}
       >
         <span aria-hidden="true">{GLYPHS[notice.noticeType]}</span>
-        <span className="min-w-0">{text}</span>
+        <span className="min-w-0">{mark ? mark(text) : text}</span>
       </div>
     </div>
   );

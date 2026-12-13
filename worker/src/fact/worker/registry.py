@@ -8,6 +8,10 @@ project's workflows run on its own runners (`docs/spec/16-decisions.md`, Project
 Read at start (the projects to serve), every config round (a project created meanwhile is loaded then) and by the
 activities that need a project's local checkout.
 
+Each read also keeps the heads the API recorded from GitHub's `push` webhook for each project's config
+(`config_pushes`, `ApiRegistry.pushes`), which the config round compares instead of asking GitHub
+(`fact.worker.config_heads`); a project the API answers none for (webhooks off) is asked every round.
+
 An `onboarding` project (`GET /projects` says its `status`) is skipped: it is a name and a home, with no config to load
 until its onboarding run activates it; the round after that loads it. The runners' list holds active projects only.
 """
@@ -19,6 +23,7 @@ from typing import Protocol
 import httpx
 from fact.core.factory_project import is_factory
 from fact.core.settings_sections import ProjectRef
+from fact.worker.config_heads import RecordedPushes
 
 API_PREFIX = "/api/v1"
 ONBOARDING = "onboarding"
@@ -40,11 +45,14 @@ class ApiRegistry:
     def __init__(self, http: httpx.AsyncClient, api_url: str, *, runner: bool = False) -> None:
         self._http, self._base = http, f"{api_url.rstrip('/')}{API_PREFIX}"
         self._path = "/runner/projects" if runner else "/projects"
+        self.pushes: dict[str, RecordedPushes] = {}  # by project, as last read; none while webhooks are off
 
     async def projects(self) -> list[ProjectRef]:
         response = await self._http.get(self._base + self._path)
         response.raise_for_status()
-        return [_ref(p) for p in response.json() if p.get("status") != ONBOARDING]
+        listed = [p for p in response.json() if p.get("status") != ONBOARDING]
+        self.pushes = {p["name"]: RecordedPushes.of(p["config_pushes"]) for p in listed if p.get("config_pushes")}
+        return [_ref(p) for p in listed]
 
     async def get(self, name: str) -> ProjectRef | None:
         # the list, not `GET /projects/{project}`: that one also reads the project's settings, maybe from GitHub

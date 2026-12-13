@@ -6,6 +6,8 @@ from fact.core.tasks.github_fields import issue_key, unique_keys
 
 # GitHub's issue events (issue-dependencies is `issue_dependencies`, sent since August 2025)
 ISSUE_EVENTS = frozenset({"issues", "label", "sub_issues", "issue_dependencies"})
+# a push: the head of a project's home default branch, or of its repository base's ref (`pushes`)
+PUSH_EVENT = "push"
 # the events a waiting run is woken by: reviews, comments, a check suite done, a PR pushed to, merged or closed
 WAKE_EVENTS = frozenset(
     {

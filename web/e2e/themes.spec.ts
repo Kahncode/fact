@@ -146,19 +146,74 @@ for (const theme of THEMES) {
 
   test(`New project's options render in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
-    // a home without `.fact/project.yaml` asks Tasks, Merging and Agent as radio cards
+    // a home without `.fact/project.yaml` asks Tasks and where they run as radio cards
     await page.goto("/new/project");
     await page.getByRole("radio", { name: "example/no-config" }).check();
-    const agent = page.getByRole("radiogroup", { name: "Agent" });
-    await expect(agent).toBeVisible();
+    const tasks = page.getByRole("radiogroup", { name: "Tasks", exact: true });
+    await expect(tasks).toBeVisible();
     // a choice is a card on `paper-raised`
     expect(
-      await agent
-        .getByRole("radio", { name: /Codex/ })
+      await tasks
+        .getByRole("radio", { name: /fact's own tasks/ })
         .locator("xpath=ancestor::label[1]")
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     ).toBe(RAISED[theme]);
     await screenshot("new-project-options", theme, await page.screenshot({ fullPage: true }));
+    expect(errors).toEqual([]);
+  });
+
+  test(`a live log's latest button renders in the ${theme} theme`, async ({
+    page,
+    playwright,
+    seededApi,
+  }) => {
+    const errors = await withSystemTheme(page, theme);
+    // `task:seed-live`'s log (`scripts/seeded_live.py`) gets lines as the worker appends them
+    const request = await playwright.request.newContext({ extraHTTPHeaders: seededApi.service });
+    await page.goto("/projects/demo/runs");
+    await page
+      .getByRole("row")
+      .filter({ hasText: "task:seed-live" })
+      .getByText("Implement")
+      .click();
+    await page.getByRole("table", { name: "Steps" }).getByRole("row").nth(1).click();
+    const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
+      name: "Output",
+    });
+    await output.getByRole("tab", { name: "log" }).click();
+    const runId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+    const append = async (text: string) => {
+      const url = `/api/v1/artifacts/runs/${runId}/implement/1/output.log`;
+      const size = Number((await request.head(url)).headers()["content-length"]);
+      expect((await request.patch(`${url}?offset=${String(size)}`, { data: text })).ok()).toBe(
+        true,
+      );
+    };
+    const lines = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, i) => `line ${String(from + i)}\n`).join("");
+    await append(lines(1, 200));
+    const log = output.getByRole("list", { name: "Log lines" });
+    // at the bottom it follows; scrolled up it stops and counts what arrives
+    await expect(log.getByText("line 200", { exact: true })).toBeVisible();
+    // the list may still be settling at the bottom (and scroll back there): scroll up until it stops following,
+    // which its `Latest` button shows, before more lines arrive
+    await expect(async () => {
+      await log.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await expect(output.getByRole("button", { name: "Latest" })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    await append(lines(201, 203));
+    const latest = output.getByRole("button", { name: "3 new" });
+    await expect(latest).toBeVisible();
+    expect(await latest.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
+      SAGE[theme],
+    );
+    await screenshot("log-latest", theme, await page.screenshot());
+    await latest.click();
+    await expect(log.getByText("line 203", { exact: true })).toBeVisible();
+    await expect(latest).toBeHidden();
+    await request.dispose();
     expect(errors).toEqual([]);
   });
 

@@ -9,12 +9,15 @@ test("All tasks lists every task in the Queue's table, and searches fact's copy"
   page,
 }) => {
   await page.goto("/projects/demo/tasks");
-  await page
-    .getByRole("group", { name: "View" })
-    .getByRole("button", { name: "All tasks" })
-    .click();
+  const views = page.getByRole("navigation", { name: "Tasks" });
+  await expect(views.getByRole("link", { name: "Queue" })).toHaveAttribute("aria-current", "page");
+  await views.getByRole("link", { name: "All tasks" }).click();
 
   await expect(page).toHaveURL(/view=all/);
+  await expect(views.getByRole("link", { name: "All tasks" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const table = page.getByRole("table", { name: "Open tasks" });
   await expect(page.getByRole("button", { name: "7 Open" })).toBeVisible();
   await expect(table.getByRole("row").filter({ hasText: "Show the tasks page" })).toContainText(

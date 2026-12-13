@@ -58,6 +58,8 @@ from fact.core.refusals import RefusalClass
 from fact.core.runner_auth import NO_POOL, default_machine_id, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import Settings, get_settings
+from fact.worker.base_token import api_base_token
+from fact.worker.bases import Bases
 from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
@@ -238,9 +240,9 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         await (
             docker_watch.check()
         )  # before loading: without Docker it holds and refuses once, and the rounds load later
-        registry = ApiRegistry(http, settings.api_url, runner=True)
-        refs = await registry.projects()
-        served = await serve(settings, local, generation, refs)
+        refs = await (registry := ApiRegistry(http, settings.api_url, runner=True)).projects()
+        bases = Bases.of(settings, local.remote_url, api_base_token(http, settings.api_url))  # one per process
+        served = await serve(settings, local, generation, refs, bases=bases)
         if not served.current:  # an older generation never watches: its `machine` refusals are notified now
             machine = [r for r in served.refused if r.refusal_class == RefusalClass.MACHINE]
             await notify_refused(http, settings.api_url, machine, runner_who(machine_))
@@ -255,6 +257,8 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
             registry,
             before_round=docker_watch.check,
             settings_now=lambda: pools.settings,
+            bases=bases,
+            pushes=lambda: registry.pushes,
         )
         # it reads its pools again: one joined or left with no restart
         reading = asyncio.get_running_loop().create_task(

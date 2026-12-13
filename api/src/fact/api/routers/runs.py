@@ -71,6 +71,7 @@ STEP_NULLABLE = {
     "peak_context_tokens",
     "log_ref",
     "transcript_ref",
+    "changes_ref",
     "outputs",
 }
 
@@ -231,9 +232,10 @@ async def create_step(run_id: str, body: StepCreate, session: Session, response:
 
 
 def _require_own_refs(run_id: str, body: StepUpdate) -> None:
-    """Refuse (422) a `log_ref` or `transcript_ref` outside `runs/<the step's run>/`: a run reads no other run's file."""
+    """Refuse (422) an artifact ref (log, transcript, changes) outside `runs/<the step's run>/`: no other run's file."""
     prefix = run_prefix(run_id) + "/"
-    for field, ref in (("log_ref", body.log_ref), ("transcript_ref", body.transcript_ref)):
+    refs = (("log_ref", body.log_ref), ("transcript_ref", body.transcript_ref), ("changes_ref", body.changes_ref))
+    for field, ref in refs:
         if ref is None:
             continue
         try:

@@ -55,7 +55,7 @@ async def test_a_new_project_is_onboarding_with_a_run_of_the_factory_projects_ta
     onboarding = (await client.get(f"/api/v1/projects/{NAME}/onboarding")).json()
     assert (onboarding["task"]["state"], onboarding["run"]["id"]) == ("open", created["run_id"])
     assert onboarding["choices"]["runner_pool"] == "docker"  # New project's defaults: Connect a runner's `--type`
-    assert onboarding["connect_pool"] == "default"  # its home has no `.fact/project.yaml`: the template's
+    assert onboarding["connect_pool"] == "default"  # its home has no `.fact/project.yaml`: the scaffold's
     listed = {p["name"]: p["status"] for p in (await client.get("/api/v1/projects")).json()}
     assert listed[NAME] == "onboarding"
     detail = (await client.get(f"/api/v1/projects/{NAME}")).json()
