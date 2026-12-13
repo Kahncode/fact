@@ -8,12 +8,15 @@ import {
   JsonBlock,
   type FieldsView,
 } from "@/components/output/fields-view";
+import { DiffBlock } from "@/components/plan/spec-changes";
 import { CopyBox } from "@/components/ui/copy-button";
 import { Heading } from "@/components/ui/heading";
 import { CARD } from "@/components/ui/surface";
 import { formatDuration, formatUsd } from "@/lib/format";
 import type { Agent, Answer, ToolCall } from "@/lib/transcript";
 import { failed } from "@/lib/transcript-places";
+import { editRows, readEdit, rowStat, type EditedFile } from "@/lib/tool-edits";
+import { relativeTo } from "@/lib/files-edited";
 import { agentSeconds, agentStatus, callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
 import type { Status } from "@/lib/status";
@@ -23,7 +26,9 @@ import { StatusDot } from "@/components/ui/status-dot";
 // fill and a border once open), a subagent's one line, the answer card. Each row of a pane sits beside its number in
 // a gutter (`NumberedRow`). Errors are never hidden: a failed call is red on the failed tint, a folded line counts its
 // failed calls, a subagent line the errors its transcript holds. A row or call the error stepper or a search moved
-// to is highlighted and brought to the middle of the pane (`Highlight`).
+// to is highlighted and brought to the middle of the pane (`Highlight`). An edit call (any harness's edit tool,
+// `readEdit`) opens on its diff, whole, with `+N −M` after its label, its input one click away; a Codex patch, which
+// carries no text, lists its files and how each changed.
 
 /** A row or call moved to: by the error stepper (`error`, for a moment) or a search (`match`, while it is current).
  * Each move is a new object, so moving to the same place again brings it back into view. */
@@ -141,15 +146,66 @@ function Block({
   );
 }
 
+const PATCH_CHANGES: Record<string, string> = { add: "new", delete: "deleted", update: "changed" };
+
+/** `+N −M`, the added count green and the removed one red. */
+function EditStat({ added, removed }: { added: number; removed: number }) {
+  return (
+    <span aria-label={`${String(added)} lines added, ${String(removed)} removed`}>
+      {" "}
+      <span className="text-status-passed">+{added}</span>{" "}
+      <span className="text-status-failed">−{removed}</span>
+    </span>
+  );
+}
+
+/** What an edit call changed: its diff, or a patch's files with how each changed. */
+function EditBody({ files, cwd }: { files: EditedFile[]; cwd: string | undefined }) {
+  const patched = files.filter((file) => file.replacements === undefined);
+  return (
+    <>
+      {files.map((file) =>
+        file.replacements === undefined ? null : (
+          <div
+            key={file.path}
+            aria-label={`Diff of ${relativeTo(file.path, cwd)}`}
+            role="group"
+            className="overflow-hidden rounded-md bg-paper-sunken"
+          >
+            <DiffBlock rows={editRows(file.replacements)} />
+          </div>
+        ),
+      )}
+      {patched.length > 0 && (
+        <ul
+          aria-label="Files changed"
+          className="flex flex-col gap-0.5 rounded-md bg-paper-sunken px-3 py-2 font-mono text-xs"
+        >
+          {patched.map((file) => (
+            <li key={file.path} className="flex gap-2">
+              <span className="min-w-0 wrap-anywhere">{relativeTo(file.path, cwd)}</span>
+              <span className="text-muted-foreground">
+                {PATCH_CHANGES[file.change] ?? file.change}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
 /** A tool call; open or not is kept by the transcript, as a row out of view is unmounted. */
 function CallRow({
   call,
+  cwd,
   open,
   onOpenChange,
   highlight,
   mark,
 }: {
   call: ToolCall;
+  cwd: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   highlight: Highlight | undefined;
@@ -157,7 +213,13 @@ function CallRow({
 }) {
   const failed = call.result?.isError === true;
   const ref = useScrollIntoView<HTMLDetailsElement>(highlight);
-  const label = callLabel(call);
+  const label = callLabel(call, cwd);
+  const files = readEdit(call);
+  const texts = files?.flatMap((file) => file.replacements ?? []) ?? [];
+  const stat = files && texts.length > 0 ? rowStat(editRows(texts)) : undefined;
+  const input = (
+    <Block label="Input" text={JSON.stringify(call.input, null, 2)} capped={false} mark={mark} />
+  );
   return (
     <details
       ref={ref}
@@ -177,15 +239,22 @@ function CallRow({
           {mark ? mark(label) : label}
           {failed && " · failed"}
         </span>
+        {stat && <EditStat {...stat} />}
         {!call.result && <span className="text-muted-foreground"> · running</span>}
       </summary>
       <div className="flex flex-col gap-2 py-2">
-        <Block
-          label="Input"
-          text={JSON.stringify(call.input, null, 2)}
-          capped={false}
-          mark={mark}
-        />
+        {files ? (
+          <>
+            <EditBody files={files} cwd={cwd} />
+            {/* a search shows its matches in the input, so it opens it */}
+            <details key={mark ? "search" : "plain"} open={mark !== undefined}>
+              <summary className="cursor-pointer text-xs text-muted-foreground">Input</summary>
+              <div className="pt-1">{input}</div>
+            </details>
+          </>
+        ) : (
+          input
+        )}
         <Block
           label={failed ? "Error" : "Result"}
           text={call.result?.text ?? ""}
@@ -200,6 +269,7 @@ function CallRow({
 /** Folded tool activity; open or not is kept by the transcript, as a row out of view is unmounted. */
 export function WorkRow({
   calls,
+  cwd,
   open,
   onToggle,
   openCalls,
@@ -208,6 +278,8 @@ export function WorkRow({
   mark,
 }: {
   calls: ToolCall[];
+  /** The session's folder, which an edit's path shows relative to. */
+  cwd?: string | undefined;
   open: boolean;
   onToggle: () => void;
   /** The open tool calls, by id. */
@@ -248,6 +320,7 @@ export function WorkRow({
             <CallRow
               key={call.id}
               call={call}
+              cwd={cwd}
               open={openCalls.has(call.id)}
               onOpenChange={(next) => {
                 onCallOpen(call.id, next);

@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 import { CARD } from "@/components/ui/surface";
 
 // An agent step's transcript (docs/spec/11-ui-and-notifications.md, Step output), from fact's transcript events, with
-// the usage they reported last in its bar beside the downloads of the events and of the raw transcript. A subagent is one line in its
+// the usage they reported last in its bar beside its Download menu (the events, the raw transcript). A subagent is one line in its
 // parent's transcript; opening it shows its own transcript in a pane beside its parent's when the step panel is wide
 // enough (56rem, a container query), else in its parent's place, with a breadcrumb back up, so which agent started
 // which stays visible at any depth. Each pane numbers its own rows. The bar searches the transcript (the log's
@@ -69,6 +69,7 @@ function samePath(a: readonly string[], b: readonly string[]): boolean {
 
 function Pane({
   agent,
+  cwd,
   failure,
   opened,
   onOpen,
@@ -82,6 +83,8 @@ function Pane({
   target,
 }: {
   agent: Agent;
+  /** The step's session folder, which edits' paths show relative to. */
+  cwd: string | undefined;
   /** The step's own failure (its outcome), after the step's session's last row. */
   failure: string | undefined;
   opened: string | undefined;
@@ -114,6 +117,7 @@ function Pane({
         return (
           <WorkRow
             calls={item.calls}
+            cwd={cwd}
             open={expanded.has(item.key)}
             onToggle={() => {
               onToggle(item.key);
@@ -199,7 +203,15 @@ function Breadcrumb({ chain, onPick }: { chain: Agent[]; onPick: (depth: number)
 
 type Shared = Pick<
   Parameters<typeof Pane>[0],
-  "failure" | "ended" | "expanded" | "onToggle" | "openCalls" | "onCallOpen" | "errors" | "mark"
+  | "cwd"
+  | "failure"
+  | "ended"
+  | "expanded"
+  | "onToggle"
+  | "openCalls"
+  | "onCallOpen"
+  | "errors"
+  | "mark"
 >;
 
 /** The parent's transcript, and beside it the open subagent's: `chain` runs from the step's session to it. */
@@ -383,6 +395,7 @@ export function TranscriptView({
   };
 
   const shared: Shared = {
+    cwd: root.cwd,
     failure,
     ended: !live || state === "ended",
     expanded,

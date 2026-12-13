@@ -20,7 +20,7 @@ import { buildTranscript, parseEvent } from "@/lib/transcript";
 // prompt (as the agent got it), its inputs, the instructions people gave that its session received, its transcript (the first shown), the log, the files the step changed in git and
 // its answer; for another step its inputs, the log, the files it changed (a writing `Script`) and its outputs. A tab with nothing to show for the step is left
 // out. The transcript (fact's transcript events) and log follow the output stream; the download is the artifact file
-// itself, and the transcript's bar also downloads the raw transcript (the harness's own output).
+// itself, and the transcript's Download is a menu that also offers the raw transcript (the harness's own output).
 
 type Step = Schemas["StepOut"];
 type Tab = "prompt" | "inputs" | "instructions" | "transcript" | "log" | "files" | "answer";

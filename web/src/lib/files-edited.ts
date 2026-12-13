@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { Schemas } from "@/api/client";
 import { artifactTextQuery } from "@/api/run-queries";
+import { readEdit } from "@/lib/tool-edits";
 import type { Agent, ToolCall } from "@/lib/transcript";
 
 // The files a writing step changed, from git (docs/spec/11-ui-and-notifications.md, Step output): its end checkpoint
@@ -82,28 +83,9 @@ export function relativeTo(path: string, root: string | undefined): string {
   return normal.startsWith(prefix) ? normal.slice(prefix.length) : normal;
 }
 
-/** The paths an edit tool call names: Claude Code's Edit, MultiEdit, Write and NotebookEdit, Codex's apply_patch, Pi's edit and write. */
+/** The paths an edit tool call names, whichever harness's edit tool made it (`readEdit`). */
 export function editedPaths(call: ToolCall): string[] {
-  const input = call.input;
-  switch (call.name) {
-    case "Edit":
-    case "MultiEdit":
-    case "Write":
-      return [text(input.file_path)].filter(Boolean);
-    case "NotebookEdit":
-      return [text(input.notebook_path)].filter(Boolean);
-    case "apply_patch": {
-      const changes = Array.isArray(input.changes) ? (input.changes as unknown[]) : [];
-      return changes
-        .map((change) => text((change as Record<string, unknown> | null)?.path))
-        .filter(Boolean);
-    }
-    case "edit":
-    case "write":
-      return [text(input.path)].filter(Boolean);
-    default:
-      return [];
-  }
+  return (readEdit(call) ?? []).map((file) => file.path);
 }
 
 /** Every path an edit call touched (relative to the session's root), with the first call that did, subagents' included. */

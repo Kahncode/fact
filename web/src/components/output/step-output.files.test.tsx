@@ -103,7 +103,7 @@ test("a row opens to its diff, and its link opens the call in the transcript", a
   fireEvent.click(screen.getByRole("button", { name: "Transcript" }));
   expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
   const calls = await screen.findByRole("group", { name: "Tool calls" });
-  expect(within(calls).getByText("Edit: /workspace/widget/src/widget.py")).toBeInTheDocument();
+  expect(within(calls).getByText("Edit widget/src/widget.py")).toBeInTheDocument();
 });
 
 test("each row names its repository when the step changed several", async () => {

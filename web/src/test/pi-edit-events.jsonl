@@ -1,0 +1,7 @@
+{"event":"session","session_id":"0199a1f2-pi-edit"}
+{"event":"message","role":"assistant","text":"I'll change the widget and note it."}
+{"event":"tool_call","id":"call_pi_edit","name":"edit","input":{"path":"src/widget.py","edits":[{"oldText":"def widget():\n    return 0\n","newText":"def widget():\n    x = 1\n    return x\n"}]}}
+{"event":"tool_result","id":"call_pi_edit","output":"Successfully replaced 1 block(s) in src/widget.py.","is_error":false}
+{"event":"tool_call","id":"call_pi_write","name":"write","input":{"path":"notes.md","content":"# Notes\nThe widget returns 1.\n"}}
+{"event":"tool_result","id":"call_pi_write","output":"Successfully wrote 32 bytes to notes.md","is_error":false}
+{"event":"message","role":"assistant","text":"Done: the widget returns 1."}

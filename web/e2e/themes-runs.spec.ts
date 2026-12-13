@@ -41,6 +41,21 @@ for (const theme of THEMES) {
     await expect(transcript.getByRole("listitem").first()).toHaveText(/^1/);
     await stepper.getByRole("button", { name: "Previous error" }).click();
     await expect(transcript.locator('details[data-highlight="error"]')).toBeVisible();
+    // an edit call opens on its diff, an added line on its tint in either theme. The jump to the error stopped
+    // following: back to the latest row first, which the `↓ Latest` button over the list's bottom covers until then
+    await output.getByRole("button", { name: "Latest" }).click();
+    await expect(output.getByRole("button", { name: "Latest" })).toBeHidden();
+    await transcript.getByRole("button", { name: "Worked · edited 1 file" }).click();
+    await transcript.locator("summary").filter({ hasText: "Edit src/widget.py" }).click();
+    const diff = transcript.getByRole("group", { name: "Diff of src/widget.py" });
+    await expect(diff.getByText("+    value = 1")).toBeVisible();
+    expect(
+      await diff
+        .getByText("+    value = 1")
+        .evaluate((element) => getComputedStyle(element).backgroundColor),
+    ).not.toBe(SUNKEN[theme]);
+    await diff.scrollIntoViewIfNeeded();
+    await screenshot("step-edit", theme, await page.screenshot());
     await output.getByRole("searchbox", { name: "Search the transcript" }).fill("widget");
     await expect(output.getByText(/^1 of \d+$/)).toBeVisible();
     await screenshot("step-notices", theme, await page.screenshot());
