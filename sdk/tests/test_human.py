@@ -9,7 +9,7 @@ from fact.core.activity_contract import RECORD_MESSAGE
 from fact.core.conversation import RecordMessageInput
 from fact.core.gates import SteeringDelivery, SteeringInstruction, SteeringState
 from fact.sdk.base import FactWorkflow
-from fact.sdk.human import STEER_MAX_CHARS, STEERING_HEADING
+from fact.sdk.steering import STEER_MAX_CHARS, STEERING_HEADING
 from temporalio import workflow
 
 NOW = datetime(2026, 12, 10, 12, tzinfo=UTC)

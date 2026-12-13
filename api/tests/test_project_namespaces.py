@@ -12,11 +12,11 @@ from fact.api.temporal_namespaces import register_namespace
 from fact.core.github import app as github_app
 from fastapi import FastAPI
 from httpx import AsyncClient
+from onboarding_env import HOME, NAME, FakeHome, FakeTemporal
 from run_start_env import Connection
 from temporalio.api.operatorservice.v1 import DeleteNamespaceRequest
 from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest, RegisterNamespaceRequest
 from temporalio.service import RPCError, RPCStatusCode
-from test_project_onboarding import HOME, NAME, FakeHome, FakeTemporal
 
 
 class NamespacedTemporal(FakeTemporal):

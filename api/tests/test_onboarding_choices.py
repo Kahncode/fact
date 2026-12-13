@@ -19,11 +19,11 @@ from fact.core.gates import GateAnswer
 from fact.core.types import RunInput
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from onboarding_env import HOME, KEY, NAME, FakeHome
 from people import cookie_headers, person
 from routing_env import FakeRoute
 from run_start_env import Connection, finish
 from task_repo import PROJECT_YAML, TASK_REPO
-from test_project_onboarding import HOME, KEY, NAME, FakeHome
 
 CHOICES = {"task_source": "internal", "merging": "merge", "harness": "pi", "runner_pool": "local"}
 

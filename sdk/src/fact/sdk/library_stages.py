@@ -20,7 +20,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.checkpoints import CHECKPOINT_STAGE
     from fact.sdk.follow_ups import FOLLOW_UPS_STAGE
     from fact.sdk.planning import LAND_STAGE, MERGE_PLAN_STAGE, PLAN_CI_STAGE, PLAN_PR_STAGE
-    from fact.sdk.run import SETUP_STAGE
+    from fact.sdk.run_workspace import SETUP_STAGE
     from fact.sdk.stages import Stage
 
 PREPARE_STAGE = "prepare"  # recorded by the `prepare_workspace` activity itself

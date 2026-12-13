@@ -18,10 +18,11 @@ from fact.core.activity_contract import (
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import STATUS, STEER, GateDecision, WorkflowStatus
 from fact.core.types import RunResult
-from fact.sdk.human import STEERING_HEADING
+from fact.sdk.steering import STEERING_HEADING
 from fact.worker.loader import sandbox_runner
 from gate_harness import answer, open_gate
-from standard_harness import STANDARD, FakeActivities, finished, run_standard, started_standard
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, finished, run_standard, started_standard
 from standard_question_fakes import blocked
 from temporalio.api.enums.v1 import EventType
 from temporalio.client import WorkflowHistory, WorkflowUpdateFailedError

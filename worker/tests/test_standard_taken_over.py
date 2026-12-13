@@ -9,7 +9,8 @@ import pytest
 from fact.core.activity_contract import AGENT_STEP, MERGE_CHANGE_SET, NOTIFY, WAIT_FOR_CI, WAIT_FOR_REVIEW
 from fact.core.enums import RunOutcome
 from fact.core.review_inputs import Comment
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_inputs import issue_run_input
 from standard_question_fakes import answer, blocked
 from standard_variants import Reviewed

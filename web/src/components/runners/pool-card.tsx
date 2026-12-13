@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { LIMITS } from "@/api/limits";
 import { usePausePool, useResumePool } from "@/api/pool-queries";
 import { Icon } from "@/components/icons";
 import { ConnectRunner } from "@/components/runners/connect-runner";
@@ -8,8 +9,9 @@ import { Empty, ErrorState } from "@/components/states";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
-import { Input } from "@/components/ui/input";
+import { Field, Input } from "@/components/ui/input";
 import { Surface } from "@/components/ui/surface";
+import { overLimit } from "@/lib/limits";
 import { connectedLabel, pauseLabel, poolLoad, poolName, type Pool } from "@/lib/runners";
 
 // One pool of Settings' Runners section (docs/spec/11-ui-and-notifications.md, Runners): its name, its status line
@@ -55,32 +57,45 @@ function PauseForm({
 }) {
   const pause = usePausePool(project, pool);
   const [reason, setReason] = useState("");
+  const max = LIMITS.PauseIn.reason;
   const submit = () => {
-    if (reason.trim()) pause.mutate(reason.trim(), { onSuccess: onDone });
+    if (reason.trim() && !overLimit(reason, max))
+      pause.mutate(reason.trim(), { onSuccess: onDone });
   };
   return (
     <form
-      className="flex flex-wrap items-center gap-2"
+      className="flex flex-wrap items-start gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <Input
-        size="sm"
-        aria-label="Why pause it"
-        placeholder="Why pause it"
-        value={reason}
-        autoFocus
-        onChange={(event) => {
-          setReason(event.target.value);
-        }}
+      <Field
+        label="Why pause it"
+        hideLabel
+        limit={{ value: reason, max }}
         className="min-w-60 flex-1"
-      />
+      >
+        <Input
+          size="sm"
+          placeholder="Why pause it"
+          value={reason}
+          autoFocus
+          onChange={(event) => {
+            setReason(event.target.value);
+          }}
+        />
+      </Field>
       <Button type="button" variant="secondary" size="sm" onClick={onDone}>
         Cancel
       </Button>
-      <Button type="submit" size="sm" writes pending={pause.isPending} disabled={!reason.trim()}>
+      <Button
+        type="submit"
+        size="sm"
+        writes
+        pending={pause.isPending}
+        disabled={!reason.trim() || overLimit(reason, max)}
+      >
         <Icon name="held" />
         Pause
       </Button>

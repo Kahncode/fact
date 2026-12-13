@@ -15,7 +15,8 @@ from fact.core.enums import NotificationSeverity, NotificationType, RunOutcome, 
 from fact.core.types import RunInput, RunResult
 from lifecycle_workflows import Idle, OpensThenFails, TwoGates
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, finished, workers
+from standard_fakes import FakeActivities
+from standard_harness import finished, workers
 from standard_inputs import PR, run_input
 from temporal_env import time_skipping_env
 from temporalio.client import WorkflowFailureError

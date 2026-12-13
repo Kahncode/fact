@@ -12,6 +12,7 @@ from typing import Any, Literal
 from fact.core.conversation import StepInstruction
 from fact.core.enums import StepOutcome
 from fact.core.harness_spec import Harness
+from fact.core.turn_timings import TurnTimings
 from fact.core.types import Task, WorkspaceHandle
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -135,13 +136,16 @@ class StepOutcomeInput(_Input):
     The workflow corrects what a step activity reported, after the step ended.
 
     A `Script` whose result does not match its output, or the tasks an Apply filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
-    Without `outcome` the row keeps its own.
+    Without `outcome` the row keeps its own. An interactive turn's `timings` join the outputs (`outputs.timings`) and
+    are logged as one `interactive_turn_timing` event with the run's `project` (`fact.core.turn_timings`).
     """
 
     run_id: str
     step_id: str
     outcome: StepOutcome | None = None
     outputs: dict[str, Any] = Field(default_factory=dict)
+    timings: TurnTimings | None = None
+    project: str | None = None  # the run's, for the timing event
 
 
 class StepNotice(_Input):

@@ -65,6 +65,76 @@
         ],
         "type": "object"
       },
+      "notice": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "notice",
+            "default": "notice",
+            "type": "string"
+          },
+          "native_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "notice_type": {
+            "enum": [
+              "compaction",
+              "rate_limit",
+              "api_retry",
+              "background_task",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "severity": {
+            "default": "info",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice_type",
+          "text"
+        ],
+        "type": "object"
+      },
       "progress": {
         "properties": {
           "at": {
@@ -597,6 +667,17 @@
             {
               "format": "date-time",
               "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "live_reused": {
+          "anyOf": [
+            {
+              "type": "boolean"
             },
             {
               "type": "null"
@@ -1779,7 +1860,7 @@
         "rework": "async def (self, context: str) -> Review | None",
         "sandbox": "attribute: ClassVar[str | None]",
         "sandbox_args": "attribute: ClassVar[tuple[str, ...]]",
-        "send_message": "def (self, action: SessionAction) -> None",
+        "send_message": "def (self, action: SessionAction) -> SessionAck",
         "shallow_clone": "attribute: ClassVar[bool]",
         "slot_granted": "def (self) -> None",
         "stage_manifest": "attribute: ClassVar[tuple[ManifestStage, ...]]",
@@ -1991,5 +2072,5 @@
       "passed": 0
     }
   },
-  "version": "0.20.2"
+  "version": "0.21.2"
 }

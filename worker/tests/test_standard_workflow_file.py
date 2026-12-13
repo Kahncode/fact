@@ -2,7 +2,8 @@
 
 from fact.core.enums import RunOutcome
 from fact.core.types import StageSettings
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_inputs import run_input
 from standard_results import agent_sessions
 

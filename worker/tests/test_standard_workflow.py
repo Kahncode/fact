@@ -25,10 +25,10 @@ from fact.core.gates import GateDecision
 from fact.core.types import StepResult
 from fact.sdk.sessions import MAX_RESUMES
 from fact.worker.loader import sandbox_runner
+from standard_fakes import FakeActivities
 from standard_harness import (
     MAX_FIX_ATTEMPTS,
     STANDARD,
-    FakeActivities,
     agent_sessions,
     change_set_states,
     checks,

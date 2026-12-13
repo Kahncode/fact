@@ -1,0 +1,196 @@
+"""
+The step reporter's calls to the factory API and the artifact store (`StepReporter` in `fact.worker.reporting` extends it).
+
+Every call is best effort: it never raises, and a failure is logged. The worker's client retries while the API
+restarts (`fact.core.http_retry`, `api_http`); on top of that each call is retried once, and a streamed upload the
+transport cannot send again is retried here on 502/503/504 for as long. Artifacts go straight to the store through
+presigned URLs the API issues (`fact.worker.presigned`), every file scrubbed whole unless it already is.
+"""
+
+import asyncio
+import tempfile
+import time
+from collections.abc import Callable
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+import httpx
+from fact.core.artifacts import scrubbed
+from fact.core.enums import StepExecutor, StepStatus
+from fact.core.http_retry import RETRY_STATUSES
+from fact.core.logging import get_logger
+from fact.core.secrets import SecretsError
+from fact.core.types import StepResult, Usage
+from fact.worker import presigned
+
+log = get_logger(__name__)
+
+SERVER_ERROR = 500
+RETRIES = 1  # one retry after the first failed call
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _usage_fields(usage: Usage) -> dict[str, Any]:
+    """Return the step's usage as reported; a cost nobody reported is sent as an explicit null, never 0."""
+    return {
+        "tokens_in": usage.tokens_in,
+        "tokens_out": usage.tokens_out,
+        "cache_read_tokens": usage.cache_read_tokens,
+        "cache_write_tokens": usage.cache_write_tokens,
+        "cost_usd": None if usage.cost_usd is None else str(usage.cost_usd),
+        "usage_partial": usage.partial,
+        "turns": usage.turns,
+        "peak_context_tokens": usage.peak_context_tokens,
+    }
+
+
+class StepApi:
+    """The API and store calls of `StepReporter`, which sets `_base`, `_http`, `_policy`, `_sleep` and `held`."""
+
+    async def _create_step(  # noqa: PLR0913, PLR0917
+        self,
+        run_id: str,
+        stage_id: str,
+        executor: StepExecutor,
+        attempt: int,
+        harness: str | None,
+        model: str | None,
+        started: datetime,
+        *,
+        name: str | None = None,
+    ) -> str | None:
+        body = {
+            "stage_id": stage_id,
+            "name": name,
+            "executor": executor,
+            "attempt": attempt,
+            "queued_at": started.isoformat(),
+            "started_at": started.isoformat(),
+            "harness": harness,
+            "model": model,
+        }
+        response = await self._send("create step", "POST", f"/runs/{run_id}/steps", json=body)
+        try:
+            return response.json()["id"] if response is not None else None
+        except ValueError, KeyError, TypeError:
+            log.warning("report_failed", what="create step", error="unexpected response body")
+            return None
+
+    async def _patch_step(
+        self,
+        step_id: str,
+        result: StepResult,
+        log_ref: str | None,
+        transcript_ref: str | None,
+        started: datetime,
+    ) -> None:
+        body: dict[str, Any] = {
+            "status": StepStatus.FINISHED,
+            "outcome": result.outcome,
+            "started_at": started.isoformat(),
+            "ended_at": _now().isoformat(),
+            **_usage_fields(result.usage),
+            "outputs": result.outputs,
+        }
+        if log_ref is not None:
+            body["log_ref"] = log_ref
+        if transcript_ref is not None:
+            body["transcript_ref"] = transcript_ref
+        await self._send("update step", "PATCH", f"/steps/{step_id}", json=body)
+
+    async def send_inputs(
+        self, step_id: str, inputs: dict[str, Any], instructions: list[dict[str, Any]] | None = None
+    ) -> None:
+        body: dict[str, Any] = {"inputs": inputs}
+        if instructions:
+            body["instructions"] = instructions
+        await self._send("record step inputs", "PATCH", f"/steps/{step_id}", json=body)
+
+    async def download_text(self, key: str) -> str | None:
+        """Read a UTF-8 artifact through a presigned URL; None (after one retry) if refused or unreachable."""
+        data = await self.download(key)
+        return data.decode("utf-8", errors="replace") if data is not None else None
+
+    async def download(self, key: str) -> bytes | None:
+        """Read an artifact through a presigned URL; None (after one retry) if refused or unreachable."""
+        if (url := await self._presign("download artifact", key, "GET")) is None:
+            return None
+        response = await self._send("download artifact", "GET", url, storage=lambda: ())
+        return response.content if response is not None else None
+
+    async def upload(self, key: str, path: Path, *, scrubbed: bool = False) -> bool:
+        """
+        Upload a file through a presigned URL, scrubbed whole unless it already is; False when it was not.
+
+        Not uploaded: the scan failed, or the store refused or was out of reach (after one retry). It stays on disk.
+        """
+        if scrubbed:
+            return await self._upload_file(key, path)
+        try:
+            data = await asyncio.to_thread(self._scrubbed, path)
+        except (OSError, SecretsError) as exc:
+            log.warning("report_failed", what="scrub artifact", error=str(exc) or type(exc).__name__)
+            return False
+        with tempfile.TemporaryDirectory(prefix="fact-upload-") as folder:
+            clean = Path(folder) / path.name
+            await asyncio.to_thread(clean.write_bytes, data)
+            return await self._upload_file(key, clean)
+
+    def _scrubbed(self, path: Path) -> bytes:
+        return scrubbed(path.read_bytes(), self.held())
+
+    async def _upload_file(self, key: str, path: Path) -> bool:
+        if (url := await self._presign("upload artifact", key, "PUT")) is None:
+            return False
+        size = (await asyncio.to_thread(path.stat)).st_size
+        response = await self._send("upload artifact", "PUT", url, storage=lambda: (path, size))
+        return response is not None
+
+    async def _presign(self, what: str, key: str, method: Literal["GET", "PUT"]) -> str | None:
+        response = await self._send(what, "POST", presigned.URLS_PATH, json=presigned.presign_body(key, method))
+        try:
+            return str(response.json()["url"]) if response is not None else None
+        except ValueError, KeyError, TypeError:
+            log.warning("report_failed", what=what, error="unexpected response body")
+            return None
+
+    async def _send(
+        self,
+        what: str,
+        method: str,
+        path: str,
+        storage: Callable[[], tuple[()] | tuple[Path, int]] | None = None,
+        **kwargs: Any,  # noqa: ANN401
+    ) -> httpx.Response | None:
+        """
+        One API call with one retry (more while the API restarts). Never raises: returns None and logs a warning.
+
+        With `storage`, `path` is a presigned URL, sent without the API client's headers: `storage()` gives the file
+        and size to upload, or nothing for a download, each attempt anew (a fresh upload stream each time).
+        """
+        deadline, delay, retries = time.monotonic() + self._policy.budget_s, self._policy.first_delay_s, 0
+        while True:
+            try:
+                if storage is not None:
+                    request = presigned.storage_request(self._http, method, path, *storage())
+                    response = await self._http.send(request, auth=None)  # the URL is its own credential
+                else:
+                    request = self._http.build_request(method, self._base + path, **kwargs)
+                    response = await self._http.send(request)
+                response.raise_for_status()
+            except (httpx.HTTPError, OSError) as exc:
+                log.warning("report_failed", what=what, attempt=retries + 1, error=str(exc) or type(exc).__name__)
+                status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+                if status in RETRY_STATUSES and time.monotonic() < deadline:  # the API restarting
+                    await self._sleep(delay)
+                    delay = self._policy.next_delay(delay)
+                    continue
+                if (status is not None and status < SERVER_ERROR) or retries >= RETRIES:
+                    return None  # a 4xx will not succeed on retry
+                retries += 1
+            else:
+                return response

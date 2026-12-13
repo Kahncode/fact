@@ -10,7 +10,7 @@ box and skipping homes whose installation is under `task_sync.rate_floor` (`fact
 collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
 adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), keeps each
-project's Inbox items of its problems (`fact.api.project_problems.keep_all`: no runner, a pool or the project paused),
+project's Inbox items of its problems (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused),
 frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
 the old webhook deliveries (`fact.api.webhooks.deliveries`).
@@ -34,7 +34,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
 from fact.api.notification_sweep import resolve_stale
 from fact.api.project_access import Limits, Refreshed, refresh_pairs, stale_pairs
-from fact.api.project_problems import keep_all
+from fact.api.project_problem_inbox import keep_all
 from fact.api.projects import registry
 from fact.api.schedule_firing import ScheduleSync, sync_schedules
 from fact.api.scheduler import start_all

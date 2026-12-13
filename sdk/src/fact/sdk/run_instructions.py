@@ -3,7 +3,7 @@ Instructions for the run (`05-domain-model.md`, Instructions): what people said 
 
 They are in `RunInput.instructions` and go into the context of every agent session the run starts, one section per
 instruction, apart from Add instruction's `## Additional instructions`, which reaches the next session only
-(`fact.sdk.human`). A resumed session already has them in its history, so it does not get them again.
+(`fact.sdk.steering`). A resumed session already has them in its history, so it does not get them again.
 """
 
 from collections.abc import Sequence

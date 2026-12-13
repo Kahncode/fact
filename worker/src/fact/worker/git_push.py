@@ -32,21 +32,18 @@ A planning session's work branch is pushed with `push_branch` too, fast-forward 
 `run_git` runs git on the host, for the factory's own checkouts (`loader.py`), never for a run's clone.
 """
 
-import base64
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from types import MappingProxyType
 
 from fact.core.secrets import Held
+from fact.worker.git_token import push_env, redactor
 from fact.worker.push_check import PushCheckError, PushFinding, check_push
 from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
 from fact.worker.runners.process import build_env, spawn, stream
-from fact.worker.runners.sandbox_git import TOKEN_ENV
 from fact.worker.workspace_git import WorkspaceGit
 
 GIT_TIMEOUT = 600.0
-REDACTED = "***"
-GITHUB_URL = "https://github.com/"  # the write token's header goes to GitHub only
 # how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
 # commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
 REJECTED = "\t[rejected]"
@@ -105,41 +102,6 @@ class PushRejectedError(PushError):
         self.remote_head = remote_head
 
 
-def auth_header(token: str) -> str:
-    """Build the header GitHub accepts for an installation token over HTTPS."""
-    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode("ascii")
-    return f"Authorization: Basic {basic}"
-
-
-def redactor(token: str | None) -> Callable[[str], str]:
-    """Hide the token, raw or inside its Basic header, from a line of output."""
-    secrets = [] if not token else [token, auth_header(token).rpartition(" ")[2]]
-
-    def redact(text: str) -> str:
-        for secret in secrets:
-            text = text.replace(secret, REDACTED)
-        return text
-
-    return redact
-
-
-def push_config(url: str, token: str | None) -> dict[str, str]:
-    """
-    Environment for `git push`: the token as an `http.<url>.extraHeader`, and no credential helper or prompt.
-
-    The token normally authenticates on its own. If GitHub rejects it, clearing the helpers and askpass (including
-    the `GIT_ASKPASS` that VS Code's terminal sets) makes the push fail, instead of prompting or pushing as the user.
-    """
-    entries = [("core.askPass", ""), ("credential.helper", "")]  # an empty value resets the helper list
-    if token:
-        entries.append((f"http.{url}.extraHeader", auth_header(token)))
-    env = {"GIT_CONFIG_COUNT": str(len(entries)), "GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": ""}
-    for i, (key, value) in enumerate(entries):
-        env[f"GIT_CONFIG_KEY_{i}"] = key
-        env[f"GIT_CONFIG_VALUE_{i}"] = value
-    return env
-
-
 async def run_git(
     args: list[str], cwd: Path, env: Mapping[str, str] | None = None, redact: Callable[[str], str] = str
 ) -> tuple[int, list[str]]:
@@ -153,14 +115,6 @@ async def run_git(
         elif isinstance(item, ExecExit):
             code = item.exit_code
     return code, lines
-
-
-def push_env(token: str | None) -> dict[str, str]:
-    """Environment of the push commands: the write token, and no credential prompt."""
-    env = push_config(GITHUB_URL, token)
-    if token:
-        env[TOKEN_ENV] = token
-    return env
 
 
 async def current_branch(git: WorkspaceGit) -> str:

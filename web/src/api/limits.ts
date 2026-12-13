@@ -1,0 +1,33 @@
+// Generated from api/openapi.json by `pnpm gen:api` (scripts/gen-limits.mjs): never edit it by hand.
+// The longest text each request body's field takes (its `maxLength`): longer is refused with a 422.
+
+export const LIMITS = {
+  Closing: { reason: 30 },
+  DropIn: { note: 4000 },
+  EditIn: { message: 16000 },
+  GateAnswerIn: { note: 4000 },
+  GitHubDispatchIn: { repository: 300 },
+  GitHubJobCancelIn: { repository: 300 },
+  GitHubJobDispatchIn: { ref: 250, repository: 300, workflow: 200 },
+  GitHubJobIn: { repository: 300, workflow: 200 },
+  InstructionIn: { text: 8000 },
+  MessageIn: { text: 16000 },
+  NotificationCreate: { dedupe_key: 300, title: 300 },
+  PauseIn: { reason: 2000 },
+  PoolTokenCreate: { name: 200 },
+  ProjectCreate: { home: 300, name: 200 },
+  RecordedMessageIn: { author: 200, stage_id: 100 },
+  RefusalResolve: { dedupe_key: 300 },
+  ReleaseIn: { instructions: 4000 },
+  RouteHoldsRelease: { build_id: 200 },
+  RunStart: { instructions: 4000 },
+  RunTokenIn: { project: 200, workflow_id: 200 },
+  RunUpdate: { config_version: 64, fact_version: 32, home_sha: 64, worker_version: 64 },
+  RunnerHeartbeatIn: { machine_id: 200 },
+  RunnerRefusal: { dedupe_key: 300, title: 300 },
+  RunnerResolve: { dedupe_key: 300 },
+  SessionIn: { message: 16000 },
+  StepCreate: { name: 100 },
+  StopIn: { reason: 4000 },
+  fact__api__run_schemas__OutputIn: { state: 20 },
+} as const;

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 
+import { LIMITS } from "@/api/limits";
 import { projectPoolsQuery } from "@/api/pool-queries";
 import { versionQuery } from "@/api/queries";
 import { Requirements } from "@/components/runners/requirements";
@@ -13,6 +14,7 @@ import { Heading } from "@/components/ui/heading";
 import { Field, Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-cards";
 import { Surface } from "@/components/ui/surface";
+import { overLimit } from "@/lib/limits";
 import {
   envLines,
   installCommand,
@@ -116,6 +118,9 @@ export function ConnectRunner({
   const [firstName] = useState(() => nextRunnerName(pools.data?.find((p) => p.name === key)));
   const [name, setName] = useState(firstName);
   const token = useConnectToken(project, pool, firstName);
+  const rename = () => {
+    if (!overLimit(name, LIMITS.PoolTokenCreate.name)) token.rename(name);
+  };
   const record = token.created?.record;
   const runner = pools.data
     ?.find((p) => p.name === key)
@@ -148,18 +153,20 @@ export function ConnectRunner({
           <Requirements runType={runType} />
         </Step>
         <Step n={3} title="Run this on the machine">
-          <Field label="Name this runner" className="max-w-60">
+          <Field
+            label="Name this runner"
+            className="max-w-60"
+            limit={{ value: name, max: LIMITS.PoolTokenCreate.name }}
+          >
             <Input
               value={name}
               disabled={runner !== undefined || token.pending}
               onChange={(event) => {
                 setName(event.target.value);
               }}
-              onBlur={() => {
-                token.rename(name);
-              }}
+              onBlur={rename}
               onKeyDown={(event) => {
-                if (event.key === "Enter") token.rename(name);
+                if (event.key === "Enter") rename();
               }}
             />
           </Field>

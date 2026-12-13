@@ -4,7 +4,9 @@ import { Icon } from "@/components/icons";
 import { Writes } from "@/components/read-only";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/chip";
+import { Field } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { overLimit } from "@/lib/limits";
 import { useSessionCopy } from "@/lib/session-variant";
 
 // The planning view's docked composer (docs/spec/11-ui-and-notifications.md, Planning view; DESIGN.md, Components:
@@ -15,6 +17,7 @@ import { useSessionCopy } from "@/lib/session-variant";
 export function Composer({
   guide,
   value,
+  max,
   onChange,
   onSend,
   canSend,
@@ -29,6 +32,8 @@ export function Composer({
   /** The callout above the field. */
   guide?: ReactNode;
   value: string;
+  /** The API's longest message here (`LIMITS`): Send waits past it. */
+  max: number;
   onChange: (text: string) => void;
   onSend: (text: string) => void;
   /** The session takes a message now (it waits for the person). */
@@ -43,8 +48,9 @@ export function Composer({
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
 }) {
   const copy = useSessionCopy();
+  const sendable = canSend && Boolean(value.trim()) && !overLimit(value, max);
   const send = () => {
-    if (canSend && value.trim()) onSend(value);
+    if (sendable) onSend(value);
   };
   return (
     <form
@@ -56,28 +62,29 @@ export function Composer({
       }}
     >
       {guide}
-      <Writes className="flex w-full flex-col">
-        {(readOnly) => (
-          <Textarea
-            ref={fieldRef}
-            aria-label="Message"
-            rows={2}
-            value={value}
-            disabled={readOnly}
-            placeholder={placeholder}
-            className="resize-none"
-            onChange={(event) => {
-              onChange(event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                send();
-              }
-            }}
-          />
-        )}
-      </Writes>
+      <Field label="Message" hideLabel limit={{ value, max }}>
+        <Writes className="flex w-full flex-col">
+          {(readOnly) => (
+            <Textarea
+              ref={fieldRef}
+              rows={2}
+              value={value}
+              disabled={readOnly}
+              placeholder={placeholder}
+              className="resize-none"
+              onChange={(event) => {
+                onChange(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  send();
+                }
+              }}
+            />
+          )}
+        </Writes>
+      </Field>
       <div className="flex flex-wrap items-center gap-2">
         {before}
         <span className="hidden flex-1 text-right text-xs text-muted-foreground sm:inline">
@@ -88,7 +95,7 @@ export function Composer({
           writes
           type="submit"
           variant={sendPrimary ? "default" : "secondary"}
-          disabled={!canSend || !value.trim()}
+          disabled={!sendable}
           pending={sending}
         >
           <Icon name="send" />

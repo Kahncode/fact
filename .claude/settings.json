@@ -8,6 +8,9 @@
       "Bash(git add:*)",
       "Bash(git commit:*)",
       "Bash(git tag:*)",
+      "Bash(git worktree remove:*)",
+      "Bash(git worktree prune)",
+      "Bash(uv run python scripts/worktree_cleanup.py:*)",
       "mcp__context7__*",
       "mcp__claude_ai_Context7__*"
     ],

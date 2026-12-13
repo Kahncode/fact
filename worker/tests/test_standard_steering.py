@@ -39,11 +39,12 @@ from fact.core.gates import (
 )
 from fact.core.step_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.types import RunResult, StepResult
-from fact.sdk.human import STEERING_HEADING
 from fact.sdk.sessions import INTERRUPTED
-from gate_harness import answer, open_gate
+from fact.sdk.steering import STEERING_HEADING
+from gate_harness import answer, open_gate, until_seen
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import STANDARD, FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import STANDARD, workers
 from standard_inputs import run_input
 from standard_question_fakes import blocked
 from temporal_env import terminate_if_running, time_skipping_env
@@ -80,6 +81,8 @@ class SteeringFakes(FakeActivities):
         self._call(AGENT_STEP, spec)
         self.running.set()
         await self.handed.wait()  # the person's instruction came while this session ran
+        if self.takes is not None and self.client is not None:  # it ends once the workflow saw what it took
+            await until_seen(self.client.get_workflow_handle(activity.info().workflow_id), DELIVER_STEERING)
         if self.interrupted:
             msg = "the worker stopped during the implement session"
             raise ApplicationError(msg, "s-1", type=AGENT_INTERRUPTED, non_retryable=True)

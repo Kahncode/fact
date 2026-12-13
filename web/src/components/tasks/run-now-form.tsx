@@ -1,8 +1,9 @@
 import { useState, type SyntheticEvent } from "react";
 
+import { LIMITS } from "@/api/limits";
 import { Icon } from "@/components/icons";
 import { NextRunInstructions } from "@/components/tasks/next-run-instructions";
-import { tooLong } from "@/lib/next-run-instructions";
+import { overLimit } from "@/lib/limits";
 import type { useRunNow } from "@/components/tasks/use-run-now";
 import { Button } from "@/components/ui/button";
 import { CARD } from "@/components/ui/surface";
@@ -15,20 +16,21 @@ type RunNow = ReturnType<typeof useRunNow>;
 
 function Form({ runNow }: { runNow: RunNow }) {
   const [text, setText] = useState("");
+  const max = LIMITS.RunStart.instructions;
   const submit = (event?: SyntheticEvent) => {
     event?.preventDefault();
-    if (tooLong(text) || runNow.start.isPending) return;
+    if (overLimit(text, max) || runNow.start.isPending) return;
     runNow.begin(text);
   };
   return (
     <form aria-label="Run now" onSubmit={submit} className={cn(CARD, "flex flex-col gap-2 p-3")}>
-      <NextRunInstructions value={text} onChange={setText} onEnter={submit} autoFocus />
+      <NextRunInstructions value={text} max={max} onChange={setText} onEnter={submit} autoFocus />
       <div className="flex gap-2">
         <Button
           writes
           type="submit"
           size="sm"
-          disabled={tooLong(text)}
+          disabled={overLimit(text, max)}
           pending={runNow.start.isPending}
         >
           <Icon name="start" />

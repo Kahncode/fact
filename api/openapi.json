@@ -138,6 +138,20 @@
         "title": "ArtifactUrlRequest",
         "type": "object"
       },
+      "ArtifactWrite": {
+        "description": "A running step's live output a runner just uploaded through a presigned URL.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "ArtifactWrite",
+        "type": "object"
+      },
       "AttemptRuns": {
         "description": "The runs that ran a stage once, twice, three times, and four times or more.",
         "properties": {
@@ -4045,6 +4059,31 @@
         "title": "ProjectWorkflows",
         "type": "object"
       },
+      "QueuedMessage": {
+        "description": "A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "author": {
+            "default": "",
+            "title": "Author",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "at"
+        ],
+        "title": "QueuedMessage",
+        "type": "object"
+      },
       "ReachableRepositories": {
         "properties": {
           "app_slug": {
@@ -6634,6 +6673,35 @@
         "title": "SearchTask",
         "type": "object"
       },
+      "Sent": {
+        "description": "A message taken: at once, or `queued` behind the running turn (`replaced`: instead of the one queued before).",
+        "properties": {
+          "human_touches": {
+            "title": "Human Touches",
+            "type": "integer"
+          },
+          "queued": {
+            "default": false,
+            "title": "Queued",
+            "type": "boolean"
+          },
+          "replaced": {
+            "default": false,
+            "title": "Replaced",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "human_touches"
+        ],
+        "title": "Sent",
+        "type": "object"
+      },
       "SessionIn": {
         "properties": {
           "message": {
@@ -6709,6 +6777,20 @@
         ],
         "title": "SessionOut",
         "type": "object"
+      },
+      "SessionPhase": {
+        "description": "Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on.",
+        "enum": [
+          "waiting_for_slot",
+          "preparing_workspace",
+          "restoring_session",
+          "starting_agent",
+          "requesting",
+          "answering",
+          "checkpointing"
+        ],
+        "title": "SessionPhase",
+        "type": "string"
       },
       "SessionState": {
         "enum": [
@@ -6802,10 +6884,30 @@
             ],
             "title": "Output"
           },
+          "phase": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SessionPhase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_complete": {
             "default": false,
             "title": "Plan Complete",
             "type": "boolean"
+          },
+          "queued": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueuedMessage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reply": {
             "default": "",
@@ -9918,6 +10020,38 @@
           }
         },
         "summary": "Presign Artifact"
+      }
+    },
+    "/api/v1/artifact-writes": {
+      "post": {
+        "description": "Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.\n\nSent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at\nstorage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).",
+        "operationId": "artifact_written_api_v1_artifact_writes_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArtifactWrite"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Artifact Written"
       }
     },
     "/api/v1/artifacts/{key}": {
@@ -15121,7 +15255,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}": {
       "put": {
-        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.",
+        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.\n\nA new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it\nonce the session waits).",
         "operationId": "record_message_api_v1_runs__run_id__messages__key__put",
         "parameters": [
           {
@@ -15332,7 +15466,7 @@
     },
     "/api/v1/runs/{run_id}/session": {
       "get": {
-        "description": "Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.",
+        "description": "Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.\n\nWhile a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).",
         "operationId": "session_status_api_v1_runs__run_id__session_get",
         "parameters": [
           {
@@ -15408,6 +15542,46 @@
           }
         },
         "summary": "Apply"
+      }
+    },
+    "/api/v1/runs/{run_id}/session/cancel": {
+      "post": {
+        "description": "Drop the message queued behind the running turn: it never runs. 409 when none is queued.",
+        "operationId": "cancel_queued_api_v1_runs__run_id__session_cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Touched"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Queued"
       }
     },
     "/api/v1/runs/{run_id}/session/commit": {
@@ -15492,7 +15666,7 @@
     },
     "/api/v1/runs/{run_id}/session/messages": {
       "post": {
-        "description": "Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).",
+        "description": "Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).\n\n409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).",
         "operationId": "send_message_api_v1_runs__run_id__session_messages_post",
         "parameters": [
           {
@@ -15520,7 +15694,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Touched"
+                  "$ref": "#/components/schemas/Sent"
                 }
               }
             },

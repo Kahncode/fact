@@ -1,0 +1,104 @@
+"""The `plan` workflow's session ending idle or paused, keeping its draft, and Resume planning restoring it."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fact.core.activity_contract import (
+    CHECKPOINT,
+    NOTIFY,
+    RECORD_OUTPUT,
+    REPORT_STATUS,
+    RESTORE_SESSION,
+    SAVE_SESSION,
+    TEARDOWN_WORKSPACE,
+    WRITE_HANDOFF,
+)
+from fact.core.artifacts import session_key
+from fact.core.conversation import RunInstruction
+from fact.core.enums import NotificationType, OutputType, RunOutcome
+from fact.core.gates import SessionActionType
+from fact.core.types import SavedSession
+from plan_env import PROPOSAL, Plan, Planner, _act, _start, _waiting
+from standard_fakes import FakeActivities
+from standard_harness import workers
+from standard_inputs import run_input
+from temporal_env import terminate_if_running, time_skipping_env
+
+
+def _session_outputs(fakes: FakeActivities) -> list[dict]:
+    return [o.output.data for o in fakes.of(RECORD_OUTPUT) if o.output.output_type == OutputType.SESSION]
+
+
+async def test_an_idle_session_stops_its_run_keeping_its_draft_and_tells_a_person_once() -> None:
+    planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-idle")
+        try:
+            await _waiting(handle, 1)
+            await env.sleep(timedelta(minutes=29))  # within `idle_stop`: still open
+            await _waiting(handle, 1)
+            assert fakes.of(TEARDOWN_WORKSPACE) == []
+            await env.sleep(timedelta(minutes=2))
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert (result.outcome, result.summary) == (RunOutcome.STOPPED, "stopped: idle")
+    assert [c.planning for c in fakes.of(CHECKPOINT)] == [True, True]  # the turn's, then before saving the session
+    assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
+    assert _session_outputs(fakes) == [{"run_id": run_input().run_id, "stage_id": "plan", "session_id": "s-1"}]
+    assert [n.notification_type for n in fakes.of(NOTIFY)] == [NotificationType.DRAFT_SAVED]  # no `run_finished`
+    assert fakes.of(NOTIFY)[0].dedupe_key == f"{run_input().run_id}:draft_saved"
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]  # no hold, no comment on the task
+    assert len(fakes.of(WRITE_HANDOFF)) == len(fakes.of(TEARDOWN_WORKSPACE)) == 1
+    assert "draft is saved" in planner.messages[-1].body
+
+
+async def test_pause_stops_the_run_at_once_and_tells_no_one() -> None:
+    planner, fakes = Planner([{"reply": "Proposed.", "output": PROPOSAL}], []), FakeActivities()
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run_input(), "run-plan-pause")
+        try:
+            await _waiting(handle, 1)
+            await _act(handle, SessionActionType.PAUSE)
+            result = await handle.result()
+        finally:
+            await terminate_if_running(handle)
+
+    assert (result.outcome, result.summary) == (RunOutcome.STOPPED, "stopped: paused")
+    assert [s.session_id for s in fakes.of(SAVE_SESSION)] == ["s-1"]
+    assert fakes.of(NOTIFY) == []
+    assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started"]
+
+
+@pytest.mark.parametrize("saved", [True, False], ids=["restored", "file-missing"])
+async def test_resume_planning_restores_the_last_runs_agent_session(saved: bool) -> None:  # noqa: FBT001
+    planner, fakes = Planner([{"reply": "Back where we were."}], []), FakeActivities()
+    key = session_key("run-plan-old", "s-0")
+    if saved:
+        fakes.sessions[key] = "s-0"
+    resumed = SavedSession(run_id="run-plan-old", stage_id="plan", session_id="s-0")
+    said = RunInstruction(author="bea", at=datetime(2026, 12, 9, tzinfo=UTC), text="Also split the second task")
+    update = {"proposal": PROPOSAL, "resumed_session": resumed, "instructions": [said]}
+    run = run_input().model_copy(update=update)
+    env = await time_skipping_env()
+    async with workers(env.client, fakes, Plan, real=planner.real()):
+        handle = await _start(env, run, "run-plan-resumed")
+        try:
+            opened = await _waiting(handle, 1)
+        finally:
+            await terminate_if_running(handle)
+
+    (restore,) = fakes.of(RESTORE_SESSION)
+    assert (restore.key, restore.session_id, restore.fallback) == (key, "s-0", True)
+    assert opened.output is not None  # the stored proposal stands either way
+    (opening,) = planner.turns
+    if saved:  # the agent's own session, resumed with a short note
+        assert (opening.resume_session_id, opening.message) == ("s-0", True)
+        assert "resumed this planning session" in opening.context
+    else:  # a new session from the stored proposal, as before
+        assert (opening.resume_session_id, opening.message) == (None, False)
+        assert "Your proposal from the last session" in opening.context
+    assert said.text in opening.context  # the message it was resumed with reaches the agent either way

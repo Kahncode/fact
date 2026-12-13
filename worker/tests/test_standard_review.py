@@ -4,13 +4,8 @@ import pytest
 from fact.core.activity_contract import AGENT_STEP, DESCRIBE_CHANGE_SET, OPEN_CHANGE_SET
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
-from standard_harness import (
-    FakeActivities,
-    agent_sessions,
-    checks,
-    finished,
-    run_standard,
-)
+from standard_fakes import FakeActivities
+from standard_harness import agent_sessions, checks, finished, run_standard
 from standard_inputs import HIGH, LOW, MET, UNMET
 
 

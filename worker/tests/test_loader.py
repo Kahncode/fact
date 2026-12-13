@@ -19,12 +19,12 @@ from fact.worker.loader import (
     default_branch_sha,
     factory_sha,
     load_project,
-    load_workflows,
     sandbox_runner,
     version_id,
 )
 from fact.worker.project_pins import remove_project_pins
 from fact.worker.runners import LocalRunner
+from fact.worker.workflow_imports import load_workflows
 from home_repo import HELLO, HOME, HomeRepo, _git, _project
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
@@ -260,7 +260,7 @@ async def test_a_version_naming_a_pool_it_does_not_declare_is_refused_as_its_own
     settings: Settings, home: HomeRepo, runner: LocalRunner
 ) -> None:
     project = _project()
-    config = f"name: {project}\nfact: '~0.20'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
+    config = f"name: {project}\nfact: '~0.21'\nrepositories: [{{full_name: {HOME}, role: app}}]\n"
     home.push({".fact/workflows/hello.py": HELLO, ".fact/project.yaml": config})
     home.push({".fact/project.yaml": config + "runner_pool: gpu\n"})
     refused: list[Refused] = []

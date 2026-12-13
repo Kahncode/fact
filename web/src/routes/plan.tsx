@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
+import { LIMITS } from "@/api/limits";
 import { useCommitPlan, useNewTask } from "@/api/planning-queries";
 import { useTask } from "@/api/task-queries";
 import { CommitDialog } from "@/components/plan/commit-dialog";
@@ -205,6 +206,7 @@ export function NewPlanPage({ project }: { project: string }) {
         title="New task"
         crumbs={<TaskCrumbs project={project} taskKey={undefined} />}
         value={composing}
+        max={LIMITS.SessionIn.message}
         onChange={setComposing}
         onSend={(text) => {
           create.mutate(text, {

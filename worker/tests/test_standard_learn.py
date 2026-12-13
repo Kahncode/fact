@@ -9,7 +9,8 @@ from fact.core.activity_contract import BRANCH_HEADS, CHECKPOINT, DESCRIBE_CHANG
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.git_inputs import CheckpointResult
 from fact.core.types import StepResult
-from standard_harness import FakeActivities, agent_sessions, finished, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import agent_sessions, finished, run_standard
 from standard_inputs import HIGH, LEARNED, MET, REPO
 from temporalio.exceptions import ApplicationError
 

@@ -1,7 +1,7 @@
 """
 Deny by default: every route declares exactly one class, as a dependency.
 
-`mount` (`fact.api.auth.policy`) refuses a router with a route that declares none, or two; or no policy, or two.
+`mount` (`fact.api.auth.mounting`) refuses a router with a route that declares none, or two; or no policy, or two.
 
 A route declares its class with `dependencies=[USER]` (or `RUNNER`, `SERVICE`, `WEBHOOK`, `PUBLIC`, `POOL`), on the route or
 on its whole router. No credential, or one that is not valid (a revoked pool token), answers 401; a valid one of a class the route does not

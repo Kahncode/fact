@@ -14,7 +14,8 @@ from fact.worker.reporting import StepReporter
 from fact.worker.run_scope import RunScopeInterceptor
 from run_scoped_github import RUN, FakeApi, run_scoped
 from standard_env import WORKFLOW_QUEUE
-from standard_harness import FakeActivities, workers
+from standard_fakes import FakeActivities
+from standard_harness import workers
 from standard_inputs import run_input
 from temporal_env import terminate_if_running, time_skipping_env
 from wake_workflows import PR, WaitsForCI, WaitsForReview

@@ -160,8 +160,38 @@ class ProgressEvent(_Event):
     text: str
 
 
+# What a `notice` tells of: the session's context compacted, a usage or rate limit, a request the harness retries, a
+# background task started or finished, or a native line the harness does not translate yet (`unknown`)
+NoticeType = Literal["compaction", "rate_limit", "api_retry", "background_task", "unknown"]
+NOTICE_TYPES: tuple[NoticeType, ...] = ("compaction", "rate_limit", "api_retry", "background_task", "unknown")
+NoticeSeverity = Literal["info", "warning", "error"]
+
+
+class NoticeEvent(_Event):
+    """
+    Something that happened to the session rather than in its conversation, shown as a row of the transcript.
+
+    `text` says it in a line. An `unknown` notice is a native line the harness neither translates nor drops as noise:
+    `native_type` names that line's type (Claude Code's `system/vcs_state_changed`), sent once per type a session.
+    """
+
+    event: Literal["notice"] = "notice"
+    notice_type: NoticeType
+    severity: NoticeSeverity = "info"
+    text: str
+    native_type: str | None = None  # an `unknown` notice's native line type
+    parent_id: str | None = None  # the tool call a subagent it happened to runs under; None: the session's own
+
+
 HarnessEvent = Annotated[
-    MessageEvent | TextDeltaEvent | ToolCallEvent | ToolResultEvent | UsageEvent | SessionEvent | ProgressEvent,
+    MessageEvent
+    | TextDeltaEvent
+    | ToolCallEvent
+    | ToolResultEvent
+    | UsageEvent
+    | SessionEvent
+    | ProgressEvent
+    | NoticeEvent,
     Field(discriminator="event"),
 ]
 EVENT_ADAPTER: TypeAdapter[HarnessEvent] = TypeAdapter(HarnessEvent)
@@ -173,6 +203,7 @@ EVENT_MODELS: dict[str, type[_Event]] = {
     "usage": UsageEvent,
     "session": SessionEvent,
     "progress": ProgressEvent,
+    "notice": NoticeEvent,
 }
 
 
@@ -204,6 +235,9 @@ class HarnessResult(_Model):
     limit_resets_at: datetime | None = None
     denied_tools: list[ToolDenial] = Field(default_factory=list)
     model_time_ms: float | None = None  # the model's own time over the session, when the harness reports it
+    # a live session's turn (`keep_alive_s`): True when its running process took it, False when one started for it;
+    # None for a harness that keeps none
+    live_reused: bool | None = None
     detail: str = ""
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)
 

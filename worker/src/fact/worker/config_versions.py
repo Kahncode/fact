@@ -19,7 +19,7 @@ Each round first runs `VersionOps.before_round` (a runner's `docker info`). No e
 back to a draining version makes that one current again. Only the worker that makes its versions current watches, and
 it asks again each round (`watch`: a generation's worker stops once a newer generation is recorded, so older
 generations only drain and never race on the same clones); a generation's worker records each swap and each drained
-version (`generation.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
+version (`generation_records.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
 Workers are kept per (project, build id) (`version_stacks.py`); a version clashing with another project's served one
 (home or build id) is refused before any starts, and each round starts again those of a served version that has none.
 A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is

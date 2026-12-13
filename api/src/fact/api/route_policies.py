@@ -11,7 +11,7 @@ from pathlib import Path
 
 from fact.api.app import create_app
 from fact.api.auth.guard import route_classes
-from fact.api.auth.policy import route_policies
+from fact.api.auth.mounting import route_policies
 from fact.core.settings import Settings
 from fastapi import FastAPI
 

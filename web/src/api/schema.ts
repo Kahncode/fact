@@ -27,6 +27,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artifact-writes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Artifact Written
+         * @description Wake the output streams reading a running step's `output.log`, `transcript.jsonl` or `events.jsonl` now.
+         *
+         *     Sent by a runner after a presigned upload of it: on S3 the API never sees that upload, and a stream would look at
+         *     storage only every second. Stores nothing. Another pool's run is refused (403), any other file (400).
+         */
+        post: operations["artifact_written_api_v1_artifact_writes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{key}": {
         parameters: {
             query?: never;
@@ -1792,6 +1815,9 @@ export interface paths {
         /**
          * Record Message
          * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
+         *
+         *     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
+         *     once the session waits).
          */
         put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
         post?: never;
@@ -1854,6 +1880,8 @@ export interface paths {
         /**
          * Session Status
          * @description Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.
+         *
+         *     While a turn runs, its `phase` says where it is, the agent step's own once it runs (`fact.api.session_phase`).
          */
         get: operations["session_status_api_v1_runs__run_id__session_get"];
         put?: never;
@@ -1878,6 +1906,26 @@ export interface paths {
          * @description Apply the session's current output (the workflow's apply callable); 409 when there is none to apply.
          */
         post: operations["apply_api_v1_runs__run_id__session_apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/session/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Queued
+         * @description Drop the message queued behind the running turn: it never runs. 409 when none is queued.
+         */
+        post: operations["cancel_queued_api_v1_runs__run_id__session_cancel_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1938,7 +1986,9 @@ export interface paths {
         put?: never;
         /**
          * Send Message
-         * @description Send the agent a message; 409 with the workflow's reason when the step cannot take one now (it is thinking).
+         * @description Send the agent a message; while a turn runs it is queued as the next one's (`queued`, one at most: `replaced`).
+         *
+         *     409 with the workflow's reason when the step cannot take one now (an Apply or a commit runs).
          */
         post: operations["send_message_api_v1_runs__run_id__session_messages_post"];
         delete?: never;
@@ -2598,6 +2648,14 @@ export interface components {
              * @enum {string}
              */
             method: "GET" | "PUT";
+        };
+        /**
+         * ArtifactWrite
+         * @description A running step's live output a runner just uploaded through a presigned URL.
+         */
+        ArtifactWrite: {
+            /** Key */
+            key: string;
         };
         /**
          * AttemptRuns
@@ -4161,6 +4219,24 @@ export interface components {
              */
             workflows: components["schemas"]["WorkflowOut"][];
         };
+        /**
+         * QueuedMessage
+         * @description A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.
+         */
+        QueuedMessage: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Author
+             * @default
+             */
+            author: string;
+            /** Text */
+            text: string;
+        };
         /** ReachableRepositories */
         ReachableRepositories: {
             /** App Slug */
@@ -5024,6 +5100,26 @@ export interface components {
             /** Updated At */
             updated_at: string | null;
         };
+        /**
+         * Sent
+         * @description A message taken: at once, or `queued` behind the running turn (`replaced`: instead of the one queued before).
+         */
+        Sent: {
+            /** Human Touches */
+            human_touches: number;
+            /**
+             * Queued
+             * @default false
+             */
+            queued: boolean;
+            /**
+             * Replaced
+             * @default false
+             */
+            replaced: boolean;
+            /** Run Id */
+            run_id: string;
+        };
         /** SessionIn */
         SessionIn: {
             /** Message */
@@ -5046,6 +5142,12 @@ export interface components {
             /** Provider */
             provider?: string | null;
         };
+        /**
+         * SessionPhase
+         * @description Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on.
+         * @enum {string}
+         */
+        SessionPhase: "waiting_for_slot" | "preparing_workspace" | "restoring_session" | "starting_agent" | "requesting" | "answering" | "checkpointing";
         /**
          * SessionState
          * @enum {string}
@@ -5082,11 +5184,13 @@ export interface components {
             output?: {
                 [key: string]: unknown;
             } | null;
+            phase?: components["schemas"]["SessionPhase"] | null;
             /**
              * Plan Complete
              * @default false
              */
             plan_complete: boolean;
+            queued?: components["schemas"]["QueuedMessage"] | null;
             /**
              * Reply
              * @default
@@ -6152,6 +6256,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ArtifactUrl"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    artifact_written_api_v1_artifact_writes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtifactWrite"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -9401,6 +9536,37 @@ export interface operations {
             };
         };
     };
+    cancel_queued_api_v1_runs__run_id__session_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Touched"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     commit_api_v1_runs__run_id__session_commit_post: {
         parameters: {
             query?: never;
@@ -9484,7 +9650,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Touched"];
+                    "application/json": components["schemas"]["Sent"];
                 };
             };
             /** @description Validation Error */

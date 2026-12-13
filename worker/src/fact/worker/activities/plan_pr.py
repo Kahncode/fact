@@ -1,7 +1,7 @@
 """
 The PR half of a planning session's commit (`docs/spec/08-planning.md`, The planner), in the control zone.
 
-`land_plan` (`fact.worker.activities.plan_push`) merged the default branch into each work branch and pushed it; here
+`land_plan` (`fact.worker.activities.land_plan`) merged the default branch into each work branch and pushed it; here
 the work reaches the default branch, only through a PR, whatever the workspace's git said:
 
 - `open_plan_pr` (stage `plan_pr`) opens the work branch's PR, or reuses the session's open one, waits until GitHub shows

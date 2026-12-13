@@ -109,6 +109,7 @@ def expect(rule: Rule, who: Who, case: ProjectCase) -> Outcome:
 
 TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/artifact-urls"): Rule.RUNNER,
+    ("POST", "/api/v1/artifact-writes"): Rule.RUNNER,
     ("GET", "/api/v1/artifacts/{key:path}"): Rule.READ,
     ("HEAD", "/api/v1/artifacts/{key:path}"): Rule.POOL_RUNNER,
     ("PATCH", "/api/v1/artifacts/{key:path}"): Rule.POOL_RUNNER,
@@ -216,6 +217,7 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runs/{run_id}/session/pause"): Rule.WRITE,
     ("POST", "/api/v1/runs/{run_id}/session/messages"): Rule.WRITE,
     ("PUT", "/api/v1/runs/{run_id}/session/output"): Rule.WRITE,
+    ("POST", "/api/v1/runs/{run_id}/session/cancel"): Rule.WRITE,
     ("POST", "/api/v1/runs/{run_id}/slot"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runs/{run_id}/stages/{stage_id}/attempts/{attempt}/output/{name}/stream"): Rule.ANON_READ,
     ("GET", "/api/v1/runs/{run_id}/status"): Rule.ANON_READ,

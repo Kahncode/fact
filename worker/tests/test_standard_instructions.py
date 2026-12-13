@@ -6,7 +6,8 @@ from fact.core.activity_contract import AGENT_STEP
 from fact.core.conversation import InstructionDelivery, InstructionSource, RunInstruction, StepInstruction
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.types import StepResult
-from standard_harness import FakeActivities, run_standard
+from standard_fakes import FakeActivities
+from standard_harness import run_standard
 from standard_inputs import run_input
 
 ROTATED = RunInstruction(author="Ada", at=datetime(2026, 12, 3, 9, 30, tzinfo=UTC), text="I rotated the key.")

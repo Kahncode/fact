@@ -1,5 +1,5 @@
 """
-A person's instruction into an agent step's running session (`fact.sdk.human`, Steering), on the run's runner.
+A person's instruction into an agent step's running session (`fact.sdk.steering`), on the run's runner.
 
 `deliver_steering` appends a `SteeringMessage` to the attempt's `FACT_HARNESS_STEERING` file (once: a retry finds its
 line), then follows the attempt's events file until the harness says the session took it (a `user` `message` event
