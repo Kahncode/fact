@@ -8,18 +8,25 @@ for it and the scorer's current version has not scored it (no score of that scor
   scorer appeared;
 - a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it.
 
-Oldest ended first. A run the scorer gave no scores for keeps waiting, so a later batch takes it again.
+Oldest ended first. A run the scorer gave no scores for keeps waiting, so a later batch takes it again, until
+`MAX_TRIES` scoring runs of its current version that answered (ended `succeeded` or `nothing_to_do`) were given it
+(`runs.scores_runs`): then it is left unscored, so a run the scorer always skips (one that left no result) never keeps
+starting scoring runs nor holds back the runs after it. A scoring run that failed spends no try: the failure cap holds
+its scorer task instead (`fact.api.scoring_starts`).
 """
 
+from collections import Counter
 from datetime import datetime
 from typing import Any
 
-from fact.core.enums import RunStatus, RunTrigger
+from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.models import Run, RunScore
 from fact.core.scorers import ScorerRow, sampled
 from sqlalchemy import ColumnElement, and_, exists, false, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+MAX_TRIES = 2  # answered scoring runs of the scorer's version given a run before it stops waiting
+ANSWERED = (RunOutcome.SUCCEEDED, RunOutcome.NOTHING_TO_DO)
 SCAN = 2000  # ended runs read per call at most, oldest first, before the sample is applied
 
 
@@ -39,12 +46,27 @@ def _when(each: dict[str, Any], key: str) -> datetime | None:
         return None
 
 
+async def tried_out(session: AsyncSession, scorer: ScorerRow) -> set[str]:
+    """Return the runs `MAX_TRIES` answered scoring runs of the scorer's current version were given (scored or not)."""
+    query = select(Run.scores_runs).where(
+        Run.project_id == scorer.project_id,
+        Run.task_key == scorer.task_key,
+        Run.trigger == RunTrigger.SCORE,
+        Run.status == RunStatus.FINISHED,
+        Run.outcome.in_(ANSWERED),
+        Run.config_version == scorer.version,
+    )
+    tries = Counter(run_id for given in await session.scalars(query) for run_id in given or [])
+    return {run_id for run_id, count in tries.items() if count >= MAX_TRIES}
+
+
 async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | None = None) -> list[str]:
     """Return the ids of the scorer's waiting runs, oldest ended first, at most `limit` (its `batch` by default)."""
     limit = scorer.batch if limit is None else limit
     ranges = _ranges(scorer)
     in_range = or_(*ranges) if ranges else false()
     since = Run.ended_at >= scorer.created_at if scorer.sample > 0 else false()
+    given_up = await tried_out(session, scorer)
     scored = exists().where(
         RunScore.run_id == Run.id, RunScore.scorer == scorer.name, RunScore.scorer_version == scorer.version
     )
@@ -58,6 +80,7 @@ async def waiting_runs(session: AsyncSession, scorer: ScorerRow, limit: int | No
             Run.trigger != RunTrigger.SCORE,  # a scoring run is never scored
             or_(in_range, since),
             ~scored,
+            Run.id.not_in(given_up),
         )
         .order_by(Run.ended_at, Run.id)
         .limit(SCAN)

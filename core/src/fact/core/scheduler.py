@@ -135,6 +135,9 @@ class RunRecord(_Model):
     run_id: str = ""
 
 
+UNATTENDED = (RunTrigger.SCHEDULER, RunTrigger.SCORE)  # the triggers no person starts: their failures add up
+
+
 def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tuple[bool, int, Hold | None]:
     """
     `(offered, failed_runs, hold)` for a task with these runs.
@@ -142,7 +145,7 @@ def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tupl
     Not offered: a run is in progress. A run end the scheduler does not retry holds the task by its `fact:needs-human`
     label, which such run ends add, so the history holds nothing but the failure count. A task whose last runs failed
     is offered again, held by FAILURE_CAP once `max_failed` failed in a row; the count stops at the newest run that did
-    not fail and at the newest run a person started, so Run now resets it.
+    not fail and at the newest run a person started, so Run now resets it (a scheduled or a scoring run is no one's).
     """
     if any(record.status != RunStatus.FINISHED for record in newest_first):
         return False, 0, None
@@ -151,7 +154,7 @@ def run_history_hold(newest_first: Sequence[RunRecord], max_failed: int) -> tupl
         if record.outcome != RunOutcome.FAILED:
             break
         failed += 1
-        if record.trigger != RunTrigger.SCHEDULER:  # a person started it
+        if record.trigger not in UNATTENDED:  # a person started it
             break
     return True, failed, Hold.FAILURE_CAP if failed >= max_failed else None
 

@@ -17,7 +17,7 @@ from fact.api.mirror.compute import is_marked_ready
 from fact.api.run_start import active_run_id
 from fact.api.scheduler import start_next
 from fact.api.scorer_tasks import keep_scorers
-from fact.api.scorer_waits import waiting_runs
+from fact.api.scorer_waits import MAX_TRIES, waiting_runs
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
@@ -139,6 +139,64 @@ async def test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_
         rows = list(await session.scalars(select(Run).where(Run.task_key == TASK).order_by(Run.created_at)))
     assert [row.scores_runs for row in rows] == batches
     assert {(row.trigger, row.dry) for row in rows} == {(RunTrigger.SCORE, True)}
+
+
+async def _end(client: AsyncClient, run: RunInput, outcome: str = "succeeded") -> None:
+    ended = {"status": "finished", "outcome": outcome, "ended_at": datetime.now(UTC).isoformat()}
+    ended["config_version"] = VERSION  # the version it ran, as its worker records it
+    assert (await client.patch(f"/api/v1/runs/{run.run_id}", json=ended)).status_code == HTTPStatus.OK
+
+
+async def _score_past_runs(client: AsyncClient) -> None:
+    window = {"start": (FIRST - timedelta(hours=1)).isoformat(), "end": (FIRST + timedelta(hours=1)).isoformat()}
+    asked = await client.post(f"/api/v1/projects/{PROJECT}/scorers/{SCORER}/score", json=window)
+    assert asked.status_code == HTTPStatus.OK, asked.text
+
+
+async def test_a_run_left_unscored_is_taken_by_the_next_batch_until_its_tries_are_spent(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    runs = await _ended_runs(app, 3)
+    scorer = await _scorer(app)
+    await _score_past_runs(client)
+    score = [{"name": "quality", "value": 1, "scorer": SCORER, "scorer_version": VERSION}]
+
+    first = _scoring(temporal)[-1]
+    assert first.scores_runs == runs
+    for scored in (runs[0], runs[2]):  # the scorer left runs[1] out of its answer
+        assert (await client.put(f"/api/v1/runs/{scored}/scores", json=score)).status_code == HTTPStatus.OK
+    await _end(client, first)
+
+    batches = [run.scores_runs for run in _scoring(temporal)]
+    assert batches == [runs, [runs[1]]]  # the next batch takes it again
+    for _ in range(MAX_TRIES - 1):
+        await _end(client, _scoring(temporal)[-1])  # skipped again
+
+    assert len(_scoring(temporal)) == MAX_TRIES  # its tries spent: it no longer waits, nothing starts on it
+    assert (await start_next(app.state, POOL)).started == []
+    async with app.state.sessions() as session:
+        assert await waiting_runs(session, await session.merge(scorer)) == []
+
+
+async def test_failing_scoring_runs_stop_starting_at_the_failure_cap(
+    app: FastAPI, client: AsyncClient, temporal: FakeTemporal
+) -> None:
+    await _hold_issues(app)
+    await _ended_runs(app, 2)
+    await _scorer(app)
+    await _score_past_runs(client)
+    cap = app.state.settings.concurrency.max_failed_runs
+
+    for _ in range(cap):
+        await _end(client, _scoring(temporal)[-1], "failed")  # the scorer raised: nothing scored
+
+    assert len(_scoring(temporal)) == cap  # held: no run after the cap's, however often the pool fills
+    assert (await start_next(app.state, POOL)).started == []
+    async with app.state.sessions() as session:
+        task = await store.find(session, TASK)
+        assert task is not None
+        assert "fact:needs-human" in task.labels  # held as every task: a person's Done releases it
 
 
 async def test_a_scoring_run_never_starts_while_a_ready_task_waits(app: FastAPI, temporal: FakeTemporal) -> None:
