@@ -21,10 +21,36 @@ LIVE_MANIFEST = [
     {"id": "wait_for_review", "label": "Wait for review", "executor": "github"},
 ]
 SESSION = "seed-live-session"
-# fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows
+# fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows: its notices too, a row of
+# each look (info, warning, error, unknown) for the themes scenario
 EVENTS = [
     {"event": "message", "role": "user", "text": "Fix the widget."},
     {"event": "session", "session_id": SESSION},
+    {
+        "event": "notice",
+        "notice_type": "compaction",
+        "severity": "info",
+        "text": "Context compacted · 182K → 41K tokens",
+    },
+    {
+        "event": "notice",
+        "notice_type": "api_retry",
+        "severity": "warning",
+        "text": "Rate limited · retrying in 30 s (attempt 2 of 10)",
+    },
+    {
+        "event": "notice",
+        "notice_type": "rate_limit",
+        "severity": "error",
+        "text": "Usage limit reached (five-hour) · resets 2026-12-13 15:00 UTC",
+    },
+    {
+        "event": "notice",
+        "notice_type": "unknown",
+        "severity": "info",
+        "text": "Not understood yet: system/vcs_state_changed",
+        "native_type": "system/vcs_state_changed",
+    },
     {"event": "message", "role": "assistant", "text": "Reading the widget."},
 ]
 # what the step's session received, as the agent step and the workflow record it (`fact.core.conversation.StepInstruction`)

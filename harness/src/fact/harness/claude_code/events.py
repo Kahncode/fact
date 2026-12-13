@@ -5,7 +5,8 @@ The session id once known; the agent's text as it is written from the main sessi
 (`stream_event` text deltas, `--include-partial-messages`), then its text and tool calls whole from `assistant`
 messages, tool results from `user` ones, each a subagent's naming the tool call it runs under (`parent_id`, the
 stream's `parent_tool_use_id`); the session's folder (`cwd`, from its `init` message) with its id; the usage so far each time it changes (what a step cut short records); a
-progress line per `result` (a session Claude Code woke again sends one per part).
+progress line per `result` (a session Claude Code woke again sends one per part); and the session's notices
+(compaction, rate limits, retries, background tasks, native types not translated yet: `fact.harness.claude_code.notices`).
 """
 
 import json
@@ -22,6 +23,7 @@ from fact.core.harness_protocol import (
 )
 from fact.core.types import Usage
 from fact.harness.claude_code.collector import Collector, part
+from fact.harness.claude_code.notices import NoticeTranslator
 from pydantic import BaseModel
 
 
@@ -34,6 +36,7 @@ class EventTranslator:
         self._cwd: str | None = None
         self._usage: Usage | None = None
         self._results = 0
+        self._notices = NoticeTranslator()
 
     def events(self, message: dict[str, Any]) -> list[BaseModel]:
         out: list[BaseModel] = []
@@ -62,6 +65,7 @@ class EventTranslator:
             cost = "unknown" if p.cost_usd is None else f"${p.cost_usd:.4f}"
             text = f"result {self._results}: {p.stop_reason}, {p.num_turns} turns, session cost {cost}"
             out.append(ProgressEvent(text=text))
+        out += self._notices.events(message)
         return out
 
 

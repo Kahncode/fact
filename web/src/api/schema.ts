@@ -1815,6 +1815,9 @@ export interface paths {
         /**
          * Record Message
          * @description Add a message to the run's task's conversation, once per key: recording it again returns the first.
+         *
+         *     A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
+         *     once the session waits).
          */
         put: operations["record_message_api_v1_runs__run_id__messages__key__put"];
         post?: never;

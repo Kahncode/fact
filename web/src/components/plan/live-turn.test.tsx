@@ -146,3 +146,38 @@ test("a running turn's reply grows by each batch the stream sends", async () => 
     expect(await screen.findByText(written)).toBeInTheDocument();
   }
 });
+
+test("a running turn shows what happens to its session, such as a compaction, among what it did", async () => {
+  let send: ((text: string) => void) | undefined;
+  server.use(
+    sse<{ output: string }>(STREAM, ({ client }) => {
+      send = (text) => {
+        client.send({
+          event: "output",
+          id: String(text.length),
+          data: JSON.stringify({ offset: text.length, text }),
+        });
+      };
+    }),
+  );
+  renderWithRouter(
+    <ol>
+      <LiveTurn run={RUN} stageId="plan" project="acme" />
+    </ol>,
+  );
+  await expect.poll(() => send).toBeDefined();
+
+  act(() => {
+    send?.(
+      line({ event: "tool_call", id: "t1", name: "Read", input: {} }) +
+        line({
+          event: "notice",
+          notice_type: "compaction",
+          text: "Context compacted · 182K → 41K tokens",
+        }),
+    );
+  });
+
+  expect(await screen.findByText("Context compacted · 182K → 41K tokens")).toBeInTheDocument();
+  expect(screen.getByText("Read")).toBeInTheDocument();
+});

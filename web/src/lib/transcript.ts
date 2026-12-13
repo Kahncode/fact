@@ -1,5 +1,5 @@
 // An agent step's transcript (fact's transcript events, one per line of `events.jsonl`: the harness protocol's
-// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session` and `progress`; docs/spec/09-runners-and-harnesses.md,
+// `message`, `text_delta`, `tool_call`, `tool_result`, `usage`, `session`, `progress` and `notice`; docs/spec/09-runners-and-harnesses.md,
 // Harnesses) as what the Step output view shows (docs/spec/11-ui-and-notifications.md, Pages, refined: Step output):
 // the session's messages in full, the tool activity between two messages folded into one work row, and the usage it
 // reported last. Every harness writes the same events, so every session shows the same way; the harness's own output
@@ -8,7 +8,9 @@
 // place, under the same key; the stored file keeps no deltas, only a step followed live sends them.
 // A subagent's `message`, `tool_call` and `tool_result` name the tool call it runs under (`parent_id`): the first one
 // turns that call into a `subagent` item in its agent's items, its own transcript nested to any depth. The `session`
-// event's `cwd` is the workspace root, which Files edited shows paths relative to.
+// event's `cwd` is the workspace root, which Files edited shows paths relative to. A `notice` (something that happened
+// to the session: a compaction, a rate limit, a retry, a background task, a native line not understood yet) is a row of
+// its own in its agent's items, between the work rows.
 
 export type TranscriptEvent = Record<string, unknown>;
 
@@ -44,8 +46,37 @@ export interface Answer {
   durationMs: number | undefined;
 }
 
+export type NoticeType = "compaction" | "rate_limit" | "api_retry" | "background_task" | "unknown";
+export type NoticeSeverity = "info" | "warning" | "error";
+
+/** Something that happened to a session rather than in its conversation (the harness protocol's `notice`). */
+export interface Notice {
+  noticeType: NoticeType;
+  severity: NoticeSeverity;
+  text: string;
+  /** An `unknown` notice's native line type, such as `system/vcs_state_changed`. */
+  nativeType: string | undefined;
+}
+
+const NOTICE_TYPES: readonly NoticeType[] = [
+  "compaction",
+  "rate_limit",
+  "api_retry",
+  "background_task",
+  "unknown",
+];
+
+/** A `notice` event as a notice; an unknown notice type reads as `unknown`, an unknown severity as `info`. */
+export function toNotice(event: TranscriptEvent): Notice {
+  const noticeType = NOTICE_TYPES.find((t) => t === event.notice_type) ?? "unknown";
+  const severity =
+    event.severity === "warning" || event.severity === "error" ? event.severity : "info";
+  return { noticeType, severity, text: str(event.text) ?? "", nativeType: str(event.native_type) };
+}
+
 export type Item =
   | { itemType: "text"; key: string; role: "agent" | "user"; text: string }
+  | { itemType: "notice"; key: string; notice: Notice }
   | { itemType: "work"; key: string; calls: ToolCall[] }
   | { itemType: "subagent"; key: string; agent: Agent };
 
@@ -130,6 +161,12 @@ class Builder {
       case "tool_result":
         this.toolResult(event);
         break;
+      case "notice": {
+        const agent = this.agent(event);
+        this.open.delete(agent); // the tool activity after it folds into a row of its own
+        agent.items.push({ itemType: "notice", key: this.key(), notice: toNotice(event) });
+        break;
+      }
       case "usage": {
         const usage = record(event.usage);
         if (usage) this.main.usage = toUsage(usage);

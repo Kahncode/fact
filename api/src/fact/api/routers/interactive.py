@@ -19,6 +19,7 @@ from fact.api.auth.resolvers import by_run
 from fact.api.auth.scope import require_run_pool
 from fact.api.authors import author_of
 from fact.api.deps import get_session
+from fact.api.events import ChangeType, changed
 from fact.api.routers.human import WORKER_TIMEOUT, Touched, rpc_error, run_handle, touch
 from fact.api.session_phase import with_agent_phase
 from fact.core.conversation import AUTHOR_MAX_CHARS, MESSAGE_MAX_CHARS, AuthorType, MessageSource
@@ -216,7 +217,12 @@ async def session_status(run_id: str, request: Request, session: Session) -> Ses
 async def record_message(
     run_id: str, key: Key, body: RecordedMessageIn, request: Request, session: Session
 ) -> MessageOut:
-    """Add a message to the run's task's conversation, once per key: recording it again returns the first."""
+    """
+    Add a message to the run's task's conversation, once per key: recording it again returns the first.
+
+    A new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it
+    once the session waits).
+    """
     run = await session.get(Run, run_id)
     if run is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Unknown run: {run_id}")
@@ -225,6 +231,7 @@ async def record_message(
     if row is None:
         row = TaskMessage(project_id=run.project_id, task_key=run.task_key, run_id=run_id, key=key, **body.model_dump())
         session.add(row)
+        changed(session, ChangeType.RUN, [run_id], run.project_id)  # the page showing its conversation reads it again
         try:
             await session.commit()
         except IntegrityError:  # the same message recorded at the same moment: the first one stands

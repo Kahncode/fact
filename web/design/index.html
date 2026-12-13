@@ -246,6 +246,10 @@ noscript { display: block; padding: 24px; }
 .fx-instr { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); font-size: 14px; line-height: 20px; }
 .fx-instr.queued { border-style: dashed; } .fx-instr .meta { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted-foreground); font-size: 12px; line-height: 18px; } .fx-instr .meta b { color: var(--foreground); font-weight: 500; }
 .fx-instr .text { overflow-x: auto; white-space: pre; padding-bottom: 4px; }
+.fx-notice { display: flex; align-items: baseline; gap: 8px; padding: 2px 8px; border: 1px solid transparent; border-radius: var(--radius); background: var(--paper-sunken); color: var(--muted-foreground); font: 12px/18px var(--font-mono); }
+.fx-notice.warning { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--ink); }
+.fx-notice.error { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
+.fx-notice.unknown { background: none; border: 1px dashed var(--border); }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
@@ -904,6 +908,14 @@ uv run pytest core/tests</pre></div>
         <div class="fx-node todo"><span class="n"><i class="fx-dot queued"></i>Review</span><span class="m">not started</span></div>
       </div>
       <pre class="fx-log"></pre>
+      <span class="cap">Notice rows (<code>NoticeRow</code>): what happened to the session, between the transcript's rows and in planning's live turn; a warning on the waiting tint, an error in the failed colour, one not understood yet dashed with its native type</span>
+      <div class="stack" style="gap:4px;max-width:520px">
+        <div class="fx-notice"><span aria-hidden="true">⟲</span>Context compacted · 182K → 41K tokens</div>
+        <div class="fx-notice warning"><span aria-hidden="true">↻</span>Rate limited · retrying in 30 s (attempt 2 of 10)</div>
+        <div class="fx-notice"><span aria-hidden="true">▶</span>Background task started: pnpm e2e (task 4)</div>
+        <div class="fx-notice error"><span aria-hidden="true">◷</span>Usage limit reached (five-hour) · resets 15:00 UTC</div>
+        <div class="fx-notice unknown"><span aria-hidden="true">?</span>Not understood yet: system/vcs_state_changed</div>
+      </div>
       <span class="cap">Instructions: queued on the run page (dashed), received in a step's Instructions tab; a long line scrolls sideways, never breaks mid-token</span>
       <ul class="stack" style="gap:8px;list-style:none;padding:0;margin:0;max-width:520px">
         <li class="fx-instr queued"><span class="meta"><b>octo</b><span>2 minutes ago</span></span><div class="text">Keep the public API as it is.</div></li>

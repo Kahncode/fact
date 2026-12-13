@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { background, RAISED, screenshot, THEMES, withSystemTheme } from "./theme-helpers";
+import { background, RAISED, screenshot, SUNKEN, THEMES, withSystemTheme } from "./theme-helpers";
 
 // The run graph, a step's log and filed tasks, and the Insights charts in both themes (as `themes.spec.ts`).
 
@@ -22,6 +22,17 @@ for (const theme of THEMES) {
     const output = page.getByRole("complementary", { name: "Step Implement" }).getByRole("region", {
       name: "Output",
     });
+    // the transcript's notice rows (`NoticeRow`): a compaction, a retry, a refused limit, a line not understood yet
+    await expect(output.getByText("Context compacted · 182K → 41K tokens")).toBeVisible();
+    await expect(output.getByText("Not understood yet: system/vcs_state_changed")).toBeVisible();
+    const fill = (text: string) =>
+      output
+        .locator("[data-notice-type]")
+        .filter({ hasText: text })
+        .evaluate((element) => getComputedStyle(element).backgroundColor);
+    expect(await fill("Context compacted")).toBe(SUNKEN[theme]);
+    expect(await fill("Usage limit reached")).not.toBe(SUNKEN[theme]);
+    await screenshot("step-notices", theme, await page.screenshot());
     await output.getByRole("tab", { name: "log" }).click();
     await expect(output).toContainText("session started");
     await screenshot("run", theme, await page.screenshot());
