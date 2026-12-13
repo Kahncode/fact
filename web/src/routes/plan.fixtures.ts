@@ -97,6 +97,8 @@ const MESSAGES: Schemas["MessageOut"][] = [
   },
 ];
 export const OK = { run_id: "r1", human_touches: 1 };
+/** What Send answers: taken at once, not queued. */
+export const SENT = { ...OK, queued: false, replaced: false };
 export const STARTED = {
   project: "acme",
   run_id: "r2",
@@ -143,7 +145,7 @@ export function serve(
     }),
     http.post("/api/v1/runs/{run_id}/session/messages", async ({ request, response }) => {
       sent.push((await request.json()).text);
-      return response(200).json(OK);
+      return response(200).json(SENT);
     }),
     ...(["commit", "pause"] as const).map((action) =>
       http.post(`/api/v1/runs/{run_id}/session/${action}`, ({ response }) => {

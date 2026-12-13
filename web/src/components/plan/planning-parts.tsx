@@ -52,6 +52,13 @@ export function PlanGuide({
     );
   }
   if (session?.state === "committing") return <Callout>Committing the plan…</Callout>;
+  if (session?.state === "thinking") {
+    return (
+      <Callout>
+        The planner is working. A message you send now waits in the conversation and goes next.
+      </Callout>
+    );
+  }
   if (session?.state !== "waiting") {
     return <Callout>The planner is working. Your message can go once it answers.</Callout>;
   }

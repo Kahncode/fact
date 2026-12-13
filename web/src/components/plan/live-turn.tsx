@@ -5,13 +5,15 @@ import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
 import { NoticeRow } from "@/components/output/notice-row";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
+import { phaseLabel, type SessionPhase } from "@/lib/session-phase";
 import { useSessionCopy } from "@/lib/session-variant";
 import { buildTranscript, parseEvent, type Item } from "@/lib/transcript";
 
-// The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as the tools it
-// uses and, once it writes, its reply growing as its text deltas arrive, laid out as the conversation's agent message
-// that replaces it once the turn records the reply, so the text stays where it is. What happens to the session meanwhile
-// (a compaction, a rate limit, a retry) shows as its notice row among the last few things it did.
+// The planner's turn while it runs: where it is (`SessionStatus.phase`: the slot, the workspace, the agent starting,
+// its first words, the checkpoint), then its step's transcript followed live (`useOutputStream`), shown as the tools
+// it uses and, once it writes, its reply growing as its text deltas arrive, laid out as the conversation's agent
+// message that replaces it once the turn records the reply, so the text stays where it is. What happens to the session
+// meanwhile (a compaction, a rate limit, a retry) shows as its notice row among the last few things it did.
 
 type Run = Schemas["RunDetail"];
 
@@ -59,9 +61,12 @@ export function LiveTurn({
   stageId,
   since,
   project,
+  phase,
 }: {
   run: Run;
   stageId: string;
+  /** Where the turn is; none from a workflow that does not say. */
+  phase?: SessionPhase | null | undefined;
   /** When the conversation's last message was recorded: a step started before it is an earlier turn's. */
   since?: string | undefined;
   project?: string | undefined;
@@ -74,7 +79,7 @@ export function LiveTurn({
         <b className="font-medium">{copy.agent}</b>
         <span className="inline-flex items-center gap-1 self-center text-xs text-muted-foreground">
           <Icon name="agent" />
-          Thinking…
+          {phaseLabel(phase, copy.agent)}…
         </span>
       </span>
       {step && <Streamed step={step} project={project} />}
