@@ -37,9 +37,10 @@ from fact.core.github import (
 )
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Repository, Run, RunOutputRow
+from fact.core.models import Project, Repository, Run, RunOutputRow
 from fact.core.onboarding import OnboardingChoices
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import internal_key
 from fact.core.types import CHANGE_SET_KEY
 from sqlalchemy import delete, func, select

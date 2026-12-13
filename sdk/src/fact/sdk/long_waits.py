@@ -23,8 +23,9 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION, SessionFileInput
+    from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION
     from fact.core.artifacts import session_key
+    from fact.core.session_inputs import SessionFileInput
     from fact.core.types import WorkspaceHandle
     from fact.sdk.component import Component
 

@@ -14,7 +14,7 @@ from fact.api.mirror.store import find, remove, upsert
 from fact.api.mirror.trust import judge
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import parse_key
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -51,14 +51,9 @@ from typing import TYPE_CHECKING, Any, Literal
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        DESCRIBE_CHANGE_SET,
-        ChangeSetFacts,
-        CriterionResult,
-        DescribeChangeSetInput,
-        MergeResult,
-        PRDescription,
-    )
+    from fact.core.activity_contract import DESCRIBE_CHANGE_SET
+    from fact.core.activity_inputs import CriterionResult
+    from fact.core.change_set_inputs import ChangeSetFacts, DescribeChangeSetInput, MergeResult, PRDescription
     from fact.core.classification import ClassifyRules
     from fact.core.enums import StepExecutor
     from fact.core.types import MergeMethod, PRRef, RunOutput

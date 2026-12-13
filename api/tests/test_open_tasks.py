@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 
 from fact.api.routers.open_tasks import BODY_START_CHARS
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 

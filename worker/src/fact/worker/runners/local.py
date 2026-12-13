@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from pathlib import Path
 
 from fact.core.activity_contract import machine_queue, runner_queue
+from fact.core.light_sandbox import SESSION_MARKER
 from fact.core.live_sessions import end_all
 from fact.core.logging import get_logger
 from fact.core.pools import DEFAULT_POOL
@@ -154,6 +155,8 @@ class LocalRunner(LocalClones):
     async def _prepare(self, spec: WorkspaceSpec, root: Path) -> WorkspaceHandle:
         await self._remove(root)  # a retry after a crash mid-prepare finds this run's own half-made workspace
         root.mkdir(parents=True, exist_ok=True)  # noqa: ASYNC240 - one directory, instant
+        if spec.chat:  # a chat's session folder: removed at every end of its run, and by a runner that starts after it
+            (root / SESSION_MARKER).touch()
         repos: dict[str, str] = {}
         branches: dict[str, str] = {}
         try:

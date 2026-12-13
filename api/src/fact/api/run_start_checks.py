@@ -9,10 +9,11 @@ from fact.api.run_counts import run_histories
 from fact.api.run_start import FoundTask
 from fact.api.task_ref import TaskReadError
 from fact.api.task_sources import key_source
+from fact.core.config_files import ConfigError
 from fact.core.holds import NEEDS_HUMAN, RELEASE_HINT
 from fact.core.logging import get_logger
 from fact.core.pools import RunnerPoolSettings, find_pool
-from fact.core.project_config import ConfigError, project_pool
+from fact.core.project_config import project_pool
 from fact.core.scheduler import run_history_hold
 from fact.core.settings import Settings
 from fact.core.tasks import is_session_task

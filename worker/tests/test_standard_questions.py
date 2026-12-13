@@ -22,11 +22,11 @@ from fact.core.activity_contract import (
     SAVE_SESSION,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_ANSWER,
-    CheckpointResult,
-    Comment,
 )
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import GateDecision
+from fact.core.git_inputs import CheckpointResult
+from fact.core.review_inputs import Comment
 from fact.core.types import RunResult
 from gate_harness import answer as answer_gate
 from gate_harness import until_status

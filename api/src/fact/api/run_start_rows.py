@@ -6,8 +6,10 @@ from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
-from fact.core.models import MirroredTask, Project, Run, new_id
-from fact.core.settings import ProjectRef
+from fact.core.model_columns import new_id
+from fact.core.models import Project, Run
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fastapi import HTTPException, status
 from sqlalchemy import select

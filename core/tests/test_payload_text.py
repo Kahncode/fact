@@ -1,4 +1,4 @@
-from fact.core.types import CUT_MARKER, cut_text, limit_text
+from fact.core.payload_text import CUT_MARKER, cut_text, limit_text
 
 
 def test_limit_text_short_unchanged() -> None:

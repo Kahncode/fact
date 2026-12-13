@@ -13,7 +13,8 @@ home clone. Its `project.yaml` has no runner pool a person edits: its runs use t
 from pathlib import Path
 from urllib.parse import urlparse
 
-from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings_sections import ProjectRef
 
 SYSTEM_PREFIX = "_"  # what starts the name of each of the system's own entities, and no name a person chooses
 FACTORY_PROJECT = f"{SYSTEM_PREFIX}factory"

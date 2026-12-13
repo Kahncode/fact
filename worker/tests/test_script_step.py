@@ -6,16 +6,10 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from fact.core.activity_contract import (
-    NOTIFY,
-    OPEN_CHANGE_SET,
-    PREPARE_WORKSPACE,
-    RECORD_OUTPUT,
-    SCRIPT_STEP,
-    ScriptStepInput,
-)
+from fact.core.activity_contract import NOTIFY, OPEN_CHANGE_SET, PREPARE_WORKSPACE, RECORD_OUTPUT, SCRIPT_STEP
 from fact.core.enums import NotificationType, OutputType, RunOutcome, StepOutcome
 from fact.core.settings import Settings
+from fact.core.step_inputs import ScriptStepInput
 from fact.core.types import RunResult, StepResult, WorkspaceHandle
 from fact.sdk.script import REPORT_SLACK
 from fact.worker.activities.control import ControlActivities

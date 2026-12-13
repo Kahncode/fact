@@ -11,7 +11,8 @@ from fact.api.project_problem_state import state_of
 from fact.api.project_problems import KEPT, KEPT_TYPES, ProjectProblem, problems_of
 from fact.core.enums import ProjectStatus
 from fact.core.logging import get_logger
-from fact.core.models import Notification, Project, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Project
 from fact.core.settings import Settings
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

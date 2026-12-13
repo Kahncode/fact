@@ -4,8 +4,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import FileFollowUpsInput, OpenTasksInput
-from fact.core.follow_ups import CoveredFollowUp, FollowUpAppend
+from fact.core.follow_ups import CoveredFollowUp, FileFollowUpsInput, FollowUpAppend, OpenTasksInput
 from fact.worker.activities import task_status
 from follow_ups_env import IDEA, FakeWriter, _activities, _file_twice, _spec, _step
 

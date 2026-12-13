@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from fact.api.pool_advisory import AdvisoryLease
-from fact.core.models import PoolLock
+from fact.core.scheduler_models import PoolLock
 from sqlalchemy import delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

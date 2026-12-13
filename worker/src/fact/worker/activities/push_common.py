@@ -9,8 +9,8 @@ whether an activity runs its last attempt (`last_attempt`).
 from dataclasses import dataclass
 
 import httpx
-from fact.core.activity_contract import CheckpointResult
 from fact.core.enums import StepOutcome
+from fact.core.git_inputs import CheckpointResult
 from fact.core.github import GitHubError
 from fact.core.logging import get_logger
 from fact.core.types import RepoCheckout

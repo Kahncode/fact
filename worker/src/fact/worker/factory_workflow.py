@@ -11,13 +11,8 @@ from temporalio import workflow
 from temporalio.common import RetryPolicy
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        FACTORY_QUEUE,
-        FIRE_SCHEDULE,
-        FIRE_SCHEDULED_TASK,
-        HEARTBEAT_TIMEOUT,
-        spec_for,
-    )
+    from fact.core.activity_contract import FACTORY_QUEUE, FIRE_SCHEDULE, FIRE_SCHEDULED_TASK
+    from fact.core.activity_specs import HEARTBEAT_TIMEOUT, spec_for
 
 
 @workflow.defn(name=FIRE_SCHEDULE)

@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find, link_runs
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import internal_key, parse_key
 from fact.core.types import Priority, TaskType
 from sqlalchemy.ext.asyncio import AsyncSession

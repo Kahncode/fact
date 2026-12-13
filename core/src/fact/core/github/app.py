@@ -5,15 +5,21 @@ Token values are never logged and never appear in `repr()`.
 """
 
 import asyncio
-import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
 
 import httpx
 import jwt
+from fact.core.github.app_models import (
+    AppInfo,
+    BotIdentity,
+    GitHubAppConfigError,
+    Installation,
+    InstallationToken,
+    split_full_name,
+)
+from fact.core.github.app_repositories import GitHubAppRepositories
 from fact.core.github.authorship import bot_login
 from fact.core.github.client import GitHubError, github_client, revoke_token
 from fact.core.github.etags import ETagCache
@@ -23,46 +29,8 @@ from fact.core.settings import Settings, config_file, get_settings
 JWT_BACKDATE = timedelta(seconds=60)  # tolerate clock drift with GitHub
 JWT_LIFETIME = timedelta(minutes=9)  # GitHub caps App JWTs at 10 minutes
 TOKEN_REFRESH_MARGIN = timedelta(minutes=5)
-PAGE_SIZE = 100  # GitHub's largest page
-
-_FULL_NAME = re.compile(r"^[A-Za-z0-9-]+/(?!\.\.?$)[A-Za-z0-9._-]+$")
 
 log = get_logger(__name__)
-
-
-class GitHubAppConfigError(GitHubError):
-    """The App ID or private key is missing or unreadable."""
-
-
-@dataclass(frozen=True)
-class Installation:
-    id: int
-    account: str
-
-
-@dataclass(frozen=True)
-class InstallationToken:
-    token: str = field(repr=False)
-    expires_at: datetime
-    installation: Installation
-    # what the installation granted the token, such as `{"contents": "write"}`, as GitHub answered the mint
-    permissions: Mapping[str, str] = field(default_factory=dict, compare=False)
-
-
-@dataclass(frozen=True)
-class AppInfo:
-    id: int
-    slug: str
-    name: str
-
-
-@dataclass(frozen=True)
-class BotIdentity:
-    """Commit author for fact[bot]: `name` is `<slug>[bot]`, `email` its GitHub noreply address."""
-
-    slug: str
-    name: str
-    email: str
 
 
 def _utcnow() -> datetime:
@@ -73,16 +41,7 @@ def _parse_time(value: str) -> datetime:
     return datetime.fromisoformat(value)
 
 
-def split_full_name(full_name: str) -> tuple[str, str]:
-    """Validate `owner/repo` and split it; `ValueError` if it is not one."""
-    if not _FULL_NAME.match(full_name):
-        msg = f"repository must be 'owner/repo', got {full_name!r}"
-        raise ValueError(msg)
-    owner, _, repo = full_name.partition("/")
-    return owner, repo
-
-
-class GitHubApp:
+class GitHubApp(GitHubAppRepositories):
     """
     Authenticates as the fact GitHub App.
 
@@ -246,53 +205,12 @@ class GitHubApp:
         """Revoke an installation token this App minted (`fact.core.github.client.revoke_token`)."""
         await revoke_token(token, api_url=self.api_url, transport=self._transport)
 
-    async def is_public(self, full_name: str) -> bool:
-        """
-        Read now whether `owner/repo` is public on GitHub, through an installation token for it; nothing is cached.
-
-        `GitHubError` (or an `httpx.HTTPError`) when the App cannot read it.
-        """
-        owner, repo = split_full_name(full_name)
-        token = await self.installation_token(full_name)
-        async with self.api_client(token.token) as client:
-            body = (await client.get(f"/repos/{owner}/{repo}")).json()
-        return body.get("private") is False and body.get("visibility", "public") == "public"
-
     async def _shared_installation(self, full_names: Sequence[str]) -> Installation:
         installations = [await self.installation(name) for name in full_names]
         if any(i.id != installations[0].id for i in installations):
             msg = f"{', '.join(full_names)} are not all in one installation of the App; one token cannot reach them"
             raise GitHubError(msg)
         return installations[0]
-
-    async def reachable_repositories(self) -> list[str]:
-        """
-        List every repository the App can reach, `owner/repo` sorted case-insensitively, across its installations.
-
-        Each installation is listed with a token of its own, minted for this listing with only metadata read. An
-        installation that cannot be listed (suspended, or its token refused) is logged and skipped; `GitHubError`
-        only when every installation fails.
-        """
-        async with self.api_client(self.app_jwt()) as client:
-            installations = await _pages(client, "/app/installations", None)
-        names: list[str] = []
-        failures: list[GitHubError | httpx.HTTPError] = []
-        for installation in installations:
-            try:
-                names += await self._installation_repositories(installation["id"])
-            except (GitHubError, httpx.HTTPError) as exc:
-                log.warning("github installation not listed", installation_id=installation["id"], error=str(exc))
-                failures.append(exc)
-        if failures and len(failures) == len(installations):
-            raise failures[0]
-        return sorted(set(names), key=str.lower)
-
-    async def _installation_repositories(self, installation_id: int) -> list[str]:
-        async with self.api_client(self.app_jwt()) as client:
-            body = {"permissions": {"metadata": "read"}}
-            answer = (await client.post(f"/app/installations/{installation_id}/access_tokens", json=body)).json()
-        async with self.api_client(answer["token"]) as client:
-            return [r["full_name"] for r in await _pages(client, "/installation/repositories", "repositories")]
 
     async def bot_identity(self) -> BotIdentity:
         """
@@ -307,19 +225,6 @@ class GitHubApp:
                 user = (await client.get(f"/users/{name}")).json()
             self._bot = BotIdentity(slug=info.slug, name=name, email=f"{user['id']}+{name}@users.noreply.github.com")
         return self._bot
-
-
-async def _pages(client: httpx.AsyncClient, path: str, key: str | None) -> list[dict[str, Any]]:
-    """GET every page of a GitHub list, its items at the top level or under `key`."""
-    items: list[dict[str, Any]] = []
-    page = 1
-    while True:
-        body = (await client.get(path, params={"per_page": PAGE_SIZE, "page": page})).json()
-        found = body if key is None else body[key]
-        items += found
-        if len(found) < PAGE_SIZE:
-            return items
-        page += 1
 
 
 _SHARED: dict[tuple[str | None, str | None, bool, str], GitHubApp] = {}

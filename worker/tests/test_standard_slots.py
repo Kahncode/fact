@@ -2,9 +2,10 @@
 
 from datetime import UTC, datetime
 
-from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI, WAIT_FOR_REVIEW, Comment
+from fact.core.activity_contract import AGENT_STEP, RECORD_RUN_SLOT, WAIT_FOR_CI, WAIT_FOR_REVIEW
 from fact.core.enums import RunOutcome, StepOutcome
 from fact.core.gates import SLOT_GRANTED
+from fact.core.review_inputs import Comment
 from fact.core.types import RunResult, StepResult
 from fact.sdk.slots import WAITING_FOR_SLOT
 from gate_harness import until_status

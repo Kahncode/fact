@@ -29,9 +29,10 @@ from fact.core.enums import StepStatus
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION
 from fact.core.gates import WorkflowStatus
 from fact.core.github import GitHubError
-from fact.core.models import MirroredTask, Notification, Project, Run, Step
+from fact.core.models import Notification, Project, Run, Step
 from fact.core.pools import pool_key
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from pydantic import SecretStr
 from sqlalchemy import select

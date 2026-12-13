@@ -3,7 +3,8 @@
 import pytest
 from fact.core.enums import StepOutcome
 from fact.core.follow_ups import FollowUp, OpenTask, OpenTasks
-from fact.core.types import UNTRUSTED_CLOSE, UNTRUSTED_OPEN, StepResult
+from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
+from fact.core.types import StepResult
 from fact.sdk.follow_up_dedupe import dedupe_context, parse_dedupe, sort_follow_ups
 
 FOLLOW_UPS = [FollowUp(title=f"Item {n}", body=f"Body {n}.") for n in (1, 2, 3)]

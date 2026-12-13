@@ -13,7 +13,7 @@ import httpx
 import pytest
 from fact.api.mirror import refresh
 from fact.api.mirror.compute import load
-from fact.core.activity_contract import ReportStatusInput
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.github import app as github_app
 from fact.core.local_auth import auth_headers
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings

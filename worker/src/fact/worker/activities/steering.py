@@ -10,13 +10,9 @@ harness and the worker: a worker restart between the signal and the delivery nei
 
 import asyncio
 
-from fact.core.activity_contract import (
-    DELIVER_STEERING,
-    STEERING_DELIVERED,
-    DeliverSteeringInput,
-    SteeringDeliveredInput,
-)
+from fact.core.activity_contract import DELIVER_STEERING, STEERING_DELIVERED
 from fact.core.harness_protocol import SteeringMessage
+from fact.core.step_inputs import DeliverSteeringInput, SteeringDeliveredInput
 from fact.core.types import WorkspaceHandle
 from fact.worker import harness_files
 from fact.worker.harness_files import EventsFollower, delivered_steering

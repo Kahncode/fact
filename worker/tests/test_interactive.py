@@ -5,14 +5,11 @@ Turns resume one session, and every message joins the conversation (the idle win
 """
 
 import pytest
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    CHECKPOINT,
-    AgentStepInput,
-    CheckpointResult,
-)
+from fact.core.activity_contract import AGENT_STEP, CHECKPOINT
 from fact.core.conversation import AuthorType, MessageSource
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState
+from fact.core.git_inputs import CheckpointResult
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from gate_harness import until_status
 from interactive_env import Turns, _act, _waiting

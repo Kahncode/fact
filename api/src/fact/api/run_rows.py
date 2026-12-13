@@ -37,7 +37,8 @@ from fact.api.run_schemas import CurrentStage, OutputOut, RunOut, RunPR, RunRow
 from fact.api.run_totals import seconds_between
 from fact.api.tracker_links import task_url
 from fact.core.enums import OutputType, RunOutcome, RunStatus, StartedBy, StepStatus
-from fact.core.models import MirroredTask, Project, Run, Step
+from fact.core.models import Project, Run, Step
+from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import ColumnElement, Select, case, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession

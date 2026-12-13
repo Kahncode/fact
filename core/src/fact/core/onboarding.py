@@ -13,7 +13,7 @@ What the factory's `onboard` workflow reads, decides with and writes (`12-integr
 from enum import StrEnum
 from typing import Literal
 
-from fact.core.repository_setup import MergePolicy, RepositorySetup
+from fact.core.repository_setup_models import MergePolicy, RepositorySetup
 from fact.core.types import PRRef
 from pydantic import BaseModel, ConfigDict, Field
 

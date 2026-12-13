@@ -10,7 +10,7 @@ A transient GitHub error only skips a poll; a permanent one (`PERMANENT_STATUSES
 from collections.abc import Awaitable, Callable
 
 import httpx
-from fact.core.activity_contract import WaitForCIInput
+from fact.core.change_set_inputs import WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.types import BranchHead, PRRef

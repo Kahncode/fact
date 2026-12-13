@@ -13,8 +13,9 @@ from fact.api.run_start import temporal_link
 from fact.api.temporal import run_namespace
 from fact.api.tracker_links import task_url
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -7,17 +7,11 @@ then writes the tasks, and is retried by committing again after a failure.
 """
 
 import pytest
-from fact.core.activity_contract import (
-    CHECKPOINT,
-    PREPARE_WORKSPACE,
-    PUSH_BRANCH,
-    SHELL_STEP,
-    LandPlanResult,
-    OpenPlanPRResult,
-)
+from fact.core.activity_contract import CHECKPOINT, PREPARE_WORKSPACE, PUSH_BRANCH, SHELL_STEP
 from fact.core.conversation import AuthorType
 from fact.core.enums import OutputType, RunOutcome
 from fact.core.gates import SessionActionType
+from fact.core.plan_inputs import LandPlanResult, OpenPlanPRResult
 from gate_harness import until_status
 from plan_env import PR, PROPOSAL, PUSHED, Plan, Planner, _act, _proposals, _start, _waiting
 from standard_fakes import FakeActivities

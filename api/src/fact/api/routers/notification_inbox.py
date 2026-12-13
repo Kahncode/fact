@@ -20,7 +20,8 @@ from fact.api.deps import get_session
 from fact.api.notification_resolve import read_resolves
 from fact.api.routers.notifications import NotificationOut, _out
 from fact.core.enums import NotificationSeverity, NotificationType
-from fact.core.models import Notification, Project, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Project
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Select, false, func, or_, select

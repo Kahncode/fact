@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 import jwt
 from fact.core.logging import get_logger
-from fact.core.settings import SupabaseSettings
+from fact.core.settings_sections import SupabaseSettings
 
 ALGORITHMS = ["ES256", "RS256"]  # Supabase's asymmetric signing keys; a shared HS256 secret is never accepted
 REFRESH_INTERVAL = 60.0

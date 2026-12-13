@@ -5,7 +5,8 @@ from pathlib import Path
 import httpx
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.local_auth import auth_headers
-from fact.core.settings import Settings, TemporalSettings
+from fact.core.settings import Settings
+from fact.core.settings_sections import TemporalSettings
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.service import TLSConfig

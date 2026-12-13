@@ -33,7 +33,8 @@ from fact.core.enums import OutputType, RunOutcome, RunTrigger
 from fact.core.github import GitHubApp, GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import Project, Repository, Run, RunOutputRow, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Project, Repository, Run, RunOutputRow
 from fact.core.tasks import branch_name, is_session_task, parse_key
 from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import APIRouter, Depends, HTTPException, Request, status

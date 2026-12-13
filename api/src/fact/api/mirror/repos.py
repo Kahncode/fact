@@ -5,8 +5,9 @@ from dataclasses import dataclass, field
 from fact.api.project_home import HomeError, project_settings
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

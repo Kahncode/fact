@@ -10,7 +10,8 @@ from contextlib import asynccontextmanager
 
 from fact.api.mirror.internal import internal_source
 from fact.api.task_ref import project_tasks
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskSource, is_internal
 from sqlalchemy.ext.asyncio import AsyncSession
 

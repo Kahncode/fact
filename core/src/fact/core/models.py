@@ -1,17 +1,17 @@
 """
-ORM models: runs and their records, notifications, the scheduler switch and the task mirror.
+ORM models: projects, runs and their records, notifications and the audit log.
 
-Projects, repositories, runs, run outputs, steps, notifications, the audit log, the scheduler switch, the pool locks,
-and the task mirror (tasks and task cursors, `fact.api.mirror`); the users and their project access are in
-`fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook deliveries in
-`fact.core.webhook_models`, the runners' heartbeats, the pools' pauses, the GitHub runners' dispatches and the run
-tokens in `fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
+Projects, repositories, runs, run outputs, steps, notifications and the audit log; the task mirror (tasks and task
+cursors, `fact.api.mirror`) is in `fact.core.task_mirror_models`, the scheduler switch and the pool locks in
+`fact.core.scheduler_models`, the column types they share in `fact.core.model_columns`; the users and their project
+access are in `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook
+deliveries in `fact.core.webhook_models`, the runners' heartbeats, the pools' pauses, the GitHub runners' dispatches
+and the run tokens in `fact.core.runner_models`, the factory versions the API ran in `fact.core.version_models`.
 
 Only Postgres-compatible column types. Enum values are stored as plain strings (see `fact.core.enums`).
 """
 
-import uuid
-from datetime import UTC, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -28,6 +28,7 @@ from fact.core.enums import (
     StartedBy,
     StepStatus,
 )
+from fact.core.model_columns import USD, _ts, new_id
 from fact.core.recovery_models import LostRun  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.runner_models import (  # noqa: F401 (registers their tables on Base.metadata)
     GitHubDispatch,
@@ -35,6 +36,13 @@ from fact.core.runner_models import (  # noqa: F401 (registers their tables on B
     RunnerHeartbeat,
     RunToken,
 )
+from fact.core.scheduler_models import (  # noqa: F401 (registers their tables on Base.metadata)
+    PoolLock,
+    PoolRequest,
+    SchedulerSwitch,
+    UsageGateAnswer,
+)
+from fact.core.task_mirror_models import MirroredTask, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
 from sqlalchemy import (
@@ -44,51 +52,12 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
-    Numeric,
     String,
     Text,
-    TypeDecorator,
     UniqueConstraint,
     false,
 )
-from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
-USD = Numeric(12, 6)
-
-
-def new_id() -> str:
-    return uuid.uuid4().hex
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
-
-
-class UTCDateTime(TypeDecorator[datetime]):
-    """
-    A moment, stored and read back as timezone-aware UTC.
-
-    SQLite drops the zone, so a value would come back naive; this reads every value back as aware UTC (a naive one
-    is UTC: fact writes only UTC), so the API emits `...+00:00` and Python compares aware moments only.
-    """
-
-    impl = DateTime(timezone=True)
-    cache_ok = True
-
-    def process_bind_param(self, value: datetime | None, dialect: Dialect) -> datetime | None:  # noqa: ARG002
-        if value is None or value.tzinfo is None:
-            return value
-        return value.astimezone(UTC)
-
-    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:  # noqa: ARG002
-        if value is None:
-            return None
-        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
-
-
-def _ts(*, nullable: bool = True, default_now: bool = False) -> Mapped[Any]:
-    return mapped_column(UTCDateTime(), nullable=nullable, default=utcnow if default_now else None)
 
 
 class Organization(Base):
@@ -200,96 +169,6 @@ class Run(Base):
     wants_slot_at: Mapped[datetime | None] = _ts()
 
 
-class MirroredTask(Base):
-    """
-    One task of the task mirror, as last read from its tracker (`fact.api.mirror`); a cache, never the truth.
-
-    An internal task's row (`fact:<project>/<name>`: a scheduled task, with a cron, or one fact created, without) is the
-    exception: its source is the factory, so the row is its truth, its labels written by fact alone
-    (`fact.core.tasks.internal`).
-
-    A full row is an issue carrying a `fact:*` label in a project's task repository (or an internal task); a
-    `minimal` row is an issue a full row references (parent, sub-issue, blocker, `Depends on`), kept for its state.
-    Keys are compared case-insensitively. `effective_priority` and `waiting_on` are stored, recomputed whenever a task
-    or one it depends on changes (`fact.api.mirror.compute`).
-    """
-
-    __tablename__ = "tasks"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    key: Mapped[str] = mapped_column(String(300), unique=True)  # `gh:owner/repo#12`, `fact:<project>/<name>`
-    project: Mapped[str | None] = mapped_column(String(200), index=True)  # None on a minimal row
-    repo: Mapped[str | None] = mapped_column(
-        String(300), index=True
-    )  # the issue's repository; None for an internal task
-    node_id: Mapped[str | None] = mapped_column(String(100))  # GitHub's GraphQL id, for the relations phase
-    minimal: Mapped[bool] = mapped_column(Boolean, default=False)
-    title: Mapped[str] = mapped_column(Text, default="")
-    state: Mapped[str | None] = mapped_column(String(20))  # `open`, `closed`; None: not read yet
-    close_reason: Mapped[str | None] = mapped_column(String(30))  # `completed`, `not_planned`, `duplicate`
-    closed_at: Mapped[datetime | None] = (
-        _ts()
-    )  # the tracker's, on a full issue row; fact's, on a created internal task's; None while open
-    labels: Mapped[list[str]] = mapped_column(JSON, default=list)
-    priority: Mapped[str] = mapped_column(String(10), default="medium")
-    work_type: Mapped[str | None] = mapped_column(String(20))  # its `type:*` label other than `type:epic`
-    parent: Mapped[str | None] = mapped_column(String(300))  # the parent's key
-    sub_issues: Mapped[list[str]] = mapped_column(JSON, default=list)  # every sub-issue's key, closed ones too
-    blockers: Mapped[list[str]] = mapped_column(JSON, default=list)  # blocked-by links
-    depends_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # parsed `Depends on` lines
-    effective_priority: Mapped[str] = mapped_column(String(10), default="medium")
-    depth: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # unused, kept: dropping it would break
-    waiting_on: Mapped[list[str]] = mapped_column(JSON, default=list)  # dependencies not done, in order
-    updated_at: Mapped[datetime | None] = _ts()  # the tracker's
-    synced_at: Mapped[datetime | None] = _ts()  # last written from the tracker
-    relations_synced_at: Mapped[datetime | None] = _ts()  # relations last read; None: read it first
-    held_for: Mapped[str | None] = mapped_column(String(300))  # the unreadable reference it was held for, once
-    # whether an issue's text may reach an agent (`fact.core.tasks.issue_trust`): `trusted`, `untrusted`, or None when
-    # not decided (not read since it changed, not ready, or a permission lookup failed); only a trusted issue is ready
-    trust: Mapped[str | None] = mapped_column(String(20))
-    untrusted_by: Mapped[str | None] = mapped_column(String(100))  # who made it untrusted; None: fact cannot tell
-    untrusted_how: Mapped[str | None] = mapped_column(String(20))  # `author`, `label` or `edit`
-    trust_held_for: Mapped[str | None] = mapped_column(String(130))  # the `<how>:<login>` it was held for, once
-    # the routing error a scheduled start held it for, once (`fact.api.routing_holds`), and the build id of the version
-    # that answered it (None: none answered, a timeout); a new config version made current releases it
-    route_held_for: Mapped[str | None] = mapped_column(Text)
-    route_held_build: Mapped[str | None] = mapped_column(String(200))
-    # an internal task's (`fact:<project>/<name>`), whose row is its truth: a scheduled task's file, as last read
-    body: Mapped[str | None] = mapped_column(Text)  # the task body inline
-    prompt: Mapped[str | None] = mapped_column(String(200))  # else its body's prompt, `.fact/prompts/<prompt>.md`
-    complexity: Mapped[str | None] = mapped_column(String(20))
-    cron: Mapped[str | None] = mapped_column(String(100))  # 5 fields, UTC
-    workflow: Mapped[str | None] = mapped_column(String(100))  # the workflow its runs take
-    source_path: Mapped[str | None] = mapped_column(String(300))  # `.fact/schedules/<name>.yaml`
-    due_since: Mapped[datetime | None] = _ts()  # the fire not consumed yet; None: not due
-    # an internal task fact created (no cron): the project it works on when not its own, whose repositories its runs
-    # clone; None: its own project
-    subject: Mapped[str | None] = mapped_column(String(200))
-    # a project's onboarding task's: New project's choices (`fact.core.onboarding.OnboardingChoices`), which its runs
-    # (Restart's too) take as `RunInput.onboarding_choices`; None on any other task
-    onboarding_choices: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-
-
-class TaskCursor(Base):
-    """
-    The sync's place in one task repository: the changes phase's `since` and its ETag, the crawl's lap, the budgets.
-
-    The crawl lists the repository whole from time to time (`fact.api.sync.crawl`): `crawl_page` is the next page of
-    the lap going on (None: no lap), `crawl_done_at` when the last lap finished (None: never).
-    """
-
-    __tablename__ = "task_cursors"
-
-    repo: Mapped[str] = mapped_column(String(300), primary_key=True)  # "owner/repo"
-    since: Mapped[datetime | None] = _ts()  # None: the next pass reads the repository whole
-    etag: Mapped[str | None] = mapped_column(String(200))  # of the first page read with `since`
-    crawl_page: Mapped[int | None] = mapped_column(Integer)
-    crawl_done_at: Mapped[datetime | None] = _ts()
-    # GitHub's rate limits last seen through this repository's token: {"core": {"remaining": n, "reset": epoch}, ...}
-    budgets: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
-    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-
-
 class RunOutputRow(Base):
     """One thing a run produced (`fact.core.types.RunOutput`): one row per run and key, updated as it changes."""
 
@@ -391,53 +270,3 @@ class AuditEntry(Base):
     action: Mapped[str] = mapped_column(String(50))  # `run.stop`, `gate.answer`, ... (`fact.api.audit`)
     subject: Mapped[str] = mapped_column(String(300))  # what it was done to: a run id, a task key, a project name
     detail: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
-
-
-class SchedulerSwitch(Base):
-    """Dev only: whether `start_next` starts new work (`fact scheduler on|off`); one row (`id` 1), none means on."""
-
-    __tablename__ = "scheduler_switch"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    on: Mapped[bool] = mapped_column(Boolean)
-    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-
-
-class UsageGateAnswer(Base):
-    """
-    Retired: the API's usage gate kept its last answer here (table `usage_gate`).
-
-    Nothing reads or writes it since runners advertise their capacity (`fact.core.capacity`); the table stays until a
-    breaking migration drops it.
-    """
-
-    __tablename__ = "usage_gate"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    answer: Mapped[dict[str, Any]] = mapped_column(JSON)
-    stalls: Mapped[int] = mapped_column(Integer, default=0)
-    updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
-
-
-class PoolLock(Base):
-    """
-    The lease that serializes `start_next` for one runner pool (`fact.api.pool_lock`): a row while a call holds it.
-
-    `again` asks the holder to run once more before it lets go: a call that found the pool held set it.
-    """
-
-    __tablename__ = "pool_locks"
-
-    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
-    holder: Mapped[str] = mapped_column(String(32))
-    expires_at: Mapped[datetime] = _ts(nullable=False)  # a holder that died lets go here
-    again: Mapped[bool] = mapped_column(Boolean, default=False)
-
-
-class PoolRequest(Base):
-    """On Postgres, `PoolLock.again`: a call found the pool's advisory lock held (`fact.api.pool_advisory`)."""
-
-    __tablename__ = "pool_requests"
-
-    pool: Mapped[str] = mapped_column(String(200), primary_key=True)
-    requested_at: Mapped[datetime] = _ts(nullable=False, default_now=True)

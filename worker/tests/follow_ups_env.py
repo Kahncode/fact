@@ -4,9 +4,10 @@ import json
 from pathlib import Path
 
 import httpx
-from fact.core.activity_contract import FileFollowUpsInput
+from fact.core.follow_ups import FileFollowUpsInput
 from fact.core.proposal import Proposal, ProposedTask
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskStatus
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.registry import StaticRegistry

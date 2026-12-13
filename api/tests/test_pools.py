@@ -9,7 +9,8 @@ from fact.api import pools
 from fact.api.pools import read_member
 from fact.api.project_home import HomeError
 from fact.core.project_config import ProjectConfig, parse_project_config, project_pools
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from task_repo import PROJECT_YAML
 
 REMOTE = ProjectRef(name="remote", home="acme/remote")  # no checkout: its config is read from GitHub

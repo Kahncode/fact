@@ -19,11 +19,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        WRITE_HANDOFF,
-        HandoffInput,
-        HandoffStep,
-    )
+    from fact.core.activity_contract import WRITE_HANDOFF
+    from fact.core.activity_inputs import HandoffInput, HandoffStep
     from fact.core.enums import RunOutcome
     from fact.core.types import RunResult, StepResult
     from fact.sdk.component import Component

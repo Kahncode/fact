@@ -23,7 +23,7 @@ from fact.api.projects import ref_of
 from fact.core.factory_project import is_factory
 from fact.core.models import Project, Run
 from fact.core.pools import pool_owner
-from fact.core.settings import ProjectRef
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import parse_key
 from fastapi import HTTPException, Request
 from sqlalchemy import select

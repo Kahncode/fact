@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 from fact.core.refusals import RefusalClass
-from fact.core.settings import ProjectRef, Settings
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.worker.generation import Refused, load_projects
 from fact.worker.load_errors import git_error

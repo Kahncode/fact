@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fact.core.github import GitHubNotFoundError, github_client
 from fact.core.github import app as github_app
-from fact.core.github.app import AppInfo, Installation, InstallationToken
+from fact.core.github.app_models import AppInfo, Installation, InstallationToken
 
 HOME = "Kahncode/remote"  # the `remote` project of the API tests' fact.yaml: no checkout, so read from GitHub
 EXPIRES = datetime(2026, 11, 29, 13, tzinfo=UTC)

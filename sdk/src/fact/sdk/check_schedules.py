@@ -8,7 +8,8 @@ Each must load (its cron 5 valid fields, exactly one of `prompt` and `body`), na
 from collections.abc import Sequence
 from pathlib import Path
 
-from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
+from fact.core.config_files import ConfigError, load_config_file
+from fact.core.project_config import FACT_DIR
 from fact.core.schedule_config import SCHEDULES_DIR, ScheduleConfig, schedule_files
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_source import Problem

@@ -29,7 +29,8 @@ from fact.api.notification_resolve import task_released
 from fact.core.conversation_models import TaskMessage
 from fact.core.enums import ChangeSetState, RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run, RunOutputRow
+from fact.core.models import Project, Run, RunOutputRow
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import (
     DROPPED,
     SESSION_TASK_PREFIX,

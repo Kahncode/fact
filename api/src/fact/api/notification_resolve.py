@@ -53,7 +53,8 @@ from fact.core.enums import (
     StepExecutor,
     StepStatus,
 )
-from fact.core.models import Notification, Run, Step, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import Notification, Run, Step
 from fact.core.review_inputs import ANSWERING_REVIEW_EVENTS
 from sqlalchemy import ColumnElement, and_, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession

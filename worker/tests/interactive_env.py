@@ -1,8 +1,10 @@
 """The `Interactive` step's test world: scripted turns, and helpers that wait for a turn and act on the session."""
 
-from fact.core.activity_contract import AGENT_STEP, RECORD_MESSAGE, AgentStepInput, RecordMessageInput
+from fact.core.activity_contract import AGENT_STEP, RECORD_MESSAGE
+from fact.core.conversation import RecordMessageInput
 from fact.core.enums import StepOutcome
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import StepResult
 from gate_harness import until_status
 from temporalio import activity

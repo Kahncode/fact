@@ -26,7 +26,8 @@ from fact.core.conversation_models import ChatRead, TaskMessage
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.gates import STATUS, WorkflowStatus
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Run, RunOutputRow, utcnow
+from fact.core.model_columns import utcnow
+from fact.core.models import MirroredTask, Project, Run, RunOutputRow
 from fact.core.tasks import is_edit_task
 from fact.core.types import DISCARDED, PROPOSAL_KEY
 from fastapi import Request

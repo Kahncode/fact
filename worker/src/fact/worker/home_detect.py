@@ -12,9 +12,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import httpx
+from fact.core.config_files import ConfigError
 from fact.core.github import GitHubApp, GitHubError, GitHubNotFoundError, split_full_name
 from fact.core.onboarding import DetectHomeInput, Home, HomeState
-from fact.core.project_config import FACT_DIR, PROJECT_FILE, ConfigError, incompatible, parse_project_config
+from fact.core.project_config import FACT_DIR, PROJECT_FILE, incompatible, parse_project_config
 from fact.core.types import PRRef
 
 NEEDED = {"contents": "write", "pull_requests": "write"}  # what fact needs to push the branch and open the PR

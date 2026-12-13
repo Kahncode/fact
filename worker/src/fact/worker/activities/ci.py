@@ -27,10 +27,12 @@ check whose summary names the environment and who rejected it.
 from typing import Any
 
 import httpx
-from fact.core.activity_contract import WAIT_FOR_CI, CIPoll, WaitForCIInput
+from fact.core.activity_contract import WAIT_FOR_CI
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
-from fact.core.types import SUMMARY_MAX_BYTES, BranchHead, limit_text
+from fact.core.payload_text import limit_text
+from fact.core.types import SUMMARY_MAX_BYTES, BranchHead
 from fact.worker.activities.ci_polls import PERMANENT_STATUSES, CIPolls, Ending
 from fact.worker.ci_checks import ApprovalWait, CICheck, job_log, rejection
 from fact.worker.ci_excerpt import excerpt

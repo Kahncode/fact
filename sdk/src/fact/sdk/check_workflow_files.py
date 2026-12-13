@@ -8,7 +8,8 @@ manifest, and name only prompts that exist under `.fact/prompts/`.
 from collections.abc import Sequence
 from pathlib import Path
 
-from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
+from fact.core.config_files import ConfigError, load_config_file
+from fact.core.project_config import FACT_DIR
 from fact.core.workflow_config import WORKFLOWS_DIR, WorkflowConfig, workflow_config_files
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_source import Problem

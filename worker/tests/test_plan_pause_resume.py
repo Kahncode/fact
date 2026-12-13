@@ -6,6 +6,7 @@ import pytest
 from fact.core.activity_contract import (
     CHECKPOINT,
     NOTIFY,
+    PREPARE_WORKSPACE,
     RECORD_OUTPUT,
     REPORT_STATUS,
     RESTORE_SESSION,
@@ -90,6 +91,8 @@ async def test_a_message_resumes_the_draft_restoring_the_last_runs_agent_session
         finally:
             await terminate_if_running(handle)
 
+    (prepared,) = fakes.of(PREPARE_WORKSPACE)  # a fresh session folder: nothing of the last run stayed on disk
+    assert (prepared.light, prepared.chat, prepared.repos[0].branch) == (True, True, run.repos[0].branch)
     (restore,) = fakes.of(RESTORE_SESSION)
     assert (restore.key, restore.session_id, restore.fallback) == (key, "s-0", True)
     assert opened.output is not None  # the stored proposal stands either way

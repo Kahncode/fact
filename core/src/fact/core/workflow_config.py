@@ -9,7 +9,8 @@ a setting.
 import re
 from pathlib import Path
 
-from fact.core.project_config import FACT_DIR, ConfigError, load_config_file
+from fact.core.config_files import ConfigError, load_config_file
+from fact.core.project_config import FACT_DIR
 from fact.core.types import STAGE_NAME, StageSettings
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 

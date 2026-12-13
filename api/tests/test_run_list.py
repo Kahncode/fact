@@ -4,7 +4,8 @@ from datetime import timedelta
 from http import HTTPStatus
 
 import pytest
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 from run_list_env import T0, _ids

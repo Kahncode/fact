@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 from change_set_github import BOT_ID, FULL_NAME, PR_NUMBER, AppRunGitHub, FakeGitHub, private_key
-from fact.core.activity_contract import PushBranchInput
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github import GitHubApp, GitHubAuthError
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec

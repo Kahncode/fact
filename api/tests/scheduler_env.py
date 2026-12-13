@@ -8,7 +8,7 @@ from typing import Any
 
 from fact.api import capacity
 from fact.api.mirror import store
-from fact.core.models import utcnow
+from fact.core.model_columns import utcnow
 from fact.core.types import RunResult
 from fastapi import FastAPI
 from httpx import AsyncClient

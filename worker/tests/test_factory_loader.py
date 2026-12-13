@@ -8,7 +8,8 @@ from fact.core.factory_project import FACTORY_PROJECT, factory_home
 from fact.core.hooks import TaskInfo
 from fact.core.pools import RunnerPoolSettings
 from fact.core.sandboxes import LIGHT_SANDBOX
-from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings_sections import ProjectRef
 from fact.worker import factory_loader, generation
 from fact.worker.factory_loader import load_factory_project
 from fact.worker.generation import Refused, load_projects

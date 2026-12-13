@@ -18,7 +18,8 @@ from typing import Literal
 
 from fact.core.enums import StepOutcome
 from fact.core.follow_ups import CoveredFollowUp, FollowUp, FollowUpAppend, OpenTask, OpenTasks
-from fact.core.types import StepResult, cut_text, untrusted_block
+from fact.core.payload_text import cut_text, untrusted_block
+from fact.core.types import StepResult
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 DEDUPE_PROMPT = "dedupe_follow_ups"

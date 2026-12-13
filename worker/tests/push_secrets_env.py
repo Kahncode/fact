@@ -8,7 +8,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import CheckpointInput, CheckpointResult
+from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.github.run_access import Access
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, WorkspaceHandle, WorkspaceSpec

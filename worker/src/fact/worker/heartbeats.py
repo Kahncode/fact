@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from datetime import timedelta
 from typing import Any
 
-from fact.core.activity_contract import HEARTBEAT_INTERVAL
+from fact.core.activity_specs import HEARTBEAT_INTERVAL
 from temporalio import activity
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
 

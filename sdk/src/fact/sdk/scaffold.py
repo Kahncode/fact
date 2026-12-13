@@ -27,9 +27,9 @@ from pathlib import Path
 
 import yaml
 from fact.core.onboarding import DIFF_MAX_BYTES, TEMPLATE_POOL, OnboardingChoices, ScaffoldInput, ScaffoldResult
+from fact.core.payload_text import cut_text
 from fact.core.project_config import FACT_DIR, PROJECT_FILE
 from fact.core.step_protocol import INPUT_ENV, RESULT_ENV
-from fact.core.types import cut_text
 from fact.core.version import VERSION
 
 COMMIT_MESSAGE = "chore(fact): add fact's config, the stock standard and plan workflows and their prompts"

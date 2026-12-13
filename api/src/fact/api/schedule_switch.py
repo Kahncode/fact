@@ -10,7 +10,7 @@ nothing at once. `enabled: false` in the schedule's file stays the off switch in
 from fact.api.mirror.compute import has_label
 from fact.api.mirror.internal import internal_source
 from fact.api.mirror.store import find
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_internal
 from fact.core.tasks.github_fields import PLANNED_LABEL
 from fastapi import HTTPException, status
