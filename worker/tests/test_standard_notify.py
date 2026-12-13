@@ -55,7 +55,7 @@ async def test_each_gate_notifies_once_then_the_end() -> None:
     ]
     gate: NotifyInput = fakes.of(NOTIFY)[0]
     assert gate.link == RUN_URL
-    assert "inbox" in gate.body  # how to answer it
+    assert gate.body == "implement asks: v1 or v2?"  # the summary alone: the Inbox card says how to answer
     ended: NotifyInput = fakes.of(NOTIFY)[-1]
     assert ended.link == RUN_URL  # no PR to point at
 

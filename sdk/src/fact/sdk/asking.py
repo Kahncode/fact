@@ -150,19 +150,19 @@ def _details(stage_id: str, need: Need) -> dict[str, str]:
 
 
 def _comment(stage_id: str, need: Need, slug: str | None) -> str:
-    """Return what fact asks on the issue (do this, then answer Done; or answer this question) and where to answer."""
+    """Return what fact asks on the issue (do this, then Done; or answer this question) and where to answer."""
     if need.human_need == HumanNeed.ACTION:
         how = (
-            f"Once it is done, say so by mentioning @{slug} in a comment here, with any instructions, or approve it"
+            f"Once it is done, say so by mentioning @{slug} in a comment here, with any instructions, or choose"
             if slug
-            else "Once it is done, approve it, with any instructions,"
+            else "Once it is done, choose"
         )
         return (
-            f"the {stage_id} session needs a person to do this:\n\n{_quote(need.text)}\n\n{how} in fact's inbox"
-            " (reject it to stop the run)."
+            f"the {stage_id} session needs a person to do this:\n\n{_quote(need.text)}\n\n{how} **Done** in fact's"
+            " inbox (or **Stop** to end the run)."
         )
-    how = f"Answer by mentioning @{slug} in a comment here, or approve or reject" if slug else "Approve or reject"
-    return f"the {stage_id} session asks:\n\n{_quote(need.text)}\n\n{how} it in fact's inbox."
+    how = f"Answer by mentioning @{slug} in a comment here, or **Answer**" if slug else "**Answer**"
+    return f"the {stage_id} session asks:\n\n{_quote(need.text)}\n\n{how} it in fact's inbox (or **Stop** the run)."
 
 
 def _answer_context(need: Need) -> str:

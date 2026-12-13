@@ -179,14 +179,18 @@ class HumanSteps(SteeringSteps):
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
 
     def _gate_need(self, gate: OpenGate) -> str:
-        """Say what the gate needs, for the task's comment: its summary, and how to answer."""
+        """
+        Say what a gate asking no need needs, for the task's comment: its summary, and how to answer.
+
+        Only a gate with no `human_need` (onboarding's, checks out of fixes) is approved or rejected; `ask_person`
+        words its own comment by need (Done or Answer, or Stop).
+        """
         need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
         return f"{need} (approve or reject it in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
-        summary = str(gate.details.get("summary", ""))
-        answer = "Approve or reject it in the inbox."
-        body = f"{summary}\n\n{answer}" if summary else answer
+        """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""
+        body = str(gate.details.get("summary", ""))
         title = f"{self.run.input.task.key} waits for you at gate {gate.gate_id} ({gate.stage})"
         await self.notify(NotificationType.GATE_WAITING, title, body, key=f"gate:{gate.gate_id}")
 
