@@ -11,11 +11,13 @@ Services: `api` (the API and the built UI), `control-worker` (`fact control`), `
 `temporal` (Temporal's server with fact's authorizer) and `temporal-db` (Railway's Postgres, Temporal's database).
 There is no `temporal-ui` until a Cloudflare Tunnel can guard it (`docs/deploy.md`, Not built yet).
 
-No service deploys on a push: CI deploys a version bump of `main` by applying this file with `FACT_DEPLOY_SHA` set to
-the pushed commit, which `api` and `sync` build (`docs/deploy.md` §4, `docs/spec/19-cloud.md`, Upgrades).
+This file holds the configuration, never which commit runs: an apply changes configuration and starts no deployment
+of its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left
+`api` and `sync` pinned to the commit the first one set, and nothing deployed). No source names a branch,
+so Railway deploys nothing on a push; CI's `deploy` job deploys a version bump of `main` by applying this file, then
+deploying that commit to each service that runs it (`railway redeploy --commit`, `scripts/railway_deploy.py`;
+`docs/deploy.md` §4, `docs/spec/19-cloud.md`, Upgrades).
 """
-
-import os
 
 from railway_sdk import define_railway, postgres, preserve, project, service, volume
 
@@ -47,28 +49,21 @@ API_SECRETS = (
     "VITE_SUPABASE_PUBLISHABLE_KEY",
 )
 
-# The commit CI deploys (`.github/workflows/ci.yaml`, `deploy`): the pushed commit of a version bump, which Railway
-# builds and passes as `RAILWAY_GIT_COMMIT_SHA`. A plan outside that job runs with the commit the API runs now
-# (`scripts/railway_config.py`, the `railway-plan` workflow), so it stays up to date and never deploys.
-DEPLOY_SHA = os.environ.get("FACT_DEPLOY_SHA") or None
-
-
 # A service's private host is `<its name>.railway.internal`, Railway's default, which `fact.production.yaml` names
 # (`api.railway.internal:8000`, `temporal.railway.internal:7236`): so a service is never renamed, and never given
 # another private name (`networking.privateNetworkEndpoint`, which Railway does not report back when it is the default,
 # so the plan would never settle).
 
 
-def from_repository(dockerfile: str, *, commit: str | None = None) -> dict:
+def from_repository(dockerfile: str) -> dict:
     """
-    Build from `dockerfile` in this repository, at `commit` when given.
+    Build from `dockerfile` in this repository, at the commit CI's `deploy` job deploys.
 
-    The source names no branch, so Railway deploys nothing on a push (#117): CI's `deploy` job is the only way a
-    deploy starts, by applying this file with `commit` set. A service given no commit (`control-worker`, `temporal`)
-    keeps the one it was last deployed from.
+    The source names no branch and the build no watch paths, so Railway deploys nothing on a push (#117): CI's
+    `deploy` job is the only way a deploy starts (`scripts/railway_deploy.py`).
     """
     return {
-        "source": {"type": "github", "repo": REPOSITORY, "commitSha": commit},
+        "source": {"type": "github", "repo": REPOSITORY},
         "build": {"builder": "DOCKERFILE", "dockerfilePath": dockerfile},
         "replicas": {REGION: 1},
     }
@@ -83,7 +78,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
 
     api = service(
         "api",
-        **from_repository("docker/api.Dockerfile", commit=DEPLOY_SHA),
+        **from_repository("docker/api.Dockerfile"),
         # Migrations run once per deploy, before the new version takes traffic; one that fails stops the deploy
         preDeploy="python -m fact.core.migrate",
         start="python -m fact.api",
@@ -113,7 +108,7 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
     # One task sync pass every hour, from the `api` image; it stops itself after 55 minutes (`task_sync.max_seconds`)
     sync = service(
         "sync",
-        **from_repository("docker/api.Dockerfile", commit=DEPLOY_SHA),
+        **from_repository("docker/api.Dockerfile"),
         start="python -m fact.api.sync",
         deploy={"cronSchedule": "0 * * * *", "restartPolicyType": "NEVER"},
         env={

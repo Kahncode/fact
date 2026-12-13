@@ -159,16 +159,14 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
-4. **Apply**: `FACT_DEPLOY_SHA=<the commit of main to deploy> uv run --group deploy python scripts/railway_config.py
-   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume, `control-worker` and
-   the `sync` cron, each built from its Dockerfile in the repository, and deploys `api` and `sync` at that commit.
+4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
+   `temporal`, `api` with its `/data` volume, `control-worker` and the `sync` cron, each built from its Dockerfile in
+   the repository. The file is configuration only: it names no branch and no commit, so an apply deploys no code.
    Railway does not register a custom domain from its configuration (the plan fails on one it does not know): add
    `app.sofact.dev` and `api.sofact.dev` (port 8000) on the `api` service's **Settings > Networking** first, then the
    file's `domains` match them. No service has a branch trigger, so a push deploys nothing
-   by itself (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up
-   --service temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py`
-   reads the commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from
-   your PC never moves it.
+   by itself (Deploys, below). Deploy each service once at a commit of `main`: `railway redeploy --service <service>
+   --commit <sha> --yes` for `temporal`, `api`, `sync` and `control-worker`; from then on CI's `deploy` job does it.
 5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
@@ -185,18 +183,19 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 **Deploys** (`docs/spec/19-cloud.md`, Upgrades; until 1.0, a version bump is a deploy): CI's `deploy` job runs on a
 push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
 compares it with the commit before the push), once every CI job but `check-windows` is green (a Windows-only failure
-turns `main` red but never holds a deploy). It applies `.railway/railway.py` with
-`FACT_DEPLOY_SHA` set to the pushed commit (`scripts/railway_deploy.py`), so Railway builds that commit for `api` and
-`sync` (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once
-the API runs it. A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
+turns `main` red but never holds a deploy). It applies `.railway/railway.py`, then deploys the pushed commit
+(`railway redeploy --commit`, `scripts/railway_deploy.py`) to `api` and `sync`, and to `control-worker` and `temporal`
+only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES`); Railway builds it
+(passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once the API
+runs it. The apply alone deploys nothing: Railway's IaC holds configuration, never a commit to run (until 13 Dec 2026
+the file named one, which an apply never moved, and no deploy landed after 1 Dec). A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
 CI: once the red job is fixed, re-run the bump's failed jobs (**Re-run failed jobs** on its CI run), as the fix that
 follows keeps the version and deploys nothing. Deploys never overlap (one concurrency group, `railway-production`, with
 `railway-apply`). GitHub keeps one job of the group pending and cancels it when another queues, so whichever job of the
 group runs also deploys the newest version bump whose deploy was canceled with the rest of its CI green: a canceled
 deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control
-worker is not redeployed: it follows the API's version (M5.4).
-`temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
-hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` secret, a Railway
+worker follows the API's version by itself (M5.4): its image is redeployed only when the supervisor changed.
+Nothing is deployed by hand. CI holds the `RAILWAY_TOKEN` secret, a Railway
 project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it, and
 its deployment branch rule admits `main` only, so no PR's code ever runs with it. The `Railway plan` workflow runs a
 PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the
@@ -341,7 +340,8 @@ supervisor (`fact control`) that follows the API's version (`GET /api/v1/version
 `upgrade.repository` into `/data`, syncs each version it serves there with uv and runs its control worker; at its own
 start it serves every older version that still has open runs too. It serves the factory's own work alone (`_factory`,
 onboarding and AI edit, and `fire_schedule`) and clones no project's home: a project's workflows and control
-activities run on its own runners (step 12). A version bump redeploys only the API. Once the
+activities run on its own runners (step 12). A version bump redeploys the API (and `sync`), and the control worker
+only when its own image changed (Deploys, §4). Once the
 new version is current, the control worker stops each run an older version holds in a long wait (a gate, a question,
 a review) and starts its task again on the new one; a run still open on an older version
 `upgrade.drain_limit` (2 h) after that version stopped being current is restarted the same way, and one not stopped
