@@ -10,7 +10,9 @@ back, `fact.api.slots`) counts against its `max_concurrent_runs`.
 A project without a checkout is read from GitHub, so its config is kept for `HOME_TTL` seconds: the scheduler reads
 the members on every pass, and each event (hydrate, run end, sync) runs several. A project whose config cannot be read
 stays on the pool it last named, with the pools it last declared, its active runs counted there and its tasks held;
-one never read is on no pool, and declares none.
+one never read is on no pool, and declares none. A file that does not parse or validate is the project's to fix
+(`Member.config_error`, Project problems' Config refused); a read that failed for another reason (GitHub unreachable,
+a rate limit) keeps the last such error, so a passing outage neither raises nor clears that problem.
 """
 
 import asyncio
@@ -20,7 +22,7 @@ from datetime import UTC, datetime
 
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
-from fact.api.project_home import HomeError, project_settings
+from fact.api.project_home import HomeConfigError, HomeError, project_settings
 from fact.api.projects import paused_projects, ref_of, registered
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.capacity import RunnerSeen, capacity_hold
@@ -42,6 +44,7 @@ HOME_TTL = 30.0  # seconds a config read from a project's home on GitHub is reus
 _home_configs: dict[tuple[str, str], tuple[float, ProjectConfig]] = {}  # (project, home): (read at, config)
 # project: the key of the pool its config last named, and the pools it last declared (keyed)
 _last_pools: dict[str, tuple[str, tuple[RunnerPoolSettings, ...]]] = {}
+_config_errors: dict[str, str] = {}  # project: why its `.fact/project.yaml` last failed to parse or validate
 UNKNOWN = ""  # the pool of a project whose config was never read
 
 
@@ -56,6 +59,8 @@ class Member:
     # `incompatible` is a factory problem (a range only a newer fact satisfies): see Home
     factory_problem: bool = False
     pools: tuple[RunnerPoolSettings, ...] = ()  # every pool it declares, keyed (`fact.core.pools.keyed`)
+    # why its `.fact/project.yaml` does not parse or validate, the project's to fix ("" once it reads, or unknown)
+    config_error: str = ""
 
 
 async def project_config(settings: Settings, ref: ProjectRef) -> ProjectConfig:
@@ -75,20 +80,26 @@ def forget_configs() -> None:
     """Drop the cached home configs and last known pools (each test starts from none)."""
     _home_configs.clear()
     _last_pools.clear()
+    _config_errors.clear()
 
 
 async def read_member(settings: Settings, ref: ProjectRef, *, paused: bool = False) -> Member:
     """
     Read the pools the project declares, and the one it names, from its `.fact/project.yaml`.
 
-    When it cannot be read, the project stays on the pools it last declared (on none if never read), its tasks held.
+    When it cannot be read, the project stays on the pools it last declared (on none if never read), its tasks held;
+    when it does not parse or validate, `config_error` says why, and a read failing otherwise keeps the last one.
     """
     try:
         config = await project_config(settings, ref)
     except HomeError as exc:
         log.warning("scheduler_skipped_project", project=ref.name, error=str(exc))
+        if isinstance(exc, HomeConfigError):
+            _config_errors[ref.name] = str(exc)
         pool, pools = _last_pools.get(ref.name, (UNKNOWN, ()))
-        return Member(ref.name, pool, f"cannot read its settings: {exc}", paused, pools=pools)
+        error = _config_errors.get(ref.name, "")
+        return Member(ref.name, pool, f"cannot read its settings: {exc}", paused, pools=pools, config_error=error)
+    _config_errors.pop(ref.name, None)
     pool, pools = project_pool(ref.name, config).name, tuple(project_pools(ref.name, config))
     _last_pools[ref.name] = (pool, pools)
     mismatch = incompatible(config)

@@ -37,7 +37,7 @@ class HomeAccessError(HomeError):
 
 
 class HomeConfigError(HomeError):
-    """The App reaches the home, but its `.fact/project.yaml` is missing or invalid."""
+    """The home (or the checkout) is read, but its `.fact/project.yaml` is missing or invalid: the project's to fix."""
 
 
 async def _read_file(app: GitHubApp, home: str) -> str:
@@ -108,6 +108,9 @@ async def project_settings_text(
     file = path / FACT_DIR / PROJECT_FILE
     try:
         text = await asyncio.to_thread(file.read_text, "utf-8")
+    except FileNotFoundError as exc:
+        msg = f"{file}: no such file"
+        raise HomeConfigError(msg) from exc
     except OSError as exc:
         msg = f"{file}: cannot read file: {exc}"
         raise HomeError(msg) from exc
@@ -115,7 +118,7 @@ async def project_settings_text(
         config = parse_project_config(text, str(file), factory=is_factory(ref.name))
         return for_project(ref.name, config, settings), text
     except ConfigError as exc:
-        raise HomeError(str(exc)) from exc
+        raise HomeConfigError(str(exc)) from exc
 
 
 async def project_settings(settings: Settings, ref: ProjectRef, app: GitHubApp | None = None) -> ProjectConfig:

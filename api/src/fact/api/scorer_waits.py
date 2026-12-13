@@ -8,7 +8,9 @@ for it and the scorer's current version has not scored it (no score of that scor
   scorer appeared;
 - a stored Score past runs range (`ScorerRow.ranges`), for the runs that ended in it;
 - an experiment its project declares that lists it (`ExperimentConfig.scorers`), for every live run exposed to it, in
-  both arms (`experiments`, from the project's config, `scoring_starts`).
+  both arms (`experiments`, from the project's config, `scoring_starts`);
+- the project's benchmark settings listing it (`benchmarks.scorers`), for every benchmark run, as its fill recorded
+  them (`BenchmarkRun.scorers`).
 
 Oldest ended first. A run the scorer gave no scores for keeps waiting, so a later batch takes it again, until
 `MAX_TRIES` scoring runs of its current version that answered (ended `succeeded` or `nothing_to_do`) were given it
@@ -22,6 +24,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
+from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.exposures import RunExposure
 from fact.core.models import Run, RunScore
@@ -72,6 +75,16 @@ def _exposed(experiments: Sequence[str]) -> ColumnElement[bool]:
     return and_(exposed, Run.dry.is_(False))
 
 
+async def benchmark_runs(session: AsyncSession, scorer: ScorerRow) -> list[str]:
+    """Return the ids of the project's benchmark runs whose fill listed the scorer."""
+    query = (
+        select(BenchmarkRun.run_id, BenchmarkRun.scorers)
+        .join(Run, Run.id == BenchmarkRun.run_id)
+        .where(Run.project_id == scorer.project_id)
+    )
+    return [run_id for run_id, scorers in await session.execute(query) if scorer.name in (scorers or [])]
+
+
 async def waiting_runs(
     session: AsyncSession, scorer: ScorerRow, limit: int | None = None, experiments: Sequence[str] = ()
 ) -> list[str]:
@@ -85,19 +98,21 @@ async def waiting_runs(
     in_range = or_(*ranges) if ranges else false()
     since = Run.ended_at >= scorer.created_at if scorer.sample > 0 else false()
     exposed = _exposed(experiments)
+    benched = await benchmark_runs(session, scorer)
+    asked = Run.id.in_(benched) if benched else false()
     given_up = await tried_out(session, scorer)
     scored = exists().where(
         RunScore.run_id == Run.id, RunScore.scorer == scorer.name, RunScore.scorer_version == scorer.version
     )
     query = (
-        select(Run.id, or_(in_range, exposed).label("asked"))
+        select(Run.id, or_(in_range, exposed, asked).label("asked"))
         .where(
             Run.project_id == scorer.project_id,
             Run.status == RunStatus.FINISHED,
             Run.ended_at.is_not(None),
             Run.started_at.is_not(None),
             Run.trigger != RunTrigger.SCORE,  # a scoring run is never scored
-            or_(in_range, exposed, since),
+            or_(in_range, exposed, asked, since),
             ~scored,
             Run.id.not_in(given_up),
         )
@@ -105,8 +120,8 @@ async def waiting_runs(
         .limit(SCAN)
     )
     found: list[str] = []
-    for run_id, asked in await session.execute(query):
-        if asked or sampled(scorer.name, run_id, scorer.sample):
+    for run_id, listed in await session.execute(query):
+        if listed or sampled(scorer.name, run_id, scorer.sample):
             found.append(run_id)
             if len(found) >= limit:
                 break

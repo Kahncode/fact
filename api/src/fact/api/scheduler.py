@@ -19,7 +19,8 @@ on every machine of the pool. `start_next`:
 6. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected, or
    every free slot taken since their last heartbeat), or when no candidate is ready (`fact.api.candidates`: the
    project with the fewest active runs in the pool first, then each project's own order); with no candidate and no run
-   asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`);
+   asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`), else a
+   benchmark run of an open fill (`fact.api.benchmark_starts`);
 7. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which refuses (409) one closed, held or taken since: it goes on with the next. A start takes
@@ -40,6 +41,7 @@ from datetime import UTC, datetime
 
 import httpx
 from fact.api import capacity
+from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
@@ -50,7 +52,6 @@ from fact.api.projects import lookup, registered
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.api.run_counts import active_by_project, held_by_project, slot_requests
 from fact.api.scheduler_switch import is_on
-from fact.api.scoring_starts import start_scoring
 from fact.api.slots import grant
 from fact.core.github import GitHubAppConfigError, GitHubError
 from fact.core.github import app as github_app
@@ -151,10 +152,10 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
     if not found:  # nothing waits: a background run may take the slot, never while a run asks for one back
-        scoring = [m.project for m in on if not m.paused and not m.incompatible]
-        if requests or (scored := await start_scoring(state, scoring)) is None:
+        background = [m.project for m in on if not m.paused and not m.incompatible]
+        if requests or (begun := await start_background(state, background)) is None:
             return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
-        started = NextStart(pool=pool.name, started=[scored], skipped=skipped)
+        started = NextStart(pool=pool.name, started=[begun], skipped=skipped)
     else:
         started = await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
     if started.started:

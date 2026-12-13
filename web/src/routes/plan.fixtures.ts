@@ -102,7 +102,6 @@ export const SENT = { ...OK, queued: false, replaced: false };
 export const STARTED = {
   project: "acme",
   run_id: "r2",
-  temporal_url: "",
   workflow_id: "run-2",
   workflow_type: "plan",
 };

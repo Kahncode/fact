@@ -11,7 +11,7 @@ type Run = Schemas["RunDetail"];
 
 // The run's details (its header shows its outcome, duration, cost and outputs; its usage table its tokens): who
 // started it and how, the workflow and its build, when, its machine time and human wait, and its id. Harness and model
-// are per step; under its id, the link to its workflow in Temporal. In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
+// are per step; under its id, the link to its workflow in Temporal (a factory admin's only: the API gives no one else one). In the page's flow, under its main column, as a grid; `beside`, from 1860 px (room for them right of
 // the 1280 px page, which keeps its width), in the window's right margin as a sidebar like the task page's: sections
 // separated by thin rules. The run page passes `beside` only while no step is open, as the step's panel takes that room.
 
@@ -35,7 +35,7 @@ function Item({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-/** The run's id, to copy, over the link to its workflow in Temporal. */
+/** The run's id, to copy, over the link to its workflow in Temporal when the API gave one (factory admins). */
 function RunId({ id, temporalUrl }: { id: string; temporalUrl: string | null | undefined }) {
   return (
     <>

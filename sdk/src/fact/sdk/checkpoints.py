@@ -33,12 +33,15 @@ failed (`refuse_step`: `failed_error`, the paths in its outputs as `outside_path
 is limited the same way with no path allowed (`limit_to((), read_only=True)`): any commit or any uncommitted or
 untracked file is refused.
 
-A step that ended without passing (`failed_error`, a stop, an interruption: `wip_message`) passes `wip` to its
-checkpoint, which first commits what each clone holds uncommitted as one `wip: <stage> #<attempt> ended <outcome>,
-uncommitted work` commit, then pushes it like any other, secret check included, so a session that dies mid-work (a
-usage limit, a crash, a timeout) loses none of its edits. Never under a path limit: its refusal and reset win.
-`wip` keeps, per repository, the last pushed commit when it is such a commit, which the handoff note names so the
-next run checks and builds on it; a later push there drops it.
+Every writing step passes `wip` (`wip_message`) to its end checkpoint, which first commits what each clone holds
+uncommitted as one commit, then pushes it like any other, secret check included, so no step inherits another's
+uncommitted work: a later step limited to paths and refused (`learn`) resets only its own. A step that ended without
+passing (`failed_error`, a stop, an interruption) commits it as `wip: <stage> #<attempt> ended <outcome>, uncommitted
+work`, so a session that dies mid-work (a usage limit, a crash, a timeout) loses none of its edits; one that passed as
+`wip: <stage> #<attempt> passed with uncommitted work`, and `record_changes` gives it a `warning` (its prompt asked it
+to commit). Never under a path limit: its refusal and reset win. `wip` keeps, per repository, the last pushed commit
+when it is a failed step's such commit, which the handoff note names as unfinished work so the next run checks and
+builds on it; a later push there, a passed step's included, drops it.
 
 Every step that writes reads each clone's head as it starts (`heads`, the `branch_heads` activity) and passes them to
 its end checkpoint (`StepChangesInput`), which, after any `wip` commit, records what the step's commits changed since
@@ -81,14 +84,17 @@ if TYPE_CHECKING:
 CHECKPOINT_STAGE = "checkpoint"
 
 
+PASSED_WIP = "passed with uncommitted work"  # the end of a passed step's WIP commit message: not unfinished work
+
+
 def wip_message(stage_id: str, attempt: int, step: StepResult | None, *, stopped: bool) -> str:
     """
-    Return the message of a step's WIP commit (`CheckpointSteps.checkpoint`); "" for a step that passed: no commit.
+    Return the message of a writing step's WIP commit (`CheckpointSteps.checkpoint`), made only if it left any.
 
     `step` is None when the step raised instead of returning: `stopped` when the run was stopped, else `interrupted`.
     """
     if step is not None and step.outcome == StepOutcome.PASSED:
-        return ""
+        return f"wip: {stage_id} #{attempt} {PASSED_WIP}"
     outcome = str(step.outcome) if step is not None else ("stopped" if stopped else "interrupted")
     return f"wip: {stage_id} #{attempt} ended {outcome}, uncommitted work"
 
@@ -114,6 +120,7 @@ class CheckpointSteps(Component):
     conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
     changes: StepChanges | None = None  # what the last checkpoint's step changed (`StepChangesInput`); None: nothing
+    committed: tuple[str, ...] = ()  # the repositories where the last checkpoint committed its step's uncommitted work
 
     def __init__(self, run: Run) -> None:
         super().__init__(run)
@@ -157,21 +164,39 @@ class CheckpointSteps(Component):
         """
         Add what the step's end checkpoint found it changed (`changes`) to its outputs, the counts alone, and its row.
 
-        The row (`step_id`, when the activity made one) gets those outputs and the artifact's key (`changes_ref`). A
-        step that changed nothing is returned as it is.
+        A passed step whose checkpoint committed work it left uncommitted (`committed`) also gets a `warning` saying
+        so, after any it had: its prompt asked it to commit. The row (`step_id`, when the activity made one) gets
+        those outputs and the artifact's key (`changes_ref`). A step that changed nothing is returned as it is.
         """
         changes = self.changes
-        if changes is None:
+        warning = self._uncommitted_warning(step)
+        if changes is None and warning is None:
             return step
-        outputs = step.outputs | changes.summary()
+        outputs = step.outputs | (changes.summary() if changes is not None else {})
+        if warning is not None:
+            earlier = outputs.get("warning")
+            outputs["warning"] = f"{earlier}\n{warning}" if earlier else warning
         step_id = outputs.get("step_id")
         if isinstance(step_id, str):
             recorded = {k: v for k, v in outputs.items() if k != "step_id"}
             spec = StepOutcomeInput(
-                run_id=self.run.input.run_id, step_id=step_id, outputs=recorded, changes_ref=changes.ref
+                run_id=self.run.input.run_id,
+                step_id=step_id,
+                outputs=recorded,
+                changes_ref=changes.ref if changes is not None else None,
             )
             await self.run.record(RECORD_STEP_OUTCOME, spec)
         return step.model_copy(update={"outputs": outputs})
+
+    def _uncommitted_warning(self, step: StepResult) -> str | None:
+        """Return the warning of a passed step whose checkpoint committed the work it left uncommitted, else None."""
+        if step.outcome != StepOutcome.PASSED or not self.committed:
+            return None
+        where = ", ".join(self.committed)
+        return (
+            f"the step passed but left uncommitted work in {where}; fact committed it as `wip: ... {PASSED_WIP}`."
+            " A step is asked to commit its own work"
+        )
 
     def unlimit(self) -> dict[str, list[str]]:
         """
@@ -187,7 +212,7 @@ class CheckpointSteps(Component):
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
-        With `wip` (`wip_message`, a step that did not pass) it first commits each clone's uncommitted work with that
+        With `wip` (`wip_message`, a writing step's end) it first commits each clone's uncommitted work with that
         message, unless a path limit runs or this is a planning checkpoint, which commits on its own. With `changes`
         (a writing step's end) it records what the step's commits changed since its start, kept in `self.changes`.
 
@@ -198,6 +223,7 @@ class CheckpointSteps(Component):
         self.dirty = None
         self.refused = self.conflict = None
         self.changes = None
+        self.committed = ()
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
@@ -251,10 +277,14 @@ class CheckpointSteps(Component):
         for name, paths in outside.items():
             self.limit.outside[name] = sorted({*self.limit.outside.get(name, []), *paths})
 
-    def _note_wip(self, result: CheckpointResult) -> None:
-        """Keep each repository's pushed head that is a WIP commit; a newer push there is not one, so it drops it."""
+    def _note_wip(self, result: CheckpointResult, *, unfinished: bool) -> None:
+        """
+        Keep each repository's pushed head that is a failed step's WIP commit (`unfinished`); any other push drops it.
+
+        A passed step's WIP commit is not unfinished work: the handoff note does not name it.
+        """
         for name, sha in result.pushed.items():
-            if result.wip.get(name) == sha:
+            if unfinished and result.wip.get(name) == sha:
                 self.wip[name] = sha
             else:
                 self.wip.pop(name, None)
@@ -296,10 +326,11 @@ class CheckpointSteps(Component):
         self.dirty = list(result.dirty)
         self.refused, self.conflict = result.refused, result.conflict
         self.changes = result.changes
+        self.committed = tuple(result.committed)
         self._note_outside(result.outside)
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)
-        self._note_wip(result)
+        self._note_wip(result, unfinished=not spec.wip.endswith(PASSED_WIP))
         if result.recorded:
             run.claim_attempt(CHECKPOINT_STAGE, attempt)
             outcome = StepOutcome.PASSED

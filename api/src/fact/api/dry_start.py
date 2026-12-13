@@ -2,14 +2,15 @@
 A dry run's start (`fact.core.dry_run`): `start_task(..., dry=DryStart(base_sha))`, for the factory's own callers.
 
 A dry run names the commit each repository of its workspace starts at (`RepoCheckout.base_sha`), a full SHA, never a
-ref: what it measures is the workflow on a fixed start, whatever the default branch did since. No UI or public route
-starts one yet; scoring runs do (`fact.api.scoring_starts`), naming the scored runs' commits too (`DryStart.results`),
-and benchmarks will (`docs/spec/21-experiments-and-benchmarks.md`).
+ref: what it measures is the workflow on a fixed start, whatever the default branch did since. Scoring runs
+start one (`fact.api.scoring_starts`), naming the scored runs' commits too (`DryStart.results`), and benchmark runs
+(`fact.api.benchmark_starts`), from their task's base SHAs, with their point (`BenchmarkStart`).
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from fact.api.run_start import FoundTask, Subject
+from fact.api.run_start import FoundTask, StartError, Subject, run_experiments
+from fact.core.benchmarks import Forced
 from fact.core.dry_run import is_sha
 from fact.core.types import RunInput
 from fastapi import HTTPException, status
@@ -23,6 +24,25 @@ class DryStart:
     # a scoring run's (`fact.api.scoring_starts`): the scored runs' commits each repository's clone holds too, by full
     # name; with it, a repository it names no base for starts at its default branch's head
     results: dict[str, list[str]] | None = None
+
+
+@dataclass(frozen=True)
+class BenchmarkStart:
+    """A benchmark run's start (`fact.api.benchmark_starts`): its point, the variant it forces, its scorers."""
+
+    point_id: int
+    forced: Forced | None = None
+    scorers: tuple[str, ...] = ()
+
+
+def forcing(found: FoundTask, benchmark: BenchmarkStart) -> FoundTask:
+    """Return the task with the variant the benchmark run's point forces; 409 when its project no longer declares it."""
+    found = replace(found, forced=benchmark.forced)
+    try:
+        run_experiments(found, "")
+    except StartError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    return found
 
 
 def dry_bases(found: FoundTask, dry: DryStart | None) -> dict[str, str]:

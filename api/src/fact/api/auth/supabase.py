@@ -40,14 +40,14 @@ class SupabaseVerifier:
         url: str,
         audience: str,
         transport: httpx.AsyncBaseTransport | None = None,
-        api_key: str | None = None,
+        publishable_key: str | None = None,
     ) -> None:
         base = url.rstrip("/")
         self.issuer = f"{base}/auth/v1"
         self.jwks_url = f"{self.issuer}/.well-known/jwks.json"
         self.user_url = f"{self.issuer}/user"
         self.audience = audience
-        self.api_key = api_key
+        self.publishable_key = publishable_key
         self._transport = transport  # tests serve a test JWKS
         self._keys: jwt.PyJWKSet | None = None
         self._fetched_at = 0.0
@@ -100,8 +100,8 @@ class SupabaseVerifier:
     async def account(self, token: str) -> dict[str, Any]:
         """Return the account of a verified token as Supabase Auth stores it (`identities` included)."""
         headers = {"Authorization": f"Bearer {token}"}
-        if self.api_key:
-            headers["apikey"] = self.api_key
+        if self.publishable_key:
+            headers["apikey"] = self.publishable_key
         try:
             async with httpx.AsyncClient(transport=self._transport, timeout=FETCH_TIMEOUT) as client:
                 response = await client.get(self.user_url, headers=headers)
@@ -118,4 +118,4 @@ class SupabaseVerifier:
 def supabase_verifier(settings: SupabaseSettings) -> SupabaseVerifier | None:
     if not settings.url:
         return None
-    return SupabaseVerifier(settings.url, settings.audience, api_key=settings.api_key)
+    return SupabaseVerifier(settings.url, settings.audience, publishable_key=settings.publishable_key)

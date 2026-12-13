@@ -54,7 +54,6 @@ async def workers(  # noqa: PLR0913 - the workflow, its activities and how they 
         fakes.worktree_states,
         fakes.describe_change_set,
         fakes.open_change_set,
-        fakes.post_cost_comment,
         fakes.wait_for_ci,
         fakes.write_ci_logs,
         fakes.wait_for_review,

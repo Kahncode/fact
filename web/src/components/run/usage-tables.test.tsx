@@ -6,7 +6,7 @@ import { UsageSection } from "@/components/run/usage-tables";
 import { step } from "@/test/fixtures";
 import CASE from "@/test/usage-case.json";
 
-// The run page's Usage section on the case the cost comment is tested on (`core/tests/test_step_usage.py`): the same
+// The run page's Usage section on the case `fact.core.step_usage` is tested on (`core/tests/test_step_usage.py`): the same
 // rows and totals, an unreported cost shown as unknown and counted apart, never as $0.
 
 const STEPS = CASE.steps.map((fields, at) => step({ ...fields, id: `s${String(at)}` }));

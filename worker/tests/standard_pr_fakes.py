@@ -12,7 +12,6 @@ from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     OPEN_CHANGE_SET,
     POST_COMMENT,
-    POST_COST_COMMENT,
     POST_REPLIES,
     PUSH_BRANCH,
     PUSH_SECRET_REFUSED,
@@ -33,7 +32,6 @@ from fact.core.change_set_inputs import (
     MergeChangeSetInput,
     MergeResult,
     OpenChangeSetInput,
-    PostCostCommentInput,
     PRDescription,
     WaitForCIInput,
 )
@@ -125,10 +123,6 @@ class FakePRSteps:
         fixed = pushes - 1 if self.fix_ci_commits else 0
         head = self.read_head or (PR.head_sha if fixed == 0 else f"fix{fixed}")
         return [PR.model_copy(update={"head_sha": head})]
-
-    @activity.defn(name=POST_COST_COMMENT)
-    async def post_cost_comment(self, spec: PostCostCommentInput) -> None:
-        self._call(POST_COST_COMMENT, spec)
 
     @activity.defn(name=DESCRIBE_CHANGE_SET)
     async def describe_change_set(self, spec: DescribeChangeSetInput) -> PRDescription:

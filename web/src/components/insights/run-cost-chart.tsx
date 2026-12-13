@@ -44,7 +44,7 @@ export function RunCostChart({
       onPickVersion={onPickVersion}
       format={DOLLARS}
       drill={{
-        to: (day) => ({ ...scope, filter: { day, sort: "cost" } }),
+        to: (day) => ({ ...scope, filter: { ended_day: day, sort: "cost" } }),
         hint: "most expensive runs first",
       }}
     />

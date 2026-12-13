@@ -39,7 +39,6 @@ __all__ = [
     "OPEN_CHANGE_SET",
     "OPEN_PLAN_PR",
     "POST_COMMENT",
-    "POST_COST_COMMENT",
     "POST_REPLIES",
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
@@ -128,7 +127,6 @@ MERGE_PLAN_PR = "merge_plan_pr"
 # the tree of each clone's files as they are, uncommitted and untracked ones included: where a read-only step started
 WORKTREE_STATES = "worktree_states"
 OPEN_CHANGE_SET = "open_change_set"
-POST_COST_COMMENT = "post_cost_comment"
 WAIT_FOR_CI = "wait_for_ci"  # one poll of the wait; the workflow sleeps between polls
 # the failed jobs' whole logs, from the artifact store into the run's workspace, for the CI fix to read
 WRITE_CI_LOGS = "write_ci_logs"

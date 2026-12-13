@@ -32,7 +32,6 @@ from fact.worker.activities.ci_logs import CILogActivities
 from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
-from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
 from fact.worker.activities.experiments import ExperimentActivities
 from fact.worker.activities.follow_ups import FollowUpActivities
@@ -111,7 +110,6 @@ def _control_activities(c: _Control) -> list[Activity]:
     return [
         change_set.open_change_set,
         change_set.label_change_set,
-        CostCommentActivities(github, settings.api_url, http).post_cost_comment,
         CIActivities(github, reporter).wait_for_ci,
         ReviewWaitActivities(github).wait_for_review,
         conversation.collect_comments,

@@ -104,9 +104,28 @@ def assign_one(experiment: str, config: ExperimentConfig, run_id: str) -> Assign
     return None
 
 
-def assign(experiments: Mapping[str, ExperimentConfig], run_id: str) -> RunExperiments:
-    """Return the run's experiments: each one that gave it a variant; `{}` when it got only defaults."""
-    return {name: a for name, config in experiments.items() if (a := assign_one(name, config, run_id)) is not None}
+def assign(
+    experiments: Mapping[str, ExperimentConfig], run_id: str, forced: tuple[str, str] | None = None
+) -> RunExperiments:
+    """
+    Return the run's experiments: each one that gave it a variant; `{}` when it got only defaults.
+
+    `forced` (experiment, variant) overrides the hash for that experiment: the run gets that variant, or the default
+    for `DEFAULT_VARIANT` (a benchmark's Compare, the only place a variant is forced). ValueError when the project
+    declares no such experiment or variant.
+    """
+    found = {name: a for name, config in experiments.items() if (a := assign_one(name, config, run_id)) is not None}
+    if forced is None:
+        return found
+    experiment, variant = forced
+    config = experiments.get(experiment)
+    if config is None or (variant != DEFAULT_VARIANT and variant not in config.variants):
+        msg = f"no variant {variant!r} of experiment {experiment!r} to force"
+        raise ValueError(msg)
+    found.pop(experiment, None)
+    if variant != DEFAULT_VARIANT:
+        found[experiment] = Assignment(variant=variant, payload=config.variants[variant].payload)
+    return found
 
 
 def valid_name(name: str) -> bool:

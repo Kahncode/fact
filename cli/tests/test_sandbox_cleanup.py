@@ -4,6 +4,7 @@ import pytest
 from fact.cli.removal import Report
 from fact.cli.sandbox_cleanup import clean_sandboxes, reset_sandboxes
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
+from fact.core import betterleaks
 from fact.core.sandboxes import image_tag
 from fact.core.settings import Settings
 
@@ -184,3 +185,41 @@ def test_cleanup_removes_the_harness_volume_no_factory_pin_names_and_keeps_the_p
     clean_sandboxes(settings, _report(removed=[f"pinned/factory/{OLD}"])[0], docker, ended={})
 
     assert [v.name for v in docker.volumes_] == [f"fact-tools-harness-{NEW}", "pgdata"]
+
+
+def _factory_pin(settings: Settings, sha: str, version: str) -> None:
+    """Make a factory pin whose `fact.core.betterleaks` pins `version`."""
+    module = settings.pinned_dir / "factory" / sha / "core" / "src" / "fact" / "core" / "betterleaks.py"
+    module.parent.mkdir(parents=True)
+    module.write_text(f'"""Pinned."""\n\nVERSION = "{version}"\n', encoding="utf-8")
+
+
+def test_cleanup_removes_the_betterleaks_volumes_of_versions_no_factory_pin_pins(settings: Settings) -> None:
+    _factory_pin(settings, OLD, "0.9.0")
+    _factory_pin(settings, NEW, "1.0.0")
+    (settings.pinned_dir / "factory" / ("3" * 40)).mkdir(parents=True)  # from before betterleaks was pinned: names none
+    named = ["0.9.0-linux-x64", "1.0.0-linux-arm64", f"{betterleaks.VERSION}-linux-x64", "0.8.0-linux-x64"]
+    volumes = [Volume(f"fact-tools-betterleaks-{v}", "", "betterleaks") for v in named]
+    docker = FakeDocker([], [], [*volumes, Volume("pgdata", "")])
+    report, lines = _report(removed=[f"pinned/factory/{OLD}"])  # the pin cleanup removed just before
+
+    clean_sandboxes(settings, report, docker, ended={})
+
+    assert "removed betterleaks volume fact-tools-betterleaks-0.8.0-linux-x64" in " ".join(lines)
+    assert [v.name for v in docker.volumes_] == [
+        "fact-tools-betterleaks-1.0.0-linux-arm64",
+        f"fact-tools-betterleaks-{betterleaks.VERSION}-linux-x64",  # this checkout's
+        "pgdata",
+    ]
+
+
+def test_reset_removes_every_tools_volume(docker: FakeDocker) -> None:
+    docker.volumes_ += [
+        Volume(f"fact-tools-harness-{OLD}", "", "harness"),
+        Volume("fact-tools-betterleaks-1.0.0-linux-x64", "", "betterleaks"),
+        Volume("renamed", "", "betterleaks"),
+    ]
+
+    reset_sandboxes(_report()[0], docker)
+
+    assert [v.name for v in docker.volumes_] == ["pgdata"]

@@ -60,6 +60,7 @@ class DockerRunner(DockerClones, DockerSessions):
     """
 
     fact_git = FACT_GIT
+    fact_sh = SH
     fact_betterleaks = staticmethod(sandbox_tools.docker_betterleaks)
 
     def __init__(  # noqa: PLR0913 - the options are keyword-only

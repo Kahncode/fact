@@ -58,13 +58,11 @@ async def test_a_run_token_is_issued_within_the_grace_after_the_end_and_none_pas
     ended = {"status": "finished", "outcome": "succeeded", "ended_at": datetime.now(UTC).isoformat()}
     await client.patch(f"/api/v1/runs/{run_id}", json=ended)
 
-    token = await _run_token(client, run_id, "wf-a")  # a restarted worker's, for the bookkeeping after the end
-    cost = await client.get(f"/api/v1/runner/runs/{run_id}", headers=token)
+    await _run_token(client, run_id, "wf-a")  # a restarted worker's, for the bookkeeping after the end
     long_ago = (datetime.now(UTC) - ENDED_GRACE - timedelta(minutes=1)).isoformat()
     await client.patch(f"/api/v1/runs/{run_id}", json={"ended_at": long_ago})
     late = await client.post(f"/api/v1/runner/runs/{run_id}/run-token", json={"project": "fact", "workflow_id": "wf-a"})
 
-    assert cost.status_code == HTTPStatus.OK
     assert late.status_code == HTTPStatus.CONFLICT
 
 
@@ -92,12 +90,11 @@ async def test_the_bookkeeping_after_the_end_gets_through_within_the_grace(clien
 
     comment = await client.post(_token_url(run_id), json=control, headers=token)
     push = await client.post(_token_url(run_id), json={"access": "write", "repositories": [REPO]}, headers=token)
-    cost = await client.get(f"/api/v1/runner/runs/{run_id}", headers=token)
     long_ago = (datetime.now(UTC) - ENDED_GRACE - timedelta(minutes=1)).isoformat()
     await client.patch(f"/api/v1/runs/{run_id}", json={"ended_at": long_ago})
     late = await client.post(_token_url(run_id), json=control, headers=token)
 
-    assert (comment.status_code, cost.status_code) == (HTTPStatus.OK,) * 2
+    assert comment.status_code == HTTPStatus.OK
     assert push.status_code == HTTPStatus.CONFLICT  # never a push once it ended
     assert late.status_code == HTTPStatus.UNAUTHORIZED
     assert len(fake.minted) == 1
@@ -116,7 +113,6 @@ async def test_a_run_token_reaches_its_runs_routes_and_none_of_another_run(clien
             ("PUT", f"/api/v1/runs/{run}/outputs/change_set", {"output_type": "change_set", "state": "open"}),
             ("PUT", f"/api/v1/runs/{run}/messages/m1", message),
             ("POST", "/api/v1/notifications", notification | {"dedupe_key": f"{run}:gate"}),
-            ("GET", f"/api/v1/runner/runs/{run}", {}),
         ]
 
     async def statuses(run: str) -> list[int]:

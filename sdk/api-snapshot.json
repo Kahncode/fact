@@ -818,6 +818,40 @@
         },
         "type": "object"
       },
+      "BenchmarksConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "drift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "on_change": {
+            "default": true,
+            "type": "boolean"
+          },
+          "repetitions": {
+            "default": 3,
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "scorers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ClassifyPaths": {
         "additionalProperties": false,
         "properties": {
@@ -1072,6 +1106,15 @@
     },
     "additionalProperties": false,
     "properties": {
+      "benchmarks": {
+        "$ref": "#/$defs/BenchmarksConfig",
+        "default": {
+          "drift": null,
+          "on_change": true,
+          "repetitions": 3,
+          "scorers": []
+        }
+      },
       "budget_usd_per_day": {
         "anyOf": [
           {

@@ -4,8 +4,8 @@ run exposures: the `run_exposures` table (`fact.core.exposures.RunExposure`), th
 Additive: a new table.
 
 Revision ID: d4b8e2f6a1c3
-Revises: c8e1f3a5b7d9
-Create Date: 2026-12-14 01:00:00.000000
+Revises: 5b9d2f4a6c8e
+Create Date: 2026-12-14 02:00:00.000000
 """
 
 from collections.abc import Sequence
@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "d4b8e2f6a1c3"
-down_revision: str | None = "c8e1f3a5b7d9"
+down_revision: str | None = "5b9d2f4a6c8e"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

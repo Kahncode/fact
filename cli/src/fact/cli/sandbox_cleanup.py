@@ -4,7 +4,8 @@
 What is fact's goes by its names and labels (`fact.core.sandboxes`): an image labeled `fact.sandbox=true` and tagged
 `fact-sandbox/...` (another name for the same image is someone's and stays; an untagged one may be an image someone
 built `FROM` a sandbox, which inherits every label, so it stays too), a container `fact-run-<run_id>` or labeled
-`fact.run`, a volume `fact-ws-<run_id>` or labeled `fact.run`. Anything else in Docker is never touched.
+`fact.run`, a volume `fact-ws-<run_id>` or labeled `fact.run`, a tools volume `fact-tools-...` or labeled `fact.tools`.
+Anything else in Docker is never touched.
 
 - `fact cleanup` removes the containers and volumes of the runs whose files it removes (every ended run, or those
   that ended before `--older-than`'s cutoff); a run that is open, or that the database does not know, keeps its
@@ -13,22 +14,28 @@ built `FROM` a sandbox, which inherits every label, so it stays too), a containe
   listed before the pins are read, and a worker builds an image only once its pin exists, so an image built meanwhile
   is never taken for an orphan. An image a remaining container still uses is kept. Then every harness volume
   (`fact-tools-harness-<sha>`, `fact.worker.runners.sandbox_harness`) whose factory SHA neither a remaining factory pin
-  (`pinned/factory/<sha>`) nor this checkout's own SHA is. Docker's build cache is not
+  (`pinned/factory/<sha>`) nor this checkout's own SHA is, and every betterleaks volume
+  (`fact-tools-betterleaks-<version>-<platform>`, `fact.worker.runners.sandbox_tools`) whose version neither a
+  remaining factory pin's `fact.core.betterleaks.VERSION` nor this checkout's is. Docker's build cache is not
   pruned: its records carry no label, and `docker builder prune` would also remove the cache of builds that are not
   fact's.
-- `fact reset` removes every one of them.
+- `fact reset` removes every one of them, every tools volume included.
 
 With Docker not running (or not installed) the sandbox part is skipped, said so, and the rest of the command goes on.
 """
 
+import re
 from collections.abc import Callable, Collection, Iterable
 from dataclasses import dataclass
+from pathlib import Path
 
 from fact.cli.removal import Report
 from fact.cli.sandbox_docker import Container, DockerCli, DockerError, Image, Volume
+from fact.core import betterleaks
 from fact.core.factory_sha import UNKNOWN, factory_sha
-from fact.core.pins import PROJECTS_SUBDIR, on_disk
+from fact.core.pins import FACTORY_SUBDIR, PROJECTS_SUBDIR, on_disk
 from fact.core.sandboxes import (
+    BETTERLEAKS_VOLUME_PREFIX,
     HARNESS_VOLUME_PREFIX,
     SANDBOXES_SUBDIR,
     image_tag,
@@ -37,6 +44,8 @@ from fact.core.sandboxes import (
 from fact.core.settings import Settings
 
 SKIPPED = "sandbox cleanup skipped: Docker is not available"
+BETTERLEAKS_MODULE = Path("core/src/fact/core/betterleaks.py")  # in a factory checkout: its pinned `VERSION`
+_VERSION = re.compile(r'^VERSION = "([^"]+)"', re.MULTILINE)
 
 
 def _action(call: Callable[[], None]) -> Callable[[], str | None]:
@@ -57,6 +66,8 @@ class _Found:
     images: list[Image]
     others: list[Container]  # not fact's: never removed, but an image one uses stays
     harness: list[Volume]  # `fact-harness` installed at a factory SHA (`fact-tools-harness-<sha>`)
+    betterleaks: list[Volume]  # the pinned betterleaks (`fact-tools-betterleaks-<version>-<platform>`)
+    tools: list[Volume]  # every tools volume, those two and any other (`fact.tools`)
 
 
 def _list(docker: DockerCli, report: Report) -> _Found | None:
@@ -71,6 +82,8 @@ def _list(docker: DockerCli, report: Report) -> _Found | None:
             [i for i in docker.images() if i.is_facts],
             [c for c in containers if c.run_id is None],
             [v for v in volumes if v.name.startswith(HARNESS_VOLUME_PREFIX)],
+            [v for v in volumes if v.name.startswith(BETTERLEAKS_VOLUME_PREFIX)],
+            [v for v in volumes if v.is_tools and v.run_id is None],
         )
     except DockerError as exc:
         report.note(f"{SKIPPED} ({exc})")
@@ -117,6 +130,42 @@ def _clean_harness(settings: Settings, report: Report, docker: DockerCli, volume
             report.keep(label, "a remaining factory pin, or this checkout, is its version")
         else:
             why = "no remaining factory pin is its version"
+            report.remove(label, why, _action(lambda n=volume.name: docker.remove_volume(n)))
+
+
+def betterleaks_versions(settings: Settings, report: Report) -> set[str] | None:
+    """
+    Return the betterleaks versions whose volumes stay: each factory pin's this cleanup keeps, and this checkout's.
+
+    A pin from before betterleaks was pinned names none. None when a pin's version cannot be read, so none is taken
+    for an orphan.
+    """
+    removed = set(report.removed)
+    versions = {betterleaks.VERSION}
+    for pin in on_disk(settings.pinned_dir):
+        if pin.project is not None or pin.label in removed:
+            continue
+        module = settings.pinned_dir / FACTORY_SUBDIR / pin.sha / BETTERLEAKS_MODULE
+        try:
+            text = module.read_text(encoding="utf-8") if module.is_file() else ""
+        except OSError as exc:
+            report.keep("betterleaks volumes", f"a factory pin's betterleaks version cannot be read ({exc})")
+            return None
+        versions |= set(_VERSION.findall(text))
+    return versions
+
+
+def _clean_betterleaks(settings: Settings, report: Report, docker: DockerCli, volumes: Iterable[Volume]) -> None:
+    """Remove each betterleaks volume of a version no remaining factory pin, nor this checkout, pins."""
+    volumes = list(volumes)
+    if not volumes or (keep := betterleaks_versions(settings, report)) is None:
+        return
+    for volume in volumes:
+        label = f"betterleaks volume {volume.name}"
+        if any(volume.name.startswith(f"{BETTERLEAKS_VOLUME_PREFIX}{version}-") for version in keep):
+            report.keep(label, "a remaining factory pin, or this checkout, pins its version")
+        else:
+            why = "no remaining factory pin pins its version"
             report.remove(label, why, _action(lambda n=volume.name: docker.remove_volume(n)))
 
 
@@ -174,6 +223,7 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
         return
     containers = _remove_runs(report, docker, found, ended.get)
     _clean_harness(settings, report, docker, found.harness)
+    _clean_betterleaks(settings, report, docker, found.betterleaks)
     tags = named_tags(settings, report)
     if tags is None:
         return
@@ -187,11 +237,14 @@ def clean_sandboxes(settings: Settings, report: Report, docker: DockerCli, ended
 
 
 def reset_sandboxes(report: Report, docker: DockerCli) -> None:
-    """`fact reset`'s sandbox part: every container, volume and image fact made."""
+    """`fact reset`'s sandbox part: every container, volume (tools volumes too) and image fact made."""
     found = _list(docker, report)
     if found is None:
         return
     left = _remove_runs(report, docker, found, lambda _run: "`uv run fact reset` removes every sandbox")
+    for volume in found.tools:
+        why = "`uv run fact reset` removes every tools volume"
+        report.remove(f"tools volume {volume.name}", why, _action(lambda n=volume.name: docker.remove_volume(n)))
     _remove_images(
         report,
         docker,

@@ -65,6 +65,7 @@ class Relay:
         self.pid = os.getpid()
         self.port = 0
         self.proc: asyncio.subprocess.Process | None = None
+        self.server: asyncio.Server | None = None
         self.stdin: asyncio.StreamWriter | None = None
         self.client: asyncio.StreamWriter | None = None
         self.buffer: deque[str] = deque(maxlen=BUFFERED_LINES)
@@ -98,7 +99,7 @@ class Relay:
             limit=_LIMIT,
         )
         self.stdin = self.proc.stdin
-        server = await asyncio.start_server(self._connection, "127.0.0.1", 0, limit=_LIMIT)
+        self.server = server = await asyncio.start_server(self._connection, "127.0.0.1", 0, limit=_LIMIT)
         self.port = server.sockets[0].getsockname()[1]
         write_record(relay_record(self.root, self.pid), self.record())
         _ready({"pid": self.pid, "port": self.port, "started_at": self.started_at})
@@ -217,7 +218,14 @@ class Relay:
         self._end_now()
 
     def _end_now(self) -> None:
-        """Remove the records and kill the process group this relay leads, `claude` and its tools with it."""
+        """
+        Stop listening, remove the records and kill the process group this relay leads, `claude` and its tools with it.
+
+        The port is closed first: a process killed closes its sockets in no set order (on Windows the asking side's
+        connection may close before the listener), and whoever saw its connection close must find the port closed.
+        """
+        if self.server is not None:
+            self.server.close()  # closes the listening socket now
         self._remove_records()
         end_process(self.pid)  # its own pid: its connections close as it dies, which an asking side waits for
         self.stopping.set()  # not the group's leader (never, once launched): end as on an idle stop

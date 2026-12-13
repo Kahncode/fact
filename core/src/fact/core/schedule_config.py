@@ -12,13 +12,13 @@ from typing import Self
 
 from croniter import croniter
 from fact.core.config_files import ConfigError, load_config_file
+from fact.core.cron import cron_error
 from fact.core.project_config import FACT_DIR
 from fact.core.types import PROMPT_NAME, Complexity, Priority, TaskType
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SCHEDULES_DIR = "schedules"
 SCHEDULE_SUFFIX = ".yaml"
-CRON_FIELDS = 5  # minute, hour, day of month, month, day of week
 # each scheduled task's Temporal Schedule, `fact-schedule-<project>-<name>`: the API keeps them in step with the files
 TEMPORAL_SCHEDULE_PREFIX = "fact-schedule-"
 
@@ -26,15 +26,6 @@ TEMPORAL_SCHEDULE_PREFIX = "fact-schedule-"
 def temporal_schedule_id(project: str, name: str) -> str:
     """Return the id of the Temporal Schedule that fires the project's scheduled task `name`."""
     return f"{TEMPORAL_SCHEDULE_PREFIX}{project}-{name}"
-
-
-def cron_error(cron: str) -> str:
-    """Why `cron` is not a 5-field cron expression; "" when it is one."""
-    if len(cron.split()) != CRON_FIELDS:
-        return f"cron {cron!r} must have {CRON_FIELDS} fields (minute hour day-of-month month day-of-week), in UTC"
-    if not croniter.is_valid(cron):
-        return f"cron {cron!r} is not a valid cron expression"
-    return ""
 
 
 class ScheduleConfig(BaseModel):

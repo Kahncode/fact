@@ -2,8 +2,8 @@
 `checkpoint` with `allowed_paths` (`Agent(paths=...)`) or `read_only` (`converse`), on `LocalRunner` and bare remotes.
 
 A step that touched only allowed paths is pushed as usual; one that touched any other path, committed or not, is
-restored to its start and nothing is pushed. A read-only step may touch none, and gets back the files another step
-left uncommitted before it.
+restored to its start and nothing is pushed: only its own changes, as the step before it committed what it left. A
+read-only step may touch none, and gets back the files another step left uncommitted before it.
 """
 
 # ruff: noqa: F811 - the tests take the fixtures imported from test_checkpoint by name
@@ -147,6 +147,32 @@ async def test_uncommitted_and_untracked_files_outside_are_refused_and_removed(
     assert result.dirty == []
     assert not (two / "src").exists()
     assert (one / "README.md").read_text(encoding="utf-8") == "README.md\n"
+
+
+async def test_a_refused_step_keeps_what_a_passed_step_before_it_left_uncommitted(
+    runner: LocalRunner,
+    reporter: StepReporter,
+    handle: WorkspaceHandle,
+    repos: list[RepoCheckout],
+    remotes: dict[str, Path],
+) -> None:
+    push = PushActivities(runner, None, reporter)
+    one = Path(handle.repos[REPOS[0]])
+    (one / "src").mkdir()
+    (one / "src" / "widget.py").write_text("x = 1\n", encoding="utf-8")  # `implement` passed without committing it
+    wip = "wip: implement #1 passed with uncommitted work"
+    spec = CheckpointInput(run_id=handle.run_id, handle=handle, repos=repos, wip=wip)
+    implemented = await ActivityEnvironment().run(push.checkpoint, spec)
+    since = await _since(push, handle)  # `learn` starts
+    (one / "build.py").write_text("y = 2\n", encoding="utf-8")  # outside its paths
+
+    result = await _limited(push, handle, repos, since, tuple(implemented.pushed.values()))
+
+    assert (implemented.committed, result.outside) == ([REPOS[0]], {REPOS[0]: ["build.py"]})
+    head = _git("rev-parse", f"refs/heads/{BRANCH}", cwd=remotes[REPOS[0]])
+    assert _git("log", "-1", "--format=%s", head, cwd=one) == wip
+    assert (one / "src" / "widget.py").read_text(encoding="utf-8") == "x = 1\n"  # in the earlier step's commit
+    assert not (one / "build.py").exists()
 
 
 async def test_a_failed_limited_step_commits_no_wip_even_within_its_paths(

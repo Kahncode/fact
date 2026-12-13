@@ -83,7 +83,7 @@ test("an action gate is Done with its instructions, and the keyboard opens its S
     notification({
       id: 1,
       human_need: "action",
-      body: "needs_human needs you to act: Add the deploy key.\n\nApprove or reject it in the inbox.",
+      body: "needs_human needs you to act: Add the deploy key.",
       created_at: new Date().toISOString(),
     }),
   ]);

@@ -9,6 +9,7 @@ from fact.api.events import Topic
 from fact.api.project_delete import delete_schedules
 from fact.core.access_models import User
 from fact.core.artifacts import STEP_LOGS, run_prefix
+from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
@@ -32,14 +33,24 @@ async def _seed(app: FastAPI, project: str, status: RunStatus = RunStatus.FINISH
     Give `project` a run with its rows, a mirrored task, its cursor, an audit row and instructions.
 
     Its run has a step, an output, a score, a message and two notifications; one instruction it took, one is pending.
+    A benchmark task, a point the run is of, a fill and the project's benchmark state.
     """
     async with app.state.sessions() as session:
         project_id = await session.scalar(select(Project.id).where(Project.name == project))
         key = f"gh:acme/{project}#1"
         run = Run(workflow_id=f"wf-{project}", project_id=project_id, task_key=key, workflow_type="std", status=status)
         user = User(supabase_id=f"u-{project}", created_at=datetime.now(UTC))
-        session.add_all([run, user])
+        point = BenchmarkPoint(project_id=project_id, task_key=key, config_version="c", fact_version="f")
+        session.add_all([run, user, point])
         await session.flush()
+        session.add_all(
+            [
+                BenchmarkRun(run_id=run.id, point_id=point.id),
+                BenchmarkTask(project_id=project_id, task_key=f"fact:{project}/bench-1"),
+                BenchmarkFill(project_id=project_id),
+                BenchmarkState(project_id=project_id),
+            ]
+        )
         session.add_all(
             [
                 Step(run_id=run.id, stage_id="implement", executor="agent"),
@@ -96,6 +107,11 @@ async def _counts(app: FastAPI, project: str) -> dict[str, int]:
             "cursors": select(func.count()).where(TaskCursor.repo == f"acme/{project}"),
             "audit": select(func.count()).where(AuditEntry.project_id == project_id),
             "instructions": select(func.count()).where(PendingInstruction.project_id == project_id),
+            "benchmark_runs": select(func.count()).where(BenchmarkRun.run_id.in_(runs)),
+            **{
+                model.__tablename__: select(func.count()).select_from(model).where(model.project_id == project_id)
+                for model in (BenchmarkPoint, BenchmarkFill, BenchmarkState, BenchmarkTask)
+            },
         }
         return {name: int(await session.scalar(query) or 0) for name, query in queries.items()}
 
