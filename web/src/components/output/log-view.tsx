@@ -1,12 +1,12 @@
 import { useMemo, useState, type CSSProperties } from "react";
 
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
-import { Icon } from "@/components/icons";
+import { Highlighted, SearchBox } from "@/components/output/search-box";
 import { CopyButton } from "@/components/ui/copy-button";
-import { Input } from "@/components/ui/input";
 import { VirtualList } from "@/components/output/virtual-list";
 import { parseAnsi, stripAnsi, type AnsiSegment } from "@/lib/ansi";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
+import { matchPosition, stepMatch } from "@/lib/search";
 
 // A step attempt's log (docs/spec/11-ui-and-notifications.md, Step output): ANSI colors, line numbers, search,
 // follow while the step runs, download. It reads the output stream from the start and keeps up as lines arrive.
@@ -26,27 +26,6 @@ function css(segment: AnsiSegment): CSSProperties {
   };
 }
 
-function highlight(text: string, query: string) {
-  if (!query) return text;
-  const parts: (string | { match: string })[] = [];
-  const lower = text.toLowerCase();
-  let at = 0;
-  for (let found = lower.indexOf(query, at); found >= 0; found = lower.indexOf(query, at)) {
-    parts.push(text.slice(at, found), { match: text.slice(found, found + query.length) });
-    at = found + query.length;
-  }
-  parts.push(text.slice(at));
-  return parts.map((part, i) =>
-    typeof part === "string" ? (
-      part
-    ) : (
-      <mark key={i} className="rounded-xs bg-status-waiting/40 text-inherit">
-        {part.match}
-      </mark>
-    ),
-  );
-}
-
 function LogLine({ number, line, query }: { number: number; line: string; query: string }) {
   return (
     <div className="flex w-max min-w-full font-mono text-xs leading-5 whitespace-pre">
@@ -56,7 +35,7 @@ function LogLine({ number, line, query }: { number: number; line: string; query:
       <span>
         {parseAnsi(line).map((segment, i) => (
           <span key={i} style={css(segment)}>
-            {highlight(segment.text, query)}
+            <Highlighted text={segment.text} needle={query} />
           </span>
         ))}
       </span>
@@ -74,43 +53,6 @@ function useMatches(items: readonly string[], count: number, tail: string, needl
     if (tail && holds(tail)) found.push(count);
     return found;
   }, [items, count, tail, needle]);
-}
-
-function SearchBox({
-  query,
-  onQuery,
-  onStep,
-  position,
-}: {
-  query: string;
-  onQuery: (query: string) => void;
-  onStep: (by: number) => void;
-  position: string;
-}) {
-  return (
-    <>
-      <Input
-        type="search"
-        size="sm"
-        icon={<Icon name="search" />}
-        aria-label="Search the log"
-        placeholder="Search"
-        value={query}
-        onChange={(event) => {
-          onQuery(event.target.value);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") onStep(event.shiftKey ? -1 : 1);
-        }}
-        className="w-40"
-      />
-      {query && (
-        <span className="font-mono text-xs text-muted-foreground" aria-live="polite">
-          {position}
-        </span>
-      )}
-    </>
-  );
 }
 
 export function LogView({
@@ -141,6 +83,7 @@ export function LogView({
         download={download}
       >
         <SearchBox
+          label="Search the log"
           query={query}
           onQuery={(next) => {
             setQuery(next);
@@ -150,9 +93,9 @@ export function LogView({
           onStep={(by) => {
             if (matches.length === 0) return;
             setFollow(false);
-            setCurrent((at + by + matches.length) % matches.length);
+            setCurrent(stepMatch(at, by, matches.length));
           }}
-          position={matches.length ? `${String(at + 1)} of ${String(matches.length)}` : "No match"}
+          position={matchPosition(at, matches.length)}
         />
       </OutputToolbar>
       <StreamNote state={output.state} empty={total === 0} what="log" />

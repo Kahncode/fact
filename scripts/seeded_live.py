@@ -22,7 +22,7 @@ LIVE_MANIFEST = [
 ]
 SESSION = "seed-live-session"
 # fact's transcript events (`fact.core.harness_protocol`), what the step's transcript shows: its notices too, a row of
-# each look (info, warning, error, unknown) for the themes scenario
+# each look (info, warning, error, unknown), and a folded line with a failed call, for the themes scenario
 EVENTS = [
     {"event": "message", "role": "user", "text": "Fix the widget."},
     {"event": "session", "session_id": SESSION},
@@ -52,6 +52,10 @@ EVENTS = [
         "native_type": "system/vcs_state_changed",
     },
     {"event": "message", "role": "assistant", "text": "Reading the widget."},
+    {"event": "tool_call", "id": "seed-ls", "name": "Bash", "input": {"command": "ls src"}},
+    {"event": "tool_result", "id": "seed-ls", "output": "widget.py"},
+    {"event": "tool_call", "id": "seed-pytest", "name": "Bash", "input": {"command": "uv run pytest"}},
+    {"event": "tool_result", "id": "seed-pytest", "output": "1 failed", "is_error": True},
 ]
 # what the step's session received, as the agent step and the workflow record it (`fact.core.conversation.StepInstruction`)
 INSTRUCTIONS = [

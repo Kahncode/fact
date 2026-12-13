@@ -25,6 +25,7 @@ export function VirtualList({
   follow,
   onFollowChange,
   scrollTo,
+  scrollKey,
   className,
 }: {
   count: number;
@@ -35,6 +36,8 @@ export function VirtualList({
   onFollowChange?: (follow: boolean) => void;
   /** A row to bring into view, such as a search match. */
   scrollTo?: number | undefined;
+  /** Changes to bring `scrollTo` into view again, the same row moved to twice. */
+  scrollKey?: unknown;
   className?: string;
 }) {
   const parent = useRef<HTMLDivElement>(null);
@@ -54,7 +57,7 @@ export function VirtualList({
 
   useEffect(() => {
     if (scrollTo !== undefined) virtualizer.scrollToIndex(scrollTo, { align: "center" });
-  }, [scrollTo, virtualizer]);
+  }, [scrollTo, scrollKey, virtualizer]);
 
   const onScroll = () => {
     const element = parent.current;
