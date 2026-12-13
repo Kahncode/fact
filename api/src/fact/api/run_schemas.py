@@ -83,6 +83,7 @@ class StepUpdate(BaseModel):
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
     log_ref: str | None = None
     transcript_ref: str | None = None
+    changes_ref: str | None = None  # a writing step's `changes.json`: what its commits changed, with the diffs
     inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
     # an agent step's: every instruction its session received, oldest first; the list replaces the row's
     instructions: list[StepInstruction] | None = None
@@ -116,6 +117,7 @@ class StepOut(BaseModel):
     peak_context_tokens: int | None
     log_ref: str | None
     transcript_ref: str | None
+    changes_ref: str | None  # a writing step's `changes.json` (files, lines and diffs); None: it changed nothing
     inputs: dict[str, Any] | None  # what the attempt received; None for steps recorded before inputs were
     # an agent step's: every instruction a person gave that its session received, oldest first; None when none
     instructions: list[StepInstruction] | None = None

@@ -82,6 +82,7 @@ class FakeHarness:
     stderr: str = ""
     session_files: dict[str, str] = field(default_factory=dict)
     resume_check: bool = False
+    commands: list[list[str]] = field(default_factory=list)  # run as the session's shell commands, in its cwd
     folder: Path | None = None  # set by `Env`
 
     def script(self) -> Path:
@@ -96,6 +97,7 @@ class FakeHarness:
             "stderr": self.stderr,
             "session_files": self.session_files,
             "resume_check": self.resume_check,
+            "commands": self.commands,
             "result": None if self.result is None else self.result.model_dump(mode="json"),
         }
         path = self.folder / "script.json"
