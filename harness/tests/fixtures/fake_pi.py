@@ -3,7 +3,7 @@ Stands in for `pi` in tests: records each call, keeps session files as Pi does, 
 
 Driven by environment variables: FAKE_RECORD (a JSON-lines file: one line per call, its argv and prompt),
 FAKE_STREAMS (JSON: a list of streams, each a list of events; the n-th call replays the n-th, the last once they run
-out), FAKE_EXIT (exit code), FAKE_STDERR (text for stderr).
+out), FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_VERSION (what `--version` prints).
 
 Like Pi, it starts with the session header: a new session (`--session-id`) gets its file `<session dir>/<time>_<id>.jsonl`
 holding that header; `--session <file>` reads the id from the file's header and fails as Pi does when the header's
@@ -37,6 +37,9 @@ def _session(argv: list[str]) -> str | None:
 
 def main() -> int:
     argv = sys.argv[1:]
+    if argv == ["--version"]:  # FAKE_VERSION: what it prints, nothing when empty; never recorded as a call
+        print(os.environ.get("FAKE_VERSION", "0.74.0"))  # noqa: T201
+        return 0
     prompt = sys.stdin.read()
     record = Path(os.environ["FAKE_RECORD"])
     calls = len(record.read_text(encoding="utf-8").splitlines()) if record.exists() else 0

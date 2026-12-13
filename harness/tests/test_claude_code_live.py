@@ -128,6 +128,8 @@ async def test_a_second_turn_is_answered_by_the_claude_the_first_turn_started(li
     assert second.final_message == "reply 2 to split it"
     assert second.model_time_ms == TURN_API_MS  # the turn's own, not the process's running total
     assert (first.live_reused, second.live_reused) == (False, True)  # a cold start, then a warm turn
+    # its `init` comes before the turn's echo, yet is read
+    assert (second.harness_version, second.served_model) == ("2.1.331", "claude-opus-5-5")
     assert second.session_files
     assert Path(second.session_files[0]).is_file()  # noqa: ASYNC240 - one stat
 

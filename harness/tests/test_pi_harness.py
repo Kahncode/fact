@@ -96,6 +96,22 @@ async def test_a_session_answers_through_the_tool_and_records_usage_cost_and_tur
     assert any(isinstance(e, UsageEvent) and e.usage.partial for e in run.events())
 
 
+async def test_a_session_records_the_pi_version_and_the_last_model_its_messages_name(run: Run) -> None:
+    named = [{**e, "message": {**e["message"], "model": "moonshotai/kimi-k2-0905"}} for e in TEXT_ONLY[:1]]
+    run.streams([*named, {"type": "turn_end"}, *submit(ANSWER)])  # the answer's message names no model
+    result = await run(model="moonshotai/kimi-k2")
+    assert (result.harness_version, result.served_model) == ("0.74.0", "moonshotai/kimi-k2-0905")
+    assert len(run.calls()) == 1  # `--version` is no session call
+
+
+async def test_what_pi_does_not_report_stays_none(run: Run) -> None:
+    run.monkeypatch.setenv("FAKE_VERSION", "")
+    run.streams(submit(ANSWER))
+    result = await run()
+    assert result.end == "answered"
+    assert (result.harness_version, result.served_model) == (None, None)
+
+
 async def test_a_session_without_the_answer_gets_one_corrective_turn(run: Run) -> None:
     run.streams(TEXT_ONLY, submit(ANSWER))
     result = await run()

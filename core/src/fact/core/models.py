@@ -235,6 +235,9 @@ class Step(Base):
     outcome: Mapped[str | None] = mapped_column(String(30))
     harness: Mapped[str | None] = mapped_column(String(50))
     model: Mapped[str | None] = mapped_column(String(100))
+    # agent steps: what ran behind `harness` and `model`, as the harness reported it; NULL when it reported none
+    harness_version: Mapped[str | None] = mapped_column(String(100))  # the harness CLI's version
+    served_model: Mapped[str | None] = mapped_column(String(100))  # the model the provider served
     queued_at: Mapped[datetime | None] = _ts()
     started_at: Mapped[datetime | None] = _ts()
     ended_at: Mapped[datetime | None] = _ts()

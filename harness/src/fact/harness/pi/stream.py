@@ -3,7 +3,8 @@ Pi's JSON event stream (`pi --mode json`), read into fact's events and the sessi
 
 Each line is one Pi event. The session header (`type: session`) gives the session id; an assistant `message_end`
 gives the agent's text and that model call's usage (tokens, cache reads and writes, cost in USD, as Pi reports them);
-`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn. The
+`tool_execution_start` and `tool_execution_end` give the tool calls and their results; each `turn_end` is a turn; the
+model each assistant message names is the one that served it (the last one kept). The
 answer is the `details` of the last `submit_answer` call that did not fail (`fact.harness.pi.extension`).
 
 Pi retries a transient provider error itself (`auto_retry_start`); one it gives up on ends the session with an
@@ -144,6 +145,7 @@ class Stream:
         self.final_message = ""
         self.stop_reason = "no_message"  # the last assistant message's `stopReason`
         self.error = ""  # the last assistant message's `errorMessage`, when it ended in error
+        self.served_model: str | None = None  # the model the last assistant message naming one names
         self._tokens = {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
         self._cost: float | None = None
         self._peak: int | None = None
@@ -194,6 +196,8 @@ class Stream:
             self.final_message = text
             out.append(MessageEvent(role="assistant", text=text))
         self.stop_reason = str(message.get("stopReason") or "unknown")
+        if isinstance(model := message.get("model"), str) and model:
+            self.served_model = model
         error = message.get("errorMessage")
         self.error = error if self.stop_reason == "error" and isinstance(error, str) else ""
         if isinstance(usage := message.get("usage"), dict):

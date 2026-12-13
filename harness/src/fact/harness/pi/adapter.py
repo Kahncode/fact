@@ -10,7 +10,8 @@ pool's secrets the step's harness value names): Pi reads `OPENROUTER_API_KEY`, `
 Every line of Pi's stream is printed on stdout as it comes (the raw transcript), translated into fact's events and
 read into the result. A session that ends without calling `submit_answer` gets one corrective turn, the same session
 resumed with a prompt asking for the answer, then ends `no_answer`. Pi has no turn limit of its own: the harness counts
-`turn_end` and stops Pi at the request's `max_turns`.
+`turn_end` and stops Pi at the request's `max_turns`. Its version is what `pi --version` says; the model that served
+the session is what its assistant messages name.
 """
 
 import os
@@ -34,7 +35,7 @@ from fact.core.harness_protocol import (
 )
 from fact.harness.pi import extension, sessions
 from fact.harness.pi.stream import Stream, error_end, limit_resets_at, parse_line
-from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
+from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
 from fact.harness.protocol_io import Events
 
 NOT_INHERITED = frozenset({REQUEST_ENV, EVENTS_ENV, RESULT_ENV})  # the protocol's variables are the harness's alone
@@ -166,6 +167,7 @@ async def run_pi(
         argv = build_argv(request, session, command)
     except HarnessError as exc:
         return HarnessResult(end="error", final_message=str(exc))
+    version = await cli_version(list(command or _binary()), cwd, build_env())
     events.write(MessageEvent(role="user", text=request.prompt))
     try:
         await _run_pi(argv, request.prompt, session, events)
@@ -178,7 +180,7 @@ async def run_pi(
             await _run_pi(argv, CORRECTIVE_PROMPT, session, events)
     except OSError as exc:
         return HarnessResult(end="error", final_message=f"cannot start {argv[0]} in {cwd}: {exc}")
-    return result_of(session, datetime.now(UTC))
+    return result_of(session, datetime.now(UTC)).model_copy(update={"harness_version": version})
 
 
 def session_end(session: Session) -> tuple[SessionEnd, str]:
@@ -218,6 +220,7 @@ def result_of(session: Session, now: datetime) -> HarnessResult:
         usage=usage,
         turn_limit_reached=session.turn_limit_reached,
         limit_resets_at=limit_resets_at(message, now) if end == "rate_limited" else None,
+        served_model=stream.served_model,
         detail=(
             f"stop reason {stream.stop_reason}, {stream.turns} turns, peak context {usage.peak_context_tokens} tokens,"
             f" exit code {session.exit_code}{', after a corrective turn' if session.corrected else ''}"
