@@ -4,7 +4,7 @@ import httpx
 import pytest
 from fact.cli import api_client
 from fact.cli.main import app
-from fact.core.settings import Settings
+from fact.core.settings import Settings, reset_settings
 from typer.testing import CliRunner
 
 STATE = {"switch": True, "on": True}
@@ -13,7 +13,6 @@ STARTED = {
     "workflow_id": "run-gh-Kahncode-fact-12-1",
     "workflow_type": "standard",
     "project": "fact",
-    "temporal_url": "http://localhost:8233/x",
 }
 RUN_NEXT = [
     {"pool": "fact", "started": [STARTED], "skipped": [{"task_key": "gh:Kahncode/fact#9", "reason": "is closed"}]},
@@ -119,9 +118,11 @@ def test_scheduler_commands(settings: Settings, monkeypatch: pytest.MonkeyPatch,
 
 def test_run_next_says_what_each_pool_started_or_why_not(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     _use(monkeypatch, settings)
+    monkeypatch.setenv("FACT_UI__URL", "http://fact.test")
+    reset_settings()
     result = CliRunner().invoke(app, ["scheduler", "run-next"])
     assert result.exit_code == 0, result.output
-    assert "fact: started run-gh-Kahncode-fact-12-1" in result.output
+    assert "fact: started run-gh-Kahncode-fact-12-1 (http://fact.test/projects/fact/runs/r1)" in result.output
     assert "fact: skipped gh:Kahncode/fact#9: is closed" in result.output
     assert "other: nothing started: max_concurrent_runs 2 reached" in result.output
 

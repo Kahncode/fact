@@ -208,20 +208,25 @@ async def test_start_runs_the_project_workflow(app: FastAPI, client: AsyncClient
         first = await client.post("/api/v1/runs", json={"task_key": "gh:acme/app#6"})  # project found by key
         assert first.status_code == HTTPStatus.CREATED, first.text
         started = first.json()
-        forced = await start(client, task_key="gh:acme/app#7", override_deps=True)
+        settings = app.state.settings
+        app.state.settings = settings.model_copy(update={"ui": settings.ui.model_copy(update={"url": None})})
+        forced = await start(client, task_key="gh:acme/app#7", override_deps=True)  # no `ui.url`: no run link
+        app.state.settings = settings
         assert forced.status_code == HTTPStatus.CREATED, forced.text
         got: RunInput = await env.client.get_workflow_handle(started["workflow_id"], result_type=RunInput).result()
+        unlinked = env.client.get_workflow_handle(forced.json()["workflow_id"], result_type=RunInput)
+        assert (await unlinked.result()).run_url == ""
 
     assert started["workflow_id"] == "run-gh-acme-app-6-1"
     assert started["workflow_type"] == "standard"
     assert started["project"] == PROJECT
     assert connection.namespaces == ["fact-acme", "fact-acme"]  # each start in its project's own namespace
-    assert started["temporal_url"] == "http://ui.test/namespaces/fact-acme/workflows/run-gh-acme-app-6-1"
+    assert "temporal_url" not in started
     assert got.run_id == started["run_id"]
     assert got.task.key == "gh:acme/app#6"
     assert got.complexity == "complex"
     assert got.home_repo == "acme/home"
-    assert got.run_url == started["temporal_url"]
+    assert got.run_url == f"http://fact.test/projects/{PROJECT}/runs/{started['run_id']}"  # its page in fact's UI
     assert got.started_by == StartedBy.PERSON
     assert [(r.full_name, r.branch) for r in got.repos] == [("acme/home", "fact/gh-6")]
     run = (await client.get(f"/api/v1/runs/{started['run_id']}")).json()

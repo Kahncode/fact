@@ -8,7 +8,12 @@ data_dir: ~/.fact
 temporal:
   address: localhost:7233
   namespace: default
+  ui_url: http://localhost:8233 # the Temporal UI `fact dev` starts (TEMPORAL_UI_PORT): the run page's Open in Temporal
   retention_days: 30 # `fact dev` sets it on the namespace: Temporal deletes closed workflow histories after it
+# The UI's origin, where every run link fact posts (PR footer, issue comments, notifications) points: the Vite dev
+# server `fact dev` starts
+ui:
+  url: http://localhost:5173
 api:
   host: 127.0.0.1
   port: 8000

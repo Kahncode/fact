@@ -6483,10 +6483,6 @@
             "title": "Run Id",
             "type": "string"
           },
-          "temporal_url": {
-            "title": "Temporal Url",
-            "type": "string"
-          },
           "workflow_id": {
             "title": "Workflow Id",
             "type": "string"
@@ -6500,8 +6496,7 @@
           "run_id",
           "workflow_id",
           "workflow_type",
-          "project",
-          "temporal_url"
+          "project"
         ],
         "title": "RunStarted",
         "type": "object"

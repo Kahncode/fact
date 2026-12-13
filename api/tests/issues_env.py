@@ -82,6 +82,7 @@ class FakeIssues:
     writes: list[tuple[str, str]] = field(default_factory=list)  # shared with whatever else wants the order
     parents: dict[int, int] = field(default_factory=lambda: dict(PARENTS))
     blocked_by: dict[int, list[int]] = field(default_factory=dict)  # issue -> the issues blocking it
+    comments: list[str] = field(default_factory=list)  # the body of each comment posted, in order
 
     def __post_init__(self) -> None:  # noqa: D105
         for issue in self.issues.values():
@@ -134,6 +135,8 @@ class FakeIssues:
         if request.method == "POST" and parts[-1] == "labels":
             added = json.loads(request.content)["labels"]
             issue["labels"] = [*issue["labels"], *({"name": n} for n in added if n not in self.labels(issue["number"]))]
+        elif request.method == "POST" and parts[-1] == "comments":
+            self.comments.append(json.loads(request.content)["body"])
         elif request.method == "DELETE":
             if parts[-1] not in self.labels(issue["number"]):
                 return httpx.Response(404, json={"message": "Label does not exist"})

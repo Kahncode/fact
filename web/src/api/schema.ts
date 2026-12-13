@@ -5349,8 +5349,6 @@ export interface components {
             project: string;
             /** Run Id */
             run_id: string;
-            /** Temporal Url */
-            temporal_url: string;
             /** Workflow Id */
             workflow_id: string;
             /** Workflow Type */

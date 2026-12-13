@@ -31,7 +31,7 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        "temporal:\n  ui_url: http://ui.test/\n"
+        "ui:\n  url: http://fact.test/\n"
         f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
         "  - name: remote\n    home: acme/remote\n"
         f"  - name: broken\n    home: acme/home\n    path: {broken.as_posix()}\n",

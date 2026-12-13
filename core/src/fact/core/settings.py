@@ -32,6 +32,7 @@ from fact.core.settings_sections import (
     SupabaseSettings,
     TaskSyncSettings,
     TemporalSettings,
+    UiSettings,
     UpgradeSettings,
     WorkerSettings,
 )
@@ -157,6 +158,7 @@ class Settings(BaseSettings):
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     github_runners: GitHubRunnersSettings = Field(default_factory=GitHubRunnersSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
+    ui: UiSettings = Field(default_factory=UiSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
