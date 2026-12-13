@@ -2,7 +2,9 @@
 The reads of one poll of the wait for CI (`fact.worker.activities.ci`): the PR's head, its checks, and the PR itself.
 
 A poll keeps only the checks fact trusts (GitHub Actions' and those the default branch's rules require,
-`fact.worker.ci_checks`; rules the App may not read leave Actions alone). While no check has appeared, it also reads
+`fact.worker.ci_checks`; rules the App may not read leave Actions alone). A required check that has not reported on the
+commit yet is a pending one (`ci_checks.missing`), as GitHub blocks the merge on it: the wait goes on until it reports or
+`timeout_s`, which names it among the pending checks. While no check has appeared, it also reads
 the PR: one that conflicts with its base ends the wait at once, and no check at all after `no_checks_grace_s` passes.
 A transient GitHub error only skips a poll; a permanent one (`PERMANENT_STATUSES`) is raised.
 """
@@ -14,7 +16,7 @@ from fact.core.change_set_inputs import WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
 from fact.core.types import BranchHead, PRRef
-from fact.worker.ci_checks import ApprovalWait, CICheck, approval_waits, list_checks, required_checks, trusted
+from fact.worker.ci_checks import ApprovalWait, CICheck, approval_waits, list_checks, missing, required_checks, trusted
 from fact.worker.pr_heads import pr_head
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext
@@ -27,6 +29,9 @@ Ending = Callable[[StepContext], Awaitable[None]]
 async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], notes: list[str]) -> list[CICheck]:
     """
     Keep the checks fact trusts: GitHub Actions' and those the default branch's rules require (`ci_checks.trusted`).
+
+    A required check missing from the commit is added as pending (`ci_checks.missing`): another App may not have posted
+    it yet, and GitHub blocks the merge until it does.
 
     Rules the App may not read (403, 404) leave GitHub Actions alone to decide, saying so in the step's log. Any other
     error is raised to `_poll`, so a transient one skips the poll instead of counting only Actions for it.
@@ -41,7 +46,9 @@ async def _trusted(client: httpx.AsyncClient, repo: str, checks: list[CICheck], 
     kept = [c for c in checks if trusted(c, required)]
     if ignored := sorted({c.name for c in checks} - {c.name for c in kept}):
         notes.append(f"ignored, neither from GitHub Actions nor required by the rules: {', '.join(ignored)}")
-    return kept
+    if expected := missing(checks, required):
+        notes.append(f"required, not reported on the commit yet: {', '.join(c.name for c in expected)}")
+    return [*kept, *expected]
 
 
 class CIPolls:

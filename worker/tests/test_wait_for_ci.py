@@ -121,11 +121,31 @@ async def test_another_apps_passing_check_does_not_make_ci_green(reporter: StepR
     # a rule naming the check but requiring it from another App does not trust this one
     protection = {"enabled": True, "required_status_checks": {"checks": [{"context": "lint-bot", "app_id": 7}]}}
     fake = FakeGitHub(polls=[runs], protection=protection)
-    result = await _wait(_activities(fake, reporter), run_id)
+    result = await _wait(_activities(fake, reporter), run_id, timeout_s=0)
 
     assert result.outcome == StepOutcome.FAILED_CHECKS
-    assert result.outputs["checks"] == 1
+    assert result.outputs["pending"] == ["lint-bot"]  # the required one, from App 7, has not reported
     assert [f["name"] for f in result.outputs["failures"]] == ["test"]
+
+
+async def test_a_required_check_not_reported_yet_is_waited_for(reporter: StepReporter, run_id: str) -> None:
+    sonar = _run("sonar", "completed", "failure", job_id=5, app="sonarcloud", app_id=SONAR_APP)
+    passed = _run("test", "completed", "success")
+    rules = [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "sonar"}]}}]
+    fake = FakeGitHub(polls=[[passed], [passed], [passed], [passed, sonar]], rules=rules)
+    result = await _wait(_activities(fake, reporter), run_id)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS  # not green before the required check reported
+    assert [f["name"] for f in result.outputs["failures"]] == ["sonar"]
+
+
+async def test_a_required_check_that_never_reports_times_out(reporter: StepReporter, run_id: str) -> None:
+    protection = {"enabled": True, "required_status_checks": {"contexts": ["ci/deploy"]}}
+    fake = FakeGitHub(polls=[[_run("test", "completed", "success")]], protection=protection)
+    result = await _wait(_activities(fake, reporter), run_id, timeout_s=60)
+
+    assert result.outcome == StepOutcome.FAILED_CHECKS
+    assert result.outputs == {"timed_out": True, "pending": ["ci/deploy"]}
 
 
 async def test_another_apps_checks_alone_are_no_ci(reporter: StepReporter, run_id: str) -> None:
