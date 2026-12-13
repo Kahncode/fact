@@ -165,6 +165,8 @@ class WorkspaceHandle(_Model):
     remote_heads: dict[str, BranchHead] = Field(default_factory=dict)
     # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
     job_started_at: datetime | None = None
+    # how long its container took to start, when preparing it started one (`docker`): an interactive turn's timings
+    container_start_ms: int | None = None
 
 
 class Usage(_Model):

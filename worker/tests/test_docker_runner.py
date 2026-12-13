@@ -175,6 +175,7 @@ async def test_prepare_exec_teardown(runner: DockerRunner, run_id: str, fake_app
         workspace_md = await _out(runner, handle, "cat", "/workspace/WORKSPACE.md")
 
     assert handle.repos == {FULL_NAME: "/workspace/widget"}
+    assert handle.container_start_ms is not None  # an interactive turn's timings take it
     assert out.splitlines() == ["/workspace/widget", "hello", "fact/task-146", TOKEN]
     assert fake_app.asked[-1] == (run_id, [FULL_NAME], "read")
     # one each for the clone and the LFS-smudging checkout, not one for all of prepare
@@ -226,7 +227,7 @@ async def test_prepare_reuses_a_finished_workspace_and_redoes_a_half_made_one(
     await _out(runner, handle, "touch", "marker")
 
     again = await runner.prepare(_spec(run_id, RESUMED))
-    assert again == handle
+    assert again == handle.model_copy(update={"container_start_ms": None})  # no container started this time
     await _out(runner, handle, "test", "-f", "marker")  # not cloned again
 
     await _out(runner, handle, "rm", "/workspace/WORKSPACE.md")  # as if an attempt died before finishing

@@ -53,7 +53,7 @@ class Turn:
 
     output_schema: dict[str, Any]
     writes: bool = True
-    message_at: datetime | None = None  # when the person's message was taken: the step logs its time to a first answer
+    message_at: datetime | None = None  # when the person's message was taken: the turn is timed from it
 
 
 @dataclass(frozen=True)
@@ -221,7 +221,7 @@ class AgentSteps(Component):
             writes=options.writes,
             message=options.message,
             output_schema=options.turn.output_schema if options.turn else None,
-            message_at=options.turn.message_at if options.turn and options.message else None,
+            message_at=options.turn.message_at if options.turn else None,
             factory_prompts=is_factory(run.project),
             keep_alive_s=run.idle_stop.total_seconds() if live else None,
             steering=steering,

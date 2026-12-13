@@ -81,12 +81,17 @@ def fingerprint(argv: Sequence[str], env: Mapping[str, str]) -> str:
 
 
 class _Turn:
-    """A connection to a relay, its turn sent: `api_ms` is the relay's running `duration_api_ms` before it."""
+    """
+    A connection to a relay, its turn sent: `api_ms` is the relay's running `duration_api_ms` before it.
+
+    `reused`: the session's live process took the turn (a warm turn), not one started for it.
+    """
 
     def __init__(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, message_id: str, api_ms: float
     ) -> None:
         self.reader, self.writer, self.message_id, self.api_ms = reader, writer, message_id, api_ms
+        self.reused = False
 
     def is_echo(self, message: dict[str, Any]) -> bool:
         """Whether `message` is `claude`'s echo of this turn's message: the turn starts there."""
@@ -197,6 +202,7 @@ async def _reach(
         turn = await _open_turn(found, request, message_id) if fresh else None
         if turn is not None:
             events.write(ProgressEvent(text=f"live session {sid}: its claude (relay pid {found.pid}) takes the turn"))
+            turn.reused = True
             return turn
         why = "another launch or too old" if not fresh else "gone or busy"
         events.write(ProgressEvent(text=f"live session {sid}: {why}; resuming it in a new claude"))
@@ -271,4 +277,5 @@ async def run_live_turn(  # noqa: PLR0913 - the turn's parts
     if collector.results and isinstance(api := collector.results[-1].get("duration_api_ms"), int | float):
         # a running total in a live process: the turn's own is what it added
         result = result.model_copy(update={"model_ms": api - reached.api_ms if api >= reached.api_ms else float(api)})
-    return protocol_result(result, sessions.files_of(config, cwd, result.session_id))
+    done = protocol_result(result, sessions.files_of(config, cwd, result.session_id))
+    return done.model_copy(update={"live_reused": reached.reused})
