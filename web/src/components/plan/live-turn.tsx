@@ -3,13 +3,15 @@ import { useMemo } from "react";
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
+import { NoticeRow } from "@/components/output/notice-row";
 import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
 import { useSessionCopy } from "@/lib/session-variant";
 import { buildTranscript, parseEvent, type Item } from "@/lib/transcript";
 
 // The planner's turn while it runs: its step's transcript followed live (`useOutputStream`), shown as the tools it
 // uses and, once it writes, its reply growing as its text deltas arrive, laid out as the conversation's agent message
-// that replaces it once the turn records the reply, so the text stays where it is.
+// that replaces it once the turn records the reply, so the text stays where it is. What happens to the session meanwhile
+// (a compaction, a rate limit, a retry) shows as its notice row among the last few things it did.
 
 type Run = Schemas["RunDetail"];
 
@@ -29,6 +31,8 @@ function Streamed({ step, project }: { step: StepAttempt; project: string | unde
       {shown(agent.items).map((item) =>
         item.itemType === "text" && item.role === "agent" ? (
           <Markdown key={item.key} text={item.text} reading={false} project={project} />
+        ) : item.itemType === "notice" ? (
+          <NoticeRow key={item.key} notice={item.notice} className="py-0" />
         ) : item.itemType === "work" ? (
           <p key={item.key} className="font-mono text-xs text-muted-foreground">
             {item.calls.map((call) => call.name).join(" · ")}
