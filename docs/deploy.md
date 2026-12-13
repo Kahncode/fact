@@ -513,6 +513,45 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
 
 A first run: **Run now** on a task of the project (its Tasks tab); its run page shows the steps the runner runs.
 
+## Kill switch
+
+When something goes wrong across the factory (a bad release, a runaway loop, an incident), a factory admin halts it and
+can stop every open run (`docs/spec/19-cloud.md`, Kill switch). Both are on Admin's **Kill switch** page
+(`https://app.sofact.dev/admin/kill-switch`); when the UI is down, each is one `curl` with the service token, as the
+routes are `factory_admin()`, which the service token passes. Set `FACT_SERVICE_TOKEN` (from your password manager) in
+the shell for these commands only.
+
+**Halt**: nothing new starts anywhere and no slot is granted (a run asking for one waits); every start is refused, a
+person's included. Runs holding a slot go on, and a scheduled task's fire is kept and starts once released. A halt
+already set stays as it is.
+
+```
+curl -sS -X PUT https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "a bad release"}'
+```
+
+**See it**: the halt (since when, by whom, why), or `null` while the factory is not halted.
+
+```
+curl -sS https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN"
+```
+
+**Stop all open runs**: each open run is stopped gracefully, as Stop does one (it pushes its work, writes its handoff
+note with the reason and holds its task); the answer lists the runs asked (`stopped`) and those Temporal refused
+(`failed`). Halt first, or the scheduler starts new runs in their place. A run whose stop does not end within
+`upgrade.stop_limit` (10 minutes) can then be terminated from its run page with Stop's "Terminate at once".
+
+```
+curl -sS -X POST https://api.sofact.dev/api/v1/admin/runs/stop -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "an incident"}'
+```
+
+**Release**: work starts again at once (every pool is filled), the fires kept while halted included. It answers `204`.
+
+```
+curl -sS -X DELETE https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "fixed in 0.24.1"}'
+```
+
+A person's halt and release are in the audit log; the service token's are not, as the service is never an actor.
+
 ## Backup and recovery
 
 The factory database is the record: it is the one store backed up for recovery, and everything else is rebuilt from

@@ -29,7 +29,7 @@ const TERMINATED =
   "Stopped at once. Its workspace is kept on disk; remove it with `uv run fact cleanup` when done.";
 
 /** A text the action needs, its error, and its submit and cancel buttons. */
-function ActionForm({
+export function ActionForm({
   name,
   label,
   help,
