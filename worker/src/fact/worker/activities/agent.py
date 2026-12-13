@@ -221,6 +221,12 @@ class AgentActivities:
         if self._on_usage is not None:  # the runner's usage watch: it pauses its pools at the reserve
             await self._on_usage(result.usage_windows)
         progress.session_id = result.session_id or progress.session_id
+        step.harness_version, step.served_model = result.harness_version, result.served_model
+        if result.harness_version or result.served_model:
+            step.log(
+                f"ran {spec.harness.name} {result.harness_version or '(version unknown)'}"
+                f" on {result.served_model or '(model unknown)'}"
+            )
         if result.end == "interrupted":
             msg = f"the {spec.stage_id} session was interrupted: {result.final_message}"
             raise ApplicationError(msg, progress.session_id, type=AGENT_INTERRUPTED, non_retryable=True)

@@ -7,6 +7,7 @@ agent goes with it. A line over `LINE_LIMIT` bytes is replaced by `DROPPED_LINE`
 
 import asyncio
 import contextlib
+import re
 import sys
 from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
@@ -17,6 +18,8 @@ STDERR_TAIL = 4096
 BATCH_SUFFIXES = frozenset({".cmd", ".bat"})
 CMD_SPECIAL = frozenset('"&|<>^%!\r\n')
 _CHUNK = 1 << 16
+VERSION_TIMEOUT_S = 10.0  # how long an agent CLI's `--version` may take
+VERSION_RE = re.compile(r"\d+\.\d+(?:\.\d+)?(?:[-+][0-9A-Za-z.+-]*)?")  # `0.46.0`, `2.1.331`, `1.0.0-beta.2`
 
 
 class UnsafeBatchArgumentError(OSError):
@@ -137,4 +140,30 @@ class Child:
             task.cancel()
 
 
-__all__ = ["DROPPED_LINE", "LINE_LIMIT", "Child", "UnsafeBatchArgumentError", "check_batch_args"]
+async def cli_version(binary: Sequence[str], cwd: Path, env: Mapping[str, str]) -> str | None:
+    """
+    Return the version an agent CLI reports (`<binary> --version`), or None when it reports none.
+
+    The version is the first version number in its output (`codex-cli 0.46.0` gives `0.46.0`); a CLI that cannot
+    start, fails, prints no such number or takes over `VERSION_TIMEOUT_S` gives None, never a guess.
+    """
+    argv = [*binary, "--version"]
+    try:
+        child = await Child.start(argv, cwd, env, b"")
+    except OSError:
+        return None
+    out: list[str] = []
+    try:
+        async with asyncio.timeout(VERSION_TIMEOUT_S):
+            out = [line async for line in child.stdout()]
+            code = await child.wait()
+    except TimeoutError:
+        child.kill()
+        return None
+    if code != 0:
+        return None
+    match = VERSION_RE.search("\n".join(out))
+    return match.group(0) if match else None
+
+
+__all__ = ["DROPPED_LINE", "LINE_LIMIT", "Child", "UnsafeBatchArgumentError", "check_batch_args", "cli_version"]

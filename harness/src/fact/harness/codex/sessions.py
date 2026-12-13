@@ -97,6 +97,29 @@ def rollout_usage(path: Path | None, earlier: Earlier | None = None) -> Usage | 
     return usage.model_copy(update={"turns": turns, "peak_context_tokens": peak})
 
 
+def rollout_model(path: Path | None, earlier: Earlier | None = None) -> str | None:
+    """
+    Return the model this invocation's turns ran on, from the session's file: the last `turn_context` record's `model`.
+
+    None without a file or a turn that names one (Codex's `exec` events name no model). On a resume, only the lines
+    after those `earlier` counted are read.
+    """
+    lines = _lines(path) if path is not None else None
+    model = None
+    for line in (lines or [])[earlier.lines if earlier is not None else 0 :]:
+        try:
+            record = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(record, dict) or record.get("type") != "turn_context":
+            continue
+        payload = record.get("payload")
+        found = payload.get("model") if isinstance(payload, dict) else None
+        if isinstance(found, str) and found:
+            model = found
+    return model
+
+
 def _token_info(line: str) -> dict | None:
     try:
         record = json.loads(line)

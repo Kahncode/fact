@@ -662,6 +662,17 @@
           "default": "",
           "type": "string"
         },
+        "harness_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "limit_resets_at": {
           "anyOf": [
             {
@@ -689,6 +700,17 @@
           "anyOf": [
             {
               "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "served_model": {
+          "anyOf": [
+            {
+              "type": "string"
             },
             {
               "type": "null"
@@ -2072,5 +2094,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.2"
+  "version": "0.21.3"
 }

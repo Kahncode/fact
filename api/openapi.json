@@ -7655,6 +7655,17 @@
             ],
             "title": "Harness"
           },
+          "harness_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -7767,6 +7778,17 @@
           "run_id": {
             "title": "Run Id",
             "type": "string"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
           },
           "stage_id": {
             "title": "Stage Id",
@@ -7934,6 +7956,18 @@
             ],
             "title": "Ended At"
           },
+          "harness_version": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
+          },
           "inputs": {
             "anyOf": [
               {
@@ -8004,6 +8038,18 @@
               }
             ],
             "title": "Peak Context Tokens"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
           },
           "started_at": {
             "anyOf": [

@@ -87,6 +87,8 @@ async def test_a_session_prints_the_raw_stream_writes_events_and_names_its_sessi
     result = await run(HarnessRequest(prompt=prompt, model="haiku", max_turns=2))
 
     assert (result.end, result.final_message, result.session_id) == ("no_answer", "OK", SESSION)
+    # what ran, from the recorded stream: Claude Code's `init` and the model its message names
+    assert (result.harness_version, result.served_model) == ("2.1.331", "claude-haiku-5-5")
     assert capsysbinary.readouterr().out.decode() == OK_STREAM.read_text(encoding="utf-8")  # the raw transcript
     assert result.session_files == [str(config / "projects" / project_folder(str(run.cwd)) / f"{SESSION}.jsonl")]
     names = [e.event for e in run.events()]

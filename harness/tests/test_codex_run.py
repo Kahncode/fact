@@ -86,6 +86,19 @@ async def test_a_session_answers_and_names_its_file_with_turns_and_peak_context_
     assert strict["required"] == ["status", "summary", "question"]
 
 
+async def test_a_session_records_the_codex_version_and_the_model_its_turns_ran_on(run: Run) -> None:
+    result = await run(isolation="container", model="gpt-5.1-codex")
+    assert (result.harness_version, result.served_model) == ("0.46.0", "gpt-5.1-codex")
+
+
+async def test_what_codex_does_not_report_stays_none(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("FAKE_VERSION", "")
+    monkeypatch.setenv("FAKE_MODEL", "")
+    result = await run(isolation="container")
+    assert result.end == "answered"
+    assert (result.harness_version, result.served_model) == (None, None)
+
+
 async def test_a_saved_session_resumes_in_a_fresh_workspace(run: Run) -> None:
     (saved,) = (await run(isolation="container")).session_files
     put_back_alone(saved, run.cwd)

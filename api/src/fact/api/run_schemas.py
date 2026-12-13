@@ -81,6 +81,9 @@ class StepUpdate(BaseModel):
     usage_partial: bool | None = None
     turns: int | None = Field(default=None, ge=0)  # agent steps: model calls over the whole session
     peak_context_tokens: int | None = Field(default=None, ge=0)  # agent steps: the input of the largest turn
+    # agent steps: what ran behind `harness` and `model`, as the harness reported it
+    harness_version: str | None = Field(default=None, max_length=100)
+    served_model: str | None = Field(default=None, max_length=100)
     log_ref: str | None = None
     transcript_ref: str | None = None
     inputs: dict[str, Any] | None = None  # what the attempt received, recorded at its start
@@ -102,6 +105,8 @@ class StepOut(BaseModel):
     outcome: str | None
     harness: str | None
     model: str | None
+    harness_version: str | None = None  # agent steps: the harness CLI's version, when it reported one
+    served_model: str | None = None  # agent steps: the model the provider served, when the harness reported it
     queued_at: datetime | None
     started_at: datetime | None
     ended_at: datetime | None

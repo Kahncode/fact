@@ -5561,6 +5561,8 @@ export interface components {
             executor: string;
             /** Harness */
             harness: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Id */
             id: string;
             /** Inputs */
@@ -5587,6 +5589,8 @@ export interface components {
             queued_at: string | null;
             /** Run Id */
             run_id: string;
+            /** Served Model */
+            served_model?: string | null;
             /** Stage Id */
             stage_id: string;
             /** Started At */
@@ -5626,6 +5630,8 @@ export interface components {
             cost_usd?: number | string | null;
             /** Ended At */
             ended_at?: string | null;
+            /** Harness Version */
+            harness_version?: string | null;
             /** Inputs */
             inputs?: {
                 [key: string]: unknown;
@@ -5641,6 +5647,8 @@ export interface components {
             } | null;
             /** Peak Context Tokens */
             peak_context_tokens?: number | null;
+            /** Served Model */
+            served_model?: string | null;
             /** Started At */
             started_at?: string | null;
             status?: components["schemas"]["StepStatus"] | null;
