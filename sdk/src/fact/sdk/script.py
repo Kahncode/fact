@@ -163,7 +163,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
             reported = await run.activity(SCRIPT_STEP, spec, StepResult, max_duration=self.max_duration + REPORT_SLACK)
             ended = reported
         finally:
-            if self.writes:  # a step that did not pass commits its uncommitted work first, as WIP
+            if self.writes:  # its uncommitted work is committed first, as WIP, passed or not
                 wip = wip_message(self.id, spec.attempt, ended, stopped=run.stop_requested())
                 changes = (
                     None if since is None else StepChangesInput(stage_id=self.id, attempt=spec.attempt, since=since)
