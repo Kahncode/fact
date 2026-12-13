@@ -64,3 +64,19 @@ test("a run with no usage yet says so", () => {
   render(<UsageSection run={{ steps: [step({})], manifest: null }} onSelect={() => undefined} />);
   expect(screen.getByText("No step has reported usage yet.")).toBeInTheDocument();
 });
+
+test("a harness and model's row names what ran under it where that differs from what was asked", () => {
+  const ran = [
+    { ...STEPS[1], harness_version: "2.1.331", served_model: "claude-sonnet-5-5" }, // as asked
+    { ...STEPS[3], harness_version: "2.1.340", served_model: "claude-sonnet-5-5-20261201" },
+    { ...STEPS[4], harness_version: null, served_model: null }, // reported nothing
+  ].map((fields) => step(fields));
+  render(<UsageSection run={{ steps: ran, manifest: MANIFEST }} onSelect={() => undefined} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Per harness and model" }));
+  const [sonnet, opus] = texts("Usage per harness and model");
+  expect(sonnet).toMatch(
+    /^claude-code \/ claude-sonnet-5-5served claude-sonnet-5-5-20261201 · claude-code 2\.1\.331, 2\.1\.340\d/,
+  );
+  expect(opus).toMatch(/^claude-code \/ claude-opus-5-5\d/);
+});

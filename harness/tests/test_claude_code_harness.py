@@ -48,6 +48,29 @@ def test_ok_fixture_parses_into_an_answered_result_without_an_answer_schema() ->
     assert protocol_result(result, []).end == "no_answer"  # it never gave the structured answer
 
 
+def _assistant(model: str, *, parent: str | None = None) -> dict[str, Any]:
+    inner = {"role": "assistant", "model": model, "content": [{"type": "text", "text": "hi"}]}
+    return {"type": "assistant", "message": inner, "parent_tool_use_id": parent}
+
+
+def test_the_served_model_is_the_last_the_main_sessions_messages_name() -> None:
+    stream = [
+        {"type": "system", "subtype": "init", "model": "claude-opus-5-5", "claude_code_version": "2.1.331"},
+        _assistant("claude-opus-5-5"),
+        _assistant("claude-sonnet-5-5"),  # the provider fell back
+        _assistant("claude-haiku-5-5", parent="toolu_1"),  # a subagent's: not the session's model
+        _assistant("<synthetic>"),  # Claude Code's own message: no model served it
+        {"type": "result", "subtype": "success", "session_id": "s", "num_turns": 2},
+    ]
+    result = protocol_result(result_from_messages(stream, exit_code=0), [])
+    assert (result.harness_version, result.served_model) == ("2.1.331", "claude-sonnet-5-5")
+
+
+def test_a_stream_naming_neither_leaves_both_none() -> None:
+    result = protocol_result(result_from_messages([{"type": "result", "subtype": "success"}], exit_code=0), [])
+    assert (result.harness_version, result.served_model) == (None, None)
+
+
 def test_max_turns_fixture_is_no_answer_at_the_turn_limit() -> None:
     result = result_from_messages(messages(ERROR_STREAM), exit_code=1)
     assert (result.is_error, result.stop_reason, result.num_turns) == (True, "error_max_turns", ERROR_TURNS)

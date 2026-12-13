@@ -133,6 +133,8 @@ EXEMPT: dict[str, str] = {
     "steps.outcome": _ENUM,
     "steps.harness": _NAME,
     "steps.model": _NAME,
+    "steps.harness_version": "a harness CLI's version",
+    "steps.served_model": "a model id the provider reported",
     "steps.log_ref": "an artifact key",
     "steps.transcript_ref": "an artifact key",
     "steps.changes_ref": "an artifact key",

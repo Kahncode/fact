@@ -76,6 +76,10 @@ class StepContext:
         self.pushed_secrets: list[PushFinding] = []  # betterleaks' findings in what the step pushed (`git_push`)
         # scrubs the secrets the step's command was given out of its log and result (`fact.worker.secrets`)
         self.held: Held = {}
+        # an agent step's: what ran behind its harness and model, as the harness reported it (`steps.harness_version`,
+        # `steps.served_model`); sent with its outcome when set
+        self.harness_version: str | None = None
+        self.served_model: str | None = None
 
     def scrub(self, text: str) -> str:
         return scrub_held(text, self.held)
@@ -266,7 +270,8 @@ class StepReporter(StepApi):
         if ctx.step_id is not None:
             key = step_key(ctx.run_id, ctx.stage_id, ctx.attempt, LOG_NAME)
             log_ref = key if await ctx.upload(key, ctx.log_path) else None
-            await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started)
+            runtime = {"harness_version": ctx.harness_version, "served_model": ctx.served_model}
+            await self._patch_step(ctx.step_id, result, log_ref, ctx.transcript_ref, started, runtime=runtime)
         ctx.result = result.model_copy(update={"log_ref": log_ref, "transcript_ref": ctx.transcript_ref})
         log.info("step_finished", outcome=result.outcome, log_ref=log_ref, stage_id=ctx.stage_id)
 

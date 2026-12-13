@@ -56,6 +56,8 @@ const NOT_TYPED = new Set([
   "RunnerRefusal.title",
   "RunnerResolve.dedupe_key", // a runner's
   "StepCreate.name", // the worker's
+  "StepUpdate.harness_version", // the worker's
+  "StepUpdate.served_model",
   "fact__api__run_schemas__OutputIn.state", // the worker's
 ]);
 

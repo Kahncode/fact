@@ -22,7 +22,8 @@ type Step = Schemas["StepOut"];
 
 // The panel of a step attempt, opened from its node in the graph or its row in the steps table
 // (docs/spec/11-ui-and-notifications.md, Run graph): one tab per attempt of its stage, each with its log and
-// transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model,
+// transcript filling the panel's height like a file in an editor, and its details (status, timings, harness and model
+// asked for and what ran behind them: the harness CLI's version and the model served, when the harness reported them,
 // cost, an interactive turn's phase timings and outputs) folded above them under a one-line summary; a gate also asks its question, and a step that filed
 // tasks lists them.
 
@@ -49,6 +50,16 @@ function Status({ step, now }: { step: Step; now: Date }) {
       <DetailRow term="Executor">{step.executor}</DetailRow>
       {step.harness && (
         <DetailRow term="Harness and model">{`${step.harness} · ${step.model ?? "default"}`}</DetailRow>
+      )}
+      {step.harness_version && (
+        <DetailRow term="Harness version">
+          <span className="font-mono">{step.harness_version}</span>
+        </DetailRow>
+      )}
+      {step.served_model && (
+        <DetailRow term="Served model">
+          <span className="font-mono">{step.served_model}</span>
+        </DetailRow>
       )}
       <DetailRow term="Started">
         {step.started_at ? <RelativeTime value={step.started_at} /> : "Not yet"}

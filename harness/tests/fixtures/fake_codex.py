@@ -2,12 +2,14 @@
 Stands in for `codex` in tests: records argv, stdin and environment, replays a `--json` fixture, then exits.
 
 Driven by environment variables: FAKE_STREAM (fixture to replay), FAKE_RECORD (file for argv, prompt and env),
-FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line).
+FAKE_EXIT (exit code), FAKE_STDERR (text for stderr), FAKE_HANG (sleep forever after the first line), FAKE_VERSION
+(what `--version` prints, nothing when empty), FAKE_MODEL (the model its turns record, none when empty).
 
 It keeps its sessions in CODEX_HOME as Codex does, refusing a home that does not exist: the thread it replays is saved
-as `sessions/2026/12/04/rollout-<time>-<id>.jsonl`, its model calls as `token_count` records (two calls and a repeated
-count), and `exec resume <id>` fails as Codex does when that session is not in the home. A resume appends to that
-file, its totals (and `turn.completed`'s usage) counting on from the earlier invocations', as Codex's do.
+as `sessions/2026/12/04/rollout-<time>-<id>.jsonl`, its turn as a `turn_context` record naming its model and its model
+calls as `token_count` records (two calls and a repeated count), and `exec resume <id>` fails as Codex does when that
+session is not in the home. A resume appends to that file, its totals (and `turn.completed`'s usage) counting on from
+the earlier invocations', as Codex's do.
 """
 
 import json
@@ -55,6 +57,8 @@ def _plus(usage: dict, earlier: dict[str, int]) -> dict:
 def _record_calls(path: Path, earlier: dict[str, int]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as file:
+        if model := os.environ.get("FAKE_MODEL", "gpt-5.1-codex"):
+            file.write(json.dumps({"type": "turn_context", "payload": {"model": model}}) + "\n")
         for last, total in (*CALLS, CALLS[-1]):  # the last count repeated, as a rate-limit update repeats it
             info = {"total_token_usage": _plus(total, earlier), "last_token_usage": last}
             file.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": info}}) + "\n")
@@ -62,6 +66,9 @@ def _record_calls(path: Path, earlier: dict[str, int]) -> None:
 
 def main() -> int:
     sys.stdout.reconfigure(newline="\n")  # LF on every platform, as the real CLI writes
+    if sys.argv[1:] == ["--version"]:  # never recorded as a call
+        sys.stdout.write(os.environ.get("FAKE_VERSION", "codex-cli 0.46.0") + "\n")
+        return 0
     prompt = sys.stdin.read()
     args = sys.argv[1:]
     if record := os.environ.get("FAKE_RECORD"):

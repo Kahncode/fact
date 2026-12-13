@@ -8,6 +8,10 @@ the answer that tool's input, so the text comes first); without such text, the `
 A session can send several `result` messages: Claude Code wakes a stopped session when a background task it started
 finishes, and each wake ends with its own `result`. The outcome comes from the last part that gave a structured
 answer, else the last: a wakeup after the answer, which ends without one, must not undo it.
+
+What ran is read from the stream too: the `system` `init` message names Claude Code's version
+(`claude_code_version`), and each of the main session's assistant messages the model that served it (the last one
+when it changed; Claude Code's own `<synthetic>` messages name none).
 """
 
 import json
@@ -22,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 MAX_TURNS_REASONS = frozenset({"error_max_turns"})  # `result` subtypes meaning the turn limit was hit
 ANSWER_TOOL = "StructuredOutput"  # the tool `--json-schema` gives the session, its input the structured answer
+SYNTHETIC_MODEL = "<synthetic>"  # the model Claude Code names on a message it wrote itself (an API error's), no model's
 
 
 class _Model(BaseModel):
@@ -52,6 +57,8 @@ class ClaudeResult(_Model):
     usage_windows: ClaudeUsage = Field(default_factory=ClaudeUsage)  # subscription windows the run reported
     limit_refused: bool = False  # the account's usage limit refused the run
     model_ms: float | None = None  # `duration_api_ms` summed over every `result`
+    harness_version: str | None = None  # Claude Code's version, from its `init` message
+    served_model: str | None = None  # the model the main session's last assistant message names
 
 
 class Collector:
@@ -75,13 +82,17 @@ class Collector:
         self.stream = StreamUsage()
         self.reply = ""  # the text before the last answer
         self._texts: list[str] = []  # the main session's text since its last tool call
+        self.harness_version: str | None = None
+        self.served_model: str | None = None
 
     def add(self, message: dict[str, Any]) -> None:
         if isinstance(sid := message.get("session_id"), str):
             self.session_id = sid
         self.stream.add(message)
+        self.take_init(message)
         if message.get("type") == "assistant" and not message.get("parent_tool_use_id"):
             self._take_text(message)
+            self._take_model(message)
         if message.get("type") == "result":
             self.results.append(message)
         elif message.get("type") == "rate_limit_event" and isinstance(info := message.get("rate_limit_info"), dict):
@@ -101,13 +112,36 @@ class Collector:
                     self.reply = "\n\n".join(self._texts)
                 self._texts = []
 
+    def take_init(self, message: dict[str, Any]) -> None:
+        """Keep Claude Code's version when `message` is its `init` (a live turn reads it before the turn's echo)."""
+        version = message.get("claude_code_version")
+        if (
+            message.get("type") == "system"
+            and message.get("subtype") == "init"
+            and isinstance(version, str)
+            and version
+        ):
+            self.harness_version = version
+
+    def _take_model(self, message: dict[str, Any]) -> None:
+        inner = message.get("message")
+        model = inner.get("model") if isinstance(inner, dict) else None
+        if isinstance(model, str) and model and model != SYNTHETIC_MODEL:
+            self.served_model = model
+
     def build(self, exit_code: int, stderr: str = "") -> ClaudeResult:
         result = self._build(exit_code, stderr)
         # only a run that failed was cut short: Claude Code may go on after a rejected event (extra usage)
         limited = result.is_error and (self.rejected or bool(LIMIT_TEXT_RE.search(result.final_message)))
         api = [float(m["duration_api_ms"]) for m in self.results if isinstance(m.get("duration_api_ms"), int | float)]
         return result.model_copy(
-            update={"usage_windows": self.windows, "limit_refused": limited, "model_ms": sum(api) if api else None}
+            update={
+                "usage_windows": self.windows,
+                "limit_refused": limited,
+                "model_ms": sum(api) if api else None,
+                "harness_version": self.harness_version,
+                "served_model": self.served_model,
+            }
         )
 
     def _build(self, exit_code: int, stderr: str) -> ClaudeResult:
@@ -220,4 +254,6 @@ def protocol_result(result: ClaudeResult, session_files: list[str]) -> HarnessRe
             f" exit code {result.exit_code}"
         ),
         usage_windows=result.usage_windows,
+        harness_version=result.harness_version,
+        served_model=result.served_model,
     )

@@ -43,7 +43,7 @@ def main() -> int:
             continue
         sent = json.loads(line)
         text = sent["message"]["content"]
-        _emit({"type": "system", "subtype": "init", "session_id": session})
+        _emit({"type": "system", "subtype": "init", "session_id": session, "claude_code_version": "2.1.331"})
         _emit({**sent, "session_id": session, "parent_tool_use_id": None, "isReplay": True})
         _save(session, line.strip())
         if "hang" in text:
@@ -54,7 +54,7 @@ def main() -> int:
         reply = {"type": "text", "text": f"reply {turn} to {text}"}
         answer = {"type": "tool_use", "id": f"t{turn}", "name": "StructuredOutput", "input": {"turn": turn}}
         for block in (reply, answer):
-            inner = {"id": mid, "role": "assistant", "content": [block], "usage": usage}
+            inner = {"id": mid, "role": "assistant", "model": "claude-opus-5-5", "content": [block], "usage": usage}
             _emit({"type": "assistant", "message": inner, "parent_tool_use_id": None, "session_id": session})
         _emit(
             {
