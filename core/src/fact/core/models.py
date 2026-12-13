@@ -167,6 +167,8 @@ class Run(Base):
     holds_slot: Mapped[bool] = mapped_column(Boolean, default=True, server_default=false(), index=True)
     # when the run, its long wait over with work to do, asked for a slot again: `start_next` grants the oldest first
     wants_slot_at: Mapped[datetime | None] = _ts()
+    # a dry run (`fact.core.dry_run`): it touches nothing outside it, and the API gives it no GitHub token or task write
+    dry: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class RunOutputRow(Base):

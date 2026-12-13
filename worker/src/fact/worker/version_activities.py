@@ -43,6 +43,7 @@ from fact.worker.activities.notify import NotifyActivities
 from fact.worker.activities.onboarding import OnboardingActivities
 from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.push import PushActivities
+from fact.worker.activities.result import ResultActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.sessions import SessionActivities
@@ -166,6 +167,7 @@ def _workspace_activities(
         sessions.restore_session,
         DescribeActivities(runner).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
+        ResultActivities(runner, reporter).store_result,
     ]
 
 

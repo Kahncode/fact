@@ -57,7 +57,7 @@ class DockerClones:
         repos = {repo.full_name: str(root / folder(repo.full_name)) for repo in spec.repos}
         return WorkspaceHandle(
             run_id=spec.run_id, root=str(root), task_queue=self.task_queue, repos=repos, branches=branches
-        ).model_copy(update={"job_started_at": self.job_started_at, "container": container})
+        ).model_copy(update={"job_started_at": self.job_started_at, "container": container, "dry": spec.dry})
 
     async def _clone(self, spec: WorkspaceSpec, repo: RepoCheckout, full_names: Sequence[str]) -> str:
         """

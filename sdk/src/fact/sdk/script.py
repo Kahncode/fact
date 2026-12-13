@@ -25,12 +25,17 @@ ends with a checkpoint, whatever its outcome, pushing what it committed (`fact.s
 declares it read-only (a branch head it moved is a warning on its step), and `workspace=False` never writes.
 `max_duration` (a `timedelta`, or a string such as
 `"40m"`, `"2h"`, `"90s"`) is the step's limit.
+
+A script with an effect outside its sandbox (a deploy, a message) declares `external=True` and how it runs in a dry
+run (`fact.sdk.dry_runs`), which `fact.sdk.check` requires: `dry="self"` runs it with `dry: true` in its run context
+(`FACT_CONTEXT`), for it to handle; `dry=<output>` (the `output` model, or its data) skips it and returns that output.
+A script that is not external runs as usual in a dry run: its effects stay in the sandbox.
 """
 
 import re
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, ValidationError
 from temporalio import workflow
@@ -52,6 +57,8 @@ if TYPE_CHECKING:
 REPORT_SLACK = timedelta(seconds=60)  # on top of the script's own limit, for writing its input and reporting the step
 _DURATION = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*([smhd])\s*$")
 _UNITS = {"s": "seconds", "m": "minutes", "h": "hours", "d": "days"}
+DRY_SELF = "self"  # `Script(dry=...)`: the script runs in a dry run and handles it itself
+DrySetting = Literal["self"] | BaseModel | dict[str, Any] | None
 
 
 def parse_duration(value: timedelta | str) -> timedelta:
@@ -83,6 +90,8 @@ class Script[I: BaseModel, O: BaseModel](Step):
         max_duration: timedelta | str | None = None,
         workspace: bool = True,
         writes: bool = True,
+        external: bool = False,
+        dry: DrySetting = None,
     ) -> None:
         super().__init__(label, StepExecutor.SHELL)
         if not run or any(not isinstance(arg, str) for arg in run):
@@ -96,6 +105,22 @@ class Script[I: BaseModel, O: BaseModel](Step):
         self.writes = writes and workspace  # without a checkout there is nothing to push
         self.needs_workspace = workspace
         self.needs_runner = not workspace
+        if dry is not None and dry != DRY_SELF and not isinstance(dry, (BaseModel, dict)):
+            msg = f"Script {label!r}: `dry` is 'self' or an output (the `output` model, or its data), not {dry!r}"
+            raise TypeError(msg)
+        self.external = external
+        self.dry = dry
+
+    def dry_output(self) -> O | None:
+        """Return the output a dry run gets instead of running it (`dry=<output>`), validated against `output`."""
+        if self.output is None:
+            return None
+        value = self.dry.model_dump() if isinstance(self.dry, BaseModel) else self.dry
+        return self.output.model_validate(value)
+
+    def _skipped_when_dry(self, run: Run) -> bool:
+        """Whether a dry run skips it: external, with an output to return instead (`dry=<output>`)."""
+        return run.input.dry and self.external and self.dry != DRY_SELF
 
     async def run_on(self, run: Run, value: I | dict[str, Any] | None = None) -> O | None:
         """Run the script on `value` (the `input` model) and return its result as the `output` model."""
@@ -109,8 +134,11 @@ class Script[I: BaseModel, O: BaseModel](Step):
         Run one attempt on `data` (the input as JSON data) and return its result, validated, with the step.
 
         It records the step's outputs and sends its notifications; a result that does not match `output` makes the
-        step `failed_error`, in its record too.
+        step `failed_error`, in its record too. A dry run skips an external script with a `dry` output: it returns
+        that output and a passed step, recording nothing.
         """
+        if self._skipped_when_dry(run):
+            return self.dry_output(), StepResult(outcome=StepOutcome.PASSED, summary=f"{self.id}: skipped in a dry run")
         handle = await run.workspace() if self.workspace else await run.runner()
         spec = ScriptStepInput(
             run_id=run.input.run_id,
@@ -126,6 +154,7 @@ class Script[I: BaseModel, O: BaseModel](Step):
             wants_result=self.output is not None,
             name=self.label,
             writes=self.writes,
+            dry=run.input.dry and self.external,  # `dry="self"`: it handles it
         )
         ended: StepResult | None = None  # None when the activity raised: failed, or the run stopped
         try:

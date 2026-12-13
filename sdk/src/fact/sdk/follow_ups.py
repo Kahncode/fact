@@ -16,7 +16,7 @@ twice), which also appends each `adds_to` to its idea's body (idempotent by the 
 ones. So a run files at most one follow-up issue, whatever the number of items, none when nothing is new, and a person
 gets at most one `task_filed`. What it created, and each idea it appended to (as edited), joins the run's `tasks`
 output, so a run that only left follow-ups ends `succeeded`. Filing never fails the run: a failure is the step's
-warning.
+warning. A dry run files nothing, and runs no `dedupe` session: its follow-ups stay on the steps that answered them.
 
 `FollowUpSteps` uses the run's `input`, `prs`, `follow_ups`, `rejected_follow_ups`, `next_attempt`, `activity`,
 `agents.session`, `human.note_outcome` and `lifecycle.record_tasks`.
@@ -67,6 +67,9 @@ class FollowUpSteps(Component):
         """Check the run's follow-ups against the open tasks, then file what is new as one idea, once."""
         run = self.run
         if self.filed or not (run.follow_ups or run.rejected_follow_ups):
+            return
+        if run.input.dry:  # writes no task: the follow-ups stay recorded on the steps that answered them
+            self.filed = True
             return
         self.filed = True
         plan = await self._dedupe(list(run.follow_ups)) if run.follow_ups else DedupePlan()

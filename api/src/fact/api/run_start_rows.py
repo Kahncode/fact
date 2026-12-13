@@ -26,7 +26,14 @@ def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
 
 
 async def _reserve(  # noqa: PLR0913 - the run's fields
-    session: AsyncSession, found: FoundTask, wf_type: str, *, scheduled: bool, plan: bool, user: int | None
+    session: AsyncSession,
+    found: FoundTask,
+    wf_type: str,
+    *,
+    scheduled: bool,
+    plan: bool,
+    user: int | None,
+    dry: bool = False,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
@@ -55,6 +62,7 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
             for_project_id=await _project_id(session, found.works_for),
+            dry=dry,
         )
         session.add(run)
         if mirrored is not None and is_internal(task.key):

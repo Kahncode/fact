@@ -65,6 +65,7 @@ class OutputType(StrEnum):
     PROPOSAL = "proposal"  # a planning session's current proposal, stored after every turn and every edit
     PROJECT = "project"  # the project an onboarding run made active
     SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
+    RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
 
 
 class ChangeSetState(StrEnum):

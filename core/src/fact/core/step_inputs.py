@@ -129,6 +129,7 @@ class ScriptStepInput(_Input):
     wants_result: bool = True  # the step declares an output: a pass without a result in `FACT_RESULT` fails
     name: str | None = None  # the step's name in the UI: its label
     writes: bool = True  # False: a branch head the script moved is a warning on its step (`Script(writes=False)`)
+    dry: bool = False  # a dry run's `Script(external=True, dry="self")`: `dry: true` in its run context
 
 
 class StepOutcomeInput(_Input):

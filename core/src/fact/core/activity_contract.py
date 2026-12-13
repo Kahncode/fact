@@ -61,6 +61,7 @@ __all__ = [
     "SEED_HOME",
     "SHELL_STEP",
     "STEERING_DELIVERED",
+    "STORE_RESULT",
     "SYNC_BASE",
     "TEARDOWN_WORKSPACE",
     "WAIT_FOR_ANSWER",
@@ -104,6 +105,8 @@ PUSH_BRANCH = "push_branch"
 CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not pushed, at the end of a writing step
 # whether the run has a change at all: without one, the steps that check, review or ship it do nothing
 WORKSPACE_CHANGED = "workspace_changed"
+# a dry run's end: each repository's commits since its base as a git bundle in the artifact store (`fact.core.dry_run`)
+STORE_RESULT = "store_result"
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
 # then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged

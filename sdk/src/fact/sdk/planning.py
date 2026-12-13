@@ -190,6 +190,8 @@ class PlanningSteps(Component):
         `task_key`: the planning session's own task, which a proposal superseding it closes (`ApplyProposalInput`).
         """
         run = self.run
+        if run.input.dry:  # writes no task: the proposal stays recorded on its step (`fact.sdk.dry_runs`)
+            return ApplyResult()
         spec = ApplyProposalInput(
             run_id=run.input.run_id, project=run.input.project, proposal=proposal, notify=notify, task_key=task_key
         )

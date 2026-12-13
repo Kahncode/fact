@@ -1717,6 +1717,7 @@
       "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
+        "dry_output": "def (self) -> O | None",
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
@@ -1726,7 +1727,7 @@
         "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
-      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True) -> None"
+      "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None) -> None"
     },
     "Secret": {
       "entry_type": "class",
@@ -1946,6 +1947,10 @@
         "attempt": {
           "type": "integer"
         },
+        "dry": {
+          "default": false,
+          "type": "boolean"
+        },
         "project": {
           "type": "string"
         },
@@ -2012,7 +2017,8 @@
               "tasks",
               "proposal",
               "project",
-              "session"
+              "session",
+              "result"
             ],
             "type": "string"
           }
@@ -2072,5 +2078,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.2"
+  "version": "0.21.3"
 }
