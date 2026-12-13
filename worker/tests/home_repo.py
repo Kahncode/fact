@@ -4,6 +4,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
+from fact.worker.git_push import LONG_PATHS
+
 HOME = "acme/home"
 HELLO = '''
 from fact.sdk import Workflow, workflow
@@ -48,7 +50,9 @@ def with_route(files: dict[str, str]) -> dict[str, str]:
 
 
 def _git(*args: str, cwd: Path) -> str:
-    result = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603, S607
+    # `core.longpaths` as the loader's own git: a pinned clone's pack files pass Windows' 260 characters under tmp_path.
+    command = ["git", *LONG_PATHS, *args]
+    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603
     return result.stdout.strip()
 
 
