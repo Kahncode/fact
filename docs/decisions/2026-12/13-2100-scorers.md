@@ -8,4 +8,4 @@
 - A scorer's version is the config version of the build that ran it (the part of the build id after `+`). The API keeps the version the runner last reported, and that version decides which runs count as scored.
 - `sample` applies only to runs that ended after the scorer first appeared (`scorers.created_at`). Older runs are scored only through Score past runs.
 - A live run's result is the head of its change set's PRs. A dry run's result is its `result` bundles on their bases, which `store_result`'s output now records (`bases`).
-- A run the scorer leaves out stays waiting and is taken again by every later batch. Nothing caps the retries yet.
+- A run the scorer leaves out stays waiting and is taken again by a later batch, until `MAX_TRIES` (2) scoring runs of the scorer's version that answered (`succeeded` or `nothing_to_do`) were given it. A failed scoring run spends no try; instead the failure cap holds the scorer task (`scoring_hold`), as for any task.
