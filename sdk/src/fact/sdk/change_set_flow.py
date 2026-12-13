@@ -93,12 +93,7 @@ class ChangeSetFlow(ChangeSetCI):
         classifies again if that moved a PR's head; any other refusal goes to a person.
         """
         run, syncs, prs = self.run, 0, list(self.run.prs)
-        after: list[str] | None = None  # `merge_all`: why classify asked for a review, told once the PRs merged
-        waiting = bool(run.pull_requests.approvals(prs))  # a deployment approval is a person's, `merge_all` or not
-        classification = await self.hold_for_approval(prs, classification)
-        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification) and not waiting
-        if classification.route == "human_review" and merge_all:
-            after, classification = classification.reasons, classification.model_copy(update={"route": "auto_merge"})
+        after, classification = await self.route_on_green(prs, classification, None)
         if classification.route == "auto_merge" and not self.step.auto_merge:
             classification = await run.classifier.route_to_review(prs, classification, AUTO_MERGE_OFF)
         while classification.route == "auto_merge":
@@ -117,8 +112,25 @@ class ChangeSetFlow(ChangeSetCI):
             if heads(run.prs) != heads(prs):  # the merge, a resolution or a CI fix changed what would merge
                 classification = await run.classifier.classify(run.prs, self.review, rules=self.step.classify_on(run))
             prs = list(run.prs)
-            classification = await self.hold_for_approval(prs, classification)
+            after, classification = await self.route_on_green(prs, classification, after)
         await self.until_closed(prs, reasons=classification.reasons)
+
+    async def route_on_green(
+        self, prs: Sequence[PRRef], classification: Classification, after: list[str] | None
+    ) -> tuple[list[str] | None, Classification]:
+        """
+        Hold for a deployment approval, then under `merge_all` route a `human_review` change set `auto_merge`.
+
+        Returns the reasons to tell once the PRs merged (`after`, those given before kept) and the classification.
+        A change set touching a review-before-merge path, or waiting on a deployment approval, stays `human_review`.
+        """
+        waiting = bool(self.run.pull_requests.approvals(prs))  # a deployment approval is a person's, `merge_all` or not
+        classification = await self.hold_for_approval(prs, classification)
+        merge_all = self.step.on_green == "merge_all" and not reviewed_before_merge(classification) and not waiting
+        if classification.route != "human_review" or not merge_all:
+            return after, classification
+        reasons = [*(after or []), *(r for r in classification.reasons if r not in (after or []))]
+        return reasons, classification.model_copy(update={"route": "auto_merge"})
 
     async def hold_for_approval(self, prs: Sequence[PRRef], classification: Classification) -> Classification:
         """
