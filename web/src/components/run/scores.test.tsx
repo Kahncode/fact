@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { screen, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
+import { runScoresQuery } from "@/api/run-queries";
 import { ScoresSection } from "@/components/run/scores";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -51,16 +53,22 @@ test("a run with scores lists each: name, value, scorer and version, and a link 
   );
 });
 
-test("a run without scores shows no Scores section", async () => {
-  let asked = false;
-  server.use(
-    http.get("/api/v1/runs/{run_id}/scores", ({ response }) => {
-      asked = true;
-      return response(200).json([]);
-    }),
-  );
-  renderWithRouter(<ScoresSection runId="r1" project="demo" />);
+// Shares the section's query and says when it has settled: both re-render in the same commit, so once it shows,
+// the section has seen the empty list too.
+function Settled({ runId }: { runId: string }) {
+  const scores = useQuery(runScoresQuery(runId));
+  return scores.isSuccess ? <p>settled</p> : null;
+}
 
-  await expect.poll(() => asked).toBe(true);
+test("a run without scores shows no Scores section", async () => {
+  serve([]);
+  renderWithRouter(
+    <>
+      <ScoresSection runId="r1" project="demo" />
+      <Settled runId="r1" />
+    </>,
+  );
+
+  await screen.findByText("settled");
   expect(screen.queryByRole("heading", { name: "Scores" })).not.toBeInTheDocument();
 });
