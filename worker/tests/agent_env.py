@@ -136,6 +136,7 @@ class Env:
     tmp_path: Path
     handle: WorkspaceHandle
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
+    base_root: Path | None = None  # the version's combined `.fact/` folder, when it extends a base
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
     session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session
 
@@ -161,7 +162,13 @@ class Env:
         command = None if own_command else harness.command
         pool = dict(self.pool_env)
         return AgentActivities(
-            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=follow_interval
+            logs,
+            self.runner,
+            self.on_usage,
+            secrets=lambda: pool,
+            command=command,
+            follow_interval=follow_interval,
+            base_root=self.base_root,
         )
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401

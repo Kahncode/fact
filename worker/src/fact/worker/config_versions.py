@@ -22,14 +22,16 @@ generations only drain and never race on the same clones); a generation's worker
 version (`generation_records.record_replaced`, `record_drained`), so after a restart it serves its draining versions again.
 Workers are kept per (project, build id) (`version_stacks.py`); a version clashing with another project's served one
 (home or build id) is refused before any starts, and each round starts again those of a served version that has none.
-A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
+A project extending a repository base (`extends: {repo, ref}`, `fact.worker.bases`) is settled at its home SHA and
+its base's SHA together: each round asks the base's ref once (`VersionOps.base`, one `ls-remote` per base and round
+whatever the number of projects naming it, `VersionOps.new_round`), and a base moving loads a new version of every
+project extending it, checked and made current like a home commit, the old one draining; `stock` moves only with the
+generation. A new fact version still needs `fact use` and a new generation. The factory project is never watched: its `.fact/` is
 the factory's own (`factory_loader.py`), so its new version comes only with a new generation.
 """
 
 import asyncio
-from collections.abc import Awaitable, Callable
-from contextlib import AbstractAsyncContextManager
-from dataclasses import dataclass
+from collections.abc import Callable
 
 from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
@@ -38,32 +40,10 @@ from fact.worker.generation import Refused, check_duplicates
 from fact.worker.load_errors import refused_of
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.refusal_book import RefusalBook
-from fact.worker.refusals import refusal_key
+from fact.worker.version_ops import VersionOps, base_sha_of, pin
 from fact.worker.version_stacks import WorkerStacks
 
 log = get_logger(__name__)
-
-
-@dataclass(frozen=True)
-class VersionOps:
-    """What the manager does to the outside world, one callable each, so a test can stand in for Temporal and git."""
-
-    start: Callable[[ProjectWorkflows], AbstractAsyncContextManager[object]]  # run the version's Temporal workers
-    head: Callable[[str], Awaitable[str]]  # a home's default-branch SHA now
-    tree: Callable[[ProjectWorkflows, str], Awaitable[str]]  # the `.fact/` tree hash at a SHA, in a version's clone
-    load: Callable[[str, str, str], Awaitable[ProjectWorkflows]]  # load (and check) a project, home, at a SHA
-    make_current: Callable[[ProjectWorkflows], Awaitable[None]]
-    drained: Callable[[ProjectWorkflows], Awaitable[bool]]  # no run is pinned to the version any more
-    refused: Callable[[Refused], Awaitable[None]]  # send the `error` notification
-    replaced: Callable[[ProjectWorkflows | None, ProjectWorkflows], None]  # record (old, or None for a first, new)
-    forgot: Callable[[ProjectWorkflows], None]  # record a drained version gone
-    homes: Callable[[], Awaitable[dict[str, str]]] | None = None  # every registered project's home, read now
-    drop: Callable[[str], Awaitable[None]] | None = None  # remove what is kept of a deleted project; raise to retry
-    kept: Callable[[], Awaitable[set[str]]] | None = None  # the projects the worker still keeps something of on disk
-    key: Callable[[Refused], str] = refusal_key  # a refusal's notification key (`refusals.refusal_key`)
-    resolve: Callable[[str], Awaitable[None]] | None = None  # resolve the refusal keyed so: its cause passes now
-    before_round: Callable[[], Awaitable[None]] | None = None  # a check of the machine each round (`docker info`)
-    sweep: Callable[[set[str]], Awaitable[None]] | None = None  # resolve a past process's factory problems, but these
 
 
 class ConfigVersions:
@@ -97,7 +77,7 @@ class ConfigVersions:
         self._homes = {p: h for p, h in (homes or {}).items() if not is_factory(p)}
         for version in current:
             self.current[version.project] = version
-            self._seen[version.project] = version.home_sha
+            self._seen[version.project] = pin(version.home_sha, base_sha_of(version))
             if not is_factory(version.project):
                 self._homes[version.project] = version.home
         for item in refused or []:
@@ -138,6 +118,8 @@ class ConfigVersions:
             except Exception:
                 log.exception("machine_check_failed")
         if self._still_watching():
+            if self._ops.new_round is not None:
+                self._ops.new_round()
             await self._read_registry()
             await self._remove_dropped()
             for project, home in list(self._homes.items()):
@@ -214,20 +196,30 @@ class ConfigVersions:
             log.warning("config_head_unreadable", project=project, error=str(exc))
             await self._failed(refused_of(project, exc))
             return
-        if sha == self._seen.get(project):  # settled: only what its SHA's refusal is about stays open
+        try:
+            base = await self._ops.base(project) if self._ops.base is not None else None
+        except Exception as exc:  # noqa: BLE001 - its base out of reach: the current version stays, asked again
+            log.warning("config_base_unreadable", project=project, error=str(exc))
+            await self._failed(refused_of(project, exc, sha))
+            return
+        settled_at = pin(sha, base)
+        if settled_at == self._seen.get(project):  # settled: only what its SHA's refusal is about stays open
             await self._refusals.passed(project, settled=True)
             return
-        if current is not None and await self._same_tree(current, sha):
-            self._seen[project] = sha  # a commit outside `.fact/`: the same version, nothing loaded
+        if current is not None and base == base_sha_of(current) and await self._same_tree(current, sha):
+            self._seen[project] = settled_at  # a commit outside `.fact/`: the same version, nothing loaded
             await self._refusals.loaded(project)
             return
         try:
             new = await self._ops.load(project, home, sha)
             check_duplicates(self._served(project), new)  # never two pollers on one queue and build id
         except Exception as exc:  # noqa: BLE001 - classified: settled until the next commit, or tried again
-            await self._failed(refused_of(project, exc, sha))
+            item = refused_of(project, exc, sha)
+            await self._failed(item)
+            if item.settled and item.home_sha is not None:  # settled at its home SHA and the base it was tried on
+                self._seen[project] = await self._pin_now(project, sha)
             return
-        self._seen[project] = sha
+        self._seen[project] = pin(sha, base_sha_of(new))
         await self._refusals.loaded(project)
         if current is None and not new.workflows:
             log.warning("no_workflows", project=project, home_sha=sha)
@@ -248,10 +240,17 @@ class ConfigVersions:
             log.error("config_version_refused", project=item.project, home_sha=item.home_sha, error=item.error)
             await self._refusals.refuse(item)
 
+    async def _pin_now(self, project: str, sha: str) -> str:
+        """Return the pin of `sha` on the project's repository base as the load just named it (its round's head)."""
+        try:
+            return pin(sha, await self._ops.base(project) if self._ops.base is not None else None)
+        except Exception:  # noqa: BLE001 - unreadable now: settled at the home SHA alone
+            return sha
+
     async def _same_tree(self, current: ProjectWorkflows, sha: str) -> bool:
         """Return whether `.fact/` at `sha` is the current version's; False when unreadable (the load then says why)."""
         try:
-            return await self._ops.tree(current, sha) == current.config_version
+            return await self._ops.tree(current, sha) == current.fact_tree
         except Exception as exc:  # noqa: BLE001
             log.warning("config_tree_unreadable", project=current.project, home_sha=sha, error=str(exc))
             return False

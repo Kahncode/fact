@@ -3,7 +3,8 @@ What a worker generation (`fact.core.generations`) records as its projects' vers
 
 A swapped version is recorded as the project's version and the old one as `draining` (`config_versions.py`), so a
 restart serves both; a drained version and a project the registry no longer lists are forgotten. Without a
-generation (`generation_id` None) nothing is recorded. What a generation's first start loads is recorded by
+generation (`generation_id` None) nothing is recorded. A version extending a repository base also records that base's
+SHA by its config version (`Generation.bases`), kept while the version is. What a generation's first start loads is recorded by
 `fact.worker.generation.serve`.
 """
 
@@ -40,8 +41,9 @@ def record_replaced(
         configs={**generation.configs, new.project: new.config_version},
         draining=all_draining,
         incompatible={p: why for p, why in generation.incompatible.items() if p != new.project},
+        bases={**generation.bases, **_based(old), **_based(new)},
     )
-    generations.write(directory, updated)
+    generations.write(directory, updated.in_use())
 
 
 def record_drained(settings: Settings, generation_id: str | None, version: ProjectWorkflows) -> None:
@@ -55,7 +57,7 @@ def record_drained(settings: Settings, generation_id: str | None, version: Proje
     if shas:
         draining[version.project] = shas
     if draining != generation.draining:
-        generations.write(directory, replace(generation, draining=draining))
+        generations.write(directory, replace(generation, draining=draining).in_use())
 
 
 def record_dropped(settings: Settings, generation_id: str | None, project: str) -> None:
@@ -72,4 +74,11 @@ def record_dropped(settings: Settings, generation_id: str | None, project: str) 
         incompatible={p: why for p, why in generation.incompatible.items() if p != project},
     )
     if updated != generation:
-        generations.write(directory, updated)
+        generations.write(directory, updated.in_use())
+
+
+def _based(version: ProjectWorkflows | None) -> dict[str, str]:
+    """Return the version's config version to the SHA of its repository base, so a restart loads it on that base."""
+    if version is None or version.base is None or version.base.pinned_sha is None:
+        return {}
+    return {version.config_version: version.base.pinned_sha}

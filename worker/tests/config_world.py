@@ -7,6 +7,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fact.sdk.base import FactWorkflow
+from fact.worker.bases import BaseVersion
 from fact.worker.config_versions import ConfigVersions, VersionOps
 from fact.worker.generation import Refused
 from fact.worker.loader import IncompatibleProjectError, ProjectWorkflows, version_id
@@ -48,6 +49,9 @@ class World:
     head_failing: list[Exception] = field(default_factory=list)  # what the next head reads raise, one each
     resolved: list[str] = field(default_factory=list)  # the keys resolved
     swept: list[set[str]] = field(default_factory=list)  # each sweep of a previous process's refusals, its failing keys
+    base_heads: dict[str, str] = field(default_factory=dict)  # a project's repository base's SHA now, if it has one
+    base_failing: list[Exception] = field(default_factory=list)  # what the next base reads raise, one each
+    rounds: int = 0  # rounds started
 
     def ops(self) -> VersionOps:
         @asynccontextmanager
@@ -73,7 +77,7 @@ class World:
             if sha == BROKEN_SHA:
                 msg = "project acme: .fact/ fails fact.sdk.check: workflows/x.py imports temporalio"
                 raise IncompatibleProjectError(msg, home_sha=sha)
-            return replace(version(sha, self.configs.get(sha), project), home=home)
+            return self.on_base(replace(version(sha, self.configs.get(sha), project), home=home))
 
         async def make_current(v: ProjectWorkflows) -> None:
             self.current = v.version
@@ -100,7 +104,25 @@ class World:
             kept=self.kept,
             resolve=self.resolve,
             sweep=self.sweep,
+            base=self.read_base,
+            new_round=self.new_round,
         )
+
+    def on_base(self, loaded: ProjectWorkflows) -> ProjectWorkflows:
+        """Return the version laid over its project's repository base, when it has one."""
+        if (base := self.base_heads.get(loaded.project)) is None:
+            return loaded
+        config = f"c{loaded.home_sha[1:20]}{base[:20]}"  # the home's and the base's trees together
+        pinned = BaseVersion("o/base", "main", ".fact", base, "t" + base[1:])
+        return replace(loaded, version=version_id(FACTORY, config), config_version=config, base=pinned)
+
+    async def read_base(self, project: str) -> str | None:
+        if self.base_failing:
+            raise self.base_failing.pop(0)
+        return self.base_heads.get(project)
+
+    def new_round(self) -> None:
+        self.rounds += 1
 
     async def read_head(self, home: str) -> str:
         if self.head_failing:
