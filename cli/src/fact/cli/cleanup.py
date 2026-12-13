@@ -5,8 +5,9 @@ Old versions (`fact.cli.cleanup_pins`): the pins, Temporal versions and generati
 the `.trash-` folders an earlier cleanup could not delete, and the records of processes that have exited (only while
 `fact dev` is not running: a running one owns its records); then `git worktree prune` in the source tree, so the
 removed factory pins leave `git worktree list`. Ended runs (`fact.cli.retention`): the files of every run that has
-ended; open runs are never touched. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes of those runs
-and the sandbox images no remaining project version names. `--older-than` is only a cutoff: it keeps the files and
+ended; open runs are never touched. The chats' sandboxes (`fact.cli.light_cleanup`): their session folders of those
+runs, and the shared light containers nothing uses. In Docker (`fact.cli.sandbox_cleanup`), the containers and volumes
+of those runs and the sandbox images no remaining project version names. `--older-than` is only a cutoff: it keeps the files and
 sandboxes of runs that ended more recently. `--dry-run` prints what it would do and changes nothing.
 """
 
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from fact.cli import drainage, sandbox_cleanup, sandbox_docker, temporal_admin
+from fact.cli import drainage, light_cleanup, sandbox_cleanup, sandbox_docker, temporal_admin
 from fact.cli.cleanup_pins import clean_versions
 from fact.cli.dev import run_dir
 from fact.cli.dev_lock import LOCK_NAME, DevLock
@@ -82,7 +83,10 @@ def run_cleanup(
     clean_records(settings, runs, report)
     prune_worktrees(repo or REPO_ROOT, report)
     ended = clean_ended_runs(settings, retention, report)
-    sandbox_cleanup.clean_sandboxes(settings, report, docker or sandbox_docker.default_docker(), ended)
+    docker = docker or sandbox_docker.default_docker()
+    light_cleanup.clean_local_sessions(settings, report, ended)
+    light_cleanup.clean_light_containers(report, docker, ended)
+    sandbox_cleanup.clean_sandboxes(settings, report, docker, ended)
 
 
 def cleanup(

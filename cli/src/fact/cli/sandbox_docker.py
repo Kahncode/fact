@@ -7,6 +7,7 @@ It lists everything; which of it is fact's goes by its names and labels (`fact.c
 import subprocess
 from dataclasses import dataclass
 
+from fact.core.light_sandbox import END_SESSION, LABEL_LIGHT, LIGHT_PREFIX, SESSIONS
 from fact.core.sandboxes import CONTAINER_PREFIX, IMAGE_PREFIX, LABEL_RUN, LABEL_SANDBOX, VOLUME_PREFIX
 
 DOCKER = "docker"  # the CLI, found on PATH
@@ -64,6 +65,13 @@ class Volume:
         return _run_id(self.name, self.run_label, VOLUME_PREFIX)
 
 
+@dataclass(frozen=True)
+class LightContainer:
+    name: str
+    pool: str  # its `fact.light` label: the pool's key
+    state: str  # `running`, `exited`, ...
+
+
 def _fields(line: str, count: int) -> list[str]:
     """Split a tab-separated listing line into exactly `count` fields (an empty label prints nothing)."""
     return [*line.split("\t"), *([""] * count)][:count]
@@ -115,6 +123,26 @@ class DockerCli:
     def volumes(self) -> list[Volume]:
         lines = self._docker("volume", "ls", "--format", f'{{{{.Name}}}}\t{{{{.Label "{LABEL_RUN}"}}}}')
         return [Volume(*_fields(line, 2)) for line in lines]
+
+    def light_containers(self) -> list[LightContainer]:
+        """Every shared light container (`fact.core.light_sandbox`), by its label or its name, with its state."""
+        fmt = f'{{{{.Names}}}}\t{{{{.Label "{LABEL_LIGHT}"}}}}\t{{{{.State}}}}'
+        found = [LightContainer(*_fields(line, 3)) for line in self._docker("ps", "--all", "--format", fmt)]
+        return [c for c in found if c.pool or c.name.startswith(LIGHT_PREFIX)]
+
+    def sessions(self, container: str) -> list[str]:
+        """Every session folder's name in a running shared light container."""
+        return self._docker("exec", container, "/bin/sh", "-c", 'ls -1A "$0"', str(SESSIONS))
+
+    def end_session(self, container: str, folder: str) -> None:
+        """End a session's processes and delete its folder in a running shared light container (`END_SESSION`)."""
+        self._docker("exec", container, "/bin/sh", "-c", END_SESSION, str(SESSIONS / folder))
+
+    def remove_light(self, name: str) -> None:
+        """Remove a shared light container and its volume, named as it."""
+        self._docker("rm", "--force", "--volumes", name)
+        if name in self._docker("volume", "ls", "--quiet"):
+            self._docker("volume", "rm", name)
 
     def remove_container(self, name: str) -> None:
         self._docker("rm", "--force", "--volumes", name)

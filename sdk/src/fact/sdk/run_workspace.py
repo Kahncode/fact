@@ -103,6 +103,7 @@ class RunWorkspace:
             sandbox_args=list(cls.sandbox_args),
             shallow=cls.shallow_clone,
             light=cls.light_workspace,
+            chat=cls.light_workspace and cls.planning,  # a session folder in its pool's shared light sandbox
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)

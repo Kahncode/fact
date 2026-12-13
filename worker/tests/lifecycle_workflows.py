@@ -73,3 +73,15 @@ class LeavesFollowUpsThenStops(Workflow):
     async def steps(self) -> RunResult:
         await self.implement()
         return RunResult(outcome=RunOutcome.STOPPED, summary="stopped")
+
+
+@workflow("chat_fails")
+class ChatFails(Workflow):
+    """A chat (a light planning workspace) whose session's activity fails: a Temporal failure escapes."""
+
+    light_workspace = True
+    planning = True
+    write = Agent("Write", prompt="implement")  # the fakes' scripted prompt
+
+    async def steps(self) -> None:
+        await self.write("context")

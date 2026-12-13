@@ -75,9 +75,11 @@ def lock(lock_dir: Path, volume: str) -> AsyncFileLock:
     return cache_lock(lock_dir / volume)
 
 
-def cached_checkout(spec: WorkspaceSpec, repo: RepoCheckout, url: str) -> CachedCheckout:
-    """Return a light workspace's repository: its cache under `/repos` and the run's clone under `/workspace`."""
-    cache, clone = docker_cli.REPOS / cache_name(repo.full_name), docker_cli.WORKSPACE / folder(repo.full_name)
+def cached_checkout(
+    spec: WorkspaceSpec, repo: RepoCheckout, url: str, root: PurePosixPath = docker_cli.WORKSPACE
+) -> CachedCheckout:
+    """Return a light workspace's repository: its cache under `/repos` and the run's clone under `root`."""
+    cache, clone = docker_cli.REPOS / cache_name(repo.full_name), root / folder(repo.full_name)
     return CachedCheckout(repo, cache, clone, url, blobless=spec.shallow)
 
 

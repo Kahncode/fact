@@ -136,6 +136,9 @@ class WorkspaceSpec(_Model):
     # a light workspace: each repository a worktree of the runner's repository cache, after a fetch, never a fresh
     # clone; prepared past the pool's cap (`past_cap_queue`), since a person waits on it
     light: bool = False
+    # a chat's light workspace (planning, AI edit): a session folder in its pool's shared light sandbox, deleted at
+    # every end of its run (`fact.core.light_sandbox`)
+    chat: bool = False
 
 
 class BranchHead(_Model):
@@ -165,6 +168,8 @@ class WorkspaceHandle(_Model):
     remote_heads: dict[str, BranchHead] = Field(default_factory=dict)
     # when the runner's job started, on a `github` pool (its job's limit counts from it); None elsewhere
     job_started_at: datetime | None = None
+    # on `docker`, a chat's: the pool's shared light container its session folder (`root`) is in; None: the run's own
+    container: str | None = None
 
 
 class Usage(_Model):
