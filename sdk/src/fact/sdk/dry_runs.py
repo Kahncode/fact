@@ -11,7 +11,7 @@ places that reach outside:
 - follow-ups and a planning proposal stay recorded on their steps, never written;
 - at the run's end (`keep_result`, from the lifecycle) each repository's commits since its base are stored as a git
   bundle in the artifact store (the `store_result` workspace activity), named in the `result` output; the lifecycle
-  writes no handoff note, reports nothing to the task, notifies no one and posts no cost comment. Commits holding a
+  writes no handoff note, reports nothing to the task, and notifies no one. Commits holding a
   secret the runner holds are never stored (`StoredResult.refused`, as a live push of them is refused): the run ends
   `needs_human`, its workspace kept.
 

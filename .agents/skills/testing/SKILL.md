@@ -26,7 +26,7 @@ These cost more to keep than they catch; the diff shows them:
 - Constants, defaults, literal mappings and config values, ours or shipped (`fact.yaml`, `.fact/*`). Committed config gets one test that every file validates, never a test of its values.
 - Constructing a Pydantic model, dataclass or enum; field names; getters; one-line glue.
 - What a framework already guarantees: Pydantic validation, FastAPI 422s, SQLAlchemy, Typer parsing, httpx, Temporal itself.
-- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, cost comment, handoff note) gets one golden test per renderer.
+- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, handoff note) gets one golden test per renderer.
 - Private helpers already exercised through the public path.
 - Exact call order and exact mock arguments. Assert outcomes and the invariants the spec states ("`learn` runs before `mark_done`"), never the full sequence of calls.
 - Log lines, unless the log is the behavior (a token is never logged).

@@ -26,7 +26,7 @@ with workflow.unsafe.imports_passed_through():
         RunFinishedInput,
         RunStartedInput,
     )
-    from fact.core.change_set_inputs import OpenChangeSetInput, PostCostCommentInput
+    from fact.core.change_set_inputs import OpenChangeSetInput
     from fact.core.conversation import RecordMessageInput
     from fact.core.experiments import RunExperiments
     from fact.core.follow_ups import FollowUp
@@ -71,7 +71,6 @@ if TYPE_CHECKING:
 BookkeepingInput = (
     RunStartedInput
     | RunFinishedInput
-    | PostCostCommentInput
     | RecordOutputInput
     | StepOutcomeInput
     | StepInstructionsInput

@@ -1,5 +1,5 @@
 """
-A run's usage per step attempt and its totals: the one definition the PR cost comment, Insights and the UI share.
+A run's usage per step attempt and its totals: the one definition Insights and the UI share.
 
 Only what a harness reported counts: a cost it did not report is None (unknown), never 0, left out of the totals,
 which count the agent steps missing one. Uncached input is the prompt tokens neither read from nor written to the

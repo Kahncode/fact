@@ -20,7 +20,7 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
   replaces it for any other logic, with a callable or with a `Script` (`describe=Script(..., input=ChangeSetFacts,
   output=PRDescription)`: its input the run's facts, its result the title and body; inline, its stage is
   `describe`). Whatever the body, the framework adds its footer (`## Review` once classified, the
-  marker, the task's issue and the run link), and the lifecycle posts the cost comment.
+  marker, the task's issue and the run link).
 - `open` (`push_and_open`): push the branch and open or update the PRs with the description.
 - `ci_fix` (an `Agent`, by default stage `fix_ci`, or a callable): one fix session with the failing jobs as its
   context; it returns whether the fix passed. At most `max_ci_fixes` per CI loop; a fix during which the branch took the

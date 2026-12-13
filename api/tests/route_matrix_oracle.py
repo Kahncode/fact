@@ -198,7 +198,6 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("POST", "/api/v1/runner/runs/{run_id}/github-job/dispatch"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/runs/{run_id}/github-job/find"): Rule.POOL_RUNNER,
     ("GET", "/api/v1/runner/runs/{run_id}/status"): Rule.POOL_RUNNER,
-    ("GET", "/api/v1/runner/runs/{run_id}"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/runs/{run_id}/run-token"): Rule.POOL_RUNNER,
     ("POST", "/api/v1/runner/temporal-token"): Rule.POOL_TOKEN,
     ("GET", "/api/v1/runs"): Rule.LISTED,

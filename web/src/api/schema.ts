@@ -1695,26 +1695,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/runs/{run_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Runner Run
-         * @description Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.
-         */
-        get: operations["runner_run_api_v1_runner_runs__run_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/runner/runs/{run_id}/github-job/cancel": {
         parameters: {
             query?: never;
@@ -9902,37 +9882,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    runner_run_api_v1_runner_runs__run_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                run_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RunDetail"];
-                };
             };
             /** @description Validation Error */
             422: {

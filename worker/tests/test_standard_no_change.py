@@ -4,7 +4,6 @@ from fact.core.activity_contract import (
     FILE_FOLLOW_UPS,
     NOTIFY,
     OPEN_CHANGE_SET,
-    POST_COST_COMMENT,
     PUSH_BRANCH,
     REPORT_STATUS,
     WORKSPACE_CHANGED,
@@ -38,7 +37,7 @@ class Filer:
 def _shipped_nothing(fakes: FakeActivities) -> None:
     assert [stage for stage, _, _ in agent_sessions(fakes)] == ["implement"]  # no review, address or learn
     assert checks(fakes) == []
-    assert fakes.of(PUSH_BRANCH) == fakes.of(OPEN_CHANGE_SET) == fakes.of(POST_COST_COMMENT) == []
+    assert fakes.of(PUSH_BRANCH) == fakes.of(OPEN_CHANGE_SET) == []
 
 
 async def test_a_run_without_a_change_files_its_follow_ups_and_succeeds() -> None:

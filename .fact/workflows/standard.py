@@ -24,7 +24,7 @@ limited to `docs/**` and `**/*.md` (`Agent(paths=...)`): one that changes any ot
 fails. A run whose implement changed nothing (a design or an investigation, delivered as a follow-up) runs no check,
 `review`, `address`, `learn` or `ship` (`needs_change`, `fact.sdk.changes`): it pushes nothing, opens no PR and ends
 once its follow-ups are filed. The framework runs the lifecycle around `steps()`: the start and end,
-task reporting, stop, teardown, the run-end notifications and the cost comment (`fact.sdk.lifecycle`).
+task reporting, stop, teardown, and the run-end notifications (`fact.sdk.lifecycle`).
 """
 
 from fact.sdk import (
