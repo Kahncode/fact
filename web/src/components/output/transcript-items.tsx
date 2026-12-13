@@ -36,14 +36,19 @@ const HIGHLIGHT = {
   match: "ring-2 ring-status-waiting",
 } as const;
 
-/** Brings the element to the middle of its pane when it is highlighted. */
+/** The moves already brought into view: a row the list unmounts and mounts again (scrolled out of its overscan and
+ * back, or its pane shown again) keeps its highlight, and must not pull the view back to it. */
+const scrolled = new WeakSet<Highlight>();
+
+/** Brings the element to the middle of its pane once per move that highlights it. */
 function useScrollIntoView<T extends HTMLElement>(highlight: Highlight | undefined) {
   const ref = useRef<T>(null);
   useEffect(() => {
     const element = ref.current;
+    if (!highlight || !element || scrolled.has(highlight)) return;
+    scrolled.add(highlight);
     // jsdom has no scrolling
-    if (highlight && typeof element?.scrollIntoView === "function")
-      element.scrollIntoView({ block: "center" });
+    if (typeof element.scrollIntoView === "function") element.scrollIntoView({ block: "center" });
   }, [highlight]);
   return ref;
 }
