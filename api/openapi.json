@@ -301,6 +301,75 @@
         "title": "ChangeType",
         "type": "string"
       },
+      "ChatOut": {
+        "description": "One chat of the list: its task, project, workflow, state and last message, and whether the reader read it.",
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "last_author_type": {
+            "$ref": "#/components/schemas/AuthorType"
+          },
+          "last_message": {
+            "title": "Last Message",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "answering",
+              "your_turn",
+              "ready_to_commit",
+              "draft"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          },
+          "workflow": {
+            "enum": [
+              "plan",
+              "edit"
+            ],
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "project",
+          "workflow",
+          "state",
+          "run_id",
+          "last_message",
+          "last_author_type",
+          "last_at",
+          "unread"
+        ],
+        "title": "ChatOut",
+        "type": "object"
+      },
       "Closing": {
         "properties": {
           "reason": {
@@ -2896,6 +2965,18 @@
           "config_version"
         ],
         "title": "PinnedOut",
+        "type": "object"
+      },
+      "PlanIn": {
+        "properties": {
+          "message": {
+            "default": "",
+            "maxLength": 16000,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "title": "PlanIn",
         "type": "object"
       },
       "PlannedBy": {
@@ -10271,6 +10352,29 @@
         "summary": "Create Session"
       }
     },
+    "/api/v1/chats": {
+      "get": {
+        "description": "List the unsettled chats of every project the person's pages list, newest message first.",
+        "operationId": "chats_api_v1_chats_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatOut"
+                  },
+                  "title": "Response Chats Api V1 Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Chats"
+      }
+    },
     "/api/v1/github/repositories": {
       "get": {
         "description": "List the repositories the GitHub App can reach and the person admins, to pick a new project's home from.",
@@ -11292,6 +11396,50 @@
           }
         },
         "summary": "Activate Project"
+      }
+    },
+    "/api/v1/projects/{project}/chats": {
+      "get": {
+        "description": "List the project's unsettled chats (its AI edits included), newest message first.",
+        "operationId": "project_chats_api_v1_projects__project__chats_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChatOut"
+                  },
+                  "title": "Response Project Chats Api V1 Projects  Project  Chats Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Project Chats"
       }
     },
     "/api/v1/projects/{project}/edit": {
@@ -13178,7 +13326,7 @@
     },
     "/api/v1/projects/{project}/tasks/{key}/plan": {
       "post": {
-        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nOn a closed session task this is Continue: an uncommitted session resumes on the same task, a committed one starts\na new session task with the old conversation and the keys it created as its first context.",
+        "description": "Plan: start the project's planning workflow on the task; 409 while it has a run going.\n\nA draft resumes, its message (`body.message`) the new run's first prompt. On a closed session task this is\nContinue: an uncommitted session resumes on the same task, a committed one starts a new session task with the old\nconversation and the keys it created as its first context.",
         "operationId": "plan_task_api_v1_projects__project__tasks__key__plan_post",
         "parameters": [
           {
@@ -13200,6 +13348,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "content": {
@@ -15050,6 +15215,39 @@
         "summary": "Update Run"
       }
     },
+    "/api/v1/runs/{run_id}/chat/read": {
+      "post": {
+        "description": "Mark the chat of the run's task read by this person; the service, which is no person, marks nothing.",
+        "operationId": "read_chat_api_v1_runs__run_id__chat_read_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Chat"
+      }
+    },
     "/api/v1/runs/{run_id}/conversation": {
       "get": {
         "description": "Read the run's task's whole conversation, across all its runs, oldest first.",
@@ -15766,7 +15964,7 @@
     },
     "/api/v1/runs/{run_id}/session/pause": {
       "post": {
-        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
+        "description": "Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).\n\nAny other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a\nturn runs.",
         "operationId": "pause_api_v1_runs__run_id__session_pause_post",
         "parameters": [
           {

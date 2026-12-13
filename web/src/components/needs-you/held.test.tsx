@@ -43,7 +43,7 @@ test("Plan on a held task's card starts its planning and opens the planning view
   await expect.poll(() => planned).toEqual([KEY]);
   await expect
     .poll(() => router.state.location.pathname)
-    .toBe(`/projects/fact/tasks/${encodeURIComponent(KEY)}/plan`);
+    .toBe(`/projects/fact/chats/${encodeURIComponent(KEY)}`);
 });
 
 // A task its run held says why when the run's stage ended it (`RunDetail.end`): the stage by its label, out of attempts

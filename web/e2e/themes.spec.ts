@@ -78,7 +78,9 @@ for (const theme of THEMES) {
       ["/new/project", "new-project"],
       ["/projects/widgets/onboarding", "widgets-onboarding"],
       ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231", "demo-task"],
-      ["/projects/demo/tasks/gh%3Aexample%2Fdemo%231/plan", "demo-task-plan"],
+      ["/projects/demo/chats/gh%3Aexample%2Fdemo%231", "demo-task-plan"],
+      ["/chats", "home-chats"],
+      ["/projects/demo/chats", "demo-chats"],
       // `empty` has nothing in it: each tab shows its empty state
       ["/projects/empty/tasks", "empty-tasks"],
       ["/projects/empty/runs", "empty-runs"],

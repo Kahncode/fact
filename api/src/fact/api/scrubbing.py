@@ -48,6 +48,7 @@ EXEMPT: dict[str, str] = {
     "audit_log.via": _ENUM,
     "audit_log.action": _ENUM,
     "audit_log.subject": _ID,
+    "chat_reads.task_key": _ID,
     "factory_versions.factory_sha": "a git SHA",
     "factory_versions.fact_version": "fact's version",
     "github_dispatches.run_id": _ID,

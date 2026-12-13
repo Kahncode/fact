@@ -11,6 +11,7 @@ import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
 import { latestChanges } from "@/lib/plan-changes";
 import { openPrWhy } from "@/lib/session-outputs";
+import { SessionVariantContext } from "@/lib/session-variant";
 
 // AI edit's page (docs/spec/11-ui-and-notifications.md, AI edit), `/projects/<project>/edit`: the session page's AI edit
 // variant (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`).
@@ -107,20 +108,19 @@ function Editing({
   );
 }
 
-export function EditPage({
+/** The project's current edit, loaded: its session (`Editing`), else its loading or error state. */
+function EditSession({
   project,
   message,
   onStarted,
 }: {
   project: string;
-  /** The first message to prefill, from the page's address. */
   message: string | undefined;
-  /** The edit started or continued: the message is sent, the address forgets it. */
   onStarted: () => void;
 }) {
   const edit = useQuery(editQuery(project));
   return (
-    <SessionMain variant="edit">
+    <>
       {edit.isPending && <Loading label="Loading the edit session…" size="page" />}
       {edit.isError && (
         <ErrorState
@@ -138,6 +138,33 @@ export function EditPage({
           onStarted={onStarted}
         />
       )}
+    </>
+  );
+}
+
+export function EditPage({
+  project,
+  message,
+  onStarted,
+}: {
+  project: string;
+  /** The first message to prefill, from the page's address. */
+  message: string | undefined;
+  /** The edit started or continued: the message is sent, the address forgets it. */
+  onStarted: () => void;
+}) {
+  return (
+    <SessionMain variant="edit">
+      <EditSession project={project} message={message} onStarted={onStarted} />
     </SessionMain>
+  );
+}
+
+/** An AI edit's chat, opened beside the Chats list: the project's current edit (one at a time per project). */
+export function EditChat({ project }: { project: string }) {
+  return (
+    <SessionVariantContext value="edit">
+      <EditSession project={project} message={undefined} onStarted={() => undefined} />
+    </SessionVariantContext>
   );
 }

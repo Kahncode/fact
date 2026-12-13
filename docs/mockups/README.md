@@ -10,5 +10,4 @@ HTML mockups of designs that are being planned or built. A mockup that a person 
 
 | Mockup | What | Approved |
 | --- | --- | --- |
-| `chats/` | Chats: a project's tab and Home's across projects, every chat not yet settled (`11-ui-and-notifications.md`, Chats) | 13 Dec 2026: layout |
 | `improve/` | Improve: a project's tab for benchmarks (first), experiments and scorers, with its sidebar; and Tasks picking its views in the same sidebar (`21-experiments-and-benchmarks.md`, `11-ui-and-notifications.md`, Sub-navigation) | 13 Dec 2026: layout (copy not final) |

@@ -32,6 +32,7 @@ UNRECORDED = {
     "POST /api/v1/auth/logout": "signing out ends the person's own session: nothing of the factory changes",
     "POST /api/v1/auth/session": "signing in exchanges a token for a cookie: nothing of the factory changes",
     "POST /api/v1/notifications/{notification_id}/read": "opening an inbox item marks it read: a view, not an action",
+    "POST /api/v1/runs/{run_id}/chat/read": "opening a chat marks it read for that person: a view, not an action",
     "POST /api/v1/projects/{project}/github/check": "reads what the GitHub App reaches: nothing changes",
     "POST /api/v1/projects/{project}/tasks/{key:path}/sync": "reads the task again into the mirror, a cache",
 }

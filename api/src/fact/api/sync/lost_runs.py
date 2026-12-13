@@ -13,8 +13,7 @@ in their task block (`latest_handoff`).
 
 Not started again:
 
-- a planning run: it ends as an idle stop does, its draft kept for Resume planning (`latest_draft`), with one
-  `draft_saved`;
+- a planning run: it ends as an idle stop does, its draft kept (`latest_draft`) in Chats, where a message resumes it;
 - a task the start refuses: closed or dropped meanwhile (the refusal is the row's `note`);
 - a run that was itself a lost run's restart (`LostRun.restart_run_id`): its task is held as a stopped run's is
   (`hold_stopped`), so nothing loops.
@@ -30,9 +29,9 @@ from fact.api.run_start import latest_handoff
 from fact.api.run_totals import lock_run
 from fact.api.stopped_run import hold_stopped, record_stopped
 from fact.core.artifacts import ArtifactStore, handoff_key
-from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunStatus, RunTrigger
+from fact.core.enums import RunStatus, RunTrigger
 from fact.core.logging import get_logger
-from fact.core.models import Notification, Project, Run
+from fact.core.models import Project, Run
 from fact.core.recovery_models import LostRun
 from fastapi import HTTPException
 from sqlalchemy import select
@@ -43,12 +42,7 @@ log = get_logger(__name__)
 
 LOST = "lost"
 LOST_HEADING = "## Handoff from a lost run"
-DRAFT_SAVED_TITLE = "Draft plan saved"  # as an idle stop titles it (`fact.sdk.interactive_drafts`)
-PLANNING = "a planning run: its draft is kept for Resume planning"
-DRAFT_TEXT = (
-    "Temporal no longer had this planning run's workflow, so it stopped. The draft is saved: Resume planning picks it"
-    " up where it stopped, and Discard draft deletes it."
-)
+PLANNING = "a planning run: its draft is kept, and a message resumes it"
 
 
 async def record_lost(state: State, session: AsyncSession, run: Run, now: datetime) -> bool:
@@ -71,8 +65,6 @@ async def record_lost(state: State, session: AsyncSession, run: Run, now: dateti
     await record_stopped(session, run, now)
     lost = LostRun(run_id=run.id, lost_at=now, note=PLANNING if planning else None)
     session.add(lost)
-    if planning:
-        await _draft_saved(session, run)
     await session.commit()  # recorded before the start, which may roll its own writes back
     hold_error = ""
     if restart_of is not None:
@@ -128,22 +120,3 @@ def _note(store: ArtifactStore, run: Run, older: str | None) -> str:
         with store.open(older) as f:
             lines.extend(["", "The stopped run before it left this note:", "", f.read().decode(errors="replace")])
     return "\n".join(lines).rstrip() + "\n"
-
-
-async def _draft_saved(session: AsyncSession, run: Run) -> None:
-    """Add the planning run's one `draft_saved`, as an idle stop sends it (the same key: never a second one)."""
-    key = f"{run.id}:{NotificationType.DRAFT_SAVED}"
-    if await session.scalar(select(Notification.id).where(Notification.dedupe_key == key)) is not None:
-        return
-    session.add(
-        Notification(
-            run_id=run.id,
-            project_id=run.project_id,
-            task_key=run.task_key,
-            notification_type=NotificationType.DRAFT_SAVED,
-            severity=DEFAULT_SEVERITY[NotificationType.DRAFT_SAVED],
-            title=f"{DRAFT_SAVED_TITLE}: {run.task_key}"[:300],
-            body=DRAFT_TEXT,
-            dedupe_key=key,
-        )
-    )

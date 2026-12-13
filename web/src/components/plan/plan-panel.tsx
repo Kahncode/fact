@@ -66,7 +66,7 @@ export function PlanPanel({
 
 /**
  * The session page's layout (DESIGN.md, Layout): the conversation column, its composer docked at the bottom, beside
- * the 400 px side panel, the two filling the viewport under the header so each scrolls on its own. Below `lg` they stack.
+ * the 360 px side panel, the two filling the viewport under the header so each scrolls on its own. Below `lg` they stack.
  */
 export function PlanLayout({
   conversation,
@@ -78,7 +78,7 @@ export function PlanLayout({
   panel: ReactNode;
 }) {
   return (
-    <div className="grid gap-6 lg:h-[calc(100vh-250px)] lg:min-h-[560px] lg:grid-cols-[minmax(0,1fr)_400px]">
+    <div className="grid gap-4 lg:h-[calc(100vh-250px)] lg:min-h-[560px] lg:grid-cols-[minmax(0,1fr)_360px]">
       <div className="flex min-h-0 flex-col">
         {conversation}
         {composer}
