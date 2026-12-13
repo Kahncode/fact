@@ -1,5 +1,7 @@
 """The run input and scripted agent answers the `Standard` workflow tests share."""
 
+from fact.core.project_config import load_project_config
+from fact.core.settings import REPO_ROOT
 from fact.core.types import PRRef, RepoCheckout, RunInput, Task
 
 REPO = "acme/widget"
@@ -22,13 +24,15 @@ LOW_RISK = {
     "security_findings": [],
 }
 REPLY = {"status": "done", "summary": "pushed back", "decision": "reply", "replies": [], "instructions": ""}
+# fact's own `classify:` paths (`.fact/project.yaml`), which a run of fact's `Standard` carries
+FACT_CLASSIFY = load_project_config(REPO_ROOT).classify
 LEARNED = {"status": "done", "title": "feat(widget): widget, documented", "summary": "Adds the widget and its docs."}
 
 
 def run_input(run_id: str = "run-1") -> RunInput:
     task = Task(key=KEY, id="widget", title="Add a widget")
     repo = RepoCheckout(full_name=REPO, default_branch="main", branch=BRANCH)
-    return RunInput(run_id=run_id, project="acme", task=task, repos=[repo], run_url=RUN_URL)
+    return RunInput(run_id=run_id, project="acme", task=task, repos=[repo], run_url=RUN_URL, classify=FACT_CLASSIFY)
 
 
 ISSUE = 5
@@ -38,4 +42,4 @@ def issue_run_input(run_id: str = "run-1") -> RunInput:
     """Return a run on issue `acme/widget#5`, where a question is asked."""
     task = Task(key=f"gh:{REPO}#{ISSUE}", id=str(ISSUE), title="Add a widget")
     repo = RepoCheckout(full_name=REPO, default_branch="main", branch=f"fact/gh-{ISSUE}")
-    return RunInput(run_id=run_id, project="acme", task=task, repos=[repo], run_url=RUN_URL)
+    return RunInput(run_id=run_id, project="acme", task=task, repos=[repo], run_url=RUN_URL, classify=FACT_CLASSIFY)
