@@ -2636,27 +2636,8 @@
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "harness": {
-            "default": "claude_code",
-            "enum": [
-              "claude_code",
-              "codex",
-              "pi"
-            ],
-            "title": "Harness",
-            "type": "string"
-          },
-          "merging": {
-            "default": "wait",
-            "enum": [
-              "wait",
-              "merge"
-            ],
-            "title": "Merging",
-            "type": "string"
-          },
           "runner_pool": {
             "default": "docker",
             "enum": [
