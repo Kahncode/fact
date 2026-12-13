@@ -195,9 +195,14 @@ for (const theme of THEMES) {
     const log = output.getByRole("list", { name: "Log lines" });
     // at the bottom it follows; scrolled up it stops and counts what arrives
     await expect(log.getByText("line 200", { exact: true })).toBeVisible();
-    await log.evaluate((element) => {
-      element.scrollTop = 0;
-    });
+    // the list may still be settling at the bottom (and scroll back there): scroll up until it stops following,
+    // which its `Latest` button shows, before more lines arrive
+    await expect(async () => {
+      await log.evaluate((element) => {
+        element.scrollTop = 0;
+      });
+      await expect(output.getByRole("button", { name: "Latest" })).toBeVisible({ timeout: 1000 });
+    }).toPass();
     await append(lines(201, 203));
     const latest = output.getByRole("button", { name: "3 new" });
     await expect(latest).toBeVisible();
