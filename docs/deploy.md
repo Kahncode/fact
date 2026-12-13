@@ -548,7 +548,8 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
 6. Error reports: the runner reports fact's own bugs (an activity exception whose innermost in-app frame is a `fact.*`
    module, never a step's typed outcome nor anything of a project's code, commands or agents) to the factory's Sentry,
-   whose DSN it reads from `GET /api/v1/version`'s `telemetry` at start. `sentry.report_errors: false` in its
+   whose DSN it reads from `GET /api/v1/version`'s `telemetry` every minute (a DSN set or removed on the API reaches it
+   within a minute). `sentry.report_errors: false` in its
    `fact.yaml` (or `FACT_SENTRY__REPORT_ERRORS=false` in its `.env`) turns them off; `fact runner status` says whether
    they are on.
 
