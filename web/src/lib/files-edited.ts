@@ -1,11 +1,11 @@
+import { editRows, readEdit, rowStat, wroteWhole } from "@/lib/tool-edits";
 import type { Agent, ToolCall } from "@/lib/transcript";
 
-// The files an agent step edited, from its transcript's tool calls (its subagents' included): one entry per file,
-// with the lines its edits added and removed. An Edit counts its old text as removed and its new text as added; a
-// Write adds every line it wrote (what the file held before is not in the transcript). A failed call counts nowhere
-// but in `failed`. No diff: the PR is where a change is reviewed.
-
-export const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
+// The files an agent step edited, from its transcript's tool calls (its subagents' included), whichever harness's edit
+// tool made them (`readEdit`): one entry per file, with the lines its edits added and removed, as the transcript's
+// diff counts them. A write adds every line it wrote (what the file held before is not in the transcript); a Codex
+// patch names its files with no text, so it counts an edit and no line. A failed call counts nowhere but in `failed`.
+// No diff: the PR is where a change is reviewed.
 
 export interface FileEdit {
   /** Relative to the workspace when under it. */
@@ -21,39 +21,6 @@ export interface FileEdit {
   callId: string;
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
-/** Lines in a text, a final newline not starting another. */
-export function lineCount(value: string): number {
-  if (!value) return 0;
-  const lines = value.split("\n").length;
-  return value.endsWith("\n") ? lines - 1 : lines;
-}
-
-function counts(call: ToolCall): [added: number, removed: number] {
-  const input = call.input;
-  switch (call.name) {
-    case "Edit":
-      return [lineCount(text(input.new_string)), lineCount(text(input.old_string))];
-    case "MultiEdit": {
-      const edits = Array.isArray(input.edits) ? (input.edits as Record<string, unknown>[]) : [];
-      return edits.reduce<[number, number]>(
-        ([a, r], edit) => [
-          a + lineCount(text(edit.new_string)),
-          r + lineCount(text(edit.old_string)),
-        ],
-        [0, 0],
-      );
-    }
-    case "Write":
-      return [lineCount(text(input.content)), 0];
-    default: // NotebookEdit: the cell's new source
-      return [lineCount(text(input.new_source)), 0];
-  }
-}
-
 /** `path` relative to `root` when it is under it, either slash. */
 export function relativeTo(path: string, root: string | undefined): string {
   const normal = path.replaceAll("\\", "/");
@@ -62,34 +29,33 @@ export function relativeTo(path: string, root: string | undefined): string {
   return normal.startsWith(prefix) ? normal.slice(prefix.length) : normal;
 }
 
-function* editCalls(agent: Agent): Generator<ToolCall> {
+function* calls(agent: Agent): Generator<ToolCall> {
   for (const item of agent.items) {
-    if (item.itemType === "work")
-      for (const call of item.calls) if (EDIT_TOOLS.has(call.name)) yield call;
-    if (item.itemType === "subagent") yield* editCalls(item.agent);
+    if (item.itemType === "work") yield* item.calls;
+    if (item.itemType === "subagent") yield* calls(item.agent);
   }
 }
 
 export function filesEdited(root: Agent): FileEdit[] {
   const files = new Map<string, FileEdit>();
-  for (const call of editCalls(root)) {
-    const raw = text(call.input.file_path) || text(call.input.notebook_path);
-    if (!raw) continue;
-    const path = relativeTo(raw, root.cwd);
-    let file = files.get(path);
-    if (!file) {
-      file = { path, added: 0, removed: 0, edits: 0, failed: 0, written: false, callId: call.id };
-      files.set(path, file);
+  for (const call of calls(root)) {
+    for (const edited of readEdit(call) ?? []) {
+      const path = relativeTo(edited.path, root.cwd);
+      let file = files.get(path);
+      if (!file) {
+        file = { path, added: 0, removed: 0, edits: 0, failed: 0, written: false, callId: call.id };
+        files.set(path, file);
+      }
+      if (call.result?.isError) {
+        file.failed += 1;
+        continue;
+      }
+      const { added, removed } = rowStat(editRows(edited.replacements ?? []));
+      file.added += added;
+      file.removed += removed;
+      file.edits += 1;
+      if (wroteWhole(edited)) file.written = true;
     }
-    if (call.result?.isError) {
-      file.failed += 1;
-      continue;
-    }
-    const [added, removed] = counts(call);
-    file.added += added;
-    file.removed += removed;
-    file.edits += 1;
-    if (call.name === "Write") file.written = true;
   }
   return [...files.values()];
 }
