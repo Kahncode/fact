@@ -90,7 +90,10 @@ export function usePlanTask(project: string) {
   });
 }
 
-/** Send the planner a message: its next turn answers it. */
+/**
+ * Send the planner a message: its next turn answers it. While a turn runs it is queued as the next one's (`queued`),
+ * replacing one queued before (`replaced`).
+ */
 export function useSendMessage(runId: string) {
   const refetch = useRefetchRuns();
   return useMutation({
@@ -98,6 +101,21 @@ export function useSendMessage(runId: string) {
       const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/messages", {
         params: { path: { run_id: runId } },
         body: { text },
+      });
+      if (!response.ok || !data) throw refusal(error, response);
+      return data;
+    },
+    onSuccess: refetch,
+  });
+}
+
+/** Cancel the message queued behind the running turn: it never runs. */
+export function useCancelQueued(runId: string) {
+  const refetch = useRefetchRuns();
+  return useMutation({
+    mutationFn: async () => {
+      const { data, error, response } = await api.POST("/api/v1/runs/{run_id}/session/cancel", {
+        params: { path: { run_id: runId } },
       });
       if (!response.ok || !data) throw refusal(error, response);
       return data;

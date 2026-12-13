@@ -91,6 +91,9 @@ export function SessionView({
             sending={model.send.isPending}
             onPick={model.append}
             onSend={model.onSend}
+            pending={model.pending}
+            cancelling={model.cancel.isPending}
+            onCancel={model.onCancel}
             empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
           />
         }
@@ -102,16 +105,22 @@ export function SessionView({
               max={LIMITS.MessageIn.text}
               onChange={model.setComposing}
               onSend={model.onSend}
-              canSend={waiting}
+              canSend={model.canSend}
               sending={model.send.isPending}
               sendPrimary={sendPrimary}
               placeholder={placeholder}
               fieldRef={model.field}
               error={
-                actionError && (
+                actionError ? (
                   <Callout tone="error" role="alert">
                     {actionError.message}
                   </Callout>
+                ) : (
+                  model.replaced && (
+                    <Callout role="status">
+                      Your new message replaced the one queued: only the last one runs.
+                    </Callout>
+                  )
                 )
               }
               before={

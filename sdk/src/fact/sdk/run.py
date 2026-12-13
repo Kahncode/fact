@@ -211,6 +211,7 @@ class Run(RunWorkspace):
         self.github_runner.refuse_past_limit(name)
         if needs_slot(name):
             await self.slots.acquire()
+        self.interactive.note_activity(name)  # a running turn's phase: what the person waits on
         call = call_activity(
             name,
             arg,

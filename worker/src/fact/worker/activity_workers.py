@@ -20,7 +20,7 @@ from typing import Any
 from fact.core.activity_contract import CONTROL_QUEUE, PREPARE_WORKSPACE, Zone, spec_for
 from fact.worker.deployments import deployment_config
 from fact.worker.experiments import ExperimentsInterceptor
-from fact.worker.heartbeats import HeartbeatInterceptor
+from fact.worker.heartbeats import HEARTBEAT_THROTTLE, HeartbeatInterceptor
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.run_scope import RunScopeInterceptor
 from fact.worker.slots import SlotGate, Slots
@@ -78,6 +78,8 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     common: dict[str, Any] = {
         "deployment_config": deployment_config(project),
         "interceptors": [HeartbeatInterceptor(), ExperimentsInterceptor(), RunScopeInterceptor(project.project)],
+        # an agent step's phase reaches the server when it changes (`heartbeats.beat_now`), not a minute later
+        "max_heartbeat_throttle_interval": HEARTBEAT_THROTTLE,
     }
     workers: list[Worker] = []
     if control and zones["control"]:

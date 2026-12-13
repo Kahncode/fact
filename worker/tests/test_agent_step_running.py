@@ -17,7 +17,9 @@ from agent_env import (
     handle,  # noqa: F401 - fixture
 )
 from fact.core.activity_contract import AGENT_INTERRUPTED
+from fact.core.harness_protocol import MessageEvent, SessionEvent, TextDeltaEvent, UsageEvent
 from fact.sdk.sessions import interrupted_session
+from fact.worker.harness_session import Progress
 from fact.worker.heartbeats import heartbeating
 from fact.worker.reporting import StepContext
 from httpx import AsyncClient
@@ -28,13 +30,18 @@ from temporalio.testing import ActivityEnvironment
 
 
 async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
-    """The step hands `(progress, session_id)` to the framework's beats; a heartbeat timeout resumes that session."""
+    """
+    The step hands `(progress, session_id, phase)` to the framework's beats; a heartbeat timeout resumes that session.
+
+    The phase goes from starting the agent to its request once the harness started its session.
+    """
     activity_env = ActivityEnvironment()
     beats: list[tuple[Any, ...]] = []
     activity_env.on_heartbeat = lambda *details: beats.append(details)
     step = env.activities(FakeHarness(delay=0.5)).agent_step
     await activity_env.run(heartbeating, lambda: step(env.input()), 0.05)
-    assert ("implement: 2 turns", "s-1") in beats  # the turns and session id from the harness's events
+    assert ("implement: 2 turns", "s-1", "requesting") in beats  # the turns and session id from the harness's events
+    assert list(dict.fromkeys(beat[2] for beat in beats)) == ["starting_agent", "requesting"]
     timeout = TemporalTimeoutError("timed out", type=TimeoutType.HEARTBEAT, last_heartbeat_details=list(beats[-1]))
     died = ActivityError(
         "activity failed",
@@ -47,6 +54,21 @@ async def test_heartbeat_details_name_the_session_to_resume(env: Env) -> None:
     )
     died.__cause__ = timeout
     assert interrupted_session(died) == "s-1"
+
+
+def test_the_phase_goes_from_the_request_to_the_answer_and_stays_there() -> None:
+    progress = Progress("plan")
+    phases = [progress.phase]
+    for event in [
+        SessionEvent(session_id="s-1"),
+        MessageEvent(role="user", text="the prompt"),
+        TextDeltaEvent(text="Two"),
+        UsageEvent(usage=STREAMED),
+        MessageEvent(role="user", text="a tool's result"),
+    ]:
+        progress.on_event(event)
+        phases.append(progress.phase)
+    assert phases == ["starting_agent", "requesting", "requesting", "answering", "answering", "answering"]
 
 
 async def test_both_transcripts_are_readable_while_the_step_runs(env: Env) -> None:

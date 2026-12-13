@@ -4,16 +4,12 @@ The `Interactive` step: turns, Apply and Finish through `send_message`.
 Turns resume one session, and every message joins the conversation (the idle window: `test_interactive_release.py`).
 """
 
-import asyncio
-
 import pytest
 from fact.core.activity_contract import (
     AGENT_STEP,
     CHECKPOINT,
-    RECORD_MESSAGE,
     AgentStepInput,
     CheckpointResult,
-    RecordMessageInput,
 )
 from fact.core.conversation import AuthorType, MessageSource
 from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState
@@ -81,44 +77,6 @@ async def test_an_interactive_step_converses_applies_and_returns_the_last_output
     ]
     assert {m.source for m in turns.messages} == {MessageSource.SESSION}
     assert len({m.key for m in turns.messages}) == len(turns.messages)
-
-
-class HeldMessage(Turns):
-    """Holds the recording of the person's message until released."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.held, self.release = asyncio.Event(), asyncio.Event()
-
-    @activity.defn(name=RECORD_MESSAGE)
-    async def record_message(self, spec: RecordMessageInput) -> None:
-        if spec.author_type == AuthorType.PERSON:
-            self.held.set()
-            await self.release.wait()
-        self.messages.append(spec)
-
-
-async def test_a_second_send_is_refused_while_the_first_is_being_recorded() -> None:
-    turns = HeldMessage()
-    env = await time_skipping_env()
-    async with workers(env.client, FakeActivities(), Planning, real=[turns.agent_step, turns.record_message]):
-        handle = await env.client.start_workflow(
-            Planning.run, run_input(), id="run-interactive-held", task_queue=WORKFLOW_QUEUE, result_type=RunResult
-        )
-        try:
-            await _waiting(handle, 1)
-            await _act(handle, SessionActionType.SEND, "Plan the widget")
-            await asyncio.wait_for(turns.held.wait(), timeout=10)
-            with pytest.raises(WorkflowUpdateFailedError):
-                await _act(handle, SessionActionType.SEND, "Plan the widget")
-            turns.release.set()
-            await _waiting(handle, 2)
-            await _act(handle, SessionActionType.FINISH)
-            await handle.result()
-        finally:
-            await terminate_if_running(handle)
-
-    assert [t.message for t in turns.specs] == [False, True]  # the opening turn and one answer: no second turn
 
 
 async def test_an_edit_replaces_the_output_and_the_agent_hears_of_it_with_the_next_message() -> None:

@@ -36,8 +36,12 @@ into the work branch sends the agent a turn to resolve it. Such a step takes nei
 - **Finish**: the step ends and returns the last output (None if the agent never gave one).
 
 One action at a time: while a turn (its checkpoint included: the reply is recorded first, then the turn's
-checkpoint pushes, and the state stays `thinking` until it is done), an Apply or a commit runs, the update is refused. A turn that fails is said in the
-conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
+checkpoint pushes, and the state stays `thinking` until it is done), an Apply or a commit runs, the update is refused,
+but a message: one sent while a turn runs is held (`SessionStatus.queued`, one at most: another replaces it, and the
+update's `SessionAck` says so) and is the next turn's as soon as the turn's checkpoint ends; Cancel drops it. A running
+turn says where it is (`SessionStatus.phase`: the slot, the workspace, the restored session, the agent starting, the
+checkpoint, set here through `Run.activity`; the agent step's heartbeat says when it requests and answers). A turn that
+fails is said in the conversation and the step waits again. The wait holds no activity. The step keeps the run's slot and workspace during a
 turn and for `interactive.idle_stop` (`RunInput.idle_stop`, 30 minutes) after the last reply. Then a planning session's
 run ends (`docs/spec/08-planning.md`, Drafts): it checkpoints, saves the agent's session file (recorded as the run's
 `session` output, `SavedSession`) and ends `stopped` with the reason `idle` (or `paused`), keeping its draft: the
@@ -59,7 +63,14 @@ from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.conversation import AuthorType
-    from fact.core.gates import SessionAction, SessionActionType, SessionState, SessionStatus
+    from fact.core.gates import (
+        QueuedMessage,
+        SessionAck,
+        SessionAction,
+        SessionActionType,
+        SessionState,
+        SessionStatus,
+    )
     from fact.sdk import interactive_turns as turns
     from fact.sdk.interactive_drafts import IDLE, PAUSED, restore_draft, stop_draft
     from fact.sdk.interactive_session import Apply, Commit, Interactive, Session, action_refusal
@@ -83,9 +94,7 @@ class InteractiveSteps(InteractiveTurnSteps):
                 await self._message(session, AuthorType.PERSON, message.author or "person", message.text)
             await self._turn(session, context)
             while True:
-                session.state = SessionState.WAITING
-                await self._wait(session)
-                action = self._actions.pop(0)
+                action = await self._next(session)
                 session.commit_error = None
                 if action.action == SessionActionType.FINISH:
                     return session.output  # type: ignore[return-value] - always validated as `step.output`
@@ -165,17 +174,53 @@ class InteractiveSteps(InteractiveTurnSteps):
         if (problem := self._refusal(action)) is not None:
             raise ValueError(problem)
 
-    def act(self, action: SessionAction) -> None:
-        """Queue a validated action; one that another got ahead of is refused."""
+    def act(self, action: SessionAction) -> SessionAck:
+        """
+        Take a validated action; one that another got ahead of is refused.
+
+        A message while a turn runs (or right after another message, before its turn starts) is held as the next
+        turn's (`Session.queued`), replacing one held already; Cancel drops it. Workflow state: a worker that restarts
+        replays the update, so the message is still held.
+        """
         if (problem := self._refusal(action)) is not None:
             raise ApplicationError(problem)
+        session = self._session
+        if session is None:  # refused by `_refusal`
+            return SessionAck()
+        if action.action == SessionActionType.CANCEL:
+            session.queued = None
+            return SessionAck()
+        if action.action == SessionActionType.SEND and self._busy(session):
+            replaced = session.queued is not None
+            session.queued = QueuedMessage(text=action.text, author=action.author, at=workflow.now())
+            return SessionAck(queued=True, replaced=replaced)
         self._actions.append(action)
+        return SessionAck()
+
+    def _busy(self, session: Session) -> bool:
+        """Say whether a turn runs or a message waits to start the next one: a message now is queued behind it."""
+        pending = bool(self._actions) and self._actions[0].action == SessionActionType.SEND
+        return session.state == SessionState.THINKING or pending
 
     def _refusal(self, action: SessionAction) -> str | None:
         session = self._session
-        if session is None or self._actions:
-            return "no interactive step is waiting for you" if session is None else "wait for the last action to finish"
+        if session is None:
+            return "no interactive step is waiting for you"
+        queues = action.action == SessionActionType.CANCEL or (
+            action.action == SessionActionType.SEND and self._busy(session)
+        )
+        if self._actions and not queues:
+            return "wait for the last action to finish"
         return action_refusal(session, action, self.run.input.task.key)
+
+    async def _next(self, session: Session) -> SessionAction:
+        """Return the person's next action: the message queued during the last turn at once, else the next one sent."""
+        queued, session.queued = session.queued, None
+        if queued is not None:
+            return SessionAction(action=SessionActionType.SEND, text=queued.text, author=queued.author)
+        session.state = SessionState.WAITING
+        await self._wait(session)
+        return self._actions.pop(0)
 
     async def _edit(self, session: Session, action: SessionAction) -> None:
         """Take the person's edited output as the current one; the agent hears of it with the next message."""

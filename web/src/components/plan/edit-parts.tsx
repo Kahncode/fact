@@ -93,6 +93,13 @@ export function EditGuide({
     );
   }
   if (session?.state === "committing") return <Callout>Opening the PR…</Callout>;
+  if (session?.state === "thinking") {
+    return (
+      <Callout>
+        The agent is working. A message you send now waits in the conversation and goes next.
+      </Callout>
+    );
+  }
   if (session?.state !== "waiting") {
     return <Callout>The agent is working. Your message can go once it answers.</Callout>;
   }

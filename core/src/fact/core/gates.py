@@ -9,6 +9,7 @@ for any other).
 The handler names are the contract: the API and the CLI call them by name, so they never import `fact.sdk`.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from enum import StrEnum
 from typing import Any
@@ -26,7 +27,8 @@ INSTRUCT = "instruct"
 INSTRUCT_SINCE = "0.17.1"
 SLOT_GRANTED = "slot_granted"  # signal, no argument: `start_next` gave the run asking for a slot one of its pool's
 GITHUB_EVENT = "github_event"  # signal: `GitHubEvent`, something happened on a PR or issue: a wait on it polls now
-# update: `SessionAction` in, nothing out, accepted at once; refused unless an interactive step waits for the person
+# update: `SessionAction` in, `SessionAck` out (None from an older workflow), accepted at once; refused unless an
+# interactive step waits for the person, but a `send` while a turn runs is queued as its next message
 SEND_MESSAGE = "send_message"
 
 NOTE_MAX_CHARS = 4000
@@ -103,10 +105,11 @@ class SessionActionType(StrEnum):
     EDIT = "edit"  # the person's edit of the current output: it replaces it, and the agent hears of it next turn
     COMMIT = "commit"  # a planning session's Commit plan: land the spec, write the tasks, end the step
     PAUSE = "pause"  # a planning session's run ends `stopped`, keeping its draft; another step takes the long wait
+    CANCEL = "cancel"  # drop the message queued while a turn runs (`SessionStatus.queued`): it never runs
 
 
 class SessionAction(_Model):
-    """What a person does in an interactive step (`send_message`)."""
+    """What a person does in an interactive step (`send_message`); a `send` while a turn runs is queued."""
 
     action: SessionActionType
     text: str = Field(default="", max_length=MESSAGE_MAX_CHARS)  # a `send`'s message
@@ -120,6 +123,48 @@ class SessionState(StrEnum):
     COMMITTING = "committing"  # the commit runs: the spec lands, then the tasks are written
     WAITING = "waiting"  # waiting for you
     STOPPING = "stopping"  # a planning run ends (idle or paused): it saves its draft first
+
+
+class SessionPhase(StrEnum):
+    """Where a turn (`SessionState.THINKING`) is, from the person's message to its end: what the person waits on."""
+
+    WAITING_FOR_SLOT = "waiting_for_slot"  # the run asked its pool for a slot and none is free
+    PREPARING_WORKSPACE = "preparing_workspace"  # a fresh workspace is prepared (after a long wait, a resume)
+    RESTORING_SESSION = "restoring_session"  # the agent's saved session goes back into the workspace
+    STARTING_AGENT = "starting_agent"  # the agent step started: its harness starts
+    REQUESTING = "requesting"  # the request went to the model, no token yet (the agent step's heartbeat says)
+    ANSWERING = "answering"  # the model's tokens arrive (the agent step's heartbeat says), or the reply is recorded
+    CHECKPOINTING = "checkpointing"  # the reply is recorded: the turn's checkpoint (and its check) runs
+
+
+# the agent step's heartbeat details: (progress, session id, phase); the phase is `starting_agent`, `requesting` or
+# `answering`, which `GET /runs/{id}/session` reads from the pending agent step while the workflow says `starting_agent`
+AGENT_PHASE_DETAIL = 2
+
+
+def agent_phase(details: Sequence[Any]) -> SessionPhase | None:
+    """Return the phase an agent step's heartbeat details report; None for details without one (an older worker)."""
+    if len(details) <= AGENT_PHASE_DETAIL:
+        return None
+    try:
+        return SessionPhase(details[AGENT_PHASE_DETAIL])
+    except ValueError:
+        return None
+
+
+class QueuedMessage(_Model):
+    """A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end."""
+
+    text: str
+    author: str = ""
+    at: datetime  # when the workflow took it
+
+
+class SessionAck(_Model):
+    """What `send_message` answers a `send`: whether it was queued behind the running turn, replacing an earlier one."""
+
+    queued: bool = False
+    replaced: bool = False  # a message was queued already: this one replaced it
 
 
 class SessionStatus(_Model):
@@ -143,6 +188,8 @@ class SessionStatus(_Model):
     # passed, None before the first; Commit (Open PR) is refused until it did
     check_passed: bool | None = None
     check_summary: str | None = None  # what the last check said; None before the first
+    phase: SessionPhase | None = None  # while a turn runs (`thinking`): where it is; None otherwise
+    queued: QueuedMessage | None = None  # the message sent during the turn, its next one; Cancel drops it
 
 
 class WorkflowStatus(_Model):

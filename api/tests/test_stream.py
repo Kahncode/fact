@@ -76,6 +76,18 @@ async def test_each_change_is_one_event(app: FastAPI, client: AsyncClient) -> No
         assert seen == [{"type": "notification", "id": str(notification["id"]), "project": "fact", "run": run["id"]}]
 
 
+async def test_a_recorded_message_is_its_runs_hint_once(app: FastAPI, client: AsyncClient) -> None:
+    run, _ = await _run_and_step(client)
+    message = {"author_type": "agent", "author": "Plan", "source": "session", "body": "Round 1", "at": T0}
+    async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
+        for _ in range(2):  # recorded again: the first one stands, nothing changed
+            response = await client.put(f"/api/v1/runs/{run['id']}/messages/m1", json=message)
+            assert response.status_code == HTTPStatus.OK, response.text
+
+        seen = await _until_mark(app, stream)
+    assert seen == [{"type": "run", "id": run["id"], "project": "fact", "run": run["id"]}]
+
+
 async def test_a_project_topic_gets_no_hint_of_another_project(app: FastAPI, client: AsyncClient) -> None:
     async with open_stream(app, "/api/v1/stream?topic=project:fact") as stream:
         theirs, their_step = await _run_and_step(client, "remote", "wf-remote")
