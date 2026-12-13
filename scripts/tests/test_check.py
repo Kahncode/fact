@@ -25,7 +25,9 @@ def load_script() -> ModuleType:
 
 
 check = load_script()
+LENGTHS = ["uv run python scripts/file_lengths.py"]
 LINT = [
+    *LENGTHS,
     "uv run ruff check .",
     "uv run ruff format --check .",
     "uv run lint-imports",
@@ -33,6 +35,7 @@ LINT = [
 ]
 FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]
 WEB_LINT = ["(in web/) pnpm lint", "(in web/) pnpm typecheck"]
+LENGTHS_AND_WEB_LINT = [*LENGTHS, *WEB_LINT]
 
 
 def planned(paths: list[str], *modes: str, exists: object = None) -> list[str]:
@@ -98,10 +101,10 @@ def test_a_deleted_test_file_is_not_run() -> None:
         (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK),
         ([".fact/prompts/implement.md"], LINT + FACT_CHECK),
         (["factory/.fact/workflows/onboard.py"], LINT + FACT_CHECK),
-        (["web/src/app.tsx"], WEB_LINT),
-        (["web/design/tokens.json"], WEB_LINT),
+        (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
+        (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
         (["api/openapi.json"], LINT + WEB_LINT),
-        (["site/src/pages/index.astro"], []),
+        (["site/src/pages/index.astro"], LENGTHS),
     ],
 )
 def test_lint_runs_the_python_checks_and_the_web_ones_by_path(paths: list[str], lint: list[str]) -> None:
@@ -109,7 +112,7 @@ def test_lint_runs_the_python_checks_and_the_web_ones_by_path(paths: list[str], 
 
 
 def test_a_web_change_runs_the_web_checks_and_no_pytest() -> None:
-    assert planned(["web/src/routes/plan.tsx"]) == [*WEB_LINT, "(in web/) pnpm test"]
+    assert planned(["web/src/routes/plan.tsx"]) == [*LENGTHS_AND_WEB_LINT, "(in web/) pnpm test"]
 
 
 def test_paths_with_backslashes_are_read_as_posix() -> None:

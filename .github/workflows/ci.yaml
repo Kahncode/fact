@@ -117,6 +117,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
+      # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
+      - run: uv run python scripts/file_lengths.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
       # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
@@ -152,6 +154,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
+      # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
+      - run: uv run python scripts/file_lengths.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
       # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
@@ -224,6 +228,8 @@ jobs:
       # corepack installs the pnpm version web/package.json pins
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # no code file over 300 lines (AGENTS.md, Quality gates), for a change under web/ alone
+      - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -306,6 +312,8 @@ jobs:
       # corepack installs the pnpm version site/package.json pins
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # no code file over 300 lines (AGENTS.md, Quality gates), for a change under site/ alone
+      - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
