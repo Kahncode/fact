@@ -50,12 +50,23 @@ TASK_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/plan", "POST"): [
         "test_planning.test_plan_starts_the_planning_workflow_and_is_refused_while_the_task_has_a_run",
-        "test_planning.test_a_stopped_session_keeps_its_draft_and_resume_planning_restores_its_agent_session",
+        "test_planning.test_a_message_sent_to_a_draft_starts_a_new_run_from_it_whose_first_prompt_is_the_message",
         "test_planning.test_continue_on_a_committed_session_starts_a_new_one_with_its_conversation_and_keys",
     ],
     ("/api/v1/projects/{project}/tasks/{key:path}/draft/discard", "POST"): [
         "test_planning_drafts.test_discard_cancels_the_open_run_deletes_the_work_branch_and_plan_starts_afresh",
         "test_planning_drafts.test_discard_is_refused_without_a_draft_and_while_the_work_branch_has_an_open_pr",
+    ],
+    ("/api/v1/projects/{project}/chats", "GET"): [
+        "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
+        "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
+    ],
+    ("/api/v1/chats", "GET"): [
+        "test_chats.test_the_list_holds_a_chat_in_each_state_newest_first_and_leaves_the_settled_out",
+        "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
+    ],
+    ("/api/v1/runs/{run_id}/chat/read", "POST"): [
+        "test_chats.test_opening_a_chat_marks_it_read_for_that_person_only",
     ],
     ("/api/v1/projects/{project}/edit", "POST"): [
         "test_ai_edit.test_an_edit_runs_the_factorys_edit_for_the_project_on_its_pool_and_counts_for_it",
