@@ -139,12 +139,15 @@ class StepOutcomeInput(_Input):
     A `Script` whose result does not match its output, or the tasks an Apply filed (`outputs.tasks`). `step_id` is the step's row (`StepResult.outputs["step_id"]`); `outputs` replace the row's, `error` saying why.
     Without `outcome` the row keeps its own. An interactive turn's `timings` join the outputs (`outputs.timings`) and
     are logged as one `interactive_turn_timing` event with the run's `project` (`fact.core.turn_timings`).
+    `changes_ref`: a writing step's `changes.json`, what its commits changed (`fact.sdk.checkpoints`), its outputs then
+    holding the counts alone; None leaves the row's.
     """
 
     run_id: str
     step_id: str
     outcome: StepOutcome | None = None
     outputs: dict[str, Any] = Field(default_factory=dict)
+    changes_ref: str | None = None
     timings: TurnTimings | None = None
     project: str | None = None  # the run's, for the timing event
 

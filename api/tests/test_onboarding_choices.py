@@ -25,7 +25,7 @@ from routing_env import FakeRoute
 from run_start_env import Connection, finish
 from task_repo import PROJECT_YAML, TASK_REPO
 
-CHOICES = {"task_source": "internal", "merging": "merge", "harness": "pi", "runner_pool": "local"}
+CHOICES = {"task_source": "internal", "runner_pool": "local"}
 
 
 @dataclass
@@ -126,20 +126,23 @@ async def test_the_choices_are_stored_on_the_task_and_every_run_of_it_takes_them
 async def test_without_choices_new_projects_defaults_are_stored(ada: AsyncClient, temporal: FakeTemporal) -> None:
     await _register(ada)
 
-    assert temporal.started[0].onboarding_choices == {
-        "task_source": "github",
-        "merging": "wait",
-        "harness": "claude_code",
-        "runner_pool": "docker",
-    }
+    assert temporal.started[0].onboarding_choices == {"task_source": "github", "runner_pool": "docker"}
 
 
-async def test_choices_new_project_does_not_offer_are_refused(ada: AsyncClient) -> None:
-    body = {"name": NAME, "home": HOME, "choices": {"repositories": [{"full_name": "acme/lib"}]}}
+@pytest.mark.parametrize(
+    "choice",
+    [
+        {"repositories": [{"full_name": "acme/lib"}]},  # one repository per project
+        {"merging": "merge"},  # how it merges and which agent it runs are the stock workflows'
+        {"harness": "codex"},
+    ],
+)
+async def test_choices_new_project_does_not_offer_are_refused(ada: AsyncClient, choice: dict[str, object]) -> None:
+    body = {"name": NAME, "home": HOME, "choices": choice}
 
     refused = await ada.post("/api/v1/projects", json=body)
 
-    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY  # one repository per project
+    assert refused.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
 
 
 @pytest.mark.usefixtures("temporal")

@@ -12,6 +12,7 @@ import { RunGraph } from "@/components/run/run-graph";
 import { RunHeader } from "@/components/run/run-header";
 import { HandoffNote, PreviousRuns } from "@/components/run/run-history";
 import { RunSummary } from "@/components/run/run-summary";
+import { ScoresSection } from "@/components/run/scores";
 import { StepLayout } from "@/components/run/step-layout";
 import { StepPanel } from "@/components/run/step-panel";
 import { StepsTable } from "@/components/run/steps-table";
@@ -28,7 +29,7 @@ import { useRemember } from "@/lib/recent";
 type Run = Schemas["RunDetail"];
 
 // The run page at `/<project>/runs/<id>` (docs/spec/11-ui-and-notifications.md, Pages, refined: Run detail): outcome
-// and outputs first, its actions at the header's right, then the graph, the steps table and their usage, the details
+// and outputs first, its actions at the header's right, then the graph, the steps table, their usage and the run's scores, the details
 // (in the window's right margin when it has room and no step is open), and lower the folded assumptions. The
 // selected step attempt is in the URL (`?step=<id>`), so a link opens its panel; with a step open the page splits across
 // the whole window (`StepLayout`). Closing it (its button, Escape, or a click on its node or row again) brings the page
@@ -80,6 +81,7 @@ function MainColumn({
         <StepsTable run={run} now={now} selected={selected?.id} onSelect={onSelect} />
       </Section>
       <UsageSection run={run} onSelect={onSelect} />
+      <ScoresSection runId={run.id} project={project} />
       <RunSummary run={run} beside={selected === undefined} />
       {run.handoff_ref && <HandoffNote noteRef={run.handoff_ref} />}
       <AssumptionsSection run={run} />

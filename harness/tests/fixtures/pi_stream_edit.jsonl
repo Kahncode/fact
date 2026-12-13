@@ -1,0 +1,14 @@
+{"type":"session","version":3,"id":"0199a1f2-pi-edit","timestamp":"2026-12-13T00:20:00.000Z","cwd":"/workspace"}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Make the widget return 1"}]}}
+{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Make the widget return 1"}]}}
+{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"I'll change the widget and note it."},{"type":"toolCall","id":"call_pi_edit","name":"edit","arguments":{"path":"src/widget.py","edits":[{"oldText":"def widget():\n    return 0\n","newText":"def widget():\n    x = 1\n    return x\n"}]}},{"type":"toolCall","id":"call_pi_write","name":"write","arguments":{"path":"notes.md","content":"# Notes\nThe widget returns 1.\n"}}],"stopReason":"toolUse"}}
+{"type":"tool_execution_start","toolCallId":"call_pi_edit","toolName":"edit","args":{"path":"src/widget.py","edits":[{"oldText":"def widget():\n    return 0\n","newText":"def widget():\n    x = 1\n    return x\n"}]}}
+{"type":"tool_execution_end","toolCallId":"call_pi_edit","toolName":"edit","result":{"content":[{"type":"text","text":"Successfully replaced 1 block(s) in src/widget.py."}]},"isError":false}
+{"type":"tool_execution_start","toolCallId":"call_pi_write","toolName":"write","args":{"path":"notes.md","content":"# Notes\nThe widget returns 1.\n"}}
+{"type":"tool_execution_end","toolCallId":"call_pi_write","toolName":"write","result":{"content":[{"type":"text","text":"Successfully wrote 32 bytes to notes.md"}]},"isError":false}
+{"type":"turn_end"}
+{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Done: the widget returns 1."}],"stopReason":"stop"}}
+{"type":"turn_end"}
+{"type":"agent_end","messages":[],"willRetry":false}

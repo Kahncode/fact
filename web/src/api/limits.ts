@@ -2,6 +2,7 @@
 // The longest text each request body's field takes (its `maxLength`): longer is refused with a 422.
 
 export const LIMITS = {
+  BaseTokenIn: { repository: 200 },
   Closing: { reason: 30 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },

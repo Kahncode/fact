@@ -8,6 +8,7 @@ Models are small and JSON-serializable. Large data (logs, transcripts, diffs) ne
 from datetime import datetime, timedelta
 from typing import Any, Literal, get_args
 
+from fact.core.classification import ClassifyPaths
 from fact.core.conversation import RunInstruction
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
@@ -216,6 +217,7 @@ class RunInput(_Model):
     # a `github` pool's `job_deadline_margin`: this close to the job's limit the run starts no step and ends `needs_human`
     job_deadline_margin: timedelta = JOB_DEADLINE_MARGIN
     planning_paths: list[str] = Field(default_factory=list)  # the project's `planning.direct_paths`
+    classify: ClassifyPaths = Field(default_factory=ClassifyPaths)  # the project's `classify:` paths
     # a planning session's run ends `stopped` this long after its last reply without a message (`interactive.idle_stop`)
     idle_stop: timedelta = timedelta(minutes=30)
     # Resume planning: the agent session the task's last planning run saved as it stopped; the run restores and resumes

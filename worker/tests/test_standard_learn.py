@@ -76,7 +76,13 @@ async def test_learn_checkpoints_limited_to_the_docs_from_its_start() -> None:
     implement_ck, learn_ck = fakes.of(CHECKPOINT)
     assert (implement_ck.allowed_paths, implement_ck.since) == ([], {})  # only `learn` is limited
     assert (learn_ck.allowed_paths, learn_ck.since) == (LEARN_PATHS, {REPO: "start"})
-    assert len(fakes.of(BRANCH_HEADS)) == 1
+    # each writing step's start, read once: `learn`'s limit reads them for both uses
+    assert [s.handle.run_id for s in fakes.of(BRANCH_HEADS)] == ["run-1", "run-1"]
+    # each end checkpoint records what its own step changed since that start
+    assert [(c.changes.stage_id, c.changes.since) for c in (implement_ck, learn_ck) if c.changes] == [
+        ("implement", {REPO: "start"}),
+        ("learn", {REPO: "start"}),
+    ]
     assert not fakes.of(RECORD_STEP_OUTCOME)
 
 

@@ -143,7 +143,7 @@ def _workspace_activities(
 ) -> list[Activity]:
     """Return every workspace activity of a version (`extra`: `on_usage`, `secrets`, the push's GitHub and held)."""
     workspace = WorkspaceActivities(runner, reporter, default_sandbox, slots)
-    agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"])
+    agent = AgentActivities(reporter, runner, extra["on_usage"], secrets=extra["secrets"], base_root=extra["base_root"])
     sessions, shell = SessionActivities(runner, reporter), ShellActivities(runner, reporter)
     steering = SteeringActivities(runner)
     push = PushActivities(runner, extra["run_github"], reporter, held=extra["held"])  # no push may carry them
@@ -165,7 +165,7 @@ def _workspace_activities(
         steering.steering_delivered,
         sessions.save_session,
         sessions.restore_session,
-        DescribeActivities(runner).describe_change_set,
+        DescribeActivities(runner, extra["base_root"]).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
         ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
     ]
@@ -213,6 +213,8 @@ def factory_activities(  # noqa: PLR0913 - what one version's activities are bui
     reporter = reporter_on(http)
     default_sandbox = project.default_sandbox if project else None
     extra = {"on_usage": on_usage, "secrets": secrets, "run_github": run_github, "held": runner_held}
+    # a version extending a base: a prompt or template its home's clone lacks comes from the combined `.fact/`
+    extra["base_root"] = project.checkout if project is not None and project.base is not None else None
     checkouts = {project.project: project.checkout} if project else {}  # for a project registered without a path
     if control is None:
         registry = registry or ApiRegistry(http, settings.api_url, runner=slots is not None)  # a runner: its pool's

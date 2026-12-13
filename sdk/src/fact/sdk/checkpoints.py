@@ -40,6 +40,13 @@ usage limit, a crash, a timeout) loses none of its edits. Never under a path lim
 `wip` keeps, per repository, the last pushed commit when it is such a commit, which the handoff note names so the
 next run checks and builds on it; a later push there drops it.
 
+Every step that writes reads each clone's head as it starts (`heads`, the `branch_heads` activity) and passes them to
+its end checkpoint (`StepChangesInput`), which, after any `wip` commit, records what the step's commits changed since
+then as the step's `changes.json` artifact (`fact.worker.step_changes`): its Files edited tab, the same for every
+harness and for a change made through a shell command. The diff never travels in a payload: the checkpoint returns
+the counts and the key (`changes`), and `record_changes` puts them on the step's outputs and row (`changes_ref`). A
+step that changed nothing records none; a long wait's checkpoint during the step records nothing.
+
 `CheckpointSteps` uses the run's `input`, `handle`, `workspace`, `activity`, `github_runner`, `checked_out`, `pushed_heads`, `pushed`,
 `attempts`, `claim_attempt`, `record` and `human.note_outcome`.
 """
@@ -54,7 +61,13 @@ from temporalio.exceptions import ActivityError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import BRANCH_HEADS, CHECKPOINT, RECORD_STEP_OUTCOME, WORKTREE_STATES
     from fact.core.enums import StepOutcome
-    from fact.core.git_inputs import BranchHeadsInput, CheckpointInput, CheckpointResult
+    from fact.core.git_inputs import (
+        BranchHeadsInput,
+        CheckpointInput,
+        CheckpointResult,
+        StepChanges,
+        StepChangesInput,
+    )
     from fact.core.payload_text import limit_text
     from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import DISCARDED, SUMMARY_MAX_BYTES, StepResult
@@ -100,6 +113,7 @@ class CheckpointSteps(Component):
     )
     conflict: str | None = None  # a commit's merge conflict the last planning checkpoint found, left for the agent
     limit: _Limit | None = None  # the running step's paths (`Agent(paths=...)`, `converse`); None: any path
+    changes: StepChanges | None = None  # what the last checkpoint's step changed (`StepChangesInput`); None: nothing
 
     def __init__(self, run: Run) -> None:
         super().__init__(run)
@@ -133,6 +147,32 @@ class CheckpointSteps(Component):
             outer=self.limit,
         )
 
+    async def heads(self) -> dict[str, str]:
+        """Return each clone's head now (full name -> SHA): a writing step's start, for its end checkpoint's changes."""
+        handle = await self.run.workspace()
+        since = await self.run.activity(BRANCH_HEADS, BranchHeadsInput(handle=handle), dict)
+        return {str(k): str(v) for k, v in since.items()}
+
+    async def record_changes(self, step: StepResult) -> StepResult:
+        """
+        Add what the step's end checkpoint found it changed (`changes`) to its outputs, the counts alone, and its row.
+
+        The row (`step_id`, when the activity made one) gets those outputs and the artifact's key (`changes_ref`). A
+        step that changed nothing is returned as it is.
+        """
+        changes = self.changes
+        if changes is None:
+            return step
+        outputs = step.outputs | changes.summary()
+        step_id = outputs.get("step_id")
+        if isinstance(step_id, str):
+            recorded = {k: v for k, v in outputs.items() if k != "step_id"}
+            spec = StepOutcomeInput(
+                run_id=self.run.input.run_id, step_id=step_id, outputs=recorded, changes_ref=changes.ref
+            )
+            await self.run.record(RECORD_STEP_OUTCOME, spec)
+        return step.model_copy(update={"outputs": outputs})
+
     def unlimit(self) -> dict[str, list[str]]:
         """
         End the limit; return the paths outside it its checkpoints refused (repository -> paths), empty if none.
@@ -143,12 +183,13 @@ class CheckpointSteps(Component):
         self.limit = limit.outer if limit is not None else None
         return limit.outside if limit is not None else {}
 
-    async def checkpoint(self, *, wip: str = "") -> bool:
+    async def checkpoint(self, *, wip: str = "", changes: StepChangesInput | None = None) -> bool:
         """
         Push every task branch with commits the run has not pushed; nothing without a checked-out workspace.
 
         With `wip` (`wip_message`, a step that did not pass) it first commits each clone's uncommitted work with that
-        message, unless a path limit runs or this is a planning checkpoint, which commits on its own.
+        message, unless a path limit runs or this is a planning checkpoint, which commits on its own. With `changes`
+        (a writing step's end) it records what the step's commits changed since its start, kept in `self.changes`.
 
         Return whether every commit is pushed now (no workspace counts), so the workspace may go: a planning
         checkpoint that found a merge conflict did not, nor a dry run's, which never pushes. Shielded: a stop arriving
@@ -156,6 +197,7 @@ class CheckpointSteps(Component):
         """
         self.dirty = None
         self.refused = self.conflict = None
+        self.changes = None
         if self.run.handle is None or not self.run.checked_out:
             self.dirty = []
             return True
@@ -166,7 +208,7 @@ class CheckpointSteps(Component):
         if self.planning and workflow.cancellation_reason() == DISCARDED:  # Discard deletes the work branch
             self.dirty = []
             return True
-        pushing = asyncio.create_task(self._push(wip))
+        pushing = asyncio.create_task(self._push(wip, None if self.planning else changes))
         try:
             return await asyncio.shield(pushing)
         except asyncio.CancelledError:
@@ -217,7 +259,7 @@ class CheckpointSteps(Component):
             else:
                 self.wip.pop(name, None)
 
-    async def _push(self, wip: str) -> bool:
+    async def _push(self, wip: str, changes: StepChangesInput | None) -> bool:
         run = self.run
         handle = run.handle
         if handle is None:
@@ -237,6 +279,7 @@ class CheckpointSteps(Component):
             since=dict(limit.since) if limit is not None else {},
             since_trees=dict(limit.trees) if limit is not None else {},
             wip=wip if self.limit is None and not self.planning else "",
+            changes=changes,
         )
         # Not `run.activity`, as a stopped run checkpoints too; still bound by a GitHub runner job's limit.
         call = call_activity(CHECKPOINT, spec, CheckpointResult, handle=handle)
@@ -252,6 +295,7 @@ class CheckpointSteps(Component):
             return False
         self.dirty = list(result.dirty)
         self.refused, self.conflict = result.refused, result.conflict
+        self.changes = result.changes
         self._note_outside(result.outside)
         run.pushed_heads.update(result.pushed.values())
         run.pushed.update(result.pushed)

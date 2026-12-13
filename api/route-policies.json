@@ -480,6 +480,12 @@
     "policy": "runner(pool)"
   },
   {
+    "method": "POST",
+    "path": "/api/v1/runner/projects/{project}/base-token",
+    "class": "runner",
+    "policy": "runner(pool)"
+  },
+  {
     "method": "PUT",
     "path": "/api/v1/runner/projects/{project}/repositories",
     "class": "runner",
@@ -626,6 +632,18 @@
   {
     "method": "PUT",
     "path": "/api/v1/runs/{run_id}/outputs/{key}",
+    "class": "runner",
+    "policy": "runner(run)"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/runs/{run_id}/scores",
+    "class": "user",
+    "policy": "project(read, by_run(run_id), anonymous)"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/runs/{run_id}/scores",
     "class": "runner",
     "policy": "runner(run)"
   },

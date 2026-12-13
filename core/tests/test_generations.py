@@ -60,3 +60,17 @@ def test_a_generation_supersedes_an_older_one_with_the_same_build_ids() -> None:
     assert same_tree.supersedes(older)
     assert not new_tree.supersedes(older)
     assert not same_tree.supersedes(Generation("0-aaaaaaaaaaaa", "a" * 40))  # nothing recorded: nothing to leave
+
+
+def test_the_base_of_a_version_is_kept_while_the_generation_serves_it(tmp_path: Path) -> None:
+    generation = Generation(
+        f"1-{'f' * 12}",
+        "f" * 40,
+        projects={"acme": "1" * 40},
+        configs={"acme": "c1"},
+        draining={"acme": {"2" * 40: "c2"}},
+        bases={"c1": "b1", "c2": "b2", "c0": "b0"},
+    )
+    generations.write(tmp_path, generation.in_use())
+
+    assert generations.read(tmp_path, generation.id).bases == {"c1": "b1", "c2": "b2"}  # c0 is no version it serves

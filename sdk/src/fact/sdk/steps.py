@@ -49,6 +49,7 @@ from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.enums import StepExecutor, StepOutcome
+    from fact.core.git_inputs import StepChangesInput
     from fact.core.harness_spec import Harness
     from fact.core.payload_text import limit_text
     from fact.core.types import SUMMARY_MAX_BYTES, StepResult
@@ -197,9 +198,13 @@ class Agent[A: BaseModel](Step):
         pr_text = self.pr_text if pr_text is None else pr_text
         outside: dict[str, list[str]] = {}
         ended: StepResult | None = None  # how the session ended, for its checkpoint; None when it raised
+        since: dict[str, str] | None = None  # each clone's head at the start, for what the step changed
         try:
             if self.paths:
                 await run.checkpoints.limit_to(self.paths)
+            if self.writes:  # a limit read them already
+                limit = run.checkpoints.limit
+                since = dict(limit.since) if self.paths and limit is not None else await run.checkpoints.heads()
             prompt = prompt or run.stage(self.id).prompt or self.prompt  # the workflow file's prompt over the code's
             step = await run.agents.session(
                 self.id,
@@ -223,13 +228,19 @@ class Agent[A: BaseModel](Step):
             try:
                 if self.writes:  # a session that did not pass commits its uncommitted work first, as WIP
                     stopped = run.stop_requested()
-                    wip = wip_message(self.id, run.attempts(self.id), ended, stopped=stopped)
-                    await run.checkpoints.checkpoint(wip=wip)
+                    attempt = run.attempts(self.id)
+                    wip = wip_message(self.id, attempt, ended, stopped=stopped)
+                    changes = (
+                        None if since is None else StepChangesInput(stage_id=self.id, attempt=attempt, since=since)
+                    )
+                    await run.checkpoints.checkpoint(wip=wip, changes=changes)
             finally:
                 if self.paths:
                     outside = run.checkpoints.unlimit()
         if outside:
             step = await run.checkpoints.refuse_step(self.id, step, outside, self.paths)
+        elif self.writes:
+            step = await run.checkpoints.record_changes(step)
         return self.parse(step)
 
     def parse(self, step: StepResult) -> AgentResult[A]:

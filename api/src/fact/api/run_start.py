@@ -268,6 +268,7 @@ def run_input(  # noqa: PLR0913 - the task and the run's own facts
         runner_pool=runner_pool or project_pool(found.ref.name, found.config).name,
         runner_workflow=runner_workflow,
         planning_paths=found.config.planning.direct_paths,
+        classify=found.config.classify,
         proposal=proposal,
         resumed_session=resumed_session,
         onboarding_choices=found.onboarding_choices,

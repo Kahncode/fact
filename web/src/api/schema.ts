@@ -1453,11 +1453,31 @@ export interface paths {
         };
         /**
          * Runner Projects
-         * @description List the projects the runner loads, by name: those of its pools, and the factory's.
+         * @description List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.
          */
         get: operations["runner_projects_api_v1_runner_projects_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/projects/{project}/base-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Base Token
+         * @description Mint a read token of a project's base, through its home's own account's installation only.
+         */
+        post: operations["base_token_api_v1_runner_projects__project__base_token_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1924,6 +1944,33 @@ export interface paths {
          *     A change set recorded `merged` or `closed` resolves the run's `prs_ready`.
          */
         put: operations["record_output_api_v1_runs__run_id__outputs__key__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/scores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Scores
+         * @description Read the run's scores, by name then scorer.
+         */
+        get: operations["list_scores_api_v1_runs__run_id__scores_get"];
+        /**
+         * Record Scores
+         * @description Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).
+         *
+         *     A run token records only about a run of its own project, and is the scoring run of what it writes. Returns every
+         *     score of the run.
+         */
+        put: operations["record_scores_api_v1_runs__run_id__scores_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2754,6 +2801,23 @@ export interface components {
          * @enum {string}
          */
         AuthorType: "person" | "agent" | "fact";
+        /** BaseTokenIn */
+        BaseTokenIn: {
+            /** Repository */
+            repository: string;
+        };
+        /** BaseTokenOut */
+        BaseTokenOut: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Repository */
+            repository: string;
+            /** Token */
+            token: string;
+        };
         /**
          * Bucket
          * @description How a run ended, as Insights' runs per day stacks it.
@@ -2839,6 +2903,27 @@ export interface components {
              * @default completed
              */
             reason: string;
+        };
+        /**
+         * ConfigPushes
+         * @description The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.
+         *
+         *     Recorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round
+         *     compares them.
+         */
+        ConfigPushes: {
+            /** Base Pushed At */
+            base_pushed_at?: string | null;
+            /** Base Ref */
+            base_ref?: string | null;
+            /** Base Repo */
+            base_repo?: string | null;
+            /** Base Sha */
+            base_sha?: string | null;
+            /** Home Pushed At */
+            home_pushed_at?: string | null;
+            /** Home Sha */
+            home_sha?: string | null;
         };
         /** ConfirmedRepository */
         ConfirmedRepository: {
@@ -3654,23 +3739,12 @@ export interface components {
         };
         /**
          * OnboardingChoices
-         * @description New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.
+         * @description New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.
          *
-         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.
+         *     One repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's
+         *     request is refused a key it does not have; choices stored on a task are read with `stored`.
          */
         OnboardingChoices: {
-            /**
-             * Harness
-             * @default claude_code
-             * @enum {string}
-             */
-            harness: "claude_code" | "codex" | "pi";
-            /**
-             * Merging
-             * @default wait
-             * @enum {string}
-             */
-            merging: "wait" | "merge";
             /**
              * Runner Pool
              * @default docker
@@ -4053,6 +4127,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4110,6 +4185,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4215,6 +4291,7 @@ export interface components {
              * @enum {string}
              */
             access: "read" | "write" | "admin";
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Held */
             held?: components["schemas"]["RunsHeld"][];
             /** Home Repo */
@@ -4471,6 +4548,16 @@ export interface components {
              * @default
              */
             instructions: string;
+        };
+        /**
+         * ReportedBase
+         * @description A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).
+         */
+        ReportedBase: {
+            /** Ref */
+            ref: string;
+            /** Repo */
+            repo: string;
         };
         /** RepositoryAccess */
         RepositoryAccess: {
@@ -5061,6 +5148,7 @@ export interface components {
         };
         /** RunnerProject */
         RunnerProject: {
+            config_pushes?: components["schemas"]["ConfigPushes"] | null;
             /** Home Repo */
             home_repo: string;
             /** Name */
@@ -5154,6 +5242,44 @@ export interface components {
             on?: boolean | null;
             /** Switch */
             switch: boolean;
+        };
+        /**
+         * ScoreIn
+         * @description A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.
+         */
+        ScoreIn: {
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Scorer */
+            scorer?: string | null;
+            /** Scorer Version */
+            scorer_version?: string | null;
+            /** Scoring Run Id */
+            scoring_run_id?: string | null;
+            /** Value */
+            value: number;
+        };
+        /** ScoreOut */
+        ScoreOut: {
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Scorer */
+            scorer: string | null;
+            /** Scorer Version */
+            scorer_version: string | null;
+            /** Scoring Run Id */
+            scoring_run_id: string | null;
+            /** Value */
+            value: number;
         };
         /** SearchProject */
         SearchProject: {
@@ -5553,6 +5679,8 @@ export interface components {
             cache_read_tokens: number;
             /** Cache Write Tokens */
             cache_write_tokens: number;
+            /** Changes Ref */
+            changes_ref: string | null;
             /** Cost Usd */
             cost_usd: string | null;
             /** Ended At */
@@ -5622,6 +5750,8 @@ export interface components {
             cache_read_tokens?: number | null;
             /** Cache Write Tokens */
             cache_write_tokens?: number | null;
+            /** Changes Ref */
+            changes_ref?: string | null;
             /** Cost Usd */
             cost_usd?: number | string | null;
             /** Ended At */
@@ -6129,11 +6259,13 @@ export interface components {
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
+            base?: components["schemas"]["ReportedBase"] | null;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
         };
@@ -8831,6 +8963,41 @@ export interface operations {
             };
         };
     };
+    base_token_api_v1_runner_projects__project__base_token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BaseTokenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaseTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     runner_version_repositories_api_v1_runner_projects__project__repositories_put: {
         parameters: {
             query?: never;
@@ -9648,6 +9815,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OutputOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_scores_api_v1_runs__run_id__scores_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_scores_api_v1_runs__run_id__scores_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreIn"][];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreOut"][];
                 };
             };
             /** @description Validation Error */

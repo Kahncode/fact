@@ -25,12 +25,20 @@ from fact.core.settings import Settings
 from fact.core.version import VERSION
 from fact.worker import github_job_role
 from fact.worker.github_job import JobCredentials, RunWatch
-from fact.worker.github_job_role import GitHubJobOptions, job_workers, run_github_job, serve_until_ended
+from fact.worker.github_job_role import (
+    GitHubJobOptions,
+    JobRefusedError,
+    job_workers,
+    load_version,
+    run_github_job,
+    serve_until_ended,
+)
 from fact.worker.job_output import job_output, public_line
 from fact.worker.loader import ProjectWorkflows
 from fact.worker.reporting import StepReporter
 from fact.worker.secrets import JOB_SECRETS_VAR
 from fact.worker.temporal_jwt import IssuedJwt
+from home_repo import HELLO, HomeRepo, _git, _project
 from temporal_env import time_skipping_env
 
 TEMPLATE = Path(__file__).parents[1] / "src" / "fact" / "worker" / "templates" / "fact-runner.yaml"
@@ -153,6 +161,27 @@ async def test_the_job_takes_the_projects_actions_secrets_out_of_its_environment
 
     assert seen[0].secrets == actions  # its version is checked and its harnesses filled from them
     assert JOB_SECRETS_VAR not in os.environ  # no command the job starts inherits them
+
+
+@pytest.mark.usefixtures("runs_local")  # the home's pool runs `local`: loaded, then refused as no github pool
+async def test_the_job_loads_its_homes_version_from_its_checkout(
+    settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = HomeRepo(tmp_path)
+    sha = home.push({".fact/workflows/hello.py": HELLO})
+    checkout = tmp_path / "checkout"
+    _git("clone", home.bare.as_uri(), str(checkout), cwd=tmp_path)
+
+    async def built() -> str:
+        return "f" * 40
+
+    monkeypatch.setattr(github_job_role, "factory_sha", built)
+    jwt = IssuedJwt("temporal-jwt", datetime.now(UTC))
+    credentials = JobCredentials(RUN, _project(), jwt, "run-token")
+    options = GitHubJobOptions(RUN, "f" * 40, sha, "acme/home", checkout)
+
+    with pytest.raises(JobRefusedError, match="is not a github pool"):  # past `load_home`, on the loaded version
+        await load_version(settings, credentials, options)
 
 
 def _statuses(answers: list[httpx.Response], seen: list[str]) -> Callable[[httpx.Request], httpx.Response]:

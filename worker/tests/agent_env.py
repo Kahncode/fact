@@ -82,6 +82,7 @@ class FakeHarness:
     stderr: str = ""
     session_files: dict[str, str] = field(default_factory=dict)
     resume_check: bool = False
+    commands: list[list[str]] = field(default_factory=list)  # run as the session's shell commands, in its cwd
     folder: Path | None = None  # set by `Env`
 
     def script(self) -> Path:
@@ -96,6 +97,7 @@ class FakeHarness:
             "stderr": self.stderr,
             "session_files": self.session_files,
             "resume_check": self.resume_check,
+            "commands": self.commands,
             "result": None if self.result is None else self.result.model_dump(mode="json"),
         }
         path = self.folder / "script.json"
@@ -136,6 +138,7 @@ class Env:
     tmp_path: Path
     handle: WorkspaceHandle
     on_usage: Callable[[ClaudeUsage], Awaitable[None]] | None = None  # the runner's usage watch
+    base_root: Path | None = None  # the version's combined `.fact/` folder, when it extends a base
     runner: Runner = field(default_factory=lambda: LocalRunner(Settings()))
     session_known: asyncio.Event = field(default_factory=asyncio.Event)  # set by a beat naming the session
 
@@ -161,7 +164,13 @@ class Env:
         command = None if own_command else harness.command
         pool = dict(self.pool_env)
         return AgentActivities(
-            logs, self.runner, self.on_usage, secrets=lambda: pool, command=command, follow_interval=follow_interval
+            logs,
+            self.runner,
+            self.on_usage,
+            secrets=lambda: pool,
+            command=command,
+            follow_interval=follow_interval,
+            base_root=self.base_root,
         )
 
     def input(self, **extra: Any) -> AgentStepInput:  # noqa: ANN401

@@ -796,6 +796,24 @@
         },
         "type": "object"
       },
+      "ClassifyPaths": {
+        "additionalProperties": false,
+        "properties": {
+          "always_review_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "review_before_merge_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ExperimentConfig": {
         "additionalProperties": false,
         "properties": {
@@ -809,6 +827,41 @@
         },
         "required": [
           "variants"
+        ],
+        "type": "object"
+      },
+      "Extends": {
+        "anyOf": [
+          {
+            "const": "stock",
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/ExtendsConfig"
+          }
+        ]
+      },
+      "ExtendsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "default": ".fact",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^\\s~^:?*\\[\\\\-][^\\s~^:?*\\[\\\\]*$",
+            "type": "string"
+          },
+          "repo": {
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "ref"
         ],
         "type": "object"
       },
@@ -987,6 +1040,13 @@
         ],
         "default": null
       },
+      "classify": {
+        "$ref": "#/$defs/ClassifyPaths",
+        "default": {
+          "always_review_paths": [],
+          "review_before_merge_paths": []
+        }
+      },
       "default_sandbox": {
         "anyOf": [
           {
@@ -1005,6 +1065,17 @@
         },
         "default": {},
         "type": "object"
+      },
+      "extends": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Extends"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "fact": {
         "type": "string"
@@ -1238,6 +1309,7 @@
       "entry_type": "class",
       "members": {
         "asks": "attribute: bool",
+        "classify_on": "def (self, run: Run) -> ClassifyRules",
         "entries": "def (self) -> list[ManifestStage]",
         "id": "property -> str",
         "max_ci_fixes_on": "def (self, run: Run) -> int",
@@ -1480,11 +1552,12 @@
         "parse_raw": "classmethod (b: str | bytes, *, content_type: str | None = None, encoding: str = 'utf8', proto: DeprecatedParseProtocol | None = None, allow_pickle: bool = False) -> Self",
         "schema": "classmethod (by_alias: bool = True, ref_template: str = '#/$defs/{model}') -> Dict[str, Any]",
         "schema_json": "classmethod (*, by_alias: bool = True, ref_template: str = '#/$defs/{model}', **dumps_kwargs: Any) -> str",
+        "stored": "classmethod (data: Mapping[str, Any] | None) -> OnboardingChoices",
         "task_repository": "def (self, home: str) -> str | None",
         "update_forward_refs": "classmethod (**localns: Any) -> None",
         "validate": "classmethod (value: Any) -> Self"
       },
-      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github', merging: typing.Literal['wait', 'merge'] = 'wait', harness: typing.Literal['claude_code', 'codex', 'pi'] = 'claude_code', runner_pool: typing.Literal['docker', 'local'] = 'docker') -> None"
+      "signature": "(*, task_source: typing.Literal['github', 'internal'] = 'github', runner_pool: typing.Literal['docker', 'local'] = 'docker') -> None"
     },
     "PRDescription": {
       "entry_type": "class",
@@ -2078,5 +2151,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.3"
+  "version": "0.22.1"
 }

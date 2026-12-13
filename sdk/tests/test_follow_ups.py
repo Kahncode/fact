@@ -10,11 +10,7 @@ from fact.core.types import PRRef, RunInput, StepResult, Task
 from fact.sdk.follow_ups import follow_up_proposal, follow_ups_output
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMAS = [
-    f"{folder}/{name}.schema.json"
-    for folder in (".fact/prompts", "sdk/src/fact/sdk/template/prompts")
-    for name in ("implement", "fix_checks", "fix_ci", "address_review")
-]
+SCHEMAS = [f".fact/prompts/{name}.schema.json" for name in ("implement", "fix_checks", "fix_ci", "address_review")]
 RUN = RunInput(
     run_id="run-7", project="acme", task=Task(key="gh:acme/widget#3", id="3", title="T"), run_url="http://ui/r"
 )

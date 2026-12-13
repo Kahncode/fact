@@ -201,6 +201,45 @@
         "title": "AuthorType",
         "type": "string"
       },
+      "BaseTokenIn": {
+        "properties": {
+          "repository": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repository",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository"
+        ],
+        "title": "BaseTokenIn",
+        "type": "object"
+      },
+      "BaseTokenOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at",
+          "repository"
+        ],
+        "title": "BaseTokenOut",
+        "type": "object"
+      },
       "Bucket": {
         "description": "How a run ended, as Insights' runs per day stacks it.",
         "enum": [
@@ -380,6 +419,81 @@
           }
         },
         "title": "Closing",
+        "type": "object"
+      },
+      "ConfigPushes": {
+        "description": "The heads of the last `push` to the project's config: its home default branch, and its repository base's ref.\n\nRecorded with GitHub webhooks on (`fact.api.webhooks.pushes`), each None until one came; the worker's config round\ncompares them.",
+        "properties": {
+          "base_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Pushed At"
+          },
+          "base_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Ref"
+          },
+          "base_repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Repo"
+          },
+          "base_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Sha"
+          },
+          "home_pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Pushed At"
+          },
+          "home_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Sha"
+          }
+        },
+        "title": "ConfigPushes",
         "type": "object"
       },
       "ConfirmedRepository": {
@@ -2522,27 +2636,8 @@
       },
       "OnboardingChoices": {
         "additionalProperties": false,
-        "description": "New project's options for the template, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks.",
+        "description": "New project's options, which `scaffold` writes where the home has no `.fact/project.yaml`.\n\nOne repository per project: the home holds its `.fact/`, its code and, with `github`, its tasks. New project's\nrequest is refused a key it does not have; choices stored on a task are read with `stored`.",
         "properties": {
-          "harness": {
-            "default": "claude_code",
-            "enum": [
-              "claude_code",
-              "codex",
-              "pi"
-            ],
-            "title": "Harness",
-            "type": "string"
-          },
-          "merging": {
-            "default": "wait",
-            "enum": [
-              "wait",
-              "merge"
-            ],
-            "title": "Merging",
-            "type": "string"
-          },
           "runner_pool": {
             "default": "docker",
             "enum": [
@@ -3462,6 +3557,16 @@
             "title": "Access",
             "type": "string"
           },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "held": {
             "items": {
               "$ref": "#/components/schemas/RunsHeld"
@@ -3589,6 +3694,16 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "items": {
@@ -3872,6 +3987,16 @@
             ],
             "title": "Access",
             "type": "string"
+          },
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "held": {
             "items": {
@@ -4550,6 +4675,29 @@
           }
         },
         "title": "ReleaseIn",
+        "type": "object"
+      },
+      "ReportedBase": {
+        "description": "A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).",
+        "properties": {
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Ref",
+            "type": "string"
+          },
+          "repo": {
+            "maxLength": 200,
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "title": "Repo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "ref"
+        ],
+        "title": "ReportedBase",
         "type": "object"
       },
       "RepositoryAccess": {
@@ -6339,6 +6487,16 @@
       },
       "RunnerProject": {
         "properties": {
+          "config_pushes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfigPushes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "home_repo": {
             "title": "Home Repo",
             "type": "string"
@@ -6605,6 +6763,147 @@
           "switch"
         ],
         "title": "SchedulerState",
+        "type": "object"
+      },
+      "ScoreIn": {
+        "description": "A score about the run in the path (`21-experiments-and-benchmarks.md`, Measures): a named number.",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "scorer": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer"
+          },
+          "scorer_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer Version"
+          },
+          "scoring_run_id": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Run Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "ScoreIn",
+        "type": "object"
+      },
+      "ScoreOut": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "scorer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer"
+          },
+          "scorer_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorer Version"
+          },
+          "scoring_run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Run Id"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "scorer",
+          "scorer_version",
+          "scoring_run_id",
+          "note",
+          "recorded_at"
+        ],
+        "title": "ScoreOut",
         "type": "object"
       },
       "SearchProject": {
@@ -7618,6 +7917,17 @@
             "title": "Cache Write Tokens",
             "type": "integer"
           },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
+          },
           "cost_usd": {
             "anyOf": [
               {
@@ -7853,6 +8163,7 @@
           "peak_context_tokens",
           "log_ref",
           "transcript_ref",
+          "changes_ref",
           "inputs",
           "outputs"
         ],
@@ -7907,6 +8218,17 @@
               }
             ],
             "title": "Cache Write Tokens"
+          },
+          "changes_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Changes Ref"
           },
           "cost_usd": {
             "anyOf": [
@@ -9463,6 +9785,16 @@
       },
       "VersionRepositories-Input": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryConfig-Input"
@@ -9480,6 +9812,16 @@
       },
       "VersionRepositories-Output": {
         "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportedBase"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
@@ -14152,7 +14494,7 @@
     },
     "/api/v1/runner/projects": {
       "get": {
-        "description": "List the projects the runner loads, by name: those of its pools, and the factory's.",
+        "description": "List the projects the runner loads, by name: those of its pools, and the factory's, with their config pushes.",
         "operationId": "runner_projects_api_v1_runner_projects_get",
         "responses": {
           "200": {
@@ -14171,6 +14513,56 @@
           }
         },
         "summary": "Runner Projects"
+      }
+    },
+    "/api/v1/runner/projects/{project}/base-token": {
+      "post": {
+        "description": "Mint a read token of a project's base, through its home's own account's installation only.",
+        "operationId": "base_token_api_v1_runner_projects__project__base_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BaseTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BaseTokenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Base Token"
       }
     },
     "/api/v1/runner/projects/{project}/repositories": {
@@ -15661,6 +16053,107 @@
           }
         },
         "summary": "Record Output"
+      }
+    },
+    "/api/v1/runs/{run_id}/scores": {
+      "get": {
+        "description": "Read the run's scores, by name then scorer.",
+        "operationId": "list_scores_api_v1_runs__run_id__scores_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreOut"
+                  },
+                  "title": "Response List Scores Api V1 Runs  Run Id  Scores Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scores"
+      },
+      "put": {
+        "description": "Record scores about the run, each replacing the one of the same name, scorer and scorer version (idempotent).\n\nA run token records only about a run of its own project, and is the scoring run of what it writes. Returns every\nscore of the run.",
+        "operationId": "record_scores_api_v1_runs__run_id__scores_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/ScoreIn"
+                },
+                "maxItems": 200,
+                "title": "Body",
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreOut"
+                  },
+                  "title": "Response Record Scores Api V1 Runs  Run Id  Scores Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Scores"
       }
     },
     "/api/v1/runs/{run_id}/session": {
