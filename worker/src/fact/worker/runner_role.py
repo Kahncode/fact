@@ -64,6 +64,7 @@ from fact.worker.capacity import Advertiser
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
 from fact.worker.docker_watch import DockerWatch
+from fact.worker.error_reports import start_runner_reports
 from fact.worker.generation import Served, make_current, serve, still_newest
 from fact.worker.keep_awake import KeepAwake, api_active_runs, watch_active_runs
 from fact.worker.light_sessions import LightSessions, runner_clients
@@ -190,11 +191,26 @@ async def _make_current(
     return projects
 
 
+def _log_started(
+    settings: Settings, generation: str | None, machine_: Machine, projects: list[ProjectWorkflows]
+) -> None:
+    queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
+    queues += [p.task_queue for p in projects]
+    get_logger("fact.worker").info(
+        "worker_started",
+        role="runner",
+        generation=generation,
+        machine=machine_.id,
+        slots={pool: s.size for pool, s in machine_.slots.items()},
+        queues=queues,
+        address=settings.temporal.address,
+    )
+
+
 async def run_runner(generation: str | None = None, options: RunnerOptions | None = None) -> None:
     options = options or RunnerOptions()
     settings = get_settings()
     configure_logging(settings.env)
-    log = get_logger("fact.worker")
     settings = checked_settings(settings, os.environ)
     if problem := pools_problem(settings, options.pools):
         raise ValueError(problem)
@@ -203,6 +219,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     machine_id = options.machine_id or default_machine_id()
     headers = runner_headers(settings, machine_id)  # each pool's token, never the factory's credential
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
+        await start_runner_reports(settings, http)  # fact's own bugs to the factory's Sentry, unless turned off
         clients, reissue = await _connect(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
@@ -269,17 +286,7 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
         stack.push_async_callback(versions.aclose)
         await versions.start(served.projects, served.draining, {r.name: r.home for r in refs}, served.refused)
         projects = await _make_current(clients, served, http, settings, runner_who(machine_))
-        queues = [q for pool in machine_.slots for q in (runner_queue(pool), machine_queue(pool, machine_.id))]
-        queues += [p.task_queue for p in projects]
-        log.info(
-            "worker_started",
-            role="runner",
-            generation=generation,
-            machine=machine_.id,
-            slots={pool: s.size for pool, s in machine_.slots.items()},
-            queues=queues,
-            address=settings.temporal.address,
-        )
+        _log_started(settings, generation, machine_, projects)
         watcher = asyncio.get_running_loop().create_task(versions.run(settings.worker.config_poll_seconds))
         stack.push_async_callback(stop_task, watcher)  # before the workers stop: no swap half done
         # on this (the event-loop) thread: the keep-awake hold lasts only while its calling thread lives

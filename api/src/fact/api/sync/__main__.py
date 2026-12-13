@@ -1,4 +1,9 @@
-"""`python -m fact.api.sync`: run one sync pass of the task mirror, within `--max-seconds`, then exit."""
+"""
+`python -m fact.api.sync`: run one sync pass of the task mirror, within `--max-seconds`, then exit.
+
+With a Sentry DSN, the pass checks in to the cron monitor `sync` at its start and its end (`in_progress`, then `ok` or
+`error`, `fact.core.error_monitors`), and an exception escaping it is reported.
+"""
 
 import argparse
 import asyncio
@@ -8,9 +13,11 @@ import httpx
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
 from fact.api.sync.budget import Deadline
-from fact.api.sync.run import sync_and_start
+from fact.api.sync.run import SyncReport, sync_and_start
 from fact.api.temporal import TemporalConnection
 from fact.core.db import create_engine, database_url, session_factory
+from fact.core.error_monitors import monitored_pass
+from fact.core.error_reports import report_errors
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.github.app import GitHubApp
@@ -21,6 +28,7 @@ from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import State
+from structlog.stdlib import BoundLogger
 
 
 def _args(argv: list[str] | None) -> argparse.Namespace:
@@ -44,25 +52,13 @@ def _state(settings: Settings, engine: AsyncEngine, forwarder: Forwarder) -> Sta
 
 
 async def run(max_seconds: float | None) -> int:
+    """Run one pass, checked in to the `sync` monitor."""
     settings = get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
+    report_errors(settings)
     log = get_logger("fact.api.sync")
-    app: GitHubApp | None
-    try:
-        app = github_app.shared_app(settings)
-    except GitHubAppConfigError as exc:  # issues cannot be read; schedules still can
-        log.warning("task_sync_without_github", error=str(exc))
-        app = None
-    engine = create_engine(database_url(settings))
-    try:
-        seconds = max_seconds or settings.task_sync.max_seconds
-        async with (
-            httpx.AsyncClient(base_url=settings.api_url, headers=auth_headers(settings)) as client,
-            Forwarder(client) as forwarder,
-        ):
-            report = await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))
-    finally:
-        await engine.dispose()
+    async with monitored_pass():
+        report = await one_pass(settings, max_seconds, log)
     log.info(
         "task_sync_done",
         finished=report.finished,
@@ -80,6 +76,26 @@ async def run(max_seconds: float | None) -> int:
         started=report.started,
     )
     return 0
+
+
+async def one_pass(settings: Settings, max_seconds: float | None, log: BoundLogger) -> SyncReport:
+    """Run the pass: the mirror, then the runs' reconciliation and the starts."""
+    app: GitHubApp | None
+    try:
+        app = github_app.shared_app(settings)
+    except GitHubAppConfigError as exc:  # issues cannot be read; schedules still can
+        log.warning("task_sync_without_github", error=str(exc))
+        app = None
+    engine = create_engine(database_url(settings))
+    try:
+        seconds = max_seconds or settings.task_sync.max_seconds
+        async with (
+            httpx.AsyncClient(base_url=settings.api_url, headers=auth_headers(settings)) as client,
+            Forwarder(client) as forwarder,
+        ):
+            return await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))
+    finally:
+        await engine.dispose()
 
 
 def main(argv: list[str] | None = None) -> None:

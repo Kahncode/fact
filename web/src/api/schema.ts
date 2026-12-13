@@ -2928,7 +2928,7 @@ export interface paths {
         };
         /**
          * Get Version
-         * @description Return the API's fact version and factory SHA, and every version with open runs, oldest first.
+         * @description Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.
          */
         get: operations["get_version_api_v1_version_get"];
         put?: never;
@@ -6945,6 +6945,23 @@ export interface components {
              */
             runs: number;
         };
+        /**
+         * TelemetryOut
+         * @description Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.
+         *
+         *     A runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to
+         *     PostHog.
+         */
+        TelemetryOut: {
+            /** Posthog Api Key */
+            posthog_api_key: string | null;
+            /** Posthog Host */
+            posthog_host: string | null;
+            /** Sentry Dsn */
+            sentry_dsn: string | null;
+            /** Sentry Environment */
+            sentry_environment: string | null;
+        };
         /** TemporalTokenOut */
         TemporalTokenOut: {
             /**
@@ -7122,6 +7139,7 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+            telemetry: components["schemas"]["TelemetryOut"];
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {

@@ -14,7 +14,8 @@ the factory project's home SHA at the generation's first start, then marks the g
 generation's runner waits for. Startup deletes a leftover `fact-scheduler` Schedule (`scheduler.py`): the scheduler runs
 in the API now. A worker that makes its versions current also serves the factory workflow, `fire_schedule`,
 unversioned on the `factory` queue (`factory_worker.py`), until a newer generation is recorded (`still_newest`, asked
-each config round).
+each config round). With a Sentry DSN it reports its errors (`error_reports.py`) and, while current, checks in to the
+`control-worker` monitor every 5 minutes once Temporal answered (`error_monitor.py`).
 """
 
 import asyncio
@@ -27,6 +28,8 @@ from fact.core.refusals import RefusalClass
 from fact.core.settings import get_settings
 from fact.worker.client import api_http, connect
 from fact.worker.config_versions import ConfigVersions
+from fact.worker.error_monitor import check_in_while_current
+from fact.worker.error_reports import start_control_reports
 from fact.worker.factory_worker import factory_worker, serve_while_current
 from fact.worker.generation import make_current, serve, still_newest
 from fact.worker.loader import factory_sha
@@ -43,6 +46,7 @@ from fact.worker.version_workers import VersionWorkers
 async def run_control(generation: str | None = None) -> None:
     settings = get_settings()
     configure_logging(settings.env)
+    reports = start_control_reports(settings)  # with a DSN: activity and workflow task errors to Sentry
     clients = TemporalClients(await connect(settings), settings.temporal)  # one per namespace, one connection
     log = get_logger("fact.worker")
     github = github_app(settings)
@@ -84,6 +88,12 @@ async def run_control(generation: str | None = None) -> None:
             )
             stack.push_async_callback(stop_task, factory)
             queues.append(FACTORY_QUEUE)
+        if served.current and reports:  # the `control-worker` monitor: this worker and Temporal are up
+            health = clients.factory.service_client.check_health
+            monitor = asyncio.get_running_loop().create_task(
+                check_in_while_current(health, lambda: still_newest(settings, served))
+            )
+            stack.push_async_callback(stop_task, monitor)
         log.info(
             "worker_started",
             role="control",

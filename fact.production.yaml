@@ -26,5 +26,9 @@ pools:
     max_concurrent_runs: 3
 worker:
   keep_awake: false # no Windows machine in the cloud
+# fact's own errors to Sentry once `FACT_SENTRY__DSN` is set (`docs/deploy.md`, Sentry and PostHog); nothing without it
+sentry:
+  environment: production
+  traces_sample_rate: 0.1 # the share of API requests and worker activities traced
 # The project registry is in the database: nothing is imported from fact.yaml's deprecated list
 projects: []

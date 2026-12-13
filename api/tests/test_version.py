@@ -5,6 +5,7 @@ from typing import Any
 
 import pytest
 from fact.api.factory_versions import record_current
+from fact.core.settings_sections import PostHogSettings, SentrySettings
 from fact.core.version_models import FactoryVersion
 from fastapi import FastAPI
 from httpx import AsyncClient
@@ -70,3 +71,24 @@ async def test_two_instances_recording_the_same_new_version_at_once_both_start(
         rows = {v.factory_sha: v.superseded_at for v in (await session.scalars(select(FactoryVersion))).all()}
     assert rows[OLD] is not None
     assert rows[NEW] is None  # still current: the second's supersede was rolled back with its insert
+
+
+async def test_version_answers_the_telemetry_each_null_until_set(app: FastAPI, client: AsyncClient) -> None:
+    unset = (await client.get("/api/v1/version")).json()["telemetry"]
+    assert unset == {"sentry_dsn": None, "sentry_environment": None, "posthog_api_key": None, "posthog_host": None}
+
+    settings = app.state.settings
+    app.state.settings = settings.model_copy(
+        update={
+            "sentry": SentrySettings(dsn="https://k@o1.ingest.de.sentry.io/2", environment="production"),
+            "posthog": PostHogSettings(api_key="phc_key", host="https://eu.i.posthog.com"),
+        }
+    )
+    body = (await client.get("/api/v1/version")).json()["telemetry"]
+
+    assert body == {
+        "sentry_dsn": "https://k@o1.ingest.de.sentry.io/2",
+        "sentry_environment": "production",
+        "posthog_api_key": "phc_key",
+        "posthog_host": "https://eu.i.posthog.com",
+    }
