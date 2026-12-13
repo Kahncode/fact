@@ -32,7 +32,7 @@ test("a subagent's messages show in its own pane under the call that started it,
   expect(screen.queryByText("Searching for callers of widget().")).not.toBeInTheDocument();
   // the Bash call beside the Agent one keeps its own row
   expect(
-    within(main).getByRole("button", { name: "Worked 2s · ran 1 command" }),
+    within(main).getByRole("button", { name: "Worked 2s · ran 1 command · 1 failed" }),
   ).toBeInTheDocument();
 
   fireEvent.click(within(main).getByRole("button", { name: /Explore.*Find the widget's callers/ }));
