@@ -92,7 +92,7 @@ async def load_version(settings: Settings, credentials: JobCredentials, options:
         options.checkout,
         shas,
         settings,
-        bases,
+        bases=bases,
         build_sandboxes=False,
         secrets=options.secrets,
     )
