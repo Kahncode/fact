@@ -812,6 +812,41 @@
         ],
         "type": "object"
       },
+      "Extends": {
+        "anyOf": [
+          {
+            "const": "stock",
+            "type": "string"
+          },
+          {
+            "$ref": "#/$defs/ExtendsConfig"
+          }
+        ]
+      },
+      "ExtendsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "default": ".fact",
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 255,
+            "minLength": 1,
+            "pattern": "^[^\\s~^:?*\\[\\\\-][^\\s~^:?*\\[\\\\]*$",
+            "type": "string"
+          },
+          "repo": {
+            "pattern": "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo",
+          "ref"
+        ],
+        "type": "object"
+      },
       "PlanningConfig": {
         "additionalProperties": false,
         "properties": {
@@ -1005,6 +1040,17 @@
         },
         "default": {},
         "type": "object"
+      },
+      "extends": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/Extends"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null
       },
       "fact": {
         "type": "string"
@@ -2072,5 +2118,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.2"
+  "version": "0.21.3"
 }

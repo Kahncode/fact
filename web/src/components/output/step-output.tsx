@@ -138,6 +138,7 @@ function AgentOutput({
           count={output.count}
           live={live}
           focus={focus?.place}
+          failure={answer?.isError ? answer.outcome : undefined}
           download={downloadUrl(artifactKey(step, "events.jsonl"))}
           raw={downloadUrl(step.transcript_ref ?? artifactKey(step, "transcript.jsonl"))}
         />

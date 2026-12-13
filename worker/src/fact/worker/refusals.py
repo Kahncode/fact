@@ -39,7 +39,7 @@ from fact.core.refusals import (
     machine_key,
 )
 from fact.core.version import VERSION
-from fact.worker.load_errors import DOCKER, FILESYSTEM, GIT, LOAD, SECRET, Refused
+from fact.worker.load_errors import BASE, DOCKER, FILESYSTEM, GIT, LOAD, SECRET, Refused
 
 log = get_logger(__name__)
 
@@ -108,7 +108,8 @@ def _title(item: Refused, who: Who) -> str:
     if item.refusal_class == RefusalClass.FACTORY:
         return _factory_title(item)
     if item.refusal_class == RefusalClass.ACCESS:
-        return f"Project {item.project}: GitHub refuses the factory its home"
+        what = "base" if item.cause == BASE else "home"  # `extends`: the base it is laid over
+        return f"Project {item.project}: GitHub refuses the factory its {what}"
     return f"Project {item.project}: the worker refused its version"
 
 

@@ -250,6 +250,20 @@ noscript { display: block; padding: 24px; }
 .fx-notice.warning { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--ink); }
 .fx-notice.error { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
 .fx-notice.unknown { background: none; border: 1px dashed var(--border); }
+.fx-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fx-tsearch { display: inline-flex; align-items: center; gap: 6px; height: 28px; width: 160px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--ink); font-size: 13px; }
+.fx-tpos { font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-errors { display: inline-flex; align-items: center; height: 28px; border: 1px solid color-mix(in oklab, var(--status-failed) 40%, transparent); border-radius: var(--radius); color: var(--status-failed); font-size: 12px; font-weight: 600; overflow: hidden; }
+.fx-errors > span { padding: 0 10px; }
+.fx-errors .steps { display: flex; height: 100%; padding: 0; border-left: 1px solid color-mix(in oklab, var(--status-failed) 30%, transparent); }
+.fx-errors button { all: unset; display: inline-flex; align-items: center; padding: 0 6px; font-size: 14px; cursor: pointer; }
+.fx-errors button:hover { background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
+.fx-trow { display: flex; align-items: baseline; gap: 10px; }
+.fx-trow .n { width: 28px; flex-shrink: 0; text-align: right; font: 11px/16px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .m { font: 12px/18px var(--font-mono); color: var(--muted-foreground); }
+.fx-trow .failed { color: var(--status-failed); font-weight: 600; }
+.fx-fcall { border-radius: 4px; padding: 1px 4px; background: color-mix(in oklab, var(--status-failed) 12%, transparent); color: var(--status-failed); font: 12px/18px var(--font-mono); }
+.fx-flash { border-radius: var(--radius); box-shadow: 0 0 0 2px color-mix(in oklab, var(--status-failed) 60%, transparent); background: color-mix(in oklab, var(--status-failed) 10%, transparent); }
 .fx-stat { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); }
 .fx-stat .v { font: 700 24px/32px var(--font-mono); } .fx-stat .k, .fx-stat .n { font-size: 12px; line-height: 16px; color: var(--muted-foreground); } .fx-stat.sm .v { font-size: 18px; line-height: 28px; } .fx-stat .up { color: var(--status-passed); } .fx-stat .down { color: var(--status-failed); }
 .fx-kv { display: flex; flex-direction: column; gap: 14px; }
@@ -941,6 +955,12 @@ uv run pytest core/tests</pre></div>
         <div class="fx-notice"><span aria-hidden="true">▶</span>Background task started: pnpm e2e (task 4)</div>
         <div class="fx-notice error"><span aria-hidden="true">◷</span>Usage limit reached (five-hour) · resets 15:00 UTC</div>
         <div class="fx-notice unknown"><span aria-hidden="true">?</span>Not understood yet: system/vcs_state_changed</div>
+      </div>
+      <span class="cap">Transcript bar and rows (<code>SearchBox</code>, shared with the log; <code>ErrorStepper</code>, only when there are errors): numbered rows, a folded line counting its failed calls, an opened failed call, one the stepper moved to</span>
+      <div class="stack" style="gap:6px;max-width:520px">
+        <div class="fx-tbar"><span class="fx-tsearch"><span aria-hidden="true">⌕</span>pytest</span><span class="fx-tpos">2 of 7</span><span class="fx-errors"><span>4 errors</span><span class="steps"><button aria-label="Previous error">‹</button><button aria-label="Next error">›</button></span></span></div>
+        <div class="fx-trow"><span class="n">15</span><span>I'll run the candidate tests.</span></div>
+        <div class="fx-trow"><span class="n">16</span><div class="stack" style="gap:4px"><span class="m">▾ Worked 3m 05s · ran 22 commands · edited 1 file · <span class="failed">● 3 failed</span></span><span><span class="fx-fcall">Bash: uv run pytest api/tests/test_candidates.py · failed</span></span><span class="fx-flash" style="padding:1px 4px;width:max-content"><span class="fx-fcall" style="background:none">Bash: uv run ruff check · failed</span></span></div></div>
       </div>
       <span class="cap">Instructions: queued on the run page (dashed), received in a step's Instructions tab; a long line scrolls sideways, never breaks mid-token</span>
       <ul class="stack" style="gap:8px;list-style:none;padding:0;margin:0;max-width:520px">

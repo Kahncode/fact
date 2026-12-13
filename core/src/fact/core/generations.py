@@ -18,7 +18,7 @@ stays current.
 
 import json
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from fact.core.activity_contract import workflow_queue
@@ -56,6 +56,14 @@ class Generation:
     # project name to the home SHAs (each to its config version) its worker replaced while running and still serves:
     # runs are pinned to them until they end (`fact.worker.config_versions`)
     draining: dict[str, dict[str, str]] = field(default_factory=dict)
+    # config version to the SHA of its base, for a version extending a repository at a ref (`extends`), so every
+    # later start loads it on the same base whatever the ref says now; `stock` is the factory SHA, never recorded
+    bases: dict[str, str] = field(default_factory=dict)
+
+    def in_use(self) -> Generation:
+        """Return the record without the bases of config versions it no longer serves."""
+        configs = {*self.configs.values(), *(c for shas in self.draining.values() for c in shas.values())}
+        return replace(self, bases={c: sha for c, sha in self.bases.items() if c in configs})
 
     @property
     def number(self) -> int:
@@ -146,6 +154,7 @@ def read(directory: Path, generation_id: str) -> Generation:
             configs=dict(data.get("configs", {})),
             incompatible=dict(data.get("incompatible", {})),
             draining={project: dict(shas) for project, shas in data.get("draining", {}).items()},
+            bases=dict(data.get("bases", {})),
         )
     except (OSError, ValueError, TypeError, KeyError) as exc:
         msg = f"cannot read generation {generation_id} at {path}: {exc}"
