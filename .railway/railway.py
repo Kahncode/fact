@@ -8,8 +8,10 @@ Railway named them. Run the CLI through `scripts/railway_config.py`, which gives
 `deploy` dependency group).
 
 Services: `api` (the API and the built UI), `control-worker` (`fact control`), `sync` (the hourly task sync cron),
-`temporal` (Temporal's server with fact's authorizer) and `temporal-db` (Railway's Postgres, Temporal's database).
-There is no `temporal-ui` until a Cloudflare Tunnel can guard it (`docs/deploy.md`, Not built yet).
+`temporal` (Temporal's server with fact's authorizer), `temporal-db` (Railway's Postgres, Temporal's database),
+`temporal-ui` (Temporal's Web UI) and `cloudflared` (the Cloudflare Tunnel to it). `temporal-ui` has no domain and no
+TCP proxy: the only way in is the Tunnel, which Cloudflare Access guards (`temporal-admin.sofact.dev`, `docs/deploy.md`
+§7), as Railway's edge would let a request around Access reach a Railway domain.
 
 This file holds the configuration, never which commit runs: an apply changes configuration and starts no deployment
 of its own, and a source's `commitSha` is not one it moves (from 1 to 13 Dec 2026 every version bump's apply left
@@ -28,6 +30,9 @@ REGION = "europe-west4-drams3a"
 # (`docs/deploy.md`, step 12): on since the PC's runner joined, as its host is what the `temporal` CNAME names. Commit
 # the value applied, or the next plan is not up to date. The internal frontend 7236 never gets one.
 TEMPORAL_PUBLIC = True
+
+# The port `temporal-ui` serves on, which the Tunnel's public hostname names (`http://temporal-ui.railway.internal:8080`)
+TEMPORAL_UI_PORT = 8080
 
 # The secrets set on `api` and nowhere else: the other services reference them (`api.env.<NAME>`)
 API_SECRETS = (
@@ -131,7 +136,34 @@ def main(ctx=None):  # noqa: ANN001, ANN201, ARG001 - the signature railway-sdk 
         env=temporal_env(temporal_db),
     )
 
-    return project("fact", resources=[temporal_db, postgres_data, data, api, control_worker, sync, temporal])
+    # Temporal's Web UI on the internal frontend (no TLS, no JWT: the private network is the trust boundary, as for
+    # `api`). No domain and no TCP proxy: `cloudflared` is the only way in (`docs/deploy.md` §7)
+    temporal_ui = service(
+        "temporal-ui",
+        **from_repository("docker/temporal-ui.Dockerfile"),
+        deploy={"restartPolicyType": "ALWAYS"},
+        env={
+            "TEMPORAL_ADDRESS": "temporal.railway.internal:7236",
+            "TEMPORAL_DEFAULT_NAMESPACE": "default",
+            # The Tunnel's public hostname names this port; "::" as Railway's private network is IPv6
+            "TEMPORAL_UI_PORT": str(TEMPORAL_UI_PORT),
+            "TEMPORAL_UI_IP": "::",
+        },
+    )
+
+    # The Cloudflare Tunnel to `temporal-ui`: it dials out to Cloudflare, so it needs no domain and no TCP proxy. It
+    # fails to start until `TUNNEL_TOKEN` is set (`docs/deploy.md` §7)
+    cloudflared = service(
+        "cloudflared",
+        **from_repository("docker/cloudflared.Dockerfile"),
+        deploy={"restartPolicyType": "ALWAYS"},
+        env={"TUNNEL_TOKEN": preserve()},
+    )
+
+    return project(
+        "fact",
+        resources=[temporal_db, postgres_data, data, api, control_worker, sync, temporal, temporal_ui, cloudflared],
+    )
 
 
 def temporal_env(temporal_db) -> dict:  # noqa: ANN001 - a railway-sdk node
