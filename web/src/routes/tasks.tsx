@@ -19,16 +19,43 @@ import { AllTasks } from "@/components/tasks/tasks-all";
 import { TasksQueue } from "@/components/tasks/tasks-list";
 import { ScheduledTasks } from "@/components/tasks/tasks-scheduled";
 import { NewTask } from "@/components/tasks/new-task";
-import { Segmented } from "@/components/ui/segmented";
+import { SideNav } from "@/components/ui/side-nav";
 import { FACTORY_PROJECT } from "@/lib/factory";
+import type { IconName } from "@/lib/icons";
 import type { TasksSearch } from "@/lib/tasks-search";
 
-const VIEWS = [
-  { id: "queue", label: "Queue" },
-  { id: "scheduled", label: "Scheduled" },
-  { id: "all", label: "All tasks" },
-  { id: "finished", label: "Finished" },
-] as const;
+type View = NonNullable<TasksSearch["view"]> | "queue";
+
+const VIEWS: readonly { id: View; label: string; icon: IconName }[] = [
+  { id: "queue", label: "Queue", icon: "queue" },
+  { id: "scheduled", label: "Scheduled", icon: "scheduled" },
+  { id: "all", label: "All tasks", icon: "tasks" },
+  { id: "finished", label: "Finished", icon: "finished" },
+];
+
+/** The sidebar the tab picks its view in, each view a link to its URL: switching drops every filter, since the queue
+ * has none and each other view keeps only its own. */
+function Views({ project, view }: { project: string; view: View }) {
+  return (
+    <SideNav
+      label="Tasks"
+      groups={[
+        {
+          items: VIEWS.map((each) => ({
+            label: each.label,
+            icon: each.icon,
+            current: each.id === view,
+            link: {
+              to: "/projects/$project/tasks",
+              params: { project },
+              search: each.id === "queue" ? {} : { view: each.id },
+            },
+          })),
+        },
+      ]}
+    />
+  );
+}
 
 /** The project's task list in its tracker, at the right of the page's title (as a task page has its own). */
 function OpenInTracker({ project }: { project: string }) {
@@ -47,7 +74,8 @@ function OpenInTracker({ project }: { project: string }) {
 
 /**
  * A project's Tasks tab at `/<project>/tasks`: the Queue (the default), its scheduled tasks (`?view=scheduled`), All
- * tasks (`?view=all`), whose search and filters live in the URL too, or Finished (`?view=finished`), with its own.
+ * tasks (`?view=all`), whose search and filters live in the URL too, or Finished (`?view=finished`), with its own,
+ * picked in the left sidebar.
  */
 export function TasksPage({
   project,
@@ -65,6 +93,7 @@ export function TasksPage({
   return (
     <Page
       title="Tasks"
+      sidebar={<Views project={project} view={view} />}
       actions={
         <div className="flex flex-wrap gap-2">
           {/* the factory project plans nothing */}
@@ -74,16 +103,6 @@ export function TasksPage({
       }
     >
       <div ref={rows} className="flex flex-col gap-6">
-        <Segmented
-          label="View"
-          segments={VIEWS}
-          value={view}
-          onChange={(picked) => {
-            // the queue has no filters: switching to it drops them; each view keeps only its own
-            onSearchChange(picked === "queue" ? {} : { view: picked });
-          }}
-          className="self-start"
-        />
         {view === "all" && (
           <AllTasks project={project} search={search} onSearchChange={onSearchChange} />
         )}

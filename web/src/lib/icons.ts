@@ -1,6 +1,7 @@
 import {
   ArrowDown,
   Ban,
+  CalendarClock,
   BotMessageSquare,
   ChartNoAxesCombined,
   CirclePlay,
@@ -20,6 +21,7 @@ import {
   Lightbulb,
   Keyboard,
   ListOrdered,
+  ListChecks,
   LogOut,
   MessageSquareDot,
   MessageCircleQuestionMark,
@@ -76,6 +78,8 @@ export const Icons = {
   settings: Settings,
   workflow: DiagramFlowHorizontal,
   queue: ListOrdered,
+  scheduled: CalendarClock, // a scheduled task (a cron in `.fact/schedules/`): the Tasks tab's Scheduled view
+  finished: ListChecks, // the closed tasks, newest closed first: the Tasks tab's Finished view
   cost: Coins,
   time: Timer,
   gate: MessageSquareWarning, // needs you: a message asking for action; the inbox (and header) holds them
