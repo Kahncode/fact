@@ -2941,7 +2941,8 @@
           "proposal",
           "project",
           "session",
-          "result"
+          "result",
+          "scores"
         ],
         "title": "OutputType",
         "type": "string"
@@ -6098,7 +6099,8 @@
         "enum": [
           "manual",
           "scheduler",
-          "plan"
+          "plan",
+          "score"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -6904,6 +6906,185 @@
           "recorded_at"
         ],
         "title": "ScoreOut",
+        "type": "object"
+      },
+      "ScoreRange": {
+        "description": "The runs that ended from `start` to `end` (UTC when naive), both included.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ScoreRange",
+        "type": "object"
+      },
+      "ScoreStarted": {
+        "properties": {
+          "scorer": {
+            "title": "Scorer",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scorer",
+          "version",
+          "waiting"
+        ],
+        "title": "ScoreStarted",
+        "type": "object"
+      },
+      "ScoreTarget": {
+        "description": "A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).",
+        "properties": {
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "dry": {
+            "default": false,
+            "title": "Dry",
+            "type": "boolean"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seconds": {
+            "default": 0.0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TargetStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "default": "",
+            "title": "Task Title",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_key",
+          "workflow",
+          "trigger"
+        ],
+        "title": "ScoreTarget",
+        "type": "object"
+      },
+      "ScorerSpec": {
+        "description": "A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.",
+        "properties": {
+          "batch": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Batch",
+            "type": "integer"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "sample": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sample",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ScorerSpec",
         "type": "object"
       },
       "SearchProject": {
@@ -8510,6 +8691,197 @@
         "title": "Stopped",
         "type": "object"
       },
+      "TargetResult": {
+        "description": "Where a scored run's result is in one repository.\n\nA live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied\n(`base` and `bundle`, an artifact key); neither: the run left no result there.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "TargetResult",
+        "type": "object"
+      },
+      "TargetStep": {
+        "description": "One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.",
+        "properties": {
+          "attempt": {
+            "default": 1,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          },
+          "executor": {
+            "title": "Executor",
+            "type": "string"
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "tokens_in": {
+            "default": 0,
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "default": 0,
+            "title": "Tokens Out",
+            "type": "integer"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          }
+        },
+        "required": [
+          "stage_id",
+          "executor"
+        ],
+        "title": "TargetStep",
+        "type": "object"
+      },
       "TaskDetail": {
         "description": "A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first.",
         "properties": {
@@ -9841,6 +10213,18 @@
               }
             ]
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryConfig-Input"
@@ -9848,6 +10232,21 @@
             "maxItems": 50,
             "title": "Repositories",
             "type": "array"
+          },
+          "scorers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScorerSpec"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorers"
           }
         },
         "required": [
@@ -9868,6 +10267,18 @@
               }
             ]
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
@@ -9875,6 +10286,21 @@
             "maxItems": 50,
             "title": "Repositories",
             "type": "array"
+          },
+          "scorers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScorerSpec"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorers"
           }
         },
         "required": [
@@ -13237,6 +13663,65 @@
         "summary": "List Project Runs"
       }
     },
+    "/api/v1/projects/{project}/scorers/{name}/score": {
+      "post": {
+        "description": "Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.",
+        "operationId": "score_past_runs_api_v1_projects__project__scorers__name__score_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreRange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score Past Runs"
+      }
+    },
     "/api/v1/projects/{project}/task-crawl": {
       "post": {
         "description": "List the project's task repository whole at the next sync pass, reading every task the mirror lacks.",
@@ -15024,6 +15509,50 @@
           }
         },
         "summary": "Issue Run Token"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/score-targets": {
+      "get": {
+        "description": "Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.",
+        "operationId": "read_score_targets_api_v1_runner_runs__run_id__score_targets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreTarget"
+                  },
+                  "title": "Response Read Score Targets Api V1 Runner Runs  Run Id  Score Targets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Score Targets"
       }
     },
     "/api/v1/runner/runs/{run_id}/status": {

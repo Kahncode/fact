@@ -16,6 +16,9 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
+- each scorer file (`.fact/scorers/*.py`, `_`-prefixed files skipped) follows the workflow import rules, imports and
+  defines only scorers (`@fact.sdk.scorer(name)` on a `fact.sdk.Scorer`), each name once, checked as workflows are
+  (`fact.sdk.check_scorers`);
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
   `body`), names a defined workflow and, with `prompt`, a prompt that exists;
 - `.fact/hooks/route.py` exists (the factory project's too) with exactly one `@route` function; each hook file
@@ -51,7 +54,9 @@ from fact.core.project_config import (
 from fact.core.version import VERSION
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
+from fact.sdk.check_scorers import import_scorer_modules, scorer_problems
 from fact.sdk.check_source import (
+    SCORERS,
     WORKFLOWS,
     Problem,
     import_problem,
@@ -138,6 +143,8 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     if not failed:
         problems += workflow_file_problems(fact_dir, workflows)
     problems += schedule_problems(fact_dir, None if failed else workflows)
+    scorer_modules, broken_scorers = import_scorer_modules(fact_dir)
+    problems += broken_scorers + scorer_problems(fact_dir, scorer_modules, workflows)
     if not failed:
         hooks, broken = import_hooks(fact_dir, CHECK_PACKAGE, modules)
         names = [workflow_name(cls) for cls in workflows]
@@ -156,6 +163,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         with checked_tree(fact_dir) as checked:  # laid over its base when its `project.yaml` names one (`extends`)
             sys.path.insert(0, str(checked / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
+            sys.path.insert(0, str(checked / SCORERS))  # and a scorer its own
             problems = check(checked)
     except (ConfigError, ExtendsError) as exc:
         problems = [Problem(f"{FACT_DIR}/{PROJECT_FILE}", f"extends: {exc}")]

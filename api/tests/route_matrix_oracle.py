@@ -215,6 +215,8 @@ TABLE: dict[tuple[str, str], Rule] = {
     ("GET", "/api/v1/runs/{run_id}/outputs/{key}"): Rule.ANON_READ,
     ("PUT", "/api/v1/runs/{run_id}/scores"): Rule.RUN,
     ("GET", "/api/v1/runs/{run_id}/scores"): Rule.ANON_READ,
+    ("GET", "/api/v1/runner/runs/{run_id}/score-targets"): Rule.POOL_RUNNER,
+    ("POST", "/api/v1/projects/{project}/scorers/{name}/score"): Rule.WRITE,
     ("POST", "/api/v1/runs/{run_id}/chat/read"): Rule.WRITE,
     ("GET", "/api/v1/runs/{run_id}/session"): Rule.READ,
     ("POST", "/api/v1/runs/{run_id}/session/apply"): Rule.WRITE,

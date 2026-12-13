@@ -17,6 +17,7 @@ __all__ = [
     "APP_SLUG",
     "BRANCH_HEADS",
     "CANCEL_GITHUB_RUNNER",
+    "CHECKOUT_RESULT",
     "CHECKPOINT",
     "CLASSIFY_SIGNALS",
     "COLLECT_COMMENTS",
@@ -43,6 +44,7 @@ __all__ = [
     "PREPARE_WORKSPACE",
     "PUSH_BRANCH",
     "READ_OPEN_TASKS",
+    "READ_SCORE_TARGETS",
     "RECORD_GATE_ANSWERED",
     "RECORD_GATE_OPENED",
     "RECORD_MESSAGE",
@@ -50,6 +52,7 @@ __all__ = [
     "RECORD_RUN_FINISHED",
     "RECORD_RUN_SLOT",
     "RECORD_RUN_STARTED",
+    "RECORD_SCORES",
     "RECORD_STEP_INSTRUCTIONS",
     "RECORD_STEP_OUTCOME",
     "REPORT_STATUS",
@@ -107,6 +110,10 @@ CHECKPOINT = "checkpoint"  # push every task branch with commits the run has not
 WORKSPACE_CHANGED = "workspace_changed"
 # a dry run's end: each repository's commits since its base as a git bundle in the artifact store (`fact.core.dry_run`)
 STORE_RESULT = "store_result"
+# a scoring run's workspace put at one scored run's result: its pushed head, or its base with its bundle applied
+CHECKOUT_RESULT = "checkout_result"
+READ_SCORE_TARGETS = "read_score_targets"  # what a scoring run scores: each scored run's facts (`fact.core.scorers`)
+RECORD_SCORES = "record_scores"  # a scoring run's scores, each scored run's through `PUT /runs/{id}/scores`
 BRANCH_HEADS = "branch_heads"  # the commit each clone has checked out: where a step limited to paths started
 LAND_PLAN = "land_plan"  # a planning session's commit: its work branches merged with the default branch and pushed
 # then each work branch's PR, opened and checked from GitHub's list of its files, and squash-merged

@@ -42,6 +42,7 @@ from fact.core.scheduler_models import (  # noqa: F401 (registers their tables o
     SchedulerSwitch,
     UsageGateAnswer,
 )
+from fact.core.scorers import ScorerRow  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.task_mirror_models import MirroredTask, TaskCursor  # noqa: F401 (registers their tables on Base.metadata)
 from fact.core.version_models import FactoryVersion  # noqa: F401 (registers its table on Base.metadata)
 from fact.core.webhook_models import WebhookDelivery  # noqa: F401 (registers its table on Base.metadata)
@@ -179,6 +180,8 @@ class Run(Base):
     wants_slot_at: Mapped[datetime | None] = _ts()
     # a dry run (`fact.core.dry_run`): it touches nothing outside it, and the API gives it no GitHub token or task write
     dry: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # a scoring run's (`fact.core.scorers`): the runs it scores, its input (`RunInput.scores_runs`); None for any other
+    scores_runs: Mapped[list[str] | None] = mapped_column(JSON)
 
 
 class RunOutputRow(Base):

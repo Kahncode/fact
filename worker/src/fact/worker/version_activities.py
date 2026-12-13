@@ -45,6 +45,7 @@ from fact.worker.activities.plan_pr import PlanPRActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.result import ResultActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
+from fact.worker.activities.scoring import CheckoutActivities, ScoringActivities
 from fact.worker.activities.script import ScriptActivities
 from fact.worker.activities.sessions import SessionActivities
 from fact.worker.activities.shell import ShellActivities
@@ -103,6 +104,7 @@ def _control_activities(c: _Control) -> list[Activity]:
     follow_ups = FollowUpActivities(reporter, settings, http, c.registry, c.checkouts, github=github)
     gates, conversation = GateActivities(settings.api_url, http), ConversationActivities(github, settings.api_url, http)
     plan_pr = PlanPRActivities(for_merge(github), reporter)
+    scoring = ScoringActivities(settings.api_url, http)
     tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
     return [
         change_set.open_change_set,
@@ -135,6 +137,8 @@ def _control_activities(c: _Control) -> list[Activity]:
         gates.record_gate_answered,
         NotifyActivities(settings.api_url, http).notify,
         HandoffActivities(settings.api_url, http).write_handoff,
+        scoring.read_score_targets,
+        scoring.record_scores,
     ]
 
 
@@ -168,6 +172,7 @@ def _workspace_activities(
         DescribeActivities(runner, extra["base_root"]).describe_change_set,
         CILogActivities(runner, reporter).write_ci_logs,
         ResultActivities(runner, reporter, extra["held"]).store_result,  # no stored commit may carry them
+        CheckoutActivities(runner, reporter).checkout_result,
     ]
 
 

@@ -17,6 +17,7 @@ from fact.core.activity_contract import (
     APPLY_PROPOSAL,
     BRANCH_HEADS,
     CANCEL_GITHUB_RUNNER,
+    CHECKOUT_RESULT,
     CHECKPOINT,
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
@@ -40,6 +41,7 @@ from fact.core.activity_contract import (
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
     READ_OPEN_TASKS,
+    READ_SCORE_TARGETS,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_MESSAGE,
@@ -47,6 +49,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
+    RECORD_SCORES,
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
@@ -157,6 +160,7 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     WORKTREE_STATES: ActivitySpec("workspace", CONTROL_DURATION),  # hashes each clone's files, in a scratch index
     WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
     STORE_RESULT: ActivitySpec("workspace", timedelta(minutes=30)),  # a bundle and an upload per repository
+    CHECKOUT_RESULT: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),  # a download and git per repo
     OPEN_PLAN_PR: _EXTERNAL,  # reuses the work branch's open PR
     MERGE_PLAN_PR: _EXTERNAL,  # an already merged PR is merged
     CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
@@ -184,6 +188,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     APPLY_PROPOSAL: _EXTERNAL,  # idempotent: a retry finds what an earlier attempt created
     FILE_FOLLOW_UPS: _EXTERNAL,  # idempotent, like `apply_proposal`
     READ_OPEN_TASKS: _CONTROL,  # reads only
+    READ_SCORE_TARGETS: _CONTROL,  # reads only
+    # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
+    RECORD_SCORES: _CONTROL,
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _EXTERNAL,
     POST_COMMENT: _EXTERNAL,

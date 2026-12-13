@@ -959,6 +959,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project}/scorers/{name}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score Past Runs
+         * @description Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.
+         */
+        post: operations["score_past_runs_api_v1_projects__project__scorers__name__score_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project}/task-crawl": {
         parameters: {
             query?: never;
@@ -1661,6 +1681,26 @@ export interface paths {
          * @description Issue a token reaching only this run, for its control activities.
          */
         post: operations["issue_run_token_api_v1_runner_runs__run_id__run_token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runner/runs/{run_id}/score-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Score Targets
+         * @description Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.
+         */
+        get: operations["read_score_targets_api_v1_runner_runs__run_id__score_targets_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3888,7 +3928,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -5041,7 +5081,7 @@ export interface components {
          * RunTrigger
          * @enum {string}
          */
-        RunTrigger: "manual" | "scheduler" | "plan";
+        RunTrigger: "manual" | "scheduler" | "plan" | "score";
         /** RunUpdate */
         RunUpdate: {
             /** Config Version */
@@ -5280,6 +5320,99 @@ export interface components {
             scoring_run_id: string | null;
             /** Value */
             value: number;
+        };
+        /**
+         * ScoreRange
+         * @description The runs that ended from `start` to `end` (UTC when naive), both included.
+         */
+        ScoreRange: {
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+        };
+        /** ScoreStarted */
+        ScoreStarted: {
+            /** Scorer */
+            scorer: string;
+            /** Version */
+            version: string;
+            /** Waiting */
+            waiting: number;
+        };
+        /**
+         * ScoreTarget
+         * @description A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).
+         */
+        ScoreTarget: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: string;
+            /**
+             * Dry
+             * @default false
+             */
+            dry: boolean;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Outputs */
+            outputs?: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Results */
+            results?: components["schemas"]["TargetResult"][];
+            /** Run Id */
+            run_id: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Started At */
+            started_at?: string | null;
+            /** Steps */
+            steps?: components["schemas"]["TargetStep"][];
+            /** Task Key */
+            task_key: string;
+            /**
+             * Task Title
+             * @default
+             */
+            task_title: string;
+            /** Trigger */
+            trigger: string;
+            /** Workflow */
+            workflow: string;
+        };
+        /**
+         * ScorerSpec
+         * @description A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.
+         */
+        ScorerSpec: {
+            /**
+             * Batch
+             * @default 10
+             */
+            batch: number;
+            /** Name */
+            name: string;
+            /**
+             * Sample
+             * @default 0
+             */
+            sample: number;
         };
         /** SearchProject */
         SearchProject: {
@@ -5821,6 +5954,68 @@ export interface components {
             run_id: string;
         };
         /**
+         * TargetResult
+         * @description Where a scored run's result is in one repository.
+         *
+         *     A live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied
+         *     (`base` and `bundle`, an artifact key); neither: the run left no result there.
+         */
+        TargetResult: {
+            /** Base */
+            base?: string | null;
+            /** Bundle */
+            bundle?: string | null;
+            /** Full Name */
+            full_name: string;
+            /** Head */
+            head?: string | null;
+        };
+        /**
+         * TargetStep
+         * @description One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.
+         */
+        TargetStep: {
+            /**
+             * Attempt
+             * @default 1
+             */
+            attempt: number;
+            /** Cost Usd */
+            cost_usd?: string | null;
+            /** Diff */
+            diff?: string | null;
+            /** Executor */
+            executor: string;
+            /** Harness */
+            harness?: string | null;
+            /** Log */
+            log?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Outcome */
+            outcome?: string | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Stage Id */
+            stage_id: string;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
+            /** Transcript */
+            transcript?: string | null;
+            /** Turns */
+            turns?: number | null;
+        };
+        /**
          * TaskDetail
          * @description A task's detail: its body and acceptance criteria (read-only) and every run of it, newest first.
          */
@@ -6268,14 +6463,22 @@ export interface components {
         /** VersionRepositories */
         "VersionRepositories-Input": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Config Version */
+            config_version?: string | null;
             /** Repositories */
             repositories: components["schemas"]["RepositoryConfig-Input"][];
+            /** Scorers */
+            scorers?: components["schemas"]["ScorerSpec"][] | null;
         };
         /** VersionRepositories */
         "VersionRepositories-Output": {
             base?: components["schemas"]["ReportedBase"] | null;
+            /** Config Version */
+            config_version?: string | null;
             /** Repositories */
             repositories: components["schemas"]["fact__core__project_config__RepositoryConfig"][];
+            /** Scorers */
+            scorers?: components["schemas"]["ScorerSpec"][] | null;
         };
         /** VersionStage */
         VersionStage: {
@@ -8207,6 +8410,42 @@ export interface operations {
             };
         };
     };
+    score_past_runs_api_v1_projects__project__scorers__name__score_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreRange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_task_crawl_api_v1_projects__project__task_crawl_post: {
         parameters: {
             query?: never;
@@ -9298,6 +9537,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunTokenOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_score_targets_api_v1_runner_runs__run_id__score_targets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreTarget"][];
                 };
             };
             /** @description Validation Error */

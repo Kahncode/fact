@@ -1,0 +1,93 @@
+"""
+Scorers' routes (`docs/spec/21-experiments-and-benchmarks.md`, Scorers; `fact.core.scorers`).
+
+- `POST /api/v1/projects/{project}/scorers/{name}/score` (**Score past runs**, `project(write)`, audited
+  `scorer.score`): stores a date range, so the scorer's current version scores the runs that ended in it and it has
+  not scored yet; then the project's pool is filled, which starts a scoring run when nothing else waits
+  (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
+- `GET /api/v1/runner/runs/{run_id}/score-targets` (`runner(run=True)`): what a scoring run scores, each of its scored
+  runs' facts (`fact.api.score_targets`), for its `read_score_targets` activity, with its own run token.
+"""
+
+from datetime import UTC, datetime
+from http import HTTPStatus
+from typing import Annotated, Self
+
+from fact.api import audit
+from fact.api.auth import RUNNER, USER
+from fact.api.auth.policy import project as project_policy
+from fact.api.auth.policy import runner
+from fact.api.auth.resolvers import by_project
+from fact.api.auth.scope import require_run_pool
+from fact.api.deps import get_session
+from fact.api.routers.projects import find_project
+from fact.api.scheduler import start_project_pool
+from fact.api.score_targets import score_targets
+from fact.api.scorer_waits import waiting_runs
+from fact.core.models import Run
+from fact.core.scorers import ScorerRow, ScoreTarget
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from pydantic import BaseModel, model_validator
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+WAITING_SHOWN = 1000
+MAX_RANGES = 50  # stored per scorer; the oldest go first
+
+
+class ScoreRange(BaseModel):
+    """The runs that ended from `start` to `end` (UTC when naive), both included."""
+
+    start: datetime
+    end: datetime
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.end < self.start:
+            msg = "end is before start"
+            raise ValueError(msg)
+        return self
+
+
+class ScoreStarted(BaseModel):
+    scorer: str
+    version: str
+    waiting: int  # the runs waiting for the scorer now, at most `WAITING_SHOWN`
+
+
+def _utc(when: datetime) -> datetime:
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
+
+
+@router.post("/projects/{project}/scorers/{name}/score", dependencies=[USER, project_policy("write", by_project())])
+async def score_past_runs(  # noqa: PLR0913, PLR0917 - the route's parameters
+    project: str, name: str, body: ScoreRange, request: Request, session: Session, background: BackgroundTasks
+) -> ScoreStarted:
+    """Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer."""
+    row = await find_project(session, project)
+    query = select(ScorerRow).where(
+        ScorerRow.project_id == row.id, ScorerRow.name == name, ScorerRow.deleted_at.is_(None)
+    )
+    scorer = await session.scalar(query)
+    if scorer is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Project {project} has no scorer {name}")
+    stored = {"start": _utc(body.start).isoformat(), "end": _utc(body.end).isoformat()}
+    scorer.ranges = [*[r for r in scorer.ranges or [] if r != stored], stored][-MAX_RANGES:]
+    await audit.record(session, request, "scorer.score", name, project=row)
+    await session.commit()
+    waiting = len(await waiting_runs(session, scorer, limit=WAITING_SHOWN))
+    background.add_task(start_project_pool, request.app.state, row.name)
+    return ScoreStarted(scorer=name, version=scorer.version, waiting=waiting)
+
+
+@router.get("/runner/runs/{run_id}/score-targets", dependencies=[RUNNER, runner(run=True)])
+async def read_score_targets(run_id: str, request: Request, session: Session) -> list[ScoreTarget]:
+    """Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
+    return await score_targets(session, run.scores_runs or [])

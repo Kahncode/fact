@@ -75,6 +75,7 @@ PROJECT_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ],
     ("/api/v1/projects/{project}/repositories", "PUT"): [
         "test_repository_confirmations.test_a_config_change_adding_a_repository_leaves_it_waiting_and_one_adding_none_changes_nothing",
+        "test_start_next_scoring.test_a_versions_scorers_reported_with_its_repositories_are_kept_with_their_tasks",
     ],
     ("/api/v1/projects/{project}/repository-confirmations", "GET"): [
         "test_repository_confirmations.test_only_a_project_admin_who_is_admin_on_the_repository_confirms_it",
