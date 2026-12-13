@@ -1,10 +1,11 @@
 """A start's run row (`fact.api.routers.run_start`): reserved under the next free workflow id, kept when the start fails."""
 
-from fact.api.dry_start import DryStart
+from fact.api.dry_start import BenchmarkStart, DryStart
 from fact.api.mirror import store as mirror_store
 from fact.api.run_start import FoundTask, next_run_number, run_experiments, workflow_id
 from fact.api.schedule_switch import is_off
 from fact.api.slots import clear
+from fact.core.benchmarks import BenchmarkRun
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger, StartedBy
 from fact.core.experiments import dump
 from fact.core.hooks import RouteTrigger
@@ -27,6 +28,13 @@ def _trigger(*, scheduled: bool, plan: bool) -> RunTrigger:
     return RunTrigger.SCHEDULER if scheduled else RunTrigger.MANUAL
 
 
+def _background_trigger(scores: list[str] | None, benchmark: BenchmarkStart | None) -> RunTrigger | None:
+    """Return a background run's trigger: `score` for a scoring run, `benchmark` for a benchmark run; None for another."""
+    if scores is not None:
+        return RunTrigger.SCORE
+    return RunTrigger.BENCHMARK if benchmark is not None else None
+
+
 def _route_trigger(*, scheduled: bool, plan: bool, restart: bool) -> RouteTrigger:
     """Say what started the run, as the `route` hook reads it (`TaskInfo.trigger`)."""
     if restart:
@@ -44,11 +52,13 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
     user: int | None,
     dry: DryStart | None = None,
     scores: list[str] | None = None,
+    benchmark: BenchmarkStart | None = None,
 ) -> Run:
     """
     Insert the run as `queued` under the next free workflow id; its first activity updates this row.
 
     `scores`: a scoring run's scored runs, its trigger `score` (`fact.core.scorers`), started by the scheduler.
+    `benchmark`: a benchmark run's point, recorded beside it (`BenchmarkRun`), its trigger `benchmark`.
     """
     project = await session.scalar(select(Project).where(Project.name == found.ref.name))
     if project is None:
@@ -65,8 +75,8 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
             workflow_type=wf_type,
             status=RunStatus.QUEUED,
             complexity=task.complexity,
-            trigger=RunTrigger.SCORE if scores is not None else _trigger(scheduled=scheduled, plan=plan),
-            started_by=StartedBy.SCHEDULER if scheduled or scores is not None else StartedBy.PERSON,
+            trigger=_background_trigger(scores, benchmark) or _trigger(scheduled=scheduled, plan=plan),
+            started_by=StartedBy.SCHEDULER if scheduled or scores is not None or benchmark else StartedBy.PERSON,
             started_by_user=user,
             experiments=dump(run_experiments(found, run_id)),  # the same assignment `run_input` passes
             task_id=mirrored.id if mirrored else None,
@@ -78,6 +88,9 @@ async def _reserve(  # noqa: PLR0913 - the run's fields
         if mirrored is not None and is_internal(task.key):  # this run consumes a scheduled task's fire
             mirrored.due_since = None
         try:
+            if benchmark is not None:  # beside its run, once that row is in
+                await session.flush()
+                session.add(BenchmarkRun(run_id=run_id, point_id=benchmark.point_id, scorers=list(benchmark.scorers)))
             await session.commit()
         except IntegrityError:
             await session.rollback()  # another start took this number: take the next one

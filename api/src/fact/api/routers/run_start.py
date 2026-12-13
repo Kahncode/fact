@@ -23,44 +23,35 @@ from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
 from fact.api.authors import author_of
 from fact.api.deps import get_session
-from fact.api.dry_start import DryStart, dry_bases, dry_input
+from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
-from fact.api.projects import registered
 from fact.api.route_start import route_start
 from fact.api.routing import pinned
 from fact.api.run_start import (
     FoundTask,
-    StartError,
     active_run_id,
-    admitted_workspace,
-    find_task,
     latest_handoff,
     run_input,
     run_number,
     temporal_link,
     workflow_type,
 )
-from fact.api.run_start_checks import _planning, _release, _works_for_pool, scheduler_refusal
-from fact.api.run_start_internal import find_internal
+from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
+from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
-from fact.api.task_ref import TaskReadError
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
-from fact.core.config_files import ConfigError
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
-from fact.core.generations import refused_incompatible
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
-from fact.core.project_config import incompatible, project_pool
+from fact.core.project_config import project_pool
 from fact.core.settings import Settings
-from fact.core.tasks import is_internal, is_session_task
-from fact.core.tasks.issue_trust import describe
 from fact.core.temporal_namespaces import project_namespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
@@ -98,57 +89,6 @@ class RunStarted(BaseModel):
     workflow_type: str
     project: str
     temporal_url: str
-
-
-async def _find(settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool = False) -> FoundTask:
-    try:
-        if is_internal(body.task_key):  # its subject may be onboarding
-            projects = await registered(session, onboarding=True)
-            found = await find_internal(settings, session, projects, body.task_key, body.project)
-        else:
-            projects = await registered(session)
-            found = await find_task(settings, projects, body.task_key, body.project, trust=not plan)
-    except StartError as exc:
-        raise HTTPException(exc.status, exc.detail) from exc
-    except ConfigError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from exc
-    except TaskReadError as exc:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from exc
-    found = await admitted_workspace(session, found)
-    # the worker refuses the project's version (by the API's checkout, or as its newest generation reported): its run
-    # would never start
-    mismatch = incompatible(found.config)
-    if reason := str(mismatch) if mismatch else refused_incompatible(settings.data_dir, found.ref.name):
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{reason}: no run of it starts")
-    if found.check.closed:  # every start, scheduled or manual: the mirror may predate the close
-        raise HTTPException(status.HTTP_409_CONFLICT, f"{body.task_key} is closed: reopen it to run it again")
-    if (untrusted := found.check.untrusted) is not None:  # every start but a planning session's
-        detail = {"message": f"fact will not run {body.task_key}: {describe(untrusted)}", "untrusted": untrusted.how}
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    ancestor = found.check.gated_by
-    if ancestor and not body.override_deps:
-        message = f"{body.task_key} is under {ancestor}, which is not marked ready"
-        raise HTTPException(status.HTTP_409_CONFLICT, {"message": message, "not_ready_ancestor": ancestor})
-    missing = found.check.missing_deps
-    if missing and not body.override_deps:
-        detail = {"message": f"{body.task_key} has unfinished dependencies", "missing_deps": missing}
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    return found
-
-
-async def _task_to_start(
-    settings: Settings, session: AsyncSession, body: RunStart, *, plan: bool, workflow: str | None
-) -> FoundTask:
-    """Find the task, with the workflow it names (`workflow`, planning's); a session task runs only its planning."""
-    found = await _find(settings, session, body, plan=plan)
-    if workflow is not None:
-        found = replace(found, workflow=workflow)
-    if plan:
-        return _planning(found)
-    if is_session_task(found.check.task.key):
-        detail = f"{found.check.task.key} is a planning session: it only runs its planning (Plan on its page)"
-        raise HTTPException(status.HTTP_409_CONFLICT, detail)
-    return found
 
 
 async def _routed(  # noqa: PLR0913 - the start's facts
@@ -203,6 +143,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     message: str = "",
     dry: DryStart | None = None,
     scores_runs: list[str] | None = None,
+    benchmark: BenchmarkStart | None = None,
 ) -> RunStarted:
     """
     `POST /runs` without HTTP (`start_next` calls it directly); refusals raise `HTTPException`.
@@ -217,11 +158,15 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     instead, an onboarding restart's), its trigger `restart` with `restart` (a lost run started again), and its run
     started pinned to the version that routed it. `dry`: a dry run from its base SHAs (`fact.api.dry_start`), which
     releases no hold and gets no handoff note; `scores_runs`, with `dry`, a scoring run of those runs (trigger `score`,
-    `RunInput.scores_runs`, `fact.api.scoring_starts`).
+    `RunInput.scores_runs`, `fact.api.scoring_starts`); `benchmark`, with `dry`, a benchmark run of its point
+    (trigger `benchmark`, `fact.api.benchmark_starts`): fresh, it takes none of the task's pending instructions, and
+    gets the variant its point forces.
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
-    found = await _task_to_start(settings, session, body, plan=plan, workflow=workflow)
+    found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
+    if benchmark is not None:
+        found = forcing(found, benchmark)
     works_pool = await _works_for_pool(state, found)
     namespace = project_namespace(settings.temporal, found.ref.name)  # the run's project's (`_factory`: the factory's)
     client = await connect_temporal(state.temporal, namespace)  # after the checks: a refusal needs no Temporal
@@ -237,9 +182,17 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await session.commit()
     for _ in range(RESERVE_ATTEMPTS):
         run = await _reserve(
-            session, found, wf_type, scheduled=body.scheduled, plan=plan, user=user, dry=dry, scores=scores_runs
+            session,
+            found,
+            wf_type,
+            scheduled=body.scheduled,
+            plan=plan,
+            user=user,
+            dry=dry,
+            scores=scores_runs,
+            benchmark=benchmark,
         )
-        given = await run_instructions.pending(session, run.project_id, run.task_key)
+        given = [] if benchmark else await run_instructions.pending(session, run.project_id, run.task_key)
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning

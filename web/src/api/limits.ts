@@ -3,6 +3,9 @@
 
 export const LIMITS = {
   BaseTokenIn: { repository: 200 },
+  BenchmarkAdd: { body: 65536, task_key: 300, title: 300 },
+  BenchmarkCompareAsk: { experiment: 100, task_key: 300 },
+  BenchmarkRunAsk: { task_key: 300 },
   Closing: { reason: 30 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },
@@ -21,7 +24,7 @@ export const LIMITS = {
   RecordedMessageIn: { author: 200, stage_id: 100 },
   RefusalResolve: { dedupe_key: 300 },
   ReleaseIn: { instructions: 4000 },
-  RouteHoldsRelease: { build_id: 200 },
+  RouteHoldsRelease: { build_id: 200, fact_version: 32 },
   RunStart: { instructions: 4000 },
   RunTokenIn: { project: 200, workflow_id: 200 },
   RunUpdate: { config_version: 64, fact_version: 32, home_sha: 64, worker_version: 64 },
