@@ -1,7 +1,7 @@
 """
 ORM models: projects, runs and their records, notifications and the audit log.
 
-Projects, repositories, runs, run outputs, steps, notifications and the audit log; the task mirror (tasks and task
+Projects, repositories, runs, run outputs, run scores, steps, notifications and the audit log; the task mirror (tasks and task
 cursors, `fact.api.mirror`) is in `fact.core.task_mirror_models`, the scheduler switch and the pool locks in
 `fact.core.scheduler_models`, the column types they share in `fact.core.model_columns`; the users and their project
 access are in `fact.core.access_models`, the sign-in codes and pool tokens in `fact.core.auth_models`, the webhook
@@ -101,6 +101,16 @@ class Project(Base):
         String(20), default=ProjectVisibility.PRIVATE, server_default=ProjectVisibility.PRIVATE
     )
     created_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+    # With GitHub webhooks on, the head of the last `push` to its home's default branch and when it came
+    # (`fact.api.webhooks.pushes`): the worker's config round compares it instead of asking GitHub
+    home_pushed_sha: Mapped[str | None] = mapped_column(String(40))
+    home_pushed_at: Mapped[datetime | None] = _ts()
+    # its repository base (`extends: {repo, ref}`) as its runner last reported it with a new version's repositories,
+    # and the head of the last `push` to that ref and when it came; None without one (or `stock`)
+    base_repo: Mapped[str | None] = mapped_column(String(200))
+    base_ref: Mapped[str | None] = mapped_column(String(255))
+    base_pushed_sha: Mapped[str | None] = mapped_column(String(40))
+    base_pushed_at: Mapped[datetime | None] = _ts()
 
 
 class Repository(Base):
@@ -187,6 +197,30 @@ class RunOutputRow(Base):
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
 
 
+class RunScore(Base):
+    """
+    A score: a named number about a run, written any time after it ended (`21-experiments-and-benchmarks.md`, Measures).
+
+    One row per run, name, scorer and scorer version: writing the same again replaces its value. A changed scorer
+    (its version, the config version of the `.fact/` it ran from) starts a new series beside the old one.
+    """
+
+    __tablename__ = "run_scores"
+    __table_args__ = (
+        UniqueConstraint("run_id", "name", "scorer", "scorer_version", name="uq_run_scores_run_name_scorer_version"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)  # the scored run
+    name: Mapped[str] = mapped_column(String(100))  # whatever its scorer says: fact never knows the list
+    value: Mapped[float] = mapped_column(Float)
+    scorer: Mapped[str | None] = mapped_column(String(100))
+    scorer_version: Mapped[str | None] = mapped_column(String(64))
+    scoring_run_id: Mapped[str | None] = mapped_column(String(32))  # the run that wrote it
+    note: Mapped[str | None] = mapped_column(Text)  # a judge's reason
+    recorded_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
 class Step(Base):
     __tablename__ = "steps"
     __table_args__ = (UniqueConstraint("run_id", "stage_id", "attempt", name="uq_steps_run_stage_attempt"),)
@@ -215,6 +249,8 @@ class Step(Base):
     peak_context_tokens: Mapped[int | None] = mapped_column(Integer)  # agent steps: the input of the largest turn
     log_ref: Mapped[str | None] = mapped_column(Text)
     transcript_ref: Mapped[str | None] = mapped_column(Text)
+    # a writing step's: what its commits changed, each file with its diff (`changes.json`, `fact.worker.step_changes`)
+    changes_ref: Mapped[str | None] = mapped_column(Text)
     inputs: Mapped[dict[str, Any] | None] = mapped_column(JSON)  # what the attempt received (`fact.worker.step_inputs`)
     # an agent step's: every instruction a person gave that its session received (`fact.core.conversation.StepInstruction`)
     instructions: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON)

@@ -54,12 +54,11 @@ export function envLines(secrets: readonly string[]): string {
     .join("\n");
 }
 
-/** The secret Pi, Codex or Claude Code signs in with, for New project's harness choice. */
-export const HARNESS_SECRETS: Record<Schemas["OnboardingChoices"]["harness"], string> = {
-  claude_code: "CLAUDE_CODE_OAUTH_TOKEN",
-  codex: "CODEX_API_KEY",
-  pi: "OPENROUTER_API_KEY",
-};
+/**
+ * The secrets a project onboarding scaffolds needs on its runner: it extends fact's stock workflows
+ * (`extends: stock`), whose agents run Claude Code (`.fact/workflows/standard.py`).
+ */
+export const STOCK_SECRETS: readonly string[] = ["CLAUDE_CODE_OAUTH_TOKEN"];
 
 /** The name Connect a runner suggests: "Runner <n>", one past the pool's runners and tokens waiting. */
 export function nextRunnerName(pool: Pool | undefined): string {

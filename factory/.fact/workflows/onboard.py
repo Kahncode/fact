@@ -13,14 +13,14 @@ no setup command and nothing of the repository executed in a factory process.
   it at the first heartbeat of the project's pool (its data the machine id), and a person's Connect later (approving
   it in the onboarding view, as whoever answers `review`) answers it too, so activation never waits on a machine.
 - The person's choices come from the task, asked by New project before the run started (`OnboardingChoices`, the run
-  input's `onboarding_choices`; no `configure` gate): its task source, merging, harness and runner pool. An empty
+  input's `onboarding_choices`; no `configure` gate): its task source and runner pool. An empty
   home first gets its first commit (`seed_home`).
-- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes fact's template where `.fact/` lacks it: `project.yaml`
-  from the choices (even where a restarted run's branch has one already) and the stock `Standard` with the chosen
-  merging (`on_green`) and harness.
-- `write` (an `Agent`) fills in what the template left to fill: each `repo.yaml`'s setup, lint, test and build
+- `scaffold` (a `Script` in the sandbox, `fact-scaffold`) writes, where `.fact/` lacks them, `project.yaml` with
+  `extends: stock` (the project's workflows, hooks and prompts are fact's own) from the choices (even where a
+  restarted run's branch has one already) and `repo.yaml`, nothing else.
+- `write` (an `Agent`) fills in what the scaffold left to fill: each `repo.yaml`'s setup, lint, test and build
   commands and `project.yaml`, from the CI workflows first, then the package manifests, then the README, and cites
-  where each came from in its `notes` for `review`. It runs where the template was written into a repository with
+  where each came from in its `notes` for `review`. It runs where the scaffold wrote into a repository with
   code (never for an empty one, nor for a `.fact/` a person wrote whole), and again on each note `review` sends back.
 - `check` (`Checks`) runs `fact-check .fact` as a `Script` in the sandbox, as this `.fact/` is not trusted yet; its
   fix is an agent session at `write`'s stage, with its tools, on the prompt `repair`: given the check's output, fact's
@@ -103,7 +103,7 @@ class Onboard(Workflow):
 
     detect = Detect("Detect the repository")
     connect = Stage("Connect a runner", StepExecutor.GATE)  # beside the others: awaited only before `activate`
-    scaffold = Script("Write the template", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
+    scaffold = Script("Scaffold .fact/", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
     write = Agent("Fill in the config", harness=claude_code(tools=AGENT_TOOLS), pr_text=False)
     check = Checks(
         "Check .fact/",
@@ -111,7 +111,7 @@ class Onboard(Workflow):
         fix=write,  # a session at `write`'s stage, with its tools, on the prompt `repair`
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),
-        needs_change=False,  # a home's `.fact/` is checked even when the template changed nothing in it
+        needs_change=False,  # a home's `.fact/` is checked even when the scaffold changed nothing in it
     )
     setup = SetupChecklist("Repository setup")  # advice only: never fails the run, never waits
     review = Stage("Review .fact/", StepExecutor.GATE)
@@ -143,12 +143,12 @@ class Onboard(Workflow):
 
     async def _written(self, home: Home) -> ScaffoldResult | None:
         """Write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""
-        choices = OnboardingChoices.model_validate(self.input.onboarding_choices or {})
+        choices = OnboardingChoices.stored(self.input.onboarding_choices)
         await seed_home(self, home)  # an empty home's first commit; any other is left as it is
         subject = self.input.subject or self.input.project
         spec = ScaffoldInput(project=subject, home=home.home, default_branch=home.default_branch, choices=choices)
         written = await self.scaffold(spec)
-        # the template went into a repository with code (on a restart, the branch holds it already): fill it in
+        # the scaffold wrote into a repository with code (on a restart, the branch holds it already): fill it in
         fill = home.state == HomeState.NO_FACT or (home.state != HomeState.EMPTY and bool(written.written))
         note = ""
         checked = False
@@ -174,11 +174,11 @@ class Onboard(Workflow):
             note = answer.note
 
     async def _write(self, spec: ScaffoldInput, written: ScaffoldResult, note: str) -> str:
-        """Run `write` on the template (with the person's note from `review`, if any); return its notes."""
+        """Run `write` on what the scaffold wrote (with the person's note from `review`, if any); return its notes."""
         files = "\n".join(f"- `{path}`" for path in written.written) or "- (none: the branch holds them already)"
         context = (
             f"Project `{spec.project}`, home repository `{spec.home}` (default branch `{spec.default_branch}`).\n\n"
-            f"Files fact's template wrote in `.fact/` in this run:\n\n{files}"
+            f"Files the scaffold wrote in `.fact/` in this run:\n\n{files}"
         )
         if note:
             context += f"\n\n## A person reviewed what you wrote and asked for changes\n\n{note}"

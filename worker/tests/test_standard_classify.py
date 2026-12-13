@@ -11,12 +11,12 @@ from fact.core.activity_contract import (
     POST_COMMENT,
     WAIT_FOR_REVIEW,
 )
-from fact.core.classification import ChangedPath, ClassifySignal
+from fact.core.classification import ChangedPath, ClassifyPaths, ClassifySignal
 from fact.core.enums import NotificationType, RunOutcome, StepOutcome
 from fact.core.types import StepResult
 from standard_fakes import FakeActivities
 from standard_harness import run_standard
-from standard_inputs import MET, PR, REPO
+from standard_inputs import MET, PR, REPO, run_input
 
 TWICE = 2
 SCHEMA = ClassifySignal(name="schema_change", paths=[ChangedPath(repo=REPO, path="core/migrations/0009.py")])
@@ -59,7 +59,7 @@ async def test_merge_all_merges_a_change_to_worker_and_names_the_always_review_p
     (signals,) = fakes.of(CLASSIFY_SIGNALS)
     assert signals.prs == [PR]  # judged by the PR's files on GitHub
     (comment,) = fakes.of(POST_COMMENT)
-    assert "`worker/src/fact/worker/app.py`" in comment.body  # among the reasons, by `Standard`'s own rules
+    assert "`worker/src/fact/worker/app.py`" in comment.body  # among the reasons, by fact's `classify:` paths
     assert "docs/notes.md" not in comment.body
 
 
@@ -78,6 +78,17 @@ async def test_merge_all_waits_for_a_person_on_a_deploy_path(path: str) -> None:
     (ready,) = [n for n in fakes.of(NOTIFY) if n.notification_type == NotificationType.PRS_READY]
     assert f"`{path}`" in str(ready.model_dump())
     assert not fakes.of(POST_COMMENT)  # no after-merge comment: the review came first
+
+
+async def test_a_project_without_classify_paths_classifies_by_the_workflows_rules_alone() -> None:
+    fakes = FakeActivities(changed_paths=["worker/src/fact/worker/app.py", ".github/workflows/ci.yaml"])
+    run = run_input().model_copy(update={"classify": ClassifyPaths()})
+    result, _ = await run_standard(fakes, "run-no-project-paths", run)
+
+    assert (result.outcome, result.outputs[0].state) == (RunOutcome.SUCCEEDED, "merged")
+    (signals,) = fakes.of(CLASSIFY_SIGNALS)
+    assert (signals.always_review_paths, signals.review_before_merge_paths) == ([], [])  # `Standard` names none
+    assert not fakes.of(POST_COMMENT)
 
 
 async def test_merge_all_waits_for_a_person_when_the_signals_cannot_be_read() -> None:

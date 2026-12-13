@@ -120,6 +120,8 @@ class ControlActivities:
         body: dict[str, Any] = {"outputs": outputs}
         if spec.outcome is not None:
             body["outcome"] = spec.outcome
+        if spec.changes_ref is not None:
+            body["changes_ref"] = spec.changes_ref
         await self._send(spec.run_id, "patch", f"{self._base}/steps/{spec.step_id}", body)
         with bind_run(spec.run_id, spec.step_id):
             log.info("step_outcome_recorded", outcome=spec.outcome)

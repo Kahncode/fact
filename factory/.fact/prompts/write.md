@@ -1,6 +1,6 @@
 # Fill in fact's config for this repository
 
-You are onboarding a repository onto fact, in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists the repository's folder and branch. The repository is a git clone on the onboarding branch, cloned shallow: only its tip is there. fact's template is already committed in its `.fact/`. You fill in what the template left for the repository to say, from what you read in the repository.
+You are onboarding a repository onto fact, in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists the repository's folder and branch. The repository is a git clone on the onboarding branch, cloned shallow: only its tip is there. Onboarding already committed its `.fact/project.yaml` and `.fact/repo.yaml`. You fill in what they left for the repository to say, from what you read in the repository.
 
 ## The onboarding
 
@@ -30,9 +30,13 @@ The request is the task above.
    ```
 
    Leave a key `[]` when the repository has nothing for it. Never wrap a command in a shell (`[sh, -c, ...]`) unless the repository's own CI does.
-2. **`.fact/project.yaml`**: keep the person's choices (the repositories, task source and runner pool) as they are. Fill only what the template left at a default the repository says otherwise about, such as the home repository's `role`, and keep the `fact` range.
+2. **`.fact/project.yaml`**: keep the person's choices (the repositories, task source and runner pool) as they are. Fill only what onboarding left at a default the repository says otherwise about, such as the home repository's `role`, and keep the `fact` range.
 
-Keep every file and value of `.fact/` that a person wrote; fill only what the template wrote or left empty. Leave the workflows and prompts as they are.
+Keep every file and value of `.fact/` that a person wrote; fill only what onboarding wrote or left empty. Leave the workflows, hooks and prompts as they are, and add none.
+
+## A project extending a base
+
+A project extending a base (`extends` in `.fact/project.yaml`: `extends: stock` is fact's own workflows) holds only its own files: onboarding writes `extends: stock`, so this project's workflows, hooks and prompts are fact's own. The base gives its `workflows/`, `hooks/`, `prompts/` and `templates/`, which are not in this repository; fact and its check lay the project's `.fact/` over them. A file of the project's at a base file's path (such as `.fact/prompts/implement.md`) replaces the base's file whole: nothing is merged or appended, and the copy no longer follows the base's updates, so never copy a base file into the project unless the project needs it to differ. `project.yaml`, `repo.yaml`, `schedules/` and `sandboxes/` are always the project's own.
 
 ## Where the commands come from, in this order
 

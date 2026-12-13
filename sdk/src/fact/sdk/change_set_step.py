@@ -30,7 +30,9 @@ a loop out of attempts ends the run `needs_human`. Its slots, each replaceable b
 
 How it merges and classifies are the step's own arguments: `merge_method` (`squash`, `merge` or `rebase`, default
 `squash`), `auto_merge` (default on: fact merges a change set routed `auto_merge` itself) and `classify`
-(`ClassifyRules`: the path globs `classify_signals` matches, and whether an ambiguous spec forces a review).
+(`ClassifyRules`: the path globs `classify_signals` matches, and whether an ambiguous spec forces a review). The
+project's own `classify:` paths in `.fact/project.yaml` (`RunInput.classify`) are added to the step's (`classify_on`),
+so a workflow shared by several projects needs no paths of its own.
 
 `on_green="merge"` classifies the change set once CI is green and merges one routed `auto_merge` when the step's
 `auto_merge` is on; anything else, and every change set with `on_green="wait"`, waits for review. `on_green="merge_all"` classifies too but merges
@@ -54,7 +56,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import DESCRIBE_CHANGE_SET
     from fact.core.activity_inputs import CriterionResult
     from fact.core.change_set_inputs import ChangeSetFacts, DescribeChangeSetInput, MergeResult, PRDescription
-    from fact.core.classification import ClassifyRules
+    from fact.core.classification import ClassifyRules, with_project_paths
     from fact.core.enums import StepExecutor
     from fact.core.types import MergeMethod, PRRef, RunOutput
     from fact.sdk.base_sync import RESOLVE_STAGE, SYNC_STAGE
@@ -188,6 +190,10 @@ class ChangeSet(Step):
         """Return the CI fix limit: the workflow file's `max_fixes` for stage `wait_for_ci`, else `max_ci_fixes`."""
         limit = run.stage(CI_STAGE).max_fixes
         return self.max_ci_fixes if limit is None else limit
+
+    def classify_on(self, run: Run) -> ClassifyRules:
+        """Return the rules classify runs by: the step's `classify`, the project's `classify:` paths added to its own."""
+        return with_project_paths(self.classify, run.input.classify)
 
     def entries(self) -> list[ManifestStage]:
         """Return the change set's stages, the `ci_fix` agent's among them unless the workflow declares it itself."""

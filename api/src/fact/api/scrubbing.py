@@ -27,6 +27,7 @@ SCRUBBED = frozenset({
     "pool_pauses.reason",
     "run_outputs.url",
     "run_outputs.data",  # outputs and proposals
+    "run_scores.note",  # a judge's reason
     "runs.end",  # the run's summary and outputs
     "steps.inputs",  # what a step was given: task text, a person's message
     "steps.instructions",  # a person's instructions an agent step received
@@ -82,6 +83,10 @@ EXEMPT: dict[str, str] = {
     "projects.path": "a folder on the factory's machine",
     "projects.status": _ENUM,
     "projects.visibility": _ENUM,
+    "projects.home_pushed_sha": "a git SHA",
+    "projects.base_repo": _NAME,
+    "projects.base_ref": _NAME,
+    "projects.base_pushed_sha": "a git SHA",
     "repositories.full_name": _NAME,
     "repositories.role": _NAME,
     "repositories.default_branch": _NAME,
@@ -89,6 +94,11 @@ EXEMPT: dict[str, str] = {
     "run_outputs.key": _ID,
     "run_outputs.output_type": _ENUM,
     "run_outputs.state": _ENUM,
+    "run_scores.run_id": _ID,
+    "run_scores.name": "a score's name, its scorer's identifier",
+    "run_scores.scorer": _NAME,
+    "run_scores.scorer_version": "a git tree hash",
+    "run_scores.scoring_run_id": _ID,
     "run_tokens.run_id": _ID,
     "run_tokens.token_hash": _HASH,
     "runner_heartbeats.pool": _NAME,
@@ -125,6 +135,7 @@ EXEMPT: dict[str, str] = {
     "steps.model": _NAME,
     "steps.log_ref": "an artifact key",
     "steps.transcript_ref": "an artifact key",
+    "steps.changes_ref": "an artifact key",
     "task_cursors.repo": _NAME,
     "task_cursors.etag": "GitHub's ETag",
     "task_cursors.budgets": "GitHub's rate limit numbers",

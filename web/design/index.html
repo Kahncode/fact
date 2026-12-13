@@ -250,6 +250,9 @@ noscript { display: block; padding: 24px; }
 .fx-notice.warning { background: color-mix(in oklab, var(--status-waiting) 15%, transparent); color: var(--ink); }
 .fx-notice.error { background: color-mix(in oklab, var(--status-failed) 10%, transparent); color: var(--status-failed); }
 .fx-notice.unknown { background: none; border: 1px dashed var(--border); }
+.fx-latest-wrap { position: relative; max-width: 520px; }
+.fx-latest-wrap .fx-log { height: 140px; overflow: hidden; }
+.fx-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); height: 28px; padding: 0 12px; gap: 4px; border-radius: var(--radius); font-size: 12px; box-shadow: var(--shadow-popover); }
 .fx-tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .fx-tsearch { display: inline-flex; align-items: center; gap: 6px; height: 28px; width: 160px; padding: 0 8px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--field); color: var(--ink); font-size: 13px; }
 .fx-tpos { font: 12px/16px var(--font-mono); color: var(--muted-foreground); }
@@ -460,6 +463,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 <body data-view="both" data-theme="light">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
   <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
   <symbol id="i-pr" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7M6 9v12"/></symbol>
@@ -948,6 +952,8 @@ uv run pytest core/tests</pre></div>
         <div class="fx-node todo"><span class="n"><i class="fx-dot queued"></i>Review</span><span class="m">not started</span></div>
       </div>
       <pre class="fx-log"></pre>
+      <span class="cap">Following a live log or transcript (<code>VirtualList</code>): at the bottom it follows; scrolled up it stops, and a <code>Button</code> over the list, centred 10 px from its bottom, a pill with the popover shadow, counts what arrived since (<code>↓ Latest</code> once the step ended) and brings it back</span>
+      <div class="fx-latest-wrap"><pre class="fx-log"></pre><button class="fx-btn default fx-latest"><svg class="fx-icon"><use href="#i-arrow-down"/></svg>6 new</button></div>
       <span class="cap">Notice rows (<code>NoticeRow</code>): what happened to the session, between the transcript's rows and in planning's live turn; a warning on the waiting tint, an error in the failed colour, one not understood yet dashed with its native type</span>
       <div class="stack" style="gap:4px;max-width:520px">
         <div class="fx-notice"><span aria-hidden="true">⟲</span>Context compacted · 182K → 41K tokens</div>

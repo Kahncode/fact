@@ -11,7 +11,8 @@ extracted once, by its tree hash (`trees/<tree>/`), which nothing writes again.
 
 Access (`docs/spec/06-workflow-authoring.md`, Shared workflows): git runs with no credential of the machine (no helper,
 no prompt), so a public base is read without one; when git is refused, `token` asks the API for a read token of the
-App installation of the home's own account, narrowed to the base (`POST /api/v1/runner/projects/{project}/base-token`),
+App installation of the home's own account, narrowed to the base (`POST /api/v1/runner/projects/{project}/base-token`,
+`fact.worker.base_token`),
 and a base fact cannot read even so is an `access` refusal. A ref is never interpreted: a full SHA is taken as is,
 anything else is what `ls-remote` lists under that name (`refs/heads/`, `refs/tags/`, peeled).
 """
@@ -23,9 +24,7 @@ import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote
 
-import httpx
 from fact.core.config_files import ConfigError
 from fact.core.project_extends import FACT_DIR, STOCK, Extends, ExtendsConfig, read_extends
 from fact.core.refusals import RefusalClass
@@ -103,6 +102,15 @@ class Bases:
             token=token,
             factory_repository=settings.upgrade.repository,
         )
+
+    def extends_of(self, project: str) -> ExtendsConfig | None:
+        """Return the repository base the project's version last named, None without one (or `stock`)."""
+        return self._extends.get(project)
+
+    def known(self, project: str, sha: str) -> None:
+        """Take `sha` as its repository base's ref head this round (a recorded `push`): no `ls-remote` asks it again."""
+        if (extends := self._extends.get(project)) is not None:
+            self._heads[(extends.repo.lower(), extends.ref)] = sha
 
     def new_round(self) -> None:
         """Forget the ref heads read: each base's ref is asked once again in the next round."""
@@ -287,23 +295,3 @@ async def combined_checkout(checkout: Path, home_tree: str, base: BaseVersion, b
         raise IncompatibleProjectError(msg, cause=BASE_CAUSE, subject=base.repo) from exc
     await asyncio.to_thread(_land, partial, root)
     return root, version
-
-
-def api_base_token(http: httpx.AsyncClient, api_url: str) -> BaseToken:
-    """Ask the API for a read token of a project's base (its runner's route); None when it refuses."""
-
-    async def token(project: str, base: str) -> str | None:
-        url = f"{api_url.rstrip('/')}/api/v1/runner/projects/{quote(project, safe='')}/base-token"
-        try:
-            response = await http.post(url, json={"repository": base})
-        except httpx.HTTPError as exc:  # the API restarting: a `machine` failure, tried again next round
-            msg = f"cannot ask the API for a token of the base {base}: {exc}"
-            raise WorkflowLoadError(msg) from exc
-        if response.status_code in {403, 404, 503}:
-            return None
-        if response.is_error:
-            msg = f"cannot ask the API for a token of the base {base}: {response.status_code} {response.text}"
-            raise WorkflowLoadError(msg)
-        return str(response.json()["token"])
-
-    return token

@@ -2,7 +2,8 @@
 New project config versions while the worker runs: load each one beside the old, drain the old one, then stop it.
 
 Every `worker.config_poll_seconds` the worker asks each registered project's home for its default branch's SHA
-(`git ls-remote`). When the SHA moved, it reads that commit's `.fact/` tree hash in the current version's clone
+(`git ls-remote`; with GitHub webhooks on, the head a `push` recorded, asked only as a fallback: `config_heads.py`).
+When the SHA moved, it reads that commit's `.fact/` tree hash in the current version's clone
 (`VersionOps.tree`): the same tree (a commit outside `.fact/`) keeps the version, nothing loaded. Otherwise it loads
 that version (`loader.load_project`), starts its Temporal workers under its own build id and makes it current; the old
 one drains: its workers poll until Temporal reports no run pinned to it (`deployments.version_drained`), then stop. A

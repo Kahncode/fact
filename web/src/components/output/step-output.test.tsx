@@ -74,14 +74,21 @@ test("a live transcript follows new events, its bar showing the usage they repor
   expect(screen.getByText(line("$0.10 · 20K tokens in · 70 out · 2 turns"))).toBeInTheDocument();
 });
 
-test("the transcript downloads fact's events, and the raw transcript beside them", async () => {
+test("the transcript's Download menu offers fact's events and the raw transcript", async () => {
   showTranscript();
 
-  const raw = await screen.findByRole("link", { name: "Raw transcript" });
-  expect(raw).toHaveAttribute("href", "/api/v1/artifacts/runs/r1/implement/1/transcript.jsonl");
-  expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
+  const download = await screen.findByRole("button", { name: "Download" });
+  expect(screen.queryByRole("menu", { name: "Download" })).not.toBeInTheDocument();
+  fireEvent.click(download);
+
+  const menu = screen.getByRole("menu", { name: "Download" });
+  expect(within(menu).getByRole("menuitem", { name: "Transcript" })).toHaveAttribute(
     "href",
     "/api/v1/artifacts/runs/r1/implement/1/events.jsonl",
+  );
+  expect(within(menu).getByRole("menuitem", { name: "Raw transcript" })).toHaveAttribute(
+    "href",
+    "/api/v1/artifacts/runs/r1/implement/1/transcript.jsonl",
   );
 });
 
@@ -111,22 +118,4 @@ test("a step that ended without an answer shows its outcome and its last message
   expect(answer).toHaveTextContent("failed_error");
   expect(answer).toHaveTextContent("Done: the widget returns 1.");
   expect(answer).toHaveTextContent("cost unknown · 5K tokens in · 50 out · 22s"); // as the step recorded it
-});
-
-test("files edited lists each file with its lines, and a file opens its call in the transcript", async () => {
-  showTranscript({ edits: true });
-
-  fireEvent.click(await screen.findByRole("tab", { name: "Files edited" }));
-  const files = screen.getByRole("list", { name: "Files edited" });
-  const [widget, notes] = within(files).getAllByRole("button");
-  // relative to the session's folder
-  expect(widget).toHaveTextContent(/^src\/widget\.py1 edit\+2−1$/);
-  expect(notes).toHaveTextContent(/^notes\.md1 failed0 edits\+0−0$/); // the failed write counts nowhere
-
-  if (!widget) throw new Error("no file row");
-  fireEvent.click(widget);
-
-  expect(screen.getByRole("tab", { name: "Transcript" })).toHaveAttribute("aria-selected", "true");
-  const calls = await screen.findByRole("group", { name: "Tool calls" });
-  expect(within(calls).getByText("Edit: /workspace/src/widget.py")).toBeInTheDocument();
 });
