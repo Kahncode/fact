@@ -38,6 +38,8 @@ const NOT_TYPED = new Set([
   "BenchmarkCompareAsk.task_key",
   "BenchmarkRunAsk.task_key",
   "Closing.reason", // the worker's
+  "ExposureIn.stage", // the worker's
+  "ExposureIn.variant",
   "GitHubDispatchIn.repository", // the worker's
   "GitHubJobCancelIn.repository", // a runner's
   "GitHubJobDispatchIn.ref",

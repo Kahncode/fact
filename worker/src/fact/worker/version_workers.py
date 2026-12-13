@@ -35,7 +35,6 @@ from fact.core.pools import RunnerPoolSettings, keyed, pool_owner
 from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.sdk.check_workflows import workflow_name
-from fact.sdk.experiments import ExperimentsInterceptor
 from fact.worker.activity_workers import activity_workers
 from fact.worker.deployments import deployment_config
 from fact.worker.hook_workflow import hook_workflow
@@ -60,7 +59,6 @@ def workflow_worker(client: Client, project: ProjectWorkflows) -> Worker:
         workflows=[*project.workflows, hooks],
         workflow_runner=sandbox_runner(),
         deployment_config=deployment_config(project),
-        interceptors=[ExperimentsInterceptor()],  # every activity call carries the run's experiments
     )
 
 

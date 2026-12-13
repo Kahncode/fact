@@ -7,8 +7,11 @@ from fact.core.settings import Settings
 from fact.core.tasks import (
     GitHubIssuesSource,
     TaskKey,
+    analyze_task_name,
     branch_name,
     dependency_key,
+    internal_key,
+    is_analyze_task,
     parse_key,
     source_for,
 )
@@ -18,7 +21,7 @@ from fact.core.types import Task
 def _config(*, github: bool = True) -> ProjectConfig:
     fields: dict[str, object] = {
         "name": "p",
-        "fact": "~0.22",
+        "fact": "~0.23",
         "repositories": [{"full_name": "acme/app", "role": "app"}],
     }
     if github:
@@ -36,6 +39,19 @@ def _config(*, github: bool = True) -> ProjectConfig:
 )
 def test_parse_key(key: str, parsed: TaskKey) -> None:
     assert parse_key(key) == parsed
+
+
+def test_an_analysis_task_name_never_mixes_up_a_project_and_its_experiment() -> None:
+    names = {analyze_task_name("acme", "web-tone"), analyze_task_name("acme-web", "tone")}
+    dotted = {analyze_task_name("acme", "web"), analyze_task_name("acme.web", "tone")}
+
+    assert len(names) == len(dotted) == 2  # noqa: PLR2004 - two pairs, two names
+    assert all(is_analyze_task(internal_key("_factory", name)) for name in names | dotted)
+
+
+@pytest.mark.parametrize("key", ["fact:acme/analyze-deps", "fact:acme/analyze-acme.tone", "fact:_factory/analyze-x"])
+def test_only_the_factorys_analysis_tasks_are_analysis_tasks(key: str) -> None:
+    assert not is_analyze_task(key)
 
 
 def test_github_key_number() -> None:

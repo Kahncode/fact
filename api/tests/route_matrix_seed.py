@@ -248,6 +248,7 @@ async def _seed_shared(seeded: Seeded, now: datetime) -> None:
         "attempt": "1",
         "name": "log",
         "owner": "o",  # a repository's: `o/log`
+        "experiment": "e",  # an experiment's name: a run's exposure to it
     }
 
 

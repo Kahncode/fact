@@ -9,6 +9,7 @@ export const LIMITS = {
   Closing: { reason: 30 },
   DropIn: { note: 4000 },
   EditIn: { message: 16000 },
+  ExposureIn: { stage: 100, variant: 100 },
   GateAnswerIn: { note: 4000 },
   GitHubDispatchIn: { repository: 300 },
   GitHubJobCancelIn: { repository: 300 },

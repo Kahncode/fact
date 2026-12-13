@@ -1,16 +1,19 @@
 """Task sources: where fact reads its work from. Callers use `source_for` and the `TaskSource` protocol."""
 
 from fact.core.tasks.base import (
+    ANALYZE_TASK_PREFIX,
     DROPPED,
     EDIT_TASK_PREFIX,
     SESSION_TASK_PREFIX,
     TaskKey,
     TaskSource,
     TaskStatus,
+    analyze_task_name,
     branch_name,
     dependency_key,
     drop_comment,
     internal_key,
+    is_analyze_task,
     is_edit_task,
     is_internal,
     is_issue,
@@ -25,6 +28,7 @@ from fact.core.tasks.internal import InternalTask, InternalTasks, InternalTaskSo
 from fact.core.tasks.views import TaskState, TaskView
 
 __all__ = [
+    "ANALYZE_TASK_PREFIX",
     "DROPPED",
     "EDIT_TASK_PREFIX",
     "SESSION_TASK_PREFIX",
@@ -37,10 +41,12 @@ __all__ = [
     "TaskState",
     "TaskStatus",
     "TaskView",
+    "analyze_task_name",
     "branch_name",
     "dependency_key",
     "drop_comment",
     "internal_key",
+    "is_analyze_task",
     "is_edit_task",
     "is_internal",
     "is_issue",

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, factory_pools, read_member
-from fact.api.project_problems import KEPT, ProblemState, ProjectProblem, problems_of
+from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
 from fact.api.projects import ref_of
 from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
@@ -53,6 +53,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
         runners=runners,
         pause=pause,
         notifications=await _notifications(session, project),
+        config_error=member.config_error,
     )
 
 
@@ -61,7 +62,7 @@ async def project_problems(settings: Settings, session: AsyncSession, project: P
     if project.status == ProjectStatus.ONBOARDING:
         return []
     problems = problems_of(await state_of(settings, session, project))
-    kept = [p.dedupe_key for p in problems if p.case in KEPT and p.dedupe_key]
+    kept = [p.dedupe_key for p in problems if is_kept(p) and p.dedupe_key]
     if kept:
         rows = await session.execute(
             select(Notification.dedupe_key, Notification.id).where(

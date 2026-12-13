@@ -29,8 +29,9 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   `POST /runner/notifications/resolve`), and sent again later it is back in the inbox
   (`fact.api.routers.notifications`). A runner's `machine` refusal addressed to a project of its pool is a
   `runner_problem` keyed `machine_refused:<project>:<machine id>:<cause>`, resolved with the runner's own key.
-- `no_runner`, `pool_paused` and `project_paused` (Project problems): kept from state by `fact.api.project_problems`,
-  resolved once their cause passes (a task sync pass, or the event that clears it: a runner connecting, a resume).
+- `no_runner`, `pool_paused` and `project_paused` (Project problems), and the `error` keyed `config_unreadable:<project>`
+  (the API's own read of its `.fact/project.yaml` fails): kept from state by `fact.api.project_problems`, resolved once
+  their cause passes (a task sync pass, or the event that clears it: a runner connecting, a resume).
 
 The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone, what an event missed.
 

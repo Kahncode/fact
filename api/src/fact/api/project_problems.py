@@ -8,7 +8,9 @@ Inbox, resolved by the same state:
 
 1. `config_refused`: an open `project` refusal of the project (the worker's `error`, `version_refused:<project>:...`),
    an error while no version of the project runs (the scheduler holds its tasks incompatible, `Member.incompatible`),
-   else a warning: a refused version leaves the current one running.
+   else a warning: a refused version leaves the current one running. Without one, the API's own read of its
+   `.fact/project.yaml` failing to parse or validate (`Member.config_error`) is the same error, its Inbox item kept
+   here (`config_unreadable:<project>`); a read failing for another reason (GitHub unreachable) is no problem.
 2. `factory_held`: a factory problem holds the project (a `fact` range only a newer fact satisfies, or an open
    `factory_refused:` refusal naming it): an error. Its Inbox item is the factory's own, in Home's Factory section.
 3. `repository_to_confirm` (#750) and 6. `deprecated_config` (#844): no source yet, so never listed.
@@ -21,10 +23,10 @@ Inbox, resolved by the same state:
 8. `project_paused`: the project is paused: info.
 9. `pool_paused`: the pool is paused by a person: info.
 
-The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of cases 4, 7, 8 and
-9 are kept here (`keep_notifications`): created while the case lasts (reopened when it comes back), resolved once it
-passes, keyed by project and cause (and pool): `no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`,
-`project_paused:<project>`. The task sync's pass keeps every project's (`keep_all`), and the events that change them
+The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
+of case 1 and of cases 4, 7, 8 and 9 are kept here (`keep_notifications`): created while the case lasts (reopened
+when it comes back), resolved once it passes, keyed by project and cause (and pool): `config_unreadable:<project>`,
+`no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`, `project_paused:<project>`. The task sync's pass keeps every project's (`keep_all`), and the events that change them
 keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner connecting
 (`keep_soon`).
 """
@@ -39,7 +41,14 @@ from fact.core.enums import NotificationSeverity, NotificationType
 from fact.core.models import Notification
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings
-from fact.core.refusals import FACTORY_REFUSED, MACHINE_REFUSED, VERSION_REFUSED, Refusal, RefusalClass
+from fact.core.refusals import (
+    FACTORY_REFUSED,
+    MACHINE_REFUSED,
+    VERSION_REFUSED,
+    Refusal,
+    RefusalClass,
+    RefusalWorker,
+)
 from pydantic import BaseModel, ValidationError
 
 
@@ -60,14 +69,26 @@ class ProblemCase(StrEnum):
 CASE_ORDER = list(ProblemCase)
 SEVERITY_ORDER = (NotificationSeverity.ERROR, NotificationSeverity.WARNING, NotificationSeverity.INFO)
 
-# the cases whose Inbox item is kept here, each with its notification type (the others' are the workers' refusals)
+CONFIG_UNREADABLE = "config_unreadable:"  # `config_unreadable:<project>`: the API's own read of its config failed
+PROJECT_YAML = ".fact/project.yaml"
+
+# the cases whose Inbox item is kept here, each with its notification type (the others' are the workers' refusals;
+# case 1's is kept here only from the API's own read, `CONFIG_UNREADABLE`)
 KEPT: dict[ProblemCase, NotificationType] = {
+    ProblemCase.CONFIG_REFUSED: NotificationType.ERROR,
     ProblemCase.NO_RUNNER: NotificationType.NO_RUNNER,
     ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
     ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
 }
 KEPT_TYPES = frozenset(KEPT.values())
+# the keys of the items kept here: never a worker's refusal, whose type (`error`) one of them shares
+KEPT_PREFIXES = (
+    CONFIG_UNREADABLE,
+    f"{NotificationType.NO_RUNNER}:",
+    f"{NotificationType.POOL_PAUSED}:",
+    f"{NotificationType.PROJECT_PAUSED}:",
+)
 
 # a runner's `machine` refusal in a few words, by its cause (`fact.worker.load_errors`)
 MACHINE_PROBLEMS = {
@@ -107,6 +128,7 @@ class ProblemState:
     runners: list[RunnerSeen] = field(default_factory=list)  # the pool's connected runners
     pause: PoolPause | None = None  # the pause that holds the pool now
     notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
+    config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
 
 
 def pool_name(key: str) -> str:
@@ -135,7 +157,26 @@ def _config_refused(state: ProblemState) -> list[ProjectProblem]:
         else:
             title = f"The worker refused the newest `.fact/` of {state.project}: runs use the previous version."
         found.append(_of(ProblemCase.CONFIG_REFUSED, severity, title, item, refusal=refusal))
+    if not found and state.config_error:  # a worker's refusal says it already, from the version it loaded
+        found.append(_config_unreadable(state))
     return found
+
+
+def _config_unreadable(state: ProblemState) -> ProjectProblem:
+    """Case 1 from the API's own read: its `.fact/project.yaml` does not parse or validate, whatever a worker loaded."""
+    return ProjectProblem(
+        case=ProblemCase.CONFIG_REFUSED,
+        severity=NotificationSeverity.ERROR,
+        title=f"fact cannot read `{PROJECT_YAML}` of {state.project}: nothing of it runs until it is fixed.",
+        detail=state.config_error,
+        dedupe_key=f"{CONFIG_UNREADABLE}{state.project}",
+        refusal=Refusal(refusal_class=RefusalClass.PROJECT, worker=RefusalWorker.CONTROL, file=PROJECT_YAML),
+    )
+
+
+def is_kept(problem: ProjectProblem) -> bool:
+    """Whether the problem's Inbox item is kept here (`keep_notifications`), not a worker's own."""
+    return problem.case in KEPT and bool(problem.dedupe_key) and str(problem.dedupe_key).startswith(KEPT_PREFIXES)
 
 
 def _factory_held(state: ProblemState) -> list[ProjectProblem]:

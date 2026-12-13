@@ -4,8 +4,8 @@ The filters of a project's task list (`GET /api/v1/projects/{project}/tasks`): e
 With `limit` the list comes in pages (`offset`), as the Tasks page's Finished view reads it while you scroll; the
 closed tasks (`scope` closed) come newest closed first. A closed planning session task, the record of a session, is
 left out of them unless `state` is `closed` (the Status filter's Closed and Done); `scope` all lists everything, as the
-Tasks page filters that list itself, but a scorer's task (`fact.core.scorers`) and a benchmark task
-(`fact.core.benchmarks`), which no list shows.
+Tasks page filters that list itself, but a scorer's task (`fact.core.scorers`), a benchmark task
+(`fact.core.benchmarks`) and an experiment's analysis task (`fact.core.tasks.is_analyze_task`), which no list shows.
 """
 
 from datetime import UTC, datetime
@@ -14,7 +14,7 @@ from typing import Literal
 from fact.api.task_schemas import TaskOut
 from fact.core.benchmarks import is_benchmark_task
 from fact.core.scorers import is_scorer_task
-from fact.core.tasks import TaskState, is_session_task
+from fact.core.tasks import TaskState, is_analyze_task, is_session_task
 from pydantic import BaseModel, Field
 
 _SCOPES = {"open": frozenset({"open"}), "closed": frozenset({"closed"}), "all": frozenset({"open", "closed"})}
@@ -60,7 +60,9 @@ class TaskFilter(BaseModel):
         fields = ((self.type, task.type), (self.complexity, task.complexity), (self.priority, task.priority))
         if any(wanted is not None and value != wanted.lower() for wanted, value in fields):
             return False
-        if self._hidden(task) or is_scorer_task(task.key) or is_benchmark_task(task.key):  # never in the Tasks list
+        # a scorer's task, a benchmark task and an experiment's analysis task are internal: never in the Tasks list
+        hidden = is_scorer_task(task.key) or is_benchmark_task(task.key) or is_analyze_task(task.key)
+        if self._hidden(task) or hidden:
             return False
         if self.label is not None and self.label.lower() not in (label.lower() for label in task.labels):
             return False
