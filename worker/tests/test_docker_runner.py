@@ -20,9 +20,12 @@ from fact.core.types import RepoCheckout, Task, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.change_set import ChangeSetActivities
 from fact.worker.activities.push import PushActivities
 from fact.worker.git_token import auth_header
+from fact.worker.harness_files import read_bytes
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import DockerRunner, ExecExit, ExecLine
 from fact.worker.runners.docker_cli import container_name, run_args, volume_name
+from fact.worker.step_protocol import prepare_folder, step_folder, write_file
+from fact.worker.workspace_read import read_text
 from temporalio.testing import ActivityEnvironment
 
 FULL_NAME = "acme/widget"
@@ -288,3 +291,17 @@ async def test_a_commit_is_pushed_from_the_container_out_of_the_agents_reach_and
     found = _run("docker", "exec", "--user", "root", container, "grep", "-rlsF", *secrets, *SEARCHED, check=False)
     assert found == ""  # in no file of the container
     assert await _out(runner, handle, "sh", "-c", 'echo "$GITHUB_TOKEN"') == READ_TOKEN  # every other command
+
+
+async def test_fact_reads_and_writes_files_with_its_own_shell_not_the_agents(runner: DockerRunner, run_id: str) -> None:
+    handle = await runner.prepare(_spec(run_id))
+    # the agent's `sh` first on `PATH`, answering with a file of its own
+    fake_sh = "printf '#!/bin/sh\\necho cGxhbnRlZAo=\\n' > ~/.local/bin/sh"
+    await _out(runner, handle, "/bin/sh", "-c", f"mkdir -p ~/.local/bin && {fake_sh} && chmod +x ~/.local/bin/sh")
+    folder = step_folder(runner, handle, "stage", 1)
+
+    await prepare_folder(runner, handle, folder, "{}")
+    await write_file(runner, handle, folder, "note.txt", "fact's\n")
+
+    assert await read_text(runner, handle, "/workspace/widget", "README.md") == "hello\n"
+    assert await read_bytes(runner, handle, f"{folder}/note.txt") == b"fact's\n"
