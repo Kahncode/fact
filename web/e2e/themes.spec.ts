@@ -146,15 +146,15 @@ for (const theme of THEMES) {
 
   test(`New project's options render in the ${theme} theme`, async ({ page }) => {
     const errors = await withSystemTheme(page, theme);
-    // a home without `.fact/project.yaml` asks Tasks, Merging and Agent as radio cards
+    // a home without `.fact/project.yaml` asks Tasks and where they run as radio cards
     await page.goto("/new/project");
     await page.getByRole("radio", { name: "example/no-config" }).check();
-    const agent = page.getByRole("radiogroup", { name: "Agent" });
-    await expect(agent).toBeVisible();
+    const tasks = page.getByRole("radiogroup", { name: "Tasks", exact: true });
+    await expect(tasks).toBeVisible();
     // a choice is a card on `paper-raised`
     expect(
-      await agent
-        .getByRole("radio", { name: /Codex/ })
+      await tasks
+        .getByRole("radio", { name: /fact's own tasks/ })
         .locator("xpath=ancestor::label[1]")
         .evaluate((element) => getComputedStyle(element).backgroundColor),
     ).toBe(RAISED[theme]);
