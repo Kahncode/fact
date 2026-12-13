@@ -221,7 +221,11 @@ class Run(RunWorkspace):
             max_duration=max_duration,
             run_queue=self.github_runner.queue,
         )
-        return await self.github_runner.within_limit(name, call)
+        started = workflow.now()
+        try:
+            return await self.github_runner.within_limit(name, call)
+        finally:
+            self.interactive.note_ran(name, started)  # a running turn's timings
 
     async def record(self, name: str, arg: BookkeepingInput) -> None:
         """Bookkeeping and evidence are best effort: an API or GitHub outage must not fail a run that did its work."""

@@ -1,11 +1,16 @@
 """Control activities: recording the run's start, waits, end and outputs through the runs API."""
 
-from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput
-from fact.core.enums import ChangeSetState, RunEndCause, RunOutcome
+from pathlib import Path
+
+import structlog
+from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput, StepOutcomeInput
+from fact.core.enums import ChangeSetState, RunEndCause, RunOutcome, StepExecutor, StepOutcome
 from fact.core.run_end import RunEnd
+from fact.core.turn_timings import TIMING_EVENT, TurnStart, TurnTimings
 from fact.core.types import PRRef, change_set_output
 from fact.core.version import VERSION
 from fact.worker.activities.control import ControlActivities
+from fact.worker.reporting import StepReporter
 from httpx import AsyncClient
 from standard_harness import STANDARD
 
@@ -73,3 +78,28 @@ async def test_record_output_stores_the_change_set_and_its_new_state(client: Asy
     (output,) = (await client.get(f"/api/v1/runs/{run_id}/outputs")).json()
     assert (output["key"], output["state"], output["url"]) == ("change_set", "merged", pr.url)
     assert [PRRef.model_validate(p) for p in output["data"]["prs"]] == [pr]
+
+
+async def test_an_interactive_turns_timings_join_its_step_outputs_and_are_logged_once(
+    client: AsyncClient, run_id: str, tmp_path: Path
+) -> None:
+    reporter = StepReporter(BASE, client, log_dir=tmp_path)
+    async with reporter.step(run_id, "plan", StepExecutor.AGENT, 1) as step:
+        step.finish(StepOutcome.PASSED, "turn", {"status": "done"})
+    assert step.step_id is not None
+    timings = TurnTimings(
+        start_type=TurnStart.WARM, agent_start_ms=300, first_token_ms=900, model_ms=4000, total_ms=6100
+    )
+    spec = StepOutcomeInput(
+        run_id=run_id, step_id=step.step_id, outputs={"status": "done"}, timings=timings, project="widget"
+    )
+
+    with structlog.testing.capture_logs() as logs:
+        await ControlActivities(BASE, client).record_step_outcome(spec)
+
+    (row,) = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
+    recorded = {"start_type": "warm", "agent_start_ms": 300, "first_token_ms": 900, "model_ms": 4000, "total_ms": 6100}
+    assert row["outputs"] == {"status": "done", "timings": recorded}
+    (event,) = [e for e in logs if e["event"] == TIMING_EVENT]
+    assert {k: event[k] for k in recorded} == recorded  # the same numbers as the step's
+    assert event["project"] == "widget"

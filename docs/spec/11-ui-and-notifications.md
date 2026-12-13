@@ -26,6 +26,7 @@ The factory has its own UI, built around runs, steps, PRs and cost. Temporal's W
 | Status | State, attempt n of max, started, duration, human wait |
 | Logs | Live log, agent transcript, download |
 | Cost | Tokens and USD for this node, per attempt |
+| Turn timings | An interactive turn's step only: how its agent started (warm, cold start, cold resume) and how long each phase took (`10-observability.md`, Interactive turn timings) |
 | Links | Grouped by repository: branch, PR, CI run; plus the issue and any preview URL |
 | Actions | Retry, skip, answer the gate, open in Temporal |
 

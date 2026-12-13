@@ -2,7 +2,7 @@
 The run's default workspace (`fact.sdk.run`): prepared and set up the first time a step needs it, torn down at the end.
 
 `Run` builds on `RunWorkspace`, whose methods use the run's state and components (`handle`, `long_waits`, `base_sync`,
-`github_runner`, `heads`, `activity`). A long wait tears the workspace down (`fact.sdk.long_waits`): the next step
+`github_runner`, `heads`, `interactive`, `activity`). A long wait tears the workspace down (`fact.sdk.long_waits`): the next step
 that needs one prepares a fresh one.
 """
 
@@ -106,6 +106,7 @@ class RunWorkspace:
         )
         await self.github_runner.dispatch()  # a `github` pool's run: its job, the only runner of its queue
         handle = await self.activity(PREPARE_WORKSPACE, spec, WorkspaceHandle)
+        self.interactive.note_container_start(handle.container_start_ms)  # a running turn's timings
         self.github_runner.note_workspace(handle)  # its job's start, from which its time limit counts
         if checkout:  # a branch taken over during a long wait ends the run before any step runs on it
             self.handle = handle  # so the run's end tears it down
