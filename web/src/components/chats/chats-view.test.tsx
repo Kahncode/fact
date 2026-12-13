@@ -121,3 +121,35 @@ test("opening an unread chat marks it read", async () => {
   fireEvent.click(await screen.findByRole("button", { name: /Chat gh:o\/r#4/ }));
   await expect.poll(() => read).toEqual(["run-gh:o/r#4"]);
 });
+
+test.each([
+  { access: "write", marked: ["run-gh:o/r#5"] },
+  { access: "read", marked: [] },
+])(
+  "on Home an opened chat takes its project's access: $access marks it read $marked",
+  async ({ access, marked }) => {
+    const read: string[] = [];
+    let projectsServed = false;
+    server.use(
+      http.get("/api/v1/chats", ({ response }) =>
+        response(200).json([chat("gh:o/r#5", { project: "other", unread: true, state: "draft" })]),
+      ),
+      raw.get("/api/v1/projects", () => {
+        projectsServed = true;
+        return HttpResponse.json([{ id: 7, name: "other", access }]);
+      }),
+      http.post("/api/v1/runs/{run_id}/chat/read", ({ params, response }) => {
+        read.push(params.run_id);
+        return response(204).empty();
+      }),
+      // the opened chat's own reads: not this test's
+      raw.get("/api/v1/*", () => HttpResponse.json({ detail: "not here" }, { status: 404 })),
+    );
+    renderWithRouter(<Harness />);
+    fireEvent.click(await screen.findByRole("button", { name: /Chat gh:o\/r#5/ }));
+    await expect.poll(() => projectsServed).toBe(true);
+    // the read mark fires as soon as the access is known: give it the time it takes for a write access
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(read).toEqual(marked);
+  },
+);

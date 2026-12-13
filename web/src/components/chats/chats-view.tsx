@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { chatsQuery, useMarkChatRead } from "@/api/chat-queries";
+import { projectsQuery } from "@/api/queries";
 import { ChatList } from "@/components/chats/chat-list";
 import { chatId, type Chat, type ChatFilter } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
 import { ErrorState, Loading } from "@/components/states";
-import { useAllowed } from "@/lib/access";
+import { ProjectAccess, useAllowed } from "@/lib/access";
 import { PAGE_CLASSES } from "@/lib/page";
 import { cn } from "@/lib/utils";
 
@@ -18,6 +19,40 @@ import { cn } from "@/lib/utils";
 export interface OpenedChat {
   project: string;
   key: string;
+}
+
+/**
+ * The opened chat as its project's role sees it: on Home, which lists every readable project's chats, that project's
+ * own access (a viewer's chat opens read only, nothing marked read); in a project's tab, the shell's.
+ */
+function OpenedAccess({
+  home,
+  project,
+  children,
+}: {
+  home: boolean;
+  /** The opened chat's project. */
+  project: string;
+  children: ReactNode;
+}) {
+  const projects = useQuery({ ...projectsQuery, enabled: home });
+  if (!home) return <>{children}</>;
+  const access = projects.data?.find((known) => known.name === project)?.access;
+  return <ProjectAccess access={access}>{children}</ProjectAccess>;
+}
+
+/** The opened chat and its read mark, under its project's access. */
+function OpenedPane({
+  opened,
+  chat,
+  home,
+}: {
+  opened: OpenedChat;
+  chat: Chat | undefined;
+  home: boolean;
+}) {
+  useReadWhileOpen(chat);
+  return <OpenChat project={opened.project} chatKey={opened.key} showProject={home} />;
 }
 
 /** Marks the opened chat read whenever it is unread in the list (opened now, or a message came while open). */
@@ -49,7 +84,6 @@ export function ChatsView({
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
-  useReadWhileOpen(openedChat);
   return (
     <main
       className={cn(
@@ -85,7 +119,9 @@ export function ChatsView({
         )}
       </div>
       {opened ? (
-        <OpenChat project={opened.project} chatKey={opened.key} showProject={home} />
+        <OpenedAccess home={home} project={opened.project}>
+          <OpenedPane opened={opened} chat={openedChat} home={home} />
+        </OpenedAccess>
       ) : (
         <section
           aria-label="Chat"
