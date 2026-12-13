@@ -1,9 +1,9 @@
 import type { Schemas } from "@/api/client";
 import { apiDate } from "@/lib/format";
 
-// A run's usage per step attempt and its totals, as the PR cost comment computes them: this mirrors
+// A run's usage per step attempt and its totals: this mirrors
 // `fact.core.step_usage` line for line, and both are tested against the same case (`src/test/usage-case.json`), so the
-// run page and the comment never disagree. Only what a harness reported counts: a cost it did not report is null
+// run page and Insights never disagree. Only what a harness reported counts: a cost it did not report is null
 // (unknown), never 0, left out of the totals, which count the agent steps missing one.
 
 type Step = Schemas["StepOut"];
@@ -85,7 +85,7 @@ export function fromStep(
   };
 }
 
-/** `stage:name`, as the comment labels a step. */
+/** `stage:name`, the label of a step. */
 export function label(usage: Usage): string {
   return usage.name ? `${usage.stage}:${usage.name}` : usage.stage;
 }
@@ -136,7 +136,7 @@ export function byRoute<T extends Usage>(steps: readonly T[]): Map<string, T[]> 
 }
 
 /**
- * What each column of the usage tables means, from the cost comment's footnote: shown once, on the column's header.
+ * What each column of the usage tables means, shown once, on the column's header.
  */
 export const USAGE_HINTS = {
   duration: "Wall time, including time spent waiting for a human.",

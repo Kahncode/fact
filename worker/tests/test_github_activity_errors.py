@@ -6,12 +6,11 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.change_set_inputs import MergeChangeSetInput, PostCostCommentInput
+from fact.core.change_set_inputs import MergeChangeSetInput
 from fact.core.github import GitHubApp
 from fact.core.review_inputs import CollectCommentsInput, WaitForReviewInput
 from fact.core.types import PRRef
 from fact.worker.activities.conversation import ConversationActivities
-from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.merge import MergeActivities
 from fact.worker.activities.review_wait import ReviewWaitActivities
 from temporalio.exceptions import ApplicationError
@@ -20,18 +19,8 @@ from temporalio.testing import ActivityEnvironment
 REPO = "acme/widget"
 TOKEN = "ghs_errors_secret_42"  # noqa: S105 - fake
 PR = PRRef(repo=REPO, number=7, url=f"https://github.com/{REPO}/pull/7", head_sha="abc")
-RUN = {"id": "r", "steps": []}
 
 Call = Callable[[GitHubApp | None], Awaitable[object]]
-
-
-async def _post_cost_comment(github: GitHubApp | None) -> object:
-    def api(_request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json=RUN)
-
-    http = httpx.AsyncClient(transport=httpx.MockTransport(api), base_url="http://api.test")
-    activities = CostCommentActivities(github, "http://api.test", http)
-    return await ActivityEnvironment().run(activities.post_cost_comment, PostCostCommentInput(run_id="r", prs=[PR]))
 
 
 async def _merge(github: GitHubApp | None) -> object:
@@ -49,7 +38,7 @@ async def _collect_comments(github: GitHubApp | None) -> object:
     return await ActivityEnvironment().run(ConversationActivities(github).collect_comments, spec)
 
 
-ACTIVITIES = [_post_cost_comment, _merge, _wait_for_review, _collect_comments]
+ACTIVITIES = [_merge, _wait_for_review, _collect_comments]
 
 
 def _refusing_github(status: int) -> GitHubApp:

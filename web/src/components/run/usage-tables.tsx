@@ -22,13 +22,12 @@ import {
 type Run = Schemas["RunDetail"];
 type Step = Schemas["StepOut"];
 
-// The run's usage (docs/spec/11-ui-and-notifications.md, Run detail): everything the PR's cost comment shows, from the
-// same computation (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total
-// row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming what ran
+// The run's usage (docs/spec/11-ui-and-notifications.md, Run detail), from the same computation as Insights
+// (`@/lib/usage`, mirroring `fact.core.step_usage`). One row per step attempt with usage and a total row, or (a toggle, shown when the run used more than one) the same totals per harness and model, each naming what ran
 // under it where that differs from what was asked (the models served, the harness versions). A cost the harness did not report is unknown, never $0; the total
 // adds the known costs and says how many are unknown. Each column's meaning is in its header's tooltip.
 
-/** A count in its compact form (the exact value on hover), or `—` for none, as the comment shows them. */
+/** A count in its compact form (the exact value on hover), or `—` for none. */
 function amount(value: number | null): ReactNode {
   return value ? <CompactNumber value={value} /> : NONE;
 }
@@ -188,7 +187,7 @@ const ROUTE_COLUMNS: Column<RouteRow>[] = [
   ...usageColumns<RouteRow>(() => true),
 ];
 
-/** The run's steps with usage, in the order the API lists them, as the comment lists them. */
+/** The run's steps with usage, in the order the API lists them. */
 function stepRows(run: Pick<Run, "steps" | "manifest">): StepRow[] {
   const labels = new Map((run.manifest ?? []).map((stage) => [stage.id, stage.label]));
   return run.steps

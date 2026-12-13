@@ -2,7 +2,7 @@
 The inputs and results of the change set's activities: describe, open, label, the polls of the wait for CI, logs.
 
 The logs are the failed jobs' whole logs a CI fix reads in its workspace (`write_ci_logs`). With the classification of
-the change set's PRs, the run's cost comment on them and their merge.
+the change set's PRs and their merge.
 """
 
 from datetime import datetime
@@ -102,11 +102,6 @@ class CILogsInput(_Input):
     run_id: str
     handle: WorkspaceHandle
     logs: list[str]
-
-
-class PostCostCommentInput(_Input):
-    run_id: str
-    prs: list[PRRef]  # each gets the run's cost comment, created or updated in place
 
 
 class MergeChangeSetInput(_Input):

@@ -8,7 +8,7 @@ activity that pushes, writes GitHub or the tracker, or tells a person is never a
 from fact.core import activity_contract as names
 from fact.core.activity_specs import ACTIVITY_SPECS
 
-# pushes, PRs, comments, labels, merges, task writes, notifications, the handoff note, the cost comment, follow-ups,
+# pushes, PRs, comments, labels, merges, task writes, notifications, the handoff note, follow-ups,
 # planning writes, and the factory's own writes of a project or a fire
 EXTERNAL = {
     names.PUSH_BRANCH,
@@ -18,7 +18,6 @@ EXTERNAL = {
     names.MERGE_PLAN_PR,
     names.OPEN_CHANGE_SET,
     names.LABEL_CHANGE_SET,
-    names.POST_COST_COMMENT,
     names.MERGE_CHANGE_SET,
     names.NOTIFY,
     names.WRITE_HANDOFF,
