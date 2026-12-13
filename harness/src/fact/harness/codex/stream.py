@@ -5,6 +5,10 @@
 (commands, file changes, MCP and collaboration tools, web searches), each call once with its result once completed;
 `turn.completed` carries the session's usage, `turn.failed` and `error` what stopped it. With `--output-schema` the
 final agent message is the structured answer, as JSON.
+
+`error`, an `error` item and `turn.failed` are each a progress line and a notice: a reconnect Codex makes itself is an
+`api_retry` warning, a usage or rate limit (`LIMIT_RE`, as `rate_limited` reads it) a `rate_limit` error, anything else
+a failed request (`api_retry`, `error`). An event or item type not read here is an `unknown` notice, once per type.
 """
 
 import json
@@ -13,6 +17,7 @@ from typing import Any
 
 from fact.core.harness_protocol import (
     MessageEvent,
+    NoticeEvent,
     ProgressEvent,
     SessionEvent,
     ToolCallEvent,
@@ -21,6 +26,7 @@ from fact.core.harness_protocol import (
     UsageEvent,
 )
 from fact.harness.codex.sessions import Earlier, since, tokens
+from fact.harness.notices import UnknownTypes
 from pydantic import BaseModel
 
 # How Codex says the API refused its key (`401 Unauthorized`, OpenAI's `invalid_api_key`) or that no login is there
@@ -28,6 +34,17 @@ CREDENTIAL_RE = re.compile(r"401 Unauthorized|invalid_api_key|incorrect api key|
 # How Codex says a usage or rate limit refused it: a plan's usage limit, a 429 after its retries, an exhausted quota
 LIMIT_RE = re.compile(
     r"usage limit|usage_limit_reached|429 Too Many Requests|rate limit|quota exceeded|insufficient_quota", re.IGNORECASE
+)
+# How Codex says it tries a request again itself (`Reconnecting... 1/5 (stream disconnected ...)`)
+RETRY_RE = re.compile(r"reconnecting|retrying", re.IGNORECASE)
+# The event and item types read or knowingly passed over (an item's reasoning, a turn's start)
+EVENT_TYPES = frozenset(
+    {"thread.started", "turn.started", "turn.completed", "turn.failed", "error"}
+    | {"item.started", "item.updated", "item.completed"}
+)
+ITEM_TYPES = frozenset(
+    {"agent_message", "reasoning", "command_execution", "file_change", "mcp_tool_call", "collab_tool_call"}
+    | {"web_search", "todo_list", "error"}
 )
 SHELL = "shell"  # the tool name of a command Codex ran
 APPLY_PATCH = "apply_patch"  # the tool name of the file changes Codex made
@@ -78,9 +95,23 @@ class EventTranslator:
         self._earlier = earlier
         self._called: set[str] = set()
         self._done: set[str] = set()
+        self._unknown = UnknownTypes("Codex")
 
     def events(self, event: dict[str, Any]) -> list[BaseModel]:
         kind = event.get("type")
+        if kind in {"thread.started", "turn.completed", "turn.failed", "error"}:
+            return self._session(event, kind)
+        if not isinstance(kind, str) or kind not in EVENT_TYPES:
+            return self._unknown.events(kind) if isinstance(kind, str) and kind else []
+        item = event.get("item")
+        if not isinstance(item, dict) or kind not in {"item.started", "item.updated", "item.completed"}:
+            return []
+        if isinstance(item_type := item.get("type"), str) and item_type not in ITEM_TYPES:
+            return self._unknown.events(f"item/{item_type}")
+        return self._item(item, completed=kind == "item.completed")
+
+    def _session(self, event: dict[str, Any], kind: str) -> list[BaseModel]:
+        """Return the events of what happened to the session: its id, a turn's usage or failure, an error."""
         if kind == "thread.started" and isinstance(tid := event.get("thread_id"), str):
             return [SessionEvent(session_id=tid)]
         if kind == "turn.completed" and isinstance(usage := event.get("usage"), dict):
@@ -88,13 +119,12 @@ class EventTranslator:
             return [UsageEvent(usage=tokens(own)), ProgressEvent(text=f"turn completed: {_usage_line(own)}")]
         if kind == "turn.failed":
             error = event.get("error")
-            return [ProgressEvent(text=f"turn failed: {error.get('message') if isinstance(error, dict) else error}")]
+            message = str(error.get("message") if isinstance(error, dict) else error)
+            return [ProgressEvent(text=f"turn failed: {message}"), _error_notice(message, failed=True)]
         if kind == "error":
-            return [ProgressEvent(text=f"error: {event.get('message')}")]
-        item = event.get("item")
-        if not isinstance(item, dict) or kind not in {"item.started", "item.updated", "item.completed"}:
-            return []
-        return self._item(item, completed=kind == "item.completed")
+            message = str(event.get("message"))
+            return [ProgressEvent(text=f"error: {message}"), _error_notice(message)]
+        return []
 
     def _item(self, item: dict[str, Any], *, completed: bool) -> list[BaseModel]:
         item_id = str(item.get("id") or "")
@@ -103,7 +133,8 @@ class EventTranslator:
             text = item.get("text")
             return [MessageEvent(role="assistant", text=text)] if completed and isinstance(text, str) else []
         if kind == "error":
-            return [ProgressEvent(text=f"error: {item.get('message')}")] if completed else []
+            message = str(item.get("message"))
+            return [ProgressEvent(text=f"error: {message}"), _error_notice(message)] if completed else []
         if kind == "todo_list":
             return [] if completed else [ProgressEvent(text=_plan(item))]
         call = _call(item)
@@ -117,6 +148,16 @@ class EventTranslator:
             self._done.add(item_id)
             out.append(_result(item_id, item))
         return out
+
+
+def _error_notice(message: str, *, failed: bool = False) -> NoticeEvent:
+    """Return the notice of an error Codex reported: its own retry, a limit, else a request that failed."""
+    if not failed and RETRY_RE.search(message):
+        return NoticeEvent(notice_type="api_retry", severity="warning", text=message)
+    if LIMIT_RE.search(message):
+        return NoticeEvent(notice_type="rate_limit", severity="error", text=f"Rate limited: {message}")
+    prefix = "Turn failed" if failed else "Request failed"
+    return NoticeEvent(notice_type="api_retry", severity="error", text=f"{prefix}: {message}")
 
 
 def _call(item: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:

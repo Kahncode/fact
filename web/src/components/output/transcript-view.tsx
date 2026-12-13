@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 
+import { NoticeRow } from "@/components/output/notice-row";
 import { OutputToolbar, StreamNote } from "@/components/output/output-toolbar";
 import {
   ReturnedCard,
@@ -61,6 +62,8 @@ function Pane({
     switch (item.itemType) {
       case "text":
         return <TextRow role={item.role} text={item.text} />;
+      case "notice":
+        return <NoticeRow notice={item.notice} />;
       case "work":
         return (
           <WorkRow

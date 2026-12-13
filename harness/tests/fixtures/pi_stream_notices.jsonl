@@ -1,0 +1,15 @@
+{"type":"session","version":3,"id":"0199a1f2-pi-notices","timestamp":"2026-12-13T00:10:00.000Z","cwd":"/workspace"}
+{"type":"agent_start"}
+{"type":"turn_start"}
+{"type":"message_start","message":{"role":"user","content":[{"type":"text","text":"Fix the bug"}]}}
+{"type":"message_end","message":{"role":"user","content":[{"type":"text","text":"Fix the bug"}]}}
+{"type":"auto_retry_start","attempt":1,"maxAttempts":3,"delayMs":2000,"errorMessage":"429 Too Many Requests: rate limit exceeded"}
+{"type":"auto_retry_end","success":true,"attempt":1}
+{"type":"queue_update","steering":[],"followUp":[]}
+{"type":"compaction_start","reason":"threshold"}
+{"type":"compaction_end","reason":"threshold","result":{"summary":"...","firstKeptEntryId":"e1","tokensBefore":182000},"aborted":false,"willRetry":false}
+{"type":"thinking_level_changed","level":"high"}
+{"type":"thinking_level_changed","level":"low"}
+{"type":"turn_end"}
+{"type":"agent_end","messages":[],"willRetry":false}
+{"type":"agent_settled","aborted":false}

@@ -65,6 +65,76 @@
         ],
         "type": "object"
       },
+      "notice": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "event": {
+            "const": "notice",
+            "default": "notice",
+            "type": "string"
+          },
+          "native_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "notice_type": {
+            "enum": [
+              "compaction",
+              "rate_limit",
+              "api_retry",
+              "background_task",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "severity": {
+            "default": "info",
+            "enum": [
+              "info",
+              "warning",
+              "error"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice_type",
+          "text"
+        ],
+        "type": "object"
+      },
       "progress": {
         "properties": {
           "at": {
@@ -1991,5 +2061,5 @@
       "passed": 0
     }
   },
-  "version": "0.21.0"
+  "version": "0.21.1"
 }
