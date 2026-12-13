@@ -20,7 +20,7 @@ from temporalio.service import RPCError
 from temporalio.testing import WorkflowEnvironment
 
 _env: WorkflowEnvironment | None = None
-_holders: list[asyncio.Task[object]] = []  # the tasks inside `holding_workers`, once per block
+_holders: set[asyncio.Task[object]] = set()  # the tasks inside `holding_workers`
 UNWIND_S = 10.0  # how long an abandoned test's task has to shut its workers down once canceled
 
 
@@ -52,11 +52,11 @@ async def holding_workers() -> AsyncIterator[None]:
     if task is None:  # not in a task: nothing could cancel it
         yield
         return
-    _holders.append(task)
+    _holders.add(task)
     try:
         yield
     finally:
-        _holders.remove(task)
+        _holders.discard(task)
 
 
 async def unwind_abandoned() -> bool:
@@ -66,10 +66,12 @@ async def unwind_abandoned() -> bool:
     Canceled, such a task leaves its `async with` blocks as an exception would: it terminates its run and shuts down
     its workers. The caller then drops the server too, whose clock the abandoned run may hold.
     """
-    abandoned = list(dict.fromkeys(t for t in _holders if not t.done()))
-    _holders.clear()
+    abandoned = [t for t in _holders if not t.done()]
     for task in abandoned:
         task.cancel()
     if abandoned:
-        await asyncio.wait(abandoned, timeout=UNWIND_S)
+        done, _ = await asyncio.wait(abandoned, timeout=UNWIND_S)
+        for task in done:  # retrieved, so asyncio does not log it: the test already failed on its timeout
+            if not task.cancelled():
+                task.exception()
     return bool(abandoned)
