@@ -20,21 +20,14 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        DELIVER_STEERING,
-        RECORD_MESSAGE,
-        STEERING_DELIVERED,
-        AgentStepInput,
-        DeliverSteeringInput,
-        RecordMessageInput,
-        SteeringDeliveredInput,
-    )
+    from fact.core.activity_contract import DELIVER_STEERING, RECORD_MESSAGE, STEERING_DELIVERED
     from fact.core.conversation import (
         AUTHOR_MAX_CHARS,
         AuthorType,
         InstructionDelivery,
         InstructionSource,
         MessageSource,
+        RecordMessageInput,
         StepInstruction,
     )
     from fact.core.gates import (
@@ -44,6 +37,7 @@ with workflow.unsafe.imports_passed_through():
         SteeringState,
         SteeringStatus,
     )
+    from fact.core.step_inputs import AgentStepInput, DeliverSteeringInput, SteeringDeliveredInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.component import Component
 

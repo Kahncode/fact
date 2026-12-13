@@ -12,8 +12,9 @@ on the remote. The work branch is never rewritten, nothing is forced, and no def
 already, the work adds nothing, so committing again after a later failure pushes nothing.
 """
 
-from fact.core.activity_contract import LAND_PLAN, LandPlanInput, LandPlanResult
+from fact.core.activity_contract import LAND_PLAN
 from fact.core.enums import StepExecutor, StepOutcome
+from fact.core.plan_inputs import LandPlanInput, LandPlanResult
 from fact.worker.activities.push_common import Clone
 from fact.worker.git_push import PushRejectedError, PushSecretError, push_branch
 from fact.worker.plan_land import (

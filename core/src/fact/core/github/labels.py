@@ -9,7 +9,7 @@ from enum import StrEnum
 from urllib.parse import quote
 
 import httpx
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 
 
 @dataclass(frozen=True)

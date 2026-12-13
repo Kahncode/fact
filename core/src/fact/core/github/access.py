@@ -10,7 +10,7 @@ Code that only reads and writes a repository (the task sources, the control acti
 from typing import Protocol
 
 import httpx
-from fact.core.github.app import AppInfo, InstallationToken
+from fact.core.github.app_models import AppInfo, InstallationToken
 from fact.core.github.etags import ETagCache
 
 

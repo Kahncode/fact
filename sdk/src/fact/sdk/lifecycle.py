@@ -36,17 +36,8 @@ from temporalio import workflow
 from temporalio.exceptions import FailureError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        RECORD_OUTPUT,
-        RECORD_RUN_FINISHED,
-        RECORD_RUN_STARTED,
-        RECORD_STEP_OUTCOME,
-        RecordOutputInput,
-        RunFinishedInput,
-        RunStartedInput,
-        StepOutcomeInput,
-        TaskEvent,
-    )
+    from fact.core.activity_contract import RECORD_OUTPUT, RECORD_RUN_FINISHED, RECORD_RUN_STARTED, RECORD_STEP_OUTCOME
+    from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunStartedInput, TaskEvent
     from fact.core.enums import (
         ChangeSetState,
         NotificationSeverity,
@@ -55,6 +46,7 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.step_inputs import StepOutcomeInput
     from fact.core.types import CHANGE_SET_KEY, TASKS_KEY, RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded

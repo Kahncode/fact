@@ -23,8 +23,9 @@ from fact.api.auth.session import COOKIE
 from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
-from fact.core.models import MirroredTask, Organization, Project, Run
+from fact.core.models import Organization, Project, Run
 from fact.core.settings import Settings
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, FastAPI
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute

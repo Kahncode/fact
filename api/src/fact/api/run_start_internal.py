@@ -11,13 +11,16 @@ from fact.api.project_home import HomeError
 from fact.api.project_schedules import read_prompt
 from fact.api.run_start import FoundTask, StartError, Subject
 from fact.api.task_ref import TaskCheck, TaskReadError, project_files
+from fact.core.config_files import ConfigError
 from fact.core.enums import ProjectStatus
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask, Project, Repository
-from fact.core.project_config import ConfigError, RepositoryConfig
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.models import Project, Repository
+from fact.core.project_config import RepositoryConfig
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_edit_task, parse_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession

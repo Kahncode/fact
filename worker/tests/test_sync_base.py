@@ -5,8 +5,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import SyncBaseInput
 from fact.core.enums import StepOutcome
+from fact.core.git_inputs import SyncBaseInput
 from fact.core.settings import Settings
 from fact.core.types import RepoCheckout, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.worker.activities.workspace import WorkspaceActivities

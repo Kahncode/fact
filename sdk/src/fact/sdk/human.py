@@ -24,14 +24,8 @@ from temporalio import workflow
 from temporalio.exceptions import ActivityError, ApplicationError
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import (
-        NOTIFY,
-        RECORD_GATE_ANSWERED,
-        RECORD_GATE_OPENED,
-        GateAnsweredInput,
-        GateOpenedInput,
-        NotifyInput,
-    )
+    from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
+    from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
     from fact.core.enums import NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         GateAnswer,

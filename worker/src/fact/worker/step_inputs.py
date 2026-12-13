@@ -5,7 +5,7 @@ The row holds structured data, one source of truth per field: an agent step's co
 are what the step was given), harness, model, prompt and resume flag, with its rendered prompt (the template filled
 in, or the text a resumed session was woken with) kept as the artifact `prompt.md`, named by `prompt_artifact`; a
 Script step's `FACT_INPUT` data and argv, the data moved to the artifact `input.json` (`input_artifact`) only when
-over `INPUT_MAX_BYTES`. A value fact cut before the agent got it (`fact.core.types.cut_text`, such as a fix session's
+over `INPUT_MAX_BYTES`. A value fact cut before the agent got it (`fact.core.payload_text.cut_text`, such as a fix session's
 failure context over 32 KB) carries the cut's notice, and the step records a warning for it in its log and in
 `warnings`. Best effort, like every report: a failed one leaves the step without inputs, never fails it.
 
@@ -18,9 +18,9 @@ import asyncio
 import json
 from typing import Any
 
-from fact.core.activity_contract import AgentStepInput, ScriptStepInput
 from fact.core.factory_project import FACTORY_DIR
-from fact.core.types import CUT_MARKER
+from fact.core.payload_text import CUT_MARKER
+from fact.core.step_inputs import AgentStepInput, ScriptStepInput
 from fact.worker.prompts import prompt_file
 from fact.worker.reporting import StepContext
 
@@ -37,7 +37,7 @@ async def attach_text(step: StepContext, name: str, text: str) -> str:
 
 
 def cut_warnings(values: dict[str, str]) -> list[str]:
-    """One warning per value fact cut before the agent got it (`fact.core.types.cut_text`'s notice)."""
+    """One warning per value fact cut before the agent got it (`fact.core.payload_text.cut_text`'s notice)."""
     return [
         f"`{name}` was cut before the agent got it: " + value[value.index(CUT_MARKER) :].split("]", 1)[0] + "]"
         for name, value in values.items()

@@ -19,7 +19,7 @@ from fact.api.webhooks.payloads import Payload, label_names, named_issues, repos
 from fact.core.github import GitHubError
 from fact.core.github import app as github_app
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import parse_key
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession

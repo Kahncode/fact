@@ -17,7 +17,8 @@ from fact.api.filed_notifications import is_triaged, task_triaged
 from fact.api.held_notifications import is_held, notify_held
 from fact.api.mirror.issue import TRUSTED, UNTRUSTED, Issue, Ref
 from fact.api.notification_resolve import task_released
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import priority, work_type
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -12,7 +12,8 @@ did it, should nobody read it:
 
 from fact.api.notification_resolve import resolve
 from fact.core.enums import NotificationType
-from fact.core.models import MirroredTask, Notification, Run
+from fact.core.models import Notification, Run
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import READY_LABEL
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession

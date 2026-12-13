@@ -9,7 +9,7 @@ encoded and JSON-escaped, longest first; one under `MIN_SECRET_LENGTH` is skippe
 
 `scan(text, held)` lists the findings (`scrub` replaces each with `MARKER`, `scrub_texts` several texts in one scan, each
 finding's line its own text's; `find_held` is the held layer alone, a push's check), naming the rule or held secret and
-the line, never the value; a failure raises `SecretsError`. `process_held()`: what this process holds, read once.
+the line, never the value; a failure raises `SecretsError`. What a process holds: `fact.core.held_secrets`.
 `scrub_held(text, held)` is the held layer's scrub, for a runner's hot path: each line a harness command writes,
 scrubbed of the secrets the command was given; `scrub_held_head` its piece of a text more pieces follow (a streamed reply).
 """
@@ -25,11 +25,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote
 
 from fact.core import betterleaks
-from fact.core.local_auth import read_local_token
-from fact.core.settings import Settings, get_settings
+from fact.core.settings import get_settings
 
 MARKER = "[scrubbed]"
 MIN_SECRET_LENGTH = 8  # a shorter exact value is never used: it would mangle ordinary text
@@ -284,63 +283,3 @@ def _held_hits(data: bytes, held: Held) -> list[_Hit]:
         _Hit(m.start(), m.end(), Finding(line=data.count(b"\n", 0, m.start()) + 1, held=names[m.group()]))
         for m in pattern.finditer(data)
     ]
-
-
-# --- what a process holds
-
-
-def _url_password(url: str) -> list[str]:
-    try:
-        password = urlsplit(url).password
-    except ValueError:
-        return []
-    return [password, unquote(password)] if password else []
-
-
-def _app_key(settings: Settings) -> str | None:
-    if settings.github_app_private_key is not None:
-        return settings.github_app_private_key.get_secret_value()
-    if settings.github_app_private_key_path is None:
-        return None
-    try:
-        return Path(settings.github_app_private_key_path).expanduser().read_text(encoding="utf-8")
-    except OSError:
-        return None  # no key to hold: nothing reads it either
-
-
-def held_from_settings(settings: Settings) -> dict[str, str]:
-    """
-    Return every secret the settings hold, by name.
-
-    Tokens, signing keys, the GitHub App key, database passwords, and `fact dev`'s local token. A runner adds what it
-    gets for a run (its run token, the secrets its harness commands are given, the GitHub tokens) to this mapping.
-    """
-    named = {
-        "service token": settings.service_token,
-        "session secret": settings.session_secret,
-        "Temporal JWT key": settings.temporal_jwt_key,
-        "GitHub webhook secret": settings.github_webhook_secret,
-        "S3 secret access key": settings.artifact_store.s3.secret_access_key if settings.artifact_store.s3 else None,
-    }
-    held = {name: secret.get_secret_value() for name, secret in named.items() if secret is not None}
-    for entry in settings.runner.pools:  # each pool token the runner joins with
-        if (token := entry.pool_token()) is not None:
-            held[f"pool token of {entry.pool}"] = token.get_secret_value()
-    held["GitHub App key"] = _app_key(settings) or ""
-    held["local token"] = read_local_token(settings) or ""
-    if settings.database_url is not None:
-        for i, password in enumerate(_url_password(settings.database_url.get_secret_value())):
-            held["database password" + (" (decoded)" if i else "")] = password
-    return {name: value for name, value in held.items() if value}
-
-
-_process_held: tuple[Settings, dict[str, str]] | None = None
-
-
-def process_held(settings: Settings | None = None) -> dict[str, str]:
-    """Return what this process holds (`held_from_settings`), read once per settings object."""
-    global _process_held  # noqa: PLW0603 - one cache per process
-    s = settings or get_settings()
-    if _process_held is None or _process_held[0] is not s:
-        _process_held = (s, held_from_settings(s))
-    return dict(_process_held[1])

@@ -8,7 +8,8 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-from fact.core.activity_contract import (
+from fact.core.github import GitHubApp
+from fact.core.review_inputs import (
     AppSlugInput,
     CollectCommentsInput,
     Comment,
@@ -17,7 +18,6 @@ from fact.core.activity_contract import (
     Reply,
     RequestReviewInput,
 )
-from fact.core.github import GitHubApp
 from fact.core.types import PRRef
 from fact.worker.activities.conversation import ConversationActivities, comment_marker, reply_marker
 from temporalio.testing import ActivityEnvironment

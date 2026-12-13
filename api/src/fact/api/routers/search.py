@@ -30,7 +30,8 @@ from fact.api.mirror.compute import MAX_ANCESTORS, Rows, has_label, is_marked_re
 from fact.api.run_start import ACTIVE_STATUSES
 from fact.core.db import byte_order
 from fact.core.holds import NEEDS_HUMAN
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_issue
 from fact.core.tasks.github_fields import IDEA_LABEL
 from fact.core.tasks.views import TaskState, open_state

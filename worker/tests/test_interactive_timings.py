@@ -6,9 +6,10 @@ process took the turn, else `cold_resume` for a resumed session and `cold_start`
 phases it ran (the slot, the workspace and its container, the restored session, the checkpoint) and the total.
 """
 
-from fact.core.activity_contract import PREPARE_WORKSPACE, RECORD_STEP_OUTCOME, AgentStepInput, StepOutcomeInput
+from fact.core.activity_contract import PREPARE_WORKSPACE, RECORD_STEP_OUTCOME
 from fact.core.artifacts import session_key
 from fact.core.gates import SessionActionType
+from fact.core.step_inputs import AgentStepInput, StepOutcomeInput
 from fact.core.turn_timings import TIMINGS_KEY, TurnStart, TurnTimings
 from fact.core.types import RunResult, SavedSession, StepResult, WorkspaceHandle, WorkspaceSpec
 from interactive_env import Turns, _act, _waiting

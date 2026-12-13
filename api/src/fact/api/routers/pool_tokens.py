@@ -38,11 +38,12 @@ from fact.api.projects import is_onboarding
 from fact.api.run_counts import active_by_project, held_by_project
 from fact.core.auth_models import PoolToken
 from fact.core.capacity import GONE_AFTER, RunnerSeen
-from fact.core.models import MirroredTask, Project, Run
+from fact.core.models import Project, Run
 from fact.core.pool_pause import PoolPause
 from fact.core.pools import RunnerPoolSettings, find_pool, pool_key, pool_owner
 from fact.core.runner_settings import RunType
 from fact.core.scheduler import PoolLoad
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select

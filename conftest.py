@@ -21,7 +21,7 @@ import pytest
 from fact.core import betterleaks, secrets
 from fact.core.db import render
 from fact.core.migrate import upgrade
-from fact.core.settings import S3Settings
+from fact.core.settings_sections import S3Settings
 from moto.server import ThreadedMotoServer
 from pydantic import SecretStr
 from sqlalchemy import URL, make_url

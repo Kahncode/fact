@@ -16,7 +16,7 @@ from fact.api.pools import pool_held
 from fact.api.scheduler import start_all, start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_pass
-from fact.core.models import utcnow
+from fact.core.model_columns import utcnow
 from fact.core.pools import RunnerPoolSettings, keyed
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fastapi import FastAPI

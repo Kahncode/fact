@@ -11,20 +11,21 @@ from fact.core.activity_contract import (
     RECORD_MESSAGE,
     RECORD_OUTPUT,
     WAIT_FOR_CI,
-    AgentStepInput,
-    CIPoll,
+)
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
+from fact.core.conversation import RecordMessageInput
+from fact.core.enums import OutputType, StepOutcome
+from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
+from fact.core.plan_inputs import (
     LandPlanInput,
     LandPlanResult,
     MergePlanPRInput,
     MergePlanPRResult,
     OpenPlanPRInput,
     OpenPlanPRResult,
-    RecordMessageInput,
-    WaitForCIInput,
 )
-from fact.core.enums import OutputType, StepOutcome
-from fact.core.gates import SEND_MESSAGE, SessionAction, SessionActionType, SessionState, SessionStatus
 from fact.core.proposal import ApplyProposalInput, ApplyResult
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import PRRef, RunInput, RunResult, StepResult
 from gate_harness import until_status
 from standard_env import WORKFLOW_QUEUE, load_standard

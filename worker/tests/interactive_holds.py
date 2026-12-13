@@ -7,17 +7,11 @@ after the opening one, heartbeating the agent step's phase as the worker does.
 
 import asyncio
 
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    CHECKPOINT,
-    PREPARE_WORKSPACE,
-    RESTORE_SESSION,
-    AgentStepInput,
-    CheckpointInput,
-    CheckpointResult,
-    SessionFileInput,
-)
+from fact.core.activity_contract import AGENT_STEP, CHECKPOINT, PREPARE_WORKSPACE, RESTORE_SESSION
 from fact.core.gates import SEND_MESSAGE, SessionAck, SessionAction, SessionActionType
+from fact.core.git_inputs import CheckpointInput, CheckpointResult
+from fact.core.session_inputs import SessionFileInput
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import StepResult, WorkspaceHandle, WorkspaceSpec
 from interactive_env import Turns
 from standard_fakes import FakeActivities

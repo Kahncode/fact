@@ -16,7 +16,7 @@ from datetime import timedelta
 
 from fact.core.factory_project import is_factory
 from fact.core.logging import get_logger
-from fact.core.settings import TemporalSettings
+from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import project_namespace
 from google.protobuf.duration_pb2 import Duration
 from temporalio.api.workflowservice.v1 import DescribeNamespaceRequest, RegisterNamespaceRequest

@@ -13,7 +13,7 @@ from fact.api.mirror.compute import refresh
 from fact.api.mirror.hydrate import hydrate
 from fact.api.mirror.repos import SyncedRepos
 from fact.core.github.app import GitHubApp
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 import temporal_server
 from fact.core.refusals import RefusalClass
-from fact.core.settings import REPO_ROOT, ProjectRef, Settings
+from fact.core.settings import REPO_ROOT, Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.version import VERSION
 from fact.sdk.base import FactWorkflow
 from fact.worker.generation import Refused, load_projects

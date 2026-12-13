@@ -11,19 +11,12 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import (
-    AGENT_STEP,
-    SHELL_STEP,
-    WAIT_FOR_CI,
-    AgentStepInput,
-    CIPoll,
-    Comment,
-    ReviewEvent,
-    WaitForCIInput,
-    WaitForReviewInput,
-)
+from fact.core.activity_contract import AGENT_STEP, SHELL_STEP, WAIT_FOR_CI
+from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import RunOutcome, StepOutcome
+from fact.core.review_inputs import Comment, ReviewEvent, WaitForReviewInput
 from fact.core.settings import Settings
+from fact.core.step_inputs import AgentStepInput
 from fact.core.types import RunResult, StepResult
 from fact.worker.activities.push import PushActivities
 from fact.worker.activities.workspace import WorkspaceActivities

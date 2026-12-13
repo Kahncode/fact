@@ -1,6 +1,6 @@
 """The excerpt of a failed CI job's log a fix session reads: where the job failed, not only how its log ended."""
 
-from fact.core.types import CUT_MARKER, cut_text
+from fact.core.payload_text import CUT_MARKER, cut_text
 from fact.worker.activities.ci import EXCERPT_BYTES
 from fact.worker.ci_excerpt import excerpt
 

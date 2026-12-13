@@ -5,7 +5,8 @@ Idempotent: the key is the run's, so the control queue's retry policy may write 
 """
 
 import httpx
-from fact.core.activity_contract import WRITE_HANDOFF, HandoffInput
+from fact.core.activity_contract import WRITE_HANDOFF
+from fact.core.activity_inputs import HandoffInput
 from fact.core.artifacts import handoff_key
 from fact.core.logging import bind_run, get_logger
 from fact.worker.handoff import render_handoff

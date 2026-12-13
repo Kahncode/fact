@@ -7,7 +7,7 @@ Merges and closes, approvals on any commit, unhandled change requests, comment r
 
 from datetime import UTC, datetime
 
-from fact.core.activity_contract import AwaitedApproval
+from fact.core.review_inputs import AwaitedApproval
 from wait_for_review_env import CLOSED, HEAD, MERGED, OPEN, FakeGitHub, _event_types, _note, _pr, _review, _wait
 
 

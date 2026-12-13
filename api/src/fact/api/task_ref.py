@@ -14,7 +14,8 @@ from fact.api.project_home import HomeError, project_settings, project_workflows
 from fact.core.factory_project import is_factory
 from fact.core.github import GitHubError
 from fact.core.project_config import ProjectConfig, for_project, load_project_config
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import TaskSource, dependency_key, source_for
 from fact.core.tasks.issue_trust import Distrust
 from fact.core.types import Task

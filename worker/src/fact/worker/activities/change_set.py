@@ -9,7 +9,8 @@ It reads the branch's head from GitHub, never from the run's clone: this is the 
 `github` step whose outputs hold the classification.
 """
 
-from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET, LabelChangeSetInput, OpenChangeSetInput
+from fact.core.activity_contract import LABEL_CHANGE_SET, OPEN_CHANGE_SET
+from fact.core.change_set_inputs import LabelChangeSetInput, OpenChangeSetInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import AUTO_MERGE_LABEL, NEEDS_REVIEW_LABEL, GitHubAccess, GitHubError
 from fact.core.types import PRRef, WorkspaceHandle

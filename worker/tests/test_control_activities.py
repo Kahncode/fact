@@ -3,9 +3,10 @@
 from pathlib import Path
 
 import structlog
-from fact.core.activity_contract import RecordOutputInput, RunFinishedInput, RunStartedInput, StepOutcomeInput
+from fact.core.activity_inputs import RecordOutputInput, RunFinishedInput, RunStartedInput
 from fact.core.enums import ChangeSetState, RunEndCause, RunOutcome, StepExecutor, StepOutcome
 from fact.core.run_end import RunEnd
+from fact.core.step_inputs import StepOutcomeInput
 from fact.core.turn_timings import TIMING_EVENT, TurnStart, TurnTimings
 from fact.core.types import PRRef, change_set_output
 from fact.core.version import VERSION

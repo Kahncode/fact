@@ -7,7 +7,7 @@ The worker runs scripts by it (`fact.worker.step_protocol`, `fact.worker.activit
 
 from typing import Any
 
-from fact.core.activity_inputs import ScriptStepInput, StepNotice
+from fact.core.step_inputs import ScriptStepInput, StepNotice
 from fact.core.types import RunOutput
 from pydantic import BaseModel, ConfigDict, Field
 

@@ -13,7 +13,8 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fact.core.activity_contract import PUSH_SECRET_REFUSED, CheckpointInput, CheckpointResult, PushBranchInput
+from fact.core.activity_contract import PUSH_SECRET_REFUSED
+from fact.core.git_inputs import CheckpointInput, CheckpointResult, PushBranchInput
 from fact.core.types import RepoCheckout, WorkspaceHandle
 from fact.worker.activities.push import PushActivities
 from fact.worker.reporting import StepReporter

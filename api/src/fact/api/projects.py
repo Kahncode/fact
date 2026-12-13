@@ -24,13 +24,15 @@ starts and the runners' project list read, give the active projects only; `regis
 from pathlib import Path
 
 from fact.api import organizations
+from fact.core.config_files import ConfigError
 from fact.core.db import byte_order
 from fact.core.enums import ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT, check_chosen_name, factory_ref, is_factory
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository
-from fact.core.project_config import ConfigError, RepositoryConfig, load_project_config
-from fact.core.settings import ProjectRef, Settings, project_path
+from fact.core.project_config import RepositoryConfig, load_project_config
+from fact.core.settings import Settings, project_path
+from fact.core.settings_sections import ProjectRef
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 

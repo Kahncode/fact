@@ -3,18 +3,12 @@
 import asyncio
 
 import pytest
-from fact.core.activity_contract import (
-    CHECKPOINT,
-    RECORD_MESSAGE,
-    WRITE_HANDOFF,
-    CheckpointInput,
-    CheckpointResult,
-    HandoffInput,
-    RecordMessageInput,
-)
-from fact.core.conversation import AuthorType
+from fact.core.activity_contract import CHECKPOINT, RECORD_MESSAGE, WRITE_HANDOFF
+from fact.core.activity_inputs import HandoffInput
+from fact.core.conversation import AuthorType, RecordMessageInput
 from fact.core.enums import RunOutcome
 from fact.core.gates import SessionActionType, SessionPhase, SessionState
+from fact.core.git_inputs import CheckpointInput, CheckpointResult
 from fact.core.types import RunResult
 from gate_harness import until_status
 from plan_env import PROPOSAL, Plan, Planner, _act, _proposals, _start, _waiting

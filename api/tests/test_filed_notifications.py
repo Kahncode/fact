@@ -9,7 +9,8 @@ from fact.api.mirror.issue import Issue
 from fact.api.mirror.store import upsert
 from fact.api.notification_resolve import run_created
 from fact.api.notification_sweep import resolve_stale
-from fact.core.models import MirroredTask, Run
+from fact.core.models import Run
+from fact.core.task_mirror_models import MirroredTask
 from fastapi import FastAPI
 from httpx import AsyncClient
 

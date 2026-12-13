@@ -19,7 +19,8 @@ from datetime import datetime
 from fact.api.mirror.trust import distrust_of
 from fact.core.enums import DEFAULT_SEVERITY, NotificationType, RunOutcome, RunStatus
 from fact.core.holds import NEEDS_HUMAN
-from fact.core.models import MirroredTask, Notification, Project, Run
+from fact.core.models import Notification, Project, Run
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import READY_LABEL
 from fact.core.tasks.issue_trust import describe
 from sqlalchemy import func, or_, select

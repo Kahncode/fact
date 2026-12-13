@@ -12,10 +12,8 @@ from fact.core.activity_contract import (
     RECORD_GATE_OPENED,
     SCRIPT_STEP,
     SEED_HOME,
-    AgentStepInput,
-    GateOpenedInput,
-    ScriptStepInput,
 )
+from fact.core.activity_inputs import GateOpenedInput
 from fact.core.enums import StepOutcome
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.gates import ANSWER_GATE, GateAnswer, GateDecision
@@ -29,6 +27,7 @@ from fact.core.onboarding import (
     SeedHomeInput,
 )
 from fact.core.settings import REPO_ROOT
+from fact.core.step_inputs import AgentStepInput, ScriptStepInput
 from fact.core.types import RunInput, RunResult, StepResult, Task
 from standard_env import WORKFLOW_QUEUE
 from standard_fakes import FakeActivities

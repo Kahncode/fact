@@ -17,7 +17,7 @@ The activity retries an event whole, so every comment of a run event carries its
 again. A run's events that may happen more than once (a second gate, a second change set) add what tells them apart.
 """
 
-from fact.core.activity_contract import ReportStatusInput
+from fact.core.activity_inputs import ReportStatusInput
 from fact.core.holds import HELD_ENDS, NEEDS_HUMAN, held_text
 from fact.core.tasks.base import TaskSource, TaskStatus
 

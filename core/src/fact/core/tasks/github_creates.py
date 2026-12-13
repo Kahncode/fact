@@ -14,7 +14,7 @@ from urllib.parse import quote
 
 import httpx
 from fact.core.github.access import GitHubAccess
-from fact.core.github.app import split_full_name
+from fact.core.github.app_models import split_full_name
 from fact.core.github.authorship import app_bodies, by_app
 from fact.core.github.client import GitHubNotFoundError
 from fact.core.logging import get_logger

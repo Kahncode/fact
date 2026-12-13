@@ -23,12 +23,10 @@ A transient GitHub error is retried by Temporal; bad credentials or a missing PR
 from collections.abc import Awaitable, Callable
 
 import httpx
-from fact.core.activity_contract import (
-    APP_SLUG,
-    COLLECT_COMMENTS,
-    POST_COMMENT,
-    POST_REPLIES,
-    REQUEST_REVIEW,
+from fact.core.activity_contract import APP_SLUG, COLLECT_COMMENTS, POST_COMMENT, POST_REPLIES, REQUEST_REVIEW
+from fact.core.github import GitHubAccess, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
+from fact.core.logging import bind_run, get_logger
+from fact.core.review_inputs import (
     AppSlugInput,
     CollectCommentsInput,
     Comment,
@@ -37,8 +35,6 @@ from fact.core.activity_contract import (
     Reply,
     RequestReviewInput,
 )
-from fact.core.github import GitHubAccess, GitHubError, ScrubbedField, app_bodies, scrubbed_posts
-from fact.core.logging import bind_run, get_logger
 from fact.worker.reviews import collect, paged
 from fact.worker.scrubbed_posts import notify_scrubbed, report_scrubbed
 from temporalio import activity

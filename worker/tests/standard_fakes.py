@@ -24,27 +24,24 @@ from fact.core.activity_contract import (
     TEARDOWN_WORKSPACE,
     WORKSPACE_CHANGED,
     WRITE_HANDOFF,
-    AgentStepInput,
-    FactDirChangedInput,
+)
+from fact.core.activity_inputs import (
     GateAnsweredInput,
     GateOpenedInput,
     HandoffInput,
     NotifyInput,
-    OpenTasks,
-    OpenTasksInput,
     RecordOutputInput,
     ReportStatusInput,
     RunFinishedInput,
     RunSlotInput,
     RunStartedInput,
-    SessionFileInput,
-    ShellStepInput,
-    StepInstructionsInput,
-    StepOutcomeInput,
-    WorkspaceChangedInput,
 )
 from fact.core.enums import StepOutcome
+from fact.core.follow_ups import OpenTasks, OpenTasksInput
 from fact.core.gates import GateDecision
+from fact.core.git_inputs import FactDirChangedInput, WorkspaceChangedInput
+from fact.core.session_inputs import SessionFileInput
+from fact.core.step_inputs import AgentStepInput, ShellStepInput, StepInstructionsInput, StepOutcomeInput
 from fact.core.types import BranchHead, StepResult, WorkspaceHandle, WorkspaceSpec
 from fact.sdk.review_wait import REVIEW_STAGE
 from gate_harness import answer

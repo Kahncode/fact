@@ -16,10 +16,11 @@ import json
 import tempfile
 from pathlib import Path
 
-from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION, SessionFileInput
+from fact.core.activity_contract import RESTORE_SESSION, SAVE_SESSION
 from fact.core.artifacts import scrubbed
 from fact.core.logging import bind_run, get_logger
 from fact.core.secrets import SecretsError
+from fact.core.session_inputs import SessionFileInput
 from fact.worker.harness_files import read_bytes, record_session_files, session_files, write_bytes
 from fact.worker.reporting import StepReporter
 from fact.worker.runners import Runner, RunnerError

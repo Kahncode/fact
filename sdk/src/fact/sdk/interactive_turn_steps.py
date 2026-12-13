@@ -20,12 +20,11 @@ with workflow.unsafe.imports_passed_through():
         RECORD_STEP_OUTCOME,
         RESTORE_SESSION,
         SHELL_STEP,
-        RecordMessageInput,
-        StepOutcomeInput,
     )
-    from fact.core.conversation import AuthorType, MessageSource
+    from fact.core.conversation import AuthorType, MessageSource, RecordMessageInput
     from fact.core.enums import StepOutcome
     from fact.core.gates import SessionAction, SessionPhase, SessionState
+    from fact.core.step_inputs import StepOutcomeInput
     from fact.core.turn_timings import TIMINGS_KEY, TurnTimings
     from fact.core.types import StepResult
     from fact.sdk import interactive_turns as turns

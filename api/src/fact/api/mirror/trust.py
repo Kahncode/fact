@@ -14,7 +14,7 @@ from fact.api.mirror.issue import UNDECIDED, UNTRUSTED, Issue, Trust
 from fact.core.github import GitHubError
 from fact.core.github.app import GitHubApp
 from fact.core.logging import get_logger
-from fact.core.models import MirroredTask
+from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import READY_LABEL
 from fact.core.tasks.issue_trust import Distrust, How, decide, trusted_actors
 

@@ -47,13 +47,14 @@ from fact.api.task_ref import TaskReadError
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
 from fact.core.artifacts import ArtifactStore
+from fact.core.config_files import ConfigError
 from fact.core.enums import StartedBy
 from fact.core.generations import refused_incompatible
 from fact.core.hooks import RouteTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
-from fact.core.project_config import ConfigError, incompatible, project_pool
+from fact.core.project_config import incompatible, project_pool
 from fact.core.settings import Settings
 from fact.core.tasks import is_internal, is_session_task
 from fact.core.tasks.issue_trust import describe

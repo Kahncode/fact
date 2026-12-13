@@ -11,7 +11,8 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from fact.core.classification import Classification, ClassifySignal, Door, Risk, SecurityFinding, SignalName
 from fact.core.enums import StepOutcome
-from fact.core.types import StepResult, cut_text
+from fact.core.payload_text import cut_text
+from fact.core.types import StepResult
 from fact.sdk.failures import CONTEXT_MAX_BYTES
 from fact.sdk.review import Review, review_context
 from pydantic import BaseModel, ConfigDict, Field, ValidationError

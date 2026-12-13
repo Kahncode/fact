@@ -15,7 +15,7 @@ from pathlib import Path
 import httpx
 import pytest
 from fact.core.activity_contract import PREPARE_WORKSPACE, PUSH_BRANCH, TEARDOWN_WORKSPACE
-from fact.core.activity_inputs import PushBranchInput
+from fact.core.git_inputs import PushBranchInput
 from fact.core.github import BotIdentity, GitHubAppConfigError, Installation, InstallationToken
 from fact.core.github import app as github_app
 from fact.core.settings import Settings

@@ -26,12 +26,14 @@ from fact.api.planning_sessions import proposal_discarded
 from fact.api.repository_confirmations import admitted
 from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
 from fact.core.artifacts import ArtifactStore, handoff_key
+from fact.core.config_files import ConfigError
 from fact.core.enums import RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
-from fact.core.project_config import ConfigError, ProjectConfig, RepositoryConfig, project_pool
-from fact.core.settings import ProjectRef, Settings
+from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
+from fact.core.settings import Settings
+from fact.core.settings_sections import ProjectRef
 from fact.core.tasks import branch_name, safe_key
 from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages

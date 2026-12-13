@@ -10,17 +10,8 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fact.core.github import FACT_LABELS, GitHubApp
 from fact.core.github.setup_reads import repository_setup
-from fact.core.repository_setup import (
-    MergePolicy,
-    Read,
-    RepositoryReads,
-    SetupCheckId,
-    SetupStatus,
-    branch_rules,
-    checklist,
-    merge,
-    secret_scanning,
-)
+from fact.core.repository_setup import branch_rules, checklist, merge, secret_scanning
+from fact.core.repository_setup_models import MergePolicy, Read, RepositoryReads, SetupCheckId, SetupStatus
 
 HOME = "acme/app"
 OTHER = "acme/lib"

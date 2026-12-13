@@ -42,9 +42,9 @@ from collections.abc import Sequence
 from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.activity_contract import ReviewEvent
     from fact.core.classification import Classification
     from fact.core.enums import RunEndCause
+    from fact.core.review_inputs import ReviewEvent
     from fact.core.types import CHANGE_SET_KEY, PRRef, RunOutput
     from fact.sdk.base_sync import SYNC_STAGE
     from fact.sdk.change_set_ci import ChangeSetCI, heads

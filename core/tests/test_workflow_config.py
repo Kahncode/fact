@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from fact.core.project_config import ConfigError
+from fact.core.config_files import ConfigError
 from fact.core.workflow_config import load_workflow_configs
 
 
