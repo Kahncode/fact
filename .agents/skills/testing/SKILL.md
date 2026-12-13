@@ -64,7 +64,7 @@ A test gives the same answer on every run, on every OS, under load:
 - A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
 - A worker test that starts Temporal workers on the shared server starts them inside `temporal_env.holding_workers()`, as `standard_harness.workers` does. A test that pytest-timeout fails never leaves its `async with`. The autouse fixture `_no_abandoned_workers` (`worker/tests/conftest.py`) cancels its task, so its workers shut down, and replaces the server. The timed-out test then fails alone, and the next test can still register its workers on the same task queue.
 - A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
-- A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
+- A test that fails once without a code change is flaky: fix its cause, making it deterministic by the rules above. Never delete, skip, mark xfail, loosen its assertions or raise its timeout to make it pass, and never rerun until green: a test goes only when the behaviour it pins is gone (Adjust before adding), never because it is red.
 
 ## Paths
 
