@@ -2092,7 +2092,7 @@ export interface paths {
         put?: never;
         /**
          * Pause
-         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (Resume planning picks it up).
+         * @description Pause the session: a planning session's run ends `stopped` at once, keeping its draft (a message resumes it).
          *
          *     Any other interactive step releases its workspace and slot (the long wait). 409 with the workflow's reason while a
          *     turn runs.
