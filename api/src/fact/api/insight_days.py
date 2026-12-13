@@ -16,8 +16,8 @@ from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from fact.api.insight_schemas import DayActions, DayCost
-from fact.api.run_predicates import counts_for
-from fact.core.enums import NotificationType, StepStatus
+from fact.api.run_predicates import costed_steps, counts_for
+from fact.core.enums import NotificationType
 from fact.core.models import Notification, Run, Step
 from sqlalchemy import or_, select
 
@@ -37,12 +37,7 @@ async def cost_days(session: AsyncSession, window: Window, *, project_id: int | 
     """Sum the known cost of the steps that ended on each day of the window, count those that reported none and their runs."""
     query = (
         select(Step.ended_at, Step.cost_usd, Step.run_id)
-        .where(
-            Step.status == StepStatus.FINISHED,
-            Step.ended_at >= window.start,
-            Step.ended_at < window.end,
-            or_(Step.cost_usd.is_not(None), Step.harness.is_not(None)),
-        )
+        .where(*costed_steps(window.start, window.end))
         .join(Run, Run.id == Step.run_id)
     )
     if project_id is not None:

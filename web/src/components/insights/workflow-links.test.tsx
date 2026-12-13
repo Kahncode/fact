@@ -86,7 +86,7 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
   const time = region("How long a run takes");
   expect(drillOf(time.getByRole("link", { name: "Nov 29, slowest runs first" }))).toEqual({
     ...SCOPE,
-    day: "2026-11-29",
+    ended_day: "2026-11-29",
     sort: "duration",
   });
   expect(drillOf(time.getByRole("link", { name: "Median" }))).toEqual({
@@ -96,7 +96,7 @@ test("the Runs tile, a day's bar or column and a legend entry link to their runs
   const cost = region("What a run costs");
   expect(drillOf(cost.getByRole("link", { name: "Nov 29, most expensive runs first" }))).toEqual({
     ...SCOPE,
-    day: "2026-11-29",
+    ended_day: "2026-11-29",
     sort: "cost",
   });
 

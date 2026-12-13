@@ -19,7 +19,7 @@ from fact.api.insight_stages import stage_insights
 from fact.api.insight_usage import model_usage, token_totals
 from fact.api.insight_versions import History, read_history, version_insights
 from fact.api.insights import Seen, Window, read_runs, run_days
-from fact.api.run_predicates import RunFacts
+from fact.api.run_predicates import RunFacts, ended_between
 from fact.api.run_schemas import ManifestStage
 from fact.core.models import Run, Step
 from sqlalchemy import select
@@ -67,8 +67,7 @@ async def _ended(scope: _Scope) -> Slice:
     query = select(Run).where(
         Run.project_id == scope.project_id,
         Run.workflow_type == scope.workflow_type,
-        Run.ended_at >= scope.window.start,
-        Run.ended_at < scope.window.end,
+        ended_between(scope.window.start, scope.window.end),
     )
     runs = (await scope.session.scalars(query)).all()
     ids = [r.id for r in runs]
