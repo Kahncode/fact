@@ -20,7 +20,7 @@ from typing import Any
 
 import sentry_sdk
 from fact.core.factory_sha import UNKNOWN, factory_sha
-from fact.core.held_secrets import process_held
+from fact.core.held_secrets import given_held, process_held
 from fact.core.secrets import Held, scrub_held
 from fact.core.settings import Settings
 from fact.core.version import VERSION
@@ -89,19 +89,23 @@ def init_error_reports(  # noqa: PLR0913 - every option is keyword-only
     return True
 
 
-def report_errors(settings: Settings, *, dsn: str | None = None, keep: Keep | None = None) -> bool:
+def report_errors(
+    settings: Settings, *, dsn: str | None = None, keep: Keep | None = None, transport: Transport | None = None
+) -> bool:
     """
     Start Sentry from the settings' `sentry` section (the API, the task sync, the control worker); return whether it did.
 
     `dsn` replaces `sentry.dsn` (a runner's, the one the API answered); the environment is `sentry.environment`, else
-    the factory's `env`; the secrets scrubbed are those the settings hold (`process_held`).
+    the factory's `env`; the secrets scrubbed are those the settings hold (`process_held`) and those the process was
+    given since it started (`given_held`: a runner's GitHub tokens, a step's harness secrets). `transport`: tests.
     """
     return init_error_reports(
         dsn or settings.sentry.dsn,
         environment=settings.sentry.environment or settings.env.value,
-        held=lambda: process_held(settings),
+        held=lambda: process_held(settings) | given_held(),
         traces_sample_rate=settings.sentry.traces_sample_rate,
         keep=keep,
+        transport=transport,
     )
 
 

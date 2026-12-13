@@ -7,21 +7,28 @@ never one: fact's code raised it on purpose, a failure the workflow expects and 
 outcome), not a bug. `WorkflowTaskFailures` reports a workflow task that failed (Temporal logs it at `warning`).
 
 The control worker reports from its settings' DSN (`start_control_reports`). A runner reports to the factory it serves:
-it reads the DSN from `GET /api/v1/version`'s `telemetry` unless its `sentry.report_errors` is false
-(`start_runner_reports`), and only fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module
-(`fact_bug`), never one of a project's code, its commands or its agents.
+unless its `sentry.report_errors` is false, `RunnerReports` reads `GET /api/v1/version`'s `telemetry` every
+`upgrade.poll_seconds` (60), as the version follow does, and starts, moves or stops its reports as the DSN answered
+does, so a failed read is tried again and a DSN set on the API reaches running runners within a minute. It reports only
+fact's own bugs: an exception whose innermost in-app frame is a `fact.*` module (`fact_bug`), never one of a project's
+code, its commands or its agents. The secrets it scrubs include those it was given while it runs (`given_held`: its
+runs' GitHub tokens, a step's harness secrets).
 """
 
 import asyncio
+import contextlib
 import logging
 import sys
 from typing import Any
 
 import httpx
 import sentry_sdk
-from fact.core.error_reports import Event, Hint, report_errors, reporting
+from fact.core.error_reports import Event, Hint, close_error_reports, report_errors, reporting
+from fact.core.held_secrets import hold
 from fact.core.logging import get_logger
 from fact.core.settings import Settings
+from fact.worker.run_github import RunGitHub
+from sentry_sdk.transport import Transport
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 from temporalio.worker import ActivityInboundInterceptor, ExecuteActivityInput, Interceptor
@@ -122,25 +129,81 @@ def start_control_reports(settings: Settings) -> bool:
     return True
 
 
-async def start_runner_reports(settings: Settings, http: httpx.AsyncClient) -> bool:
-    """Start a runner's reports to the DSN the API answers, unless `sentry.report_errors` is false; return whether."""
-    if not settings.sentry.report_errors:
-        return False
-    try:
-        response = await http.get(f"{settings.api_url}{VERSION_PATH}")
-        response.raise_for_status()
-        telemetry = response.json().get("telemetry") or {}
-    except (httpx.HTTPError, ValueError, AttributeError) as exc:
-        log.warning("error_reports_not_started", error=str(exc))  # the runner runs on, unreported
-        return False
-    dsn, environment = telemetry.get("sentry_dsn"), telemetry.get("sentry_environment")
-    if not dsn:
-        return False
-    if environment:
-        settings = settings.model_copy(
-            update={"sentry": settings.sentry.model_copy(update={"environment": environment})}
-        )
-    if not report_errors(settings, dsn=dsn, keep=fact_bug):
-        return False
-    report_workflow_task_failures()
-    return True
+class RunnerReports:
+    """
+    A runner's reports, following the DSN `GET /api/v1/version` answers (`telemetry`) at each `check`.
+
+    Started at the first answer with a DSN, started again on another DSN or environment, stopped when the answer has
+    none; a failed read changes nothing and is tried at the next check. Off for good with `sentry.report_errors: false`.
+    """
+
+    def __init__(self, settings: Settings, http: httpx.AsyncClient, transport: Transport | None = None) -> None:
+        self._settings, self._http, self._transport = settings, http, transport
+        self._current: tuple[str, str | None] | None = None  # the DSN and environment it reports to
+
+    @property
+    def on(self) -> bool:
+        return self._current is not None
+
+    async def check(self) -> bool:
+        """Read the API's telemetry and follow it; return whether the runner reports now."""
+        if not self._settings.sentry.report_errors:
+            return False
+        try:
+            response = await self._http.get(f"{self._settings.api_url}{VERSION_PATH}")
+            response.raise_for_status()
+            telemetry = response.json().get("telemetry") or {}
+            wanted = (telemetry.get("sentry_dsn"), telemetry.get("sentry_environment"))
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            log.warning("error_reports_not_read", error=str(exc))  # tried again at the next check
+            return self.on
+        if wanted == self._current or (not wanted[0] and self._current is None):
+            return self.on
+        if self._current is not None:
+            close_error_reports()
+            self._current = None
+        if wanted[0] and self._start(wanted[0], wanted[1]):
+            self._current = (wanted[0], wanted[1])
+        log.info("error_reports_changed", on=self.on)
+        return self.on
+
+    def _start(self, dsn: str, environment: str | None) -> bool:
+        settings = self._settings
+        if environment:
+            settings = settings.model_copy(
+                update={"sentry": settings.sentry.model_copy(update={"environment": environment})}
+            )
+        if not report_errors(settings, dsn=dsn, keep=fact_bug, transport=self._transport):
+            return False
+        report_workflow_task_failures()
+        return True
+
+    async def run(self) -> None:
+        """Check again every `upgrade.poll_seconds` until cancelled (never with `sentry.report_errors: false`)."""
+        if not self._settings.sentry.report_errors:
+            return
+        while True:
+            await asyncio.sleep(self._settings.upgrade.poll_seconds)
+            await self.check()
+
+
+async def start_runner_reports(
+    settings: Settings, http: httpx.AsyncClient, stack: contextlib.AsyncExitStack, run_github: RunGitHub | None
+) -> None:
+    """
+    Report a runner's fact bugs unless turned off, following the API's DSN at once and then every minute.
+
+    The GitHub tokens `run_github` hands out are scrubbed from an event too; `stack` stops both with the runner.
+    """
+    if run_github is not None:
+        stack.callback(hold(run_github.held))
+    reports = RunnerReports(settings, http)
+    await reports.check()
+    following = asyncio.get_running_loop().create_task(reports.run())
+
+    async def stop() -> None:
+        following.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await following
+
+    stack.push_async_callback(stop)

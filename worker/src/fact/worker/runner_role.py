@@ -219,12 +219,12 @@ async def run_runner(generation: str | None = None, options: RunnerOptions | Non
     machine_id = options.machine_id or default_machine_id()
     headers = runner_headers(settings, machine_id)  # each pool's token, never the factory's credential
     async with api_http(settings, HTTP_TIMEOUT_S, headers) as http, AsyncExitStack() as stack:
-        await start_runner_reports(settings, http)  # fact's own bugs to the factory's Sentry, unless turned off
         clients, reissue = await _connect(settings, http, stack)
         holds: dict[str, str] = {}  # a pool held, and why: Docker unavailable on a `docker` pool (no new run then)
         pools = runner_pools(settings, clients, options, generation=generation, holds=holds)
         machine_ = Machine(machine_id, pools.slots, pools=pools.pools)
         run_github = await api_github(http, settings.api_url, settings.github_api_url)  # None: the API has no App
+        await start_runner_reports(settings, http, stack, run_github)  # fact's own bugs to the factory's Sentry
         local = LocalRunner(settings, github=run_github)
         # it acts on its steps' streams at once; it reads the usage endpoint only once it knows it is the newest
         usage = UsageWatch(
