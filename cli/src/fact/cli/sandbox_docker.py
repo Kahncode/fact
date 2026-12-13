@@ -134,6 +134,12 @@ class DockerCli:
         """Every session folder's name in a running shared light container."""
         return self._docker("exec", container, "/bin/sh", "-c", 'ls -1A "$0"', str(SESSIONS))
 
+    def stored_sessions(self, container: str) -> list[str]:
+        """Every session folder's name in a stopped shared light container, listed by a throwaway one sharing its volume."""
+        image = self._docker("inspect", "--format", "{{.Image}}", container)[0]
+        listing = ["--rm", "--volumes-from", container, "--entrypoint", "/bin/sh", image, "-c", 'ls -1A "$0"']
+        return self._docker("run", *listing, str(SESSIONS))
+
     def end_session(self, container: str, folder: str) -> None:
         """End a session's processes and delete its folder in a running shared light container (`END_SESSION`)."""
         self._docker("exec", container, "/bin/sh", "-c", END_SESSION, str(SESSIONS / folder))

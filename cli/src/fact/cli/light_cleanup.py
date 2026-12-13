@@ -7,7 +7,9 @@ anything still left, for the runs `fact.cli.retention.clean_ended_runs` names en
 - a session folder of this machine (`<workspaces_dir>/<run_id>` holding `SESSION_MARKER`), its live processes ended
   first (`fact.core.live_sessions.end_all`);
 - in Docker, a shared light container nothing uses: a stopped one (the runner stopped it, idle, or the machine
-  restarted), with its volume and every folder in it; in a running one, each session folder of an ended run.
+  restarted) whose session folders all belong to ended runs (listed by a throwaway container sharing its volume), with
+  its volume and those folders; in a running one, each session folder of an ended run. A stopped one holding a folder
+  of an open run (a reboot) stays: its runner resumes it.
 
 A running container stays: its runner stops it once idle, and the next cleanup removes it. `fact reset` removes every
 shared light container and its volume. With Docker not running, the Docker part is skipped and said so.
@@ -64,13 +66,12 @@ def _light(docker: DockerCli, report: Report) -> list[LightContainer] | None:
 
 
 def clean_light_containers(report: Report, docker: DockerCli, ended: dict[str, str]) -> None:
-    """Remove each stopped shared light container, and the session folders of ended runs in the running ones."""
+    """Remove each stopped shared light container holding no open run's folder, and ended runs' folders in running ones."""
     found = _light(docker, report)
     for container in found or []:
         label = f"shared light container {container.name}"
         if container.state != "running":
-            why = "no session uses it: it is stopped"
-            report.remove(label, why, _call(partial(docker.remove_light, container.name)))
+            _clean_stopped(report, docker, container.name, ended)
             continue
         try:
             folders = docker.sessions(container.name)
@@ -82,6 +83,23 @@ def clean_light_containers(report: Report, docker: DockerCli, ended: dict[str, s
                 what = f"session folder {folder} in {container.name}"
                 report.remove(what, ended[folder], _call(partial(docker.end_session, container.name, folder)))
         report.keep(label, "it is running: its runner stops it once no session used it for `interactive.idle_stop`")
+
+
+def _clean_stopped(report: Report, docker: DockerCli, name: str, ended: dict[str, str]) -> None:
+    """Remove a stopped shared light container whose folders all belong to ended runs; keep one holding an open chat."""
+    label = f"shared light container {name}"
+    try:
+        folders = docker.stored_sessions(name)
+    except DockerError as exc:
+        report.keep(label, f"its session folders cannot be listed ({exc})")
+        return
+    if open_ := [folder for folder in folders if folder not in ended]:
+        report.keep(
+            label, f"it is stopped but holds folders of runs not ended ({', '.join(open_)}): its runner resumes them"
+        )
+        return
+    why = "no session uses it: it is stopped and holds no open run's folder"
+    report.remove(label, why, _call(partial(docker.remove_light, name)))
 
 
 def reset_light_containers(report: Report, docker: DockerCli) -> None:

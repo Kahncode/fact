@@ -10,6 +10,7 @@ from fact.core.light_sandbox import SESSION_MARKER
 from fact.core.settings import Settings
 
 STOPPED, RUNNING = "fact-light-acme.docker-0123", "fact-light-acme.docker-4567"
+REBOOTED = "fact-light-acme.docker-89ab"  # stopped by a reboot, an open chat's folder in it
 ENDED = {"run-ended": "run run-ended has ended"}
 
 
@@ -20,8 +21,9 @@ class FakeDocker(DockerCli):
         self.light = [
             LightContainer(STOPPED, "acme/docker", "exited"),
             LightContainer(RUNNING, "acme/docker", "running"),
+            LightContainer(REBOOTED, "acme/docker", "exited"),
         ]
-        self.folders = {RUNNING: ["run-ended", "run-open"]}
+        self.folders = {STOPPED: ["run-ended"], RUNNING: ["run-ended", "run-open"], REBOOTED: ["run-ended", "run-open"]}
 
     def check(self) -> None:
         pass
@@ -30,7 +32,15 @@ class FakeDocker(DockerCli):
         return list(self.light)
 
     def sessions(self, container: str) -> list[str]:
+        assert self._state(container) == "running"
         return list(self.folders[container])
+
+    def stored_sessions(self, container: str) -> list[str]:
+        assert self._state(container) != "running"
+        return list(self.folders[container])
+
+    def _state(self, name: str) -> str:
+        return next(c.state for c in self.light if c.name == name)
 
     def end_session(self, container: str, folder: str) -> None:
         self.folders[container].remove(folder)
@@ -65,12 +75,14 @@ def test_dry_run_lists_an_unused_shared_container_and_leftover_folders_and_remov
 
     lines = _clean(settings, docker, dry_run=True)
 
-    assert f"would remove shared light container {STOPPED}: no session uses it: it is stopped" in lines
+    stopped = f"would remove shared light container {STOPPED}: no session uses it: it is stopped and holds no open run's folder"
+    assert stopped in lines
     assert f"would remove session folder {leftover}: run run-ended has ended" in lines
     assert f"would remove session folder run-ended in {RUNNING}: run run-ended has ended" in lines
-    assert not any("run-other" in line or "run-open" in line for line in lines)
+    removals = [line for line in lines if line.startswith("would remove")]
+    assert not any(name in line for line in removals for name in ("run-other", "run-open", REBOOTED))
     assert leftover.is_dir()
-    assert [c.name for c in docker.light] == [STOPPED, RUNNING]
+    assert [c.name for c in docker.light] == [STOPPED, RUNNING, REBOOTED]
     assert docker.folders[RUNNING] == ["run-ended", "run-open"]
 
 
@@ -83,8 +95,9 @@ def test_cleanup_removes_what_nothing_uses_and_keeps_the_running_container_and_o
 
     assert not leftover.exists()
     assert (settings.workspaces_dir / "run-other").is_dir()  # not a chat's: left for a person
-    assert [c.name for c in docker.light] == [RUNNING]
+    assert [c.name for c in docker.light] == [RUNNING, REBOOTED]  # REBOOTED holds an open chat's folder
     assert docker.folders[RUNNING] == ["run-open"]
+    assert docker.folders[REBOOTED] == ["run-ended", "run-open"]
 
 
 def test_reset_removes_every_shared_container() -> None:
