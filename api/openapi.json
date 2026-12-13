@@ -15255,7 +15255,7 @@
     },
     "/api/v1/runs/{run_id}/messages/{key}": {
       "put": {
-        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.",
+        "description": "Add a message to the run's task's conversation, once per key: recording it again returns the first.\n\nA new message is its run's change hint on `/stream`: the conversation is read again (no hint otherwise reaches it\nonce the session waits).",
         "operationId": "record_message_api_v1_runs__run_id__messages__key__put",
         "parameters": [
           {
