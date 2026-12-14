@@ -17,6 +17,7 @@ import {
   projectTaskRoute,
   projectTasksRoute,
 } from "@/project-routes";
+import { IMPROVE_ROUTES } from "@/improve-routes";
 import { rootRoute } from "@/root-route";
 import { homeSearch } from "@/route-search";
 import { AdminPage } from "@/routes/admin";
@@ -136,6 +137,7 @@ export const routeTree = rootRoute.addChildren([
     projectRunsRoute,
     projectRunRoute,
     projectInsightsRoute,
+    ...IMPROVE_ROUTES,
     projectSettingsRoute,
     projectOnboardingRoute,
   ]),

@@ -30,7 +30,15 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
     "Your access comes from GitHub: write access to its repository lets you act here.",
   );
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
-  await expect(tabs(page)).toHaveText(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
+  await expect(tabs(page)).toHaveText([
+    "Home",
+    "Inbox",
+    "Chats",
+    "Tasks",
+    "Runs",
+    "Insights",
+    "Improve",
+  ]);
   await page.goto("/projects/vault/tasks");
   const newTask = page.getByRole("button", { name: "New task" });
   await expect(newTask).toBeDisabled();
@@ -73,7 +81,15 @@ test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
 test("a member acts on vault: the Inbox, New task on, no Settings", async ({ page, seededApi }) => {
   await signInAs(page, "member", seededApi);
   await page.goto("/projects/vault");
-  await expect(tabs(page)).toHaveText(["Home", "Inbox", "Chats", "Tasks", "Runs", "Insights"]);
+  await expect(tabs(page)).toHaveText([
+    "Home",
+    "Inbox",
+    "Chats",
+    "Tasks",
+    "Runs",
+    "Insights",
+    "Improve",
+  ]);
   await page.goto("/projects/vault/tasks");
   await expect(page.getByRole("button", { name: "New task" })).toBeEnabled();
   await expect(page.getByRole("status").filter({ hasText: "Read only." })).toHaveCount(0);
@@ -92,6 +108,7 @@ test("an admin of vault has Settings and its Danger zone", async ({ page, seeded
     "Tasks",
     "Runs",
     "Insights",
+    "Improve",
     "Settings",
   ]);
   await tabs(page).filter({ hasText: "Settings" }).click();

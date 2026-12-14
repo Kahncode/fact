@@ -11,7 +11,8 @@ import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Chats, signed in; Settings, admin. */
+/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Chats and Improve, signed in; Settings,
+ *  admin. */
 interface Tab {
   label: string;
   to: string;
@@ -31,6 +32,13 @@ const TABS: readonly Tab[] = [
     to: "/projects/$project/insights",
     exact: false,
     icon: "insights",
+  },
+  {
+    label: "Improve",
+    to: "/projects/$project/improve",
+    exact: false,
+    icon: "improve",
+    needs: "signedIn",
   },
   {
     label: "Settings",

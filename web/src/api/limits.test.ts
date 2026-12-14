@@ -8,6 +8,9 @@ import { LIMITS } from "@/api/limits";
 
 /** The source files whose field uses `LIMITS.<schema>.<field>`. */
 const TYPED: Record<string, string[]> = {
+  "BenchmarkAdd.body": ["/src/components/improve/add-benchmark.tsx"],
+  "BenchmarkAdd.task_key": ["/src/components/improve/add-benchmark.tsx"],
+  "BenchmarkAdd.title": ["/src/components/improve/add-benchmark.tsx"],
   "DropIn.note": ["/src/components/tasks/drop-task.tsx"],
   "EditIn.message": ["/src/components/plan/edit-parts.tsx"],
   "GateAnswerIn.note": ["/src/lib/gate-note.ts"],
@@ -31,12 +34,8 @@ const TYPED: Record<string, string[]> = {
 /** Limited fields no person types in the UI: picked, fixed, or sent by a runner, the worker or the service. */
 const NOT_TYPED = new Set([
   "BaseTokenIn.repository", // a runner's
-  // the benchmark routes have no UI yet (the Benchmarks view, in the Improve tab, comes later): move these to TYPED with it
-  "BenchmarkAdd.body",
-  "BenchmarkAdd.task_key",
-  "BenchmarkAdd.title",
-  "BenchmarkCompareAsk.experiment",
-  "BenchmarkCompareAsk.task_key",
+  "BenchmarkCompareAsk.experiment", // picked from the declared experiments
+  "BenchmarkCompareAsk.task_key", // the Benchmarks view's own
   "BenchmarkRunAsk.task_key",
   "Closing.reason", // the worker's
   "ExposureIn.stage", // the worker's

@@ -21,7 +21,8 @@ they are stored as the worker would store them, all of workflow `standard`: a fa
 with a PR to review (`prs_ready`), a running one of `gh:example/demo#2` waiting at a gate (`gate_waiting`), one whose checks looped, and one
 running its agent step, whose output a scenario appends to (`seeded_live`), and the onboarding project `widgets`, its
 run in `_factory` waiting at `review` (`seeded_onboarding`), after a history of finished runs over two
-workflow versions on past days, for the workflow dashboard (`seeded_history`). The project's tasks are the fake GitHub's
+workflow versions on past days, for the workflow dashboard (`seeded_history`), and the Improve tab's benchmark tasks,
+experiments and scorers (`seeded_improve`). The project's tasks are the fake GitHub's
 issues of `example/demo`, mirrored at the start. There is no Temporal: a stand-in answers a gate as the run's workflow and worker would
 (`SeededTemporal`), ending its step, which resolves its notification, answers the status query with an empty status,
 and accepts a start, whose run stays queued (an onboarding run is recorded started at `detect`, a planning run waiting in
@@ -44,6 +45,7 @@ from pathlib import Path
 
 import seeded_edit
 import seeded_github
+import seeded_improve
 import seeded_onboarding
 import seeded_planning
 import seeded_roles
@@ -94,6 +96,8 @@ def write_template(template: Path, *, bare: bool = False) -> None:
     ensure_local_token(settings)
     seeded_github.install(PROJECT_YAML)
     cookies = {} if bare else asyncio.run(seed(settings))
+    if not bare:
+        asyncio.run(seeded_improve.seed_improve(settings))
     seeded_roles.write_roles(template / TEMPLATE_ROLES, cookies)
     config.unlink()
 

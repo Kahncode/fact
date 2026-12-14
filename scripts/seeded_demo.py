@@ -85,6 +85,15 @@ task_source:
   repo: example/{PROJECT}
 workflows:
   plan: plan
+experiments:
+  verify_tool:
+    description: Give implement a verify tool that runs lint and tests in its session, to cut checks fixes.
+    scorers: [code_quality]
+    variants:
+      tool: {{probability: 0.5}}
+benchmarks:
+  repetitions: 2
+  scorers: [code_quality]
 """
 WORKFLOW_PY = """from fact.sdk import ChangeSet, Workflow, workflow
 

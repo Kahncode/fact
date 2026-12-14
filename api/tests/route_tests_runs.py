@@ -74,6 +74,9 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_score_targets.test_score_targets_say_where_each_runs_result_is_and_scores_name_the_scoring_run",
         "test_score_targets.test_score_targets_are_empty_for_a_run_that_scores_nothing",
     ],
+    ("/api/v1/projects/{project}/scorers", "GET"): [
+        "test_experiments.test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost",
+    ],
     ("/api/v1/projects/{project}/scorers/{name}/score", "POST"): [
         "test_start_next_scoring.test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_another",
     ],
