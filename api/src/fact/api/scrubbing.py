@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, UOWTransaction
 # `table.column` of what agents and people wrote
 SCRUBBED = frozenset({
     "audit_log.detail",  # a person's gate note, instructions, a stop reason
+    "factory_halt.reason",  # a person's reason for halting the factory
     "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
@@ -50,6 +51,7 @@ EXEMPT: dict[str, str] = {
     "audit_log.action": _ENUM,
     "audit_log.subject": _ID,
     "chat_reads.task_key": _ID,
+    "factory_halt.set_by": _LOGIN,
     "factory_versions.factory_sha": "a git SHA",
     "factory_versions.fact_version": "fact's version",
     "github_dispatches.run_id": _ID,

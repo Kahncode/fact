@@ -2137,6 +2137,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HaltOut": {
+        "description": "The factory's halt: since when, who set it and why.",
+        "properties": {
+          "halted_at": {
+            "format": "date-time",
+            "title": "Halted At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "halted_at",
+          "set_by",
+          "reason"
+        ],
+        "title": "HaltOut",
+        "type": "object"
+      },
       "Headline": {
         "description": "The headline numbers and the same over the previous window, or over the previous version's runs.",
         "properties": {
@@ -2275,7 +2300,8 @@
           "runners",
           "pool_paused",
           "incompatible",
-          "factory"
+          "factory",
+          "halted"
         ],
         "title": "Hold",
         "type": "string"
@@ -2492,6 +2518,21 @@
           "expires_at"
         ],
         "title": "IssuedToken",
+        "type": "object"
+      },
+      "KillSwitchIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "KillSwitchIn",
         "type": "object"
       },
       "LabelAction": {
@@ -7663,6 +7704,26 @@
         "title": "RunsHeld",
         "type": "object"
       },
+      "RunsStopped": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/StopFailed"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "title": "RunsStopped",
+        "type": "object"
+      },
       "SchedulerPreview": {
         "properties": {
           "pools": {
@@ -8264,6 +8325,16 @@
             "default": false,
             "title": "Factory Admin",
             "type": "boolean"
+          },
+          "halt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HaltOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "anyOf": [
@@ -9620,6 +9691,24 @@
           }
         },
         "title": "StepUpdate",
+        "type": "object"
+      },
+      "StopFailed": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "error"
+        ],
+        "title": "StopFailed",
         "type": "object"
       },
       "StopIn": {
@@ -11879,6 +11968,139 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/halt": {
+      "delete": {
+        "description": "Release the halt, then fill every pool; nothing when the factory is not halted.",
+        "operationId": "release_halt_api_v1_admin_halt_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Halt"
+      },
+      "get": {
+        "description": "Return the factory's halt: since when, who set it and why; null while it is not halted.",
+        "operationId": "read_halt_api_v1_admin_halt_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HaltOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Halt Api V1 Admin Halt Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Halt"
+      },
+      "put": {
+        "description": "Halt the factory: nothing new starts and no slot is granted until it is released.",
+        "operationId": "halt_api_v1_admin_halt_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaltOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Halt"
+      }
+    },
+    "/api/v1/admin/runs/stop": {
+      "post": {
+        "description": "Stop every open run gracefully, as Stop does one, with the reason; answer the runs asked and those refused.\n\nAccepted, not done: each run's own worker handles its cancellation (checkpoint, handoff note, teardown) and its task\nis held as a stopped run's. One that does not end can then be terminated with Stop's \"Terminate at once\".",
+        "operationId": "stop_all_api_v1_admin_runs_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsStopped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop All"
+      }
+    },
     "/api/v1/artifact-urls": {
       "post": {
         "description": "Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.\n\nAnother pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:\nthe URL is its own credential.",

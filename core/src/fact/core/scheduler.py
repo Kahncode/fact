@@ -49,6 +49,7 @@ class Hold(StrEnum):
     # a factory problem refuses its project (a runner pool the factory lacks, a `fact` range only a newer fact
     # satisfies): no change in the project fixes it, whoever runs the factory does (its card is on Home)
     FACTORY = "factory"
+    HALTED = "halted"  # a factory admin halted the factory (`fact.api.factory_halt`): nothing new starts until released
 
 
 class _Model(BaseModel):
