@@ -1,15 +1,18 @@
 import * as Sentry from "@sentry/react";
 import { QueryClient } from "@tanstack/react-query";
 import { http as raw, HttpResponse } from "msw";
-import { expect, test } from "vitest";
+import { afterEach, expect, test } from "vitest";
 
 import { api } from "@/api/client";
 import { startErrorReports } from "@/lib/error-reports";
 import { NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
-// One file runs in its own module scope, so Sentry's global client starts here unset. The tests run in order: the first
-// checks that nothing starts without a DSN, the second starts it.
+// Each test starts with Sentry unset: whatever a test started is closed and dropped after it.
+afterEach(async () => {
+  await Sentry.close();
+  Sentry.getCurrentScope().setClient(undefined);
+});
 
 const DSN = "https://public@sentry.example/1";
 
