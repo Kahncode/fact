@@ -1,5 +1,6 @@
 import pytest
 from fact.core.enums import ChangeSetState, RunOutcome, StepOutcome
+from fact.core.run_output_keys import change_set_output
 from fact.core.types import (
     SUMMARY_MAX_BYTES,
     PRRef,
@@ -8,7 +9,6 @@ from fact.core.types import (
     RunResult,
     StepResult,
     Task,
-    change_set_output,
 )
 from pydantic import ValidationError
 from temporalio.contrib.pydantic import pydantic_data_converter
