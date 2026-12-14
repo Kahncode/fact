@@ -20,6 +20,7 @@ way out (task write-backs) is not retried.
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import save_output
@@ -166,6 +167,7 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
+    await analytics_runs.run_ended(session, run, was)
     await session.commit()
     return True
 

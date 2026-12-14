@@ -313,6 +313,14 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
+| `FACT_SENTRY__DSN` | optional: the Sentry project's DSN (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to Sentry. Public by design: `GET /api/v1/version` answers it, so the runners report there too |
+| `SENTRY_AUTH_TOKEN` | optional, a secret: a Sentry organization auth token (Sentry and PostHog, below), a build argument: the UI's build uploads its source maps for the release with it, so the UI's stack traces read as source, and serves none. Add it to the file first, in `API_SECRETS` (`preserve()`), then set it in Railway. Without it the UI builds as before and uploads nothing |
+| `FACT_POSTHOG__API_KEY` | optional: the PostHog project's key (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to PostHog and no client is created. Public by design, answered by `GET /api/v1/version`, which configures the UI's pageviews |
+| `FACT_POSTHOG__HOST` | optional: PostHog's host, `https://eu.i.posthog.com`; add it to the file first |
+
+`sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and activities
+traced) are in `fact.production.yaml`; `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` would override
+them.
 
 The API holds no harness secret, not even Claude Code's token: a GitHub runners job's credentials are only its run's
 Temporal JWT and run token. The secrets a project's harnesses reference (`secret("NAME")` in its `.fact/workflows/`,
@@ -337,6 +345,7 @@ In the file, nothing to set:
 | `FACT_SERVICE_TOKEN` | `${{api.FACT_SERVICE_TOKEN}}` |
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
+| `FACT_SENTRY__DSN` | optional, `${{api.FACT_SENTRY__DSN}}`: its errors to Sentry, and the `control-worker` monitor's check-ins (Sentry and PostHog, below); add it to the file first |
 
 It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database. Its image is a
 supervisor (`fact control`) that follows the API's version (`GET /api/v1/version`, every minute): it clones fact from
@@ -360,6 +369,9 @@ In the file, nothing to set:
 | `FACT_SERVICE_TOKEN` | `${{api.FACT_SERVICE_TOKEN}}` (it forwards its change hints to the API's `/stream`) |
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
+| `FACT_SENTRY__DSN` | optional, `${{api.FACT_SENTRY__DSN}}`: its errors to Sentry, and the `sync` monitor's check-ins (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__API_KEY` | optional, `${{api.FACT_POSTHOG__API_KEY}}`: the product events of what the pass records (runs ended, change sets merged after their run) to PostHog (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__HOST` | optional, `${{api.FACT_POSTHOG__HOST}}`; add it to the file first |
 
 A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
 
@@ -384,6 +396,45 @@ It has no Railway domain and no TCP proxy: `cloudflared` is the only way in.
 
 It runs `cloudflared tunnel --no-autoupdate run`, dialing out to Cloudflare, so it needs no domain and no TCP proxy.
 Until `TUNNEL_TOKEN` is set it fails to start, as `temporal` does before its certificate.
+
+### Sentry and PostHog
+
+fact's own bugs go to Sentry, and product analytics to PostHog (`docs/spec/10-observability.md`, Errors, monitors and
+alerts, and Product analytics); both are off until their keys are set, and both sit in the EU. Done once, by a person
+(the task "Set up Sentry and PostHog"):
+
+1. **Sentry:** create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN
+   (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `control-worker` and `sync`
+   (above). Once deployed, the API, the control worker and the task sync report their unexpected exceptions, each
+   tagged with its `run_id`, `request_id`, project and workflow where they apply, with no local variables, bodies or
+   headers and every held secret scrubbed; a runner reports fact's own bugs to it too (step 12).
+   The web UI reports to the same DSN, which it reads from `GET /api/v1/version`: uncaught errors, unhandled
+   rejections and API calls that failed with a 5xx or a network error, each tagged with its method, route and the
+   response's `X-Request-ID` (`web/src/lib/error-reports.ts`). For readable stack traces, create an organization
+   auth token (**Settings > Developer Settings > Organization Tokens**; it names the organization and its region, and
+   may upload source maps and create releases) and set it as `SENTRY_AUTH_TOKEN` on `api` (above): the image's UI
+   build uploads the source maps to the project `fact` for the release and keeps them out of the image. A failed
+   upload only warns in the build log.
+2. **Cron monitors**: nothing to create. The task sync checks in to `sync` at each pass's start and end, and the current
+   control worker to `control-worker` every 5 minutes once Temporal answered; each check-in declares its monitor
+   (`sync`: hourly, as Railway's cron, late after 10 minutes, at most 60 minutes a pass; `control-worker`: every 5
+   minutes, missed after 15), so both appear in **Crons** after the first deploy with the DSN.
+3. **Uptime monitor** on the API: **Alerts > Uptime Monitors > Add**, URL `https://api.sofact.dev/health`, method `GET`,
+   interval 1 minute, environment `production`. Sentry retries a failure before it calls the API down.
+4. **The alert rule**: monitors are the only thing that alerts (no rule on new errors, regressions or spikes). In
+   **Alerts > Create Alert**, for the uptime monitor and for each cron monitor (`sync`, `control-worker`), notify the
+   factory's admins by email when it goes down and when it recovers; remove the issue alert rule Sentry creates with a
+   new project, so a new error emails no one.
+5. **PostHog:** create a project in the EU cloud; its project API key is `FACT_POSTHOG__API_KEY` and the host
+   `https://eu.i.posthog.com` is `FACT_POSTHOG__HOST`, both on `api`, referenced by `sync` (above). `GET /api/v1/version`
+   answers them (`telemetry`) for the UI. In the project's settings: turn on **Cookieless server hash mode** (a signed-out
+   viewer of a public project is counted without cookies, and PostHog drops such events otherwise), add the group type
+   `project` (**Group analytics**: every event's group is its project's id), and leave autocapture, heatmaps, session
+   replay and surveys off (the UI turns them off too). The API and the task sync send the catalog's events
+   (`docs/spec/10-observability.md`, Product analytics), each person fact's user id; the UI sends pageviews by route
+   template. The app's privacy notice (`/privacy`) says what both services receive.
+
+Then add the variables to `.railway/railway.py`, apply (step 4) and set their values in Railway.
 
 ## 7. Cloudflare: DNS and Access
 
@@ -554,6 +605,12 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    revoked the API refuses each of its calls (401): create another (step 10).
 5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
+6. Error reports: the runner reports fact's own bugs (an activity exception whose innermost in-app frame is a `fact.*`
+   module, never a step's typed outcome nor anything of a project's code, commands or agents) to the factory's Sentry,
+   whose DSN it reads from `GET /api/v1/version`'s `telemetry` every minute (a DSN set or removed on the API reaches it
+   within a minute). `sentry.report_errors: false` in its
+   `fact.yaml` (or `FACT_SENTRY__REPORT_ERRORS=false` in its `.env`) turns them off; `fact runner status` says whether
+   they are on.
 
 A first run: **Run now** on a task of the project (its Tasks tab); its run page shows the steps the runner runs.
 

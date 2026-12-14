@@ -19,6 +19,7 @@ export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
   "runner_problem",
   "pool_paused",
   "project_paused",
+  "default_branch_red",
 ]);
 
 /** The need a Needs you card is about, for its icon and its line's first words (`NeedsYou` provides it). */

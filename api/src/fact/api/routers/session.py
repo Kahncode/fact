@@ -48,6 +48,7 @@ class SessionOut(BaseModel):
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
     factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
     halt: HaltOut | None = None  # the factory's halt (the kill switch): every page shows it in a banner
+    user_id: int | None = None  # fact's id of the person (`users.id`), the UI's analytics person; None for the service
 
 
 class SupabaseJwt(Requires):
@@ -98,6 +99,7 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
         provider=identity.provider,
         factory_admin=is_factory_admin(request.state.viewer),
         halt=await factory_halt.read(session),
+        user_id=request.state.viewer.user_id,
     )
 
 

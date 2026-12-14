@@ -60,6 +60,7 @@ class Issue:
     relations: bool = False  # whether `parent`, `sub_issues` and `blockers` were read
     body: str = ""  # its body, with `\n` line endings; a PR's is not read
     history: IssueHistory | None = None  # read by GraphQL, for its trust
+    created_at: datetime | None = None  # when it was opened in the tracker
     trust: Trust | None = None  # None: not judged (a REST read, or not `fact:ready`): the row's is not decided
 
     @property
@@ -99,6 +100,7 @@ def from_rest(issue: dict[str, Any], repo: str) -> Issue:
         is_pr=pr is not None,
         closed_at=_time(issue.get("closed_at")) if state == "closed" else None,
         body=body,
+        created_at=_time(issue.get("created_at")),
     )
 
 
@@ -154,4 +156,5 @@ def from_graphql(node: dict[str, Any]) -> Issue:
         relations=True,
         body=body,
         history=IssueHistory.parse(node) if not is_pr and "author" in node else None,
+        created_at=_time(node.get("createdAt")),
     )

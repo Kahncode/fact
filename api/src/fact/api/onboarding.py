@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import organizations
+from fact.api import analytics_tasks, organizations
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
@@ -185,6 +185,9 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
         delete(Repository).where(Repository.project_id == project.id, Repository.full_name.not_in(names))
     )
     await set_repositories(session, project, config.repositories)
+    if project.status != ProjectStatus.ACTIVE:  # its first activation, the onboarding funnel's end
+        task = await find(session, task_key(project.name))
+        await analytics_tasks.project_activated(session, project, task.onboarding_choices if task else None)
     project.status = ProjectStatus.ACTIVE
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))

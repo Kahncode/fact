@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   runner_problem: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
   pool_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
   project_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
+  default_branch_red: { icon: "failed", tone: "bg-status-waiting/15 text-status-waiting" },
 };
 
 /** An unknown notification type's icon. */
@@ -145,6 +146,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   runner_problem: "Runner problem",
   pool_paused: "Pool paused",
   project_paused: "Project paused",
+  default_branch_red: "Default branch red",
 };
 
 /**

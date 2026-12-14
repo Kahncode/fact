@@ -26,7 +26,7 @@ fragment Ref on Issue {{ {_REF} }}
 fragment Item on Node {{
   __typename
   ... on Issue {{
-    id number title state stateReason updatedAt closedAt body
+    id number title state stateReason createdAt updatedAt closedAt body
     repository {{ nameWithOwner }}
     labels(first: 100) {{ nodes {{ name }} }}
     parent {{ ...Ref }}

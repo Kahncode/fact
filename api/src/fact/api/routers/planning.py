@@ -20,7 +20,7 @@ one closed again.
 
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import analytics_tasks, audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_project, by_task
@@ -39,6 +39,7 @@ from fact.api.projects import registered_ref
 from fact.api.routers.run_start import RunStart, RunStarted, start_task
 from fact.core.conversation import MESSAGE_MAX_CHARS
 from fact.core.logging import get_logger
+from fact.core.models import Run
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import is_session_task, parse_key
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -103,6 +104,8 @@ async def new_session(project: str, body: SessionIn, request: Request, session: 
     await _known(session, project)
     started = await _start_new(request, session, project, body.message)
     await audit.record(session, request, "task.new", started.key, detail={"run_id": started.run.run_id})
+    if (run := await session.get(Run, started.run.run_id)) is not None:  # its first message
+        await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id, first=True)
     await session.commit()
     return started
 
@@ -159,5 +162,7 @@ async def plan_task(
     else:
         started = await _resume(request, session, project, row, message)
     await audit.record(session, request, "task.plan", started.key, detail={"run_id": started.run.run_id, "from": key})
+    if message and (run := await session.get(Run, started.run.run_id)) is not None:  # a draft resumed by a message
+        await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id, first=True)
     await session.commit()
     return started

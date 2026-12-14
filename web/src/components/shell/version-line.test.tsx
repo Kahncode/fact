@@ -4,13 +4,19 @@ import { expect, test } from "vitest";
 import { VersionLine } from "@/components/shell/version-line";
 import { renderWithQuery } from "@/test/render";
 import { http, server } from "@/test/server";
+import { NO_TELEMETRY } from "@/test/fixtures";
 
 const API_SHA = "a".repeat(40);
 
 function serve() {
   server.use(
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.4.2", factory_sha: API_SHA, open: [] }),
+      response(200).json({
+        fact_version: "0.4.2",
+        factory_sha: API_SHA,
+        open: [],
+        telemetry: NO_TELEMETRY,
+      }),
     ),
   );
 }

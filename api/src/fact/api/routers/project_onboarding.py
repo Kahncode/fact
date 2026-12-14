@@ -23,7 +23,7 @@ is free again. The run and the task belong to the factory project, so they stay.
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import analytics_tasks, audit
 from fact.api.auth import SERVICE, USER
 from fact.api.auth.policy import home_admin, project, service
 from fact.api.auth.resolvers import by_project
@@ -150,6 +150,7 @@ async def create_project(body: ProjectCreate, request: Request, session: Session
     key = (await open_task(session, body.name, body.home, body.choices)).key
     detail = {"home": body.home, "choices": body.choices.model_dump(mode="json")}
     await audit.record(session, request, "project.create", body.name, project=project, detail=detail)
+    analytics_tasks.project_registered(session, project, viewer.user_id, body.choices)
     await session.commit()
     out = await project_out(session, project, viewer, settings)
     run_id, error = await _start(request, session, key)

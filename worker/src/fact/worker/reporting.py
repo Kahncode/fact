@@ -28,6 +28,7 @@ import httpx
 from fact.core.artifacts import step_key
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ScrubbedField, scrubbed_posts
+from fact.core.held_secrets import hold
 from fact.core.http_retry import WORKER_POLICY, RetryPolicy
 from fact.core.logging import bind_run, get_logger
 from fact.core.payload_text import limit_text
@@ -220,6 +221,7 @@ class StepReporter(StepApi):
         if ctx.step_id is not None:
             ctx.live_output = self._live(ctx)
             ctx.live = asyncio.create_task(ctx.live_output.run())
+        release = hold(ctx.held_now)  # what the step holds is scrubbed from a Sentry event too while it runs
         try:
             with bind_run(run_id, ctx.step_id), scrubbed_posts() as ctx.scrubbed:
                 try:
@@ -239,6 +241,7 @@ class StepReporter(StepApi):
                 finally:
                     await self._finalize(ctx, started)
         finally:
+            release()
             ctx.close_log()
 
     async def open_step(

@@ -2,8 +2,11 @@
 The secrets a process holds, by name: what the scrub on write (`fact.core.secrets`) replaces as exact values.
 
 `held_from_settings(settings)` reads them from the settings; `process_held()`: what this process holds, read once.
+What a process is given while it runs (a runner's GitHub tokens, a step's harness secrets) it adds with `hold`, and
+`given_held()` returns it: Sentry's scrubber reads both (`fact.core.error_reports`).
 """
 
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
@@ -66,3 +69,27 @@ def process_held(settings: Settings | None = None) -> dict[str, str]:
     if _process_held is None or _process_held[0] is not s:
         _process_held = (s, held_from_settings(s))
     return dict(_process_held[1])
+
+
+type Giver = Callable[[], Mapping[str, str]]
+
+_givers: list[Giver] = []  # what the process was given while it runs, read at each call of `given_held`
+
+
+def hold(giver: Giver) -> Callable[[], None]:
+    """Add the secrets `giver` returns (read at each `given_held`) to what this process holds; return their removal."""
+    _givers.append(giver)
+
+    def release() -> None:
+        if giver in _givers:
+            _givers.remove(giver)
+
+    return release
+
+
+def given_held() -> dict[str, str]:
+    """Return every secret this process was given while it runs (`hold`), by name."""
+    held: dict[str, str] = {}
+    for giver in _givers:
+        held |= dict(giver())
+    return held

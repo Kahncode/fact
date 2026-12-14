@@ -2999,7 +2999,7 @@ export interface paths {
         };
         /**
          * Get Version
-         * @description Return the API's fact version and factory SHA, and every version with open runs, oldest first.
+         * @description Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.
          */
         get: operations["get_version_api_v1_version_get"];
         put?: never;
@@ -4402,7 +4402,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -4824,7 +4824,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -6284,6 +6284,8 @@ export interface components {
             name?: string | null;
             /** Provider */
             provider?: string | null;
+            /** User Id */
+            user_id?: number | null;
         };
         /**
          * SessionPhase
@@ -7089,6 +7091,23 @@ export interface components {
              */
             runs: number;
         };
+        /**
+         * TelemetryOut
+         * @description Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.
+         *
+         *     A runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to
+         *     PostHog.
+         */
+        TelemetryOut: {
+            /** Posthog Api Key */
+            posthog_api_key: string | null;
+            /** Posthog Host */
+            posthog_host: string | null;
+            /** Sentry Dsn */
+            sentry_dsn: string | null;
+            /** Sentry Environment */
+            sentry_environment: string | null;
+        };
         /** TemporalTokenOut */
         TemporalTokenOut: {
             /**
@@ -7266,6 +7285,7 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+            telemetry: components["schemas"]["TelemetryOut"];
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {

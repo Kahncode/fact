@@ -169,18 +169,20 @@ async def test_every_workspace_step_of_a_run_goes_to_the_machine_that_prepared_i
     env = await time_skipping_env()
     events: list[tuple[str, str]] = []
     a, b = Machine("a", events), Machine("b", events)
-    async with runners(env.client, [a, b], tmp_path):
-        first = await _start(env.client, "r1")
-        await _until_prepared(first)  # one machine holds its only slot: the other takes the second run
-        second = await _start(env.client, "r2")
-        try:
-            await _until_prepared(second)
-            for handle in (first, second):
-                await handle.signal(StickyRun.go)
-            await asyncio.gather(first.result(), second.result())
-        finally:
-            for handle in (first, second):
-                await terminate_if_running(handle)
+    # no timer anywhere: awaiting a result must not move the clock past a workflow task's timeout (`Task not found`)
+    with env.auto_time_skipping_disabled():
+        async with runners(env.client, [a, b], tmp_path):
+            first = await _start(env.client, "r1")
+            await _until_prepared(first)  # one machine holds its only slot: the other takes the second run
+            second = await _start(env.client, "r2")
+            try:
+                await _until_prepared(second)
+                for handle in (first, second):
+                    await handle.signal(StickyRun.go)
+                await asyncio.gather(first.result(), second.result())
+            finally:
+                for handle in (first, second):
+                    await terminate_if_running(handle)
 
     machine_of = {run: m for m, name, run in [*a.seen, *b.seen] if name == PREPARE_WORKSPACE}
     assert sorted(machine_of.values()) == ["a", "b"]
@@ -195,22 +197,23 @@ async def test_a_runner_with_one_slot_prepares_the_next_workspace_only_after_the
     env = await time_skipping_env()
     events: list[tuple[str, str]] = []
     only = Machine("only", events)
-    async with runners(env.client, [only], tmp_path, size=1):
-        first = await _start(env.client, "r1")
-        await _until_prepared(first)
-        second = await _start(env.client, "r2")
-        try:
-            assert only.slots is not None
-            await _until_a_poll_waits(only.slots)  # r1 holds the only slot: no poll is out to take r2's prepare
-            assert events == [(PREPARE_WORKSPACE, "r1")]
-            await first.signal(StickyRun.go)
-            await first.result()
-            await _until_prepared(second)
-            await second.signal(StickyRun.go)
-            await second.result()
-        finally:
-            for handle in (first, second):
-                await terminate_if_running(handle)
+    with env.auto_time_skipping_disabled():  # no timer anywhere: see the test above
+        async with runners(env.client, [only], tmp_path, size=1):
+            first = await _start(env.client, "r1")
+            await _until_prepared(first)
+            second = await _start(env.client, "r2")
+            try:
+                assert only.slots is not None
+                await _until_a_poll_waits(only.slots)  # r1 holds the only slot: no poll is out to take r2's prepare
+                assert events == [(PREPARE_WORKSPACE, "r1")]
+                await first.signal(StickyRun.go)
+                await first.result()
+                await _until_prepared(second)
+                await second.signal(StickyRun.go)
+                await second.result()
+            finally:
+                for handle in (first, second):
+                    await terminate_if_running(handle)
 
     assert events == [
         (PREPARE_WORKSPACE, "r1"),
