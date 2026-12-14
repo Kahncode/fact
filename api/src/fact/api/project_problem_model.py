@@ -25,6 +25,7 @@ class ProblemCase(StrEnum):
     POOL_RESERVE = "pool_reserve"
     PROJECT_PAUSED = "project_paused"
     POOL_PAUSED = "pool_paused"
+    DEFAULT_BRANCH_RED = "default_branch_red"  # a warning, so after `pool_reserve` among the warnings
 
 
 class ProjectProblem(BaseModel):
@@ -44,6 +45,16 @@ class ProjectProblem(BaseModel):
 
 
 @dataclass(frozen=True)
+class RedBranch:
+    """A registered repository whose default branch head has a failed check, as last read (`BranchChecks`)."""
+
+    repo: str  # `owner/repo`, as the project registers it
+    branch: str
+    sha: str
+    failed: list[dict[str, str]]  # each failed check: `name`, `url`
+
+
+@dataclass(frozen=True)
 class ProblemState:
     """What a project's problems are read from."""
 
@@ -56,6 +67,7 @@ class ProblemState:
     pause: PoolPause | None = None  # the pause that holds the pool now
     notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
     config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
+    red_branches: list[RedBranch] = field(default_factory=list)  # its repositories whose default branch is red
 
 
 def pool_name(key: str) -> str:

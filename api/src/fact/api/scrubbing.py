@@ -107,6 +107,10 @@ EXEMPT: dict[str, str] = {
     "run_scores.scoring_run_id": _ID,
     "runs.scores_runs": "the ids of the runs a scoring run scores",
     "scorers.name": _NAME,
+    "branch_checks.full_name": _NAME,
+    "branch_checks.branch": _NAME,
+    "branch_checks.sha": "a git SHA",
+    "branch_checks.failed": "check names and links to their runs, as GitHub reports them",
     "benchmark_tasks.task_key": _ID,
     "benchmark_tasks.base_sha": "git SHAs by repository name",
     "benchmark_tasks.copied_from": _ID,
@@ -228,11 +232,8 @@ def unlisted(columns: Iterable[Any]) -> list[str]:
 def _strings(value: Any, out: list[str]) -> None:  # noqa: ANN401 - a column's value
     if isinstance(value, str):
         out.append(value)
-    elif isinstance(value, dict):
-        for item in value.values():
-            _strings(item, out)
-    elif isinstance(value, list | tuple):
-        for item in value:
+    elif isinstance(value, dict | list | tuple):
+        for item in value.values() if isinstance(value, dict) else value:
             _strings(item, out)
 
 

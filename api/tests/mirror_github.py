@@ -234,6 +234,8 @@ class MirrorGitHub:
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         parts = request.url.path.strip("/").split("/")
+        if request.url.path != "/graphql" and (len(parts) < 4 or parts[3] in {"git", "commits"}):  # noqa: PLR2004
+            return httpx.Response(404, json={"message": "Not Found"})  # a default branch's checks: none served
         if parts[3:4] == ["collaborators"]:
             response = self._permission(parts[4])
         elif request.url.path == "/graphql":

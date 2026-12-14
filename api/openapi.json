@@ -3310,7 +3310,8 @@
           "no_runner",
           "runner_problem",
           "pool_paused",
-          "project_paused"
+          "project_paused",
+          "default_branch_red"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -4395,7 +4396,8 @@
           "deprecated_config",
           "pool_reserve",
           "project_paused",
-          "pool_paused"
+          "pool_paused",
+          "default_branch_red"
         ],
         "title": "ProblemCase",
         "type": "string"

@@ -1,5 +1,5 @@
 """
-The Inbox items of a project's problems kept here (`fact.api.project_problems`: case 1's own read, 4, 7, 8 and 9).
+The Inbox items of a project's problems kept here (`fact.api.project_problems`: case 1's own read, 4, 7, 8, 9 and 10).
 
 Created while the case lasts (reopened when it comes back), resolved once it passes; the task sync's pass keeps every
 project's (`keep_all`), and the events that change them keep their project's at once (`keep_soon`).
