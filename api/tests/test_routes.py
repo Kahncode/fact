@@ -56,6 +56,18 @@ TESTED_ROUTES: dict[tuple[str, str], list[str | None]] = {
         "test_start_next_issues.test_status_answers_from_the_mirror_without_calling_github",
     ],
     ("/api/v1/scheduler/active", "GET"): ["test_scheduler.test_active_runs"],
+    ("/api/v1/admin/halt", "GET"): [
+        "test_factory_halt.test_the_halt_is_stored_with_who_and_why_and_a_second_halt_keeps_it"
+    ],
+    ("/api/v1/admin/halt", "PUT"): [
+        "test_factory_halt.test_the_halt_is_stored_with_who_and_why_and_a_second_halt_keeps_it",
+        "test_factory_halt.test_halted_every_start_is_refused_naming_the_halt",
+    ],
+    ("/api/v1/admin/halt", "DELETE"): [
+        "test_factory_halt.test_halted_start_next_starts_no_task_and_grants_no_slot_until_released",
+        "test_factory_halt.test_a_fire_while_halted_is_recorded_and_starts_after_release",
+    ],
+    ("/api/v1/admin/runs/stop", "POST"): ["test_stop_all.test_stop_all_stops_every_open_run_with_the_reason"],
     ("/api/v1/scheduler", "GET"): [
         "test_scheduler_switch.test_off_survives_an_api_restart",
         "test_scheduler_switch.test_prod_has_no_switch_but_run_next",

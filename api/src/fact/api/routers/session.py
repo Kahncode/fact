@@ -8,7 +8,8 @@ The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
   no cookie
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
-  UI's Admin entry; the local sign-in is one); the UI sends a 401 to its login page
+  UI's Admin entry; the local sign-in is one), and the factory's halt, which every page shows (`fact.api.factory_halt`);
+  the UI sends a 401 to its login page
 - `POST /api/v1/auth/logout` (`user`): clear the session cookie
 
 The JWT is that first route's credential: without one, or with one that is not valid (badly signed, expired, another
@@ -17,7 +18,9 @@ issuer or audience, or no Supabase set up), it answers 401 like any route withou
 
 from dataclasses import replace
 from http import HTTPStatus
+from typing import Annotated
 
+from fact.api import factory_halt
 from fact.api.auth import USER, AuthClass, Requires
 from fact.api.auth.access import is_factory_admin
 from fact.api.auth.authenticator import BEARER, Caller
@@ -25,9 +28,12 @@ from fact.api.auth.guard import INVALID, SIGNED_OUT, unauthorized
 from fact.api.auth.policy import signed_in
 from fact.api.auth.session import Identity, clear_cookie, set_cookie
 from fact.api.auth.supabase import InvalidJwtError
+from fact.api.deps import get_session
+from fact.api.factory_halt import HaltOut
 from fact.api.project_access.sign_in import admit, read_identity
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter(prefix="/api/v1/auth")
 NOT_SET_UP = "Supabase sign-in is not set up on this factory"
@@ -41,6 +47,7 @@ class SessionOut(BaseModel):
     avatar_url: str | None = None  # an https URL
     provider: str | None = None  # how they signed in with Supabase: `github`, `email`, ...
     factory_admin: bool = False  # they operate the factory: the UI shows Admin (`/admin`)
+    halt: HaltOut | None = None  # the factory's halt (the kill switch): every page shows it in a banner
 
 
 class SupabaseJwt(Requires):
@@ -80,7 +87,7 @@ async def create_session(request: Request, response: Response) -> None:
 
 
 @router.get("/session", dependencies=[USER, signed_in()])
-async def read_session(request: Request) -> SessionOut:
+async def read_session(request: Request, session: Annotated[AsyncSession, Depends(get_session)]) -> SessionOut:
     caller = request.state.caller
     identity = caller.identity or Identity()
     return SessionOut(
@@ -90,6 +97,7 @@ async def read_session(request: Request) -> SessionOut:
         avatar_url=identity.avatar_url,
         provider=identity.provider,
         factory_admin=is_factory_admin(request.state.viewer),
+        halt=await factory_halt.read(session),
     )
 
 

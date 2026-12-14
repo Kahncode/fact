@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/v1/admin/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Halt
+         * @description Return the factory's halt: since when, who set it and why; null while it is not halted.
+         */
+        get: operations["read_halt_api_v1_admin_halt_get"];
+        /**
+         * Halt
+         * @description Halt the factory: nothing new starts and no slot is granted until it is released.
+         */
+        put: operations["halt_api_v1_admin_halt_put"];
+        post?: never;
+        /**
+         * Release Halt
+         * @description Release the halt, then fill every pool; nothing when the factory is not halted.
+         */
+        delete: operations["release_halt_api_v1_admin_halt_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop All
+         * @description Stop every open run gracefully, as Stop does one, with the reason; answer the runs asked and those refused.
+         *
+         *     Accepted, not done: each run's own worker handles its cancellation (checkpoint, handoff note, teardown) and its task
+         *     is held as a stopped run's. One that does not end can then be terminated with Stop's "Terminate at once".
+         */
+        post: operations["stop_all_api_v1_admin_runs_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifact-urls": {
         parameters: {
             query?: never;
@@ -3963,6 +4014,21 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HaltOut
+         * @description The factory's halt: since when, who set it and why.
+         */
+        HaltOut: {
+            /**
+             * Halted At
+             * Format: date-time
+             */
+            halted_at: string;
+            /** Reason */
+            reason: string;
+            /** Set By */
+            set_by: string;
+        };
+        /**
          * Headline
          * @description The headline numbers and the same over the previous window, or over the previous version's runs.
          */
@@ -4000,7 +4066,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
         /**
          * HumanNeed
          * @description What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.
@@ -4082,6 +4148,11 @@ export interface components {
             expires_at: string;
             /** Token */
             token: string;
+        };
+        /** KillSwitchIn */
+        KillSwitchIn: {
+            /** Reason */
+            reason: string;
         };
         /**
          * LabelAction
@@ -5929,6 +6000,13 @@ export interface components {
              */
             reason: "paused";
         };
+        /** RunsStopped */
+        RunsStopped: {
+            /** Failed */
+            failed?: components["schemas"]["StopFailed"][];
+            /** Stopped */
+            stopped?: string[];
+        };
         /** SchedulerPreview */
         SchedulerPreview: {
             /** Pools */
@@ -6201,6 +6279,7 @@ export interface components {
              * @default false
              */
             factory_admin: boolean;
+            halt?: components["schemas"]["HaltOut"] | null;
             /** Name */
             name?: string | null;
             /** Provider */
@@ -6634,6 +6713,13 @@ export interface components {
             usage_partial?: boolean | null;
             /** Wait Seconds */
             wait_seconds?: number | null;
+        };
+        /** StopFailed */
+        StopFailed: {
+            /** Error */
+            error: string;
+            /** Run Id */
+            run_id: string;
         };
         /** StopIn */
         StopIn: {
@@ -7402,6 +7488,123 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_halt_api_v1_admin_halt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltOut"] | null;
+                };
+            };
+        };
+    };
+    halt_api_v1_admin_halt_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_halt_api_v1_admin_halt_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_all_api_v1_admin_runs_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsStopped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     presign_artifact_api_v1_artifact_urls_post: {
         parameters: {
             query?: never;

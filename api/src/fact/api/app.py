@@ -11,6 +11,7 @@ from fact.api.factory_versions import record_current
 from fact.api.middleware import NoStoreMiddleware, RequestIdMiddleware, unhandled_exception_handler
 from fact.api.projects import sync_projects
 from fact.api.routers import (
+    admin_halt,
     ai_edit,
     artifacts,
     auth,
@@ -155,6 +156,7 @@ def _mount_routers(app: FastAPI, settings: Settings) -> None:
         notifications,
         notification_inbox,
         scheduler,
+        admin_halt,
     ):
         mount(app, module.router)
     if settings.is_dev_environment():
