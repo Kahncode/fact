@@ -2,7 +2,8 @@
 `python -m fact.api.sync`: run one sync pass of the task mirror, within `--max-seconds`, then exit.
 
 With a Sentry DSN, the pass checks in to the cron monitor `sync` at its start and its end (`in_progress`, then `ok` or
-`error`, `fact.core.error_monitors`), and an exception escaping it is reported.
+`error`, `fact.core.error_monitors`), and an exception escaping it is reported. With `posthog.api_key`, its sessions
+send the product events of what it records (`fact.api.analytics`: runs ended, change sets merged), like the API's.
 """
 
 import argparse
@@ -10,6 +11,7 @@ import asyncio
 import sys
 
 import httpx
+from fact.api import analytics
 from fact.api.auth import url_signer
 from fact.api.events import Forwarder, session_class
 from fact.api.sync.budget import Deadline
@@ -56,9 +58,13 @@ async def run(max_seconds: float | None) -> int:
     settings = get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
     report_errors(settings)
+    analytics.start(settings)  # the runs it records ended and the merges it records, to PostHog with a key only
     log = get_logger("fact.api.sync")
-    async with monitored_pass():
-        report = await one_pass(settings, max_seconds, log)
+    try:
+        async with monitored_pass():
+            report = await one_pass(settings, max_seconds, log)
+    finally:
+        analytics.stop()  # what is queued goes out before the pass exits
     log.info(
         "task_sync_done",
         finished=report.finished,

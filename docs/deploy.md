@@ -315,7 +315,7 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 | `FACT_SENTRY__DSN` | optional: the Sentry project's DSN (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to Sentry. Public by design: `GET /api/v1/version` answers it, so the runners report there too |
 | `SENTRY_AUTH_TOKEN` | optional, a secret: a Sentry organization auth token (Sentry and PostHog, below), a build argument: the UI's build uploads its source maps for the release with it, so the UI's stack traces read as source, and serves none. Add it to the file first, in `API_SECRETS` (`preserve()`), then set it in Railway. Without it the UI builds as before and uploads nothing |
-| `FACT_POSTHOG__API_KEY` | optional: the PostHog project's key (Sentry and PostHog, below); add it to the file first. Public by design, answered by `GET /api/v1/version` |
+| `FACT_POSTHOG__API_KEY` | optional: the PostHog project's key (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to PostHog and no client is created. Public by design, answered by `GET /api/v1/version`, which configures the UI's pageviews |
 | `FACT_POSTHOG__HOST` | optional: PostHog's host, `https://eu.i.posthog.com`; add it to the file first |
 
 `sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and activities
@@ -370,6 +370,8 @@ In the file, nothing to set:
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
 | `FACT_SENTRY__DSN` | optional, `${{api.FACT_SENTRY__DSN}}`: its errors to Sentry, and the `sync` monitor's check-ins (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__API_KEY` | optional, `${{api.FACT_POSTHOG__API_KEY}}`: the product events of what the pass records (runs ended, change sets merged after their run) to PostHog (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__HOST` | optional, `${{api.FACT_POSTHOG__HOST}}`; add it to the file first |
 
 A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
 
@@ -424,8 +426,13 @@ alerts, and Product analytics); both are off until their keys are set, and both 
    factory's admins by email when it goes down and when it recovers; remove the issue alert rule Sentry creates with a
    new project, so a new error emails no one.
 5. **PostHog:** create a project in the EU cloud; its project API key is `FACT_POSTHOG__API_KEY` and the host
-   `https://eu.i.posthog.com` is `FACT_POSTHOG__HOST`, both on `api`. `GET /api/v1/version` answers them (`telemetry`)
-   for the UI.
+   `https://eu.i.posthog.com` is `FACT_POSTHOG__HOST`, both on `api`, referenced by `sync` (above). `GET /api/v1/version`
+   answers them (`telemetry`) for the UI. In the project's settings: turn on **Cookieless server hash mode** (a signed-out
+   viewer of a public project is counted without cookies, and PostHog drops such events otherwise), add the group type
+   `project` (**Group analytics**: every event's group is its project's id), and leave autocapture, heatmaps, session
+   replay and surveys off (the UI turns them off too). The API and the task sync send the catalog's events
+   (`docs/spec/10-observability.md`, Product analytics), each person fact's user id; the UI sends pageviews by route
+   template. The app's privacy notice (`/privacy`) says what both services receive.
 
 Then add the variables to `.railway/railway.py`, apply (step 4) and set their values in Railway.
 

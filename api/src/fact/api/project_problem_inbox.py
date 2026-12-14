@@ -7,6 +7,7 @@ project's (`keep_all`), and the events that change them keep their project's at 
 
 from collections.abc import Iterable
 
+from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.project_problem_state import state_of
 from fact.api.project_problems import KEPT, KEPT_PREFIXES, KEPT_TYPES, ProjectProblem, is_kept, problems_of
 from fact.core.enums import ProjectStatus
@@ -40,6 +41,9 @@ async def keep_notifications(session: AsyncSession, project: Project, problems: 
     for item in open_items:
         if item.dedupe_key not in wanted:
             item.resolved_at = now
+            inbox_items_resolved(
+                session, [(item.project_id, item.notification_type, item.created_at)], Resolution.BY_ITSELF
+            )
     for key, problem in wanted.items():
         item = await session.scalar(select(Notification).where(Notification.dedupe_key == key))
         if item is None:

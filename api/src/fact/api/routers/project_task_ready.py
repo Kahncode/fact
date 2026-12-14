@@ -9,7 +9,8 @@ released on its mirror row, and Mark ready turns a scheduled task on (`fact.api.
 from dataclasses import replace
 from typing import Annotated
 
-from fact.api import audit, run_instructions
+from fact.api import analytics_tasks, audit, run_instructions
+from fact.api.analytics import AnalyticsEvent
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
@@ -79,6 +80,7 @@ async def mark_ready(
     if is_internal(key):
         row = await switch_schedule(session, project, key, on=True)
         await audit.record(session, request, "task.ready", row.key)
+        await _captured(session, request, AnalyticsEvent.TASK_MARKED_READY, project, row.key)
         await session.commit()
         return TaskOut.of(await read_internal(session, project, row.key, running))
     async with _source(request.app.state.settings, session, project) as source:
@@ -89,6 +91,7 @@ async def mark_ready(
         await source.set_labels(view.task.key, add=[READY_LABEL], remove=[PLANNED_LABEL])
     await _write_through(request, session, background, view.task.key)
     await audit.record(session, request, "task.ready", view.task.key)
+    await _captured(session, request, AnalyticsEvent.TASK_MARKED_READY, project, view.task.key)
     await session.commit()
     return TaskOut.of(_marked_ready(view, running))
 
@@ -123,6 +126,7 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
         await run_instructions.add(session, project, key, await author_of(request, session), instructions)
         await release_internal(session, project, key)  # commits them with the release
         await audit.record(session, request, "task.release", key)
+        await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, key)
         await session.commit()
         background.add_task(start_project_pool, request.app.state, project)
         return TaskOut.of(await read_internal(session, project, key, await _running(session, project)))
@@ -133,8 +137,16 @@ async def release_task(  # noqa: PLR0913 - the route's parameters
     log.info("task_released", task_key=view.task.key)
     await run_instructions.add(session, project, view.task.key, await author_of(request, session), instructions)
     await audit.record(session, request, "task.release", view.task.key)
+    await _captured(session, request, AnalyticsEvent.TASK_RELEASED, project, view.task.key)
     await session.commit()
     return TaskOut.of(_released(view, running))
+
+
+async def _captured(
+    session: AsyncSession, request: Request, analytics_event: AnalyticsEvent, project: str, key: str
+) -> None:
+    """Capture the task's product event, the signed-in person its person (`fact.api.analytics_tasks`)."""
+    await analytics_tasks.task_event(session, analytics_event, project, key, request.state.viewer.user_id)
 
 
 async def _open_issue(source: TaskSource, project: str, key: str, running: set[str]) -> TaskView:

@@ -10,6 +10,7 @@ A planning run's stop holds nothing: its draft stays and its task hears nothing,
 
 from datetime import datetime
 
+from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.projects import ref_of
@@ -46,6 +47,7 @@ async def record_stopped(session: AsyncSession, run: Run, ended_at: datetime) ->
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
+    await analytics_runs.run_ended(session, run, was)
     await session.commit()
 
 

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Callout } from "@/components/ui/callout";
 import { Heading } from "@/components/ui/heading";
 import { Field, Input } from "@/components/ui/input";
-import { afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
+import { PRIVACY_PATH, afterLogin, returnedError, signedIn, startSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
 // `/login`, outside the app shell: every other page sends a signed-out browser here (`router.tsx`). Hosted, people
@@ -88,6 +88,9 @@ export function LoginPage({
           {status.message}
         </Callout>
       )}
+      <a href={PRIVACY_PATH} className="text-sm text-ink-muted hover:underline">
+        Privacy: what fact sends to Sentry and PostHog
+      </a>
     </main>
   );
 }

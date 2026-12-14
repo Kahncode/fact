@@ -39,6 +39,7 @@
     "cronstrue": "^3.51.0",
     "lucide-react": "^1.83.0",
     "openapi-fetch": "^0.17.0",
+    "posthog-js": "1.457.14",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-markdown": "^10.1.0",

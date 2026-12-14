@@ -1,0 +1,9 @@
+# Product analytics: capture on the session, task age from the tracker, cookieless signed out
+
+**What:** `fact.api.analytics.capture` queues an event on the session (`Session.info`, `analytics.PENDING`); the session class (`events.session_class` through `analytics.listen`) sends it after the commit and drops it on rollback. `analytics.COMMITTED` sends at once for a caller already committed. A string property outside `analytics.TEXT_PROPERTIES` is dropped with an `error` log, while the tests' `StubPostHog` refuses it. Cost goes out only as `analytics_runs.CostBucket`, never as the amount. The task events' "time since the task was created" reads a new column `tasks.created_at` (`MirroredTask.created_at`). It holds the tracker's `createdAt`/`created_at` once the mirror reads the issue, and fact's own time for an internal task. In the UI, `posthog-js` starts with `cookieless_mode: "on_reject"`: a signed-out viewer is opted out and so counted without cookies, while a signed-in person is opted in and identified by `user_id` (`GET /auth/session`). Every event's URL, path, title and referrer is replaced by the route template (`before_send`).
+
+**Why:** Hooking the session class every request and the sync already use puts the after-commit rule in one place, so no call site manages it. Dropping an unexpected string in production keeps a request from failing over analytics, while the stub makes the same mistake fail in tests. The mirror had no creation time, and the spec's "time since the task was created" needs the tracker's, not the time fact first saw the task.
+
+**Choices:**
+- The person is None for the scheduler's and the factory's work. The group is always the project's id.
+- `inbox_item_resolved`'s `how` is `answered`, `read` or `by_itself`, recorded in `notification_resolve.resolve` and on read.
