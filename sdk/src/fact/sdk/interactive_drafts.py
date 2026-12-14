@@ -7,6 +7,8 @@ A planning session's draft (`docs/spec/08-planning.md`, Drafts): its run's stop,
 `fact.sdk.interactive` calls both.
 """
 
+import hashlib
+import json
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, NoReturn
 
@@ -21,6 +23,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk import interactive_turns as turns
     from fact.sdk.interactive_session import Session
     from fact.sdk.outcomes import RunEnded
+    from fact.sdk.step_defaults import HARNESS
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
@@ -28,6 +31,16 @@ if TYPE_CHECKING:
 IDLE = "idle"  # the stop reason of a planning run no message reached for `idle_stop`
 PAUSED = "paused"  # the stop reason of a planning run its person paused
 Say = Callable[[Session, AuthorType, str, str], Awaitable[None]]  # records a message in the conversation
+
+
+def harness_signature(run: Run, session: Session) -> str | None:
+    """Identify a replacement adapter without putting its options in the draft output."""
+    declared = session.step.harness or type(run.workflow).harness or HARNESS
+    selected = run.harness(declared)
+    if selected == declared:
+        return None
+    profile = selected.model_dump(mode="json", exclude={"capabilities"})
+    return hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()
 
 
 async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoReturn:
@@ -40,9 +53,16 @@ async def stop_draft(run: Run, session: Session, reason: str, say: Say) -> NoRet
     """
     session.state = SessionState.STOPPING  # no action is taken meanwhile
     if await run.long_waits.keep(session.step.id, session.session_id) and session.session_id is not None:
-        saved = SavedSession(run_id=run.input.run_id, stage_id=session.step.id, session_id=session.session_id)
+        saved = SavedSession(
+            run_id=run.input.run_id,
+            stage_id=session.step.id,
+            session_id=session.session_id,
+            harness_signature=harness_signature(run, session),
+        )
         await run.lifecycle.record_output(
-            RunOutput(output_type=OutputType.SESSION, key=SESSION_KEY, data=saved.model_dump(mode="json"))
+            RunOutput(
+                output_type=OutputType.SESSION, key=SESSION_KEY, data=saved.model_dump(mode="json", exclude_none=True)
+            )
         )
     text = turns.stopped_text(idle=reason == IDLE, after=run.input.idle_stop)
     await say(session, AuthorType.FACT, "fact", text)
@@ -57,6 +77,8 @@ async def restore_draft(run: Run, session: Session) -> bool:
     """
     saved = run.input.resumed_session
     if saved is None or saved.stage_id != session.step.id:
+        return False
+    if saved.harness_signature != harness_signature(run, session):
         return False
     if not await run.long_waits.restore_from(saved.run_id, saved.stage_id, saved.session_id):
         return False

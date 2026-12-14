@@ -42,6 +42,7 @@ from fact.api.run_start_find import task_to_start
 from fact.api.run_start_rows import RESERVE_ATTEMPTS, _mark_start_failed, _reserve, _route_trigger
 from fact.api.temporal import connect_temporal
 from fact.core.activity_contract import workflow_queue
+from fact.core.agent_selection import selected_agent_harnesses
 from fact.core.artifacts import ArtifactStore
 from fact.core.conversation import RunInstruction
 from fact.core.enums import StartedBy
@@ -218,6 +219,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
                 "opening_context": opening_context,
                 "resume_message": RunInstruction(author=author, at=utcnow(), text=message) if message else None,
                 "scores_runs": list(scores_runs or []),
+                "agent_harnesses": selected_agent_harnesses(settings),
             }
         )
         spec = dry_input(spec, bases, dry)

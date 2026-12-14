@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, test } from "vitest";
 
 import type { Schemas } from "@/api/client";
@@ -73,4 +73,42 @@ test("anyone else gets no page", async () => {
   expect(await screen.findByText("There is no page here")).toBeInTheDocument();
   expect(screen.queryByRole("heading", { name: "Admin" })).toBeNull();
   expect(asked).toEqual([]);
+});
+
+test("a local admin can save Ollama as the provider for future runs", async () => {
+  serve(true);
+  const saved: Schemas["AgentSelection"][] = [];
+  const options: Schemas["AgentOption"][] = [
+    { provider: "configured", label: "Instance configuration", editable_model: false },
+    { provider: "openai", label: "OpenAI (GPT)", editable_model: true },
+    { provider: "ollama", label: "Ollama (local)", editable_model: true },
+    {
+      provider: "team",
+      label: "Team coding agent",
+      default_model: "team-model",
+      editable_model: false,
+    },
+  ];
+  server.use(
+    http.get("/api/v1/admin/agent", ({ response }) =>
+      response(200).json({ provider: "configured", model: null, editable: true, options }),
+    ),
+    http.put("/api/v1/admin/agent", async ({ request, response }) => {
+      const body = await request.json();
+      saved.push(body);
+      return response(200).json({ ...body, editable: true, options });
+    }),
+  );
+  renderWithRouter(<AdminPage page="agents" />);
+
+  const provider = await screen.findByLabelText("Provider");
+  expect(within(provider).getByRole("option", { name: "Team coding agent" })).toBeInTheDocument();
+  fireEvent.change(provider, { target: { value: "ollama" } });
+  fireEvent.change(screen.getByLabelText("Model"), { target: { value: "qwen3.8:latest" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save agent" }));
+
+  await waitFor(() => {
+    expect(saved).toEqual([{ provider: "ollama", model: "qwen3.8:latest" }]);
+    expect(screen.getByRole("button", { name: "Save agent" })).toBeDisabled();
+  });
 });

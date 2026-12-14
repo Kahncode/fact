@@ -1,5 +1,17 @@
 [
   {
+    "method": "GET",
+    "path": "/api/v1/admin/agent",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
+    "method": "PUT",
+    "path": "/api/v1/admin/agent",
+    "class": "user",
+    "policy": "factory_admin"
+  },
+  {
     "method": "DELETE",
     "path": "/api/v1/admin/halt",
     "class": "user",

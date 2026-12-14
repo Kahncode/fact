@@ -72,6 +72,107 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "AgentOption": {
+        "description": "Display information for the panel without adapter arguments or credentials.",
+        "properties": {
+          "default_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Model"
+          },
+          "editable_model": {
+            "default": false,
+            "title": "Editable Model",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "label"
+        ],
+        "title": "AgentOption",
+        "type": "object"
+      },
+      "AgentSelection": {
+        "additionalProperties": false,
+        "description": "The provider and model selected by an admin for new runs.",
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "default": "configured",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "title": "AgentSelection",
+        "type": "object"
+      },
+      "AgentSelectionOut": {
+        "additionalProperties": false,
+        "properties": {
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/AgentOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "provider": {
+            "default": "configured",
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "title": "Provider",
+            "type": "string"
+          }
+        },
+        "required": [
+          "editable",
+          "options"
+        ],
+        "title": "AgentSelectionOut",
+        "type": "object"
+      },
       "ArmRun": {
         "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
         "properties": {
@@ -12029,6 +12130,62 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/agent": {
+      "get": {
+        "description": "Return the factory's selection. Runner credentials are never included.",
+        "operationId": "read_agent_api_v1_admin_agent_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Agent"
+      },
+      "put": {
+        "description": "Select the adapter and model for future runs.",
+        "operationId": "select_agent_api_v1_admin_agent_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentSelectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Select Agent"
+      }
+    },
     "/api/v1/admin/halt": {
       "delete": {
         "description": "Release the halt, then fill every pool; nothing when the factory is not halted.",

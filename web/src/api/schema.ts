@@ -4,6 +4,30 @@
  */
 
 export interface paths {
+    "/api/v1/admin/agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Agent
+         * @description Return the factory's selection. Runner credentials are never included.
+         */
+        get: operations["read_agent_api_v1_admin_agent_get"];
+        /**
+         * Select Agent
+         * @description Select the adapter and model for future runs.
+         */
+        put: operations["select_agent_api_v1_admin_agent_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/halt": {
         parameters: {
             query?: never;
@@ -3056,6 +3080,50 @@ export interface components {
         ActiveRuns: {
             /** Active */
             active: number;
+        };
+        /**
+         * AgentOption
+         * @description Display information for the panel without adapter arguments or credentials.
+         */
+        AgentOption: {
+            /** Default Model */
+            default_model?: string | null;
+            /**
+             * Editable Model
+             * @default false
+             */
+            editable_model: boolean;
+            /** Label */
+            label: string;
+            /** Provider */
+            provider: string;
+        };
+        /**
+         * AgentSelection
+         * @description The provider and model selected by an admin for new runs.
+         */
+        AgentSelection: {
+            /** Model */
+            model?: string | null;
+            /**
+             * Provider
+             * @default configured
+             */
+            provider: string;
+        };
+        /** AgentSelectionOut */
+        AgentSelectionOut: {
+            /** Editable */
+            editable: boolean;
+            /** Model */
+            model?: string | null;
+            /** Options */
+            options: components["schemas"]["AgentOption"][];
+            /**
+             * Provider
+             * @default configured
+             */
+            provider: string;
         };
         /**
          * ArmRun
@@ -7448,6 +7516,59 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_agent_api_v1_admin_agent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSelectionOut"];
+                };
+            };
+        };
+    };
+    select_agent_api_v1_admin_agent_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentSelection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentSelectionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_halt_api_v1_admin_halt_get: {
         parameters: {
             query?: never;

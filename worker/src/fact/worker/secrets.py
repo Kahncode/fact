@@ -15,7 +15,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 
-from fact.core.harness_spec import Harness, Secret
+from fact.core.harness_spec import AgentHarnesses, Harness, Secret
 from fact.core.settings import dotenv_values_here, pool_dotenv_values
 from fact.sdk import check
 from fact.sdk.base import FactWorkflow
@@ -88,9 +88,16 @@ def missing_problem(who: str, lacking: Iterable[str]) -> str:
     )
 
 
-def check_secrets(project: str, workflows: Sequence[type[FactWorkflow]], secrets: Mapping[str, str]) -> None:
-    """Refuse the version (`machine`) when its harnesses reference a secret `secrets` lacks; never names a value."""
-    harnesses = [h for cls in workflows for h in check.workflow_harnesses(cls)]
+def check_secrets(
+    project: str,
+    workflows: Sequence[type[FactWorkflow]],
+    secrets: Mapping[str, str],
+    overrides: AgentHarnesses | None = None,
+) -> None:
+    """Refuse the version (`machine`) when its effective harnesses reference a secret `secrets` lacks."""
+    harnesses = [
+        overrides.choose(h) if overrides is not None else h for cls in workflows for h in check.workflow_harnesses(cls)
+    ]
     if lacking := missing(harnesses, secrets):
         message = missing_problem(f"project {project}: its harnesses", lacking)
         raise WorkflowLoadError(message, cause=SECRET, subject=",".join(lacking))

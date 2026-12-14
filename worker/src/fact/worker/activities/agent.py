@@ -20,6 +20,7 @@ from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
+from fact.core.agent_selection import PI_PRESET
 from fact.core.claude_usage import ClaudeUsage
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.fact_check import FACT_REF
@@ -35,6 +36,7 @@ from fact.worker.activities.agent_outcome import denied, final_text, judge
 from fact.worker.activities.agent_prompt import Prompts, home
 from fact.worker.factory_clone import has_unmerged_paths, is_factory_clone
 from fact.worker.harness_session import FOLLOW_INTERVAL_S, INTERACTIVE_FOLLOW_INTERVAL_S, HarnessRun, Progress
+from fact.worker.pi_provider import prepare_pi
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import Runner, RunnerError
 from fact.worker.secrets import MissingSecretError, fill, missing_problem, runner_secrets
@@ -179,6 +181,9 @@ class AgentActivities:
         request, folder = await self._start(spec, step)
         argv = await self._command(spec)
         env = harness_env | harness_files.protocol_env(self._runner, folder)
+        provider = env.pop(PI_PRESET, None)
+        if provider is not None and spec.harness.command == (FACT_HARNESS, "pi"):
+            env.update(await prepare_pi(self._runner, spec.handle, folder, request, provider))
         if spec.steering:  # a person's instructions, appended by `deliver_steering` while it runs
             env[STEERING_ENV] = harness_files.steering_path(self._runner, spec.handle, spec.stage_id, spec.attempt)
         harness = spec.harness

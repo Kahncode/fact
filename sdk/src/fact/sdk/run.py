@@ -163,7 +163,9 @@ class Run(RunWorkspace):
 
     def harness(self, own: Harness | None = None) -> Harness:
         """Return the harness a session runs with: the step's `own`, else its workflow's, else the SDK's default."""
-        return own or type(self.workflow).harness or HARNESS
+        declared = own or type(self.workflow).harness or HARNESS
+        overrides = self._input.agent_harnesses if self._input is not None else None
+        return overrides.choose(declared) if overrides is not None else declared
 
     def attempts(self, stage_id: str) -> int:
         """Return how many attempts of `stage_id` started so far."""

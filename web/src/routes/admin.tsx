@@ -3,6 +3,7 @@ import type { LinkOptions } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 
 import { sessionQuery } from "@/api/queries";
+import { AdminAgents } from "@/components/admin/admin-agents";
 import { AdminKillSwitch } from "@/components/admin/admin-kill-switch";
 import { AdminPools } from "@/components/admin/admin-pools";
 import { NotFoundPage } from "@/components/not-found";
@@ -28,6 +29,13 @@ interface AdminPageEntry {
 /** Admin's pages, in its sidebar's order. */
 const PAGES: readonly [AdminPageEntry, ...AdminPageEntry[]] = [
   { page: "pools", label: "Pools", icon: "pools", link: { to: "/admin/pools" }, Body: AdminPools },
+  {
+    page: "agents",
+    label: "Agents",
+    icon: "settings",
+    link: { to: "/admin/agents" },
+    Body: AdminAgents,
+  },
   {
     page: "kill-switch",
     label: "Kill switch",

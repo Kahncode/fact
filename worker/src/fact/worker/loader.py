@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 
+from fact.core.agent_selection import selected_agent_harnesses
 from fact.core.factory_project import PROJECT_NAME, is_factory
 from fact.core.generations import version_id
 from fact.core.logging import get_logger
@@ -212,7 +213,12 @@ async def load_checkout(  # noqa: PLR0913 - options are keyword-only
         default_sandbox = config.default_sandbox if config is not None else None
         workflows, hooks = checked_workflows(project, checkout, module_key or sha, config)
         if secrets is not None or build_sandboxes:
-            check_secrets(project, workflows, runner_secrets(pool.name) if secrets is None else secrets)
+            check_secrets(
+                project,
+                workflows,
+                runner_secrets(pool.name) if secrets is None else secrets,
+                selected_agent_harnesses(settings),
+            )
         images: Mapping[str, str] = {}
         if docker or pool.runner_workflow is not None:  # a `github` pool's job builds its images itself
             names = sandbox_names(project, checkout, default_sandbox, workflows)

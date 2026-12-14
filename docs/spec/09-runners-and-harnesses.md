@@ -112,6 +112,26 @@ A sandbox is disposable on any remote pool: a run's state lives in its branches 
 - **The structured answer is required.** Every harness returns the answer matching the step's schema: natively where the CLI can (Claude Code's `--json-schema`, Codex's `--output-schema`), otherwise through the harness itself. fact's Pi harness writes its own extension into the session's folder, after Pi's `structured-output` example: a submit tool whose parameters are the step's schema, which ends the session on that call; project and user extensions are off (`-ne`) but that one. The host validates the answer against the schema again.
 - **Sessions are files the harness names.** The result names the session id and the paths that hold it; fact saves them to the artifact store and puts them back at the same paths before a resume, passing the id in the request, so long waits and interactive turns work on any harness that can resume. A run is pinned to its workflow version, so a session resumes on the harness that started it.
 - **Capabilities** are declared in the value (`resume`, ...) and checked by `fact.sdk.check` and by the worker's loader: a step that needs a resume (`Interactive`, a question's `answer`, a retried `blocked` session) refuses a harness without it.
+- **Local agent selection.** Use **Admin → Agents** to select OpenAI (GPT over the API), Ollama, or the instance configuration. Both model presets use Pi. OpenAI reads `OPENAI_API_KEY` from the runner's environment. Ollama must already be running with the chosen model installed. A change applies to new runs. The panel does not start Ollama. Add named entries under `agent_profiles` in `fact.yaml` to offer different agents with a fixed model, for example `agent_profiles.team.label` and `agent_profiles.team.harnesses`. The latter accepts the same profile configuration as `agent_harnesses` below. The panel only shows profile names and models. On a local runner, install Pi on its PATH. In Docker, the runner installs Pi in the workspace if the image does not already provide it.
+- **Instance agent selection.** Set `agent_harnesses` in `fact.yaml` to replace Claude Code declarations in factory and project workflows. Each profile is a normal fact harness value, so its `command` can name any adapter that implements the harness protocol. The API records the selection in newly started runs. Put the same selection in standalone runners' settings so their startup checks look for the right credentials. The command must be installed inside the runner's sandbox when using Docker.
+
+```yaml
+agent_harnesses:
+  default:
+    command: [fact-harness, claude-code]
+    model: qwen3.8:latest
+    environment:
+      ANTHROPIC_BASE_URL: http://host.docker.internal:11434
+      ANTHROPIC_AUTH_TOKEN: ollama
+      CLAUDE_CODE_OAUTH_TOKEN: ollama
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+    capabilities: [resume, live_session, steer]
+```
+
+This example uses Ollama's Anthropic-compatible endpoint. The literal `ollama` is a placeholder for that endpoint; it does not grant access to Anthropic. Use an address reachable from the sandbox.
+
+For a different adapter, provide `restricted` for factory onboarding and configuration edits and `read_only` for factory analysis. Both are harness objects with explicit tool allowlists. Choose adapters that enforce these restrictions: the editing profile may inspect and edit files and run Git, and the analysis profile may only inspect files. A profile that uses the Claude Code adapter can inherit the original allowlist by leaving `tools` empty. Each configured profile needs `resume` for interactive sessions. Workflow steps that already declare a different adapter keep that adapter.
+
 - **Secrets come from the pool's environment.** A harness value's environment references secrets by name (`secret("OPENROUTER_API_KEY")`), filled by the runner when it starts that command from the environment its pool supplies: the runner's `.env` on your own machine (`local`, `docker`), the project's Actions secrets on GitHub runners (passed to `fact runner` with `${{ toJSON(secrets) }}`, masked in the public log), the provider's own mechanism on a later pool. fact stores no secret and offers no secret store; a value never goes in the repository or a Temporal payload, is given only to the command whose step references it, and is scrubbed from transcripts and logs. `claude_code()` references `CLAUDE_CODE_OAUTH_TOKEN` by default. A name the runner cannot supply refuses the project version on that runner (Required inputs).
 - **Not part of this design**: usage windows stay Claude Code's and the runner's (`19-cloud.md`, A runner pool can be paused); generalizing them is a follow-up.
 

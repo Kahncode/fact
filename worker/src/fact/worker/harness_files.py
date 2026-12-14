@@ -54,6 +54,10 @@ def result_path(runner: Runner, folder: str) -> str:
     return _joiner(runner)(folder, RESULT_FILE)
 
 
+def model_settings_path(runner: Runner, folder: str) -> str:
+    return _joiner(runner)(folder, "models.json")
+
+
 def protocol_env(runner: Runner, folder: str) -> dict[str, str]:
     """Return the protocol's variables: the paths of the attempt's three files."""
     join = _joiner(runner)

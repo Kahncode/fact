@@ -6,7 +6,6 @@ every other pool is its project's, declared in its `.fact/project.yaml` (`fact.c
 (step limits, its pools) is project config, `fact.core.project_config`, and each workflow's settings are its
 `.fact/workflows/<name>.yaml`, `fact.core.workflow_config`. Which pools a runner on this machine serves, with each one's
 token and slots, is `runner.pools`.
-
 As everywhere in pydantic-settings, a real environment variable wins over the same key in `.env`.
 """
 
@@ -16,6 +15,8 @@ from pathlib import Path
 from typing import Literal
 
 from dotenv import dotenv_values
+from fact.core.agent_selection import AgentProfiles
+from fact.core.harness_spec import AgentHarnesses
 from fact.core.pools import DEFAULT_POOL, RunnerPoolSettings, check_pools
 from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunnerSettings
@@ -170,6 +171,8 @@ class Settings(BaseSettings):
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
     upgrade: UpgradeSettings = Field(default_factory=UpgradeSettings)
     factory: FactorySettings = Field(default_factory=FactorySettings)
+    agent_harnesses: AgentHarnesses | None = None  # replace the instance's Claude Code declarations
+    agent_profiles: AgentProfiles = Field(default_factory=dict)
     runner: RunnerSettings = Field(default_factory=RunnerSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
     sentry: SentrySettings = Field(default_factory=SentrySettings)

@@ -13,7 +13,7 @@ factory version (`fact.core.fact_harness`). Any other command runs as it is, fro
 
 from pathlib import PurePosixPath
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 FACT_HARNESS = "fact-harness"  # the command of the harnesses fact ships: `fact-harness <name>`
 RESUME = "resume"  # the capability of a harness that can resume a session it started
@@ -63,3 +63,45 @@ class Harness(BaseModel):
     def secret_names(self) -> list[str]:
         """Return the secrets its environment references, by name, sorted."""
         return sorted({v.secret for v in self.environment.values() if isinstance(v, Secret)})
+
+
+CLAUDE_COMMAND = (FACT_HARNESS, "claude-code")
+
+
+class AgentHarnesses(BaseModel):
+    """Instance replacements for Claude Code declarations in factory and project workflows."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    default: Harness
+    restricted: Harness | None = None  # tools for onboarding and configuration edits
+    read_only: Harness | None = None  # tools for factory analysis, which may only read
+
+    @model_validator(mode="after")
+    def _check_profiles(self) -> AgentHarnesses:
+        for name, profile in (
+            ("default", self.default),
+            ("restricted", self.restricted),
+            ("read_only", self.read_only),
+        ):
+            if profile is not None and not profile.can(RESUME):
+                msg = f"{name} must support resume for interactive steps and agent questions"
+                raise ValueError(msg)
+        for name, profile in (("restricted", self.restricted), ("read_only", self.read_only)):
+            effective = profile or self.default
+            if effective.command != CLAUDE_COMMAND and (profile is None or not profile.tools):
+                msg = f"{name} needs an explicit tool allowlist when replacing Claude Code's restricted sessions"
+                raise ValueError(msg)
+        return self
+
+    def choose(self, declared: Harness) -> Harness:
+        """Reuse Claude Code's tool restrictions with the same adapter; otherwise use the matching tool profile."""
+        if declared.command != CLAUDE_COMMAND:
+            return declared
+        if not declared.tools:
+            return self.default
+        can_edit = any(tool in ("Edit", "Write") or tool.startswith("Bash(") for tool in declared.tools)
+        profile = (self.restricted if can_edit else self.read_only) or self.default
+        if profile.command == CLAUDE_COMMAND and not profile.tools:
+            return profile.model_copy(update={"tools": declared.tools})
+        return profile

@@ -12,6 +12,7 @@ from fact.core.classification import ClassifyPaths
 from fact.core.conversation import RunInstruction
 from fact.core.enums import OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
+from fact.core.harness_spec import AgentHarnesses
 from fact.core.payload_text import limit_text
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
 from fact.core.run_end import RunEnd
@@ -190,6 +191,7 @@ class SavedSession(_Model):
     run_id: str
     stage_id: str
     session_id: str
+    harness_signature: str | None = None
 
 
 class RunInput(_Model):
@@ -203,6 +205,7 @@ class RunInput(_Model):
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
+    agent_harnesses: AgentHarnesses | None = None  # pinned with the run; environment secrets are referenced by name
     # the run's page in fact's UI (`fact.core.run_links`), linked from the PR, the task's comments and notifications;
     # "" without `ui.url`
     run_url: str = ""
