@@ -1,10 +1,12 @@
 import pytest
+from fact.core.activity_inputs import CheckResult
+from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.payload_text import CUT_MARKER, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
+from fact.core.types import PRRef, StepResult
 from fact.sdk import Agent, Checks, Stage, StageGroup, claude_code, workflow
 from fact.sdk.base import CONTEXT_MAX_BYTES, FactWorkflow, failure_context
 from fact.sdk.failures import ci_failure_context
 from fact.sdk.step_defaults import HARNESS
-from fact.sdk.types import CheckResult, PRRef, StepExecutor, StepOutcome, StepResult
 
 
 class Declared(FactWorkflow):

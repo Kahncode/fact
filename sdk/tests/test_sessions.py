@@ -4,8 +4,9 @@ from typing import Any
 
 import pytest
 from fact.core.activity_contract import AGENT_INTERRUPTED
+from fact.core.enums import StepOutcome
+from fact.core.types import StepResult
 from fact.sdk.sessions import error_retry_context, interrupted_session, retry_reason
-from fact.sdk.types import StepOutcome, StepResult
 from temporalio.exceptions import (
     ActivityError,
     ApplicationError,

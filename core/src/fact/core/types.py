@@ -2,7 +2,7 @@
 Types that cross the Temporal boundary: tasks, workspaces, step and run inputs and results.
 
 Models are small and JSON-serializable. Large data (logs, transcripts, diffs) never lives in them: they carry an
-`ArtifactRef` into the artifact store instead. Workflow authors import these from `fact.sdk.types`.
+`ArtifactRef` into the artifact store instead. Workflow authors import what they need from `fact.sdk`, never from here.
 """
 
 from datetime import datetime, timedelta
