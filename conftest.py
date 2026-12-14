@@ -10,6 +10,7 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 import asyncio
 import logging
 import os
+import shutil
 import sys
 import tempfile
 import uuid
@@ -20,7 +21,7 @@ import asyncpg
 import boto3
 import pytest
 import structlog
-from fact.core import betterleaks, secrets
+from fact.core import betterleaks, migrate, secrets
 from fact.core.db import render
 from fact.core.logging import QUIET_LIBRARIES
 from fact.core.migrate import upgrade
@@ -93,15 +94,7 @@ async def _postgres_template() -> AsyncIterator[str | None]:
     await _drop(server, template)
 
 
-@pytest.fixture(scope="session")
-def sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """
-    Return a SQLite database migrated to head, for a test's app to copy: built once per run, not once per process.
-
-    Under xdist every worker shares it: the first migrates while the others wait on its lock. Each worker migrating
-    its own at the same time (about 80 migrations, each a disk sync) took 30 to 60 s on CI's 2-CPU Windows runner,
-    inside its first test's 60 s timeout, which then killed the worker.
-    """
+def _sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
     root = tmp_path_factory.getbasetemp()
     if os.environ.get("PYTEST_XDIST_WORKER"):
         root = root.parent  # the run's folder, which holds each worker's own
@@ -114,6 +107,44 @@ def sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
             upgrade(f"sqlite+aiosqlite:///{partial.as_posix()}")
             partial.replace(path)
     return path
+
+
+@pytest.fixture(scope="session")
+def sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """
+    Return a SQLite database migrated to head, for a test's app to copy: built once per run, not once per process.
+
+    Under xdist every worker shares it: the first migrates while the others wait on its lock. Each worker migrating
+    its own at the same time (about 80 migrations, each a disk sync) took 30 to 60 s on CI's 2-CPU Windows runner,
+    inside its first test's 60 s timeout, which then killed the worker.
+    """
+    return _sqlite_at_head(tmp_path_factory)
+
+
+@pytest.fixture(autouse=True)
+def _new_sqlite_starts_at_head(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Start a new SQLite factory DB that `migrate.upgrade` takes to head (the API's start) from `sqlite_at_head`'s copy.
+
+    The upgrade still runs, and finds nothing to do. From an empty file, the migrations took over a minute on CI's
+    Windows runner: past the test's 60 s timeout, whose end then hung the shard until the job's limit.
+    """
+    migrate_to = migrate.upgrade
+
+    def upgrade_from_copy(url: URL | str, revision: str = "head") -> None:
+        parsed = make_url(url)
+        if (
+            revision == "head"
+            and parsed.get_backend_name() == "sqlite"
+            and parsed.database not in (None, "", ":memory:")
+        ):
+            path = Path(parsed.database)
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(_sqlite_at_head(tmp_path_factory), path)
+        migrate_to(url, revision)
+
+    monkeypatch.setattr(migrate, "upgrade", upgrade_from_copy)
 
 
 @pytest.fixture
