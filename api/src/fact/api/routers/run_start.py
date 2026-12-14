@@ -24,6 +24,7 @@ from fact.api.auth.policy import factory_admin
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
+from fact.api.factory_halt import refuse_if_halted
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.route_start import route_start
@@ -163,6 +164,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
+    await refuse_if_halted(session)  # the kill switch: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     if benchmark is not None:
         found = forcing(found, benchmark)

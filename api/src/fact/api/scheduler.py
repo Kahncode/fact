@@ -8,9 +8,10 @@ on every machine of the pool. `start_next`:
 1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
-2. grants nothing while the pool is at its cap (the runs holding a slot, `fact.api.slots`); else grants a slot to the
-   pool's oldest run asking for one (the `slot_granted` signal), whatever pauses it, as runs already going always go
-   before new work, even while the scheduler is off (it keeps its workspace through its wait, so its runner slot);
+2. grants nothing while the factory is halted (`fact.api.factory_halt`, hold `halted`) or the pool is at its cap (the
+   runs holding a slot, `fact.api.slots`); else grants a slot to the pool's oldest run asking for one (the
+   `slot_granted` signal), whatever pauses it, as runs already going always go before new work, even while the
+   scheduler is off (it keeps its workspace through its wait, so its runner slot);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
@@ -40,7 +41,7 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity
+from fact.api import capacity, factory_halt
 from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
@@ -111,6 +112,9 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     """Start the next ready task of the pool (by key), if its cap, its runners' free slots and a re-read allow one."""
     async with state.sessions() as session:
         defined = find_pool(await all_pools(state.settings, session), pool)
+        halted = await factory_halt.read(session)
+    if halted is not None:  # the kill switch: no task starts and no slot is granted
+        return NextStart(pool=pool, reason=halted.detail(), hold=Hold.HALTED)
     if defined is None:
         return NextStart(pool=pool, reason=f"no runner pool {pool}: neither the factory nor its project declares it")
     lease = pool_lease(state.sessions, pool)

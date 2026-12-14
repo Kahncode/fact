@@ -40,6 +40,7 @@ from fact.core.runner_models import (  # noqa: F401 (registers their tables on B
     RunToken,
 )
 from fact.core.scheduler_models import (  # noqa: F401 (registers their tables on Base.metadata)
+    FactoryHalt,
     PoolLock,
     PoolRequest,
     SchedulerSwitch,
