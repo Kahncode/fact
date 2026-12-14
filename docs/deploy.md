@@ -314,6 +314,7 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
 | `FACT_SENTRY__DSN` | optional: the Sentry project's DSN (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to Sentry. Public by design: `GET /api/v1/version` answers it, so the runners report there too |
+| `SENTRY_AUTH_TOKEN` | optional, a secret: a Sentry organization auth token (Sentry and PostHog, below), a build argument: the UI's build uploads its source maps for the release with it, so the UI's stack traces read as source, and serves none. Add it to the file first, in `API_SECRETS` (`preserve()`), then set it in Railway. Without it the UI builds as before and uploads nothing |
 | `FACT_POSTHOG__API_KEY` | optional: the PostHog project's key (Sentry and PostHog, below); add it to the file first. Public by design, answered by `GET /api/v1/version` |
 | `FACT_POSTHOG__HOST` | optional: PostHog's host, `https://eu.i.posthog.com`; add it to the file first |
 
@@ -405,6 +406,13 @@ alerts, and Product analytics); both are off until their keys are set, and both 
    (above). Once deployed, the API, the control worker and the task sync report their unexpected exceptions, each
    tagged with its `run_id`, `request_id`, project and workflow where they apply, with no local variables, bodies or
    headers and every held secret scrubbed; a runner reports fact's own bugs to it too (step 12).
+   The web UI reports to the same DSN, which it reads from `GET /api/v1/version`: uncaught errors, unhandled
+   rejections and API calls that failed with a 5xx or a network error, each tagged with its method, route and the
+   response's `X-Request-ID` (`web/src/lib/error-reports.ts`). For readable stack traces, create an organization
+   auth token (**Settings > Developer Settings > Organization Tokens**; it names the organization and its region, and
+   may upload source maps and create releases) and set it as `SENTRY_AUTH_TOKEN` on `api` (above): the image's UI
+   build uploads the source maps to the project `fact` for the release and keeps them out of the image. A failed
+   upload only warns in the build log.
 2. **Cron monitors**: nothing to create. The task sync checks in to `sync` at each pass's start and end, and the current
    control worker to `control-worker` every 5 minutes once Temporal answered; each check-in declares its monitor
    (`sync`: hourly, as Railway's cron, late after 10 minutes, at most 60 minutes a pass; `control-worker`: every 5

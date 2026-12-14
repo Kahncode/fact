@@ -3,6 +3,7 @@ import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { startErrorReports } from "@/lib/error-reports";
 import { applyTheme, followSystemTheme } from "@/lib/theme";
 import { router } from "@/router";
 import "@/styles/index.css";
@@ -16,6 +17,8 @@ window.addEventListener("storage", () => {
 });
 
 const queryClient = new QueryClient();
+// Sentry starts once the API said where to report (`GET /api/v1/version`); the page does not wait for it.
+void startErrorReports(queryClient);
 
 const root = document.getElementById("root");
 if (!root) {
