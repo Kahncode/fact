@@ -10824,6 +10824,63 @@
         "title": "TaskTotals",
         "type": "object"
       },
+      "TelemetryOut": {
+        "description": "Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.\n\nA runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to\nPostHog.",
+        "properties": {
+          "posthog_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posthog Api Key"
+          },
+          "posthog_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posthog Host"
+          },
+          "sentry_dsn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentry Dsn"
+          },
+          "sentry_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentry Environment"
+          }
+        },
+        "required": [
+          "sentry_dsn",
+          "sentry_environment",
+          "posthog_api_key",
+          "posthog_host"
+        ],
+        "title": "TelemetryOut",
+        "type": "object"
+      },
       "TemporalTokenOut": {
         "properties": {
           "expires_at": {
@@ -11280,12 +11337,16 @@
             },
             "title": "Open",
             "type": "array"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/TelemetryOut"
           }
         },
         "required": [
           "fact_version",
           "factory_sha",
-          "open"
+          "open",
+          "telemetry"
         ],
         "title": "VersionOut",
         "type": "object"
@@ -20101,7 +20162,7 @@
     },
     "/api/v1/version": {
       "get": {
-        "description": "Return the API's fact version and factory SHA, and every version with open runs, oldest first.",
+        "description": "Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.",
         "operationId": "get_version_api_v1_version_get",
         "responses": {
           "200": {

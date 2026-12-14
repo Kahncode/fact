@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 
 import { OnboardingPage } from "@/routes/onboarding";
-import { runDetail, step } from "@/test/fixtures";
+import { runDetail, step, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -196,7 +196,12 @@ function serveConnecting(runnerPool: "docker" | "local", answered: string[] = []
     http.get("/api/v1/runs/{run_id}", ({ response }) => response(200).json(CONNECTING)),
     http.get("/api/v1/pools/{project}", ({ response }) => response(200).json([])),
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.15.0", factory_sha: "3e1f9c2", open: [] }),
+      response(200).json({
+        fact_version: "0.15.0",
+        factory_sha: "3e1f9c2",
+        open: [],
+        telemetry: NO_TELEMETRY,
+      }),
     ),
     http.post("/api/v1/pools/{project}/{pool}/tokens", async ({ params, request, response }) => {
       const { name } = await request.json();

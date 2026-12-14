@@ -7,6 +7,7 @@ import { RunnersSection } from "@/components/runners/runners-section";
 import { useLiveUpdates } from "@/lib/live-updates";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+import { NO_TELEMETRY } from "@/test/fixtures";
 
 // Settings' Runners section and Connect a runner against the pools read, as a project admin sees them.
 
@@ -84,7 +85,12 @@ function serve(state: State) {
       response(200).json({ workflows: [], secrets: ["CLAUDE_CODE_OAUTH_TOKEN"] }),
     ),
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.15.0", factory_sha: SHA, open: [] }),
+      response(200).json({
+        fact_version: "0.15.0",
+        factory_sha: SHA,
+        open: [],
+        telemetry: NO_TELEMETRY,
+      }),
     ),
     http.delete("/api/v1/pools/{project}/{pool}/tokens/{token_id}", ({ params, response }) => {
       state.calls.push(`revoke ${params.token_id}`);

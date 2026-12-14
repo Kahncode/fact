@@ -77,6 +77,7 @@ from fact.api.ui import UI_DIST, serve_ui
 from fact.api.versions import temporal_drainage
 from fact.core import migrate
 from fact.core.db import create_engine, database_url, session_factory
+from fact.core.error_reports import report_errors
 from fact.core.factory_sha import UNKNOWN, factory_sha
 from fact.core.held_secrets import held_from_settings
 from fact.core.logging import configure_logging
@@ -90,6 +91,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     """Return the API, which also serves the built UI in `ui_dist` (`web/dist`) when there is one."""
     settings = settings or get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
+    report_errors(settings)  # unhandled request exceptions and `error` lines to Sentry, with a DSN only
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
