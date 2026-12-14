@@ -10,11 +10,11 @@ import {
 import { render, waitFor } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import type { CaptureResult, PostHogConfig } from "posthog-js";
-import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import type { Schemas } from "@/api/client";
 import { Analytics } from "@/components/shell/analytics";
-import { resetAnalytics } from "@/lib/analytics";
+import { resetAnalytics, startAnalytics } from "@/lib/analytics";
 import { NO_TELEMETRY } from "@/test/fixtures";
 import { http, server } from "@/test/server";
 
@@ -30,6 +30,11 @@ const posthog = vi.hoisted(() => ({
   opt_out_capturing: vi.fn(),
 }));
 vi.mock("posthog-js", () => ({ default: posthog }));
+// the real `startAnalytics`, watched: its call is the moment the component has decided whether PostHog starts
+vi.mock("@/lib/analytics", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/analytics")>();
+  return { ...actual, startAnalytics: vi.fn(actual.startAnalytics) };
+});
 
 const KEY: Schemas["TelemetryOut"] = {
   ...NO_TELEMETRY,
@@ -148,21 +153,12 @@ test("signed out, it counts the visitor without cookies and identifies no one", 
 
 test("without the factory's PostHog key nothing starts and nothing is sent", async () => {
   serve(NO_TELEMETRY, 42);
-  let answered = false;
-  const listener = ({ request }: { request: Request }) => {
-    if (request.url.endsWith("/api/v1/auth/session")) answered = true;
-  };
-  server.events.on("response:mocked", listener);
-  onTestFinished(() => {
-    server.events.removeListener("response:mocked", listener);
-  });
 
   renderAt(PAGE);
 
   await waitFor(() => {
-    expect(answered).toBe(true);
+    expect(startAnalytics).toHaveBeenCalledWith(NO_TELEMETRY, 42);
   });
-  await new Promise((resolve) => setTimeout(resolve, 50));
   expect(posthog.init).not.toHaveBeenCalled();
   expect(posthog.capture).not.toHaveBeenCalled();
 });
