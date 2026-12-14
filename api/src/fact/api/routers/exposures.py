@@ -1,0 +1,89 @@
+"""
+A run's exposures and an analysis run's experiment (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
+
+- `PUT /api/v1/runs/{run_id}/exposures/{experiment}` (`runner(run=True)`): the run reached the experiment's branch
+  (`self.experiment`, the `record_exposure` control activity), in arm `variant` at stage `stage`. The first is kept:
+  recording it again changes nothing, so a retry is harmless.
+- `GET /api/v1/runner/runs/{run_id}/experiment` (`runner(run=True)`): what an analysis run analyses, for its
+  `read_experiment` activity: the experiment its task names (`fact.api.analyses`), with its exposed runs per arm and
+  sampled transcripts (`fact.api.experiments.experiment_data`); 404 for a run of another task.
+"""
+
+from http import HTTPStatus
+from typing import Annotated
+
+from fact.api.analyses import experiment_of
+from fact.api.auth import RUNNER
+from fact.api.auth.policy import runner
+from fact.api.auth.scope import require_run_pool
+from fact.api.deps import get_session
+from fact.api.experiments import declared, experiment_data
+from fact.api.projects import ref_of
+from fact.core.experiment_stats import ExperimentData
+from fact.core.experiments import NAME_PATTERN
+from fact.core.exposures import RunExposure
+from fact.core.models import Project, Run
+from fact.core.tasks import is_analyze_task
+from fastapi import APIRouter, Depends, HTTPException, Path, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+router = APIRouter(prefix="/api/v1")
+
+Session = Annotated[AsyncSession, Depends(get_session)]
+Experiment = Annotated[str, Path(pattern=NAME_PATTERN)]
+
+
+class ExposureIn(BaseModel):
+    variant: str = Field(min_length=1, max_length=100)  # the arm: a variant's name, or `default`
+    stage: str | None = Field(default=None, max_length=100)  # the stage the run had reached; None: before any
+
+
+class ExposureOut(ExposureIn):
+    experiment: str
+
+
+@router.put("/runs/{run_id}/exposures/{experiment}", dependencies=[RUNNER, runner(run=True)])
+async def record_exposure(
+    run_id: str, experiment: Experiment, body: ExposureIn, request: Request, session: Session
+) -> ExposureOut:
+    """Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent)."""
+    if (run := await session.get(Run, run_id)) is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
+    row = await _exposure(session, run_id, experiment)
+    if row is None:
+        session.add(RunExposure(run_id=run_id, experiment=experiment, variant=body.variant, stage=body.stage))
+        try:
+            await session.commit()
+        except IntegrityError:  # the same exposure recorded at the same moment: the one that won is kept
+            await session.rollback()
+        row = await _exposure(session, run_id, experiment)
+    if row is None:
+        raise HTTPException(HTTPStatus.CONFLICT, f"The exposure of run {run_id} to {experiment} was not recorded")
+    return ExposureOut(experiment=row.experiment, variant=row.variant, stage=row.stage)
+
+
+async def _exposure(session: AsyncSession, run_id: str, experiment: str) -> RunExposure | None:
+    query = select(RunExposure).where(RunExposure.run_id == run_id, RunExposure.experiment == experiment)
+    return await session.scalar(query)
+
+
+@router.get("/runner/runs/{run_id}/experiment", dependencies=[RUNNER, runner(run=True)])
+async def read_experiment(run_id: str, request: Request, session: Session) -> ExperimentData:
+    """Return what the analysis run analyses: its task's experiment of the project it works for."""
+    run = await session.get(Run, run_id)
+    if run is None:
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Unknown run: {run_id}")
+    await require_run_pool(request, session, run)
+    project = await session.get(Project, run.for_project_id) if run.for_project_id is not None else None
+    name = experiment_of(run.task_key, project.name) if project is not None else None
+    if project is None or name is None or not is_analyze_task(run.task_key):
+        raise HTTPException(HTTPStatus.NOT_FOUND, f"Run {run_id} analyses no experiment")
+    experiments = await declared(request.app.state.settings, ref_of(project))
+    config = (experiments or {}).get(name)
+    return await experiment_data(
+        session, project, name, config, store=request.app.state.artifacts, declared_now=config is not None
+    )

@@ -18,7 +18,7 @@ from fact.core.logging import get_logger
 from fact.core.project_config import FACT_DIR
 from fact.core.sandboxes import LIGHT_SANDBOX
 from fact.core.settings import REPO_ROOT, Settings, get_settings
-from fact.worker.git_push import run_git
+from fact.worker.host_git import run_git
 from fact.worker.loader import ProjectWorkflows, WorkflowLoadError, load_checkout
 from fact.worker.version_checks import sandbox_images
 

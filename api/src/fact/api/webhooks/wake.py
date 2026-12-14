@@ -13,8 +13,8 @@ from fact.api.webhooks.payloads import Payload, repository, wake_targets
 from fact.core.gates import GITHUB_EVENT, GitHubEvent, wake_target
 from fact.core.logging import get_logger
 from fact.core.models import Run, RunOutputRow
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.tasks.base import GITHUB_PREFIX
-from fact.core.types import CHANGE_SET_KEY
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession

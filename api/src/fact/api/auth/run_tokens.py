@@ -6,7 +6,7 @@ control activities one from `POST /api/v1/runner/runs/{id}/run-token` (`fact.api
 `runner` credential limited to that run (`Caller.run_id`): only the routes whose policy is `runner(run=True)` take it
 (the run's records, outputs, messages, notifications, task reports, GitHub tokens and artifact URLs), each for that run
 alone (`fact.api.auth.scope`), until `LIFETIME` passed and while the run is active or ended less than `ENDED_GRACE`
-ago, so the bookkeeping after its end (the task report, the run-end notification, the cost comment) gets through.
+ago, so the bookkeeping after its end (the task report, the run-end notification) gets through.
 Random, shown once and stored only as its SHA-256 (`run_tokens`). Never log one.
 """
 

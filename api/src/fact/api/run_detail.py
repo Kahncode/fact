@@ -1,12 +1,13 @@
 """
 What the run page shows beyond the run's own row (`GET /api/v1/runs/{id}`, `docs/spec/11-ui-and-notifications.md`).
 
-Its task's title and tracker link, its link in Temporal's UI, its change set's PRs and the handoff note the run
-left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
+Its task's title and tracker link, its link in Temporal's UI (for a factory admin alone: Temporal's UI is behind
+Cloudflare Access, which only they pass), its change set's PRs and the handoff note the run left. Why it waits and the instructions still queued come from the workflow itself (`GET /runs/{id}/status`).
 """
 
 import asyncio
 
+from fact.api.auth.access import Viewer, is_factory_admin
 from fact.api.run_rows import merge_reviews, prs_of
 from fact.api.run_schemas import OutputOut, RunPR
 from fact.api.run_start import temporal_link
@@ -24,23 +25,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 class RunExtras(BaseModel):
     task_title: str | None  # from the task mirror; None before its task is mirrored
     task_url: str | None  # the task's page in its tracker; None for an internal task
-    temporal_url: str
+    temporal_url: str  # "" unless the viewer is a factory admin and `temporal.ui_url` is set
     prs: list[RunPR]
     handoff_ref: str | None  # the artifact key of the note the run left at its end, once it is written
 
 
-async def run_extras(
-    session: AsyncSession, settings: Settings, store: ArtifactStore, run: Run, outputs: list[OutputOut]
+async def run_extras(  # noqa: PLR0913 - the run and who reads it
+    session: AsyncSession,
+    settings: Settings,
+    store: ArtifactStore,
+    run: Run,
+    outputs: list[OutputOut],
+    *,
+    viewer: Viewer,
 ) -> RunExtras:
     title = None
     if run.task_id is not None:
         title = await session.scalar(select(MirroredTask.title).where(MirroredTask.id == run.task_id))
     review = (await merge_reviews(session, [run.id])).get(run.id)
     note = handoff_key(run.id)
+    temporal = ""
+    if is_factory_admin(viewer) and settings.temporal.ui_url:
+        temporal = temporal_link(settings, await run_namespace(session, settings, run), run.workflow_id)
     return RunExtras(
         task_title=title,
         task_url=task_url(run.task_key),
-        temporal_url=temporal_link(settings, await run_namespace(session, settings, run), run.workflow_id),
+        temporal_url=temporal,
         prs=prs_of(outputs, review),
         handoff_ref=note if await asyncio.to_thread(store.exists, note) else None,
     )

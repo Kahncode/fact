@@ -16,7 +16,7 @@ from home_repo import HELLO, ROUTE, ROUTE_FILE, HomeRepo, _git, _project
 
 pytestmark = pytest.mark.usefixtures("harness_token", "runs_local")
 
-PROJECT = 'name: acme\nfact: "~0.22"\nrepositories: [{full_name: acme/home, role: app}]\n'
+PROJECT = 'name: acme\nfact: "~0.23"\nrepositories: [{full_name: acme/home, role: app}]\n'
 EXTENDS = PROJECT + "extends: {repo: acme/base, ref: main}\n"
 REPO_YAML = "test: [[uv, run, pytest]]\n"
 

@@ -76,6 +76,19 @@ async def test_a_start_that_fails_keeps_the_project_and_restart_starts_it(app: F
 
 
 @pytest.mark.usefixtures("github", "temporal")
+async def test_while_the_factory_is_halted_onboarding_and_its_restart_are_refused(client: AsyncClient) -> None:
+    assert (await client.put("/api/v1/admin/halt", json={"reason": "an incident"})).status_code == HTTPStatus.OK
+
+    created = await _create(client)
+    restarted = await client.post(f"/api/v1/projects/{NAME}/onboarding/restart")
+
+    assert (created["run_id"], created["status"]) == (None, "onboarding")  # the project stays, for Restart
+    assert "the factory is halted since" in created["start_error"]
+    assert restarted.status_code == HTTPStatus.CONFLICT, restarted.text
+    assert "an incident" in restarted.json()["detail"]
+
+
+@pytest.mark.usefixtures("github", "temporal")
 async def test_nothing_reads_an_onboarding_project_until_it_is_activated(
     app: FastAPI, client: AsyncClient, settings: Settings, github: FakeHome
 ) -> None:

@@ -66,7 +66,8 @@ async def test_continue_answers_the_gate_and_resumes_the_session_with_the_thread
     assert result.outcome == RunOutcome.SUCCEEDED
     opened = next(r for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened")
     assert QUESTION in opened.detail
-    assert "@sofact-dev" in opened.detail
+    assert "@sofact-dev in a comment here, or **Answer** it in fact's inbox (or **Stop** the run)." in opened.detail
+    assert "approve" not in opened.detail.lower()
     assert _events(fakes).count("gate_answered") == 1  # removes `fact:needs-human`
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
     assert (gate.details["human_need"], gate.details["question"]) == ("instruction", QUESTION)
@@ -228,6 +229,8 @@ async def test_an_action_gate_asks_for_the_steps_and_its_done_resumes_the_sessio
     opened = next(r for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened")
     assert f"needs a person to do this:\n\n> {steps}" in opened.detail
     assert "Once it is done, say so by mentioning @sofact-dev" in opened.detail
+    assert "choose **Done** in fact's inbox (or **Stop** to end the run)." in opened.detail
+    assert "approve" not in opened.detail.lower()
     (session,) = _sessions(fakes, "answer")
     assert steps in session.context
     assert "human_need: action" in session.context

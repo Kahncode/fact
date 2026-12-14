@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+from fact.api import analytics_runs
 from fact.api.notification_resolve import output_recorded
 from fact.api.planning_sessions import edit_change_set_ended
 from fact.api.sync.budget import SyncContext
@@ -31,7 +32,7 @@ from fact.core.github.authorship import by_app
 from fact.core.logging import get_logger
 from fact.core.model_columns import utcnow
 from fact.core.models import Run, RunOutputRow
-from fact.core.types import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
+from fact.core.run_output_keys import CHANGE_SET_KEY, MERGE_REVIEW_FIELD
 from sqlalchemy import select
 
 log = get_logger(__name__)
@@ -155,11 +156,12 @@ async def read_pull_requests(ctx: SyncContext) -> PullRequests:
         found.read += 1
         if ended is None:
             continue
-        state = ended.state
+        state, was = ended.state, row.state
         row.state, row.updated_at = state, utcnow()
         if ended.merge_review is not None:
             row.data = {**row.data, MERGE_REVIEW_FIELD: ended.merge_review.value}
         await output_recorded(ctx.session, row.run_id, row.output_type, state)
+        await analytics_runs.change_set_merged(ctx.session, row, was)
         await edit_change_set_ended(ctx.session, row.run_id, state)
         await ctx.session.commit()
         found.ended.append(row.run_id)

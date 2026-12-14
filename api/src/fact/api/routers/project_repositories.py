@@ -16,8 +16,10 @@ from fact.api.config_pushes import ReportedBase, report_base
 from fact.api.deps import get_session
 from fact.api.projects import set_repositories
 from fact.api.routers.projects import find_project
+from fact.api.scorer_tasks import keep_scorers
 from fact.core.models import Project
 from fact.core.project_config import RepositoryConfig
+from fact.core.scorers import ScorerSpec
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,11 +28,16 @@ router = APIRouter(prefix="/api/v1", dependencies=[SERVICE, service()])
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 MAX_REPOSITORIES = 50
+MAX_SCORERS = 100
 
 
 class VersionRepositories(BaseModel):
     repositories: list[RepositoryConfig] = Field(max_length=MAX_REPOSITORIES)  # as the version's project.yaml lists
     base: ReportedBase | None = None  # its repository base (`extends: {repo, ref}`), None without one or for `stock`
+    # the scorers it defines (`.fact/scorers/`, its base's included) and the config version they score with; None: the
+    # caller does not report them (an older worker), so the project's scorers stay as they are
+    scorers: list[ScorerSpec] | None = Field(default=None, max_length=MAX_SCORERS)
+    config_version: str | None = Field(default=None, max_length=64)
 
 
 async def record_version(session: AsyncSession, project: Project, body: VersionRepositories) -> None:
@@ -38,6 +45,8 @@ async def record_version(session: AsyncSession, project: Project, body: VersionR
     await set_repositories(session, project, body.repositories)
     if "base" in body.model_fields_set:
         report_base(project, body.base)
+    if body.scorers is not None and body.config_version:
+        await keep_scorers(session, project, body.scorers, body.config_version)
 
 
 @router.put("/projects/{project}/repositories")

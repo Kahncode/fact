@@ -5,6 +5,7 @@ from fact.api.body_capture import BodyCapture, mask_secrets
 from fact.core.settings import AppEnv, Settings
 from fastapi import BackgroundTasks, FastAPI
 from httpx import AsyncClient
+from sentry_stub import reporting
 from starlette.datastructures import Headers
 from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
@@ -148,3 +149,18 @@ async def test_processing_time_ends_with_the_response_and_total_time_with_its_ba
     (entry,) = [e for e in logs if e["event"] == "request_completed"]
     assert entry["http_response"]["processing_time"] == 250  # noqa: PLR2004
     assert entry["http_response"]["total_time"] == 750  # noqa: PLR2004
+
+
+async def test_an_unhandled_error_is_one_sentry_event_tagged_with_its_request_id(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    @app.post("/boom3")
+    async def boom() -> None:
+        raise RuntimeError
+
+    with reporting() as sent:
+        await client.post("/boom3", json={"note": "private"}, headers={"X-Request-ID": "rid-3"})
+
+    (event,) = sent.events
+    assert event["tags"]["request_id"] == "rid-3"
+    assert "private" not in str(event.get("request"))

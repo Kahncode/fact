@@ -19,6 +19,7 @@ export const PROBLEM_TYPES: ReadonlySet<string> = new Set([
   "runner_problem",
   "pool_paused",
   "project_paused",
+  "default_branch_red",
 ]);
 
 /** The need a Needs you card is about, for its icon and its line's first words (`NeedsYou` provides it). */
@@ -60,13 +61,6 @@ export function heldNeed(taskKey: string): Need {
     gate_id: null,
     human_need: "action",
   };
-}
-
-const ASK_AT_GATE = "Approve or reject it in the inbox.";
-
-/** A gate's question: its body without the fixed line on how to answer, which the card's buttons are. */
-export function questionOf(need: Need): string {
-  return need.body.replace(ASK_AT_GATE, "").trim();
 }
 
 /** Whether `step` waits on what the run needs: its own gate, or a wait no one answers in fact (a review). */

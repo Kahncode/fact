@@ -8,6 +8,8 @@ import type { RunsSearch } from "@/lib/runs-search";
 export type DrillFilter = Pick<
   RunsSearch,
   | "day"
+  | "ended_day"
+  | "cost_day"
   | "stage"
   | "attempts"
   | "min_attempts"

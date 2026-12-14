@@ -3,6 +3,7 @@ import type { LinkOptions } from "@tanstack/react-router";
 import type { ComponentType } from "react";
 
 import { sessionQuery } from "@/api/queries";
+import { AdminKillSwitch } from "@/components/admin/admin-kill-switch";
 import { AdminPools } from "@/components/admin/admin-pools";
 import { NotFoundPage } from "@/components/not-found";
 import { Page } from "@/components/page";
@@ -11,8 +12,8 @@ import { SideNav } from "@/components/ui/side-nav";
 import type { IconName } from "@/lib/icons";
 
 // Admin at `/admin` (docs/spec/11-ui-and-notifications.md, Admin): the pages for operating the factory, picked in a
-// left sidebar as Insights' dashboards, each a fixed word under `/admin`. Pools (`/admin/pools`) is the first; the kill
-// switch, versions and the scheduler join it later. Only a factory admin (and the local `fact dev` session) opens it:
+// left sidebar as Insights' dashboards, each a fixed word under `/admin`. Pools (`/admin/pools`) is the first, then the
+// Kill switch (`/admin/kill-switch`); versions and the scheduler join them later. Only a factory admin (and the local `fact dev` session) opens it:
 // anyone else gets the page that is not there, and the API refuses them its reads anyway.
 
 interface AdminPageEntry {
@@ -27,6 +28,13 @@ interface AdminPageEntry {
 /** Admin's pages, in its sidebar's order. */
 const PAGES: readonly [AdminPageEntry, ...AdminPageEntry[]] = [
   { page: "pools", label: "Pools", icon: "pools", link: { to: "/admin/pools" }, Body: AdminPools },
+  {
+    page: "kill-switch",
+    label: "Kill switch",
+    icon: "killSwitch",
+    link: { to: "/admin/kill-switch" },
+    Body: AdminKillSwitch,
+  },
 ];
 
 function Pages({ current }: { current: string }) {

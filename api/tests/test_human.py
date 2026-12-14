@@ -1,12 +1,15 @@
 """Gates, steering and the status query through the API, against a time-skipping Temporal running one small gate."""
 
 from collections.abc import AsyncIterator
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from typing import Any
 
 import pytest
 import temporal_server
+from analytics_stub import StubPostHog
+from fact.api.analytics import AnalyticsEvent
+from fact.core.access_models import User
 from fact.core.gates import (
     ANSWER_GATE,
     INSTRUCT,
@@ -18,8 +21,11 @@ from fact.core.gates import (
     SteeringInstruction,
     WorkflowStatus,
 )
+from fact.core.models import Run, Step
 from fastapi import FastAPI
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
+from people import admin_cookie, cookie_headers
+from sqlalchemy import select
 from temporalio import workflow
 from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
@@ -176,3 +182,33 @@ async def test_unknown_run_and_bad_bodies(client: AsyncClient) -> None:
     assert bad.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     too_long = await client.post(f"/api/v1/runs/{run_id}/instructions", json={"text": "x" * (STEER_MAX_CHARS + 1)})
     assert too_long.status_code == HTTPStatus.UNPROCESSABLE_CONTENT  # the workflow drops longer, never cuts it
+
+
+async def test_answering_a_gate_sends_gate_answered_by_its_person_with_its_need_and_time_open(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, posthog: StubPostHog
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-gate-analytics")
+    async with app.state.sessions() as session, session.begin():
+        opened = datetime.now(UTC) - timedelta(minutes=10)
+        outputs = {"gate_id": GATE_ID, "details": {"human_need": "instruction", "question": "Which port?"}}
+        session.add(Step(run_id=run_id, stage_id="needs_human", executor="gate", started_at=opened, outputs=outputs))
+        project_id = (await session.get(Run, run_id)).project_id  # type: ignore[union-attr]
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    headers = cookie_headers(await admin_cookie(app), "http://test")
+    async with (
+        AsyncClient(transport=transport, base_url="http://test", headers=headers) as admin,
+        Worker(env.client, task_queue=QUEUE, workflows=[OneGate]),
+    ):
+        handle = await env.client.start_workflow(OneGate.run, id="run-gate-analytics", task_queue=QUEUE)
+        answered = await admin.post(f"/api/v1/runs/{run_id}/gates/{GATE_ID}", json={"decision": "reject"})
+        await handle.terminate()
+
+    assert answered.status_code == HTTPStatus.OK, answered.text
+    sent = posthog.one(AnalyticsEvent.GATE_ANSWERED)
+    async with app.state.sessions() as session:
+        admin = await session.scalar(select(User.id).where(User.factory_admin.is_(True)).order_by(User.id.desc()))
+    assert (sent.person, sent.groups) == (str(admin), {"project": str(project_id)})
+    seconds = sent.properties.pop("seconds_open")
+    assert 600 <= seconds < 700  # noqa: PLR2004 - opened ten minutes ago
+    assert sent.properties == {"run_id": run_id, "need": "instruction", "answer": "reject"}  # never its question

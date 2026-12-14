@@ -13,6 +13,7 @@ subclass holds no framework state and needs no `super().__init__()`. Steps find 
 
 import asyncio
 from datetime import datetime, timedelta
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 from temporalio import workflow
@@ -26,9 +27,9 @@ with workflow.unsafe.imports_passed_through():
         RunFinishedInput,
         RunStartedInput,
     )
-    from fact.core.change_set_inputs import OpenChangeSetInput, PostCostCommentInput
+    from fact.core.change_set_inputs import OpenChangeSetInput
     from fact.core.conversation import RecordMessageInput
-    from fact.core.experiments import RunExperiments
+    from fact.core.experiments import RecordExposureInput
     from fact.core.follow_ups import FollowUp
     from fact.core.harness_spec import Harness
     from fact.core.step_inputs import StepInstructionsInput, StepOutcomeInput
@@ -47,6 +48,8 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.checkpoints import CheckpointSteps
     from fact.sdk.classify import ClassifySteps
     from fact.sdk.converse import ConverseSteps
+    from fact.sdk.dry_runs import DryRunSteps
+    from fact.sdk.experiments import ExperimentSteps
     from fact.sdk.follow_ups import FollowUpSteps
     from fact.sdk.github_runner import GitHubRunnerSteps
     from fact.sdk.heads import HeadSteps
@@ -70,11 +73,11 @@ if TYPE_CHECKING:
 BookkeepingInput = (
     RunStartedInput
     | RunFinishedInput
-    | PostCostCommentInput
     | RecordOutputInput
     | StepOutcomeInput
     | StepInstructionsInput
     | RecordMessageInput
+    | RecordExposureInput
 )
 
 
@@ -117,6 +120,7 @@ class Run(RunWorkspace):
         self.nothing_to_do: str | None = None
         self.last_step: StepResult | None = None  # the last agent step's result: an Apply records its tasks there
         self.slots = SlotSteps(self)
+        self.dry_runs = DryRunSteps(self)
         self.lifecycle = LifecycleSteps(self)
         self.human = HumanSteps(self)
         self.stops = StopSteps(self)
@@ -138,6 +142,11 @@ class Run(RunWorkspace):
         self.follow_up_steps = FollowUpSteps(self)
         self.plan_commit = PlanningSteps(self)
 
+    @cached_property
+    def experiments(self) -> ExperimentSteps:
+        """The run's experiments (`self.experiment(name)`): the variants it got, and the exposures it recorded."""
+        return ExperimentSteps(self)
+
     def start(self, run_input: RunInput) -> None:
         self._input = run_input
 
@@ -147,10 +156,6 @@ class Run(RunWorkspace):
             msg = "the run has not started: decorate the workflow with `@workflow(name)`, which runs it"
             raise RuntimeError(msg)
         return self._input
-
-    @property
-    def experiments(self) -> RunExperiments:
-        return self.input.experiments
 
     def stage(self, stage_id: str) -> StageSettings:
         """Return what the run's workflow file sets for `stage_id` (`.fact/workflows/<name>.yaml`); empty if none."""
@@ -218,6 +223,7 @@ class Run(RunWorkspace):
             pool=self.input.runner_pool,
             max_duration=max_duration,
             run_queue=self.github_runner.queue,
+            dry=self.input.dry,
         )
         started = workflow.now()
         try:

@@ -4,7 +4,8 @@
 The workflow polls every `CI_POLL` (30 s) until a poll ends the wait, passing each poll the wait's start, how long it
 has waited and whether every check was complete at the previous poll; no activity is held for the wait. A poll reads the
 commit's check runs and commit statuses, keeps only those fact trusts (GitHub Actions' and those the default branch's
-rules require, `fact.worker.ci_checks`; rules the App may not read leave Actions alone), and ends the wait once all are complete on two polls in a row, or once
+rules require, `fact.worker.ci_checks`; rules the App may not read leave Actions alone), counts a required check not
+reported on the commit yet as pending, and ends the wait once all are complete on two polls in a row, or once
 `timeout_s` passed; a transient GitHub error only skips a poll. The first poll shows the wait as a running `github`
 step; the poll that ends it reports the step, from the wait's start. On a timeout, checks that already failed are
 reported as failures, else the step says `timed_out`. A failed GitHub Actions job's log goes to the artifact store; an
@@ -31,10 +32,11 @@ from fact.core.activity_contract import WAIT_FOR_CI
 from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
+from fact.core.github.checks import CICheck
 from fact.core.payload_text import limit_text
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead
 from fact.worker.activities.ci_polls import PERMANENT_STATUSES, CIPolls, Ending
-from fact.worker.ci_checks import ApprovalWait, CICheck, job_log, rejection
+from fact.worker.ci_checks import ApprovalWait, job_log, rejection
 from fact.worker.ci_excerpt import excerpt
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign

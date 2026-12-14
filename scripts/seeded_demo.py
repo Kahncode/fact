@@ -142,7 +142,7 @@ async def _open_gate(client: httpx.AsyncClient, run_id: str) -> None:
     fields = {
         "notification_type": "gate_waiting",
         "title": title,
-        "body": f"{GATE_ASKS}\n\nApprove or reject it in the inbox.",
+        "body": GATE_ASKS,
     }
     await _notify(client, run_id, f"gate:{GATE_ID}", fields)
 

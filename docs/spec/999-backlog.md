@@ -2,7 +2,7 @@
 
 The map of what is not done yet. Work that is specced and tracked is a GitHub issue: this file links it and never repeats it. An item with no issue is here only until someone files it (`fact:idea` if unplanned).
 
-**Organized by horizon, then by theme.** Last checked against `main` and the tracker: 2026-12-09. Done work is not listed. Filed work is linked by its open issue (planned, ready or running), so an item without a number is not filed yet.
+**Organized by horizon, then by theme.** Last checked against `main` and the tracker: 2026-12-13. Done work is not listed. Filed work is linked by its open issue (planned, ready or running), so an item without a number is not filed yet.
 
 **The road to 1.0 (below) is the gate.** Inside it, the big tickets are operating the hosted factory (environments, backups, alerts) and committing the SDK and API; security and the site gate going public. The Daytona pool comes after 1.0: compute is the user's own at first.
 
@@ -28,12 +28,11 @@ Items below link the sections further down rather than repeat them. The road is 
 | Item | Issue |
 |---|---|
 | Three environments: development, staging, production; every version bump to staging, which runs a canary project; production on a release a person cuts by tag (`16-decisions.md`, Three environments) | no issue |
-| **Backup and recovery** (first, decided 9 Dec 2026, `19-cloud.md`, Backup and recovery): runs reconciled between the factory database and Temporal in the task sync, the runbook in `docs/deploy.md`, then one drill with a person, another on staging once it exists | #837, #838 (needs you) |
-| Alerting: errors and health of `api`, `control-worker`, `sync`, `temporal` and the runners reach a person without the UI open | no issue |
-| Observability of the app: errors and traces from the UI (uncaught errors, failed API calls) and from `api`, `control-worker`, `sync` and the runners, grouped and searchable in one place, each carrying its `run_id` and request id; the source alerting reads. Tool to choose (PostHog's error tracking, Sentry, or OpenTelemetry to a hosted backend) | no issue |
-| Product analytics in the app (PostHog): which pages and actions people use, where they stop (onboarding, planning, the Inbox), with no task or code text captured, IP capture off, EU or self-hosted; the app's privacy notice says what is collected. The site stays without analytics unless decided (its privacy page promises none) | no issue, needs you |
-| Admin dashboard with a kill switch: start nothing factory-wide, stop every run, pause a pool or project; reachable through the API when the UI is down (outside dev there is no switch today) | no issue |
-| Retention: decide how long logs, transcripts and artifacts are kept (kept forever today, `10-observability.md`) | no issue |
+| **Backup and recovery** (first, decided 9 Dec 2026, `19-cloud.md`, Backup and recovery): runs reconciled between the factory database and Temporal in the task sync, the runbook in `docs/deploy.md`, then one drill with a person, another on staging once it exists. Reconciliation done (#837) | #838 (needs you) |
+| Alerting (decided 13 Dec 2026, `10-observability.md`, Errors, monitors and alerts): only services down alert, by Sentry's email (`api` uptime, `sync` and `control-worker` check-ins); bugs become ideas through a weekly error report | #1045, #1049, #1050 |
+| Observability of the app (decided 13 Dec 2026: Sentry, `10-observability.md`, Errors, monitors and alerts): backend and runners #1045, the UI #1046, accounts and variables #1049 (needs you) | #1045, #1046, #1049 |
+| Product analytics in the app (decided 13 Dec 2026: PostHog, mostly from the API, `10-observability.md`, Product analytics) | #1047 |
+| Kill switch: halt and stop all (decided 13 Dec 2026, `19-cloud.md`, Kill switch) | #1048 |
 | Migrations go expand and contract, so a release can be rolled back and nothing stops every run (`19-cloud.md`, Upgrades 7); revisit the draining cap (Upgrades 5) | no issue |
 
 ### fact builds itself on production
@@ -44,7 +43,7 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 |---|---|
 | A project runs on its newest compatible config: the worker keeps the newest `.fact/` whose `fact` range includes it, the scheduler keeps starting its tasks, a notice instead of an error | no issue |
 | fact's CI checks `.fact/` against the production release's SDK: passes there, or its range excludes that release | no issue |
-| Move fact's project to production on its own pool (#651); retire the local pinned factory for fact's tasks | #651 |
+| Move fact's project to production on its own pool (pools in project config are done, #651); retire the local pinned factory for fact's tasks | no issue |
 | Break-glass runbook (roll back a release, restore, fix by hand), tried once on staging | no issue |
 | Route issues between factories with `fact:factory-<name>` (no label: production), so work needing unreleased fact or risking the factory runs on staging or a local factory (`16-decisions.md`, Routing a project's work between factories) | no issue |
 | `merge_all` becomes `merge`, so sensitive paths wait for a person | see Security |
@@ -53,9 +52,9 @@ How we work with fact rather than a feature, in 1.0 all the same (`16-decisions.
 
 **Model screening of untrusted content (#273) is a major blocker: 1.0 does not ship without it.** Every piece of untrusted content that reaches an agent (comments, review text, CI logs, fetched pages, dependency files) is screened by a model, measured on fact's own inputs (layer 4, `14-dogfooding-and-safety.md`, Security strategy).
 
-Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: edge protection and the Cloudflare pass (go-live #423), the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar. Done: secret redaction (#699–#703), anonymous reads that never reach GitHub (#525) and a commit fact did not push ending the run (#794).
+Besides it, Security: open to outsiders (below), narrowed for 1.0 to what a hosted, publicly readable factory running maintainers' issues needs: edge protection and the Cloudflare pass (no issue; the site went live without it, #423), the egress allowlist, dependency and secret scanning on fact's repository, and the trust rule revisited at 1.0. The checklist of these is the bar. Done: secret redaction (#699–#703), anonymous reads that never reach GitHub (#525) and a commit fact did not push ending the run (#794).
 
-**Project isolation is a blocker for external users** (`16-decisions.md`, Project isolation): no project's code in a factory process (its workflows and control activities on its own runners), a Temporal namespace per project, run-scoped GitHub tokens for confirmed repositories only, pools in project config, and the inference proxy for the factory's own sessions (onboarding) before onboarding anyone else's project. Its epic is #749 (planned), with #651, #750, #751, #752 and #753 ready; the run-token and repository-admission bugs #672 and #673 belong to it. The proxy is not designed yet.
+**Project isolation is a blocker for external users** (`16-decisions.md`, Project isolation): no project's code in a factory process (its workflows and control activities on its own runners), a Temporal namespace per project, run-scoped GitHub tokens for confirmed repositories only, pools in project config, and the inference proxy for the factory's own sessions (onboarding) before onboarding anyone else's project. Its epic #749 is done (#651, #750 to #753). Left: AI edit still runs in the factory's Temporal namespace, the last path from one project's runner to another's work #887 (planned, high), and the inference proxy, not designed yet.
 
 ### fact public, read only
 
@@ -70,15 +69,14 @@ fact's own project public on production (public projects exist); what an anonymo
 
 ### Bring your own compute and key
 
-Connecting a runner from onboarding and Settings' Runners section, with the runner installed as packages and run as a user service (#444, planned 9 Dec 2026) · pools owned by an organization or project (#651) · sign-ups.
+Built: pools owned by a project (#651), the runner home with `fact runner join` (#853), Settings' Runners and onboarding's Connect step (#856). Left: an installed runner (packages, no checkout) cannot serve `_factory`, so AI edit and onboarding never run on it #860, and a pool joined while the runner runs gets `_factory`'s workers only after a restart #895 · sign-ups.
 
 ### Quality and visibility
 
 | Item | Issue |
 |---|---|
-| Code quality monitoring, analysis and dashboards (Peter's dashboards): tare, the codebase metrics collector, its public dashboard and Action, and its move to its own repository (https://github.com/Kahncode/tare) | #777, #778, #779, #780, #784, #781 |
+| Code quality monitoring: tare is built and in its own repository (https://github.com/Kahncode/tare); left: its CI, first release and package name #916, dead code tracked by tare and removed in batches by a scheduled task #1025 (idea), the 300-line file check in CI #949 | #916, #1025, #949 |
 | Docs website: SDK reference, `.fact/` authoring, runner setup | no issue |
-| AI edit: change a project's `.fact/` with an agent, a PR a person merges (`16-decisions.md`, AI edit); then Fix with AI #366 | #840, #841, #366 |
 
 ### Reliability
 
@@ -104,36 +102,34 @@ Revisit #496 (maintainers' comments in the agent's context) under the trust rule
 
 #### Secret redaction follow-ups
 
-Secret redaction is built (#699–#703). Left: betterleaks installed ahead, never downloaded at runtime: in the sandbox image #725, then required #726, its tools volumes removed by cleanup #733 · a warning when a post with no step of its own scrubbed a secret #729.
+Secret redaction is built (#699–#703). Left: betterleaks required installed ahead, never downloaded at runtime #726 (needs design: an installed runner has no setup step, and a Mac host has no linux binary for the docker pool) · a warning when a post with no step of its own scrubbed a secret #729 · private security tracking before the scheduled security report runs #928 (idea).
 
 #### Edge protection (Cloudflare) and release gate
 
 - Rate-limit anonymous traffic and detect bots and crawlers at the edge: Cloudflare rate limiting rules, bot management (Bot Fight Mode or Super Bot Fight Mode, per plan), WAF managed rules, Turnstile on the signup form, caching for anonymous reads of public projects. Best practices to research, then spec. Anonymous reads already never call GitHub (#525)
-- Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. Make it a checklist item of the go-live issue #423
+- Before the public release, run the Cloudflare security skills over the site and the deployment (Access, WAF, Turnstile, Workers best practices) and fix what they find. The site went live without it (#423): no issue yet
 
 ### Insights and Runs UI
 
-Insights sidebar on narrow screens (decide) #536 · people shown with their GitHub avatar #652.
+Insights sidebar on narrow screens (decide) #536 · people shown with their GitHub avatar #652 · drill-down totals that match their charts: runs per day on a picked version #578, cost and time per day by the day runs ended #556.
 
 ### Reliability and bugs
 
 | Item | Issue |
 |---|---|
 | Detect and recover runs no worker serves | #374 |
-| Correctness bugs filed as planned: `merge_all` lost after a base sync #663 · a refused `Agent(paths=...)` step resets another step's uncommitted work #619 · required checks that have not reported yet #677 · a forced stop of a planning run holds its task #694 · sandbox files read without the agent's `sh` #664 | #663, #619, #677, #694, #664 |
 | Windows: pytest-timeout `os._exit`s and leaves Temporal test servers and pytest children running; fix with a Job Object or a conftest guard | unverified |
-| No function over 50 lines (`AGENTS.md`, Quality gates) is not checked: decide how to measure it and check it in CI, as the 300-line file limit is | no issue |
+| No function over 50 lines (`AGENTS.md`, Quality gates) is not checked: decide how to measure it and check it in CI, as the 300-line file limit will be (#949); never one task per function | no issue |
+| CI within 10 minutes, Windows included and on pull requests | #936 (needs you) |
 | `type:incident` is aliased to `bug` (`github_fields.py:16`): own type only if incidents need their own workflow | confirmed, decide |
 
 ### Runners and operations
 
-A pool belongs to one organization or project, never shared; the factory has its own (#651, ready) · Settings' Runners section and `/admin/pools`, with pause and resume #444 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
+A harness `credential_error` as a factory refusal, not a failed run #717 · notification when a project's queue is starved #507 · sandbox images built by CI, pulled from a registry #355 (epic) · QueueMerge via GitHub's merge queue #128.
 
 ### Site and launch (big ticket)
 
-Finish and ship sofact.dev (epic #413): the final copy and the illustrations are done; go-live waits on the security release gate above.
-
-Go live: Cloudflare Pages, Resend, Discord, privacy #423 needs you · rewrites itself per minor release #422 · "fact is never an admin" copy #473 · generated logos #72.
+sofact.dev is live (#413, #423). Left: rewrites itself per minor release #422 · "fact is never an admin" copy #473 · generated logos #72.
 
 ---
 
@@ -143,7 +139,7 @@ The harness protocol is built (#706: Claude Code, Codex and Pi as `fact-harness`
 
 ### Harness follow-ups
 
-Try Codex #812 and Pi #813 as fact's harness on real tasks (both needs you); the trials also cover usage windows for subscriptions other than Claude's, each harness's required inputs, and Codex's resume from another workspace and its sandboxes inside the docker sandbox · fact's own `Standard` running some steps on Pi #712 · a harness `credential_error` as a factory error #717 · Codex usage on a resume #746. Parked: a harness's CLI checked before taking its version, until a project ships its own harness command.
+Try Codex #812 and Pi #813 as fact's harness on real tasks (both needs you); the trials also cover usage windows for subscriptions other than Claude's, each harness's required inputs, and Codex's resume from another workspace and its sandboxes inside the docker sandbox · fact's own `Standard` running some steps on Pi #712. Parked: a harness's CLI checked before taking its version, until a project ships its own harness command.
 
 ### 1. A cloud runner pool on Daytona (after 1.0)
 
@@ -207,7 +203,7 @@ Agent-side metrics (tools, turns, sessions; and an expected CI time per project)
 | **M10** | Billing for third-party users and for clients' projects run inside sofact |
 | **M11** | `@fact` comment trigger; multi-repo change sets |
 | **M12** | Hardening: budgets that pause runs |
-| **v0.2** | Scoring and benchmarks: LLM-judge scorers on every run; past issues replayed against a new fact version. Self-improvement runs that open PRs on fact's own workflows and prompts |
+| **v0.2** | Experiments and benchmarks (epic #987: scorers #991 and benchmark tasks replayed dry #992 are done; left: experiment exposure and analysis #993, the Improve tab #994). Then self-improvement runs that open PRs on fact's own workflows and prompts |
 | Linear task source | In the spec, not scheduled |
 | Holdout checks and simulated dependencies | Checks the implementing agent cannot read; behavioural clones of third-party services (research item 13) |
 | Temporal's Claude Agent SDK plugin | Evaluate against the subprocess harness |

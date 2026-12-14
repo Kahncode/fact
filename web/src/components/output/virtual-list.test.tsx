@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { VirtualList } from "@/components/output/virtual-list";
@@ -10,6 +10,9 @@ const ROW_PX = 20;
 const scrollTo = Element.prototype.scrollTo;
 
 beforeEach(() => {
+  // virtual-core resets its scrolling state on a 150ms timer it never clears on unmount: a real one could fire
+  // after the file's jsdom is gone (`window is not defined`), so the tests run on fake ones, cleared after each
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
     this: HTMLElement,
   ) {
@@ -36,6 +39,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
+  vi.clearAllTimers();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   Element.prototype.scrollTo = scrollTo;
 });

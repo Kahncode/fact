@@ -21,6 +21,8 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 from acme_github import acme_issues
+from analytics_stub import StubPostHog
+from fact.api import analytics
 from fact.core.github import app as github_app
 from mirror_github import FakeApp, MirrorGitHub
 from task_repo import copy_checkout, make_checkout
@@ -140,3 +142,12 @@ async def client(app: FastAPI, settings: Settings) -> AsyncIterator[AsyncClient]
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test", headers=auth_headers(settings)) as c:
         yield c
+
+
+@pytest.fixture
+def posthog(app: FastAPI) -> Iterator[StubPostHog]:  # noqa: ARG001 - after the app started: it sets the client
+    """Send the product events through a stub PostHog client (`fact.api.analytics`), as with `posthog.api_key` set."""
+    stub = StubPostHog()
+    analytics.use(stub)
+    yield stub
+    analytics.use(None)

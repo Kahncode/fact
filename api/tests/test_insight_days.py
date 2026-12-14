@@ -70,6 +70,12 @@ async def test_cost_counts_known_cost_on_the_day_each_step_ended_and_unknown_apa
         ("2026-01-02", Decimal(0), 0, 0),
         ("2026-01-03", Decimal(0), 1, 1),
     ]
+    # a day opens as many runs as it counts, created before the window
+    for day, *_, runs in days:
+        start = datetime.fromisoformat(day).replace(tzinfo=UTC)
+        params = {"cost_since": start.isoformat(), "cost_until": (start + timedelta(days=1)).isoformat()}
+        response = await client.get("/api/v1/projects/fact/runs", params=params)
+        assert int(response.headers["X-Total-Count"]) == runs, day
 
 
 def _notice(

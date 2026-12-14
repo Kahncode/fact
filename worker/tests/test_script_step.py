@@ -203,6 +203,7 @@ async def test_a_script_with_no_input_gets_the_run_context_from_the_framework(
             "body": "Make a widget.",
             "acceptance_criteria": ["It spins"],
         },
+        "dry": False,
     }
 
 

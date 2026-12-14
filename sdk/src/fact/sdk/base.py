@@ -18,7 +18,8 @@ from temporalio import workflow
 
 with workflow.unsafe.imports_passed_through():
     from fact.core.change_set_inputs import PRDescription
-    from fact.core.experiments import RunExperiments
+    from fact.core.experiment_stats import ExperimentData
+    from fact.core.experiments import Assignment, ExperimentReport
     from fact.core.gates import (
         ANSWER_GATE,
         GITHUB_EVENT,
@@ -92,14 +93,32 @@ class FactWorkflow:
         """Run the project's graph: return None once done, or a `RunResult` to end the run another way."""
         raise NotImplementedError
 
+    async def fact_steps(self) -> RunResult | None:
+        """Run what the lifecycle runs: `steps()` (a scorer's also writes the scores it returns, `fact.sdk.scorers`)."""
+        return await self.steps()
+
     @property
     def input(self) -> RunInput:
         return self.fact_run.input
 
-    @property
-    def experiments(self) -> RunExperiments:
-        """The variant of each experiment the run got (name and payload); one that gave it the default is absent."""
-        return self.fact_run.experiments
+    async def experiment(self, name: str) -> Assignment | None:
+        """
+        Return the run's variant of experiment `name` (its name and payload), or None for the default.
+
+        Call it where the code branches: the first call per experiment records that the run reached the branch (its
+        *exposure*: the experiment, its arm, the stage it had reached), so the experiment's analysis and scorers count
+        only the runs it could have changed (`fact.sdk.experiments`). Only the project's own `.fact/` calls it: a base's
+        files never do (`fact.sdk.check`).
+        """
+        return await self.fact_run.experiments.experiment(name)
+
+    async def analysed_experiment(self) -> ExperimentData:
+        """Read the experiment the analysis task names (the factory's `analyze`): its exposed runs per arm, transcripts."""
+        return await self.fact_run.experiments.analysed()
+
+    async def record_report(self, report: ExperimentReport) -> None:
+        """Record an experiment's report and recommendation as the run's `report` output (the factory's `analyze`)."""
+        await self.fact_run.experiments.record_report(report)
 
     @property
     def prs(self) -> list[PRRef]:

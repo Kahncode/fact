@@ -10,7 +10,7 @@ import { reviewReasons } from "@/components/inbox/model";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import { GateCard, OwnGate, type GateControls } from "@/components/needs-you/gate";
 import { HeldCard } from "@/components/needs-you/held";
-import { NeedContext, PROBLEM_TYPES, questionOf, type Need } from "@/components/needs-you/need";
+import { NeedContext, PROBLEM_TYPES, type Need } from "@/components/needs-you/need";
 import { ProblemCard } from "@/components/needs-you/problem";
 import { RefusalCard } from "@/components/needs-you/refusal";
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,7 @@ function reasonsList(body: string): ReactNode {
 }
 
 function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
-  const question = questionOf(need);
+  const question = need.body.trim();
   if (gate)
     return (
       <GateCard question={question} need={need.human_need} runId={need.run_id} controls={gate} />

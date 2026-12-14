@@ -15,7 +15,8 @@ from fact.api.auth.scope import caller_run, refuse_pool_token, require_project_r
 from fact.api.deps import get_session
 from fact.api.run_schemas import ScoreIn, ScoreOut
 from fact.core.model_columns import utcnow
-from fact.core.models import Run, RunScore
+from fact.core.models import Run
+from fact.core.score_models import RunScore
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError

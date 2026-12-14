@@ -1,5 +1,5 @@
 """
-The mechanics that act on the run's PRs: push and open them, comment the cost, wait for CI, merge.
+The mechanics that act on the run's PRs: push and open them, wait for CI, merge.
 
 The `ChangeSet` step (`fact.sdk.change_set_step`) runs them through its slots. `PullRequestSteps` is a component of the
 run: it uses the run's `input`, `workspace`, `next_attempt`, `human.note_outcome`, `activity`, `record`,
@@ -24,7 +24,6 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import (
         MERGE_CHANGE_SET,
         OPEN_CHANGE_SET,
-        POST_COST_COMMENT,
         PUSH_BRANCH,
         PUSH_SECRET_REFUSED,
         WAIT_FOR_CI,
@@ -33,14 +32,14 @@ with workflow.unsafe.imports_passed_through():
         CIPoll,
         MergeChangeSetInput,
         MergeResult,
-        PostCostCommentInput,
         PRDescription,
         WaitForCIInput,
     )
     from fact.core.enums import ChangeSetState, MergeReview, StepOutcome
     from fact.core.gates import wake_target
     from fact.core.review_inputs import AwaitedApproval
-    from fact.core.types import MergeMethod, PRRef, StepResult, change_set_output
+    from fact.core.run_output_keys import change_set_output
+    from fact.core.types import MergeMethod, PRRef, StepResult
     from fact.sdk.change_set import (
         assumptions_output,
         change_set_input,
@@ -159,11 +158,6 @@ class PullRequestSteps(Component):
         if state == ChangeSetState.MERGED:
             review = MergeReview.HUMAN_REVIEW if run.human_review else MergeReview.AUTO_MERGED
         await run.lifecycle.record_output(change_set_output(list(run.prs), state, merge_review=review))
-
-    async def post_cost_comment(self, prs: Sequence[PRRef]) -> None:
-        """Comment the run's time and cost per step and per model on each PR, or update it; best effort."""
-        if prs:
-            await self.run.record(POST_COST_COMMENT, PostCostCommentInput(run_id=self.run.input.run_id, prs=list(prs)))
 
     async def wait_for_ci(self, pr: PRRef, stage_id: str = CI_STAGE) -> StepResult:
         """

@@ -16,6 +16,9 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 - the folder holds at least one workflow file, except the factory project's (`factory/.fact/`), which may hold none;
 - each workflow config file (`.fact/workflows/<name>.yaml`) loads, names a defined workflow, sets only its stages
   (or `*`) and names only prompts that exist;
+- each scorer file (`.fact/scorers/*.py`, `_`-prefixed files skipped) follows the workflow import rules, imports and
+  defines only scorers (`@fact.sdk.scorer(name)` on a `fact.sdk.Scorer`), each name once, checked as workflows are
+  (`fact.sdk.check_scorers`);
 - each schedule file (`.fact/schedules/<name>.yaml`) loads (a valid 5-field cron, exactly one of `prompt` and
   `body`), names a defined workflow and, with `prompt`, a prompt that exists;
 - `.fact/hooks/route.py` exists (the factory project's too) with exactly one `@route` function; each hook file
@@ -26,7 +29,8 @@ It reports every problem it finds, one line each, and exits 1 when there is any:
 
 A `.fact/` whose `project.yaml` names a base (`extends`) is checked laid over it (`fact.sdk.extends.checked_tree`):
 `stock` is fact's own `.fact/` of the fact running the check, a repository at a ref is fetched with the git
-credentials of the environment.
+credentials of the environment. A base whose files call `self.experiment` is refused, fact's own `.fact/` (the stock)
+included: experiments are a project's own (`fact.sdk.check_experiments`).
 
 The same check runs in a project's CI (`.github/actions/check`), inside a run whose change touches `.fact/` (a check of
 its `Checks` step) and when the worker loads a config version (`fact.worker.loader`), which refuses one that fails.
@@ -48,10 +52,14 @@ from fact.core.project_config import (
     load_project_config,
     load_repo_config,
 )
+from fact.core.settings import REPO_ROOT
 from fact.core.version import VERSION
+from fact.sdk.check_experiments import base_problems
 from fact.sdk.check_hooks import hook_file_problems, hook_problems, import_hooks
 from fact.sdk.check_schedules import schedule_problems
+from fact.sdk.check_scorers import import_scorer_modules, scorer_problems
 from fact.sdk.check_source import (
+    SCORERS,
     WORKFLOWS,
     Problem,
     import_problem,
@@ -100,6 +108,11 @@ def is_factory_dir(fact_dir: Path) -> bool:
     return fact_dir.resolve() == (factory_root() / FACT_DIR).resolve()
 
 
+def is_stock_dir(fact_dir: Path) -> bool:
+    """Whether `fact_dir` is fact's own `.fact/` in this fact's checkout: the `stock` base projects extend."""
+    return fact_dir.resolve() == (REPO_ROOT / FACT_DIR).resolve()
+
+
 def config_problems(fact_dir: Path, version: str = VERSION) -> tuple[ProjectConfig | None, list[Problem]]:
     """Load `.fact/project.yaml` and check its `fact` range includes `version`; the config, or None, and the problems."""
     where = f"{FACT_DIR}/{PROJECT_FILE}"
@@ -127,6 +140,8 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     config, problems = config_problems(fact_dir, version)
     problems += repo_config_problems(fact_dir)
     problems += static_problems(fact_dir)
+    if is_stock_dir(fact_dir):  # the stock base carries no experiment, as no base does
+        problems += base_problems(fact_dir)
     if not workflow_files(fact_dir) and not is_factory_dir(fact_dir):
         problems.append(Problem(f"{FACT_DIR}/{WORKFLOWS}", "holds no workflow file"))
     problems += hook_file_problems(fact_dir)
@@ -138,6 +153,8 @@ def check(fact_dir: Path, version: str = VERSION) -> list[Problem]:
     if not failed:
         problems += workflow_file_problems(fact_dir, workflows)
     problems += schedule_problems(fact_dir, None if failed else workflows)
+    scorer_modules, broken_scorers = import_scorer_modules(fact_dir)
+    problems += broken_scorers + scorer_problems(fact_dir, scorer_modules, workflows)
     if not failed:
         hooks, broken = import_hooks(fact_dir, CHECK_PACKAGE, modules)
         names = [workflow_name(cls) for cls in workflows]
@@ -156,6 +173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         with checked_tree(fact_dir) as checked:  # laid over its base when its `project.yaml` names one (`extends`)
             sys.path.insert(0, str(checked / WORKFLOWS))  # a workflow may import its `_`-prefixed siblings
+            sys.path.insert(0, str(checked / SCORERS))  # and a scorer its own
             problems = check(checked)
     except (ConfigError, ExtendsError) as exc:
         problems = [Problem(f"{FACT_DIR}/{PROJECT_FILE}", f"extends: {exc}")]

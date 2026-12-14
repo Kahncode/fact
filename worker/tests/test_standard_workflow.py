@@ -10,7 +10,6 @@ from fact.core.activity_contract import (
     MERGE_CHANGE_SET,
     NOTIFY,
     OPEN_CHANGE_SET,
-    POST_COST_COMMENT,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
     RECORD_GATE_OPENED,
@@ -62,7 +61,7 @@ async def test_green_path() -> None:
     assert order.index(PUSH_BRANCH) < order.index(OPEN_CHANGE_SET) < order.index(WAIT_FOR_CI)
     assert order.index(WAIT_FOR_CI) < order.index(CLASSIFY_SIGNALS) < order.index(LABEL_CHANGE_SET)
     assert order.index(LABEL_CHANGE_SET) < order.index(MERGE_CHANGE_SET)
-    assert order[-2:] == [TEARDOWN_WORKSPACE, POST_COST_COMMENT]  # the cost comment covers every step
+    assert order[-1] == TEARDOWN_WORKSPACE
     assert NOTIFY not in order  # fact merged it: no one needs telling
     assert [(r.task_key, r.event) for r in fakes.of(REPORT_STATUS)] == [
         ("fact:acme/widget", "run_started"),
@@ -94,7 +93,6 @@ async def test_green_path() -> None:
     assert (pr_spec.branch, pr_spec.title, pr_spec.run_url, pr_spec.attempt) == (BRANCH, IMPLEMENT_TITLE, RUN_URL, 1)
     (ci_spec,) = fakes.of(WAIT_FOR_CI)
     assert (ci_spec.stage_id, ci_spec.attempt, ci_spec.pr) == ("wait_for_ci", 1, PR)
-    assert [(c.run_id, c.prs) for c in fakes.of(POST_COST_COMMENT)] == [("run-1", [PR])]
     assert finished(fakes) == RunOutcome.SUCCEEDED
 
     # Replay through JSON: the code is deterministic and the history serializes with our converter.
@@ -135,7 +133,6 @@ async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
     assert len(fakes.of(AGENT_STEP)) == 1 + MAX_FIX_ATTEMPTS
     assert len(checks(fakes)) == 2 * (MAX_FIX_ATTEMPTS + 1)
     assert fakes.of(OPEN_CHANGE_SET) == []
-    assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert finished(fakes) == RunOutcome.NEEDS_HUMAN
     assert len(fakes.of(TEARDOWN_WORKSPACE)) == 1  # at the gate, its commits pushed; the failed end keeps none
 
@@ -282,7 +279,7 @@ async def test_interrupted_twice_fails_the_run() -> None:
     assert fakes.of(TEARDOWN_WORKSPACE) == []
 
 
-@pytest.mark.parametrize("broken", [TEARDOWN_WORKSPACE, POST_COST_COMMENT, RECORD_RUN_STARTED, REPORT_STATUS, NOTIFY])
+@pytest.mark.parametrize("broken", [TEARDOWN_WORKSPACE, RECORD_RUN_STARTED, REPORT_STATUS, NOTIFY])
 async def test_best_effort_activity_failure_does_not_fail_the_run(broken: str) -> None:
     fakes = FakeActivities(broken=broken)
     result, _ = await run_standard(fakes, "run-best-effort")

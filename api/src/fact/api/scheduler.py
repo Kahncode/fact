@@ -8,9 +8,10 @@ on every machine of the pool. `start_next`:
 1. takes the pool's database lease (`fact.api.pool_lock`: a lease row on SQLite, an advisory lock on Postgres); a call
    that finds it held returns at once and the holder runs once more for it; the holder renews the lease before each
    re-read and start;
-2. grants nothing while the pool is at its cap (the runs holding a slot, `fact.api.slots`); else grants a slot to the
-   pool's oldest run asking for one (the `slot_granted` signal), whatever pauses it, as runs already going always go
-   before new work, even while the scheduler is off (it keeps its workspace through its wait, so its runner slot);
+2. grants nothing while the factory is halted (`fact.api.factory_halt`, hold `halted`) or the pool is at its cap (the
+   runs holding a slot, `fact.api.slots`); else grants a slot to the pool's oldest run asking for one (the
+   `slot_granted` signal), whatever pauses it, as runs already going always go before new work, even while the
+   scheduler is off (it keeps its workspace through its wait, so its runner slot);
 3. starts no new task while the scheduler is off (dev only, `fact.api.scheduler_switch`), unless `ignore_switch`
    (`POST /scheduler/run-next`);
 4. starts nothing while every project of the pool is paused (`projects.paused`; runs already going continue);
@@ -18,7 +19,9 @@ on every machine of the pool. `start_next`:
    when, before any candidate is read;
 6. starts nothing while the pool's connected runners advertise no free slot (`fact.api.capacity`: none connected, or
    every free slot taken since their last heartbeat), or when no candidate is ready (`fact.api.candidates`: the
-   project with the fewest active runs in the pool first, then each project's own order);
+   project with the fewest active runs in the pool first, then each project's own order); with no candidate and no run
+   asking for a slot, it starts a background run instead: a scoring run (`fact.api.scoring_starts`), else a
+   benchmark run of an open fill (`fact.api.benchmark_starts`);
 7. re-reads each candidate in turn (an issue is hydrated into the mirror, then checked there again; an internal task
    is read again by the start itself) and starts the first still valid through `start_task` (`POST /runs` with
    `scheduled: true`), which refuses (409) one closed, held or taken since: it goes on with the next. A start takes
@@ -38,7 +41,8 @@ connected runners; it never calls GitHub.
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import capacity
+from fact.api import capacity, factory_halt
+from fact.api.benchmark_starts import start_background
 from fact.api.candidates import candidates, ready_tasks, still_ready
 from fact.api.failure_cap import hold_failure_capped
 from fact.api.mirror.hydrate import hydrate
@@ -108,6 +112,9 @@ async def start_next(state: State, pool: str, *, ignore_switch: bool = False) ->
     """Start the next ready task of the pool (by key), if its cap, its runners' free slots and a re-read allow one."""
     async with state.sessions() as session:
         defined = find_pool(await all_pools(state.settings, session), pool)
+        halted = await factory_halt.read(session)
+    if halted is not None:  # the kill switch: no task starts and no slot is granted
+        return NextStart(pool=pool, reason=halted.detail(), hold=Hold.HALTED)
     if defined is None:
         return NextStart(pool=pool, reason=f"no runner pool {pool}: neither the factory nor its project declares it")
     lease = pool_lease(state.sessions, pool)
@@ -148,9 +155,13 @@ async def _next(state: State, pool: RunnerPoolSettings, lease: Lease, *, ignore_
         if held_by := await pool_held(session, pool):
             return NextStart(pool=pool.name, skipped=skipped, reason=held_by[0], hold=held_by[1])
         found = await candidates(settings, session, on, await active_by_project(session))
-    if not found:
-        return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
-    started = await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
+    if not found:  # nothing waits: a background run may take the slot, never while a run asks for one back
+        background = [m.project for m in on if not m.paused and not m.incompatible]
+        if requests or (begun := await start_background(state, background)) is None:
+            return NextStart(pool=pool.name, skipped=skipped, reason="nothing ready")
+        started = NextStart(pool=pool.name, started=[begun], skipped=skipped)
+    else:
+        started = await _first_valid(state, pool.name, {m.project: m for m in on}, found, lease)
     if started.started:
         async with state.sessions() as session:
             await capacity.take(session, pool.name, datetime.now(UTC))

@@ -27,12 +27,13 @@ from fact.core.runner_settings import RunnerPool
 from fact.core.settings import Settings
 from fact.core.types import WorkspaceHandle, WorkspaceSpec
 from fact.worker.run_github import RunGitHub
-from fact.worker.runners import docker_cache, docker_cli, sandbox_harness, sandbox_tools
+from fact.worker.runners import docker_cache, docker_cli, docker_dry, sandbox_harness, sandbox_tools
 from fact.worker.runners.base import ExecLine, ExecOutput, RunnerCapabilities, RunnerError
 from fact.worker.runners.docker_cli import SH, WORKSPACE, ExecOptions, container_name
 from fact.worker.runners.docker_clones import DockerClones
 from fact.worker.runners.docker_sessions import DockerSessions
 from fact.worker.runners.local import github_url
+from fact.worker.runners.local_clones import commit_identity
 from fact.worker.runners.sandbox_git import AGENT_HELPER, CHECK_GIT, FACT_GIT, TOKEN_ENV
 from fact.worker.runners.workspace_files import WORKSPACE_MD, check_repos, check_run_id, run_lock, workspace_md
 
@@ -59,6 +60,7 @@ class DockerRunner(DockerClones, DockerSessions):
     """
 
     fact_git = FACT_GIT
+    fact_sh = SH
     fact_betterleaks = staticmethod(sandbox_tools.docker_betterleaks)
 
     def __init__(  # noqa: PLR0913 - the options are keyword-only
@@ -121,17 +123,7 @@ class DockerRunner(DockerClones, DockerSessions):
             volume = docker_cli.volume_name(spec.run_id)
             await docker_cli.docker_ok(["volume", "create", "--label", f"{docker_cli.LABEL_RUN}={spec.run_id}", volume])
             full_names = [repo.full_name for repo in spec.repos]
-            cache: str | None = None
-            blobless: dict[str, bool] = {}
-            if spec.light:  # before any sandbox sees it
-
-                async def token_env() -> dict[str, str]:
-                    return await self._token_env(spec.run_id, full_names)
-
-                locks = self._settings.workspaces_dir
-                cache, blobless = await docker_cache.refresh(
-                    spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
-                )
+            cache, blobless, dry_branches = await self._before_start(spec, image, full_names)
             tools = await sandbox_tools.ensure_volume(self._settings, image)  # the push check's betterleaks
             harness = await sandbox_harness.ensure_volume(self._settings, image, self._harness_sha)
             run = docker_cli.run_args(
@@ -142,7 +134,9 @@ class DockerRunner(DockerClones, DockerSessions):
             container_start_ms = round((time.monotonic() - started) * 1000)
             container = container_name(spec.run_id)
             await self._set_up(container)
-            if cache is not None:  # light: clones of the cache volume, while no refresh resets it
+            if dry_branches is not None:  # made before the container started, which never mounts the cache
+                branches = dry_branches
+            elif cache is not None:  # light: clones of the cache volume, while no refresh resets it
                 async with docker_cache.lock(self._settings.workspaces_dir, cache):
                     branches = {
                         repo.full_name: await self._worktree(spec, repo, blobless, container) for repo in spec.repos
@@ -156,6 +150,31 @@ class DockerRunner(DockerClones, DockerSessions):
         log.info("workspace_ready", run_id=spec.run_id, image=image, repos=[r.full_name for r in spec.repos])
         handle = self._handle(spec, branches)
         return handle.model_copy(update={"container_start_ms": container_start_ms})
+
+    async def _before_start(
+        self, spec: WorkspaceSpec, image: str, full_names: Sequence[str]
+    ) -> tuple[str | None, dict[str, bool], dict[str, str] | None]:
+        """
+        Refresh a light run's cache, or make a dry run's clones, before any sandbox sees them.
+
+        Return the cache volume the run's container mounts (light), whether each repository is blobless, and a dry
+        run's branches (its clones made already, `docker_dry`), else None.
+        """
+
+        async def token_env() -> dict[str, str]:
+            return await self._token_env(spec.run_id, full_names)
+
+        locks = self._settings.workspaces_dir
+        if spec.dry:
+            identity = await commit_identity(self._github, self._settings)
+            args = (spec, image, self._pool, self.remote_url, token_env, identity)
+            return None, {}, await docker_dry.dry_clones(*args, lock_dir=locks)
+        if spec.light:
+            cache, blobless = await docker_cache.refresh(
+                spec, image, self._pool, self.remote_url, token_env, lock_dir=locks
+            )
+            return cache, blobless, None
+        return None, {}, None
 
     async def _set_up(self, container: str) -> None:
         """Fact's own set-up of a new container: its git checked, and the agent's credential helper."""
@@ -236,7 +255,8 @@ class DockerRunner(DockerClones, DockerSessions):
         env: dict[str, str],
         options: ExecOptions,
     ) -> AsyncIterator[ExecOutput]:
-        token = {} if TOKEN_ENV in env else await self._token_env(handle.run_id, list(handle.repos))  # push: its own
+        # a push brings its own; a dry run's commands get none (`WorkspaceHandle.dry`)
+        token = {} if TOKEN_ENV in env or handle.dry else await self._token_env(handle.run_id, list(handle.repos))
         async for item in self._exec(container, argv, cwd, {**token, **env}, options):  # the caller's env wins
             yield item
 

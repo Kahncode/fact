@@ -136,11 +136,15 @@ def cache_container(run_id: str) -> str:
     return f"{container_name(run_id)}-cache"
 
 
-def cache_run_args(run_id: str, image: str, pool: RunnerPool, repos_volume: str) -> list[str]:
+def cache_run_args(
+    run_id: str, image: str, pool: RunnerPool, repos_volume: str, workspace_volume: str | None = None
+) -> list[str]:
     """
     `docker run` arguments of the cache container: the run's hardening and the pool's `run_args`, the cache writable.
 
-    It mounts nothing else and takes none of the workflow's `sandbox_args`; it runs only fact's own git commands.
+    It mounts nothing else and takes none of the workflow's `sandbox_args`; it runs only fact's own git commands. A
+    dry run's (`workspace_volume`) mounts the run's volume at `/workspace` too, where it makes the run's clones
+    (`docker_dry`), so the run's own container never mounts the cache.
     """
     own = [
         "--name", cache_container(run_id),
@@ -150,6 +154,8 @@ def cache_run_args(run_id: str, image: str, pool: RunnerPool, repos_volume: str)
         "--mount", f"type=volume,source={repos_volume},target={REPOS}",
         "--workdir", str(REPOS),
     ]  # fmt: skip
+    if workspace_volume is not None:
+        own += ["--mount", f"type=volume,source={workspace_volume},target={WORKSPACE}"]
     return ["run", "--detach", *_hardening(pool), *own, *pool.run_args, image, "sleep", "infinity"]
 
 

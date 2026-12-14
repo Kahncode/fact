@@ -72,6 +72,148 @@
         "title": "ActiveRuns",
         "type": "object"
       },
+      "ArmRun": {
+        "description": "One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.",
+        "properties": {
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "measures": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Measures",
+            "type": "object"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scores": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "run_id",
+          "variant",
+          "task_key"
+        ],
+        "title": "ArmRun",
+        "type": "object"
+      },
+      "ArmSummary": {
+        "description": "An arm's exposed runs: how many, how they ended, and the estimates of each measure and score, whole and split.",
+        "properties": {
+          "by_complexity": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Estimate"
+              },
+              "type": "object"
+            },
+            "title": "By Complexity",
+            "type": "object"
+          },
+          "by_work_type": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "$ref": "#/components/schemas/Estimate"
+              },
+              "type": "object"
+            },
+            "title": "By Work Type",
+            "type": "object"
+          },
+          "measures": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Measures",
+            "type": "object"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "runs": {
+            "default": 0,
+            "title": "Runs",
+            "type": "integer"
+          },
+          "scores": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "ArmSummary",
+        "type": "object"
+      },
       "ArtifactSize": {
         "description": "Bytes an artifact holds: where the next append starts, or a reader resumes (`Range: bytes=<size>-`).",
         "properties": {
@@ -238,6 +380,218 @@
           "repository"
         ],
         "title": "BaseTokenOut",
+        "type": "object"
+      },
+      "BenchmarkAdd": {
+        "description": "A new benchmark task: a copy of `task_key`, or written by hand (`title`, `body` and the rest).\n\nA copy takes the task's text, labels and base SHAs; `base_sha` given overrides the base of the repositories it\nnames. Written by hand, `base_sha` names every repository of the project.",
+        "properties": {
+          "base_sha": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "maxProperties": 50,
+            "title": "Base Sha",
+            "type": "object"
+          },
+          "body": {
+            "default": "",
+            "maxLength": 65536,
+            "title": "Body",
+            "type": "string"
+          },
+          "complexity": {
+            "default": "standard",
+            "enum": [
+              "trivial",
+              "standard",
+              "complex"
+            ],
+            "title": "Complexity",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Labels",
+            "type": "array"
+          },
+          "task_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "work_type": {
+            "default": "feature",
+            "enum": [
+              "feature",
+              "chore",
+              "bug",
+              "onboard"
+            ],
+            "title": "Work Type",
+            "type": "string"
+          }
+        },
+        "title": "BenchmarkAdd",
+        "type": "object"
+      },
+      "BenchmarkCompareAsk": {
+        "description": "Compare: one point per variant of `experiment`, its default included, each with that variant forced.",
+        "properties": {
+          "experiment": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Experiment",
+            "type": "string"
+          },
+          "task_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          }
+        },
+        "required": [
+          "experiment"
+        ],
+        "title": "BenchmarkCompareAsk",
+        "type": "object"
+      },
+      "BenchmarkRunAsk": {
+        "description": "Run: fill the current key's point of one benchmark task (`task_key`), or of every one (None).",
+        "properties": {
+          "task_key": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Key"
+          }
+        },
+        "title": "BenchmarkRunAsk",
+        "type": "object"
+      },
+      "BenchmarkTaskOut": {
+        "description": "A benchmark task: its copied text and routing fields, where each repository starts, and its latest point.",
+        "properties": {
+          "base_sha": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Base Sha",
+            "type": "object"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "complexity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Complexity"
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "work_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Type"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "body",
+          "created_at"
+        ],
+        "title": "BenchmarkTaskOut",
         "type": "object"
       },
       "Bucket": {
@@ -856,6 +1210,310 @@
         "title": "EditStarted",
         "type": "object"
       },
+      "Estimate": {
+        "description": "A median over `n` runs, with its bootstrap interval (`low` to `high`, `LEVEL` coverage).",
+        "properties": {
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "median",
+          "low",
+          "high"
+        ],
+        "title": "Estimate",
+        "type": "object"
+      },
+      "ExperimentData": {
+        "description": "Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.",
+        "properties": {
+          "arms": {
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "default": true,
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "project": {
+            "title": "Project",
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scorers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "transcripts": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptSample"
+            },
+            "title": "Transcripts",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "project",
+          "experiment"
+        ],
+        "title": "ExperimentData",
+        "type": "object"
+      },
+      "ExperimentDetail": {
+        "properties": {
+          "analyze": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyze"
+          },
+          "arms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reports": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ReportOut"
+            },
+            "title": "Reports",
+            "type": "array"
+          },
+          "runs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "scorers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "declared"
+        ],
+        "title": "ExperimentDetail",
+        "type": "object"
+      },
+      "ExperimentOut": {
+        "properties": {
+          "analyze": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analyze"
+          },
+          "arms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ArmSummary"
+            },
+            "title": "Arms",
+            "type": "array"
+          },
+          "declared": {
+            "title": "Declared",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "latest_report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "scorers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Scorers",
+            "type": "array"
+          },
+          "variants": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "default": {},
+            "title": "Variants",
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "declared"
+        ],
+        "title": "ExperimentOut",
+        "type": "object"
+      },
+      "ExposureIn": {
+        "properties": {
+          "stage": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "variant": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "ExposureIn",
+        "type": "object"
+      },
+      "ExposureOut": {
+        "properties": {
+          "experiment": {
+            "title": "Experiment",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "variant": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant",
+          "experiment"
+        ],
+        "title": "ExposureOut",
+        "type": "object"
+      },
       "Figures": {
         "description": "A workflow's headline numbers over a set of runs.\n\nShares and medians are None without a run to count them over. Total time is `ended_at - started_at` of the runs\nthat ended; machine time and cost count finished runs, and the average cost only those whose every agent step\nreported a cost (an unknown cost is never 0).",
         "properties": {
@@ -933,6 +1591,42 @@
           "attempts_per_stage"
         ],
         "title": "Figures",
+        "type": "object"
+      },
+      "FillOut": {
+        "description": "The project's open fill after a trigger: the points it runs, and what asked for it.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "points": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "triggers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Triggers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "points",
+          "triggers",
+          "started_at"
+        ],
+        "title": "FillOut",
         "type": "object"
       },
       "Fired": {
@@ -1443,6 +2137,31 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HaltOut": {
+        "description": "The factory's halt: since when, who set it and why.",
+        "properties": {
+          "halted_at": {
+            "format": "date-time",
+            "title": "Halted At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "set_by": {
+            "title": "Set By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "halted_at",
+          "set_by",
+          "reason"
+        ],
+        "title": "HaltOut",
+        "type": "object"
+      },
       "Headline": {
         "description": "The headline numbers and the same over the previous window, or over the previous version's runs.",
         "properties": {
@@ -1581,7 +2300,8 @@
           "runners",
           "pool_paused",
           "incompatible",
-          "factory"
+          "factory",
+          "halted"
         ],
         "title": "Hold",
         "type": "string"
@@ -1798,6 +2518,21 @@
           "expires_at"
         ],
         "title": "IssuedToken",
+        "type": "object"
+      },
+      "KillSwitchIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "KillSwitchIn",
         "type": "object"
       },
       "LabelAction": {
@@ -2575,7 +3310,8 @@
           "no_runner",
           "runner_problem",
           "pool_paused",
-          "project_paused"
+          "project_paused",
+          "default_branch_red"
         ],
         "title": "NotificationType",
         "type": "string"
@@ -2940,7 +3676,10 @@
           "tasks",
           "proposal",
           "project",
-          "session"
+          "session",
+          "result",
+          "scores",
+          "report"
         ],
         "title": "OutputType",
         "type": "string"
@@ -3162,6 +3901,208 @@
           "run"
         ],
         "title": "PlanningStarted",
+        "type": "object"
+      },
+      "PointOut": {
+        "description": "One point of a benchmark task: its key, how full it is, and what its ended runs measured.",
+        "properties": {
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointSpread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "experiment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experiment"
+          },
+          "fact_version": {
+            "title": "Fact Version",
+            "type": "string"
+          },
+          "full": {
+            "title": "Full",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "machine_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointSpread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repetitions": {
+            "title": "Repetitions",
+            "type": "integer"
+          },
+          "run_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Run Ids",
+            "type": "array"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "runtime_versions": {
+            "items": {
+              "$ref": "#/components/schemas/PointRuntime"
+            },
+            "title": "Runtime Versions",
+            "type": "array"
+          },
+          "scores": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/PointSpread"
+            },
+            "title": "Scores",
+            "type": "object"
+          },
+          "succeeded": {
+            "title": "Succeeded",
+            "type": "integer"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          },
+          "wall_seconds": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PointSpread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "task_key",
+          "config_version",
+          "fact_version",
+          "repetitions",
+          "full",
+          "created_at",
+          "runs",
+          "running",
+          "succeeded"
+        ],
+        "title": "PointOut",
+        "type": "object"
+      },
+      "PointRuntime": {
+        "description": "What ran behind a harness name in a point's agent steps, as the harness reported it.",
+        "properties": {
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          },
+          "harness_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness Version"
+          },
+          "served_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Served Model"
+          }
+        },
+        "title": "PointRuntime",
+        "type": "object"
+      },
+      "PointSpread": {
+        "description": "A measure over a point's ended runs: its median, lowest and highest, over `count` runs that have it.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "high": {
+            "title": "High",
+            "type": "number"
+          },
+          "low": {
+            "title": "Low",
+            "type": "number"
+          },
+          "median": {
+            "title": "Median",
+            "type": "number"
+          }
+        },
+        "required": [
+          "median",
+          "low",
+          "high",
+          "count"
+        ],
+        "title": "PointSpread",
         "type": "object"
       },
       "PoolLoad": {
@@ -3455,7 +4396,8 @@
           "deprecated_config",
           "pool_reserve",
           "project_paused",
-          "pool_paused"
+          "pool_paused",
+          "default_branch_red"
         ],
         "title": "ProblemCase",
         "type": "string"
@@ -4676,6 +5618,55 @@
         "title": "ReleaseIn",
         "type": "object"
       },
+      "ReportOut": {
+        "properties": {
+          "confidence": {
+            "enum": [
+              "directional",
+              "moderate",
+              "strong"
+            ],
+            "title": "Confidence",
+            "type": "string"
+          },
+          "recommendation": {
+            "enum": [
+              "continue",
+              "ship",
+              "stop"
+            ],
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "report": {
+            "title": "Report",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "recorded_at",
+          "recommendation",
+          "confidence",
+          "summary",
+          "report"
+        ],
+        "title": "ReportOut",
+        "type": "object"
+      },
       "ReportedBase": {
         "description": "A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).",
         "properties": {
@@ -4993,6 +5984,18 @@
             "minLength": 1,
             "title": "Build Id",
             "type": "string"
+          },
+          "fact_version": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fact Version"
           }
         },
         "required": [
@@ -6019,10 +7022,6 @@
             "title": "Run Id",
             "type": "string"
           },
-          "temporal_url": {
-            "title": "Temporal Url",
-            "type": "string"
-          },
           "workflow_id": {
             "title": "Workflow Id",
             "type": "string"
@@ -6036,8 +7035,7 @@
           "run_id",
           "workflow_id",
           "workflow_type",
-          "project",
-          "temporal_url"
+          "project"
         ],
         "title": "RunStarted",
         "type": "object"
@@ -6097,7 +7095,9 @@
         "enum": [
           "manual",
           "scheduler",
-          "plan"
+          "plan",
+          "score",
+          "benchmark"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -6706,6 +7706,26 @@
         "title": "RunsHeld",
         "type": "object"
       },
+      "RunsStopped": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/StopFailed"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "stopped": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stopped",
+            "type": "array"
+          }
+        },
+        "title": "RunsStopped",
+        "type": "object"
+      },
       "SchedulerPreview": {
         "properties": {
           "pools": {
@@ -6903,6 +7923,185 @@
           "recorded_at"
         ],
         "title": "ScoreOut",
+        "type": "object"
+      },
+      "ScoreRange": {
+        "description": "The runs that ended from `start` to `end` (UTC when naive), both included.",
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "ScoreRange",
+        "type": "object"
+      },
+      "ScoreStarted": {
+        "properties": {
+          "scorer": {
+            "title": "Scorer",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "waiting": {
+            "title": "Waiting",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "scorer",
+          "version",
+          "waiting"
+        ],
+        "title": "ScoreStarted",
+        "type": "object"
+      },
+      "ScoreTarget": {
+        "description": "A run a scoring run scores, as `self.targets` lists it (`fact.sdk.Scorer`).",
+        "properties": {
+          "cost_usd": {
+            "default": "0",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "dry": {
+            "default": false,
+            "title": "Dry",
+            "type": "boolean"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "outputs": {
+            "additionalProperties": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Outputs",
+            "type": "object"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/TargetResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seconds": {
+            "default": 0.0,
+            "title": "Seconds",
+            "type": "number"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/TargetStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "task_key": {
+            "title": "Task Key",
+            "type": "string"
+          },
+          "task_title": {
+            "default": "",
+            "title": "Task Title",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          },
+          "workflow": {
+            "title": "Workflow",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "task_key",
+          "workflow",
+          "trigger"
+        ],
+        "title": "ScoreTarget",
+        "type": "object"
+      },
+      "ScorerSpec": {
+        "description": "A scorer as `@fact.sdk.scorer(name, sample=0.0, batch=10)` declares it, reported by the worker that loaded it.",
+        "properties": {
+          "batch": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Batch",
+            "type": "integer"
+          },
+          "name": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+            "title": "Name",
+            "type": "string"
+          },
+          "sample": {
+            "default": 0.0,
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Sample",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ScorerSpec",
         "type": "object"
       },
       "SearchProject": {
@@ -7129,6 +8328,16 @@
             "title": "Factory Admin",
             "type": "boolean"
           },
+          "halt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HaltOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "anyOf": [
               {
@@ -7150,6 +8359,17 @@
               }
             ],
             "title": "Provider"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
           }
         },
         "required": [
@@ -7377,6 +8597,23 @@
         ],
         "title": "SetupStatus",
         "type": "string"
+      },
+      "ShipIn": {
+        "properties": {
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "title": "ShipIn",
+        "type": "object"
       },
       "SignInCodeOut": {
         "properties": {
@@ -8469,6 +9706,24 @@
         "title": "StepUpdate",
         "type": "object"
       },
+      "StopFailed": {
+        "properties": {
+          "error": {
+            "title": "Error",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "error"
+        ],
+        "title": "StopFailed",
+        "type": "object"
+      },
       "StopIn": {
         "properties": {
           "force": {
@@ -8507,6 +9762,197 @@
           "human_touches"
         ],
         "title": "Stopped",
+        "type": "object"
+      },
+      "TargetResult": {
+        "description": "Where a scored run's result is in one repository.\n\nA live run's last pushed head (`head`, its base found in the clone); a dry run's base with its bundle applied\n(`base` and `bundle`, an artifact key); neither: the run left no result there.",
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base"
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          }
+        },
+        "required": [
+          "full_name"
+        ],
+        "title": "TargetResult",
+        "type": "object"
+      },
+      "TargetStep": {
+        "description": "One step of a scored run, with its measures and the artifact keys of its log, transcript and diff.",
+        "properties": {
+          "attempt": {
+            "default": 1,
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          },
+          "executor": {
+            "title": "Executor",
+            "type": "string"
+          },
+          "harness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Harness"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seconds"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "tokens_in": {
+            "default": 0,
+            "title": "Tokens In",
+            "type": "integer"
+          },
+          "tokens_out": {
+            "default": 0,
+            "title": "Tokens Out",
+            "type": "integer"
+          },
+          "transcript": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transcript"
+          },
+          "turns": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Turns"
+          }
+        },
+        "required": [
+          "stage_id",
+          "executor"
+        ],
+        "title": "TargetStep",
         "type": "object"
       },
       "TaskDetail": {
@@ -9391,6 +10837,63 @@
         "title": "TaskTotals",
         "type": "object"
       },
+      "TelemetryOut": {
+        "description": "Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.\n\nA runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to\nPostHog.",
+        "properties": {
+          "posthog_api_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posthog Api Key"
+          },
+          "posthog_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posthog Host"
+          },
+          "sentry_dsn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentry Dsn"
+          },
+          "sentry_environment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sentry Environment"
+          }
+        },
+        "required": [
+          "sentry_dsn",
+          "sentry_environment",
+          "posthog_api_key",
+          "posthog_host"
+        ],
+        "title": "TelemetryOut",
+        "type": "object"
+      },
       "TemporalTokenOut": {
         "properties": {
           "expires_at": {
@@ -9571,6 +11074,35 @@
           "search_url"
         ],
         "title": "TrackerLinks",
+        "type": "object"
+      },
+      "TranscriptSample": {
+        "description": "The end of one agent step's transcript of a sampled run (cut, saying so), for the agent to explain differences.",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stage_id": {
+            "title": "Stage Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "variant",
+          "stage_id",
+          "text"
+        ],
+        "title": "TranscriptSample",
         "type": "object"
       },
       "UpgradeRunOut": {
@@ -9818,12 +11350,16 @@
             },
             "title": "Open",
             "type": "array"
+          },
+          "telemetry": {
+            "$ref": "#/components/schemas/TelemetryOut"
           }
         },
         "required": [
           "fact_version",
           "factory_sha",
-          "open"
+          "open",
+          "telemetry"
         ],
         "title": "VersionOut",
         "type": "object"
@@ -9840,6 +11376,18 @@
               }
             ]
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/RepositoryConfig-Input"
@@ -9847,6 +11395,21 @@
             "maxItems": 50,
             "title": "Repositories",
             "type": "array"
+          },
+          "scorers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScorerSpec"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorers"
           }
         },
         "required": [
@@ -9867,6 +11430,18 @@
               }
             ]
           },
+          "config_version": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config Version"
+          },
           "repositories": {
             "items": {
               "$ref": "#/components/schemas/fact__core__project_config__RepositoryConfig"
@@ -9874,6 +11449,21 @@
             "maxItems": 50,
             "title": "Repositories",
             "type": "array"
+          },
+          "scorers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScorerSpec"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scorers"
           }
         },
         "required": [
@@ -10452,6 +12042,139 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/admin/halt": {
+      "delete": {
+        "description": "Release the halt, then fill every pool; nothing when the factory is not halted.",
+        "operationId": "release_halt_api_v1_admin_halt_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Release Halt"
+      },
+      "get": {
+        "description": "Return the factory's halt: since when, who set it and why; null while it is not halted.",
+        "operationId": "read_halt_api_v1_admin_halt_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/HaltOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Read Halt Api V1 Admin Halt Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Halt"
+      },
+      "put": {
+        "description": "Halt the factory: nothing new starts and no slot is granted until it is released.",
+        "operationId": "halt_api_v1_admin_halt_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HaltOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Halt"
+      }
+    },
+    "/api/v1/admin/runs/stop": {
+      "post": {
+        "description": "Stop every open run gracefully, as Stop does one, with the reason; answer the runs asked and those refused.\n\nAccepted, not done: each run's own worker handles its cancellation (checkpoint, handoff note, teardown) and its task\nis held as a stopped run's. One that does not end can then be terminated with Stop's \"Terminate at once\".",
+        "operationId": "stop_all_api_v1_admin_runs_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KillSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunsStopped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop All"
+      }
+    },
     "/api/v1/artifact-urls": {
       "post": {
         "description": "Presign a `GET` or `PUT` of one artifact of the caller's own pool's runs.\n\nAnother pool's run, or a key outside `runs/`, is refused (403). Send the request to `url` without the pool token:\nthe URL is its own credential.",
@@ -11786,6 +13509,391 @@
         "summary": "Activate Project"
       }
     },
+    "/api/v1/projects/{project}/benchmarks": {
+      "get": {
+        "description": "Return the project's benchmark tasks, oldest first, each with its latest point with no variant forced.",
+        "operationId": "list_benchmark_tasks_api_v1_projects__project__benchmarks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BenchmarkTaskOut"
+                  },
+                  "title": "Response List Benchmark Tasks Api V1 Projects  Project  Benchmarks Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Benchmark Tasks"
+      },
+      "post": {
+        "description": "Add a benchmark task: a copy of a task of the project, or written by hand.",
+        "operationId": "add_benchmark_task_api_v1_projects__project__benchmarks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Benchmark Task"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/compare": {
+      "post": {
+        "description": "Fill one point per variant of the experiment, its default included, each with its variant forced.",
+        "operationId": "compare_benchmarks_api_v1_projects__project__benchmarks_compare_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkCompareAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Compare Benchmarks"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/points": {
+      "get": {
+        "description": "Return each benchmark task's latest point with no variant forced, in task order; a task with none is left out.",
+        "operationId": "latest_benchmark_points_api_v1_projects__project__benchmarks_points_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PointOut"
+                  },
+                  "title": "Response Latest Benchmark Points Api V1 Projects  Project  Benchmarks Points Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest Benchmark Points"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/run": {
+      "post": {
+        "description": "Fill the current key's point of one benchmark task, or of every one; a full point is never run again.",
+        "operationId": "run_benchmarks_api_v1_projects__project__benchmarks_run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkRunAsk"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Benchmarks"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/tasks/{key}": {
+      "delete": {
+        "description": "Delete the benchmark task: it runs no more, and its runs and points stay as history.",
+        "operationId": "delete_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Benchmark Task"
+      },
+      "get": {
+        "description": "Return the benchmark task with its latest point with no variant forced; 404 for none or a deleted one.",
+        "operationId": "read_benchmark_task_api_v1_projects__project__benchmarks_tasks__key__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Benchmark Task"
+      }
+    },
+    "/api/v1/projects/{project}/benchmarks/tasks/{key}/points": {
+      "get": {
+        "description": "Return the benchmark task's points, oldest first: its timeline, comparisons included.",
+        "operationId": "benchmark_task_points_api_v1_projects__project__benchmarks_tasks__key__points_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PointOut"
+                  },
+                  "title": "Response Benchmark Task Points Api V1 Projects  Project  Benchmarks Tasks  Key  Points Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Benchmark Task Points"
+      }
+    },
     "/api/v1/projects/{project}/chats": {
       "get": {
         "description": "List the project's unsettled chats (its AI edits included), newest message first.",
@@ -11956,6 +14064,260 @@
           }
         },
         "summary": "Discard Edit"
+      }
+    },
+    "/api/v1/projects/{project}/experiments": {
+      "get": {
+        "description": "List the project's experiments, declared ones first in config order, then ended ones by name.",
+        "operationId": "list_experiments_api_v1_projects__project__experiments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExperimentOut"
+                  },
+                  "title": "Response List Experiments Api V1 Projects  Project  Experiments Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Experiments"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}": {
+      "get": {
+        "description": "Read one experiment, with its exposed runs and every report.",
+        "operationId": "read_experiment_api_v1_projects__project__experiments__name__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExperimentDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/analyze": {
+      "post": {
+        "description": "Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.",
+        "operationId": "analyze_experiment_api_v1_projects__project__experiments__name__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Analyze Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/ship": {
+      "post": {
+        "description": "Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.",
+        "operationId": "ship_experiment_api_v1_projects__project__experiments__name__ship_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShipIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ship Experiment"
+      }
+    },
+    "/api/v1/projects/{project}/experiments/{name}/stop": {
+      "post": {
+        "description": "Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.",
+        "operationId": "stop_experiment_api_v1_projects__project__experiments__name__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Experiment"
       }
     },
     "/api/v1/projects/{project}/github/check": {
@@ -13161,6 +15523,74 @@
           },
           {
             "in": "query",
+            "name": "ended_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ended_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Until"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -13234,6 +15664,65 @@
           }
         },
         "summary": "List Project Runs"
+      }
+    },
+    "/api/v1/projects/{project}/scorers/{name}/score": {
+      "post": {
+        "description": "Have the scorer score the runs that ended in the range and its version has not scored; 404 for no such scorer.",
+        "operationId": "score_past_runs_api_v1_projects__project__scorers__name__score_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "title": "Project",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScoreRange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score Past Runs"
       }
     },
     "/api/v1/projects/{project}/task-crawl": {
@@ -14742,10 +17231,10 @@
         "summary": "Runner Resolve Refusals"
       }
     },
-    "/api/v1/runner/runs/{run_id}": {
+    "/api/v1/runner/runs/{run_id}/experiment": {
       "get": {
-        "description": "Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.",
-        "operationId": "runner_run_api_v1_runner_runs__run_id__get",
+        "description": "Return what the analysis run analyses: its task's experiment of the project it works for.",
+        "operationId": "read_experiment_api_v1_runner_runs__run_id__experiment_get",
         "parameters": [
           {
             "in": "path",
@@ -14762,7 +17251,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RunDetail"
+                  "$ref": "#/components/schemas/ExperimentData"
                 }
               }
             },
@@ -14779,7 +17268,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Runner Run"
+        "summary": "Read Experiment"
       }
     },
     "/api/v1/runner/runs/{run_id}/github-job/cancel": {
@@ -15023,6 +17512,50 @@
           }
         },
         "summary": "Issue Run Token"
+      }
+    },
+    "/api/v1/runner/runs/{run_id}/score-targets": {
+      "get": {
+        "description": "Return the facts of each run the scoring run scores (`runs.scores_runs`), in its order; [] for another run.",
+        "operationId": "read_score_targets_api_v1_runner_runs__run_id__score_targets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScoreTarget"
+                  },
+                  "title": "Response Read Score Targets Api V1 Runner Runs  Run Id  Score Targets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Score Targets"
       }
     },
     "/api/v1/runner/runs/{run_id}/status": {
@@ -15437,6 +17970,74 @@
           },
           {
             "in": "query",
+            "name": "ended_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ended_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ended Until"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_until",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cost Until"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
@@ -15728,6 +18329,66 @@
           }
         },
         "summary": "Conversation"
+      }
+    },
+    "/api/v1/runs/{run_id}/exposures/{experiment}": {
+      "put": {
+        "description": "Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).",
+        "operationId": "record_exposure_api_v1_runs__run_id__exposures__experiment__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "experiment",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+              "title": "Experiment",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExposureIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExposureOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Exposure"
       }
     },
     "/api/v1/runs/{run_id}/gates/{gate_id}": {
@@ -17514,7 +20175,7 @@
     },
     "/api/v1/version": {
       "get": {
-        "description": "Return the API's fact version and factory SHA, and every version with open runs, oldest first.",
+        "description": "Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.",
         "operationId": "get_version_api_v1_version_get",
         "responses": {
           "200": {

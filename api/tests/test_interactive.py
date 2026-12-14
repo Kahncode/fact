@@ -7,7 +7,9 @@ from http import HTTPStatus
 
 import pytest
 import temporal_server
+from analytics_stub import StubPostHog
 from fact.api import organizations
+from fact.api.analytics import AnalyticsEvent
 from fact.api.auth.session import Identity
 from fact.core.access_models import ProjectAccess, User
 from fact.core.factory_project import DEFAULT_ORGANIZATION
@@ -24,7 +26,7 @@ from fact.core.gates import (
 from fact.core.models import Project
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
-from people import cookie_headers
+from people import admin_cookie, cookie_headers
 from sqlalchemy import select
 from temporalio import workflow
 from temporalio.client import Client
@@ -245,3 +247,31 @@ async def test_people_are_authored_by_their_github_login_and_an_anonymous_conver
     assert read.status_code == HTTPStatus.OK, read.text
     assert [m["author"] for m in read.json()] == ["ada-gh", "factory admin"]
     assert "@" not in read.text
+
+
+async def test_messages_and_a_commit_send_their_events_with_turns_and_tasks_created(
+    app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, posthog: StubPostHog
+) -> None:
+    app.state.temporal = _Connection(env.client)
+    run_id = await _run(client, "run-analytics-1")
+    base = f"/api/v1/runs/{run_id}/session"
+    proposal = {"output_type": "proposal", "data": {"create": [{"ref": "a"}, {"ref": "b"}]}}
+    await client.put(f"/api/v1/runs/{run_id}/outputs/proposal", json=proposal)
+    headers = cookie_headers(await admin_cookie(app), "http://test")
+    async with (
+        Worker(env.client, task_queue=QUEUE, workflows=[OneSession]),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as admin,
+    ):
+        handle = await env.client.start_workflow(OneSession.run, id="run-analytics-1", task_queue=QUEUE)
+        for text in ("plan the login page", "and its tests"):
+            assert (await admin.post(f"{base}/messages", json={"text": text})).status_code == HTTPStatus.OK
+        await admin.put(f"{base}/output", json={"output": {"spec": "edited"}})
+        assert (await admin.post(f"{base}/commit")).status_code == HTTPStatus.OK
+        await handle.terminate()
+
+    sent = posthog.of(AnalyticsEvent.CHAT_MESSAGE_SENT)
+    assert [s.properties["turns"] for s in sent] == [1, 2]  # never the message's text
+    committed = posthog.one(AnalyticsEvent.PLAN_COMMITTED)
+    assert committed.person == sent[0].person is not None
+    assert committed.groups == sent[0].groups
+    assert committed.properties == {"run_id": run_id, "workflow": "one_session", "turns": 2, "tasks_created": 2}

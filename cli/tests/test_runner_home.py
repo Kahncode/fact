@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 from fact.cli.dev_lock import LOCK_NAME, DevLock
 from fact.cli.main import app
+from fact.cli.runner_home import Home
+from fact.cli.runner_home_status import status_lines
 from fact.core.runner_auth import POOL_TOKENS_HEADER, RUNNER_POOLS_VAR, runner_env, runner_headers
 from fact.core.runner_home import HEARTBEATS_SUBDIR
 from fact.core.settings import CONFIG_VAR, get_settings, reset_settings
@@ -150,3 +152,10 @@ def test_status_shows_each_pool_connected_or_not_its_runs_and_where_to_add_a_mis
     assert "beta/box: not connected, docker, 1 slot(s), 0 run(s)" in lines
     missing = next(line for line in lines if "CODEX_API_KEY" in line)
     assert str(home / "pools" / "acme.docker.env") in missing
+    assert lines[lines.index("Runner: running") + 1].startswith("Error reports: on")
+
+
+def test_status_says_error_reports_are_off_once_the_home_turns_them_off(tmp_path: Path) -> None:
+    (tmp_path / "fact.yaml").write_text("sentry:\n  report_errors: false\n", encoding="utf-8")
+
+    assert "Error reports: off (sentry.report_errors: false)" in status_lines(Home(tmp_path))

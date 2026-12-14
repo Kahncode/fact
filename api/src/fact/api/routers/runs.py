@@ -1,5 +1,6 @@
 from typing import Annotated, Any
 
+from fact.api import analytics_runs
 from fact.api.auth import RUNNER, SERVICE, USER
 from fact.api.auth.access import listed_ids
 from fact.api.auth.policy import listed, project, runner, service
@@ -119,6 +120,7 @@ async def update_run(
         clear(run)  # its slot goes to the pool's next start
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
+    await analytics_runs.run_ended(session, run, was)
     await session.commit()
     if run.status == RunStatus.FINISHED and was != RunStatus.FINISHED:
         project = await session.scalar(select(Project.name).where(Project.id == run.project_id))
@@ -187,7 +189,8 @@ async def get_run(run_id: str, request: Request, session: Session, store: Store)
     steps = (await session.scalars(select(Step).where(Step.run_id == run_id).order_by(*order))).all()
     outputs = (await outputs_by_run(session, [run_id])).get(run_id, [])
     out = RunOut.model_validate(run).model_copy(update={"outputs": outputs})
-    extras = await run_extras(session, request.app.state.settings, store, run, outputs)
+    viewer = request.state.viewer  # the route's policy read it
+    extras = await run_extras(session, request.app.state.settings, store, run, outputs, viewer=viewer)
     return RunDetail(
         **out.model_dump(),
         **extras.model_dump(),

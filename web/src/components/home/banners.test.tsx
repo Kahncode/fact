@@ -6,6 +6,7 @@ import { ProblemBanner } from "@/components/home/banners";
 import { asSignedIn } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
+import { NO_TELEMETRY } from "@/test/fixtures";
 
 // The project's one banner (docs/spec/11-ui-and-notifications.md, Project problems): its most severe problem, styled by
 // its severity, its action for an admin alone.
@@ -55,7 +56,12 @@ function serve(problems: Schemas["ProjectProblem"][]) {
     http.get("/api/v1/projects/{project}/problems", ({ response }) => response(200).json(problems)),
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.4.1", factory_sha: SHA, open: [] }),
+      response(200).json({
+        fact_version: "0.4.1",
+        factory_sha: SHA,
+        open: [],
+        telemetry: NO_TELEMETRY,
+      }),
     ),
     http.post("/api/v1/projects/{project}/resume", ({ params, response }) => {
       resumed.push(params.project);

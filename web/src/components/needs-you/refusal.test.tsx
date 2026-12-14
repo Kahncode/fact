@@ -6,7 +6,7 @@ import { Inbox } from "@/components/inbox/inbox";
 import { needOf } from "@/components/needs-you/need";
 import { NeedsYou } from "@/components/needs-you/needs-you";
 import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
-import { notification } from "@/test/fixtures";
+import { notification, NO_TELEMETRY } from "@/test/fixtures";
 import { asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
@@ -36,7 +36,12 @@ function serveProjects() {
     // a card reads the project it is about on its own, as a public view's visitor may
     http.get("/api/v1/projects/{project}", ({ response }) => response(200).json(ACME)),
     http.get("/api/v1/version", ({ response }) =>
-      response(200).json({ fact_version: "0.4.1", factory_sha: SHA, open: [] }),
+      response(200).json({
+        fact_version: "0.4.1",
+        factory_sha: SHA,
+        open: [],
+        telemetry: NO_TELEMETRY,
+      }),
     ),
   );
 }

@@ -1,66 +1,65 @@
 """
-The run's experiments on every activity it calls: the `EXPERIMENTS_HEADER` Temporal header.
+Experiments, a component of the run (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
 
-Workflow code reads them from its input (`FactWorkflow.experiments`). Activities get them with no step passing them:
-`ExperimentsInterceptor`, registered on every workflow worker, keeps the experiments of the run's `RunInput` and adds
-them as a header to each activity it schedules; the worker reads the header back (`fact.worker.experiments`). A run
-whose experiments are `{}` sends no header.
+Workflow code reads an experiment only through `self.experiment(name)` (`ExperimentSteps.experiment`), called where it
+branches: it returns the run's `Assignment` (variant and payload) or None for the default, from `RunInput.experiments`.
+The first call per experiment records the run's *exposure*, its arm and the stage it had reached, through the
+`record_exposure` control activity (best effort, as all bookkeeping): the experiment names it has seen are workflow
+state, so a replay records nothing twice, and a second call records nothing. Nothing outside workflow code reads a
+run's experiments: a step, a harness or a `Script` gets what the workflow passes it.
+
+The factory's `analyze` workflow reads what it analyses (`analysed`, the `read_experiment` control activity: the
+experiment of its task, its exposed runs per arm and sampled transcripts) and records its report as the run's
+`report` output (`record_report`).
 """
 
-from typing import Any
+from typing import TYPE_CHECKING
 
 from temporalio import workflow
-from temporalio.worker import (
-    ExecuteWorkflowInput,
-    Interceptor,
-    StartActivityInput,
-    WorkflowInboundInterceptor,
-    WorkflowInterceptorClassInput,
-    WorkflowOutboundInterceptor,
-)
 
 with workflow.unsafe.imports_passed_through():
-    from fact.core.experiments import EXPERIMENTS_HEADER, RunExperiments, dump
-    from fact.core.types import RunInput
+    from fact.core.activity_contract import READ_EXPERIMENT, RECORD_EXPOSURE
+    from fact.core.enums import OutputType
+    from fact.core.experiment_stats import ExperimentData, ReadExperimentInput
+    from fact.core.experiments import REPORT_KEY, Assignment, ExperimentReport, RecordExposureInput, variant_of
+    from fact.core.types import RunOutput
+    from fact.sdk.component import Component
+
+if TYPE_CHECKING:
+    from fact.sdk.run import Run
 
 
-class _Run:
-    def __init__(self) -> None:
-        self.experiments: RunExperiments = {}
+class ExperimentSteps(Component):
+    """The run's experiments: the variant it got of each, and the exposures it recorded."""
 
+    def __init__(self, run: Run) -> None:
+        super().__init__(run)
+        self.exposed: set[str] = set()  # the experiments whose exposure the run recorded (or tried to)
 
-class _Outbound(WorkflowOutboundInterceptor):
-    def __init__(self, nxt: WorkflowOutboundInterceptor, run: _Run) -> None:
-        super().__init__(nxt)
-        self._run = run
+    async def experiment(self, name: str) -> Assignment | None:
+        """Return the run's variant of experiment `name` (None: the default); the first call records the exposure."""
+        run_input = self.run.input
+        if name not in self.exposed:
+            self.exposed.add(name)
+            stage, _ = self.run.human.position()
+            exposure = RecordExposureInput(
+                run_id=run_input.run_id,
+                experiment=name,
+                variant=variant_of(run_input.experiments, name),
+                stage=stage,
+            )
+            await self.run.record(RECORD_EXPOSURE, exposure)
+        return run_input.experiments.get(name)
 
-    def start_activity(self, input: StartActivityInput) -> workflow.ActivityHandle[Any]:  # noqa: A002 - Temporal's
-        if self._run.experiments:
-            payload = workflow.payload_converter().to_payload(dump(self._run.experiments))
-            input.headers = {**input.headers, EXPERIMENTS_HEADER: payload}
-        return super().start_activity(input)
+    async def analysed(self) -> ExperimentData:
+        """Read the experiment the analysis run analyses: its declaration, its arms, its runs and sampled transcripts."""
+        return await self.run.activity(
+            READ_EXPERIMENT, ReadExperimentInput(run_id=self.run.input.run_id), ExperimentData
+        )
 
-
-class _Inbound(WorkflowInboundInterceptor):
-    def __init__(self, nxt: WorkflowInboundInterceptor) -> None:
-        super().__init__(nxt)
-        self._run = _Run()
-
-    def init(self, outbound: WorkflowOutboundInterceptor) -> None:
-        super().init(_Outbound(outbound, self._run))
-
-    async def execute_workflow(self, input: ExecuteWorkflowInput) -> Any:  # noqa: A002, ANN401 - Temporal's
-        run_input = next((a for a in input.args if isinstance(a, RunInput)), None)
-        if run_input is not None:
-            self._run.experiments = run_input.experiments
-        return await super().execute_workflow(input)
-
-
-class ExperimentsInterceptor(Interceptor):
-    """Add the run's experiments to every activity its workflow schedules."""
-
-    def workflow_interceptor_class(
-        self,
-        input: WorkflowInterceptorClassInput,  # noqa: A002, ARG002 - Temporal's signature
-    ) -> type[WorkflowInboundInterceptor]:
-        return _Inbound
+    async def record_report(self, report: ExperimentReport) -> None:
+        """Record the analysis's report as the run's `report` output."""
+        output = RunOutput(
+            output_type=OutputType.REPORT, key=REPORT_KEY, state=report.recommendation, data=report.model_dump()
+        )
+        await self.run.lifecycle.record_output(output)

@@ -19,6 +19,7 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 from fact.core import betterleaks, secrets
+from fact.core.sandboxes import BETTERLEAKS_VOLUME_PREFIX, LABEL_TOOLS
 from fact.core.settings import Settings
 from fact.worker.runners import docker_cli
 from fact.worker.runners.base import FactBetterleaks, RunnerError
@@ -47,7 +48,7 @@ def docker_betterleaks() -> FactBetterleaks:
 
 def volume_name(platform: str) -> str:
     """Name the tools volume of this betterleaks version on `platform` (`linux_x64`, `linux_arm64`)."""
-    return f"fact-tools-betterleaks-{betterleaks.VERSION}-{platform.replace('_', '-')}"
+    return f"{BETTERLEAKS_VOLUME_PREFIX}{betterleaks.VERSION}-{platform.replace('_', '-')}"
 
 
 async def _runs(volume: str, image: str) -> bool:
@@ -77,7 +78,7 @@ async def _fill(settings: Settings, image: str, volume: str, platform: str) -> s
         binary = secrets.binary() if own else await asyncio.to_thread(betterleaks.binary, platform, settings.data_dir)
     except betterleaks.BetterleaksError as exc:
         raise RunnerError(str(exc)) from exc
-    await docker_cli.docker_ok(["volume", "create", "--label", "fact.tools=betterleaks", volume])
+    await docker_cli.docker_ok(["volume", "create", "--label", f"{LABEL_TOOLS}=betterleaks", volume])
     filler = f"{volume}-fill-{uuid.uuid4().hex[:12]}"
     fill = ["container", "create", "--name", filler, "--mount", f"type=volume,source={volume},target={_FILL}"]
     await docker_cli.docker_ok([*fill, image, "true"])  # never started: it only receives the file

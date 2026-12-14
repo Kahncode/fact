@@ -155,3 +155,11 @@ export function task(fields: Partial<Schemas["TaskOut"]>): Schemas["TaskOut"] {
     ...fields,
   };
 }
+
+// `GET /version`'s telemetry of a factory with no Sentry and no PostHog
+export const NO_TELEMETRY: Schemas["TelemetryOut"] = {
+  sentry_dsn: null,
+  sentry_environment: null,
+  posthog_api_key: null,
+  posthog_host: null,
+};

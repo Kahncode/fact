@@ -2,7 +2,8 @@
 Structured logging for every fact process.
 
 Console output locally and in tests, JSON elsewhere. stdlib `logging` records (uvicorn, temporalio, ...) go through
-the same processors, so one `run_id` appears on every line emitted while a run is bound.
+the same processors, so one `run_id` appears on every line emitted while a run is bound. An `error` line with an
+exception also goes to Sentry when the process reports there (`fact.core.error_reports`).
 """
 
 import logging
@@ -11,6 +12,7 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 
 import structlog
+from fact.core.error_reports import report_log_event
 from fact.core.logging_gcp import format_gcloud_logs
 from fact.core.settings import AppEnv
 from structlog.contextvars import bound_contextvars
@@ -36,6 +38,7 @@ def _shared_processors() -> list[Processor]:
         structlog.stdlib.PositionalArgumentsFormatter(),
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
+        report_log_event,  # an `error` line with an exception to Sentry, before the exception is rendered
     ]
 
 

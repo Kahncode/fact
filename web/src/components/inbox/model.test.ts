@@ -41,10 +41,8 @@ test("rows sort by their task's effective priority, then newest; or newest alone
 });
 
 test("a row says what its item needs", () => {
-  expect(
-    askOf(notification({ body: "Is the plan right?\n\nApprove or reject it in the inbox." })),
-  ).toBe("Is the plan right?");
-  expect(askOf(notification({ body: "Approve or reject it in the inbox." }))).toBe("waits for you");
+  expect(askOf(notification({ body: "Is the plan right?" }))).toBe("Is the plan right?");
+  expect(askOf(notification({ body: "" }))).toBe("waits for you");
   expect(
     askOf(
       notification({

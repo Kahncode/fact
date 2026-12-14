@@ -227,7 +227,7 @@ export function CostChart({
       tooltip={tip}
       drill={
         scope && {
-          to: (day) => ({ ...scope, filter: { day, sort: "cost" } }),
+          to: (day) => ({ ...scope, filter: { cost_day: day, sort: "cost" } }),
           hint: "most expensive runs first",
         }
       }

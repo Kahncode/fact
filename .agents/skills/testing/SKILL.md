@@ -26,7 +26,7 @@ These cost more to keep than they catch; the diff shows them:
 - Constants, defaults, literal mappings and config values, ours or shipped (`fact.yaml`, `.fact/*`). Committed config gets one test that every file validates, never a test of its values.
 - Constructing a Pydantic model, dataclass or enum; field names; getters; one-line glue.
 - What a framework already guarantees: Pydantic validation, FastAPI 422s, SQLAlchemy, Typer parsing, httpx, Temporal itself.
-- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, cost comment, handoff note) gets one golden test per renderer.
+- Wording of prompts, messages, comments and CLI tables. Assert the key values a reader relies on (the id, URL, cost, status). Text that is itself the product (PR body, handoff note) gets one golden test per renderer.
 - Private helpers already exercised through the public path.
 - Exact call order and exact mock arguments. Assert outcomes and the invariants the spec states ("`learn` runs before `mark_done`"), never the full sequence of calls.
 - Log lines, unless the log is the behavior (a token is never logged).
@@ -65,7 +65,7 @@ A test gives the same answer on every run, on every OS, under load:
 - A worker test that starts Temporal workers on the shared server starts them inside `temporal_env.holding_workers()`, as `standard_harness.workers` does. A test that pytest-timeout fails never leaves its `async with`. The autouse fixture `_no_abandoned_workers` (`worker/tests/conftest.py`) cancels its task, so its workers shut down, and replaces the server. The timed-out test then fails alone, and the next test can still register its workers on the same task queue.
 - Logging is put back after every test: the root `conftest.py`'s autouse fixture `_restore_logging` restores the root logger's handlers and level, the quiet libraries' levels and structlog's config, and clears structlog's context variables. Without it the DEBUG console handler that `configure_logging` adds (through `create_app` or a worker role) stays for the next test in the same xdist process, and a Temporal workflow's log line with a traceback can outlast the workflow's 2 s deadlock limit. A test never restores logging itself.
 - A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
-- A test that fails once without a code change is flaky: fix its cause or delete it. Never rerun until green.
+- A test that fails once without a code change is flaky: fix its cause, making it deterministic by the rules above. Never delete, skip, mark xfail, loosen its assertions or raise its timeout to make it pass, and never rerun until green: a test goes only when the behaviour it pins is gone (Adjust before adding), never because it is red.
 
 ## Paths
 
@@ -74,7 +74,7 @@ fact runs on Windows, macOS and Linux, and agents test on Linux alone: most Wind
 - Every `tmp_path` already holds a space and a non-ASCII character (the root `conftest.py` puts pytest's temp folders under `fact tmp é`): a path a test or the code quotes, escapes or joins by hand breaks on Linux too.
 - Expected text comes from the code's own formatter: build a quoted, escaped or joined path with the function the code uses (`_systemd_quote`, `shlex.join`, `subprocess.list2cmdline`, `Path.as_posix()`), or parse the output and compare the paths it reads back. Never write the quoting by hand (`f'"{path}"'`).
 - Paths are compared as paths, `Path(a) == Path(b)`, never by string equality or `startswith` on `str(path)`.
-- A path's length is the other Windows-only failure: Git for Windows opens no path over 260 characters unless `core.longpaths` is on, so the factory runs git through `fact.worker.git_push.run_git`, which turns it on. A test of a deep checkout pads its folder past 260 characters (`test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit` in `worker/tests/test_loader.py`).
+- A path's length is the other Windows-only failure: Git for Windows opens no path over 260 characters unless `core.longpaths` is on, so the factory runs git through `fact.worker.host_git.run_git`, which turns it on. A test of a deep checkout pads its folder past 260 characters (`test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit` in `worker/tests/test_loader.py`).
 - Code that writes a path into a format for another platform (a unit file, a plist, a Scheduled Task, a command line) is tested with a `PureWindowsPath` and a `PurePosixPath` holding a space, read back from what it wrote (`cli/tests/test_runner_service.py`), so the Linux run checks the Windows spelling.
 
 ## Fast

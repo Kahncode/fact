@@ -23,6 +23,9 @@ class Standard(Workflow):
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
+from fact.core.experiment_context import analysis_context
+from fact.core.experiment_stats import ExperimentData
+from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
@@ -39,6 +42,7 @@ from fact.sdk.interactive import Interactive
 from fact.sdk.onboarding import Activate, Detect, SetupChecklist, seed_home
 from fact.sdk.pending_gate import PendingGate
 from fact.sdk.review import Review, review_context
+from fact.sdk.scorers import Score, Scorer, Scores, scorer
 from fact.sdk.script import Script
 from fact.sdk.stages import Stage, StageGroup
 from fact.sdk.steps import Agent, AgentResult
@@ -48,11 +52,14 @@ __all__ = [
     "Agent",
     "AgentResult",
     "ApplyResult",
+    "Assignment",
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
     "ClassifyRules",
     "Detect",
+    "ExperimentData",
+    "ExperimentReport",
     "GateDecision",
     "Harness",
     "Home",
@@ -67,6 +74,9 @@ __all__ = [
     "RunResult",
     "ScaffoldInput",
     "ScaffoldResult",
+    "Score",
+    "Scorer",
+    "Scores",
     "Script",
     "Secret",
     "SetupChecklist",
@@ -75,12 +85,14 @@ __all__ = [
     "StepExecutor",
     "TaskInfo",
     "Workflow",
+    "analysis_context",
     "claude_code",
     "codex",
     "harness",
     "pi",
     "review_context",
     "route",
+    "scorer",
     "secret",
     "seed_home",
     "workflow",

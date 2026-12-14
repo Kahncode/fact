@@ -6,7 +6,6 @@ import {
   gateStage,
   INFORMS,
   lookOf,
-  messageOf,
   type Notification,
   type RunDetail,
 } from "@/components/inbox/model";
@@ -66,7 +65,7 @@ function Asked(props: PaneProps) {
   const asks = open && !INFORMS.has(item.notification_type);
   const at = stageOf(item, run);
   // the card shows a gate's question, a review's reasons and a hold's why itself
-  const message = SHOWN_BY_CARD.has(item.notification_type) ? "" : messageOf(item);
+  const message = SHOWN_BY_CARD.has(item.notification_type) ? "" : item.body;
   return (
     <section aria-label="What is asked" className="flex min-w-0 flex-col gap-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

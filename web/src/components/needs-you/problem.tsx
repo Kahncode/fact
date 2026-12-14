@@ -61,6 +61,11 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
           {admin && <Resume project={project} paused="project_paused" />}
         </NeedsYouCard>
       );
+    case "default_branch_red":
+      // informational: nothing to do here, it leaves the inbox once the branch is green again
+      return (
+        <NeedsYouCard reason="The default branch is red: its failed checks are listed above. This leaves the inbox once they pass." />
+      );
     default:
       return null;
   }

@@ -15,6 +15,7 @@ from fact.core.enums import RunStatus
 from fact.core.generations import SHORT_SHA
 from fact.core.model_columns import utcnow
 from fact.core.models import Project, Run
+from fact.core.settings import Settings
 from fact.core.version_models import FactoryVersion
 from pydantic import BaseModel
 from sqlalchemy import select, update
@@ -43,10 +44,35 @@ class OpenVersionOut(BaseModel):
     pinned: list[PinnedOut]
 
 
+class TelemetryOut(BaseModel):
+    """
+    Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.
+
+    A runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to
+    PostHog.
+    """
+
+    sentry_dsn: str | None
+    sentry_environment: str | None
+    posthog_api_key: str | None
+    posthog_host: str | None
+
+
+def telemetry(settings: Settings) -> TelemetryOut:
+    """Return the factory's telemetry settings, as `GET /version` answers them."""
+    return TelemetryOut(
+        sentry_dsn=settings.sentry.dsn,
+        sentry_environment=settings.sentry.environment,
+        posthog_api_key=settings.posthog.api_key,
+        posthog_host=settings.posthog.host,
+    )
+
+
 class VersionOut(BaseModel):
     fact_version: str  # the API's `fact.core.version.VERSION`
     factory_sha: str  # the commit the API runs (`FACT_FACTORY_SHA`, else its checkout's HEAD), or `unknown`
     open: list[OpenVersionOut]  # every version with open runs, oldest first, the API's own included when it has some
+    telemetry: TelemetryOut  # where the UI and the runners report their errors and analytics
 
 
 async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha: str, fact_version: str) -> None:
@@ -69,7 +95,7 @@ async def record_current(sessions: async_sessionmaker[AsyncSession], factory_sha
         return  # another instance recorded it first: its record stands
 
 
-async def version(session: AsyncSession, factory_sha: str, fact_version: str) -> VersionOut:
+async def version(session: AsyncSession, factory_sha: str, fact_version: str, settings: Settings) -> VersionOut:
     """Return the API's version and every version with open runs, with the project versions they are pinned to."""
     rows = (
         await session.execute(
@@ -88,7 +114,7 @@ async def version(session: AsyncSession, factory_sha: str, fact_version: str) ->
         grouped[short] = (count + 1, pinned)
     found = [_open(short, known.get(short), count, list(pinned.values())) for short, (count, pinned) in grouped.items()]
     found.sort(key=_age)
-    return VersionOut(fact_version=fact_version, factory_sha=factory_sha, open=found)
+    return VersionOut(fact_version=fact_version, factory_sha=factory_sha, open=found, telemetry=telemetry(settings))
 
 
 def _age(found: OpenVersionOut) -> tuple[int, str, str]:

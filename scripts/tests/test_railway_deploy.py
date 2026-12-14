@@ -74,3 +74,34 @@ def test_deploys_the_newest_bump_on_main() -> None:
     # an older push's deploy runs after a newer one's was canceled: the newer one goes out
     assert railway_deploy.newest([COMMIT, "n" * 40], history) == "n" * 40
     assert railway_deploy.newest(["x" * 40], history) is None  # not on `main`
+
+
+@pytest.mark.parametrize(
+    ("diff", "expected"),
+    [
+        ({}, ["api", "sync"]),  # a version bump that changes neither supervisor nor Temporal restarts neither
+        ({"deploy/temporal": "deploy/temporal/start.py"}, ["api", "sync", "temporal"]),
+        ({"cli": "cli/src/fact/cli/relaunch.py"}, ["api", "sync", "control-worker"]),
+        ({"docker/temporal-ui.Dockerfile": "docker/temporal-ui.Dockerfile"}, ["api", "sync", "temporal-ui"]),
+        ({"docker/cloudflared.Dockerfile": "docker/cloudflared.Dockerfile"}, ["api", "sync", "cloudflared"]),
+    ],
+)
+def test_deploys_an_image_only_when_its_sources_changed(
+    monkeypatch: pytest.MonkeyPatch, diff: dict[str, str], expected: list[str]
+) -> None:
+    def git(*args: str) -> str:
+        return "\n".join(path for source, path in diff.items() if source in args)
+
+    monkeypatch.setattr(railway_deploy, "git", git)
+    assert railway_deploy.services_to_deploy(railway_deploy.changed_since(DEPLOYED, COMMIT)) == expected
+
+
+def test_deploys_every_image_when_the_api_cannot_say_what_it_runs() -> None:
+    assert railway_deploy.services_to_deploy(railway_deploy.changed_since(None, COMMIT)) == [
+        "api",
+        "sync",
+        "control-worker",
+        "temporal",
+        "temporal-ui",
+        "cloudflared",
+    ]

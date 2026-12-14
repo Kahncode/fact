@@ -49,6 +49,8 @@ class RunContext(BaseModel):
     attempt: int
     project: str
     task: TaskContext
+    # a dry run of an external step (`Script(external=True, dry="self")`): it reaches nothing outside its sandbox
+    dry: bool = False
 
 
 def run_context(spec: ScriptStepInput) -> RunContext:
@@ -66,6 +68,7 @@ def run_context(spec: ScriptStepInput) -> RunContext:
             body=task.body,
             acceptance_criteria=task.acceptance_criteria,
         ),
+        dry=spec.dry,
     )
 
 

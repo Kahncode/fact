@@ -15,6 +15,7 @@ import fact.sdk
 
 WORKFLOWS = "workflows"
 HOOKS_DIR = "hooks"
+SCORERS = "scorers"
 ALLOWED_MODULE = "fact.sdk"  # the one module of fact a project workflow imports
 FORBIDDEN_ROOTS = ("temporalio", "fact")  # of these, only `fact.sdk` itself
 FORBIDDEN_CALLS = frozenset({"execute_activity", "start_activity", "execute_local_activity", "start_local_activity"})
@@ -36,6 +37,11 @@ class Problem:
 def workflow_files(fact_dir: Path) -> list[Path]:
     """Return the workflow files the worker loads: `.fact/workflows/*.py`, sorted, `_`-prefixed ones skipped."""
     return [p for p in sorted((fact_dir / WORKFLOWS).glob("*.py")) if not p.name.startswith("_")]
+
+
+def scorer_files(fact_dir: Path) -> list[Path]:
+    """Return the scorer files the worker loads: `.fact/scorers/*.py`, sorted, `_`-prefixed ones skipped."""
+    return [p for p in sorted((fact_dir / SCORERS).glob("*.py")) if not p.name.startswith("_")]
 
 
 def hook_files(fact_dir: Path) -> list[Path]:
@@ -150,6 +156,8 @@ def static_problems(fact_dir: Path) -> list[Problem]:
     problems: list[Problem] = []
     for path in workflow_files(fact_dir):
         problems += source_problems(path.read_text(encoding="utf-8"), where_in(fact_dir, path))
+    for path in scorer_files(fact_dir):
+        problems += source_problems(path.read_text(encoding="utf-8"), where_in(fact_dir, path), "a scorer")
     for path in hook_files(fact_dir):
         problems += source_problems(path.read_text(encoding="utf-8"), where_in(fact_dir, path), "a hook")
     return problems

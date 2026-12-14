@@ -12,7 +12,7 @@ from fact.core.artifacts import LocalArtifactStore, handoff_key
 from fact.core.enums import OutputType, RunOutcome, RunStatus
 from fact.core.model_columns import new_id
 from fact.core.models import Project, Run, RunOutputRow
-from fact.core.types import DISCARDED, PROPOSAL_KEY
+from fact.core.run_output_keys import DISCARDED, PROPOSAL_KEY
 from fastapi import FastAPI
 from httpx import AsyncClient
 from sqlalchemy import select

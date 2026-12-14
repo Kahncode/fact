@@ -28,26 +28,17 @@ the token (`refuse_unsafe_clone`).
 
 A planning session's work branch is pushed with `push_branch` too, fast-forward only; its commit lands through
 `fact.worker.plan_land`. fact never forces a push.
-
-`run_git` runs git on the host, for the factory's own checkouts (`loader.py`), never for a run's clone.
 """
 
-from collections.abc import Callable, Mapping, Sequence
-from pathlib import Path
+from collections.abc import Callable, Sequence
 from types import MappingProxyType
 
 from fact.core.secrets import Held
 from fact.worker.git_token import push_env, redactor
 from fact.worker.push_check import PushCheckError, PushFinding, check_push
-from fact.worker.runners.base import ExecExit, ExecLine, RunnerError
-from fact.worker.runners.process import build_env, spawn, stream
+from fact.worker.runners.base import RunnerError
 from fact.worker.workspace_git import WorkspaceGit
 
-GIT_TIMEOUT = 600.0
-# Git for Windows opens no path over 260 characters (MAX_PATH) unless `core.longpaths` is on, and a pinned clone's own
-# files (`.git/objects/pack/pack-<hash>.idx`) take 68 of them past the clone's folder: under a deep data dir it then
-# cannot read its own packs and finds no commit at all. Other platforms ignore the key.
-LONG_PATHS = ("-c", "core.longpaths=true")
 # how `git push --porcelain` reports a ref the remote refused, as not a fast-forward (`non-fast-forward`) or holding
 # commits the clone lacks (`fetch first`); a hook or protection refusal says `[remote rejected]`
 REJECTED = "\t[rejected]"
@@ -104,25 +95,6 @@ class PushRejectedError(PushError):
         super().__init__(f"the remote refused {branch!r} as not a fast-forward: it is at {at}")
         self.branch = branch
         self.remote_head = remote_head
-
-
-async def run_git(
-    args: list[str], cwd: Path, env: Mapping[str, str] | None = None, redact: Callable[[str], str] = str
-) -> tuple[int, list[str]]:
-    """
-    Run `git <args>` and return its exit code and its merged output lines, each passed through `redact`.
-
-    It runs with `core.longpaths` on (`LONG_PATHS`), so a checkout under a deep data dir loads on Windows.
-    """
-    proc = await spawn(["git", *LONG_PATHS, *args], cwd, build_env({"GIT_TERMINAL_PROMPT": "0", **(env or {})}))
-    lines: list[str] = []
-    code = -1
-    async for item in stream(proc, GIT_TIMEOUT):
-        if isinstance(item, ExecLine):
-            lines.append(redact(item.text))
-        elif isinstance(item, ExecExit):
-            code = item.exit_code
-    return code, lines
 
 
 async def current_branch(git: WorkspaceGit) -> str:

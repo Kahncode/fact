@@ -65,6 +65,9 @@ class OutputType(StrEnum):
     PROPOSAL = "proposal"  # a planning session's current proposal, stored after every turn and every edit
     PROJECT = "project"  # the project an onboarding run made active
     SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
+    RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
+    SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
+    REPORT = "report"  # an experiment's analysis: its recommendation (`fact.core.experiments.ExperimentReport`)
 
 
 class ChangeSetState(StrEnum):
@@ -90,6 +93,8 @@ class RunTrigger(StrEnum):
     MANUAL = "manual"  # Run now (`POST /runs`) from a person: resets the scheduler's failure count
     SCHEDULER = "scheduler"  # started by the scheduler (`start_next`)
     PLAN = "plan"  # a planning run a person started (New task, Plan, Continue): the sync's sweep expires it
+    SCORE = "score"  # a scoring run (`fact.core.scorers`): a dry run of a scorer over a batch of ended runs
+    BENCHMARK = "benchmark"  # a benchmark run (`fact.core.benchmarks`): a dry run of a benchmark task, for a point
 
 
 class AuditVia(StrEnum):
@@ -154,6 +159,7 @@ class NotificationType(StrEnum):
     RUNNER_PROBLEM = "runner_problem"  # a `machine` refusal of a runner of the project's pool (Docker down, a secret)
     POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
+    DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a

@@ -226,7 +226,7 @@ class Agent[A: BaseModel](Step):
             ended = step
         finally:
             try:
-                if self.writes:  # a session that did not pass commits its uncommitted work first, as WIP
+                if self.writes:  # the session's uncommitted work is committed first, as WIP, passed or not
                     stopped = run.stop_requested()
                     attempt = run.attempts(self.id)
                     wip = wip_message(self.id, attempt, ended, stopped=stopped)

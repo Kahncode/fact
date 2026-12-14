@@ -31,6 +31,7 @@ export const NOTIFICATION_TYPE_ICONS: Record<string, { icon: IconName; tone: str
   runner_problem: { icon: "error", tone: "bg-status-waiting/15 text-status-waiting" },
   pool_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
   project_paused: { icon: "held", tone: "bg-paper-sunken text-ink-muted" },
+  default_branch_red: { icon: "failed", tone: "bg-status-waiting/15 text-status-waiting" },
 };
 
 /** An unknown notification type's icon. */
@@ -145,6 +146,7 @@ export const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
   runner_problem: "Runner problem",
   pool_paused: "Pool paused",
   project_paused: "Project paused",
+  default_branch_red: "Default branch red",
 };
 
 /**
@@ -205,14 +207,13 @@ function lead(text: string): string {
 }
 
 const PR_NUMBER = /\/pull\/(\d+)/;
-const ASK_AT_GATE = "Approve or reject it in the inbox.";
 
 /** What the item needs, in one muted line under the row's title, after its need or notification type (`lookOf`). */
 export function askOf(item: Notification): string {
   const body = lead(item.body);
   switch (item.notification_type) {
     case "gate_waiting":
-      return body && body !== ASK_AT_GATE ? body : "waits for you";
+      return body || "waits for you";
     case "prs_ready": {
       const number = item.link ? PR_NUMBER.exec(item.link)?.[1] : undefined;
       return number ? `PR #${number} waits for your review` : "its PRs wait for your review";
@@ -242,13 +243,6 @@ export function gateOf(item: Notification): string | undefined {
 export function gateStage(gateId: string): { stage: string; attempt: number } | undefined {
   const match = /^(.+)-(\d+)$/.exec(gateId);
   return match?.[1] && match[2] ? { stage: match[1], attempt: Number(match[2]) } : undefined;
-}
-
-/** What the item's question or message says, without the gate's fixed "approve or reject" line. */
-export function messageOf(item: Notification): string {
-  return item.notification_type === "gate_waiting"
-    ? item.body.replace(ASK_AT_GATE, "").trim()
-    : item.body;
 }
 
 const REASONS_HEADING = "Why a review:";

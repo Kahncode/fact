@@ -70,6 +70,34 @@ RUN_ROUTES: dict[tuple[str, str], list[str | None]] = {
     ("/api/v1/runs/{run_id}/scores", "GET"): [
         "test_run_scores.test_scores_written_again_replace_those_of_the_same_name_scorer_and_version"
     ],
+    ("/api/v1/runner/runs/{run_id}/score-targets", "GET"): [
+        "test_score_targets.test_score_targets_say_where_each_runs_result_is_and_scores_name_the_scoring_run",
+        "test_score_targets.test_score_targets_are_empty_for_a_run_that_scores_nothing",
+    ],
+    ("/api/v1/projects/{project}/scorers/{name}/score", "POST"): [
+        "test_start_next_scoring.test_score_past_runs_over_25_runs_starts_three_scoring_runs_one_after_another",
+    ],
+    ("/api/v1/runs/{run_id}/exposures/{experiment}", "PUT"): [
+        "test_experiments.test_a_runs_first_exposure_is_kept_and_recording_it_again_changes_nothing",
+    ],
+    ("/api/v1/runner/runs/{run_id}/experiment", "GET"): [
+        "test_experiments.test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment",
+    ],
+    ("/api/v1/projects/{project}/experiments", "GET"): [
+        "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
+    ],
+    ("/api/v1/projects/{project}/experiments/{name}", "GET"): [
+        "test_experiments.test_the_list_and_detail_count_exposed_runs_per_arm_with_their_measures_and_latest_report",
+    ],
+    ("/api/v1/projects/{project}/experiments/{name}/analyze", "POST"): [
+        "test_experiments.test_analyze_starts_the_factorys_analyze_for_the_project_which_reads_its_experiment",
+    ],
+    ("/api/v1/projects/{project}/experiments/{name}/ship", "POST"): [
+        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+    ],
+    ("/api/v1/projects/{project}/experiments/{name}/stop", "POST"): [
+        "test_experiments.test_ship_and_stop_start_an_ai_edit_run_carrying_the_instruction_and_the_latest_report",
+    ],
     ("/api/v1/runs", "POST"): [
         "test_run_start.test_refuses_unfinished_dependencies",
         "test_run_start.test_unknown_task_and_project",

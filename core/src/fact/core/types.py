@@ -10,7 +10,7 @@ from typing import Any, Literal, get_args
 
 from fact.core.classification import ClassifyPaths
 from fact.core.conversation import RunInstruction
-from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, StartedBy, StepOutcome
+from fact.core.enums import OutputType, RunOutcome, StartedBy, StepOutcome
 from fact.core.experiments import RunExperiments
 from fact.core.payload_text import limit_text
 from fact.core.pools import DEFAULT_POOL, JOB_DEADLINE_MARGIN
@@ -55,6 +55,9 @@ class RepoCheckout(_Model):
     default_branch: str
     branch: str
     role: str = ""  # shown in WORKSPACE.md, such as "backend"
+    base_sha: str | None = None  # a dry run's: the commit its clone starts at, with nothing after it (`RunInput.dry`)
+    # a scoring run's: the scored runs' commits its clone holds too; its base, when none, is the default branch's head
+    results: list[str] | None = None
 
 
 class WorkspaceSpec(_Model):
@@ -70,6 +73,7 @@ class WorkspaceSpec(_Model):
     # a chat's light workspace (planning, AI edit): a session folder in its pool's shared light sandbox, deleted at
     # every end of its run (`fact.core.light_sandbox`)
     chat: bool = False
+    dry: bool = False  # a dry run's: each repository cut at its `base_sha`, no remote, no GitHub token (`RunInput.dry`)
 
 
 class BranchHead(_Model):
@@ -103,6 +107,7 @@ class WorkspaceHandle(_Model):
     container: str | None = None
     # how long its container took to start, when preparing it started one (`docker`): an interactive turn's timings
     container_start_ms: int | None = None
+    dry: bool = False  # a dry run's workspace: its commands get no GitHub token (`WorkspaceSpec.dry`)
 
 
 class Usage(_Model):
@@ -198,7 +203,9 @@ class RunInput(_Model):
     home_repo: str | None = None  # full name in `repos` holding `.fact/`; None: the first repository
     stages: dict[str, StageSettings] = Field(default_factory=dict)  # the workflow file's `stages`
     step_defaults: StepDefaultsConfig = Field(default_factory=StepDefaultsConfig)  # the project's overrides
-    run_url: str = ""  # where a person follows the run (the Temporal UI for now), linked from the PR
+    # the run's page in fact's UI (`fact.core.run_links`), linked from the PR, the task's comments and notifications;
+    # "" without `ui.url`
+    run_url: str = ""
     handoff_ref: str | None = None  # artifact key of the handoff note the task's last run left, if any
     # a continued planning session's stored proposal: the `proposal` output of the task's last planning run, when it
     # ended uncommitted (abandoned, expired); its interactive step starts from it
@@ -231,6 +238,9 @@ class RunInput(_Model):
     # a project's onboarding run: New project's choices as stored on its task (`fact.core.onboarding.OnboardingChoices`,
     # which the `onboard` workflow parses); None for any other run
     onboarding_choices: dict[str, Any] | None = None
+    # a dry run: it touches nothing outside the run and starts at each repository's `base_sha` (`fact.core.dry_run`)
+    dry: bool = False
+    scores_runs: list[str] = Field(default_factory=list)  # a scoring run's: the runs it scores (`fact.core.scorers`)
 
 
 class RunOutput(_Model):
@@ -250,32 +260,6 @@ class RunOutput(_Model):
 
     def change_set_prs(self) -> list[PRRef]:
         return [PRRef.model_validate(pr) for pr in self.data.get("prs", [])]
-
-
-CHANGE_SET_KEY = "change_set"
-MERGE_REVIEW_FIELD = "merge_review"  # a merged change set output's data: how it merged (`MergeReview`)
-TASKS_KEY = "tasks"  # a planning run's output: what its Applies created (key by ref) and edited
-PROPOSAL_KEY = "proposal"  # a planning session's output: its current proposal
-DISCARDED = "discarded"  # Discard's stop reason, and the `proposal` output's state once it deleted the draft
-SESSION_KEY = "session"  # a stopped planning run's output: the agent session it saved (`SavedSession`)
-
-
-def change_set_output(prs: list[PRRef], state: ChangeSetState, *, merge_review: MergeReview | None = None) -> RunOutput:
-    """
-    Return the run's change set as an output: its PRs, at their latest pushed head, and its state.
-
-    A merged change set also says how it merged (`merge_review`, in its data's `MERGE_REVIEW_FIELD`).
-    """
-    data: dict[str, Any] = {"prs": [pr.model_dump() for pr in prs]}
-    if merge_review is not None:
-        data[MERGE_REVIEW_FIELD] = merge_review.value
-    return RunOutput(
-        output_type=OutputType.CHANGE_SET,
-        key=CHANGE_SET_KEY,
-        state=state,
-        url=prs[0].url if prs else None,
-        data=data,
-    )
 
 
 class RunResult(_Model):

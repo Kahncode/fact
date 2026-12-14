@@ -24,6 +24,9 @@ expression (`docs/spec/11-ui-and-notifications.md`, Insights navigation, drill-d
 - A run merged in a window when a change set of its was recorded `merged` in it (the output row's `updated_at`, as
   change sets merged per day counts it, `fact.api.insight_merges`); a person acted on it before the merge when someone
   touched it (`human_touches`), answered a gate or it waited for a review (a `wait_for_review` step).
+- A run ended in a window when its `ended_at` is in it, the day How long a run takes and What a run costs count it on
+  (`fact.api.insight_workflow`); it has cost in a window when one of its finished steps that reported a cost or ran an
+  agent ended in it, the steps cost per day sums (`fact.api.insight_days`).
 """
 
 from collections import defaultdict
@@ -44,7 +47,7 @@ from fact.core.enums import (
     StepStatus,
 )
 from fact.core.models import Run, RunOutputRow, Step
-from fact.core.types import MERGE_REVIEW_FIELD
+from fact.core.run_output_keys import MERGE_REVIEW_FIELD
 from sqlalchemy import ColumnElement, and_, case, exists, func, not_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -146,6 +149,25 @@ def merged_between(start: datetime | None = None, end: datetime | None = None) -
         RunOutputRow.state == ChangeSetState.MERGED,
         *window,
     )
+
+
+def ended_between(start: datetime | None = None, end: datetime | None = None) -> ColumnElement[bool]:
+    """Match a run that ended in [`start`, `end`) (each bound when given)."""
+    window = [Run.ended_at >= start] if start is not None else []
+    window += [Run.ended_at < end] if end is not None else []
+    return and_(Run.ended_at.is_not(None), *window)
+
+
+def costed_steps(start: datetime | None = None, end: datetime | None = None) -> list[ColumnElement[bool]]:
+    """Match the steps cost per day counts in [`start`, `end`): finished, ended in it, with a cost or an agent run."""
+    window = [Step.ended_at >= start] if start is not None else []
+    window += [Step.ended_at < end] if end is not None else []
+    return [Step.status == StepStatus.FINISHED, *window, or_(Step.cost_usd.is_not(None), Step.harness.is_not(None))]
+
+
+def cost_between(start: datetime | None = None, end: datetime | None = None) -> ColumnElement[bool]:
+    """Match a run with a step cost per day counts in [`start`, `end`) (each bound when given)."""
+    return exists().where(Step.run_id == Run.id, *costed_steps(start, end))
 
 
 def acted_before_merge() -> ColumnElement[bool]:

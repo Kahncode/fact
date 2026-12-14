@@ -82,10 +82,16 @@ def pushed_range(branch: str) -> list[str]:
     return [f"refs/heads/{branch}", "--not", "--remotes=origin"]
 
 
-async def check_push(git: WorkspaceGit, branch: str, held: secrets.Held) -> PushCheck:
-    """Check the commits a push of `branch` would send (module docstring); `PushCheckError` when it cannot."""
+async def check_push(
+    git: WorkspaceGit, branch: str, held: secrets.Held, revisions: list[str] | None = None
+) -> PushCheck:
+    """
+    Check the commits a push of `branch` would send (module docstring); `PushCheckError` when it cannot.
+
+    `revisions` names other commits to check instead, such as a dry run's since its base (`fact.worker.activities.result`).
+    """
     started = time.monotonic()
-    revisions = pushed_range(branch)
+    revisions = revisions if revisions is not None else pushed_range(branch)
     rules = await _betterleaks(git, revisions)
     found = await _held(git, revisions, held)
     return PushCheck(held=tuple(found), rules=tuple(rules), seconds=time.monotonic() - started)

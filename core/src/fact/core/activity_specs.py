@@ -17,6 +17,7 @@ from fact.core.activity_contract import (
     APPLY_PROPOSAL,
     BRANCH_HEADS,
     CANCEL_GITHUB_RUNNER,
+    CHECKOUT_RESULT,
     CHECKPOINT,
     CLASSIFY_SIGNALS,
     COLLECT_COMMENTS,
@@ -35,11 +36,13 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     OPEN_PLAN_PR,
     POST_COMMENT,
-    POST_COST_COMMENT,
     POST_REPLIES,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
+    READ_EXPERIMENT,
     READ_OPEN_TASKS,
+    READ_SCORE_TARGETS,
+    RECORD_EXPOSURE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_MESSAGE,
@@ -47,6 +50,7 @@ from fact.core.activity_contract import (
     RECORD_RUN_FINISHED,
     RECORD_RUN_SLOT,
     RECORD_RUN_STARTED,
+    RECORD_SCORES,
     RECORD_STEP_INSTRUCTIONS,
     RECORD_STEP_OUTCOME,
     REPORT_STATUS,
@@ -58,6 +62,7 @@ from fact.core.activity_contract import (
     SEED_HOME,
     SHELL_STEP,
     STEERING_DELIVERED,
+    STORE_RESULT,
     SYNC_BASE,
     TEARDOWN_WORKSPACE,
     WAIT_FOR_ANSWER,
@@ -106,6 +111,9 @@ class ActivitySpec:
 
     `attempt_duration` bounds each attempt of an activity with unlimited retries, whose `max_duration` bounds them
     all; None: `max_duration` bounds each attempt too.
+
+    `external`: it has an effect outside the run (GitHub, the tracker, a person, the project's state): a dry run never
+    calls it, and its step gets a stub result instead (`fact.sdk.activities.call_activity`, `fact.core.dry_run`).
     """
 
     zone: Zone
@@ -113,12 +121,14 @@ class ActivitySpec:
     retry: Retry = INFRA_RETRY
     cancellation: Cancellation = "try"
     attempt_duration: timedelta | None = None
+    external: bool = False
 
 
 CONTROL_DURATION = timedelta(minutes=10)
 REVIEW_TIMEOUT = timedelta(days=30)  # all of a run's waits for review together; then the run fails
 ANSWER_TIMEOUT = timedelta(days=30)  # one wait for comments answering a question; the gate itself stays open
 _CONTROL = ActivitySpec("control", CONTROL_DURATION)
+_EXTERNAL = ActivitySpec("control", CONTROL_DURATION, external=True)  # writes GitHub, the tracker or tells a person
 
 ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     # on the pool's queue (`runner-<pool>`) while the run has no handle, then on the machine's that returned it; a
@@ -138,24 +148,31 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     SCRIPT_STEP: ActivitySpec("workspace", timedelta(minutes=16), cancellation="wait"),
     SYNC_BASE: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # a fetch and a merge per repo
     # git in the run's clone: through the runner, so on the run's queue (`docker`: in its container)
-    PUSH_BRANCH: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # LFS uploads may be large
-    CHECKPOINT: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `push_branch`
+    PUSH_BRANCH: ActivitySpec(
+        "workspace", timedelta(minutes=30), cancellation="wait", external=True
+    ),  # LFS uploads may be large
+    CHECKPOINT: ActivitySpec(
+        "workspace", timedelta(minutes=30), cancellation="wait", external=True
+    ),  # pushes, like `push_branch`
     BRANCH_HEADS: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's HEAD only
-    LAND_PLAN: ActivitySpec("workspace", timedelta(minutes=30), cancellation="wait"),  # pushes, like `checkpoint`
+    LAND_PLAN: ActivitySpec(
+        "workspace", timedelta(minutes=30), cancellation="wait", external=True
+    ),  # pushes, like `checkpoint`
     WORKTREE_STATES: ActivitySpec("workspace", CONTROL_DURATION),  # hashes each clone's files, in a scratch index
     WORKSPACE_CHANGED: ActivitySpec("workspace", CONTROL_DURATION),  # reads each clone's status only
-    OPEN_PLAN_PR: _CONTROL,  # reuses the work branch's open PR
-    MERGE_PLAN_PR: _CONTROL,  # an already merged PR is merged
+    STORE_RESULT: ActivitySpec("workspace", timedelta(minutes=30)),  # a bundle and an upload per repository
+    CHECKOUT_RESULT: ActivitySpec("workspace", CONTROL_DURATION, cancellation="wait"),  # a download and git per repo
+    OPEN_PLAN_PR: _EXTERNAL,  # reuses the work branch's open PR
+    MERGE_PLAN_PR: _EXTERNAL,  # an already merged PR is merged
     CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
-    OPEN_CHANGE_SET: _CONTROL,  # reads the pushed branch from GitHub
-    LABEL_CHANGE_SET: _CONTROL,
-    POST_COST_COMMENT: _CONTROL,
+    OPEN_CHANGE_SET: _EXTERNAL,  # reads the pushed branch from GitHub
+    LABEL_CHANGE_SET: _EXTERNAL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
     WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
     # each attempt one round of polls over the open PRs; the run passes what is left of its 30 days
     WAIT_FOR_REVIEW: ActivitySpec("control", REVIEW_TIMEOUT, POLL_RETRY, attempt_duration=CONTROL_DURATION),
-    MERGE_CHANGE_SET: _CONTROL,
+    MERGE_CHANGE_SET: _EXTERNAL,
     RECORD_RUN_STARTED: _CONTROL,
     RECORD_RUN_FINISHED: _CONTROL,
     RECORD_RUN_SLOT: _CONTROL,
@@ -165,22 +182,28 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     RECORD_MESSAGE: _CONTROL,
     RECORD_STEP_OUTCOME: _CONTROL,
     RECORD_STEP_INSTRUCTIONS: _CONTROL,  # replaces the row's list: a retry is harmless
-    NOTIFY: _CONTROL,
-    WRITE_HANDOFF: _CONTROL,
-    REPORT_STATUS: _CONTROL,
-    APPLY_PROPOSAL: _CONTROL,  # idempotent: a retry finds what an earlier attempt created
-    FILE_FOLLOW_UPS: _CONTROL,  # idempotent, like `apply_proposal`
+    NOTIFY: _EXTERNAL,
+    WRITE_HANDOFF: _EXTERNAL,
+    REPORT_STATUS: _EXTERNAL,
+    APPLY_PROPOSAL: _EXTERNAL,  # idempotent: a retry finds what an earlier attempt created
+    FILE_FOLLOW_UPS: _EXTERNAL,  # idempotent, like `apply_proposal`
     READ_OPEN_TASKS: _CONTROL,  # reads only
+    READ_SCORE_TARGETS: _CONTROL,  # reads only
+    # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
+    RECORD_SCORES: _CONTROL,
+    # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs
+    RECORD_EXPOSURE: _CONTROL,
+    READ_EXPERIMENT: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
-    POST_REPLIES: _CONTROL,
-    POST_COMMENT: _CONTROL,
-    REQUEST_REVIEW: _CONTROL,
+    POST_REPLIES: _EXTERNAL,
+    POST_COMMENT: _EXTERNAL,
+    REQUEST_REVIEW: _EXTERNAL,
     WAIT_FOR_ANSWER: ActivitySpec("control", ANSWER_TIMEOUT, LONG_WAIT_RETRY),
     APP_SLUG: _CONTROL,
-    FIRE_SCHEDULED_TASK: _CONTROL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
+    FIRE_SCHEDULED_TASK: _EXTERNAL,  # on `FACTORY_QUEUE`, beside its workflow: one call to the API
     DETECT_HOME: _CONTROL,  # reads only
-    SEED_HOME: _CONTROL,  # idempotent: a home with a commit is left as it is
-    ACTIVATE_PROJECT: _CONTROL,  # idempotent: activating again records the repositories again
+    SEED_HOME: _EXTERNAL,  # idempotent: a home with a commit is left as it is
+    ACTIVATE_PROJECT: _EXTERNAL,  # idempotent: activating again records the repositories again
     REPOSITORY_SETUP: _CONTROL,  # reads only
     DISPATCH_GITHUB_RUNNER: _CONTROL,  # idempotent: an attempt finds the Actions run an earlier one dispatched
     CANCEL_GITHUB_RUNNER: _CONTROL,  # an Actions run already completed is left as it is
