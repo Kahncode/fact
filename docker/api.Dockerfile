@@ -27,10 +27,16 @@ COPY web/package.json web/pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY web/ ./
 COPY --from=lfs /public ./public
+# fact's version, which vite.config.ts reads for the release the source maps are uploaded for
+COPY pyproject.toml /app/pyproject.toml
 # The commit the UI is built from (vite.config.ts reads it, as the image has no `.git`): the same as the API's below
 ARG FACT_FACTORY_SHA=""
 ARG RAILWAY_GIT_COMMIT_SHA=""
 ENV FACT_FACTORY_SHA=${FACT_FACTORY_SHA:-$RAILWAY_GIT_COMMIT_SHA}
+# A Sentry organization auth token (`docs/deploy.md` §6): with it the build uploads the UI's source maps for the
+# release and deletes them from `dist`; without it (CI's `images` job, a local build) it uploads nothing. Only this
+# stage sees it: the final image copies `dist` alone.
+ARG SENTRY_AUTH_TOKEN=""
 RUN pnpm build
 
 FROM debian:trixie-slim

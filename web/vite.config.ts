@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { fileURLToPath, URL } from "node:url";
 
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import type { ProxyOptions } from "vite";
@@ -50,8 +52,44 @@ function uiSha(): string {
   }
 }
 
+// fact's version, the root pyproject.toml's (docker/api.Dockerfile copies it beside `web/`), else none
+function factVersion(): string | undefined {
+  try {
+    const pyproject = readFileSync(
+      fileURLToPath(new URL("../pyproject.toml", import.meta.url)),
+      "utf8",
+    );
+    return /^version = "([^"]+)"$/m.exec(pyproject)?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+// With SENTRY_AUTH_TOKEN (the `api` image's build, `docs/deploy.md` §6), the build makes hidden source maps, uploads
+// them to Sentry's project `fact` for the release the API reports (`fact@<version>+<12-char sha>`, as
+// `fact.core.error_reports.release`), each bundle matched to its map by a debug id, and deletes them, so `web/dist`
+// serves none (a failed upload only warns). The token's organization auth token names the organization and its region. Without it (dev, tests,
+// CI's other jobs) nothing changes: no source maps, no upload.
+function sentrySourceMaps() {
+  const authToken = process.env.SENTRY_AUTH_TOKEN;
+  if (!authToken) return [];
+  const version = factVersion();
+  const sha = uiSha();
+  return sentryVitePlugin({
+    authToken,
+    project: "fact",
+    release: version && sha ? { name: `fact@${version}+${sha.slice(0, 12)}` } : undefined,
+    sourcemaps: { delete: true },
+    telemetry: false,
+    // A failed upload costs readable stack traces, never the deploy
+    errorHandler: (error) => {
+      console.warn(`Sentry source map upload failed: ${error.message}`);
+    },
+  });
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), sentrySourceMaps()],
   define: { __FACT_UI_SHA__: JSON.stringify(uiSha()) },
   resolve: {
     alias: {
