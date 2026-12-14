@@ -31,7 +31,9 @@ async def built(settings: Settings, tmp_path: Path) -> AsyncIterator[AsyncClient
         yield client
 
 
-@pytest.mark.parametrize("path", ["/", "/runs/run-1", "/projects/fact/tasks"])
+@pytest.mark.parametrize(
+    "path", ["/", "/runs/run-1", "/projects/fact/tasks", "/projects/fact/tasks/gh%3AKahncode%2Ffact%23994"]
+)
 async def test_ui_paths_get_index_html(built: AsyncClient, path: str) -> None:
     response = await built.get(path)
     assert response.status_code == HTTPStatus.OK

@@ -1,0 +1,76 @@
+import { createRoute, redirect } from "@tanstack/react-router";
+
+import { BenchmarkTaskView } from "@/components/improve/benchmark-task";
+import { BenchmarksView } from "@/components/improve/benchmarks-view";
+import { ExperimentView } from "@/components/improve/experiment-page";
+import { ExperimentsView } from "@/components/improve/experiments-view";
+import { ScorersView } from "@/components/improve/scorers-view";
+import { projectRoute } from "@/project-routes";
+
+// A project's Improve tab (docs/spec/21-experiments-and-benchmarks.md, The Improve tab), its views picked in its
+// sidebar: Benchmarks (`improve/benchmarks`, the tab's default, so `improve` opens it), a benchmark task
+// (`improve/benchmarks/<key>`, the key one encoded segment), Experiments (`improve/experiments`, an experiment at
+// `improve/experiments/<name>`) and Scorers (`improve/scorers`).
+
+export const projectImproveRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve",
+  beforeLoad: ({ params }) => {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- TanStack Router redirects by throwing
+    throw redirect({ to: "/projects/$project/improve/benchmarks", params, replace: true });
+  },
+});
+
+export const projectBenchmarksRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/benchmarks",
+  component: function ProjectBenchmarks() {
+    const { project } = projectBenchmarksRoute.useParams();
+    return <BenchmarksView project={project} />;
+  },
+});
+
+export const projectBenchmarkRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/benchmarks/$key",
+  component: function ProjectBenchmark() {
+    const { project, key } = projectBenchmarkRoute.useParams();
+    return <BenchmarkTaskView project={project} taskKey={key} />;
+  },
+});
+
+export const projectExperimentsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/experiments",
+  component: function ProjectExperiments() {
+    const { project } = projectExperimentsRoute.useParams();
+    return <ExperimentsView project={project} />;
+  },
+});
+
+export const projectExperimentRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/experiments/$name",
+  component: function ProjectExperiment() {
+    const { project, name } = projectExperimentRoute.useParams();
+    return <ExperimentView project={project} name={name} />;
+  },
+});
+
+export const projectScorersRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "improve/scorers",
+  component: function ProjectScorers() {
+    const { project } = projectScorersRoute.useParams();
+    return <ScorersView project={project} />;
+  },
+});
+
+export const IMPROVE_ROUTES = [
+  projectImproveRoute,
+  projectBenchmarksRoute,
+  projectBenchmarkRoute,
+  projectExperimentsRoute,
+  projectExperimentRoute,
+  projectScorersRoute,
+] as const;

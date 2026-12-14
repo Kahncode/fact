@@ -1,7 +1,8 @@
 import pytest
+from fact.core.enums import StepOutcome
+from fact.core.types import StepResult
 from fact.sdk import Agent, Workflow
 from fact.sdk.review import Review, review_context
-from fact.sdk.types import StepOutcome, StepResult
 
 
 class Reviews(Workflow):

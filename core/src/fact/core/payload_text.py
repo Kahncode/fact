@@ -2,7 +2,7 @@
 Text that goes in a payload or a prompt: cut to fit, and untrusted text fenced in its block.
 
 `limit_text` cuts silently, `cut_text` with a notice inside the text, and `untrusted_block` fences untrusted text.
-Workflow authors import these from `fact.sdk.types`.
+Workflow authors import what they need from `fact.sdk`, never from here.
 """
 
 import re

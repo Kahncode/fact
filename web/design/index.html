@@ -995,6 +995,24 @@ uv run pytest core/tests</pre></div>
       </div>
     </div>
   </div></div>
+  <p class="cap">Improve (<code>improve/</code>): a benchmark task's <code>PointsChart</code> (the median of each point in <code>sage-ink</code>, its spread a <code>sage</code> band at 40%, dashed marks where a version changed), a row's <code>Sparkline</code> and a <code>Change</code> (lower is better for cost and time).</p>
+  <div class="pair"><div class="specimen">
+    <div class="stack">
+      <svg width="320" height="120" role="img" aria-label="Cost per run: the median of each of 4 points" style="border:1px solid var(--border);border-radius:var(--radius);background:var(--card)">
+        <polygon points="30,40 110,52 190,58 270,64 270,84 190,78 110,74 30,66" style="fill:var(--sage);opacity:.4"/>
+        <line x1="150" y1="18" x2="150" y2="108" style="stroke:var(--ink-muted);stroke-dasharray:3 3"/>
+        <text x="154" y="26" style="font:11px var(--font-mono);fill:var(--ink-muted)">harness 2.4.0</text>
+        <polyline points="30,52 110,62 190,68 270,74" style="fill:none;stroke:var(--sage-ink);stroke-width:2"/>
+        <circle cx="30" cy="52" r="3" style="fill:var(--sage-ink)"/><circle cx="110" cy="62" r="3" style="fill:var(--sage-ink)"/><circle cx="190" cy="68" r="3" style="fill:var(--sage-ink)"/><circle cx="270" cy="74" r="3" style="fill:var(--sage-ink)"/>
+      </svg>
+      <div class="row" style="align-items:center;gap:20px">
+        <svg width="96" height="24" role="img" aria-label="Cost line"><polyline points="2,6 32,12 64,15 94,18" style="fill:none;stroke:var(--sage-ink);stroke-width:1.5"/></svg>
+        <span style="font:12px var(--font-mono);color:var(--status-passed)">&minus;12%</span>
+        <span style="font:12px var(--font-mono);color:var(--status-failed)">+8%</span>
+        <span style="font-size:12px;color:var(--ink-muted)">too few</span>
+      </div>
+    </div>
+  </div></div>
 </section>
 
 <section id="pages">

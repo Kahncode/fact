@@ -438,6 +438,12 @@
     "policy": "project(read, by_project(project), anonymous)"
   },
   {
+    "method": "GET",
+    "path": "/api/v1/projects/{project}/scorers",
+    "class": "user",
+    "policy": "project(read, by_project(project))"
+  },
+  {
     "method": "POST",
     "path": "/api/v1/projects/{project}/scorers/{name}/score",
     "class": "user",

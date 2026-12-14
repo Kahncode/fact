@@ -232,3 +232,26 @@ async def test_an_experiments_scorer_waits_for_its_exposed_runs_only(app: FastAP
     assert experiments == ["always"]
     assert waiting == ["r-on-1", "r-on-2", "r-default"]  # both arms, oldest ended first; never the unexposed run
     assert alone == []  # sample 0 and no range: nothing else asks for it
+
+
+async def test_the_scorers_list_says_what_each_scored_what_asks_for_it_and_what_it_cost(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await _runs(app)
+    async with app.state.sessions() as session:
+        project = await session.scalar(select(Project).where(Project.name == PROJECT))
+        assert project is not None
+        specs = [ScorerSpec(name="judge", sample=0.0), ScorerSpec(name="lines", sample=1.0), ScorerSpec(name="gone")]
+        await keep_scorers(session, project, specs, "cfg-1")
+        await keep_scorers(session, project, specs[:2], "cfg-2")
+    scores = [{"name": "quality", "value": 0.8, "scorer": "judge", "scorer_version": "cfg-2"}]
+    await client.put("/api/v1/runs/r-on-1/scores", json=scores)
+    await client.put("/api/v1/runs/r-default/scores", json=[{**scores[0], "name": "scope"}])
+
+    listed = await client.get(f"/api/v1/projects/{PROJECT}/scorers")
+
+    assert listed.status_code == HTTPStatus.OK, listed.text
+    judge, lines = listed.json()  # by name, the deleted one left out
+    assert (judge["name"], judge["version"], judge["scores"]) == ("judge", "cfg-2", ["quality", "scope"])
+    assert (judge["runs_scored"], judge["used_by"], judge["runs_as"]) == (2, ["always"], [])
+    assert (lines["name"], lines["sample"], lines["runs_scored"], lines["used_by"]) == ("lines", 1.0, 0, [])

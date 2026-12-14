@@ -55,6 +55,7 @@ task_source:
 
 TASKS_REPO = f"{OWNER}/demo"
 MAINTAINER = "seeded-maintainer"
+HEAD_SHA = "5f0e9d8c7b6a5f4e3d2c1b0a9f8e7d6c5b4a3921"  # every repository's default branch head and merge base
 TASK_BODY = """Show the project's open tasks in the UI, with a page for each one.
 
 Rows link to the **tracker**; everything else stays there.
@@ -201,11 +202,15 @@ def _app_answer(path: str, files: dict[str, str | None]) -> httpx.Response | Non
 
 
 def _repo_answer(path: str, repo: str, files: dict[str, str | None]) -> httpx.Response:
-    """Answer a route under one repository: its installation, its open PRs (none), its `.fact/project.yaml`."""
+    """Answer a route under one repository: its installation, its open PRs (none), a commit, `.fact/project.yaml`."""
     if path == f"/repos/{repo}/installation":
         return httpx.Response(200, json=INSTALLATION)
     if path == f"/repos/{repo}/pulls":  # a planning draft's Discard: no work branch has an open PR
         return httpx.Response(200, json=[])
+    if path.startswith(f"/repos/{repo}/commits/"):  # a copied benchmark task's base: the default branch's head
+        return httpx.Response(200, json={"sha": HEAD_SHA})
+    if path.startswith(f"/repos/{repo}/compare/"):  # or its PR head's merge base with the default branch
+        return httpx.Response(200, json={"merge_base_commit": {"sha": HEAD_SHA}})
     text = files[repo] if path == f"/repos/{repo}/contents/.fact/project.yaml" else None
     return _not_found() if text is None else httpx.Response(200, text=text)
 

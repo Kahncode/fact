@@ -1,0 +1,184 @@
+import type { Schemas } from "@/api/client";
+import { http, server } from "@/test/server";
+
+// What the Improve tab's component tests serve: two benchmark tasks (one copied, one written by hand) whose first has
+// three points over two config versions and a comparison's two, an active experiment with a report and an ended one,
+// and two scorers.
+
+export const PROJECT = "demo";
+export const BENCH = "fact:demo/bench-1";
+
+type Point = Schemas["PointOut"];
+
+const spread = (median: number, low = median, high = median) => ({ median, low, high, count: 3 });
+
+export function point(id: number, fields: Partial<Point>): Point {
+  return {
+    id,
+    task_key: BENCH,
+    config_version: "3f9c2a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    fact_version: "0.5.2",
+    repetitions: 3,
+    full: true,
+    created_at: `2026-12-0${String(id)}T10:00:00Z`,
+    runs: 3,
+    running: 0,
+    succeeded: 3,
+    run_ids: [`r${String(id)}a`, `r${String(id)}b`, `r${String(id)}c`],
+    cost_usd: spread(3, 2.5, 3.5),
+    machine_seconds: spread(600, 500, 700),
+    scores: { code_quality: spread(0.8) },
+    runtime_versions: [{ harness: "claude-code", harness_version: "2.4.0", served_model: "opus" }],
+    ...fields,
+  };
+}
+
+export const POINTS: Point[] = [
+  point(1, {
+    config_version: "7d1b9e4aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    cost_usd: spread(4, 3.5, 4.5),
+  }),
+  point(2, { cost_usd: spread(3.2) }),
+  point(3, { cost_usd: spread(2.88), machine_seconds: spread(720), succeeded: 2 }),
+  point(4, { experiment: "verify_tool", variant: "tool", cost_usd: spread(2) }),
+  point(5, { experiment: "verify_tool", variant: "default", cost_usd: spread(3) }),
+];
+
+const TASK: Schemas["BenchmarkTaskOut"] = {
+  key: BENCH,
+  title: "Retire the running label",
+  body: "Drop `fact:running` everywhere.",
+  work_type: "chore",
+  complexity: "standard",
+  labels: [],
+  base_sha: { "example/demo": "a41e0c7aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
+  copied_from: "gh:example/demo#1",
+  created_at: "2026-12-01T09:00:00Z",
+  latest: POINTS[2] ?? null,
+};
+
+export const TASKS: Schemas["BenchmarkTaskOut"][] = [
+  TASK,
+  {
+    key: "fact:demo/bench-2",
+    title: "Rename the seeded runs",
+    body: "",
+    work_type: "feature",
+    complexity: "standard",
+    labels: [],
+    base_sha: {},
+    copied_from: null,
+    created_at: "2026-12-02T09:00:00Z",
+    latest: null,
+  },
+];
+
+const estimate = (median: number, n = 6) => ({ n, median, low: median * 0.8, high: median * 1.2 });
+
+function arm(variant: string, runs: number, cost: number, score: number): Schemas["ArmSummary"] {
+  return {
+    variant,
+    runs,
+    outcomes: { succeeded: runs - 1, failed: 1 },
+    measures: { cost_usd: estimate(cost), machine_seconds: estimate(800), turns: estimate(60) },
+    scores: { code_quality: estimate(score) },
+    by_work_type: { feature: { cost_usd: estimate(cost) } },
+    by_complexity: { standard: { cost_usd: estimate(cost) } },
+  };
+}
+
+export const REPORT: Schemas["ReportOut"] = {
+  run_id: "analysis1234",
+  recorded_at: "2026-12-10T10:00:00Z",
+  recommendation: "continue",
+  confidence: "directional",
+  summary: "The tool arm is cheaper at the same outcome.",
+  report: "## What changed\n\nChecks fixes fall from 1.4 to 0.6 per run.",
+};
+
+export const EXPERIMENT: Schemas["ExperimentDetail"] = {
+  name: "verify_tool",
+  declared: true,
+  description: "Give implement a verify tool.",
+  variants: { tool: 0.5 },
+  scorers: ["code_quality"],
+  analyze: null,
+  arms: [arm("default", 10, 3, 0.8), arm("tool", 8, 2.4, 0.84)],
+  latest_report: REPORT,
+  runs: [],
+  reports: [REPORT],
+};
+
+export const EXPERIMENTS: Schemas["ExperimentOut"][] = [
+  EXPERIMENT,
+  {
+    name: "session_labels",
+    declared: false,
+    description: "Label sessions.",
+    variants: {},
+    scorers: [],
+    arms: [],
+  },
+];
+
+export const SCORERS: Schemas["ScorerOut"][] = [
+  {
+    name: "code_quality",
+    version: "cfg12345678",
+    sample: 0,
+    batch: 10,
+    task_key: "fact:demo/scorer-code_quality",
+    scores: ["code_quality"],
+    runs_as: ["agent"],
+    used_by: ["verify_tool", "benchmarks"],
+    runs_scored: 14,
+    cost_usd: "1.25",
+  },
+  {
+    name: "diff_shape",
+    version: "cfg12345678",
+    sample: 1,
+    batch: 10,
+    task_key: "fact:demo/scorer-diff_shape",
+    scores: ["diff_lines", "files"],
+    runs_as: ["shell"],
+    used_by: [],
+    runs_scored: 40,
+    cost_usd: "0",
+  },
+];
+
+/** The project and every Improve read, as seeded. */
+export function serveImprove() {
+  server.use(
+    http.get("/api/v1/projects/{project}", ({ response }) =>
+      response(200).json({
+        id: 1,
+        name: PROJECT,
+        home_repo: "example/demo",
+        repositories: [
+          { full_name: "example/demo", role: "app", default_branch: "main", merge_order: 0 },
+        ],
+        status: "active",
+        paused: false,
+        visibility: "public",
+        access: "admin",
+        open_runs: 0,
+      }),
+    ),
+    http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json(TASKS)),
+    http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}", ({ response }) =>
+      response(200).json(TASK),
+    ),
+    http.get("/api/v1/projects/{project}/benchmarks/tasks/{key}/points", ({ params, response }) =>
+      response(200).json(params.key === BENCH ? POINTS : []),
+    ),
+    http.get("/api/v1/projects/{project}/experiments", ({ response }) =>
+      response(200).json(EXPERIMENTS),
+    ),
+    http.get("/api/v1/projects/{project}/experiments/{name}", ({ response }) =>
+      response(200).json(EXPERIMENT),
+    ),
+    http.get("/api/v1/projects/{project}/scorers", ({ response }) => response(200).json(SCORERS)),
+  );
+}

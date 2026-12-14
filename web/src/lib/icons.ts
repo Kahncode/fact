@@ -15,6 +15,9 @@ import {
   ChevronRight,
   DiagramFlowHorizontal,
   ExternalLink,
+  FlaskConical,
+  Gauge,
+  GitCompareArrows,
   GitPullRequestArrow,
   Hand,
   House,
@@ -62,6 +65,7 @@ import {
   Power,
   Server,
   ShieldUser,
+  Star,
   type LucideIcon,
 } from "lucide-react";
 
@@ -77,6 +81,9 @@ export const Icons = {
   idea: Lightbulb, // an idea (`fact:idea`): a task that still needs a planning session
   runs: CirclePlay,
   insights: ChartNoAxesCombined,
+  improve: FlaskConical, // the Improve tab, and its Experiments view: a change tried on a share of live runs
+  benchmark: Gauge, // Improve's Benchmarks: fixed tasks replayed dry over time
+  scorer: Star, // Improve's Scorers: project code that scores finished runs
   settings: Settings,
   workflow: DiagramFlowHorizontal,
   queue: ListOrdered,
@@ -122,7 +129,8 @@ export const Icons = {
   reject: ThumbsDown,
   retry: RotateCcw, // do it again: Reschedule a held task, Try again
   sync: RefreshCw,
-  add: Plus, // creates something: New task
+  add: Plus, // creates something: New task, Add task (a benchmark task)
+  compare: GitCompareArrows, // Compare: a benchmark point per variant of an experiment
   delete: Trash, // every discard or delete (Discard a planning draft)
   drop: Ban, // Drop: a task closed as not planned, nothing deleted
   send: SendHorizontal, // sends a message (the planning composer's Send)

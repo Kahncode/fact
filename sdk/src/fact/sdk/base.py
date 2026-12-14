@@ -47,7 +47,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.run_workspace import SETUP_STAGE
     from fact.sdk.stages import ManifestStage, Stage, as_data, declarations, derive_manifest
 
-__all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "Stage", "define", "failure_context"]
+__all__ = ["CONTEXT_MAX_BYTES", "FactWorkflow", "define", "failure_context"]
 
 
 class FactWorkflow:
