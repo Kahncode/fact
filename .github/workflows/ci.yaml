@@ -343,14 +343,14 @@ jobs:
           tags: fact-api:ci
           load: true
           cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
+          cache-to: type=gha,scope=api,mode=max,ignore-error=true
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/control-worker.Dockerfile
           tags: fact-control-worker:ci
           cache-from: type=gha,scope=control-worker
-          cache-to: type=gha,scope=control-worker,mode=max
+          cache-to: type=gha,scope=control-worker,mode=max,ignore-error=true
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
 
@@ -369,7 +369,7 @@ jobs:
           file: docker/temporal.Dockerfile
           tags: fact-temporal:ci
           cache-from: type=gha,scope=temporal
-          cache-to: type=gha,scope=temporal,mode=max
+          cache-to: type=gha,scope=temporal,mode=max,ignore-error=true
 
   ci-ok:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
