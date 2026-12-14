@@ -18,7 +18,7 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fact.api import audit, run_instructions
+from fact.api import analytics_runs, audit, run_instructions
 from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
 from fact.api.authors import author_of
@@ -241,6 +241,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await run_instructions.take(session, run, given)
     if dry is None:  # a dry run leaves a person's notifications alone: no real run of the task happened
         await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    analytics_runs.run_started(session, run, pool)
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(

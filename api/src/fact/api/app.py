@@ -5,6 +5,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from fact.api import analytics
 from fact.api.auth import authenticator, mount, url_signer
 from fact.api.events import Broker, session_class
 from fact.api.factory_versions import record_current
@@ -92,6 +93,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
     settings = settings or get_settings()
     configure_logging(settings.env, settings.effective_log_level, gcp=settings.log_gcp)
     report_errors(settings)  # unhandled request exceptions and `error` lines to Sentry, with a DSN only
+    analytics.start(settings)  # product events to PostHog, with `posthog.api_key` only
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -119,6 +121,7 @@ def create_app(settings: Settings | None = None, ui_dist: Path = UI_DIST) -> Fas
             await sync_projects(settings, app.state.sessions)
             yield
         finally:
+            analytics.stop()  # what is queued goes out before the process ends
             await engine.dispose()
 
     # No /docs or /openapi.json: every route is authenticated (`fact.api.auth`); the schema is `api/openapi.json`.

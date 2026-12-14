@@ -49,7 +49,9 @@ async def test_a_valid_jwt_gets_the_session_cookie_that_signs_later_calls_in_as_
     assert all(attribute in cookie for attribute in ["httponly", "secure", "samesite=strict"])
     assert fetched == [f"{ISSUER}/.well-known/jwks.json"]
     assert (await client.get("/api/v1/projects")).status_code == HTTPStatus.OK
-    assert (await client.get("/api/v1/auth/session")).json() == {
+    read = (await client.get("/api/v1/auth/session")).json()
+    assert isinstance(read.pop("user_id"), int)  # fact's id of the person, the UI's analytics person
+    assert read == {
         "auth_class": "user",
         "name": "Ada Lovelace",
         "email": "ada@example.com",

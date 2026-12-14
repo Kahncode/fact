@@ -6226,6 +6226,8 @@ export interface components {
             name?: string | null;
             /** Provider */
             provider?: string | null;
+            /** User Id */
+            user_id?: number | null;
         };
         /**
          * SessionPhase

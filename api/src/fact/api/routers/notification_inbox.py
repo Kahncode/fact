@@ -12,6 +12,7 @@ gets 403.
 from enum import StrEnum
 from typing import Annotated, Any
 
+from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.auth import USER
 from fact.api.auth.access import Action, Viewer, can, listed_ids, lists_unaddressed
 from fact.api.auth.policy import listed, project
@@ -208,5 +209,7 @@ async def mark_read(notification_id: int, request: Request, session: Session) ->
         notification.read_at = utcnow()
         if read_resolves(notification) and notification.resolved_at is None:
             notification.resolved_at = notification.read_at
+            item = (notification.project_id, notification.notification_type, notification.created_at)
+            inbox_items_resolved(session, [item], Resolution.READ, viewer.user_id)
         await session.commit()
     return (await _out(session, notification))[0]

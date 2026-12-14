@@ -401,6 +401,15 @@ wheels = [
 ]
 
 [[package]]
+name = "distro"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527f8a2e8885fc8015d3e6f5775df186e443e0964a11c3/distro-1.9.0.tar.gz", hash = "sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed", size = 60722, upload-time = "2023-12-24T09:54:32.31Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", size = 20277, upload-time = "2023-12-24T09:54:30.421Z" },
+]
+
+[[package]]
 name = "dnspython"
 version = "2.9.2"
 source = { registry = "https://pypi.org/simple" }
@@ -508,6 +517,7 @@ source = { editable = "api" }
 dependencies = [
     { name = "fact-core" },
     { name = "fastapi", extra = ["standard"] },
+    { name = "posthog" },
     { name = "sse-starlette" },
     { name = "temporalio" },
     { name = "uvicorn", extra = ["standard"] },
@@ -517,6 +527,7 @@ dependencies = [
 requires-dist = [
     { name = "fact-core", editable = "core" },
     { name = "fastapi", extras = ["standard"] },
+    { name = "posthog", specifier = "==8.17.0" },
     { name = "sse-starlette", specifier = ">=3.7.1" },
     { name = "temporalio", specifier = ">=1.38.0" },
     { name = "uvicorn", extras = ["standard"] },
@@ -1530,6 +1541,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bf/db/7fc19e6f2dc92a966727031389fc2e08b558f0f25eb7403c1119ad4713cd/pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8", size = 123304, upload-time = "2026-10-15T09:50:58.343Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec", size = 27082, upload-time = "2026-10-15T09:50:56.808Z" },
+]
+
+[[package]]
+name = "posthog"
+version = "8.17.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "distro" },
+    { name = "requests" },
+    { name = "typing-extensions" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/22/63/fc2d6ed240b6ee48256d1c3b7bf2b817f2474743d9ae1868ba633a4bf758/posthog-8.17.0.tar.gz", hash = "sha256:afb416ff98047cb42286e978006fca36aaa38fd771e5f218eb7d109ad20b819d", size = 599237, upload-time = "2026-12-13T17:44:08.443Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/57/e6/d8f02f0494fcda7276dfe98fcc3cde2e082098eb24de5014b51de7351116/posthog-8.17.0-py3-none-any.whl", hash = "sha256:2bc763c0f86cd7a3aefbb38fc4cc850a9d0855a712b190e8ebcdb70801098748", size = 681943, upload-time = "2026-12-13T17:44:06.723Z" },
 ]
 
 [[package]]

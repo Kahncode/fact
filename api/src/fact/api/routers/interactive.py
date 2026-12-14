@@ -12,7 +12,7 @@ Discard, which ends a planning session and deletes its draft, is a task's route 
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from fact.api import audit
+from fact.api import analytics_tasks, audit
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_run
@@ -121,6 +121,7 @@ async def send_message(run_id: str, body: MessageIn, request: Request, session: 
     action = SessionAction(action=SessionActionType.SEND, text=body.text, author=await author_of(request, session))
     run, ack = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.message", run.id, detail={"text": body.text, "queued": ack.queued})
+    await analytics_tasks.chat_message_sent(session, run, request.state.viewer.user_id)
     touched = await touch(session, run)
     return Sent(**touched.model_dump(), queued=ack.queued, replaced=ack.replaced)
 
@@ -168,6 +169,7 @@ async def commit(run_id: str, request: Request, session: Session) -> Touched:
     action = SessionAction(action=SessionActionType.COMMIT, author=await author_of(request, session))
     run, _ = await _act(request, session, run_id, action)
     await audit.record(session, request, "session.commit", run.id)
+    await analytics_tasks.plan_committed(session, run, request.state.viewer.user_id)
     return await touch(session, run)
 
 

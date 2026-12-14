@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from typing import Annotated
 
+from fact.api import analytics_runs
 from fact.api.auth import RUNNER, USER
 from fact.api.auth.policy import project, runner
 from fact.api.auth.resolvers import by_run
@@ -63,15 +64,18 @@ async def save_output(session: AsyncSession, run_id: str, key: str, body: Output
                 raise
         else:
             await output_recorded(session, run_id, body.output_type, body.state)
+            await analytics_runs.change_set_merged(session, row, None)
             await session.commit()
             return row
     discarded = row.key == PROPOSAL_KEY and row.state == DISCARDED  # Discard deleted the draft
+    was = row.state
     for field, value in body.model_dump().items():
         setattr(row, field, value)
     if discarded:  # a turn of the cancelled run recorded after it does not bring it back
         row.state = DISCARDED
     row.updated_at = utcnow()
     await output_recorded(session, run_id, body.output_type, body.state)
+    await analytics_runs.change_set_merged(session, row, was)
     await session.commit()
     return row
 
