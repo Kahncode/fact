@@ -31,6 +31,9 @@ class SinglePageApp(StaticFiles):
         except HTTPException as exc:
             if exc.status_code != HTTPStatus.NOT_FOUND:
                 raise
+        except OSError:
+            # A UI path no file can name: Windows refuses `:` in a file name (a task key, `gh:owner/repo#12`).
+            pass
         return await super().get_response(INDEX, scope)
 
 
