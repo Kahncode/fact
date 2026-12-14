@@ -211,16 +211,12 @@ export function DayCharts({
   /** Where the segments and legend entries link; none: no links. */
   scope?: DrillScope;
 }) {
+  // both charts count every version's runs and merges, the version's days only highlighted: their links name none
+  const linked = scope && { ...scope, version: undefined };
   return (
     <div className="grid items-start gap-6 xl:grid-cols-2">
-      {/* Change sets merged per day counts every version's merges: its links name none */}
-      <DayChart
-        chart={MERGES}
-        days={merged}
-        highlight={highlight}
-        scope={scope && { ...scope, version: undefined }}
-      />
-      <DayChart chart={RUNS} days={days} highlight={highlight} scope={scope} />
+      <DayChart chart={MERGES} days={merged} highlight={highlight} scope={linked} />
+      <DayChart chart={RUNS} days={days} highlight={highlight} scope={linked} />
     </div>
   );
 }

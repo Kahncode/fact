@@ -5,8 +5,8 @@ The run ends `stopped`: the step it interrupted checkpoints first (`fact.sdk.che
 remote branch; then it writes a handoff note to the artifact store (the last stage reached, each agent step's summary,
 the PR links, the last commit pushed in each repository, named as unfinished work when it is a step's WIP commit,
 `fact.sdk.checkpoints`) and tears its workspace down so the task branch is free; then it ends like any run
-(`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source,
-notifies, and comments the run's cost on its PRs last. Every other end writes the same note, worded by its outcome
+(`fact.sdk.lifecycle`): it records the outcome, so a run shown `stopped` already has its note, tells the task's source
+and notifies. Every other end writes the same note, worded by its outcome
 (`end_run`, through `write_note`), so the next run knows how any last run ended, not only a stopped one. The remote branch and the PRs stay: the next run of the task
 starts from that branch, reuses the open PRs and gets the note in its sessions' task block.
 
@@ -73,7 +73,7 @@ class StopSteps(Component):
         """End the stopped run: handoff note, teardown, then the `stopped` end; every step is best effort."""
         reason = workflow.cancellation_reason() or ""
         result = await self.wind_down(reason)
-        return await self.run.lifecycle.end_run(result, detail=reason)  # and the cost comment, if a PR was opened
+        return await self.run.lifecycle.end_run(result, detail=reason)
 
     async def wind_down(self, reason: str) -> RunResult:
         """

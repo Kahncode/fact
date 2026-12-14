@@ -36,12 +36,13 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     OPEN_PLAN_PR,
     POST_COMMENT,
-    POST_COST_COMMENT,
     POST_REPLIES,
     PREPARE_WORKSPACE,
     PUSH_BRANCH,
+    READ_EXPERIMENT,
     READ_OPEN_TASKS,
     READ_SCORE_TARGETS,
+    RECORD_EXPOSURE,
     RECORD_GATE_ANSWERED,
     RECORD_GATE_OPENED,
     RECORD_MESSAGE,
@@ -166,7 +167,6 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     CLASSIFY_SIGNALS: _CONTROL,  # reads the PRs' files and the API snapshot from GitHub, never the workspace
     OPEN_CHANGE_SET: _EXTERNAL,  # reads the pushed branch from GitHub
     LABEL_CHANGE_SET: _EXTERNAL,
-    POST_COST_COMMENT: _EXTERNAL,
     DESCRIBE_CHANGE_SET: ActivitySpec("workspace", CONTROL_DURATION),  # reads the project's template in its clone
     WRITE_CI_LOGS: ActivitySpec("workspace", CONTROL_DURATION),  # downloads, then a write through the runner each
     WAIT_FOR_CI: _CONTROL,  # one poll (and the failed jobs' logs once CI is over): no activity is held for the wait
@@ -191,6 +191,9 @@ ACTIVITY_SPECS: dict[str, ActivitySpec] = {
     READ_SCORE_TARGETS: _CONTROL,  # reads only
     # a scoring run's own result, which a dry run writes: scores of its project's runs, never GitHub or a person
     RECORD_SCORES: _CONTROL,
+    # the run's own bookkeeping, which a dry run writes too: the analysis counts only live runs
+    RECORD_EXPOSURE: _CONTROL,
+    READ_EXPERIMENT: _CONTROL,  # reads only
     COLLECT_COMMENTS: _CONTROL,
     POST_REPLIES: _EXTERNAL,
     POST_COMMENT: _EXTERNAL,

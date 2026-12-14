@@ -17,7 +17,6 @@ test("a scheduled task's page shows its schedule, and Run now starts it though i
       return response(201).json({
         project: "acme",
         run_id: "r-new",
-        temporal_url: "",
         workflow_id: "wf",
         workflow_type: "standard",
       });

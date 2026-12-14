@@ -9,13 +9,16 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from analytics_stub import StubPostHog
+from fact.api.analytics import AnalyticsEvent
 from fact.api.scheduler import start_next
 from fact.api.sync.budget import Deadline
 from fact.api.sync.run import sync_and_start, sync_pass
-from fact.core.enums import ChangeSetState, RunOutcome, RunStatus
+from fact.core.enums import ChangeSetState, MergeReview, RunOutcome, RunStatus
 from fact.core.models import Notification, Run, RunOutputRow
+from fact.core.run_output_keys import change_set_output
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings
-from fact.core.types import PRRef, RunResult, change_set_output
+from fact.core.types import PRRef, RunResult
 from fastapi import FastAPI
 from mirror_github import FakeApp, MirrorGitHub
 from scheduler_env import Closed, FakeTemporal, connect_runner, write_config
@@ -122,3 +125,33 @@ async def test_an_open_or_young_run_is_left_alone(
 
     assert (await _run(app, run_id)).status == RunStatus.RUNNING
     assert (report.reconciled, temporal.started) == ([], [FIRST])
+
+
+async def test_the_scheduler_s_run_recorded_ended_by_the_sync_sends_its_events_with_no_person(
+    app: FastAPI, temporal: FakeTemporal, posthog: StubPostHog
+) -> None:
+    run_id = await _running(app)
+    result = RunResult(
+        outcome=RunOutcome.SUCCEEDED,
+        outputs=[change_set_output([PR], ChangeSetState.MERGED, merge_review=MergeReview.AUTO_MERGED)],
+    )
+    temporal.closed[FIRST] = Closed(WorkflowExecutionStatus.COMPLETED, CLOSED_AT, result)
+
+    await sync_and_start(app.state, None, Deadline(60))
+
+    run = await _run(app, run_id)
+    group = {"project": str(run.project_id)}
+    started = posthog.of(AnalyticsEvent.RUN_STARTED)[0]
+    assert (started.person, started.groups, started.properties["trigger"]) == (None, group, "scheduler")
+    ended = posthog.one(AnalyticsEvent.RUN_ENDED)
+    assert (ended.person, ended.groups) == (None, group)
+    assert {k: ended.properties[k] for k in ("run_id", "outcome", "trigger", "merge_review", "cost_bucket")} == {
+        "run_id": run_id,
+        "outcome": "succeeded",
+        "trigger": "scheduler",
+        "merge_review": "auto_merged",
+        "cost_bucket": "none",
+    }
+    assert isinstance(ended.properties["wall_seconds"], int)
+    merged = posthog.one(AnalyticsEvent.CHANGE_SET_MERGED)
+    assert (merged.person, merged.groups, merged.properties["merge_review"]) == (None, group, "auto_merged")

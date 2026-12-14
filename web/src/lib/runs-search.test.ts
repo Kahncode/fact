@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { insightsChips, parseRunsSearch, runsQuery, withoutChip } from "@/lib/runs-search";
+import { insightsChips, withoutChip } from "@/lib/insights-chips";
+import { parseRunsSearch, runsQuery } from "@/lib/runs-search";
 
 test("a hand-edited URL keeps only valid filters", () => {
   expect(
@@ -113,6 +114,30 @@ test("with merged, range and day count the merge's day: change sets merged per d
   expect(insightsChips({ merged: "no_person" }).map((chip) => [chip.label, chip.value])).toEqual([
     ["Merged", "No human action"],
   ]);
+});
+
+test("ended_day and cost_day are UTC days on the run's end and its costed steps; the range counts that time", () => {
+  const now = new Date("2026-12-02T15:00:00Z");
+  expect(parseRunsSearch({ ended_day: "2026-11-28", cost_day: "2026-02-30" })).toEqual({
+    ended_day: "2026-11-28",
+  });
+  expect(runsQuery({ range: "30d", ended_day: "2026-11-28", sort: "duration" }, now)).toEqual({
+    limit: 51,
+    offset: 0,
+    ended_since: "2026-11-28T00:00:00.000Z",
+    ended_until: "2026-11-29T00:00:00.000Z",
+    sort: "duration",
+  });
+  expect(runsQuery({ range: "7d", cost_day: "2026-11-28", from: "2026-11-01" }, now)).toEqual({
+    limit: 51,
+    offset: 0,
+    since: new Date(2026, 10, 1).toISOString(),
+    cost_since: "2026-11-28T00:00:00.000Z",
+    cost_until: "2026-11-29T00:00:00.000Z",
+  });
+  expect(
+    insightsChips({ ended_day: "2026-11-28" }).map((chip) => [chip.label, chip.value]),
+  ).toEqual([["Ended on", "2026-11-28"]]);
 });
 
 test("removing the stage chip removes the attempts counted there", () => {

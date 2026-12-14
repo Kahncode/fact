@@ -67,6 +67,7 @@ class OutputType(StrEnum):
     SESSION = "session"  # the agent session a planning run saved as it stopped, which Resume planning restores
     RESULT = "result"  # a dry run's result: its commits since the base, as one git bundle per repository
     SCORES = "scores"  # a scoring run's: the names of the scores it wrote, by scored run (`fact.core.scorers`)
+    REPORT = "report"  # an experiment's analysis: its recommendation (`fact.core.experiments.ExperimentReport`)
 
 
 class ChangeSetState(StrEnum):
@@ -158,6 +159,7 @@ class NotificationType(StrEnum):
     RUNNER_PROBLEM = "runner_problem"  # a `machine` refusal of a runner of the project's pool (Docker down, a secret)
     POOL_PAUSED = "pool_paused"  # the project's pool is paused: by its usage reserve, or by a person
     PROJECT_PAUSED = "project_paused"  # the project is paused: the scheduler starts none of its tasks
+    DEFAULT_BRANCH_RED = "default_branch_red"  # a repository's default branch head has a failed check: informs
 
 
 # Notification types that only inform: reading one resolves it. A failed run asks nothing: the scheduler retries a failure, and a

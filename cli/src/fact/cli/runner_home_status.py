@@ -58,8 +58,15 @@ def heartbeats(folder: Path, now: datetime) -> list[dict[str, Any]]:
     return sorted(found, key=lambda b: b["sent_at"], reverse=True)
 
 
+def error_reports(data: dict[str, Any]) -> str:
+    """Whether the runner reports fact's own bugs to the factory's Sentry: on unless `sentry.report_errors` is false."""
+    if (data.get("sentry") or {}).get("report_errors", True) is False:
+        return "off (sentry.report_errors: false)"
+    return "on (fact's own bugs, to the factory's Sentry when it has one; `sentry.report_errors: false` turns them off)"
+
+
 def status_lines(home: Home, now: datetime | None = None, *, service: ServiceState | None = None) -> list[str]:
-    """Return what `fact runner status` prints: the home, the service, whether a runner runs, and each pool."""
+    """Return what `fact runner status` prints: the home, the service, whether a runner runs, its error reports, each pool."""
     data = home.read()
     entries = home.entries(data)
     running = runner_running(home.folder)
@@ -68,6 +75,7 @@ def status_lines(home: Home, now: datetime | None = None, *, service: ServiceSta
         f"API: {(data.get('api') or {}).get('url') or 'none'}",
         *([f"Service: {service}"] if service is not None else []),
         f"Runner: {'running' if running else 'not running'}",
+        f"Error reports: {error_reports(data)}",
     ]
     if not entries:
         return [*lines, "No pool: `fact runner join --api <url> --pool <project>/<pool> --token <token>`"]

@@ -7,7 +7,7 @@ import pytest
 from fact.sdk.check import main
 from fact.sdk.extends import ExtendsError, checked_tree, combine, combined_version
 
-PROJECT = 'name: acme\nfact: "~0.22"\nrepositories: [{full_name: acme/app, role: app}]\n'
+PROJECT = 'name: acme\nfact: "~0.23"\nrepositories: [{full_name: acme/app, role: app}]\n'
 
 
 def _write(root: Path, files: dict[str, str]) -> Path:
@@ -89,3 +89,13 @@ def test_a_checkout_holding_only_its_config_and_extending_stock_passes(tmp_path:
     )
 
     assert main([str(fact_dir)]) == 0  # fact's own `standard`, `plan`, prompts and `route` hook, from this fact
+
+
+def test_a_base_whose_code_reads_an_experiment_is_refused(tmp_path: Path) -> None:
+    reads = (
+        "class Standard:\n    async def steps(self):\n        if await self.experiment('greeting'):\n            pass\n"
+    )
+    base = _write(tmp_path / "base", {"workflows/standard.py": reads, "hooks/route.py": "# route\n"})
+    project = _write(tmp_path / "project", {"project.yaml": PROJECT})
+    with pytest.raises(ExtendsError, match=r"workflows/standard.py.*self\.experiment"):
+        combine(project, base, tmp_path / "out")

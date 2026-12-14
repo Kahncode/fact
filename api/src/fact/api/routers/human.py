@@ -14,7 +14,7 @@ Handlers are called by name from `fact.core.gates`; the API never imports `fact.
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any
 
-from fact.api import audit
+from fact.api import analytics_runs, audit
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_gate, by_run
@@ -125,6 +125,7 @@ async def answer_gate(run_id: str, gate_id: str, body: GateAnswerIn, request: Re
     log.info("gate_answered", run_id=run.id, gate_id=gate_id, decision=body.decision)
     detail = {"gate_id": gate_id, "decision": body.decision, "note": body.note}
     await audit.record(session, request, "gate.answer", run.id, detail=detail)
+    await analytics_runs.gate_answered(session, run, gate_id, body.decision, request.state.viewer.user_id)
     return await touch(session, run)
 
 

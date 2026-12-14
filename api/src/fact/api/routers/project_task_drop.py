@@ -15,7 +15,8 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fact.api import audit
+from fact.api import analytics_tasks, audit
+from fact.api.analytics import AnalyticsEvent
 from fact.api.auth import USER
 from fact.api.auth.policy import project
 from fact.api.auth.resolvers import by_task
@@ -124,6 +125,8 @@ async def drop_task(  # noqa: PLR0913 - the route's parameters
     await task_triaged(session, view.task.key)
     log.info("task_dropped", task_key=view.task.key, noted=bool(note.strip()))
     await audit.record(session, request, "task.drop", view.task.key)
+    viewer = request.state.viewer.user_id
+    await analytics_tasks.task_event(session, AnalyticsEvent.TASK_DROPPED, project, view.task.key, viewer)
     await session.commit()
     closed = TaskOut.of(replace(view, state=TaskState.closed))
     return closed.model_copy(update={"close_reason": reason, "closed_at": datetime.now(UTC)})

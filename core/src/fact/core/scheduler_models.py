@@ -1,5 +1,5 @@
 """
-ORM models of the scheduler (`fact.api.scheduler`): its switch, the pool locks, and the retired usage gate's answer.
+ORM models of the scheduler (`fact.api.scheduler`): its switch, the halt, the pool locks, the retired usage gate's answer.
 
 Only Postgres-compatible column types, like `fact.core.models`.
 """
@@ -9,7 +9,7 @@ from typing import Any
 
 from fact.core.db import Base
 from fact.core.model_columns import _ts
-from sqlalchemy import JSON, Boolean, Integer, String
+from sqlalchemy import JSON, Boolean, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 
@@ -21,6 +21,21 @@ class SchedulerSwitch(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     on: Mapped[bool] = mapped_column(Boolean)
     updated_at: Mapped[datetime] = _ts(nullable=False, default_now=True)
+
+
+class FactoryHalt(Base):
+    """
+    The kill switch's halt (`fact.api.factory_halt`): while its one row (`id` 1) exists, nothing new starts anywhere.
+
+    `start_next` starts no task and grants no slot, and every start is refused (409); releasing deletes the row.
+    """
+
+    __tablename__ = "factory_halt"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    halted_at: Mapped[datetime] = _ts(nullable=False)
+    set_by: Mapped[str] = mapped_column(String(300))  # a person's GitHub login, or `service token`
+    reason: Mapped[str] = mapped_column(Text)
 
 
 class UsageGateAnswer(Base):

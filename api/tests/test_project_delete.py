@@ -13,7 +13,8 @@ from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, Be
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import RunStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, RunScore, Step
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
+from fact.core.score_models import RunScore
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
 from fastapi import FastAPI

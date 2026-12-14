@@ -12,9 +12,9 @@ from typing import Any
 
 from fact.core.dry_run import BASES_FIELD, BUNDLES_FIELD, RESULT_KEY
 from fact.core.models import Run, RunOutputRow, Step
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.scorers import ScoreTarget, TargetResult, TargetStep
 from fact.core.task_mirror_models import MirroredTask
-from fact.core.types import CHANGE_SET_KEY
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

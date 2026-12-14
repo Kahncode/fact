@@ -56,7 +56,7 @@ Success reads the same way, briefly: "Merged. No human needed."
 
 ### fact[bot] on GitHub
 
-Its fixed texts (holds, questions, cost comments, replies to people without write access) use the app's instrument voice. What an agent writes in a comment follows the project's prompts, not this file.
+Its fixed texts (holds, questions, replies to people without write access) use the app's instrument voice. What an agent writes in a comment follows the project's prompts, not this file.
 
 ## Claims: lab results, not sales claims
 

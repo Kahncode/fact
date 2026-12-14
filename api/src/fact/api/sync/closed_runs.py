@@ -14,12 +14,13 @@ more than `GRACE` ago is described in Temporal, in its project's namespace; a cl
 Any other error describing it (Temporal unreachable, a refusal, a timeout) leaves the run as it is.
 
 Each recorded end fires `run_ended`, which holds a failure-capped issue and fills the slot. What the run missed on its
-way out (task write-backs, the cost comment) is not retried.
+way out (task write-backs) is not retried.
 """
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.routers.run_outputs import save_output
@@ -166,6 +167,7 @@ async def _record_finished(session: AsyncSession, run: Run, result: RunResult, e
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
+    await analytics_runs.run_ended(session, run, was)
     await session.commit()
     return True
 

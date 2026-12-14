@@ -25,12 +25,14 @@ from fact.core.access_models import ProjectAccess
 from fact.core.artifacts import STEP_LOGS, ArtifactStore, run_prefix
 from fact.core.benchmarks import BenchmarkFill, BenchmarkPoint, BenchmarkRun, BenchmarkState, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
+from fact.core.exposures import RunExposure
 from fact.core.factory_project import FACTORY_PROJECT
 from fact.core.logging import get_logger
-from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, RunScore, Step
+from fact.core.models import AuditEntry, Notification, Project, Repository, Run, RunOutputRow, Step
 from fact.core.recovery_models import LostRun
 from fact.core.runner_models import GitHubDispatch, RunToken
 from fact.core.schedule_config import temporal_schedule_id
+from fact.core.score_models import RunScore
 from fact.core.scorers import ScorerRow
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask, TaskCursor
@@ -75,7 +77,7 @@ async def delete_rows(session: AsyncSession, project: Project) -> DeletedProject
     about = (Notification.project_id == project.id) | Notification.run_id.in_(runs)
     deleted.notifications = list(await session.scalars(select(Notification.id).where(about)))
     await _bulk(session, delete(Notification).where(about))
-    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken):
+    for model in (UpgradeRestart, RunOutputRow, Step, TaskMessage, GitHubDispatch, RunToken, RunExposure):
         await _bulk(session, delete(model).where(model.run_id.in_(runs)))
     await _bulk(session, delete(RunScore).where(RunScore.run_id.in_(runs) | RunScore.scoring_run_id.in_(runs)))
     await _bulk(session, delete(LostRun).where(LostRun.run_id.in_(runs) | LostRun.restart_run_id.in_(runs)))

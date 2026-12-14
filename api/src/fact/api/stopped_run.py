@@ -10,10 +10,10 @@ A planning run's stop holds nothing: its draft stays and its task hears nothing,
 
 from datetime import datetime
 
+from fact.api import analytics_runs
 from fact.api.notification_resolve import run_changed
 from fact.api.planning_sessions import session_run_ended
 from fact.api.projects import ref_of
-from fact.api.run_start import temporal_link
 from fact.api.run_totals import close_running_steps
 from fact.api.slots import clear
 from fact.api.task_ref import TaskReadError
@@ -23,9 +23,9 @@ from fact.core.config_files import ConfigError
 from fact.core.enums import RunOutcome, RunStatus, RunTrigger
 from fact.core.logging import get_logger
 from fact.core.models import Project, Run
+from fact.core.run_links import run_link
 from fact.core.settings import Settings
 from fact.core.tasks.events import report
-from fact.core.temporal_namespaces import project_namespace
 from sqlalchemy.ext.asyncio import AsyncSession
 
 log = get_logger(__name__)
@@ -47,6 +47,7 @@ async def record_stopped(session: AsyncSession, run: Run, ended_at: datetime) ->
     await close_running_steps(session, run)
     await run_changed(session, run, was)
     await session_run_ended(session, run, was)
+    await analytics_runs.run_ended(session, run, was)
     await session.commit()
 
 
@@ -68,7 +69,7 @@ async def hold_stopped(settings: Settings, session: AsyncSession, run: Run, note
         project=ref.name,
         task_key=run.task_key,
         event="stopped",
-        run_url=temporal_link(settings, project_namespace(settings.temporal, ref.name), run.workflow_id),
+        run_url=run_link(settings, ref.name, run.id),
         detail=detail,
     )
     try:

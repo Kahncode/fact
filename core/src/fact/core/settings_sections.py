@@ -1,8 +1,8 @@
 """
 The sections of the factory settings (`fact.core.settings.Settings`), and a registered project's reference.
 
-The sections: Temporal, the API, the task sync, access, the interactive sessions, Claude, the worker, the factory,
-upgrades, GitHub runners, Supabase and the artifact store.
+The sections: Temporal, the UI, the API, the task sync, access, the interactive sessions, Claude, the worker, the factory,
+upgrades, GitHub runners, Supabase, the artifact store, and the error reports and analytics (Sentry, PostHog).
 """
 
 from datetime import timedelta
@@ -20,7 +20,9 @@ class _Section(BaseModel):
 class TemporalSettings(_Section):
     address: str = "localhost:7233"
     namespace: str = "default"
-    ui_url: str = "http://localhost:8233"  # Temporal Web UI, for run links
+    # Temporal's Web UI, for the run page's Open in Temporal (factory admins only); None: no link. Each environment sets
+    # it (`fact.yaml`: the one `fact dev` starts), the hosted factory none until one is hosted
+    ui_url: str | None = None
     retention_days: int = Field(default=30, ge=1)  # `fact dev` sets it on the namespace: closed histories go after it
     # A runner on another machine reaches the public frontend (`docs/spec/19-cloud.md`, How a runner connects): over
     # TLS, trusting only `ca_cert` (fact's own CA; None: the system's roots), checked against `server_name` (None: the
@@ -31,6 +33,12 @@ class TemporalSettings(_Section):
     jwt: bool = False
     # how long a Temporal JWT the API issues is valid (the API's setting)
     jwt_lifetime: timedelta = Field(default=timedelta(minutes=10), gt=timedelta(0))
+
+
+class UiSettings(_Section):
+    # The UI's public origin, which every run link fact writes outside itself points to (`<url>/projects/<project>/runs/
+    # <run id>`: the PR footer, the task's comments, notifications); None: no link. Each environment sets it
+    url: str | None = None
 
 
 class ApiSettings(_Section):
@@ -131,7 +139,7 @@ class SupabaseSettings(_Section):
     audience: str = "authenticated"  # the `aud` of a signed-in user's JWT
     # The project's publishable (or legacy `anon`) key, public: sent as `apikey` when the session exchange reads the
     # account's GitHub identity from `<url>/auth/v1/user` (Supabase's gateway refuses a call without it)
-    api_key: str | None = None
+    publishable_key: str | None = None
 
 
 class S3Settings(_Section):
@@ -149,6 +157,23 @@ class ArtifactStoreSettings(_Section):
 
     s3: S3Settings | None = None
     presign_seconds: int = Field(default=900, gt=0)  # how long a presigned upload or download URL is valid
+
+
+class SentrySettings(_Section):
+    """fact's own errors to Sentry (`docs/spec/10-observability.md`, Errors, monitors and alerts); no DSN: none sent."""
+
+    dsn: str | None = None  # the Sentry project's DSN, public by design; None: no process initialises Sentry
+    environment: str | None = None  # the events' environment (hosted: `production`); None: the factory's `env`
+    traces_sample_rate: float = Field(default=0.0, ge=0, le=1)  # share of API requests and activities traced
+    # runner-local, in the runner home's `fact.yaml`: false keeps this runner from reporting to the factory's Sentry
+    report_errors: bool = True
+
+
+class PostHogSettings(_Section):
+    """Product analytics (`docs/spec/10-observability.md`, Product analytics); no key: nothing captured."""
+
+    api_key: str | None = None  # the PostHog project's key, public by design
+    host: str | None = None  # the PostHog host, such as `https://eu.i.posthog.com`
 
 
 class ProjectRef(_Section):

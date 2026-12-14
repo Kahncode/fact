@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 // its access token for it once; every later call and stream sends the cookie alone.
 
 export const LOGIN_PATH = "/login";
+/** The privacy notice: open signed out too, as the login page links to it. */
+export const PRIVACY_PATH = "/privacy";
 
 /** How long a confirmed session is trusted without asking again, so navigating does not wait on the API each time. */
 export const SESSION_FRESH_MS = 30_000;

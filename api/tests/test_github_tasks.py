@@ -8,7 +8,8 @@ from typing import Any
 
 import pytest
 from fact.api.routers import run_start as run_start_router
-from fact.api.run_start import find_task, run_input
+from fact.api.run_start import run_input
+from fact.api.run_start_search import find_task
 from fact.core.github import GitHubAppConfigError
 from fact.core.github import app as github_app
 from fact.core.settings import CONFIG_VAR, Settings, reset_settings

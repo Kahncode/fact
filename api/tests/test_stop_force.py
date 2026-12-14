@@ -61,6 +61,8 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     app: FastAPI, client: AsyncClient, env: WorkflowEnvironment, github: FakeIssues
 ) -> None:
     app.state.temporal = _Connection(env.client)
+    settings = app.state.settings
+    app.state.settings = settings.model_copy(update={"ui": settings.ui.model_copy(update={"url": "http://fact.test"})})
     run_id = await _run(client, "run-force-1")
     handle = await env.client.start_workflow("waits", id="run-force-1", task_queue="no-worker-serves-this")
     step = {"stage_id": "implement", "executor": "agent", "attempt": 1, "started_at": "2026-01-01T00:00:00Z"}
@@ -89,6 +91,7 @@ async def test_force_stop_terminates_with_no_worker_and_holds_the_issue(
     assert inbox == []  # a stopped run's failure no longer applies, and the stop sends no `task_held`
     assert github.labels(12) >= {"fact:needs-human", "fact:ready"}
     assert ("POST", "/repos/acme/app/issues/12/comments") in github.writes
+    assert f"http://fact.test/projects/{PROJECT}/runs/{run_id}" in github.comments[-1]  # the run page, not Temporal
 
 
 async def test_force_stop_records_a_run_already_gone_from_temporal(

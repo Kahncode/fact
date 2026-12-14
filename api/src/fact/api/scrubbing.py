@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, UOWTransaction
 # `table.column` of what agents and people wrote
 SCRUBBED = frozenset({
     "audit_log.detail",  # a person's gate note, instructions, a stop reason
+    "factory_halt.reason",  # a person's reason for halting the factory
     "lost_runs.note",  # a refused restart's error
     "notifications.title",
     "notifications.body",
@@ -50,6 +51,7 @@ EXEMPT: dict[str, str] = {
     "audit_log.action": _ENUM,
     "audit_log.subject": _ID,
     "chat_reads.task_key": _ID,
+    "factory_halt.set_by": _LOGIN,
     "factory_versions.factory_sha": "a git SHA",
     "factory_versions.fact_version": "fact's version",
     "github_dispatches.run_id": _ID,
@@ -94,6 +96,10 @@ EXEMPT: dict[str, str] = {
     "run_outputs.key": _ID,
     "run_outputs.output_type": _ENUM,
     "run_outputs.state": _ENUM,
+    "run_exposures.run_id": _ID,
+    "run_exposures.experiment": _NAME,
+    "run_exposures.variant": _NAME,
+    "run_exposures.stage": _ID,
     "run_scores.run_id": _ID,
     "run_scores.name": "a score's name, its scorer's identifier",
     "run_scores.scorer": _NAME,
@@ -101,6 +107,10 @@ EXEMPT: dict[str, str] = {
     "run_scores.scoring_run_id": _ID,
     "runs.scores_runs": "the ids of the runs a scoring run scores",
     "scorers.name": _NAME,
+    "branch_checks.full_name": _NAME,
+    "branch_checks.branch": _NAME,
+    "branch_checks.sha": "a git SHA",
+    "branch_checks.failed": "check names and links to their runs, as GitHub reports them",
     "benchmark_tasks.task_key": _ID,
     "benchmark_tasks.base_sha": "git SHAs by repository name",
     "benchmark_tasks.copied_from": _ID,
@@ -222,11 +232,8 @@ def unlisted(columns: Iterable[Any]) -> list[str]:
 def _strings(value: Any, out: list[str]) -> None:  # noqa: ANN401 - a column's value
     if isinstance(value, str):
         out.append(value)
-    elif isinstance(value, dict):
-        for item in value.values():
-            _strings(item, out)
-    elif isinstance(value, list | tuple):
-        for item in value:
+    elif isinstance(value, dict | list | tuple):
+        for item in value.values() if isinstance(value, dict) else value:
             _strings(item, out)
 
 

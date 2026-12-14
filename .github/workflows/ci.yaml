@@ -117,6 +117,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
+      # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
+      - run: uv run python scripts/file_lengths.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
       # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
@@ -152,6 +154,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run lint-imports
+      # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
+      - run: uv run python scripts/file_lengths.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py
       # every pencil mask matches its source under brand/pencil/ (the pre-commit hook makes them)
@@ -224,6 +228,8 @@ jobs:
       # corepack installs the pnpm version web/package.json pins
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # no code file over 300 lines (AGENTS.md, Quality gates), for a change under web/ alone
+      - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -306,6 +312,8 @@ jobs:
       # corepack installs the pnpm version site/package.json pins
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # no code file over 300 lines (AGENTS.md, Quality gates), for a change under site/ alone
+      - run: uv run --no-project python ../scripts/file_lengths.py
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -335,14 +343,14 @@ jobs:
           tags: fact-api:ci
           load: true
           cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
+          cache-to: type=gha,scope=api,mode=max,ignore-error=true
       - uses: docker/build-push-action@v7
         with:
           context: .
           file: docker/control-worker.Dockerfile
           tags: fact-control-worker:ci
           cache-from: type=gha,scope=control-worker
-          cache-to: type=gha,scope=control-worker,mode=max
+          cache-to: type=gha,scope=control-worker,mode=max,ignore-error=true
       - run: uv run --no-project python scripts/image_smoke.py fact-api:ci
         timeout-minutes: 5
 
@@ -361,7 +369,7 @@ jobs:
           file: docker/temporal.Dockerfile
           tags: fact-temporal:ci
           cache-from: type=gha,scope=temporal
-          cache-to: type=gha,scope=temporal,mode=max
+          cache-to: type=gha,scope=temporal,mode=max,ignore-error=true
 
   ci-ok:
     # The one check a branch ruleset requires: it always runs, and passes when every job it waits on passed or was
@@ -396,9 +404,10 @@ jobs:
         run: uv run --no-project python scripts/deploy_changes.py ${{ github.event.before }} ${{ github.sha }} >> "$GITHUB_OUTPUT"
 
   deploy:
-    # Applies .railway/ with `api` and `sync` at the pushed commit, which Railway builds and deploys (migrations first,
-    # `api`'s preDeploy), and waits until the API runs it; `.railway/` changes in the same push apply with it, once.
-    # The control worker is not redeployed: it follows the API's version (M5.4).
+    # Applies .railway/ (configuration only), then deploys the pushed commit to `api` and `sync` with `railway redeploy
+    # --commit`, which Railway builds and deploys (migrations first, `api`'s preDeploy), and waits until the API runs
+    # it; `.railway/` changes in the same push apply with it, once. `control-worker` and `temporal` are deployed only
+    # when their image changed: the control worker follows the API's version (M5.4).
     needs: [changes, check, postgres, web, images, temporal-image]
     if: needs.changes.outputs.version == 'true'
     runs-on: ubuntu-latest

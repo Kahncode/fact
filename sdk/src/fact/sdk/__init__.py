@@ -23,6 +23,9 @@ class Standard(Workflow):
 from fact.core.change_set_inputs import ChangeSetFacts, PRDescription
 from fact.core.classification import ClassifyRules
 from fact.core.enums import RunOutcome, StepExecutor
+from fact.core.experiment_context import analysis_context
+from fact.core.experiment_stats import ExperimentData
+from fact.core.experiments import Assignment, ExperimentReport
 from fact.core.gates import GateDecision
 from fact.core.harness_spec import Harness, Secret
 from fact.core.hooks import TaskInfo
@@ -49,11 +52,14 @@ __all__ = [
     "Agent",
     "AgentResult",
     "ApplyResult",
+    "Assignment",
     "ChangeSet",
     "ChangeSetFacts",
     "Checks",
     "ClassifyRules",
     "Detect",
+    "ExperimentData",
+    "ExperimentReport",
     "GateDecision",
     "Harness",
     "Home",
@@ -79,6 +85,7 @@ __all__ = [
     "StepExecutor",
     "TaskInfo",
     "Workflow",
+    "analysis_context",
     "claude_code",
     "codex",
     "harness",

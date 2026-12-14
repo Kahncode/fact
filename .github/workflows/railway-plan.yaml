@@ -30,11 +30,6 @@ jobs:
       - run: uv sync --locked --group deploy
       # the Railway CLI evaluates .railway/railway.py with the `python3` on PATH: this environment's, with railway_sdk
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
-      # `api` and `sync` stay at the commit the API runs: only a version bump's deploy moves it
-      - name: The commit the API runs
-        run: |
-          sha="$(curl -fsS https://api.sofact.dev/api/v1/version | jq -er '.factory_sha | select(test("^[0-9a-f]{40}$"))')"
-          echo "FACT_DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
       - uses: railwayapp/config@v1
         with:
           command: plan

@@ -18,12 +18,13 @@ Every start takes the task's pending instructions for its next run (`fact.api.ru
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fact.api import audit, run_instructions
+from fact.api import analytics_runs, audit, run_instructions
 from fact.api.auth import USER
 from fact.api.auth.policy import factory_admin
 from fact.api.authors import author_of
 from fact.api.deps import get_session
 from fact.api.dry_start import BenchmarkStart, DryStart, dry_bases, dry_input, forcing
+from fact.api.factory_halt import refuse_if_halted
 from fact.api.notification_resolve import run_created
 from fact.api.planning_sessions import latest_draft
 from fact.api.route_start import route_start
@@ -34,7 +35,6 @@ from fact.api.run_start import (
     latest_handoff,
     run_input,
     run_number,
-    temporal_link,
     workflow_type,
 )
 from fact.api.run_start_checks import _release, _works_for_pool, scheduler_refusal
@@ -51,6 +51,7 @@ from fact.core.model_columns import utcnow
 from fact.core.models import Project
 from fact.core.pools import RunnerPoolSettings
 from fact.core.project_config import project_pool
+from fact.core.run_links import run_link
 from fact.core.settings import Settings
 from fact.core.temporal_namespaces import project_namespace
 from fastapi import APIRouter, Depends, HTTPException, Request, status
@@ -88,7 +89,6 @@ class RunStarted(BaseModel):
     workflow_id: str
     workflow_type: str
     project: str
-    temporal_url: str
 
 
 async def _routed(  # noqa: PLR0913 - the start's facts
@@ -164,6 +164,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     """
     settings: Settings = state.settings
     store: ArtifactStore = state.artifacts
+    await refuse_if_halted(session)  # the kill switch: nothing starts, a person's start included
     found = await task_to_start(settings, session, body, plan=plan, workflow=workflow)
     if benchmark is not None:
         found = forcing(found, benchmark)
@@ -196,7 +197,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         wants_handoff = body.handoff and not found.scheduled and dry is None  # each scheduled or dry run is new work
         handoff = await latest_handoff(session, store, run.project_id, run.task_key) if wants_handoff else None
         draft = await latest_draft(session, run.project_id, run.task_key) if plan else None  # Resume planning
-        link, started_by = temporal_link(settings, namespace, run.workflow_id), StartedBy(run.started_by)
+        link, started_by = run_link(settings, found.ref.name, run.id), StartedBy(run.started_by)
         number = run_number(run.workflow_id)
         spec = run_input(
             found,
@@ -240,6 +241,7 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
     await run_instructions.take(session, run, given)
     if dry is None:  # a dry run leaves a person's notifications alone: no real run of the task happened
         await run_created(session, run)  # the earlier runs' failures and usage waits no longer apply
+    analytics_runs.run_started(session, run, pool)
     await session.commit()
     log.info("run_started", run_id=run.id, workflow_id=run.workflow_id, workflow_type=wf_type, handoff=handoff)
     return RunStarted(
@@ -247,5 +249,4 @@ async def start_task(  # noqa: PLR0913 - the start's options, each a keyword
         workflow_id=run.workflow_id,
         workflow_type=wf_type,
         project=found.ref.name,
-        temporal_url=temporal_link(settings, namespace, run.workflow_id),
     )

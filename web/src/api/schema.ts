@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/v1/admin/halt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Halt
+         * @description Return the factory's halt: since when, who set it and why; null while it is not halted.
+         */
+        get: operations["read_halt_api_v1_admin_halt_get"];
+        /**
+         * Halt
+         * @description Halt the factory: nothing new starts and no slot is granted until it is released.
+         */
+        put: operations["halt_api_v1_admin_halt_put"];
+        post?: never;
+        /**
+         * Release Halt
+         * @description Release the halt, then fill every pool; nothing when the factory is not halted.
+         */
+        delete: operations["release_halt_api_v1_admin_halt_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/runs/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop All
+         * @description Stop every open run gracefully, as Stop does one, with the reason; answer the runs asked and those refused.
+         *
+         *     Accepted, not done: each run's own worker handles its cancellation (checkpoint, handoff note, teardown) and its task
+         *     is held as a stopped run's. One that does not end can then be terminated with Stop's "Terminate at once".
+         */
+        post: operations["stop_all_api_v1_admin_runs_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifact-urls": {
         parameters: {
             query?: never;
@@ -713,6 +764,106 @@ export interface paths {
          *     with no draft or with its PR open.
          */
         post: operations["discard_edit_api_v1_projects__project__edit_discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Experiments
+         * @description List the project's experiments, declared ones first in config order, then ended ones by name.
+         */
+        get: operations["list_experiments_api_v1_projects__project__experiments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Experiment
+         * @description Read one experiment, with its exposed runs and every report.
+         */
+        get: operations["read_experiment_api_v1_projects__project__experiments__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments/{name}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Analyze Experiment
+         * @description Start the experiment's analysis: a run of the factory's `analyze` for the project; 409 while one runs.
+         */
+        post: operations["analyze_experiment_api_v1_projects__project__experiments__name__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments/{name}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ship Experiment
+         * @description Start AI edit to keep the variant as the project's code and remove the experiment, seeded with its report.
+         */
+        post: operations["ship_experiment_api_v1_projects__project__experiments__name__ship_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project}/experiments/{name}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Experiment
+         * @description Start AI edit to remove the experiment's branch and declaration, seeded with its latest report.
+         */
+        post: operations["stop_experiment_api_v1_projects__project__experiments__name__stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1695,7 +1846,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/runner/runs/{run_id}": {
+    "/api/v1/runner/runs/{run_id}/experiment": {
         parameters: {
             query?: never;
             header?: never;
@@ -1703,10 +1854,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Runner Run
-         * @description Return the run with its steps, as the run page reads it, for a runner of its pool or its own run token.
+         * Read Experiment
+         * @description Return what the analysis run analyses: its task's experiment of the project it works for.
          */
-        get: operations["runner_run_api_v1_runner_runs__run_id__get"];
+        get: operations["read_experiment_api_v1_runner_runs__run_id__experiment_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1986,6 +2137,26 @@ export interface paths {
          */
         get: operations["conversation_api_v1_runs__run_id__conversation_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runs/{run_id}/exposures/{experiment}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record Exposure
+         * @description Record the run's exposure to the experiment, unless it has one: the first is kept (idempotent).
+         */
+        put: operations["record_exposure_api_v1_runs__run_id__exposures__experiment__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2808,7 +2979,7 @@ export interface paths {
         };
         /**
          * Get Version
-         * @description Return the API's fact version and factory SHA, and every version with open runs, oldest first.
+         * @description Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.
          */
         get: operations["get_version_api_v1_version_get"];
         put?: never;
@@ -2885,6 +3056,71 @@ export interface components {
         ActiveRuns: {
             /** Active */
             active: number;
+        };
+        /**
+         * ArmRun
+         * @description One exposed, ended live run: its arm, where it was exposed, its task's sort and its measures and scores.
+         */
+        ArmRun: {
+            /** Complexity */
+            complexity?: string | null;
+            /** Measures */
+            measures?: {
+                [key: string]: number;
+            };
+            /** Outcome */
+            outcome?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Scores */
+            scores?: {
+                [key: string]: number;
+            };
+            /** Stage */
+            stage?: string | null;
+            /** Task Key */
+            task_key: string;
+            /** Variant */
+            variant: string;
+            /** Work Type */
+            work_type?: string | null;
+        };
+        /**
+         * ArmSummary
+         * @description An arm's exposed runs: how many, how they ended, and the estimates of each measure and score, whole and split.
+         */
+        ArmSummary: {
+            /** By Complexity */
+            by_complexity?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["Estimate"];
+                };
+            };
+            /** By Work Type */
+            by_work_type?: {
+                [key: string]: {
+                    [key: string]: components["schemas"]["Estimate"];
+                };
+            };
+            /** Measures */
+            measures?: {
+                [key: string]: components["schemas"]["Estimate"];
+            };
+            /** Outcomes */
+            outcomes?: {
+                [key: string]: number;
+            };
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /** Scores */
+            scores?: {
+                [key: string]: components["schemas"]["Estimate"];
+            };
+            /** Variant */
+            variant: string;
         };
         /**
          * ArtifactSize
@@ -3382,6 +3618,142 @@ export interface components {
             run: components["schemas"]["RunStarted"];
         };
         /**
+         * Estimate
+         * @description A median over `n` runs, with its bootstrap interval (`low` to `high`, `LEVEL` coverage).
+         */
+        Estimate: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** N */
+            n: number;
+        };
+        /**
+         * ExperimentData
+         * @description Everything an analysis reads: the experiment's declaration, its arms, its exposed runs and sampled transcripts.
+         */
+        ExperimentData: {
+            /** Arms */
+            arms?: components["schemas"]["ArmSummary"][];
+            /**
+             * Declared
+             * @default true
+             */
+            declared: boolean;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Experiment */
+            experiment: string;
+            /** Project */
+            project: string;
+            /** Runs */
+            runs?: components["schemas"]["ArmRun"][];
+            /** Scorers */
+            scorers?: string[];
+            /** Transcripts */
+            transcripts?: components["schemas"]["TranscriptSample"][];
+            /** Variants */
+            variants?: {
+                [key: string]: number;
+            };
+        };
+        /** ExperimentDetail */
+        ExperimentDetail: {
+            /** Analyze */
+            analyze?: string | null;
+            /**
+             * Arms
+             * @default []
+             */
+            arms: components["schemas"]["ArmSummary"][];
+            /** Declared */
+            declared: boolean;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            latest_report?: components["schemas"]["ReportOut"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Reports
+             * @default []
+             */
+            reports: components["schemas"]["ReportOut"][];
+            /**
+             * Runs
+             * @default []
+             */
+            runs: components["schemas"]["ArmRun"][];
+            /**
+             * Scorers
+             * @default []
+             */
+            scorers: string[];
+            /**
+             * Variants
+             * @default {}
+             */
+            variants: {
+                [key: string]: number;
+            };
+        };
+        /** ExperimentOut */
+        ExperimentOut: {
+            /** Analyze */
+            analyze?: string | null;
+            /**
+             * Arms
+             * @default []
+             */
+            arms: components["schemas"]["ArmSummary"][];
+            /** Declared */
+            declared: boolean;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            latest_report?: components["schemas"]["ReportOut"] | null;
+            /** Name */
+            name: string;
+            /**
+             * Scorers
+             * @default []
+             */
+            scorers: string[];
+            /**
+             * Variants
+             * @default {}
+             */
+            variants: {
+                [key: string]: number;
+            };
+        };
+        /** ExposureIn */
+        ExposureIn: {
+            /** Stage */
+            stage?: string | null;
+            /** Variant */
+            variant: string;
+        };
+        /** ExposureOut */
+        ExposureOut: {
+            /** Experiment */
+            experiment: string;
+            /** Stage */
+            stage?: string | null;
+            /** Variant */
+            variant: string;
+        };
+        /**
          * Figures
          * @description A workflow's headline numbers over a set of runs.
          *
@@ -3622,6 +3994,21 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HaltOut
+         * @description The factory's halt: since when, who set it and why.
+         */
+        HaltOut: {
+            /**
+             * Halted At
+             * Format: date-time
+             */
+            halted_at: string;
+            /** Reason */
+            reason: string;
+            /** Set By */
+            set_by: string;
+        };
+        /**
          * Headline
          * @description The headline numbers and the same over the previous window, or over the previous version's runs.
          */
@@ -3659,7 +4046,7 @@ export interface components {
          * @description Why a ready task does not start now.
          * @enum {string}
          */
-        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory";
+        Hold: "paused" | "needs_human" | "dependency" | "parent" | "failure_cap" | "cap" | "runners" | "pool_paused" | "incompatible" | "factory" | "halted";
         /**
          * HumanNeed
          * @description What a blocked agent session needs from a person (its answer's `human_need`), and so the gate it opens.
@@ -3741,6 +4128,11 @@ export interface components {
             expires_at: string;
             /** Token */
             token: string;
+        };
+        /** KillSwitchIn */
+        KillSwitchIn: {
+            /** Reason */
+            reason: string;
         };
         /**
          * LabelAction
@@ -3990,7 +4382,7 @@ export interface components {
          * NotificationType
          * @enum {string}
          */
-        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused";
+        NotificationType: "gate_waiting" | "prs_ready" | "run_failed" | "run_finished" | "task_held" | "task_filed" | "step_notice" | "draft_saved" | "error" | "secret_scrubbed" | "no_runner" | "runner_problem" | "pool_paused" | "project_paused" | "default_branch_red";
         /**
          * Onboarding
          * @description The project's onboarding: its task in the factory project and the task's latest run (its cost the factory's).
@@ -4157,7 +4549,7 @@ export interface components {
          * @description What a run's step recorded the run produced (`fact.core.types.RunOutput`).
          * @enum {string}
          */
-        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores";
+        OutputType: "change_set" | "deployment" | "tasks" | "proposal" | "project" | "session" | "result" | "scores" | "report";
         /** PauseIn */
         PauseIn: {
             /** Reason */
@@ -4412,7 +4804,7 @@ export interface components {
          * @description The cases of Project problems, in their order within a severity.
          * @enum {string}
          */
-        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused";
+        ProblemCase: "config_refused" | "factory_held" | "repository_to_confirm" | "no_runner" | "runner_problem" | "deprecated_config" | "pool_reserve" | "project_paused" | "pool_paused" | "default_branch_red";
         /** ProjectActivity */
         ProjectActivity: {
             /**
@@ -4888,6 +5280,30 @@ export interface components {
              */
             instructions: string;
         };
+        /** ReportOut */
+        ReportOut: {
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "directional" | "moderate" | "strong";
+            /**
+             * Recommendation
+             * @enum {string}
+             */
+            recommendation: "continue" | "ship" | "stop";
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /** Report */
+            report: string;
+            /** Run Id */
+            run_id: string;
+            /** Summary */
+            summary: string;
+        };
         /**
          * ReportedBase
          * @description A config version's repository base, as its `.fact/project.yaml` names it (`stock` is never one).
@@ -5349,8 +5765,6 @@ export interface components {
             project: string;
             /** Run Id */
             run_id: string;
-            /** Temporal Url */
-            temporal_url: string;
             /** Workflow Id */
             workflow_id: string;
             /** Workflow Type */
@@ -5565,6 +5979,13 @@ export interface components {
              * @constant
              */
             reason: "paused";
+        };
+        /** RunsStopped */
+        RunsStopped: {
+            /** Failed */
+            failed?: components["schemas"]["StopFailed"][];
+            /** Stopped */
+            stopped?: string[];
         };
         /** SchedulerPreview */
         SchedulerPreview: {
@@ -5800,10 +6221,13 @@ export interface components {
              * @default false
              */
             factory_admin: boolean;
+            halt?: components["schemas"]["HaltOut"] | null;
             /** Name */
             name?: string | null;
             /** Provider */
             provider?: string | null;
+            /** User Id */
+            user_id?: number | null;
         };
         /**
          * SessionPhase
@@ -5891,6 +6315,11 @@ export interface components {
          * @enum {string}
          */
         SetupStatus: "passed" | "advice" | "unknown";
+        /** ShipIn */
+        ShipIn: {
+            /** Variant */
+            variant?: string | null;
+        };
         /** SignInCodeOut */
         SignInCodeOut: {
             /** Code */
@@ -6228,6 +6657,13 @@ export interface components {
             usage_partial?: boolean | null;
             /** Wait Seconds */
             wait_seconds?: number | null;
+        };
+        /** StopFailed */
+        StopFailed: {
+            /** Error */
+            error: string;
+            /** Run Id */
+            run_id: string;
         };
         /** StopIn */
         StopIn: {
@@ -6597,6 +7033,23 @@ export interface components {
              */
             runs: number;
         };
+        /**
+         * TelemetryOut
+         * @description Where the factory's UI and runners report their errors and analytics: public by design, each None when unset.
+         *
+         *     A runner reports its errors to `sentry_dsn` (unless its `sentry.report_errors` is false); the UI also captures to
+         *     PostHog.
+         */
+        TelemetryOut: {
+            /** Posthog Api Key */
+            posthog_api_key: string | null;
+            /** Posthog Host */
+            posthog_host: string | null;
+            /** Sentry Dsn */
+            sentry_dsn: string | null;
+            /** Sentry Environment */
+            sentry_environment: string | null;
+        };
         /** TemporalTokenOut */
         TemporalTokenOut: {
             /**
@@ -6672,6 +7125,20 @@ export interface components {
             task_source_type: string | null;
             /** Tasks Url */
             tasks_url: string | null;
+        };
+        /**
+         * TranscriptSample
+         * @description The end of one agent step's transcript of a sampled run (cut, saying so), for the agent to explain differences.
+         */
+        TranscriptSample: {
+            /** Run Id */
+            run_id: string;
+            /** Stage Id */
+            stage_id: string;
+            /** Text */
+            text: string;
+            /** Variant */
+            variant: string;
         };
         /** UpgradeRunOut */
         UpgradeRunOut: {
@@ -6760,6 +7227,7 @@ export interface components {
             factory_sha: string;
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
+            telemetry: components["schemas"]["TelemetryOut"];
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {
@@ -6982,6 +7450,123 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    read_halt_api_v1_admin_halt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltOut"] | null;
+                };
+            };
+        };
+    };
+    halt_api_v1_admin_halt_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HaltOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    release_halt_api_v1_admin_halt_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_all_api_v1_admin_runs_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KillSwitchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunsStopped"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     presign_artifact_api_v1_artifact_urls_post: {
         parameters: {
             query?: never;
@@ -8363,6 +8948,169 @@ export interface operations {
             };
         };
     };
+    list_experiments_api_v1_projects__project__experiments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_experiment_api_v1_projects__project__experiments__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExperimentDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    analyze_experiment_api_v1_projects__project__experiments__name__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ship_experiment_api_v1_projects__project__experiments__name__ship_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShipIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_experiment_api_v1_projects__project__experiments__name__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EditStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     check_github_access_api_v1_projects__project__github_check_post: {
         parameters: {
             query?: never;
@@ -8940,6 +9688,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 limit?: number;
                 offset?: number;
@@ -9910,7 +10662,7 @@ export interface operations {
             };
         };
     };
-    runner_run_api_v1_runner_runs__run_id__get: {
+    read_experiment_api_v1_runner_runs__run_id__experiment_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -9927,7 +10679,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RunDetail"];
+                    "application/json": components["schemas"]["ExperimentData"];
                 };
             };
             /** @description Validation Error */
@@ -10237,6 +10989,10 @@ export interface operations {
                 merged_since?: string | null;
                 merged_until?: string | null;
                 merged_by?: components["schemas"]["MergedBy"] | null;
+                ended_since?: string | null;
+                ended_until?: string | null;
+                cost_since?: string | null;
+                cost_until?: string | null;
                 sort?: components["schemas"]["RunSort"] | null;
                 project?: string | null;
                 limit?: number;
@@ -10416,6 +11172,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_exposure_api_v1_runs__run_id__exposures__experiment__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+                experiment: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExposureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExposureOut"];
                 };
             };
             /** @description Validation Error */

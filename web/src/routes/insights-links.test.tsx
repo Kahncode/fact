@@ -86,7 +86,7 @@ test("cost per day opens a day's runs most expensive first; human actions and to
 
   const cost = region("Cost per day");
   const day = cost.getByRole("link", { name: "Nov 27, most expensive runs first" });
-  expect(drillOf(day)).toEqual({ ...WINDOW, day: "2026-11-27", sort: "cost" });
+  expect(drillOf(day)).toEqual({ ...WINDOW, cost_day: "2026-11-27", sort: "cost" });
   expect(drillOf(cost.getByRole("link", { name: "Daily cost" }))).toEqual({
     ...WINDOW,
     sort: "cost",

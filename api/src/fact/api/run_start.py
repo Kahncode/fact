@@ -7,8 +7,9 @@ fresh branch per run and with no handoff note. A task fact created (`fact.api.in
 its project's `route` hook routes it, its runs share its branch and get the handoff note; with a subject, its workspace is the subject
 project's repositories: an onboarding subject's are its registered rows (its home), as nothing of its `.fact/` is read,
 and its New project choices, stored on the task, go to every run of it (`RunInput.onboarding_choices`, Restart's too).
-A workspace holds only the repositories the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`),
-never one a refused version adds on the default branch.
+A task is found in its project's task source by `fact.api.run_start_search`. A workspace holds only the repositories
+the API admitted (`admitted_workspace`, `fact.api.repository_admins.admitted`), never one a refused version adds on
+the default branch.
 
 An AI edit's session task (`fact:_factory/edit-<n>`, `is_edit_task`) works for its subject (`FoundTask.works_for`): its
 workspace is the subject's home alone, from its registered row, nothing of its `.fact/` read (it may be refused), and
@@ -24,13 +25,11 @@ from urllib.parse import quote
 
 from fact.api.planning_sessions import proposal_discarded
 from fact.api.repository_confirmations import admitted
-from fact.api.task_ref import TaskCheck, TaskReadError, check_task, project_tasks
+from fact.api.task_ref import TaskCheck
 from fact.core.artifacts import ArtifactStore, handoff_key
 from fact.core.benchmarks import Forced
-from fact.core.config_files import ConfigError
 from fact.core.enums import RunStatus, StartedBy
 from fact.core.experiments import RunExperiments, assign
-from fact.core.logging import get_logger
 from fact.core.models import Project, Run
 from fact.core.project_config import ProjectConfig, RepositoryConfig, project_pool
 from fact.core.settings import Settings
@@ -40,8 +39,6 @@ from fact.core.types import RepoCheckout, RunInput, SavedSession
 from fact.core.workflow_config import WorkflowConfig, workflow_stages
 from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-
-log = get_logger(__name__)
 
 
 class StartError(Exception):
@@ -142,68 +139,11 @@ def counts_as_run() -> ColumnElement[bool]:
 
 
 def temporal_link(settings: Settings, namespace: str, wf_id: str) -> str:
-    """Return the workflow's page in Temporal's Web UI, in its project's `namespace`."""
+    """Return the workflow's page in Temporal's Web UI, in its project's `namespace`; "" without `temporal.ui_url`."""
+    if not settings.temporal.ui_url:
+        return ""
     ns = quote(namespace, safe="")
     return f"{settings.temporal.ui_url.rstrip('/')}/namespaces/{ns}/workflows/{quote(wf_id, safe='')}"
-
-
-async def _lookup(settings: Settings, ref: ProjectRef, task_key: str, *, trust: bool) -> FoundTask | None:
-    async with project_tasks(settings, ref) as tasks:
-        if tasks is None:
-            return None
-        check = await check_task(tasks.source, task_key, trust=trust)
-        return FoundTask(ref, tasks.config, check, tasks.workflows) if check else None
-
-
-def _candidates(registered: list[ProjectRef], project: str | None) -> list[ProjectRef]:
-    if project is None:
-        return list(registered)
-    refs = [r for r in registered if r.name == project]
-    if not refs:
-        raise StartError(404, f"Unknown project: {project}")
-    return refs
-
-
-async def _search(
-    settings: Settings, refs: list[ProjectRef], task_key: str, *, strict: bool, trust: bool
-) -> tuple[list[FoundTask], list[str]]:
-    """Look in each project's task source; unless `strict`, a broken project is skipped, not fatal."""
-    found: list[FoundTask] = []
-    skipped: list[str] = []
-    for ref in refs:
-        try:
-            f = await _lookup(settings, ref, task_key, trust=trust)
-        except (ConfigError, TaskReadError) as exc:
-            if strict:
-                raise
-            log.warning("task_search_skipped_project", project=ref.name, error=str(exc))
-            skipped.append(f"{ref.name}: {exc}")
-            continue
-        if f is not None:
-            found.append(f)
-    return found, skipped
-
-
-async def find_task(
-    settings: Settings, registered: list[ProjectRef], task_key: str, project: str | None, *, trust: bool = True
-) -> FoundTask:
-    """
-    Find the registered project whose task source holds `task_key`: the given one, else every one.
-
-    With `trust` (every start but a planning session's), the check reads whether the task's text is trusted.
-    """
-    refs = _candidates(registered, project)
-    found, skipped = await _search(settings, refs, task_key, strict=project is not None, trust=trust)
-    if not found:
-        where = f"project {project}" if project else "any project"
-        detail = f"Task {task_key} not found in the task source of {where}"
-        if skipped:
-            detail += " (skipped: " + "; ".join(skipped) + ")"
-        raise StartError(404, detail)
-    if len(found) > 1:
-        names = ", ".join(f.ref.name for f in found)
-        raise StartError(409, f"Task {task_key} is in several projects ({names}): pass project")
-    return found[0]
 
 
 async def admitted_workspace(session: AsyncSession, found: FoundTask) -> FoundTask:

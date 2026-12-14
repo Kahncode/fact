@@ -29,8 +29,10 @@ The API resolves them where it records the event, whoever caused it, so a workfl
   `POST /runner/notifications/resolve`), and sent again later it is back in the inbox
   (`fact.api.routers.notifications`). A runner's `machine` refusal addressed to a project of its pool is a
   `runner_problem` keyed `machine_refused:<project>:<machine id>:<cause>`, resolved with the runner's own key.
-- `no_runner`, `pool_paused` and `project_paused` (Project problems): kept from state by `fact.api.project_problems`,
-  resolved once their cause passes (a task sync pass, or the event that clears it: a runner connecting, a resume).
+- `no_runner`, `pool_paused`, `project_paused` and `default_branch_red` (Project problems), and the `error` keyed
+  `config_unreadable:<project>` (the API's own read of its `.fact/project.yaml` fails): kept from state by
+  `fact.api.project_problems`, resolved once their cause passes (a task sync pass, or the event that clears it: a
+  runner connecting, a resume, a default branch's checks passing).
 
 The task sync's sweep (`fact.api.notification_sweep`) catches, from state alone, what an event missed.
 
@@ -41,6 +43,7 @@ asks for are a worker's of the refusals it sent (`POST /refusals/resolve` for th
 only; `POST /runner/notifications/resolve` for a runner, its own machine's only).
 """
 
+from fact.api.analytics_tasks import Resolution, inbox_items_resolved
 from fact.api.events import ChangeType, changed
 from fact.core.activity_contract import WAIT_FOR_REVIEW
 from fact.core.enums import (
@@ -64,13 +67,25 @@ RELEASED_BY_A_NEW_RUN = (NotificationType.RUN_FAILED, NotificationType.TASK_HELD
 REFUSAL_PREFIX = "version_refused:"
 
 
-async def resolve(session: AsyncSession, *where: ColumnElement[bool]) -> int:
-    """Stamp `resolved_at` on the unresolved notifications matching `where`; return how many."""
+async def resolve(session: AsyncSession, *where: ColumnElement[bool], how: Resolution = Resolution.BY_ITSELF) -> int:
+    """
+    Stamp `resolved_at` on the unresolved notifications matching `where`; return how many.
+
+    Each is an `inbox_item_resolved` resolved `how` (`fact.api.analytics_tasks`), with no person: what resolves one is
+    an event, not a person's click.
+    """
     query = update(Notification).where(Notification.resolved_at.is_(None), *where).values(resolved_at=utcnow())
-    query = query.returning(Notification.id, Notification.project_id, Notification.run_id)
+    query = query.returning(
+        Notification.id,
+        Notification.project_id,
+        Notification.run_id,
+        Notification.notification_type,
+        Notification.created_at,
+    )
     found = (await session.execute(query.execution_options(synchronize_session=False))).all()
-    for notification_id, project_id, run_id in found:
+    for notification_id, project_id, run_id, _, _ in found:
         changed(session, ChangeType.NOTIFICATION, [notification_id], project_id, run_id)
+    inbox_items_resolved(session, ((p, t, at) for _, p, _, t, at in found), how)
     return len(found)
 
 
@@ -125,7 +140,10 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
         return
     if step.stage_id == WAIT_FOR_REVIEW and answers_review(step):
         await resolve(
-            session, Notification.run_id == step.run_id, Notification.notification_type == NotificationType.PRS_READY
+            session,
+            Notification.run_id == step.run_id,
+            Notification.notification_type == NotificationType.PRS_READY,
+            how=Resolution.ANSWERED,
         )
     gate_id = (step.outputs or {}).get("gate_id")
     if not gate_id:
@@ -134,6 +152,7 @@ async def gate_step_changed(session: AsyncSession, step: Step, was: str) -> None
         session,
         Notification.notification_type == NotificationType.GATE_WAITING,
         Notification.dedupe_key == f"{step.run_id}:gate:{gate_id}",
+        how=Resolution.ANSWERED,
     )
 
 

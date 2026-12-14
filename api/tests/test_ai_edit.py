@@ -13,8 +13,8 @@ from fact.api import organizations
 from fact.core.enums import ChangeSetState, OutputType
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_PROJECT
 from fact.core.models import Project, Run, RunOutputRow
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings, reset_settings
-from fact.core.types import CHANGE_SET_KEY
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from people import cookie_headers, person

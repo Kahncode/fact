@@ -32,10 +32,11 @@ from fact.core.activity_contract import WAIT_FOR_CI
 from fact.core.change_set_inputs import CIPoll, WaitForCIInput
 from fact.core.enums import StepExecutor, StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
+from fact.core.github.checks import CICheck
 from fact.core.payload_text import limit_text
 from fact.core.types import SUMMARY_MAX_BYTES, BranchHead
 from fact.worker.activities.ci_polls import PERMANENT_STATUSES, CIPolls, Ending
-from fact.worker.ci_checks import ApprovalWait, CICheck, job_log, rejection
+from fact.worker.ci_checks import ApprovalWait, job_log, rejection
 from fact.worker.ci_excerpt import excerpt
 from fact.worker.poll_cache import PollCache
 from fact.worker.pr_heads import foreign

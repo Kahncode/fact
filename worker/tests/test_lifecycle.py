@@ -3,7 +3,6 @@
 import pytest
 from fact.core.activity_contract import (
     NOTIFY,
-    POST_COST_COMMENT,
     PREPARE_WORKSPACE,
     RECORD_GATE_OPENED,
     RECORD_OUTPUT,
@@ -43,10 +42,8 @@ async def test_a_temporal_failure_in_steps_ends_the_run_failed_with_its_bookkeep
     (ended,) = fakes.of(NOTIFY)
     assert (ended.notification_type, ended.title) == (NotificationType.RUN_FAILED, "fact:acme/widget ended failed")
     assert "the harness broke" in ended.body
-    assert [c.prs for c in fakes.of(POST_COST_COMMENT)] == [[PR]]
     names = [n for n, _ in fakes.calls]
     assert names.index(RECORD_RUN_FINISHED) < names.index(NOTIFY)
-    assert names[-1] == POST_COST_COMMENT  # last, so it covers every step
     assert fakes.of(TEARDOWN_WORKSPACE) == []  # failed: the workspace stays for a person
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "prs_opened"]  # the scheduler retries it
     (note,) = fakes.of(WRITE_HANDOFF)  # for the retry, before the end is recorded
@@ -76,7 +73,6 @@ async def test_a_run_that_produced_nothing_ends_nothing_to_do_with_a_warning() -
     assert (result.outcome, result.outputs) == (RunOutcome.NOTHING_TO_DO, [])
     assert finished(fakes) == RunOutcome.NOTHING_TO_DO
     assert fakes.of(RECORD_OUTPUT) == []
-    assert fakes.of(POST_COST_COMMENT) == []  # no PR to comment on
     assert [r.event for r in fakes.of(REPORT_STATUS)] == ["run_started", "nothing_to_do"]
     assert [n.outcome for n in fakes.of(WRITE_HANDOFF)] == [RunOutcome.NOTHING_TO_DO]
     ended = fakes.of(NOTIFY)[-1]  # even for a scheduler run

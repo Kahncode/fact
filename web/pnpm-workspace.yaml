@@ -1,0 +1,2 @@
+allowBuilds:
+  core-js: false # posthog-js depends on it; its postinstall only prints a message

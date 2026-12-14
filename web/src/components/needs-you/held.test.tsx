@@ -23,7 +23,6 @@ test("Plan on a held task's card starts its planning and opens the planning view
         run: {
           run_id: "p1",
           project: "fact",
-          temporal_url: "",
           workflow_id: "wf",
           workflow_type: "plan",
         },

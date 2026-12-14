@@ -4,6 +4,8 @@ import { useState } from "react";
 
 import { projectQuery } from "@/api/queries";
 import { PencilImage } from "@/components/pencil-image";
+import { Analytics } from "@/components/shell/analytics";
+import { HaltBanner } from "@/components/shell/halt-banner";
 import { Header } from "@/components/shell/header";
 import { HomeTabs } from "@/components/shell/home-tabs";
 import { ProjectTabs } from "@/components/shell/project-tabs";
@@ -12,21 +14,28 @@ import { VersionLine } from "@/components/shell/version-line";
 import { AccessContext, allowed, useProjectAccess } from "@/lib/access";
 import { useDesktopNotifications } from "@/lib/desktop-notifications";
 import { usePageLiveUpdates } from "@/lib/live-updates";
-import { LOGIN_PATH } from "@/lib/session";
+import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 
 /**
  * The frame every page sits in: the header (the logomark beside its two rows, the second a project's tabs or Home's), then the
- * page, under the banner of a paused project. Live updates, desktop notifications and the shortcuts that work on every
+ * page, under the banner of a halted factory (every page) and of a paused project. Live updates, desktop notifications and the shortcuts that work on every
  * page are wired once; the stream follows the page's topics. The login page has no frame: signed out, there is nothing
  * to show around it. What the viewer may do to the open project is decided here, once, for every component under it
  * (`@/lib/access`): what the viewer's role, or a public view, does not allow is absent or disabled.
  */
 /** The paths of Home's tabs, Overview and Chats: the header's tab row shows Home's tabs on them. */
 const HOME_TABS = new Set(["/", "/chats"]);
+/** The pages without the frame: signed out, the login page and the privacy notice it links to show nothing around them. */
+const FRAMELESS = new Set([LOGIN_PATH, PRIVACY_PATH]);
 
 export function AppShell() {
   const { pathname } = useLocation();
-  return pathname === LOGIN_PATH ? <Outlet /> : <SignedInShell />;
+  return (
+    <>
+      <Analytics />
+      {FRAMELESS.has(pathname) ? <Outlet /> : <SignedInShell />}
+    </>
+  );
 }
 
 function SignedInShell() {
@@ -64,6 +73,7 @@ function SignedInShell() {
             {!project && HOME_TABS.has(pathname) && <HomeTabs />}
           </div>
         </header>
+        {signedIn && <HaltBanner />}
         <Outlet />
         <Shortcuts project={project} open={help} onOpenChange={setHelp} />
         <VersionLine />

@@ -25,12 +25,13 @@ import { HomeChatsPage } from "@/routes/chats";
 import { HomePage } from "@/routes/home";
 import { LoginPage } from "@/routes/login";
 import { NewProjectPage } from "@/routes/new-project";
+import { PrivacyPage } from "@/routes/privacy";
 import { ProjectsPage } from "@/routes/projects";
-import { LOGIN_PATH } from "@/lib/session";
+import { LOGIN_PATH, PRIVACY_PATH } from "@/lib/session";
 
 // Pages and URLs (docs/spec/11-ui-and-notifications.md): `/` (your inbox across projects), `/chats` (every project's
 // chats), `/projects`,
-// `/new/project`, `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
+// `/new/project`, `/privacy` (the privacy notice, open signed out), `/admin` (the factory's admin pages, `/admin/pools` first), and a project at `/projects/<project>` with its tabs. URLs are namespaced, never reserved: a path level
 // holds fixed words or one parameter, never both (`router.test.ts` checks it), so any project name reaches its pages.
 // A signed-out browser sees `/login` (outside the app shell) and the pages of a public project, read only (Public view);
 // any other page goes to `/login`, and back to the page it asked for once signed in.
@@ -44,6 +45,12 @@ const loginRoute = createRoute({
   component: function Login() {
     return <LoginPage redirect={loginRoute.useSearch().redirect} onSignedIn={goTo} />;
   },
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: PRIVACY_PATH,
+  component: PrivacyPage,
 });
 
 const projectsRoute = createRoute({
@@ -88,6 +95,12 @@ const adminPoolsRoute = createRoute({
   component: () => <AdminPage page="pools" />,
 });
 
+const adminKillSwitchRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: "kill-switch",
+  component: () => <AdminPage page="kill-switch" />,
+});
+
 const homeChatsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chats",
@@ -104,11 +117,12 @@ const homeRoute = createRoute({
 
 export const routeTree = rootRoute.addChildren([
   loginRoute,
+  privacyRoute,
   homeRoute,
   homeChatsRoute,
   projectsRoute,
   newProjectRoute,
-  adminRoute.addChildren([adminIndexRoute, adminPoolsRoute]),
+  adminRoute.addChildren([adminIndexRoute, adminPoolsRoute, adminKillSwitchRoute]),
   projectRoute.addChildren([
     projectHomeRoute,
     inboxRoute,

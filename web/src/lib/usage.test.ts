@@ -12,7 +12,7 @@ import {
 } from "@/lib/usage";
 import CASE from "@/test/usage-case.json";
 
-// The case `core/tests/test_step_usage.py` checks the cost comment's computation against: the run page's must agree.
+// The case `core/tests/test_step_usage.py` checks `fact.core.step_usage` against: the run page's must agree.
 
 const rows = CASE.steps.map(fromStep).filter(hasUsage);
 

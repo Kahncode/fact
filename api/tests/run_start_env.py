@@ -1,11 +1,16 @@
-"""Shared by the `POST /api/v1/runs` tests: the factory config, a fake Temporal and request helpers."""
+"""Shared by the `POST /api/v1/runs` tests: the factory config, its settings and app, a fake Temporal, requests."""
 
+from collections.abc import AsyncIterator, Iterator
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
+import pytest
+from fact.api.app import create_app
 from fact.core.activity_contract import workflow_queue
+from fact.core.settings import CONFIG_VAR, Settings, reset_settings
 from fact.core.types import RunInput
+from fastapi import FastAPI
 from httpx import AsyncClient
 from routing_env import FakeRoute, pin_of
 from task_repo import PROJECT, PROJECT_YAML, write
@@ -31,7 +36,7 @@ def write_config(tmp_path: Path, checkout: Path) -> Path:
     config = tmp_path / "fact.yaml"
     config.write_text(
         f"data_dir: {(tmp_path / 'data').as_posix()}\n"
-        "temporal:\n  ui_url: http://ui.test/\n"
+        "ui:\n  url: http://fact.test/\n"
         f"projects:\n  - name: {PROJECT}\n    home: acme/home\n    path: {checkout.as_posix()}\n"
         "  - name: remote\n    home: acme/remote\n"
         f"  - name: broken\n    home: acme/home\n    path: {broken.as_posix()}\n",
@@ -93,3 +98,19 @@ async def start(client: AsyncClient, **body: Any) -> Any:  # noqa: ANN401
 async def finish(client: AsyncClient, run_id: str, outcome: str = "succeeded") -> None:
     update = {"status": "finished", "outcome": outcome, "started_at": "2026-11-01T00:00:00Z"}
     assert (await client.patch(f"/api/v1/runs/{run_id}", json=update)).status_code == HTTPStatus.OK
+
+
+@pytest.fixture
+def settings(tmp_path: Path, checkout: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settings]:
+    monkeypatch.setenv(CONFIG_VAR, str(write_config(tmp_path, checkout)))
+    reset_settings()
+    yield Settings()
+    reset_settings()
+
+
+@pytest.fixture
+async def app(settings: Settings) -> AsyncIterator[FastAPI]:
+    application = create_app(settings)
+    async with application.router.lifespan_context(application):
+        application.state.temporal = Connection(None)
+        yield application

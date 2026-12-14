@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
-from fact.api import organizations
+from fact.api import analytics_tasks, organizations
 from fact.api.internal_tasks import create_internal_task
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.store import find
@@ -39,10 +39,10 @@ from fact.core.github import app as github_app
 from fact.core.logging import get_logger
 from fact.core.models import Project, Repository, Run, RunOutputRow
 from fact.core.onboarding import OnboardingChoices
+from fact.core.run_output_keys import CHANGE_SET_KEY
 from fact.core.settings import Settings
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks import internal_key
-from fact.core.types import CHANGE_SET_KEY
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -185,6 +185,9 @@ async def activate(settings: Settings, session: AsyncSession, project: Project) 
         delete(Repository).where(Repository.project_id == project.id, Repository.full_name.not_in(names))
     )
     await set_repositories(session, project, config.repositories)
+    if project.status != ProjectStatus.ACTIVE:  # its first activation, the onboarding funnel's end
+        task = await find(session, task_key(project.name))
+        await analytics_tasks.project_activated(session, project, task.onboarding_choices if task else None)
     project.status = ProjectStatus.ACTIVE
     await session.commit()
     log.info("project_activated", project=project.name, repositories=sorted(names))

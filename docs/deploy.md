@@ -14,10 +14,14 @@ PC and then changed and deployed by CI: a version bump of `main` deploys the API
 | `sync` | `docker/api.Dockerfile` (cron, hourly) | private |
 | `temporal` | `docker/temporal.Dockerfile` (Temporal server) | TCP proxy, `temporal.sofact.dev` (DNS only), only while a runner connects |
 | `temporal-db` | Railway's Postgres | private |
+| `temporal-ui` | `docker/temporal-ui.Dockerfile` (Temporal's Web UI) | private: only through the Cloudflare Tunnel, `temporal-admin.sofact.dev` behind Cloudflare Access (§7) |
+| `cloudflared` | `docker/cloudflared.Dockerfile` (the Cloudflare Tunnel) | private: it dials out to Cloudflare |
 
 Every service, its build, start and pre-deploy commands, healthcheck, cron, volume, domain, private host, TCP proxy and
-variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui`
-(`docker/temporal-ui.Dockerfile`) is not deployed until a Cloudflare Tunnel can guard it (Not built yet, below).
+variables is in `.railway/railway.py`; only secret values live in Railway (step 6). `temporal-ui` and `cloudflared`
+have no Railway domain and no TCP proxy: Railway's edge routes by Host and SNI, so a request sent straight to a Railway
+domain would reach Temporal's UI around Cloudflare Access, and the UI can terminate or reset runs. The Tunnel is the
+only way in.
 
 Every image runs with `FACT_ENV=production`, which reads `fact.production.yaml` over `fact.yaml`: data in `/data`,
 Temporal and the API on Railway's private network (`temporal.railway.internal:7236`, Temporal's internal frontend, and `api.railway.internal:8000`),
@@ -51,12 +55,6 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
 - **fact's authorizer allows a worker JWT only to poll and complete activities**: a runner's other Temporal calls
   (reading a version's drainage, describing a run when a slot frees) are refused through the public frontend, so a
   runner there serves runs but logs those refusals. [None yet: the authorizer's list grows with them.]
-- **Temporal's UI does not check who is asking**: Cloudflare Access guards only the requests that go through
-  Cloudflare. Railway's edge routes by Host and SNI, so a request sent straight to it for `temporal-admin.sofact.dev`
-  reaches the UI without signing in, and the UI can terminate or reset runs; `19-cloud.md`'s "Neither is public" does
-  not hold yet. The fix is a Cloudflare Tunnel to `temporal-ui` on the private network with no Railway domain, or a
-  check of the `Cf-Access-Jwt-Assertion` header in front of the UI. [`temporal-ui` is not in `.railway/railway.py`:
-  there is no hosted Temporal UI until then.]
 
 ## 1. Before you start
 
@@ -87,8 +85,8 @@ The hosted pieces below are later tasks. Until they land, the stopgaps in bracke
    It is `FACT_DATABASE_URL` (fact switches the driver to asyncpg itself). Use the session pooler, never the direct
    connection: Railway has no outbound IPv6, and the direct connection is IPv6 only. The transaction pooler (port
    6543) breaks the scheduler's advisory locks.
-3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `VITE_SUPABASE_PUBLISHABLE_KEY` and
-   `FACT_SUPABASE__API_KEY`. The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
+3. **Project Settings > API Keys**: copy the publishable (or legacy `anon`) key, `FACT_SUPABASE__PUBLISHABLE_KEY`
+   (`VITE_SUPABASE_PUBLISHABLE_KEY`, the UI's build argument, references it in `.railway/railway.py`). The API sends it when it reads a signing-in account's GitHub identity from Supabase Auth
    (`/auth/v1/user`, the account's `identities`, which the person cannot write): without it Supabase refuses that read,
    so a GitHub account gets no role (and no session unless it is a factory admin).
 4. **Database > Backups**: the day after the project is created, check that a daily backup is listed (Pro keeps
@@ -159,20 +157,23 @@ the environment match it. Run it through `scripts/railway_config.py`, which hand
 3. **Plan**: `uv run --group deploy python scripts/railway_config.py plan`. It changes nothing and lists what an apply
    would create, change and delete. Read every `Delete` line: whatever the file leaves out, an apply deletes (a
    service, a volume, a variable).
-4. **Apply**: `FACT_DEPLOY_SHA=<the commit of main to deploy> uv run --group deploy python scripts/railway_config.py
-   apply`. It creates `temporal-db` and its volume, `temporal`, `api` with its `/data` volume, `control-worker` and
-   the `sync` cron, each built from its Dockerfile in the repository, and deploys `api` and `sync` at that commit.
+4. **Apply**: `uv run --group deploy python scripts/railway_config.py apply`. It creates `temporal-db` and its volume,
+   `temporal`, `api` with its `/data` volume, `control-worker`, the `sync` cron, `temporal-ui` and `cloudflared`, each
+   built from its Dockerfile in the repository. The file is configuration only: it names no branch and no commit, so an apply deploys no code.
+   Railway refuses to create a GitHub source with no branch, so a service the project does not have yet is declared
+   with `from_repository(..., first_deploy=True)`: its source names `main` (Wait for CI, watch paths on its Dockerfile
+   only) until the apply that creates it has run; a later PR drops `first_deploy` and its apply removes the trigger.
    Railway does not register a custom domain from its configuration (the plan fails on one it does not know): add
    `app.sofact.dev` and `api.sofact.dev` (port 8000) on the `api` service's **Settings > Networking** first, then the
    file's `domains` match them. No service has a branch trigger, so a push deploys nothing
-   by itself (Deploys, below). Deploy `temporal` and `control-worker` once from a checkout of `main`: `railway up
-   --service temporal`, then `railway up --service control-worker`. Once the API answers, `scripts/railway_config.py`
-   reads the commit it runs (`GET /api/v1/version`) whenever `FACT_DEPLOY_SHA` is not set, so a plan or an apply from
-   your PC never moves it.
+   by itself (Deploys, below). Deploy each service once at a commit of `main`: `railway redeploy --service <service>
+   --commit <sha> --yes` for `temporal`, `api`, `sync`, `control-worker`, `temporal-ui` and `cloudflared`; from then
+   on CI's `deploy` job does it.
 5. **Set the secrets** (step 6): the file declares each with `preserve()`, so an apply keeps the value Railway holds and
    never sees it. Set them on the dashboard (**Variables**; the PEMs on several lines) or with `railway variables
    --service <service> --set "NAME=value"`. Each change redeploys the service. `temporal` refuses to start until its
-   certificate is set, and `api` until its database URL is: their first deploys fail, which is expected.
+   certificate is set, `api` until its database URL is, and `cloudflared` until its tunnel token is (§7): their first
+   deploys fail, which is expected.
 6. **temporal-db**: turn on Railway's daily backups (**Backups**, daily) and nothing more: no other schedule, no
    copy elsewhere. Nothing but `temporal` uses it; it holds the runs in flight, but recovery never depends on it (Backup
    and recovery, below): an empty one is fine, and a backup only spares the restart of the runs in flight after a disk
@@ -185,18 +186,19 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 **Deploys** (`docs/spec/19-cloud.md`, Upgrades; until 1.0, a version bump is a deploy): CI's `deploy` job runs on a
 push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
 compares it with the commit before the push), once every CI job but `check-windows` is green (a Windows-only failure
-turns `main` red but never holds a deploy). It applies `.railway/railway.py` with
-`FACT_DEPLOY_SHA` set to the pushed commit (`scripts/railway_deploy.py`), so Railway builds that commit for `api` and
-`sync` (passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once
-the API runs it. A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
+turns `main` red but never holds a deploy). It applies `.railway/railway.py`, then deploys the pushed commit
+(`railway redeploy --commit`, `scripts/railway_deploy.py`) to `api` and `sync`, and to `control-worker`, `temporal`,
+`temporal-ui` and `cloudflared` only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES`); Railway builds it
+(passing it as `RAILWAY_GIT_COMMIT_SHA`) and `api` runs its migrations before taking traffic; the job ends once the API
+runs it. The apply alone deploys nothing: Railway's IaC holds configuration, never a commit to run (until 13 Dec 2026
+the file named one, which an apply never moved, and no deploy landed after 1 Dec). A push that keeps the version (a spec push from planning, say) deploys nothing, and neither does a red
 CI: once the red job is fixed, re-run the bump's failed jobs (**Re-run failed jobs** on its CI run), as the fix that
 follows keeps the version and deploys nothing. Deploys never overlap (one concurrency group, `railway-production`, with
 `railway-apply`). GitHub keeps one job of the group pending and cancels it when another queues, so whichever job of the
 group runs also deploys the newest version bump whose deploy was canceled with the rest of its CI green: a canceled
 deploy is never lost. A commit older than the one the API runs is skipped, so pushes deploy in order. The control
-worker is not redeployed: it follows the API's version (M5.4).
-`temporal` and `control-worker` keep the commit they were last deployed from: a change to their image is deployed by
-hand with `railway up --service <service>` from a checkout of `main`. CI holds the `RAILWAY_TOKEN` secret, a Railway
+worker follows the API's version by itself (M5.4): its image is redeployed only when the supervisor changed.
+Nothing is deployed by hand. CI holds the `RAILWAY_TOKEN` secret, a Railway
 project token for `production`, in the GitHub environment `production`: the jobs that reach Railway run in it, and
 its deployment branch rule admits `main` only, so no PR's code ever runs with it. The `Railway plan` workflow runs a
 PR's own `.railway/railway.py`, so it has its own environment, `railway-plan`, with its own copy of the secret and the
@@ -293,7 +295,7 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `PORT` | `8000`, in the file: the port Railway runs the `/health` healthcheck on. Railway picks one itself unless it is set, and the API binds a fixed 8000 (`fact.production.yaml`), so without it the first deploy's healthcheck fails |
 | `FACT_DATABASE_URL` | the Supabase session pooler URI (step 2) |
 | `FACT_SUPABASE__URL` | `https://<ref>.supabase.co`; the JWKS URL and the issuer derive from it |
-| `FACT_SUPABASE__API_KEY` | the publishable key (step 2, the same as `VITE_SUPABASE_PUBLISHABLE_KEY`): reading a signing-in account's GitHub identity needs it |
+| `FACT_SUPABASE__PUBLISHABLE_KEY` | the publishable key (step 2): reading a signing-in account's GitHub identity needs it, and the UI's build takes it as `VITE_SUPABASE_PUBLISHABLE_KEY` |
 | `FACT_SESSION_SECRET` | the session secret (step 1); the API refuses to start with `FACT_SUPABASE__URL` but without it |
 | `FACT_SERVICE_TOKEN` | the service token (step 1) |
 | `FACT_GITHUB_APP_ID` | the App ID |
@@ -306,11 +308,19 @@ is `true` in the file: a runner's JWT also runs its projects' workflow tasks and
 | `FACT_ARTIFACT_STORE__S3__BUCKET` | `artifacts` |
 | `FACT_ARTIFACT_STORE__S3__ACCESS_KEY_ID` | the S3 access key id |
 | `FACT_ARTIFACT_STORE__S3__SECRET_ACCESS_KEY` | its secret |
-| `VITE_SUPABASE_URL` | `https://<ref>.supabase.co` (a build argument: the UI is built with it) |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | the publishable key (step 2; a build argument, public) |
+| `VITE_SUPABASE_URL` | in the file, `${{FACT_SUPABASE__URL}}`: a build argument, the UI is built with it |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | in the file, `${{FACT_SUPABASE__PUBLISHABLE_KEY}}`: a build argument, public |
 | `FACT_SUPABASE__AUDIENCE` | optional, default `authenticated`; add it to the file first |
 | `FACT_GITHUB_RUNNERS__AUDIENCE` | optional, default `fact`: the audience a GitHub runners job's OIDC token must carry; add it to the file first |
 | `FACT_LOG_LEVEL` | optional, default `INFO`; add it to the file first |
+| `FACT_SENTRY__DSN` | optional: the Sentry project's DSN (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to Sentry. Public by design: `GET /api/v1/version` answers it, so the runners report there too |
+| `SENTRY_AUTH_TOKEN` | optional, a secret: a Sentry organization auth token (Sentry and PostHog, below), a build argument: the UI's build uploads its source maps for the release with it, so the UI's stack traces read as source, and serves none. Add it to the file first, in `API_SECRETS` (`preserve()`), then set it in Railway. Without it the UI builds as before and uploads nothing |
+| `FACT_POSTHOG__API_KEY` | optional: the PostHog project's key (Sentry and PostHog, below); add it to the file first. Without it nothing is sent to PostHog and no client is created. Public by design, answered by `GET /api/v1/version`, which configures the UI's pageviews |
+| `FACT_POSTHOG__HOST` | optional: PostHog's host, `https://eu.i.posthog.com`; add it to the file first |
+
+`sentry.environment` (`production`) and `sentry.traces_sample_rate` (`0.1`, the share of requests and activities
+traced) are in `fact.production.yaml`; `FACT_SENTRY__ENVIRONMENT` and `FACT_SENTRY__TRACES_SAMPLE_RATE` would override
+them.
 
 The API holds no harness secret, not even Claude Code's token: a GitHub runners job's credentials are only its run's
 Temporal JWT and run token. The secrets a project's harnesses reference (`secret("NAME")` in its `.fact/workflows/`,
@@ -335,13 +345,15 @@ In the file, nothing to set:
 | `FACT_SERVICE_TOKEN` | `${{api.FACT_SERVICE_TOKEN}}` |
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
+| `FACT_SENTRY__DSN` | optional, `${{api.FACT_SENTRY__DSN}}`: its errors to Sentry, and the `control-worker` monitor's check-ins (Sentry and PostHog, below); add it to the file first |
 
 It reaches Temporal and the API on the private network (`fact.production.yaml`) and never the database. Its image is a
 supervisor (`fact control`) that follows the API's version (`GET /api/v1/version`, every minute): it clones fact from
 `upgrade.repository` into `/data`, syncs each version it serves there with uv and runs its control worker; at its own
 start it serves every older version that still has open runs too. It serves the factory's own work alone (`_factory`,
 onboarding and AI edit, and `fire_schedule`) and clones no project's home: a project's workflows and control
-activities run on its own runners (step 12). A version bump redeploys only the API. Once the
+activities run on its own runners (step 12). A version bump redeploys the API (and `sync`), and the control worker
+only when its own image changed (Deploys, §4). Once the
 new version is current, the control worker stops each run an older version holds in a long wait (a gate, a question,
 a review) and starts its task again on the new one; a run still open on an older version
 `upgrade.drain_limit` (2 h) after that version stopped being current is restarted the same way, and one not stopped
@@ -357,8 +369,72 @@ In the file, nothing to set:
 | `FACT_SERVICE_TOKEN` | `${{api.FACT_SERVICE_TOKEN}}` (it forwards its change hints to the API's `/stream`) |
 | `FACT_GITHUB_APP_ID` | `${{api.FACT_GITHUB_APP_ID}}` |
 | `FACT_GITHUB_APP_PRIVATE_KEY` | `${{api.FACT_GITHUB_APP_PRIVATE_KEY}}` |
+| `FACT_SENTRY__DSN` | optional, `${{api.FACT_SENTRY__DSN}}`: its errors to Sentry, and the `sync` monitor's check-ins (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__API_KEY` | optional, `${{api.FACT_POSTHOG__API_KEY}}`: the product events of what the pass records (runs ended, change sets merged after their run) to PostHog (Sentry and PostHog, below); add it to the file first |
+| `FACT_POSTHOG__HOST` | optional, `${{api.FACT_POSTHOG__HOST}}`; add it to the file first |
 
 A pass stops itself after 55 minutes (`task_sync.max_seconds`), so two hourly passes never overlap.
+
+### `temporal-ui`
+
+In the file, nothing to set:
+
+| Variable | Value |
+| --- | --- |
+| `TEMPORAL_ADDRESS` | `temporal.railway.internal:7236`, Temporal's internal frontend: no TLS and no JWT, the private network the trust boundary, as for `api` |
+| `TEMPORAL_DEFAULT_NAMESPACE` | `default`, the factory's namespace; the UI lists the projects' `fact-<project>` too |
+| `TEMPORAL_UI_PORT` | `8080`, the port the Tunnel's public hostname names (§7) |
+| `TEMPORAL_UI_IP` | `::`: Railway's private network is IPv6 |
+
+It has no Railway domain and no TCP proxy: `cloudflared` is the only way in.
+
+### `cloudflared`
+
+| Variable | Value |
+| --- | --- |
+| `TUNNEL_TOKEN` | the Tunnel's token (§7), set in Railway: `preserve()` in the file |
+
+It runs `cloudflared tunnel --no-autoupdate run`, dialing out to Cloudflare, so it needs no domain and no TCP proxy.
+Until `TUNNEL_TOKEN` is set it fails to start, as `temporal` does before its certificate.
+
+### Sentry and PostHog
+
+fact's own bugs go to Sentry, and product analytics to PostHog (`docs/spec/10-observability.md`, Errors, monitors and
+alerts, and Product analytics); both are off until their keys are set, and both sit in the EU. Done once, by a person
+(the task "Set up Sentry and PostHog"):
+
+1. **Sentry:** create an organization in the EU data region (`de.sentry.io`) and a Python project `fact`. Its DSN
+   (**Project Settings > Client Keys**) is `FACT_SENTRY__DSN` on `api`, referenced by `control-worker` and `sync`
+   (above). Once deployed, the API, the control worker and the task sync report their unexpected exceptions, each
+   tagged with its `run_id`, `request_id`, project and workflow where they apply, with no local variables, bodies or
+   headers and every held secret scrubbed; a runner reports fact's own bugs to it too (step 12).
+   The web UI reports to the same DSN, which it reads from `GET /api/v1/version`: uncaught errors, unhandled
+   rejections and API calls that failed with a 5xx or a network error, each tagged with its method, route and the
+   response's `X-Request-ID` (`web/src/lib/error-reports.ts`). For readable stack traces, create an organization
+   auth token (**Settings > Developer Settings > Organization Tokens**; it names the organization and its region, and
+   may upload source maps and create releases) and set it as `SENTRY_AUTH_TOKEN` on `api` (above): the image's UI
+   build uploads the source maps to the project `fact` for the release and keeps them out of the image. A failed
+   upload only warns in the build log.
+2. **Cron monitors**: nothing to create. The task sync checks in to `sync` at each pass's start and end, and the current
+   control worker to `control-worker` every 5 minutes once Temporal answered; each check-in declares its monitor
+   (`sync`: hourly, as Railway's cron, late after 10 minutes, at most 60 minutes a pass; `control-worker`: every 5
+   minutes, missed after 15), so both appear in **Crons** after the first deploy with the DSN.
+3. **Uptime monitor** on the API: **Alerts > Uptime Monitors > Add**, URL `https://api.sofact.dev/health`, method `GET`,
+   interval 1 minute, environment `production`. Sentry retries a failure before it calls the API down.
+4. **The alert rule**: monitors are the only thing that alerts (no rule on new errors, regressions or spikes). In
+   **Alerts > Create Alert**, for the uptime monitor and for each cron monitor (`sync`, `control-worker`), notify the
+   factory's admins by email when it goes down and when it recovers; remove the issue alert rule Sentry creates with a
+   new project, so a new error emails no one.
+5. **PostHog:** create a project in the EU cloud; its project API key is `FACT_POSTHOG__API_KEY` and the host
+   `https://eu.i.posthog.com` is `FACT_POSTHOG__HOST`, both on `api`, referenced by `sync` (above). `GET /api/v1/version`
+   answers them (`telemetry`) for the UI. In the project's settings: turn on **Cookieless server hash mode** (a signed-out
+   viewer of a public project is counted without cookies, and PostHog drops such events otherwise), add the group type
+   `project` (**Group analytics**: every event's group is its project's id), and leave autocapture, heatmaps, session
+   replay and surveys off (the UI turns them off too). The API and the task sync send the catalog's events
+   (`docs/spec/10-observability.md`, Product analytics), each person fact's user id; the UI sends pageviews by route
+   template. The app's privacy notice (`/privacy`) says what both services receive.
+
+Then add the variables to `.railway/railway.py`, apply (step 4) and set their values in Railway.
 
 ## 7. Cloudflare: DNS and Access
 
@@ -387,11 +463,34 @@ runner (httpx), the GitHub App's webhook deliveries, the pool token command (ste
 Cloudflare caches the UI's static files, `/brand/*.png` included, past a deploy: after a deploy that fixes an image,
 purge them (**Caching > Configuration > Purge Cache**, custom purge by URL, or **Purge Everything**).
 
-Cloudflare Access for `temporal-admin.sofact.dev` comes with the Tunnel to `temporal-ui` (Not built yet, above): no
-Temporal UI is hosted until then, so there is no `temporal-admin` record. Delete one left from an earlier setup: it
-points at a Railway domain no service holds any more (Railway answers `Application not found`). Until the Tunnel
-exists, the Temporal links fact posts (`temporal.ui_url` in `fact.production.yaml`, such as the issue's "fact started
-run" comment) lead nowhere; follow a run on its page in the UI instead.
+**Temporal's UI** (`temporal-admin.sofact.dev`, factory admins only) is reached only through a Cloudflare Tunnel to
+`temporal-ui`, guarded by Cloudflare Access; neither `temporal-ui` nor `cloudflared` has a Railway domain. In order:
+
+1. **Create the Tunnel**: in Cloudflare Zero Trust, **Networks > Tunnels > Create a tunnel**, type **Cloudflared**,
+   named `fact-temporal-ui`. Skip the install step: Railway runs the connector.
+2. **Give `cloudflared` its token**: copy the token the install step shows (the string after `--token`, or after
+   `cloudflared service install`) into the `cloudflared` service's `TUNNEL_TOKEN` on Railway (**Variables**, or
+   `railway variables --service cloudflared --set "TUNNEL_TOKEN=<token>"`). The service redeploys and connects: the
+   tunnel shows **Healthy** in Zero Trust. Until then `cloudflared` fails to start, as `temporal` does before its
+   certificate.
+3. **Add the public hostname**: on the tunnel, **Public Hostname > Add a public hostname**: subdomain `temporal-admin`,
+   domain `sofact.dev`, service type `HTTP`, URL `temporal-ui.railway.internal:8080` (that is,
+   `http://temporal-ui.railway.internal:8080`). Cloudflare creates the proxied `temporal-admin` CNAME to the tunnel
+   itself; delete any older `temporal-admin` record first (one from an earlier setup points at a Railway domain no
+   service holds, which answers `Application not found`).
+4. **Guard it with Access**: **Access > Applications > Add an application > Self-hosted**, application domain
+   `temporal-admin.sofact.dev`, with an **Allow** policy whose rule is **Emails** listing the factory admins'
+   addresses, and as login methods GitHub or the **One-time PIN** (an email code).
+5. **Check it**: in a private window, `https://temporal-admin.sofact.dev` must ask you to sign in with Access, an
+   address outside the policy must be refused, and `curl -sI https://temporal-admin.sofact.dev` must answer a redirect
+   to `<team>.cloudflareaccess.com`, never the UI. Once signed in as an admin, the UI lists the `default` namespace.
+
+Every run link fact posts (the PR footer, the issue's "fact started run" comment, follow-up ideas, notifications)
+points to the run's page in the UI, `<ui.url>/projects/<project>/runs/<run id>`: `fact.production.yaml` sets
+`ui.url: https://app.sofact.dev`, the UI's public origin; without it fact posts no run link. fact never posts a
+Temporal link. A run page offers **Open in Temporal** to factory admins alone, as `temporal.ui_url` is set:
+`fact.production.yaml` sets it to `https://temporal-admin.sofact.dev`, which works once the Tunnel and Access above
+are set up.
 
 ## 8. Accounts and signing in
 
@@ -506,8 +605,53 @@ only: the API over HTTPS, and Temporal over the TCP proxy.
    revoked the API refuses each of its calls (401): create another (step 10).
 5. Nothing to do on a deploy: within a minute of the API running a new version, the runner starts that version next to
    the one it runs, and the old one stops once Temporal reports its runs drained (`19-cloud.md`, Upgrades). Leave it on.
+6. Error reports: the runner reports fact's own bugs (an activity exception whose innermost in-app frame is a `fact.*`
+   module, never a step's typed outcome nor anything of a project's code, commands or agents) to the factory's Sentry,
+   whose DSN it reads from `GET /api/v1/version`'s `telemetry` every minute (a DSN set or removed on the API reaches it
+   within a minute). `sentry.report_errors: false` in its
+   `fact.yaml` (or `FACT_SENTRY__REPORT_ERRORS=false` in its `.env`) turns them off; `fact runner status` says whether
+   they are on.
 
 A first run: **Run now** on a task of the project (its Tasks tab); its run page shows the steps the runner runs.
+
+## Kill switch
+
+When something goes wrong across the factory (a bad release, a runaway loop, an incident), a factory admin halts it and
+can stop every open run (`docs/spec/19-cloud.md`, Kill switch). Both are on Admin's **Kill switch** page
+(`https://app.sofact.dev/admin/kill-switch`); when the UI is down, each is one `curl` with the service token, as the
+routes are `factory_admin()`, which the service token passes. Set `FACT_SERVICE_TOKEN` (from your password manager) in
+the shell for these commands only.
+
+**Halt**: nothing new starts anywhere and no slot is granted (a run asking for one waits); every start is refused, a
+person's included. Runs holding a slot go on, and a scheduled task's fire is kept and starts once released. A halt
+already set stays as it is.
+
+```
+curl -sS -X PUT https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "a bad release"}'
+```
+
+**See it**: the halt (since when, by whom, why), or `null` while the factory is not halted.
+
+```
+curl -sS https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN"
+```
+
+**Stop all open runs**: each open run is stopped gracefully, as Stop does one (it pushes its work, writes its handoff
+note with the reason and holds its task); the answer lists the runs asked (`stopped`) and those Temporal refused
+(`failed`). Halt first, or the scheduler starts new runs in their place. A run whose stop does not end within
+`upgrade.stop_limit` (10 minutes) can then be terminated from its run page with Stop's "Terminate at once".
+
+```
+curl -sS -X POST https://api.sofact.dev/api/v1/admin/runs/stop -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "an incident"}'
+```
+
+**Release**: work starts again at once (every pool is filled), the fires kept while halted included. It answers `204`.
+
+```
+curl -sS -X DELETE https://api.sofact.dev/api/v1/admin/halt -H "Authorization: Bearer $FACT_SERVICE_TOKEN" -H "Content-Type: application/json" -d '{"reason": "fixed in 0.24.1"}'
+```
+
+A person's halt and release are in the audit log; the service token's are not, as the service is never an actor.
 
 ## Backup and recovery
 

@@ -1,5 +1,5 @@
 {
-  "about": "One run's steps and the usage the PR cost comment (fact.core.step_usage) and the run page (web/src/lib/usage.ts) must both compute from them.",
+  "about": "One run's steps and the usage fact.core.step_usage (Insights) and the run page (web/src/lib/usage.ts) must both compute from them.",
   "steps": [
     {
       "stage_id": "prepare",

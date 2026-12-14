@@ -32,8 +32,8 @@ from fact.worker.activities.ci_logs import CILogActivities
 from fact.worker.activities.classify import ClassifyActivities
 from fact.worker.activities.control import ControlActivities
 from fact.worker.activities.conversation import ConversationActivities
-from fact.worker.activities.cost_comment import CostCommentActivities
 from fact.worker.activities.describe import DescribeActivities
+from fact.worker.activities.experiments import ExperimentActivities
 from fact.worker.activities.follow_ups import FollowUpActivities
 from fact.worker.activities.gates import GateActivities
 from fact.worker.activities.github_runner import ApiGitHubJobs, AppGitHubJobs, GitHubRunnerActivities
@@ -105,11 +105,11 @@ def _control_activities(c: _Control) -> list[Activity]:
     gates, conversation = GateActivities(settings.api_url, http), ConversationActivities(github, settings.api_url, http)
     plan_pr = PlanPRActivities(for_merge(github), reporter)
     scoring = ScoringActivities(settings.api_url, http)
+    experiments = ExperimentActivities(settings.api_url, http)
     tasks = {"registry": c.registry, "checkouts": c.checkouts, "github": github}
     return [
         change_set.open_change_set,
         change_set.label_change_set,
-        CostCommentActivities(github, settings.api_url, http).post_cost_comment,
         CIActivities(github, reporter).wait_for_ci,
         ReviewWaitActivities(github).wait_for_review,
         conversation.collect_comments,
@@ -139,6 +139,8 @@ def _control_activities(c: _Control) -> list[Activity]:
         HandoffActivities(settings.api_url, http).write_handoff,
         scoring.read_score_targets,
         scoring.record_scores,
+        experiments.record_exposure,
+        experiments.read_experiment,
     ]
 
 

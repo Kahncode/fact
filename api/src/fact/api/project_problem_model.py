@@ -1,0 +1,104 @@
+"""What a project's problem is made of, and what it is read from (`fact.api.project_problems`)."""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import StrEnum
+
+from fact.core.capacity import RunnerSeen
+from fact.core.enums import NotificationSeverity
+from fact.core.models import Notification
+from fact.core.pool_pause import PoolPause
+from fact.core.pools import KEY_SEPARATOR, RunnerPoolSettings
+from fact.core.refusals import Refusal
+from pydantic import BaseModel, ValidationError
+
+
+class ProblemCase(StrEnum):
+    """The cases of Project problems, in their order within a severity."""
+
+    CONFIG_REFUSED = "config_refused"
+    FACTORY_HELD = "factory_held"
+    REPOSITORY_TO_CONFIRM = "repository_to_confirm"  # #750: no source yet
+    NO_RUNNER = "no_runner"
+    RUNNER_PROBLEM = "runner_problem"
+    DEPRECATED_CONFIG = "deprecated_config"  # #844: no source yet
+    POOL_RESERVE = "pool_reserve"
+    PROJECT_PAUSED = "project_paused"
+    POOL_PAUSED = "pool_paused"
+    DEFAULT_BRANCH_RED = "default_branch_red"  # a warning, so after `pool_reserve` among the warnings
+
+
+class ProjectProblem(BaseModel):
+    """One problem of a project: the banner's line and its Inbox item."""
+
+    case: ProblemCase
+    severity: NotificationSeverity
+    title: str  # the banner's line
+    detail: str = ""  # what it says whole: a refusal's error (what Fix with AI is prefilled with)
+    dedupe_key: str | None = None  # its Inbox item's key
+    notification_id: int | None = None  # its Inbox item in the project's Inbox, once there is one
+    pool: str | None = None  # the pool it is about, keyed `<project>/<pool>`
+    machine_id: str | None = None  # the runner it is about
+    refusal: Refusal | None = None  # a refusal's: whose problem it is, its file and line
+    paused_until: datetime | None = None  # a usage reserve's pause: when it ends (the UI shows it in local time)
+    reason: str = ""  # a pool pause's reason, as its sender wrote it
+
+
+@dataclass(frozen=True)
+class RedBranch:
+    """A registered repository whose default branch head has a failed check, as last read (`BranchChecks`)."""
+
+    repo: str  # `owner/repo`, as the project registers it
+    branch: str
+    sha: str
+    failed: list[dict[str, str]]  # each failed check: `name`, `url`
+
+
+@dataclass(frozen=True)
+class ProblemState:
+    """What a project's problems are read from."""
+
+    project: str
+    paused: bool = False
+    incompatible: str = ""  # why the scheduler holds its tasks: no version of it runs ("" while one does)
+    factory_problem: bool = False  # `incompatible` is a factory problem (a range only a newer fact satisfies)
+    pool: RunnerPoolSettings | None = None  # the pool its runs use, keyed
+    runners: list[RunnerSeen] = field(default_factory=list)  # the pool's connected runners
+    pause: PoolPause | None = None  # the pause that holds the pool now
+    notifications: list[Notification] = field(default_factory=list)  # its open refusals, and the factory's naming it
+    config_error: str = ""  # why the API's own read of its `.fact/project.yaml` fails to parse or validate
+    red_branches: list[RedBranch] = field(default_factory=list)  # its repositories whose default branch is red
+
+
+def pool_name(key: str) -> str:
+    """Return the pool's own name, from its key `<project>/<pool>`."""
+    return key.rsplit(KEY_SEPARATOR, 1)[-1]
+
+
+def refusal_of(notification: Notification) -> Refusal | None:
+    try:
+        return Refusal.model_validate(notification.refusal) if notification.refusal else None
+    except ValidationError:
+        return None
+
+
+def problem_of(  # noqa: PLR0913 - what a problem from a notification is made of
+    case: ProblemCase,
+    severity: NotificationSeverity,
+    title: str,
+    item: Notification,
+    *,
+    refusal: Refusal | None = None,
+    linked: bool = True,
+    machine_id: str | None = None,
+) -> ProjectProblem:
+    return ProjectProblem(
+        case=case,
+        severity=severity,
+        title=title,
+        detail=item.body,
+        dedupe_key=item.dedupe_key,
+        notification_id=item.id if linked else None,
+        refusal=refusal,
+        machine_id=machine_id,
+    )

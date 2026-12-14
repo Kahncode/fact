@@ -9,9 +9,11 @@ when another queues: a version bump's deploy can be canceled before it starts. S
 CI green (`lost_deploys`), and a canceled deploy is never lost: the next job in the group picks it up. A commit older
 than the one the API runs is not deployed: two pushes whose CI ended out of order never deploy the older one last.
 
-It applies `.railway/railway.py` with `FACT_DEPLOY_SHA=<that commit>` (`scripts/railway_config.py`), so `api` and
-`sync` build it, from the newer checkout of the job's own and that commit, then waits until the API runs it
-(`GET /api/v1/version`), so the next job in the group starts from it. `--confirm-destructive` is passed when the push
+It applies `.railway/railway.py` (`scripts/railway_config.py`), from the newer checkout of the job's own and that
+commit, then deploys that commit (`railway redeploy --commit`) to `api` and `sync`, and to `control-worker`,
+`temporal`, `temporal-ui` and `cloudflared` when what their image is built from changed since the commit the API runs (or the API cannot say), and
+waits until the API runs it (`GET /api/v1/version`), so the next job in the group starts from it. The apply alone
+deploys nothing: `.railway/railway.py` names no commit. `--confirm-destructive` is passed when the push
 changed `.railway/`, a change its PR's plan showed, and holds too when the deployed commit's `.railway/` differs from
 the job's; otherwise a destructive plan fails the deploy. Needs `RAILWAY_TOKEN`, and `GITHUB_TOKEN` (`actions: read`)
 and `GITHUB_REPOSITORY` to compare commits and read CI's runs, in a clone with `main`'s history.
@@ -39,6 +41,18 @@ DEPLOY_JOB = "deploy"
 # check, which the deploy does not wait on (nor on `ci-ok`, which fails with it)
 NOT_CI = {DEPLOY_JOB, "railway-apply", "check-windows", "ci-ok"}
 RECENT_RUNS = 30
+# The services that run the deployed commit's code: deployed at every version bump
+EVERY_BUMP = ("api", "sync")
+# The services deployed only when what their image is built from changed since the commit the API runs: `temporal`
+# runs Temporal's server, whose restart drops every worker's connection, and `control-worker` is a supervisor that
+# follows the API's version by itself (`docs/spec/19-cloud.md`, Upgrades 6), so only a change to it needs its image;
+# `temporal-ui` and `cloudflared` are a pinned image each, built from their Dockerfile alone
+IMAGE_SOURCES = {
+    "control-worker": ("docker/control-worker.Dockerfile", "cli", "core", "uv.lock", ".python-version"),
+    "temporal": ("docker/temporal.Dockerfile", "deploy/temporal"),
+    "temporal-ui": ("docker/temporal-ui.Dockerfile",),
+    "cloudflared": ("docker/cloudflared.Dockerfile",),
+}
 
 
 def github(path: str) -> dict:
@@ -98,6 +112,36 @@ def recent_lost_deploys() -> list[str]:
     return lost_deploys(runs, lambda run_id: github(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"])
 
 
+def services_to_deploy(changed: Callable[[tuple[str, ...]], bool]) -> list[str]:
+    """Return the services a version bump deploys: `EVERY_BUMP`, then each of `IMAGE_SOURCES` whose sources changed."""
+    return [*EVERY_BUMP, *(name for name, sources in IMAGE_SOURCES.items() if changed(sources))]
+
+
+def changed_since(deployed: str | None, commit: str) -> Callable[[tuple[str, ...]], bool]:
+    """Return whether paths differ between `deployed` and `commit`: True when the API cannot say what it runs."""
+
+    def changed(paths: tuple[str, ...]) -> bool:
+        if deployed is None:
+            return True
+        try:
+            return bool(git("diff", "--name-only", deployed, commit, "--", *paths))
+        except subprocess.CalledProcessError:
+            return True  # `deployed` is not in this clone's history
+
+    return changed
+
+
+def redeploy(services: list[str], commit: str) -> int:
+    """Deploy `commit` to each of `services`, a build of its own each; return the first failing exit code, else 0."""
+    for name in services:
+        print(f"railway_deploy: deploying {commit} to {name}")
+        command = ["railway", "redeploy", "--service", name, "--commit", commit, "--yes"]
+        if code := subprocess.run(command, check=False).returncode:  # noqa: S603 - the CLI from PATH
+            print(f"railway_deploy: deploying {name} failed ({code})", file=sys.stderr)
+            return code
+    return 0
+
+
 def wait_for(commit: str, deployed: Callable[[], str | None], clock: Callable[[], float] = time.monotonic) -> bool:
     """Return True once the API runs `commit`, False after `WAIT_SECONDS`."""
     end = clock() + WAIT_SECONDS
@@ -121,7 +165,8 @@ def main(args: list[str]) -> int:
         return 0
     if commit != options.commit:
         print(f"railway_deploy: deploying {commit}, a version bump whose deploy was canceled")
-    if not should_deploy(commit, railway_config.deployed_sha(), compare):
+    deployed = railway_config.deployed_sha()
+    if not should_deploy(commit, deployed, compare):
         print(f"railway_deploy: the API already runs {commit} or a later commit; nothing to deploy")
         return 0
     confirm = options.confirm_destructive
@@ -130,9 +175,10 @@ def main(args: list[str]) -> int:
         # a newer commit's `.railway/`: applying the job's older one would revert it
         confirm = confirm or bool(git("diff", "--name-only", head, commit, "--", ".railway"))
         git("checkout", "--detach", commit)
-    os.environ[railway_config.DEPLOY_SHA_VAR] = commit
     apply = ["apply", "--yes", *(["--confirm-destructive"] if confirm else [])]
     if code := railway_config.main(apply):
+        return code
+    if code := redeploy(services_to_deploy(changed_since(deployed, commit)), commit):
         return code
     if not wait_for(commit, railway_config.deployed_sha):
         print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)

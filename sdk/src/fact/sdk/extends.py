@@ -26,6 +26,7 @@ from pathlib import Path
 
 from fact.core.project_extends import BASE_FOLDERS, FACT_DIR, STOCK, ExtendsConfig, names_a_base, read_extends
 from fact.core.settings import REPO_ROOT
+from fact.sdk.check_experiments import base_problems
 
 __all__ = [
     "ExtendsError",
@@ -59,10 +60,14 @@ def combine(project_fact: Path, base_fact: Path, dest_fact: Path) -> None:
     """
     Write the effective `.fact/` at `dest_fact` (which must not exist): the base's `BASE_FOLDERS`, the project's over.
 
-    A base that itself names a base (an `extends` in its own `project.yaml`) is refused: one level only.
+    A base that itself names a base (an `extends` in its own `project.yaml`) is refused: one level only; so is one
+    whose files call `self.experiment` (`fact.sdk.check_experiments`): a base carries no experiment.
     """
     if names_a_base(base_fact):
         msg = f"the base at {base_fact} itself extends a base (`extends` in its project.yaml): a base extends nothing"
+        raise ExtendsError(msg)
+    if problems := base_problems(base_fact):
+        msg = "the base carries an experiment: " + "; ".join(f"{p} (line {p.line})" for p in problems)
         raise ExtendsError(msg)
     dest_fact.mkdir(parents=True)
     for name in BASE_FOLDERS:

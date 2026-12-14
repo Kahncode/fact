@@ -22,15 +22,15 @@ closes it too, with the run's reason), sends the run-end notification
 (`notify_run_end`: a scheduler run that ended well sends none), except a planning run's `stopped`, which reports and
 sends nothing (idle, paused or discarded, the session keeps or loses its draft: not a failure, not a hold), tears the workspace down when the run succeeded and
 every output is pushed (any other end leaves it on disk for a person; a `github` pool's run cancels its job instead,
-`fact.sdk.github_runner`) and posts the cost comment on the change set's PRs last, so it covers every step. Steps record what the run produced with
+`fact.sdk.github_runner`). Steps record what the run produced with
 `record_output`; the change set records itself (`fact.sdk.pull_requests`).
 
 `LifecycleSteps` uses the run's `start`, `outputs`, `prs`, `merged_by_fact`, `stop_requested`, `stops.stop`, `stops.write_note`,
-`tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `pull_requests.post_cost_comment`, `dry_runs`, `teardown` and
+`tasks.report_end`, `follow_up_steps.file`, `human` (notifications), `dry_runs`, `teardown` and
 `record`, and the workflow's `steps`.
 
 A dry run (`fact.sdk.dry_runs`) ends otherwise: it stores its result (`keep_result`) instead of writing the note,
-reports nothing to its task, sends no notification and posts no cost comment, and its workspace goes once its result
+reports nothing to its task, and sends no notification, and its workspace goes once its result
 is kept, whatever its outcome.
 """
 
@@ -50,8 +50,9 @@ with workflow.unsafe.imports_passed_through():
         RunOutcome,
         StartedBy,
     )
+    from fact.core.run_output_keys import CHANGE_SET_KEY, TASKS_KEY
     from fact.core.step_inputs import StepOutcomeInput
-    from fact.core.types import CHANGE_SET_KEY, TASKS_KEY, RunInput, RunOutput, RunResult
+    from fact.core.types import RunInput, RunOutput, RunResult
     from fact.sdk.component import Component
     from fact.sdk.outcomes import RunEnded
 
@@ -115,10 +116,10 @@ class LifecycleSteps(Component):
             return end.result
 
     async def end_run(self, result: RunResult, detail: str | None = None) -> RunResult:
-        """Write the note, record the end, report it (`detail`, else the summary), notify, tear down, post the cost."""
+        """Write the note, record the end, report it (`detail`, else the summary), notify, tear down."""
         run = self.run
         run.stopping = True  # the run's work is over: a stop arriving now must not skip its bookkeeping
-        dry = run.input.dry  # a dry run keeps its result, and tells no one: no note, report, notification or comment
+        dry = run.input.dry  # a dry run keeps its result, and tells no one: no note, report or notification
         if dry:
             result = await run.dry_runs.keep_result(result)
         else:
@@ -131,8 +132,6 @@ class LifecycleSteps(Component):
         if (self._done(result) or self._chat_left(result) or self._dry_kept(result)) and not run.github_runner.enabled:
             await run.teardown()
         await run.github_runner.cancel()  # a `github` pool's job: its VM goes with it, so nothing is torn down there
-        if not dry:
-            await run.pull_requests.post_cost_comment(run.prs)
         return result
 
     async def _report_end(self, result: RunResult, detail: str | None) -> None:

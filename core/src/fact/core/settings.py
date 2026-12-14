@@ -28,10 +28,13 @@ from fact.core.settings_sections import (
     FactorySettings,
     GitHubRunnersSettings,
     InteractiveSettings,
+    PostHogSettings,
     ProjectRef,
+    SentrySettings,
     SupabaseSettings,
     TaskSyncSettings,
     TemporalSettings,
+    UiSettings,
     UpgradeSettings,
     WorkerSettings,
 )
@@ -157,6 +160,7 @@ class Settings(BaseSettings):
     supabase: SupabaseSettings = Field(default_factory=SupabaseSettings)
     github_runners: GitHubRunnersSettings = Field(default_factory=GitHubRunnersSettings)
     temporal: TemporalSettings = Field(default_factory=TemporalSettings)
+    ui: UiSettings = Field(default_factory=UiSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     concurrency: ConcurrencySettings = Field(default_factory=ConcurrencySettings)
     claude: ClaudeSettings = Field(default_factory=ClaudeSettings)
@@ -168,6 +172,8 @@ class Settings(BaseSettings):
     factory: FactorySettings = Field(default_factory=FactorySettings)
     runner: RunnerSettings = Field(default_factory=RunnerSettings)
     artifact_store: ArtifactStoreSettings = Field(default_factory=ArtifactStoreSettings)
+    sentry: SentrySettings = Field(default_factory=SentrySettings)
+    posthog: PostHogSettings = Field(default_factory=PostHogSettings)
     # the factory's own pools, owned by the factory project alone (`factory.runner_pool` names the one it runs on);
     # every other project declares its own in its `.fact/project.yaml`
     pools: list[RunnerPoolSettings] = Field(default_factory=lambda: [RunnerPoolSettings(name=DEFAULT_POOL)])

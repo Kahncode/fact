@@ -9,7 +9,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // The Inbox cards of project problems (docs/spec/11-ui-and-notifications.md, Project problems): a project's runner's
-// problem, fixed on its machine, and a paused pool an admin resumes.
+// problem, fixed on its machine, a paused pool an admin resumes, and a red default branch, which only informs.
 
 test("a project runner's problem says the fix is on its machine, with Open Runners for an admin only", async () => {
   const item = notification({
@@ -58,4 +58,20 @@ test("a paused pool's card resumes that pool", async () => {
   await waitFor(() => {
     expect(cleared).toEqual(["acme/docker"]);
   });
+});
+
+test("a red default branch's card only informs: no action, even for an admin", async () => {
+  const item = notification({
+    notification_type: "default_branch_red",
+    run_id: null,
+    task_key: null,
+    title: "acme/app: main is red",
+    dedupe_key: "default_branch_red:acme:acme/app",
+  });
+  renderWithRouter(asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />));
+
+  const card = await screen.findByRole("region", { name: "Needs you" });
+  expect(card).toHaveTextContent("The default branch is red");
+  expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  expect(within(card).queryByRole("link")).not.toBeInTheDocument();
 });
