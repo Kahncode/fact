@@ -83,4 +83,5 @@ The suite runs on every check loop and every CI push. Guidelines, not limits:
 
 - A unit test runs well under 100 ms. One over about 1 s is a golden path, a regression or a safety test, and earns its time.
 - Expensive setup (a Temporal environment, a template git repo, a migrated database) is built once per module and copied or reset per test, so tests stay independent (above). A Temporal test server is shared per module, never per run.
+- The SQLite database at head is built once per run, not once per xdist worker: the root `conftest.py`'s session fixture `sqlite_at_head` migrates it under a file lock while the other workers wait, and each test copies it (the API's `sqlite_template`, the worker's `migrated_db`). Every worker migrating its own at once outlasted the 60 s test timeout on CI's 2-CPU Windows runner.
 - A test of a real timeout or kill uses the shortest duration that still proves it.
