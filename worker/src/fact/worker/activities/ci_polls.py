@@ -15,8 +15,9 @@ import httpx
 from fact.core.change_set_inputs import WaitForCIInput
 from fact.core.enums import StepOutcome
 from fact.core.github import ETagCache, GitHubAccess, GitHubError
+from fact.core.github.checks import CICheck, list_checks
 from fact.core.types import BranchHead, PRRef
-from fact.worker.ci_checks import ApprovalWait, CICheck, approval_waits, list_checks, missing, required_checks, trusted
+from fact.worker.ci_checks import ApprovalWait, approval_waits, missing, required_checks, trusted
 from fact.worker.pr_heads import pr_head
 from fact.worker.pull_requests import merge_state
 from fact.worker.reporting import StepContext

@@ -9,8 +9,10 @@ phase reads again from GitHub every `project_access` row older than `access.ttl`
 box and skipping homes whose installation is under `task_sync.rate_floor` (`fact.api.project_access`), so a lost
 collaborator or team delivery is corrected. The pass
 ends with the notification sweep: it resolves what no longer applies (`fact.api.notification_sweep.resolve_stale`) and
-adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), keeps each
-project's Inbox items of its problems (`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused),
+adds the `task_held` of every held task without one (`fact.api.held_notifications.notify_held_tasks`), reads again the
+default branch checks of every repository whose record is older than its head or than a few minutes
+(`fact.api.branch_checks.read_stale`, with the App), keeps each project's Inbox items of its problems
+(`fact.api.project_problem_inbox.keep_all`: no runner, a pool or the project paused, a default branch red),
 frees the
 slot (or the request for one) of every run that ended still holding it (`fact.api.slots.free_ended`), and prunes
 the old webhook deliveries (`fact.api.webhooks.deliveries`).
@@ -32,6 +34,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from fact.api.analyses import start_due_analyses
 from fact.api.benchmark_triggers import drift_due
+from fact.api.branch_checks import read_stale
 from fact.api.held_notifications import notify_held_tasks
 from fact.api.mirror.compute import refresh
 from fact.api.mirror.repos import synced_repos
@@ -84,6 +87,7 @@ class SyncReport:
     started: list[str] = field(default_factory=list)  # workflow ids `start_next` started once the pass was done
     access: Refreshed | None = None  # the access rows past their ttl read again; None: not reached
     analyses: list[str] = field(default_factory=list)  # run ids of the experiments' analyses their cron started
+    branches: list[str] = field(default_factory=list)  # repositories whose default branch checks were read again
 
 
 async def _changes(ctx: SyncContext, report: SyncReport) -> None:
@@ -163,6 +167,8 @@ async def sync_pass(
         await refresh(session)
         await session.commit()
         await _sweep(session, report)
+        if app is not None:
+            report.branches = await read_stale(session, app)
         await keep_all(settings, session)
         report.freed = await free_ended(session)
         await session.commit()

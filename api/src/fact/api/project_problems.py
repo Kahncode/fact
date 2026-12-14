@@ -1,7 +1,7 @@
 """
 A project's problems: what stops or weakens the whole project (`docs/spec/11-ui-and-notifications.md`, Project problems).
 
-Nine cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
+Ten cases, each an error, a warning or info, read from state and never stored (`problems_of`); `GET
 /api/v1/projects/{project}/problems` lists them ordered: errors, then warnings, then info, and within a severity in
 the order of `ProblemCase`. The UI shows the first as the project's one banner. Each is also an item of the project's
 Inbox, resolved by the same state:
@@ -22,20 +22,25 @@ Inbox, resolved by the same state:
 7. `pool_reserve`: the pool is paused by a runner's usage reserve, until its reset: a warning.
 8. `project_paused`: the project is paused: info.
 9. `pool_paused`: the pool is paused by a person: info.
+10. `default_branch_red`: a registered repository's default branch head has a failed check run or status, as last
+   read (`fact.api.branch_checks`, never GitHub from here): a warning per repository, informational (no action).
 
 The refusals' Inbox items are the workers' own notifications (`error`, `runner_problem`); those of the API's own read
-of case 1 and of cases 4, 7, 8 and 9 are kept here (`keep_notifications`): created while the case lasts (reopened
+of case 1 and of cases 4, 7, 8, 9 and 10 are kept here (`keep_notifications`): created while the case lasts (reopened
 when it comes back), resolved once it passes, keyed by project and cause (and pool): `config_unreadable:<project>`,
-`no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`, `project_paused:<project>`. The task sync's pass keeps every project's (`keep_all`), and the events that change them
-keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner connecting
-(`keep_soon`).
+`no_runner:<project>:<pool>`, `pool_paused:<project>:<pool>:<case>`, `project_paused:<project>`,
+`default_branch_red:<project>:<owner/repo>`. The task sync's pass keeps every project's (`keep_all`), and the events
+that change them keep their project's at once: a project paused or resumed, a pool paused or resumed, a runner
+connecting, a default branch's checks read again changing (`keep_soon`).
 
-The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`.
+The problem's model and state are in `fact.api.project_problem_model`, case 5 in `fact.api.project_problem_runners`,
+case 10 in `fact.api.project_problem_branches`.
 """
 
 from collections.abc import Iterable
 from datetime import UTC
 
+from fact.api.project_problem_branches import DEFAULT_BRANCH_RED, red_branch_problems
 from fact.api.project_problem_model import (
     ProblemCase,
     ProblemState,
@@ -68,6 +73,7 @@ KEPT: dict[ProblemCase, NotificationType] = {
     ProblemCase.POOL_RESERVE: NotificationType.POOL_PAUSED,
     ProblemCase.PROJECT_PAUSED: NotificationType.PROJECT_PAUSED,
     ProblemCase.POOL_PAUSED: NotificationType.POOL_PAUSED,
+    ProblemCase.DEFAULT_BRANCH_RED: NotificationType.DEFAULT_BRANCH_RED,
 }
 KEPT_TYPES = frozenset(KEPT.values())
 # the keys of the items kept here: never a worker's refusal, whose type (`error`) one of them shares
@@ -76,6 +82,7 @@ KEPT_PREFIXES = (
     f"{NotificationType.NO_RUNNER}:",
     f"{NotificationType.POOL_PAUSED}:",
     f"{NotificationType.PROJECT_PAUSED}:",
+    DEFAULT_BRANCH_RED,
 )
 
 
@@ -178,6 +185,7 @@ def ordered(problems: Iterable[ProjectProblem]) -> list[ProjectProblem]:
 def problems_of(state: ProblemState) -> list[ProjectProblem]:
     """Every problem of the project, ordered (`ordered`)."""
     found = [*_config_refused(state), *_factory_held(state), *_pool_problems(state), *runner_problems(state)]
+    found += red_branch_problems(state)
     if state.paused:
         found.append(
             ProjectProblem(

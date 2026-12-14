@@ -19,9 +19,9 @@ import httpx
 from fact.core.activity_contract import MERGE_CHANGE_SET
 from fact.core.change_set_inputs import MergeChangeSetInput, MergeResult
 from fact.core.github import GitHubAccess, GitHubError
+from fact.core.github.checks import list_checks
 from fact.core.logging import bind_run, get_logger
 from fact.core.types import PRRef
-from fact.worker.ci_checks import list_checks
 from fact.worker.pull_requests import OUT_OF_DATE_STATES, merge_state
 from temporalio import activity
 from temporalio.exceptions import ApplicationError

@@ -5,15 +5,17 @@ from datetime import UTC, datetime
 from fact.api.capacity import connected
 from fact.api.pool_pauses import effective_pauses
 from fact.api.pools import Member, factory_pools, read_member
+from fact.api.project_problem_model import RedBranch
 from fact.api.project_problems import ProblemState, ProjectProblem, is_kept, problems_of
 from fact.api.projects import ref_of
+from fact.core.branch_check_models import BranchChecks
 from fact.core.enums import NotificationType, ProjectStatus
 from fact.core.factory_project import FACTORY_PROJECT
-from fact.core.models import Notification, Project
+from fact.core.models import Notification, Project, Repository
 from fact.core.pools import RunnerPoolSettings, find_pool
 from fact.core.refusals import FACTORY_REFUSED
 from fact.core.settings import Settings
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -36,6 +38,17 @@ async def _notifications(session: AsyncSession, project: Project) -> list[Notifi
     return [*own, *naming]
 
 
+async def _red_branches(session: AsyncSession, project: Project) -> list[RedBranch]:
+    """Return the project's repositories whose default branch is red, as last recorded: never GitHub."""
+    rows = await session.execute(
+        select(Repository.full_name, BranchChecks)
+        .join(BranchChecks, BranchChecks.full_name == func.lower(Repository.full_name))
+        .where(Repository.project_id == project.id, BranchChecks.red.is_(True))
+        .order_by(Repository.full_name)
+    )
+    return [RedBranch(repo, row.branch, row.sha, list(row.failed or [])) for repo, row in rows.all()]
+
+
 async def state_of(settings: Settings, session: AsyncSession, project: Project) -> ProblemState:
     """Read what the project's problems come from: its config, its pool's runners and pause, its open refusals."""
     member = await read_member(settings, ref_of(project), paused=project.paused)
@@ -54,6 +67,7 @@ async def state_of(settings: Settings, session: AsyncSession, project: Project) 
         pause=pause,
         notifications=await _notifications(session, project),
         config_error=member.config_error,
+        red_branches=await _red_branches(session, project),
     )
 
 
