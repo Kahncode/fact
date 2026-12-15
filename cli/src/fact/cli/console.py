@@ -7,6 +7,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
+from fact.cli.log_colors import colored, use_colors
+
 FACT_LOG_NAME = "fact-dev.log"  # in `<data_dir>/run/`: what `fact dev` itself said, kept after its terminal is gone
 POLL_S = 0.2
 PUMP_JOIN_S = 2.0
@@ -38,12 +40,21 @@ def fact_logger(name: str, width: int, path: Path) -> Callable[[str], None]:
 
 
 class LogTail(threading.Thread):
-    """Print the lines a child appends to its log, from `offset`, until `finish` and the end of the file."""
+    """
+    Print the lines a child appends to its log, from `offset`, until `finish` and the end of the file.
+
+    They are coloured when stdout is a terminal (`fact.cli.log_colors`); the file stays plain.
+    """
 
     def __init__(self, name: str, width: int, path: Path, offset: int) -> None:
         super().__init__(name=f"tail-{name}", daemon=True)
         self._child, self._width, self._path, self._offset = name, width, path, offset
         self._done = threading.Event()
+        self._colors = use_colors()
+
+    def _print(self, raw: bytes) -> None:
+        line = raw.decode("utf-8", "replace").rstrip()
+        emit(self._child, self._width, colored(line) if self._colors else line)
 
     def run(self) -> None:
         try:
@@ -57,13 +68,13 @@ class LogTail(threading.Thread):
                 if chunk := log.read(65536):
                     *lines, pending = (pending + chunk).split(b"\n")
                     for line in lines:
-                        emit(self._child, self._width, line.decode("utf-8", "replace"))
+                        self._print(line)
                 elif self._done.is_set():
                     break
                 else:
                     time.sleep(POLL_S)
             if pending:
-                emit(self._child, self._width, pending.decode("utf-8", "replace"))
+                self._print(pending)
 
     def finish(self) -> None:
         self._done.set()
