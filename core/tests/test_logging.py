@@ -145,3 +145,21 @@ def test_debug_shows_facts_lines_but_only_warnings_of_http_and_db_libraries(caps
     logging.getLogger("httpx").info("HTTP Request: GET ...")
     logging.getLogger("httpx").warning("kept")
     assert [line["event"] for line in _lines(capsys)] == ["ours", "kept"]
+
+
+@pytest.mark.parametrize("env", ["local", "production"])
+def test_a_traceback_never_shows_local_variables(env: str, capsys: pytest.CaptureFixture[str]) -> None:
+    def fail(pool_token: str) -> None:
+        raise RuntimeError(len(pool_token))
+
+    configure_logging(env)
+    made_up = "made-up-token-" * 2  # the value is not in the source lines a traceback quotes
+    try:
+        fail(made_up)
+    except RuntimeError:
+        get_logger("t").exception("structlog_failed")
+        logging.getLogger("lib").exception("stdlib failed")
+
+    out = capsys.readouterr().out
+    assert out.count("RuntimeError") >= 2  # noqa: PLR2004 - both tracebacks are there
+    assert made_up not in out
