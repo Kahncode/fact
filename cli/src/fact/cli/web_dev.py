@@ -21,6 +21,7 @@ import psutil
 import typer
 from fact.cli.console import emit
 from fact.cli.dev_commands import plain_env
+from fact.cli.log_colors import use_colors
 from fact.cli.processes import kill_tree
 from fact.cli.supervisor import port_open
 from fact.cli.use import PNPM_MISSING, PinError, find_pnpm, install_web
@@ -43,8 +44,13 @@ def vite_argv(pnpm: str) -> list[str]:
 
 
 def vite_env(settings: Settings, environ: Mapping[str, str]) -> dict[str, str]:
-    """`environ` without a venv activation, with `FACT_API_URL`, the API Vite proxies `/api` to."""
-    return {**plain_env(environ), "FACT_API_URL": settings.api_url}
+    """
+    `environ` without a venv activation, with `FACT_API_URL`, the API Vite proxies `/api` to.
+
+    Vite writes to a pipe, so it is told to colour its output when `fact dev`'s own goes to a terminal.
+    """
+    colors = {"FORCE_COLOR": "1"} if use_colors(environ=environ) else {}
+    return {**plain_env(environ), **colors, "FACT_API_URL": settings.api_url}
 
 
 def installed_or_exit(web: Path) -> str:
