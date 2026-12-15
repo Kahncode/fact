@@ -18,7 +18,7 @@ from fact.sdk import Agent, Checks, Workflow, workflow
 @workflow("{name}")
 class Small(Workflow):
     implement = Agent("Implement")
-    checks = Checks("Lint and test", ["lint", "test"], fix=implement)
+    checks = Checks(["lint", "test"], fix=implement)
 
     async def steps(self) -> None:
         await self.implement()

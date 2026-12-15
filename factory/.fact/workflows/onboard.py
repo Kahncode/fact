@@ -106,8 +106,6 @@ class Onboard(Workflow):
     scaffold = Script("Scaffold .fact/", run=[*UVX, "fact-scaffold"], input=ScaffoldInput, output=ScaffoldResult)
     write = Agent("Fill in the config", harness=claude_code(tools=AGENT_TOOLS), pr_text=False)
     check = Checks(
-        "Check .fact/",
-        [],
         fix=write,  # a session at `write`'s stage, with its tools, on the prompt `repair`
         fix_prompt="repair",
         script=Script("Check .fact/", run=[*UVX, "fact-check", ".fact"], writes=False),

@@ -27,15 +27,14 @@ def load_script() -> ModuleType:
 check = load_script()
 LENGTHS = ["uv run python scripts/file_lengths.py"]
 LINT = [
-    *LENGTHS,
-    "uv run ruff check .",
-    "uv run ruff format --check .",
+    "uv run ruff check --fix .",
+    "uv run ruff format .",
     "uv run lint-imports",
     "uv run python scripts/docs_inert.py",
 ]
 FACT_CHECK = ["uv run python -m fact.sdk.check .fact", "uv run python -m fact.sdk.check factory/.fact"]
-WEB_LINT = ["(in web/) pnpm lint", "(in web/) pnpm typecheck"]
-LENGTHS_AND_WEB_LINT = [*LENGTHS, *WEB_LINT]
+WEB_LINT = ["(in web/) pnpm lint:fix", "(in web/) pnpm format", "(in web/) pnpm typecheck"]
+LENGTHS_AND_WEB_LINT = [*WEB_LINT, *LENGTHS]  # the lengths last: the fixers change them
 
 
 def planned(paths: list[str], *modes: str, exists: object = None) -> list[str]:
@@ -97,13 +96,13 @@ def test_a_deleted_test_file_is_not_run() -> None:
 @pytest.mark.parametrize(
     ("paths", "lint"),
     [
-        (["worker/src/fact/worker/slots.py"], LINT),
-        (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK),
-        ([".fact/prompts/implement.md"], LINT + FACT_CHECK),
-        (["factory/.fact/workflows/onboard.py"], LINT + FACT_CHECK),
+        (["worker/src/fact/worker/slots.py"], LINT + LENGTHS),
+        (["sdk/src/fact/sdk/checks.py"], LINT + FACT_CHECK + LENGTHS),
+        ([".fact/prompts/implement.md"], LINT + FACT_CHECK + LENGTHS),
+        (["factory/.fact/workflows/onboard.py"], LINT + FACT_CHECK + LENGTHS),
         (["web/src/app.tsx"], LENGTHS_AND_WEB_LINT),
         (["web/design/tokens.json"], LENGTHS_AND_WEB_LINT),
-        (["api/openapi.json"], LINT + WEB_LINT),
+        (["api/openapi.json"], LINT + WEB_LINT + LENGTHS),
         (["site/src/pages/index.astro"], LENGTHS),
     ],
 )

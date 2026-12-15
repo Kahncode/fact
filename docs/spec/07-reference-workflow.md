@@ -2,10 +2,10 @@
 
 ```mermaid
 flowchart LR
-    I[implement] --> C{lint + test}
-    C -- fail, max 3 --> F[fix_checks] --> C
-    C -- pass --> R[review]
-    R -- findings --> AR[address_review] --> C2{lint + test}
+    I[implement] --> C[lint, fixing what it can] --> T[test]
+    T -- either failed, max 3 --> F[fix_checks] --> C
+    T -- both passed --> R[review]
+    R -- findings --> AR[address_review] --> C2[lint, test]
     R -- clean --> U[learn]
     C2 --> U
     U --> P[open PRs] --> CI{CI}

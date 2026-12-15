@@ -2,7 +2,7 @@
 Check a project's workflow config files, `.fact/workflows/<name>.yaml` (`fact.core.workflow_config`).
 
 Each must load, name a workflow the project's code defines (`@workflow(name)`), set only stages of that workflow's
-manifest, and name only prompts that exist under `.fact/prompts/`.
+manifest (or a `Checks` step, by its attribute's name), and name only prompts that exist under `.fact/prompts/`.
 """
 
 from collections.abc import Sequence
@@ -14,6 +14,8 @@ from fact.core.workflow_config import WORKFLOWS_DIR, WorkflowConfig, workflow_co
 from fact.sdk.base import FactWorkflow
 from fact.sdk.check_source import Problem
 from fact.sdk.check_workflows import PROMPTS, workflow_name
+from fact.sdk.checks import Checks
+from fact.sdk.stages import declarations
 
 
 def workflow_file_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow]]) -> list[Problem]:
@@ -38,6 +40,8 @@ def workflow_file_problems(fact_dir: Path, workflows: Sequence[type[FactWorkflow
 
 def _stage_problems(config: WorkflowConfig, cls: type[FactWorkflow], fact_dir: Path) -> list[str]:
     stage_ids = {stage.id for stage in cls.stage_manifest}
+    # a `Checks` step's settings are the loop's, under its own name: its stages are its checks'
+    stage_ids |= {d.id for d in declarations(cls) if isinstance(d, Checks)}
     found: list[str] = []
     for key, settings in config.stages.items():
         if key not in stage_ids:

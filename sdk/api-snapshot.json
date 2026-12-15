@@ -1321,11 +1321,13 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run) -> None"
+        "run_on": "async def (self, run: Run) -> None",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Activate the project') -> None"
     },
@@ -1334,6 +1336,7 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_resume": "property -> bool",
@@ -1342,7 +1345,8 @@
         "parse": "def (self, step: StepResult) -> AgentResult[A]",
         "prompt": "property -> str",
         "run_on": "async def (self, run: Run, context: str = '', *, required: bool | None = None) -> AgentResult[A]",
-        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False) -> AgentResult[A]"
+        "session": "async def (self, run: Run, context: str = '', *, prompt: str | None = None, pr_text: bool | None = None, required: bool = True, supersede_on_base_merge: bool = False) -> AgentResult[A]",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, *, prompt: str | None = None, answer: type[A] | None = None, required: bool = True, then: Step | None = None, pr_text: bool = True, ask: bool = True, writes: bool = True, paths: Sequence[str] | None = None, needs_change: bool = False, harness: Harness | None = None) -> None"
     },
@@ -1432,12 +1436,14 @@
         "asks": "attribute: bool",
         "classify_on": "def (self, run: Run) -> ClassifyRules",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "max_ci_fixes_on": "def (self, run: Run) -> int",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput | None"
+        "run_on": "async def (self, run: Run, *, review: Review | None = None, criteria: Sequence[CriterionResult] | None = None) -> RunOutput | None",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Change set', *, ci_fix: Agent[Any] | CIFixSlot | None = None, max_ci_fixes: int = 2, on_green: OnGreen = 'merge', rework: Stage | None = None, max_base_syncs: int = 2, max_approved_syncs: int = 5, merge_method: MergeMethod = 'squash', auto_merge: bool = True, classify: ClassifyRules | None = None, describe: DescribeSlot | None = None, open: OpenSlot | None = None, merge: MergeSlot | None = None) -> None"
     },
@@ -1480,15 +1486,18 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
+        "failed_stage": "def (self, failures: Sequence[Failure]) -> str",
         "fix_prompt_on": "def (self, run: Run) -> str",
         "id": "property -> str",
         "max_fixes_on": "def (self, run: Run) -> int",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run) -> list[CheckResult]"
+        "run_on": "async def (self, run: Run) -> list[CheckResult]",
+        "shares_stages": "attribute: bool"
       },
-      "signature": "(label: str, checks: Sequence[Check], *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None"
+      "signature": "(checks: Sequence[Check] = (), *, fix: Agent[Any] | FixSlot | None = None, max_fixes: int = 3, fix_prompt: str = 'fix_checks', run: RunSlot | None = None, on_exhausted: ExhaustedSlot | None = None, script: Script[Any, Any] | None = None, needs_change: bool = True) -> None"
     },
     "ClassifyRules": {
       "entry_type": "class",
@@ -1529,11 +1538,13 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run) -> Home"
+        "run_on": "async def (self, run: Run) -> Home",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Detect the repository') -> None"
     },
@@ -1702,13 +1713,15 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_resume": "attribute: bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "prompt": "property -> str",
-        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None"
+        "run_on": "async def (self, run: Run, context: str = '', *, apply: Apply[O] | None = None, commit: Commit[O] | None = None) -> O | None",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, *, prompt: str | None = None, output: type[O] | None = None, writes: bool = True, harness: Harness | None = None, paths: Sequence[str] | None = None, check: Script[Any, Any] | None = None, commit_label: str = 'Commit plan') -> None"
     },
@@ -2057,12 +2070,14 @@
         "asks": "attribute: bool",
         "dry_output": "def (self) -> O | None",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
         "parse": "def (self, step: StepResult) -> tuple[O | None, StepResult]",
         "run_on": "async def (self, run: Run, value: I | dict[str, Any] | None = None) -> O | None",
+        "shares_stages": "attribute: bool",
         "step": "async def (self, run: Run, data: dict[str, Any]) -> tuple[O | None, StepResult]"
       },
       "signature": "(label: str, *, run: Sequence[str], input: type[I] | None = None, output: type[O] | None = None, max_duration: timedelta | str | None = None, workspace: bool = True, writes: bool = True, external: bool = False, dry: DrySetting = None) -> None"
@@ -2106,11 +2121,13 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
         "needs_workspace": "attribute: bool",
-        "run_on": "async def (self, run: Run, home: Home, task_repository: str | None) -> RepositorySetupResult"
+        "run_on": "async def (self, run: Run, home: Home, task_repository: str | None) -> RepositorySetupResult",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str = 'Repository setup') -> None"
     },
@@ -2119,10 +2136,12 @@
       "members": {
         "asks": "attribute: bool",
         "entries": "def (self) -> list[ManifestStage]",
+        "entry_id": "property -> str",
         "id": "property -> str",
         "name_if_unnamed": "def (self, stage_id: str) -> bool",
         "needs_runner": "attribute: bool",
-        "needs_workspace": "attribute: bool"
+        "needs_workspace": "attribute: bool",
+        "shares_stages": "attribute: bool"
       },
       "signature": "(label: str, executor: StepExecutor, *, loops_to: Stage | str | None = None, id: str | None = None) -> None"
     },
@@ -2429,5 +2448,5 @@
       "passed": 0
     }
   },
-  "version": "0.23.0"
+  "version": "0.24.0"
 }

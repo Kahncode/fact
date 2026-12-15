@@ -1,8 +1,9 @@
 """
 Standard: from a task to a PR, then through review to the merge (`docs/spec/07-reference-workflow.md`).
 
-Implement (the workspace is prepared and set up for it); loop lint and test with fix sessions; review against the acceptance criteria, `address` if it asks for changes; `learn`; then `ship`, the
-`ChangeSet` step (`fact.sdk.change_set_step`), which marks the task done, opens the PR (its description filled from
+Implement (the workspace is prepared and set up for it); loop lint (which fixes what it can) and test, each its own
+stage, with fix sessions; review against the acceptance criteria, `address` if it asks for changes; `learn`; then
+`ship`, the `ChangeSet` step (`fact.sdk.change_set_step`), which marks the task done, opens the PR (its description filled from
 `.fact/templates/pr_body.md`, else the default template), loops CI with `fix_ci` sessions, merging the base only when
 GitHub says the PR conflicts or is out of date, and once CI is green classifies the change set (by `ship`'s `classify`
 rules and the project's `classify:` paths): one routed `auto_merge` is merged by fact with `ship`'s `merge_method` while `ship`'s `auto_merge` is on, and
@@ -49,7 +50,7 @@ class Standard(Workflow):
     harness = claude_code(model="opus")  # every agent step, review included: opus for now, `claude_code()` is sonnet
 
     implement = Agent("Implement")
-    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
+    checks = Checks(["lint", "test"], fix=implement, max_fixes=MAX_FIX_ATTEMPTS)
     # the agent steps that read the change declare it: in a run without one (a design) they are skipped, as are the
     # checks and `ship`, and the run only files its follow-ups
     review = Agent("Review", answer=Review, pr_text=False, writes=False, needs_change=True)  # reads only: no checkpoint
