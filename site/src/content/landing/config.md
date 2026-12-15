@@ -8,7 +8,7 @@ code: |
   @workflow("standard")
   class Standard(Workflow):
       implement = Agent("Implement")
-      checks    = Checks("Checks", fix=implement)
+      checks    = Checks(["lint", "test"], fix=implement)
       ship      = ChangeSet(on_green="merge")
 
       async def steps(self):

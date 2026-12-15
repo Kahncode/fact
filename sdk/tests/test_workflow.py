@@ -12,7 +12,7 @@ from fact.sdk.step_defaults import HARNESS
 class Declared(FactWorkflow):
     approve = Stage("Approve", StepExecutor.GATE)
     build = Agent("Build")
-    check = Checks("Check", ["test"], fix=build)
+    check = Checks(["test"], fix=build)
     tidy = Agent("Tidy", then=check)
     later = StageGroup([Stage("Ship", StepExecutor.GITHUB, id="ship")])
 
@@ -24,8 +24,9 @@ def test_the_manifest_is_derived_from_the_stage_attributes() -> None:
         ("setup", "shell", None),
         ("checkpoint", "shell", None),
         ("build", "agent", None),
-        ("check", "shell", "build"),  # a check loops back to its fix stage
-        ("tidy", "agent", "check"),  # an agent to its `then`
+        ("test", "shell", "build"),  # a check is its own stage, looping back to its fix stage
+        ("fact_check", "shell", "build"),
+        ("tidy", "agent", "test"),  # an agent to its `then`'s first stage
         ("ship", "github", None),
         ("needs_human", "gate", None),  # an agent may ask a person
         ("answer", "agent", None),
@@ -52,14 +53,24 @@ async def _give_up(*_: object) -> None:
 def test_checks_asking_at_the_gate_bring_the_asking_stages() -> None:
     class Quiet(FactWorkflow):
         build = Agent("Build", ask=False)
-        check = Checks("Check", ["test"], fix=_fix)  # no agent asks, but the gate does
+        check = Checks(["test"], fix=_fix)  # no agent asks, but the gate does
 
     class Silent(FactWorkflow):
         build = Agent("Build", ask=False)
-        check = Checks("Check", ["test"], fix=_fix, on_exhausted=_give_up)
+        check = Checks(["test"], fix=_fix, on_exhausted=_give_up)
 
     assert [s["id"] for s in Quiet.manifest()][-3:] == ["needs_human", "answer", "follow_ups"]
     assert "needs_human" not in [s["id"] for s in Silent.manifest()]
+
+
+def test_two_checks_steps_running_the_same_check_share_its_stage() -> None:
+    class Twice(FactWorkflow):
+        build = Agent("Build")
+        quick = Checks(["lint"], fix=build)
+        full = Checks(["lint", "test"], fix=build)
+
+    ids = [s["id"] for s in Twice.manifest()]
+    assert [i for i in ids if i in {"lint", "test", "fact_check"}] == ["lint", "fact_check", "test"]
 
 
 def test_a_library_stage_id_taken_by_an_attribute_is_refused() -> None:

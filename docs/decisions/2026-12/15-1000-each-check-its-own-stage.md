@@ -1,0 +1,7 @@
+# Each check is its own stage, and lint fixes what it can
+
+**What:** `Checks(["lint", "test"], fix=implement)` has no label and adds one stage per check to the manifest (`lint`, `test`, and the framework's `fact_check`), each looping back to the fix stage, instead of one stage `checks` labelled "Lint and test". The loop is unchanged: every check runs each round, one fix session gets every failure, and `max_fixes` is shared, set in the workflow file under the step's name (`checks`). Checks run one after the other across repositories (lint everywhere, then test). The `lint` check may change files: `shell_step` commits them (`style: lint fixes`) whatever the outcome, and the run pushes them with a checkpoint. fact's own `scripts/check.py lint` now runs ruff, ESLint and Prettier in fix mode; CI's lint still only checks. A `Checks` with a `Script` keeps one stage, its own. Version 0.24.0.
+
+**Why:** lint and test were recorded as attempts 1 and 2 of one stage, so a clean run read as a retry, and a failed lint followed by a passing test showed the stage passed, since a stage's status is its latest attempt's. With a stage each, the UI needs nothing special. An agent session for what a formatter fixes by itself is waste.
+
+**Choices:** two separate `Checks` steps were rejected: a test fix could break lint unseen until CI, and each would have its own fix limit. The commit is made by `shell_step`, not by the checkpoint's WIP commit, so a dry run, which never checkpoints, keeps the fixes in its result too, and a clean lint costs no extra activity.

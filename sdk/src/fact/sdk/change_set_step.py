@@ -215,7 +215,7 @@ class ChangeSet(Step):
                 ManifestStage(CLASSIFY_STAGE, "Classify", agent),
                 ManifestStage(LABEL_STAGE, "Label PRs", github),
             ]
-        rework = self.rework.id if self.rework is not None else None
+        rework = self.rework.entry_id if self.rework is not None else None
         return [
             *entries,
             ManifestStage(SYNC_STAGE, "Merge base branch", StepExecutor.SHELL),

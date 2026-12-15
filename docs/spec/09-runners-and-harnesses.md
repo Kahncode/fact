@@ -173,14 +173,14 @@ def route(task: TaskInfo) -> type:
 **Workflow files.** `.fact/workflows/<name>.yaml` configures workflow `<name>` (the name its code gives `@workflow(name)`); `_`-prefixed files are skipped and a workflow without one has no settings of its own. Every field is optional:
 
 ```yaml
-stages:                 # by stage id (the manifest's)
+stages:                 # by stage id (the manifest's), or a `Checks` step's name
   implement: {prompt: implement}  # prompt: .fact/prompts/<name>.md, over the code's
-  checks: {max_fixes: 3}       # a Checks stage: its fix limit, and `prompt` its fix prompt
+  checks: {max_fixes: 3}       # a Checks step, the whole loop: its fix limit, and `prompt` its fix prompt
   wait_for_ci: {max_fixes: 2}  # the ChangeSet's CI fix limit (`max_ci_fixes`)
 ```
 
 - **Stage settings** replace what the workflow code declares: `prompt` an `Agent`'s prompt (or a `Checks` step's fix prompt), `max_fixes` a `Checks` step's `max_fixes` or, on `wait_for_ci`, the `ChangeSet`'s `max_ci_fixes`; unset, the code's own values hold.
-- **Checked** by `fact.sdk.check` (in CI, in runs and when the worker loads a version): each file loads, names a defined workflow, sets only stages of its manifest and names only prompts that exist.
+- **Checked** by `fact.sdk.check` (in CI, in runs and when the worker loads a version): each file loads, names a defined workflow, sets only stages of its manifest or its `Checks` steps and names only prompts that exist.
 
 ### Execution zones
 

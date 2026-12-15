@@ -5,6 +5,10 @@ The `fact_check` check is the framework's, not `.fact/repo.yaml`'s: `fact.sdk.ch
 workspace's own SDK in fact's repository (its `.fact/project.yaml` gives it the role `factory`) and with fact `main`
 through `uvx` elsewhere (`fact.core.fact_check`). `fact_dir_changed` says whether the change touches `.fact/`, so the
 `Checks` step adds it only then.
+
+With `commit_message` (the `lint` check, which may fix what it finds), what the check left changed in its clone is
+committed once it ends, passed or not, and its outputs name the commit it started from (`fixed_from`) and the one it made
+(`fix_commit`): the workflow then pushes it with a checkpoint.
 """
 
 import time
@@ -20,6 +24,8 @@ from fact.core.project_config import FACT_DIR, REPO_FILE, RepoConfig, parse_repo
 from fact.core.step_inputs import ShellStepInput
 from fact.core.types import SUMMARY_MAX_BYTES, StepResult
 from fact.worker.factory_clone import is_factory_clone
+from fact.worker.git_push import PushError
+from fact.worker.plan_land import commit_pending, stopped_merge
 from fact.worker.reporting import StepContext, StepReporter
 from fact.worker.runners import ExecExit, ExecLine, Runner, RunnerError
 from fact.worker.workspace_git import WorkspaceGit
@@ -63,10 +69,14 @@ class ShellActivities:
         name = spec.check if len(spec.handle.repos) <= 1 else f"{spec.check} ({spec.repo})"
         async with self._reporter.step(spec.run_id, spec.stage_id, StepExecutor.SHELL, spec.attempt, name=name) as step:
             await self._run_check(spec, step)
+            if spec.commit_message:
+                await self._commit_fixes(spec, step)
         if step.result is None:
             msg = "step ended without a result"
             raise RuntimeError(msg)
-        return step.result
+        if step.step_id is None:
+            return step.result
+        return step.result.model_copy(update={"outputs": {**step.result.outputs, "step_id": step.step_id}})
 
     @activity.defn(name=FACT_DIR_CHANGED)
     async def fact_dir_changed(self, spec: FactDirChangedInput) -> bool:
@@ -115,6 +125,30 @@ class ShellActivities:
                 step.finish(StepOutcome.FAILED_CHECKS, summary, outputs)
                 return
         step.finish(StepOutcome.PASSED, outputs={"commands": len(commands)})
+
+    async def _commit_fixes(self, spec: ShellStepInput, step: StepContext) -> None:
+        """
+        Commit what the check changed in its clone and add `fixed_from` and `fix_commit` to its outputs.
+
+        Nothing in a clone off a branch or whose merge is stopped, nor when the commit fails: the files stay as they
+        are, for the next writing step's checkpoint.
+        """
+        git = WorkspaceGit(self._runner, spec.handle, self._worktree(spec))
+        if step.result is None or not await git.ok("symbolic-ref", "--quiet", "HEAD"):
+            return
+        if await stopped_merge(git) is not None:
+            return
+        try:
+            before = await git.value("rev-parse", "HEAD")
+            if not await commit_pending(git, step.log, spec.commit_message):
+                return
+            after = await git.value("rev-parse", "HEAD")
+        except (PushError, RunnerError) as exc:
+            step.log(f"warning: the check's fixes could not be committed: {exc}")
+            return
+        step.log(f"committed the check's fixes as {after}")
+        outputs = {**step.result.outputs, "fixed_from": before, "fix_commit": after}
+        step.finish(step.result.outcome, step.result.summary, outputs)
 
     def _worktree(self, spec: ShellStepInput) -> str:
         """Return the clone's path in the runner's terms (a container path on `docker`), never opened on the host."""

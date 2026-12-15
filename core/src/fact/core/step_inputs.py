@@ -104,6 +104,8 @@ class ShellStepInput(_Input):
     repo: str  # full name, a key of `handle.repos`
     check: Check
     timeout_s: float = 900.0  # for the whole check, all commands together
+    # commit what the check changed in the clone (a lint that fixes) with this message, whatever its outcome; "": never
+    commit_message: str = ""
 
 
 class ScriptStepInput(_Input):
