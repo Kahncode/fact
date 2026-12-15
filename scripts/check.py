@@ -102,7 +102,7 @@ def lint_commands(paths: list[str]) -> list[Command]:
         commands.append(uv("python", "scripts/file_lengths.py"))
     if any(is_python(path) for path in paths):
         commands += [
-            uv("ruff", "check", "."),
+            uv("ruff", "check", "--no-fix", "."),  # pyproject.toml's `fix = true` would fix a violation and pass
             uv("ruff", "format", "--check", "."),
             uv("lint-imports"),
             uv("python", "scripts/docs_inert.py"),

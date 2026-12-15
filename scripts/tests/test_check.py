@@ -28,7 +28,7 @@ check = load_script()
 LENGTHS = ["uv run python scripts/file_lengths.py"]
 LINT = [
     *LENGTHS,
-    "uv run ruff check .",
+    "uv run ruff check --no-fix .",
     "uv run ruff format --check .",
     "uv run lint-imports",
     "uv run python scripts/docs_inert.py",
