@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
 from fact.core.local_auth import auth_headers
+from fact.core.request_ids import forward_request_id
 from fact.core.settings import Settings
 from fact.core.settings_sections import TemporalSettings
 from temporalio.client import Client
@@ -42,7 +43,12 @@ def api_http(settings: Settings, timeout_s: float, headers: dict[str, str] | Non
     HTTP client for the factory API: retries connection errors and 502/503/504 while the API restarts.
 
     Every call carries the worker's credential: `headers` (a runner's, `fact.core.runner_auth.runner_headers`), else
-    the factory's own, locally `fact dev`'s token (`fact.core.local_auth`).
+    the factory's own, locally `fact dev`'s token (`fact.core.local_auth`), and the bound request id.
     """
     headers = auth_headers(settings) if headers is None else headers
-    return httpx.AsyncClient(timeout=timeout_s, headers=headers, transport=AsyncRetryTransport(WORKER_POLICY))
+    return httpx.AsyncClient(
+        timeout=timeout_s,
+        headers=headers,
+        transport=AsyncRetryTransport(WORKER_POLICY),
+        event_hooks={"request": [forward_request_id(settings.api_url)]},
+    )

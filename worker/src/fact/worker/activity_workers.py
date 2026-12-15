@@ -7,7 +7,8 @@ machine its run's handle names (`runner-<pool>-<machine id>`), and `prepare_work
 (`runner-<pool>`), which the runner polls only while it has a free slot (`slots.py`), and on its past-cap queue
 (`past-cap-<pool>`), which it polls always. Every worker joins the project's
 worker deployment version (`deployments.py`), so a run pinned to that version runs its activities on workers of the
-same factory build as its workflow. Every activity runs inside `HeartbeatInterceptor`, `RunScopeInterceptor` (its run, the
+same factory build as its workflow. Every activity runs inside `RequestIdInterceptor` (its request id, on its log lines
+and its API calls, `fact.worker.request_ids`), `HeartbeatInterceptor`, `RunScopeInterceptor` (its run, the
 acting run of its run-scoped credentials, `fact.worker.run_scope`) and `ErrorReportInterceptor` (an exception escaping
 it to Sentry, `fact.worker.error_reports`).
 
@@ -24,6 +25,7 @@ from fact.worker.deployments import deployment_config
 from fact.worker.error_reports import ErrorReportInterceptor
 from fact.worker.heartbeats import HEARTBEAT_THROTTLE, HeartbeatInterceptor
 from fact.worker.loader import ProjectWorkflows
+from fact.worker.request_ids import RequestIdInterceptor
 from fact.worker.run_scope import RunScopeInterceptor
 from fact.worker.slots import SlotGate, Slots
 from temporalio import activity
@@ -80,6 +82,7 @@ def activity_workers(  # noqa: PLR0913 - the queues are keyword-only
     common: dict[str, Any] = {
         "deployment_config": deployment_config(project),
         "interceptors": [
+            RequestIdInterceptor(),
             HeartbeatInterceptor(),
             RunScopeInterceptor(project.project),
             ErrorReportInterceptor(project.project),

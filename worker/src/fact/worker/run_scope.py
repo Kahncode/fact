@@ -32,6 +32,7 @@ import httpx
 from fact.core.github import AppInfo, ETagCache, Installation, InstallationToken, github_client, split_full_name
 from fact.core.github.run_access import Access
 from fact.core.http_retry import WORKER_POLICY, AsyncRetryTransport
+from fact.core.request_ids import forward_request_id
 from fact.worker.run_github import GITHUB_API_URL, ApiGitHub
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
@@ -166,7 +167,12 @@ def run_http(
 ) -> httpx.AsyncClient:
     """Return the API client of a project's control activities: the acting run's token, retried as `api_http` is."""
     transport = transport or AsyncRetryTransport(WORKER_POLICY)
-    return httpx.AsyncClient(timeout=timeout_s, auth=RunAuth(tokens), transport=transport)
+    return httpx.AsyncClient(
+        timeout=timeout_s,
+        auth=RunAuth(tokens),
+        transport=transport,
+        event_hooks={"request": [forward_request_id(tokens.api_url)]},
+    )
 
 
 @dataclass(frozen=True)
