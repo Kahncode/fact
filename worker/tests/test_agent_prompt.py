@@ -20,7 +20,6 @@ from fact.core.conversation import InstructionDelivery, InstructionSource, StepI
 from fact.core.version import VERSION
 from fact.sdk import claude_code
 from fact.sdk import harness as harness_value
-from fact.worker.activities import agent_prompt
 from temporalio.exceptions import ApplicationError
 from temporalio.testing import ActivityEnvironment
 
@@ -91,16 +90,14 @@ async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
     assert harness.requests[0].prompt.endswith("---\n\nfrom other")
 
 
-async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(
-    env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(env: Env, tmp_path: Path) -> None:
     factory = tmp_path / "factory"
     (factory / ".fact" / "prompts").mkdir(parents=True)
     (factory / ".fact" / "prompts" / "repair.md").write_text("Repair $context against\n$sdk_api", encoding="utf-8")
     (factory / ".fact" / "prompts" / "repair.schema.json").write_text(
         json.dumps({"properties": {"notes": {"type": "string"}}}), encoding="utf-8"
     )
-    monkeypatch.setattr(agent_prompt, "FACTORY_HOME", factory)
+    env.base_root = factory  # the folder the factory project's version was loaded from
     harness = FakeHarness()
 
     tools = claude_code(tools=["Read", "Bash(git:*)"])

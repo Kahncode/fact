@@ -1,4 +1,4 @@
-"""`GET /version` (`public`, like `/health`; read-only): the API's version, for the workers following it and the UI's version line, and where the UI and runners report (`telemetry`)."""
+"""`GET /version` (`public`, like `/health`; read-only): the API's version, for the workers following it and the UI's version line, and where the UI and runners report (`telemetry`) and runners reach Temporal (`temporal`)."""
 
 from typing import Annotated
 
@@ -16,6 +16,6 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 
 @router.get("/version")
 async def get_version(request: Request, session: Session) -> VersionOut:
-    """Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry."""
+    """Return the API's fact version and factory SHA, every version with open runs, oldest first, its telemetry and public Temporal."""
     sha, fact_version = request.app.state.factory_version
     return await version(session, sha, fact_version, request.app.state.settings)

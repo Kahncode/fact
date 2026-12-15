@@ -2999,7 +2999,7 @@ export interface paths {
         };
         /**
          * Get Version
-         * @description Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.
+         * @description Return the API's fact version and factory SHA, every version with open runs, oldest first, its telemetry and public Temporal.
          */
         get: operations["get_version_api_v1_version_get"];
         put?: never;
@@ -5151,6 +5151,18 @@ export interface components {
             workflows: components["schemas"]["WorkflowOut"][];
         };
         /**
+         * PublicTemporalOut
+         * @description Temporal's public frontend, which a runner connects to over TLS with a Temporal JWT: public by design.
+         */
+        PublicTemporalOut: {
+            /** Address */
+            address: string;
+            /** Ca Cert */
+            ca_cert: string | null;
+            /** Server Name */
+            server_name: string | null;
+        };
+        /**
          * QueuedMessage
          * @description A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.
          */
@@ -7286,6 +7298,7 @@ export interface components {
             /** Open */
             open: components["schemas"]["OpenVersionOut"][];
             telemetry: components["schemas"]["TelemetryOut"];
+            temporal?: components["schemas"]["PublicTemporalOut"] | null;
         };
         /** VersionRepositories */
         "VersionRepositories-Input": {

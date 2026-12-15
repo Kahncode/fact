@@ -20,7 +20,6 @@ anything else is what `ls-remote` lists under that name (`refs/heads/`, `refs/ta
 import asyncio
 import os
 import re
-import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,14 +28,13 @@ from fact.core.config_files import ConfigError
 from fact.core.project_extends import FACT_DIR, STOCK, Extends, ExtendsConfig, read_extends
 from fact.core.refusals import RefusalClass
 from fact.core.settings import REPO_ROOT, Settings
-from fact.sdk.extends import ExtendsError, combine, combined_version, extract_tree
+from fact.sdk.extends import ExtendsError, combine, combined_version
+from fact.worker.base_store import BASES_SUBDIR, extracted, factory_repo, fresh, git, has_commit, init_bare, land
 from fact.worker.git_token import GITHUB_URL, push_config, redactor
 from fact.worker.host_git import run_git
 from fact.worker.load_errors import BASE as BASE_CAUSE
 from fact.worker.load_errors import IncompatibleProjectError, WorkflowLoadError, git_error
-from fact.worker.runners.workspace_files import make_writable_and_retry
 
-BASES_SUBDIR = Path("repos") / "bases"  # under `data_dir`: the runner's repository cache
 COMBINED_DIR = "fact-extends"  # in a home clone's `.git/`: each combined `.fact/`, by config version
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 
@@ -153,33 +151,28 @@ class Bases:
         self._extends[project] = extends
         sha = sha or await self.head(project, extends)
         repo = self._store / f"{_store_name(extends.repo)}.git"
-        if not await _has_commit(repo, sha):
+        if not await has_commit(repo, sha):
             await self._fetch(project, extends, repo, sha)
         tree = await self._tree(repo, sha, extends.path, extends.repo)
-        return BaseVersion(extends.repo, extends.ref, extends.path, sha, tree), await self._extracted(repo, tree)
+        return BaseVersion(extends.repo, extends.ref, extends.path, sha, tree), await extracted(self._store, repo, tree)
 
     async def _stock(self, factory: str) -> tuple[BaseVersion, Path]:
         if not _SHA.match(factory):
             msg = "the factory is not a git checkout, so `extends: stock` has no SHA: run fact from a pinned checkout"
             raise WorkflowLoadError(msg, refusal_class=RefusalClass.FACTORY, cause="stock", subject=STOCK)
-        repo = self._factory_root
-        if not await _has_commit(repo, factory):  # an installed runner: fetched once per SHA
-            repo = self._store / f"{STOCK}.git"
-            if not await _has_commit(repo, factory):
-                await _init(repo)
-                await _git(["fetch", "--quiet", "--depth", "1", self._factory_repository, factory], repo)
+        repo = await factory_repo(self._store, self._factory_root, self._factory_repository, factory)
         tree = await self._tree(repo, factory, FACT_DIR, STOCK)
-        return BaseVersion(STOCK, None, FACT_DIR, factory, tree), await self._extracted(repo, tree)
+        return BaseVersion(STOCK, None, FACT_DIR, factory, tree), await extracted(self._store, repo, tree)
 
     async def _fetch(self, project: str, extends: ExtendsConfig, repo: Path, sha: str) -> None:
         """Fetch the base's ref (or `sha` itself, when the ref moved on) into the store; keep it under `refs/fact/`."""
-        await _init(repo)
+        await init_bare(repo)
         url = self._remote_url(extends.repo)
         if not _SHA.match(extends.ref):
             await self._remote(project, extends.repo, ["fetch", "--quiet", url, extends.ref], repo)
-        if not await _has_commit(repo, sha):
+        if not await has_commit(repo, sha):
             await self._remote(project, extends.repo, ["fetch", "--quiet", url, sha], repo)
-        await _git(["update-ref", f"refs/fact/{sha}", sha], repo)
+        await git(["update-ref", f"refs/fact/{sha}", sha], repo)
 
     async def _remote(self, project: str, base: str, args: list[str], cwd: Path) -> str:
         """Run a git command reaching the base: with no credential first, then with the API's token for it."""
@@ -205,21 +198,6 @@ class Bases:
             raise IncompatibleProjectError(msg, cause=BASE_CAUSE, subject=name)
         return tree
 
-    async def _extracted(self, repo: Path, tree: str) -> Path:
-        """Return the base tree's folder, extracted once (to a folder of its own, then renamed: never half of one)."""
-        dest = self._store / "trees" / tree
-        if dest.is_dir():
-            return dest
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        partial = dest.with_name(f".{tree}.{os.getpid()}")
-        await asyncio.to_thread(_fresh, partial)
-        try:
-            await asyncio.to_thread(extract_tree, repo, tree, partial)
-        except ExtendsError as exc:
-            raise WorkflowLoadError(str(exc)) from exc
-        await asyncio.to_thread(_land, partial, dest)
-        return dest
-
 
 def _ref_sha(listing: str, extends: ExtendsConfig) -> str:
     """Return the SHA `ls-remote` lists for the ref: a branch, else a tag (peeled), else the exact ref name."""
@@ -231,41 +209,6 @@ def _ref_sha(listing: str, extends: ExtendsConfig) -> str:
             return sha
     msg = f"the base {extends.repo} has no ref {ref!r}: name a branch, a tag or a full SHA in `extends.ref`"
     raise IncompatibleProjectError(msg, cause=BASE_CAUSE, subject=extends.repo)
-
-
-async def _git(args: list[str], cwd: Path) -> str:
-    code, lines = await run_git(args, cwd)
-    if code != 0:
-        raise git_error(args, cwd, code, lines)
-    return "\n".join(lines)
-
-
-async def _has_commit(repo: Path, sha: str) -> bool:
-    if not repo.exists():  # noqa: ASYNC240 - one stat, instant
-        return False
-    code, _ = await run_git(["cat-file", "-e", f"{sha}^{{commit}}"], repo)
-    return code == 0
-
-
-async def _init(repo: Path) -> None:
-    if not (repo / "HEAD").exists():
-        repo.parent.mkdir(parents=True, exist_ok=True)
-        await _git(["init", "--quiet", "--bare", str(repo)], repo.parent)
-
-
-def _fresh(path: Path) -> None:
-    if path.exists():
-        shutil.rmtree(path, onexc=make_writable_and_retry)
-
-
-def _land(partial: Path, dest: Path) -> None:
-    """Rename `partial` to `dest`; another process's copy landed first: take it."""
-    try:
-        partial.rename(dest)
-    except OSError:
-        if not dest.is_dir():
-            raise
-        shutil.rmtree(partial, onexc=make_writable_and_retry)
 
 
 def extends_of(checkout: Path) -> Extends | None:
@@ -287,11 +230,11 @@ async def combined_checkout(checkout: Path, home_tree: str, base: BaseVersion, b
     if (root / FACT_DIR).is_dir():
         return root, version
     partial = root.with_name(f".{version}.{os.getpid()}")
-    await asyncio.to_thread(_fresh, partial)
+    await asyncio.to_thread(fresh, partial)
     try:
         await asyncio.to_thread(combine, checkout / FACT_DIR, base_dir, partial / FACT_DIR)
     except ExtendsError as exc:
         msg = f"base {base.repo} at {base.sha}: {exc}"
         raise IncompatibleProjectError(msg, cause=BASE_CAUSE, subject=base.repo) from exc
-    await asyncio.to_thread(_land, partial, root)
+    await asyncio.to_thread(land, partial, root)
     return root, version

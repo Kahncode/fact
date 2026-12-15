@@ -1,0 +1,7 @@
+# An installed runner needs only its pool tokens
+
+**What:** `GET /api/v1/version` gives Temporal's public frontend (`temporal`: address, certificate name, CA certificate), from the API's new setting `temporal.public`, and an installed `fact runner` connects with it unless its own settings name a `temporal.address`. `fact runner join` opens a TLS connection to it before it writes anything. An installed runner also serves `_factory`: its worker fetches the factory's commit into the bases store, as for `extends: stock`, and loads `factory/.fact` from it. The drainage check now reaches Temporal over TLS with a JWT when the settings say so. Version 0.24.1.
+
+**Why:** `join` wrote the API's URL and a token, and the runner then waited for Temporal at `localhost:7233`: a person had to copy an address, a port and a CA file that are public and that fact knows. And AI edit runs on the edited project's pool, so a runner refusing `_factory` made it fail there. The drainage check connected without TLS or a JWT, so a runner outside the cloud never learned that an old version had drained, and kept its workers.
+
+**Choices:** `/version` rather than `POST /runner/temporal-token`, since nothing in it is secret and `join` needs it before a runner exists. Shipping `factory/.fact` in the `fact-worker` wheel was rejected: its config version would need a second, hand-made tree hash, where a fetch gives git's own, so the build id is the same as a checkout's. A runner from a checkout keeps its explicit settings: its `fact.yaml` already names an address.

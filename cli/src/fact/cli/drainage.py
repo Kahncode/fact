@@ -3,13 +3,18 @@ Ask Temporal which worker deployment versions still need a worker.
 
 A version needs one while it is current or ramping (new runs go to it) or while its drainage status is `DRAINING`
 (runs are still pinned to it). One `DRAINED`, inactive or unknown to Temporal has nothing left to serve. Each version
-is asked in its project's namespace (`fact.core.temporal_namespaces`), its deployment named `wf-<project>`.
+is asked in its project's namespace (`fact.core.temporal_namespaces`), its deployment named `wf-<project>`. Temporal is
+reached as the workers reach it: over TLS and with a Temporal JWT when the settings say so (a runner outside the cloud),
+the JWT asked of the API for each check.
 """
 
 import asyncio
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 
+import httpx
 from fact.core.settings import Settings
+from fact.core.settings_sections import TemporalSettings
 from fact.core.temporal_namespaces import deployment_namespace
 from temporalio.api.deployment.v1 import WorkerDeploymentVersion
 from temporalio.api.enums.v1 import VersionDrainageStatus, WorkerDeploymentVersionStatus
@@ -18,9 +23,10 @@ from temporalio.api.workflowservice.v1 import (
     DescribeWorkerDeploymentVersionResponse,
 )
 from temporalio.client import Client
-from temporalio.service import RPCError, RPCStatusCode
+from temporalio.service import RPCError, RPCStatusCode, TLSConfig
 
-TIMEOUT_S = 10.0  # the whole check; the server is local
+TIMEOUT_S = 10.0  # the whole check
+JWT_PATH = "/api/v1/runner/temporal-token"
 Version = tuple[str, str]  # (deployment name, build id)
 SERVING = (
     WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT,
@@ -56,21 +62,44 @@ def in_namespace(base: Client, settings: Settings, version: Version) -> Client:
     return base if namespace == base.namespace else Client(**{**base.config(), "namespace": namespace})
 
 
-async def _in_use(settings: Settings, versions: Sequence[Version]) -> set[Version]:
-    base = await Client.connect(settings.temporal.address, namespace=settings.temporal.namespace)
+def _tls(temporal: TemporalSettings) -> TLSConfig | bool:
+    """Return the TLS the settings ask for, as the workers' (`fact.worker.client.tls_config`)."""
+    if not temporal.tls:
+        return False
+    ca = None if temporal.ca_cert is None else Path(temporal.ca_cert).expanduser().read_bytes()
+    return TLSConfig(server_root_ca_cert=ca, domain=temporal.server_name)
+
+
+async def _jwt(settings: Settings, headers: Mapping[str, str]) -> str:
+    async with httpx.AsyncClient(base_url=settings.api_url, headers=dict(headers), timeout=TIMEOUT_S) as http:
+        response = await http.post(JWT_PATH)
+        response.raise_for_status()
+        return response.json()["token"]
+
+
+async def _in_use(settings: Settings, versions: Sequence[Version], headers: Mapping[str, str]) -> set[Version]:
+    temporal = settings.temporal
+    jwt = await _jwt(settings, headers) if temporal.jwt else None
+    base = await Client.connect(temporal.address, namespace=temporal.namespace, tls=_tls(temporal), api_key=jwt)
     return {v for v in versions if await _needs_worker(in_namespace(base, settings, v), v)}
 
 
-def versions_in_use(settings: Settings, versions: Sequence[Version]) -> set[Version] | None:
-    """Return the versions that need a worker, or None when Temporal cannot tell (down, or an error)."""
+def versions_in_use(
+    settings: Settings, versions: Sequence[Version], *, headers: Mapping[str, str] | None = None
+) -> set[Version] | None:
+    """
+    Return the versions that need a worker, or None when Temporal cannot tell (down, or an error).
+
+    `headers`: the runner's credential (`fact.core.runner_auth.runner_headers`), which its Temporal JWT is asked with.
+    """
     if not versions:
         return set()
 
     async def check() -> set[Version]:
         async with asyncio.timeout(TIMEOUT_S):
-            return await _in_use(settings, versions)
+            return await _in_use(settings, versions, headers or {})
 
     try:
         return asyncio.run(check())
-    except RPCError, RuntimeError, OSError, TimeoutError:
+    except RPCError, RuntimeError, OSError, TimeoutError, httpx.HTTPError:
         return None

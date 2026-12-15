@@ -5207,6 +5207,44 @@
         "title": "ProjectWorkflows",
         "type": "object"
       },
+      "PublicTemporalOut": {
+        "description": "Temporal's public frontend, which a runner connects to over TLS with a Temporal JWT: public by design.",
+        "properties": {
+          "address": {
+            "title": "Address",
+            "type": "string"
+          },
+          "ca_cert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ca Cert"
+          },
+          "server_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Name"
+          }
+        },
+        "required": [
+          "address",
+          "server_name",
+          "ca_cert"
+        ],
+        "title": "PublicTemporalOut",
+        "type": "object"
+      },
       "QueuedMessage": {
         "description": "A message the person sent while a turn ran: held (one at most) until the turn and its checkpoint end.",
         "properties": {
@@ -11420,6 +11458,16 @@
           },
           "telemetry": {
             "$ref": "#/components/schemas/TelemetryOut"
+          },
+          "temporal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PublicTemporalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -20286,7 +20334,7 @@
     },
     "/api/v1/version": {
       "get": {
-        "description": "Return the API's fact version and factory SHA, every version with open runs, oldest first, and its telemetry.",
+        "description": "Return the API's fact version and factory SHA, every version with open runs, oldest first, its telemetry and public Temporal.",
         "operationId": "get_version_api_v1_version_get",
         "responses": {
           "200": {
