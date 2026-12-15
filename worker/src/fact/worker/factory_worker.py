@@ -19,6 +19,7 @@ from fact.core.logging import get_logger
 from fact.worker.factory_workflow import FireSchedule
 from fact.worker.heartbeats import HeartbeatInterceptor
 from fact.worker.loader import sandbox_runner
+from fact.worker.request_ids import RequestIdInterceptor
 from temporalio import activity
 from temporalio.client import Client
 from temporalio.exceptions import ApplicationError
@@ -54,7 +55,7 @@ def factory_worker(client: Client, api_url: str, http: httpx.AsyncClient) -> Wor
         workflows=[FireSchedule],
         workflow_runner=sandbox_runner(),
         activities=[FactoryActivities(api_url, http).fire_scheduled_task],
-        interceptors=[HeartbeatInterceptor()],
+        interceptors=[RequestIdInterceptor(), HeartbeatInterceptor()],
     )
 
 
