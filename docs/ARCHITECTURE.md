@@ -80,7 +80,7 @@ graph TD
 
 **Logging** (structlog over stdlib logging):
 
-- `configure_logging(env, level, *, gcp=False, extra_processors=())` once at process start (the API calls it in `create_app`); console renderer for `local`/`test` (colored when stdout is a TTY), JSON otherwise, to stdout. Safe to call again; the last call wins.
+- `configure_logging(env, level, *, gcp=False, extra_processors=())` once at process start (the API calls it in `create_app`); console renderer for `local`/`test` (colored when stdout is a TTY; its tracebacks never show local variables, which hold tokens), JSON otherwise, to stdout. Safe to call again; the last call wins.
 - JSON lines add the call site (file, function, line), decode bytes, and honor level filtering (`filter_by_level`). With `gcp=True`, `format_gcloud_logs` (`@core/src/fact/core/logging_gcp.py`) renames `event`/`level` to `message`/`severity` and folds `http_request`/`http_response` into `httpRequest` (method, url, status, latency, user agent, request size); bodies, query and headers stay as top-level `request_body`, `response_body`, `request_query` and `request_headers`.
 - stdlib records (uvicorn, temporalio) pass through the same processors.
 - `bind_run(run_id, step_id)` context manager binds ids to every line in scope.

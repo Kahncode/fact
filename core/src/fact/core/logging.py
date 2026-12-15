@@ -65,7 +65,11 @@ def configure_logging(
     console = AppEnv(env) in _CONSOLE_ENVS
     shared = _shared_processors()
     if console:
-        renderer: Processor = structlog.dev.ConsoleRenderer(colors=sys.stdout.isatty())
+        renderer: Processor = structlog.dev.ConsoleRenderer(
+            colors=sys.stdout.isatty(),
+            # no local variables, structlog's default: they hold tokens, and this output is kept in log files
+            exception_formatter=structlog.dev.RichTracebackFormatter(show_locals=False),
+        )
     else:
         shared += [structlog.processors.format_exc_info, structlog.processors.UnicodeDecoder(), _CALLSITE]
         if gcp:
