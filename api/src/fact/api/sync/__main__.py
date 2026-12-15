@@ -26,6 +26,7 @@ from fact.core.github.app import GitHubApp
 from fact.core.held_secrets import held_from_settings
 from fact.core.local_auth import auth_headers
 from fact.core.logging import configure_logging, get_logger
+from fact.core.request_ids import forward_request_id
 from fact.core.s3_artifacts import open_store
 from fact.core.settings import Settings, get_settings
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -96,7 +97,11 @@ async def one_pass(settings: Settings, max_seconds: float | None, log: BoundLogg
     try:
         seconds = max_seconds or settings.task_sync.max_seconds
         async with (
-            httpx.AsyncClient(base_url=settings.api_url, headers=auth_headers(settings)) as client,
+            httpx.AsyncClient(
+                base_url=settings.api_url,
+                headers=auth_headers(settings),
+                event_hooks={"request": [forward_request_id(settings.api_url)]},
+            ) as client,
             Forwarder(client) as forwarder,
         ):
             return await sync_and_start(_state(settings, engine, forwarder), app, Deadline(seconds))

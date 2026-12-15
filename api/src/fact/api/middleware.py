@@ -8,6 +8,7 @@ import uuid
 from fact.api.auth.policy import NO_STORE
 from fact.api.body_capture import BodyCapture, mask_headers, mask_query
 from fact.core.logging import get_logger
+from fact.core.request_ids import REQUEST_ID_HEADER, REQUEST_ID_KEY
 from fact.core.settings import AppEnv
 from fastapi import Request
 from fastapi.responses import JSONResponse
@@ -17,7 +18,6 @@ from structlog.contextvars import bound_contextvars
 
 log = get_logger(__name__)
 
-REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 _UNLOGGED_PATHS = frozenset({"/health"})
 # The runner's and the artifacts' byte paths (transcript and output uploads, presigned reads and writes, step output
@@ -94,7 +94,7 @@ class RequestIdMiddleware:
                 responded = time.perf_counter()
 
         start = time.perf_counter()
-        with bound_contextvars(request_id=request_id):
+        with bound_contextvars(**{REQUEST_ID_KEY: request_id}):
             try:
                 await self.app(scope, receive_capturing, send_with_id)
             except asyncio.CancelledError:

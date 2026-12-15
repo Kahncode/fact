@@ -106,3 +106,5 @@ Tokens never appear in logs or `repr()`; minting logs `github installation token
 ## HTTP retry
 
 `fact.core.http_retry` keeps the API's clients working while the API restarts (an upgrade). `AsyncRetryTransport` and `RetryTransport` wrap an httpx transport and retry with backoff (0.25 s doubling to 5 s) until a `RetryPolicy` budget has passed since the first attempt: on `ConnectError`/`ConnectTimeout` for any method, and on 502/503/504 only for a body that can be sent again (and, with `statuses_any_method=False`, only for idempotent methods). `WORKER_POLICY` (60 s, any method) is used by `fact.worker.client.api_http`; `CLI_POLICY` (5 s, idempotent methods only, so `POST /runs` is never resent after a 502) by the CLI's `api_client.make_client`.
+
+`fact.core.request_ids` carries the request id across fact's own services: `forward_request_id(api_url)` is the request hook of every long-lived async client of the API (the worker's `api_http` and `run_http`, the task sync's), sending the `request_id` bound in the log context as `X-Request-ID` to the API's origin alone, never to GitHub, Supabase or a presigned storage URL.
