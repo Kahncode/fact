@@ -26,8 +26,9 @@ SUMMARY_MAX = 2048
 TAIL_MAX = 4096
 
 
-def _git(*args: str, cwd: Path) -> None:
-    subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603, S607
+def _git(*args: str, cwd: Path) -> str:
+    done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)  # noqa: S603, S607
+    return done.stdout.strip()
 
 
 def _cmd(code: str) -> str:
@@ -115,9 +116,31 @@ async def test_check_step_is_named_after_its_check(  # noqa: PLR0913, PLR0917
 ) -> None:
     if repos > 1:  # a run with several repositories names the repository too
         handle = handle.model_copy(update={"repos": {**handle.repos, "acme/other": handle.root}})
-    await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "lint", stage_id="checks"))
+    await ActivityEnvironment().run(shell.shell_step, _input(run_id, handle, "lint", stage_id="lint"))
     steps = (await client.get(f"/api/v1/runs/{run_id}")).json()["steps"]
-    assert [s["name"] for s in steps if s["stage_id"] == "checks"] == [name]
+    assert [s["name"] for s in steps if s["stage_id"] == "lint"] == [name]
+
+
+@pytest.mark.parametrize(
+    ("code", "outcome", "commits"),
+    [
+        ("open('fixed.txt', 'w').close()", "passed", True),
+        ("open('fixed.txt', 'w').close(); raise SystemExit(1)", "failed_checks", True),  # what it could fix is kept
+        ("print('clean')", "passed", False),
+    ],
+)
+async def test_a_check_commits_its_fixes_whatever_its_outcome(  # noqa: PLR0913
+    shell: ShellActivities, run_id: str, handle: WorkspaceHandle, code: str, outcome: str, *, commits: bool
+) -> None:
+    clone = Path(handle.repos[FULL_NAME])
+    _write_repo_yaml(handle, lint=[code])
+    _git("commit", "-am", "config", cwd=clone)
+    result = await ActivityEnvironment().run(
+        shell.shell_step, _input(run_id, handle, "lint", commit_message="style: lint fixes")
+    )
+    assert result.outcome == outcome
+    assert ("fix_commit" in result.outputs) is commits
+    assert _git("log", "-1", "--format=%s", cwd=clone) == ("style: lint fixes" if commits else "config")
 
 
 async def test_failing_check_stops_and_keeps_output(
@@ -210,7 +233,7 @@ async def test_fact_check_runs_fact_sdk_check_in_the_clone(  # noqa: PLR0913, PL
     extra: str,
     command: list[str],
 ) -> None:
-    project = f"name: acme\nfact: '~0.23'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
+    project = f"name: acme\nfact: '~0.24'\nrepositories: [{{full_name: {FULL_NAME}, role: {role}}}]\n"
     project += extra
     (Path(handle.repos[FULL_NAME]) / ".fact" / "project.yaml").write_text(project, encoding="utf-8")
     runner = _RecordingRunner(settings)

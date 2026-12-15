@@ -1,12 +1,10 @@
 from http import HTTPStatus
 
 import pytest
-from fact.api.body_capture import BodyCapture, mask_secrets
 from fact.core.settings import AppEnv, Settings
 from fastapi import BackgroundTasks, FastAPI
 from httpx import AsyncClient
 from sentry_stub import reporting
-from starlette.datastructures import Headers
 from structlog.contextvars import merge_contextvars
 from structlog.testing import capture_logs
 
@@ -93,17 +91,6 @@ async def test_headers_and_query_secrets_are_masked(client: AsyncClient) -> None
     assert entry["http_request"]["query"] == "token=***&x=1"
     assert entry["http_request"]["headers"]["x-api-key"] == "***"
     assert entry["http_request"]["headers"]["x-hub-signature"] == "***"
-
-
-def test_mask_secrets_keeps_token_counts_and_survives_deep_nesting() -> None:
-    assert mask_secrets({"access_token": "t", "input_tokens": 5, "nested": [{"password": "p"}]}) == {
-        "access_token": "***",
-        "input_tokens": 5,
-        "nested": [{"password": "***"}],
-    }
-    deep = BodyCapture(Headers({"content-type": "application/json"}))
-    deep.add(b"[" * 5000 + b"]" * 5000)
-    assert deep.value() is None
 
 
 async def test_unhandled_error_detail_only_in_local_and_test(

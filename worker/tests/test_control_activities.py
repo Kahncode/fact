@@ -51,7 +51,7 @@ async def test_record_run_started_stores_the_manifest_in_run_detail(client: Asyn
 
     manifest = (await client.get(f"/api/v1/runs/{run_id}")).json()["manifest"]
     assert manifest == STANDARD.manifest()
-    assert {"id": "checks", "label": "Lint and test", "executor": "shell", "loops_to": "implement"} in manifest
+    assert {"id": "lint", "label": "Lint", "executor": "shell", "loops_to": "implement"} in manifest
 
 
 async def test_record_run_started_records_the_pinned_version(client: AsyncClient, run_id: str) -> None:

@@ -4,15 +4,21 @@ The `Checks` step type: run the checks in every repository, fix what fails, and 
 ```python
 class Standard(Workflow):
     implement = Agent("Implement", prompt="implement")
-    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
+    checks = Checks(["lint", "test"], fix=implement, max_fixes=3)
 ```
+
+Each check is a stage of its own, its id the check's name (`lint`, `test`, and `fact_check`, skipped unless the change
+touches `.fact/`), with its own attempts and status, looping back to `fix`'s stage. The loop is the declaration's: one fix
+limit, and its settings in the workflow file, under the attribute's name (`checks`).
 
 A call runs the loop from its three slots, each replaceable by passing a callable of the same shape:
 
-- `run` (`run_checks`): run every check in every repository; return the failures. When the change touches the home
+- `run` (`run_checks`): run every check in every repository, one check after the other, a failure stopping none; return
+  the failures. `lint` may fix what it can: what it changed is committed (`FIXES`) and pushed, so the next check runs on
+  it and only what it could not fix goes to `fix`. When the change touches the home
   repository's `.fact/`, it also runs `fact_check` there: `fact.sdk.check` on it (`fact.core.fact_check`). The
-  checks' results are kept for the PR description. A `Script` given as `script=Script(...)` (its stage the
-  `Checks` stage) is the whole check instead: run in the run's runner, it fails the check unless it passes, so code a
+  checks' results are kept for the PR description. A `Script` given as `script=Script(...)` (one stage, the
+  declaration's, with the script's label) is the whole check instead: run in the run's runner, it fails the check unless it passes, so code a
   repository brings (a `.fact/` not merged yet) is checked in the sandbox, never in a factory process.
 - `fix` (`fix_with_agent`): one fresh session at the `fix` agent's stage, with prompt `fix_prompt` and the failures
   as its context; it returns whether the session passed. A fix whose question a person stopped ends the run
@@ -41,7 +47,7 @@ with workflow.unsafe.imports_passed_through():
     from fact.core.enums import RunEndCause, StepExecutor, StepOutcome
     from fact.core.fact_check import FACT_CHECK
     from fact.core.gates import GateDecision
-    from fact.core.git_inputs import FactDirChangedInput
+    from fact.core.git_inputs import FactDirChangedInput, StepChangesInput
     from fact.core.step_inputs import Check, ShellStepInput
     from fact.core.types import StepResult, WorkspaceHandle
     from fact.sdk.asking import QUESTION_STAGE, need_of
@@ -49,12 +55,15 @@ with workflow.unsafe.imports_passed_through():
     from fact.sdk.failures import failure_context
     from fact.sdk.outcomes import RunEnded, needs_human, stage_end, step_ended
     from fact.sdk.script import Script
+    from fact.sdk.stages import ManifestStage
     from fact.sdk.step_defaults import resolve, timeout_s
     from fact.sdk.steps import Agent, Step, session_failed
 
 if TYPE_CHECKING:
     from fact.sdk.run import Run
 
+FIXES: dict[Check, str] = {"lint": "style: lint fixes"}  # the checks that may change files -> their commit's message
+LABELS: dict[Check, str] = {"lint": "Lint", "test": "Test", "build": "Build", FACT_CHECK: "Check .fact/"}
 SHELL_SLACK_S = 60  # on top of the check's own timeout, for reporting the step
 Failure = tuple[CheckResult, StepResult]
 RunSlot = Callable[["Checks", "Run"], Awaitable[list[Failure]]]
@@ -73,10 +82,16 @@ async def shell_step(run: Run, handle: WorkspaceHandle, stage_id: str, repo: str
         repo=repo,
         check=check,
         timeout_s=limit_s,
+        commit_message=FIXES.get(check, ""),
     )
     duration = timedelta(seconds=limit_s + SHELL_SLACK_S)
     result = await run.activity(SHELL_STEP, spec, StepResult, max_duration=duration)
     run.human.note_outcome(stage_id, spec.attempt, result.outcome)
+    fixed_from = result.outputs.get("fixed_from")
+    if isinstance(fixed_from, str):  # it committed its fixes: push them, and record them as the step's changes
+        changes = StepChangesInput(stage_id=stage_id, attempt=spec.attempt, since={repo: fixed_from})
+        await run.checkpoints.checkpoint(changes=changes)
+        result = await run.checkpoints.record_changes(result)
     return result
 
 
@@ -92,12 +107,12 @@ async def run_checks(checks: Checks, run: Run) -> list[Failure]:
     handle = await run.workspace()
     results: list[Failure] = []
     repos = list(handle.repos)
-    planned = [(repo, check) for repo in repos for check in checks.checks]
+    planned: list[tuple[str, Check]] = [(repo, check) for check in checks.checks for repo in repos]
     home = run.input.home_repo if run.input.home_repo in repos else next(iter(repos), None)
     if home is not None and await fact_dir_changed(run, handle, home):
         planned.append((home, FACT_CHECK))
     for repo, check in planned:
-        step = await shell_step(run, handle, checks.id, repo, check)
+        step = await shell_step(run, handle, check, repo, check)
         name = check if len(repos) == 1 else f"{check} ({repo})"
         results.append((CheckResult(name=name, outcome=step.outcome, summary=step.summary), step))
     run.check_results = [r for r, _ in results]
@@ -145,7 +160,10 @@ def stuck(checks: Checks, failures: list[Failure], fixes: int) -> str:
 async def ask_a_person(checks: Checks, run: Run, failures: list[Failure], fixes: int) -> str | None:
     """Ask at the `needs_human` gate (the default `on_exhausted` slot): approve loops again with its note, reject ends."""
     stuck_text = stuck(checks, failures, fixes)
-    details = {"summary": f"{stuck_text}. Approve to try again, reject to end the run.", "stage": checks.id}
+    details = {
+        "summary": f"{stuck_text}. Approve to try again, reject to end the run.",
+        "stage": checks.failed_stage(failures),
+    }
     answer = await run.human.gate(QUESTION_STAGE, details)
     if answer.decision != GateDecision.APPROVE:
         return None
@@ -153,14 +171,14 @@ async def ask_a_person(checks: Checks, run: Run, failures: list[Failure], fixes:
 
 
 class Checks(Step):
-    """Lint, test or any other `.fact/repo.yaml` check, looped with fix sessions; it loops back to its `fix` stage."""
+    """Lint, test or any other `.fact/repo.yaml` check, each its own stage, looped with fix sessions at the `fix` stage."""
 
     needs_workspace = True
+    shares_stages = True  # two `Checks` of a workflow may run the same check
 
     def __init__(  # noqa: PLR0913 - the step's options and its slots, each a keyword
         self,
-        label: str,
-        checks: Sequence[Check],
+        checks: Sequence[Check] = (),
         *,
         fix: Agent[Any] | FixSlot | None = None,
         max_fixes: int = 3,
@@ -170,6 +188,7 @@ class Checks(Step):
         script: Script[Any, Any] | None = None,
         needs_change: bool = True,
     ) -> None:
+        label = script.label if script is not None else "Checks"
         super().__init__(label, StepExecutor.SHELL, loops_to=fix if isinstance(fix, Agent) else None)
         self.checks = tuple(checks)
         self.fix = fix
@@ -187,6 +206,25 @@ class Checks(Step):
         super().__set_name__(owner, name)
         if self.script is not None:
             self.script.name_if_unnamed(name)
+
+    @property
+    def entry_id(self) -> str:
+        """The first check's stage, where the loop starts; a `Script`'s is the declaration's own."""
+        return self.checks[0] if self.checks and self.script is None else self.id
+
+    def entries(self) -> list[ManifestStage]:
+        """Return a stage per check and the framework's `fact_check`; a `Script`'s is the declaration's own."""
+        (own,) = super().entries()
+        if self.script is not None or not self.checks:
+            return [own]
+        names = dict.fromkeys((*self.checks, FACT_CHECK))
+        return [ManifestStage(name, LABELS.get(name, name), own.executor, own.loops_to) for name in names]
+
+    def failed_stage(self, failures: Sequence[Failure]) -> str:
+        """Return the stage of the first failure: its check's (`lint`, or `lint (repo)` with several repositories)."""
+        names = [check.name.split(" ", 1)[0] for check, _ in failures]
+        own = {entry.id for entry in self.entries()}
+        return next((name for name in names if name in own), self.entry_id)
 
     def max_fixes_on(self, run: Run) -> int:
         """Return the fix limit: the workflow file's `max_fixes` for this stage, else the declaration's."""
@@ -216,7 +254,8 @@ class Checks(Step):
             if instructions is None:
                 limit = self.max_fixes_on(run)
                 cause = RunEndCause.OUT_OF_ATTEMPTS if fixes >= limit else RunEndCause.NOT_PASSED
-                raise needs_human(stuck(self, failures, fixes), end=stage_end(run, self.id, cause, limit))
+                stage = self.failed_stage(failures)
+                raise needs_human(stuck(self, failures, fixes), end=stage_end(run, stage, cause, limit))
 
     async def _until_green(self, run: Run, instructions: str) -> tuple[list[Failure], int]:
         """Run the checks, fixing up to `max_fixes` times; return the failures left (none once green) and the fixes."""

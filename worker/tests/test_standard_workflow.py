@@ -82,8 +82,8 @@ async def test_green_path() -> None:
     assert labeled.change_set.classification.route == "auto_merge"
     assert [(s.stage_id, s.attempt, s.check) for s in fakes.of(SHELL_STEP)] == [
         ("setup", 1, "setup"),
-        ("checks", 1, "lint"),
-        ("checks", 2, "test"),
+        ("lint", 1, "lint"),
+        ("test", 1, "test"),
     ]
     (described,) = fakes.of(DESCRIBE_CHANGE_SET)
     assert (described.title, described.summary) == (IMPLEMENT_TITLE, "implement done")  # never learn's
@@ -117,7 +117,8 @@ async def test_two_failures_then_green() -> None:
     fix = fakes.of(AGENT_STEP)[1]
     assert "### test: `pytest` exited with 1" in fix.context
     assert "FAILED test_widget" in fix.context
-    assert [s.attempt for s in checks(fakes)] == [1, 2, 3, 4, 5, 6]  # three rounds of lint and test
+    rounds = [(stage, n) for n in (1, 2, 3) for stage in ("lint", "test")]
+    assert [(s.stage_id, s.attempt) for s in checks(fakes)] == rounds  # each check its own stage, an attempt a round
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
 
 
@@ -126,7 +127,7 @@ async def test_exhausted_checks_ask_a_person_who_ends_the_run() -> None:
     result, _ = await run_standard(fakes, "run-exhausted")
 
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
-    assert (gate.stage, gate.details["stage"]) == ("needs_human", "checks")
+    assert (gate.stage, gate.details["stage"]) == ("needs_human", "test")
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert result.prs == []
     assert "test" in result.summary
@@ -154,7 +155,7 @@ async def test_a_fix_that_does_not_pass_asks_saying_how_many_fixes_ran() -> None
     result, _ = await run_standard(fakes, "run-fix-blocked")
 
     (gate,) = fakes.gates(RECORD_GATE_OPENED)
-    assert (gate.stage, gate.details["stage"]) == ("needs_human", "checks")
+    assert (gate.stage, gate.details["stage"]) == ("needs_human", "test")
     assert "after 1 fix session:" in gate.details["summary"]
     assert result.outcome == RunOutcome.NEEDS_HUMAN
     assert "after 1 fix session:" in result.summary

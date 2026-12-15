@@ -45,6 +45,7 @@ class Stage:
     needs_workspace = False
     needs_runner = False
     asks = False  # its sessions may ask a person: the asking stages join the manifest
+    shares_stages = False  # its stages may be another such declaration's too (two `Checks` running `test`): listed once
 
     def __init__(
         self,
@@ -80,9 +81,14 @@ class Stage:
             raise RuntimeError(msg)
         return self._id
 
+    @property
+    def entry_id(self) -> str:
+        """The id of the first stage it adds to the manifest, where a loop back to it goes."""
+        return self.id
+
     def entries(self) -> list[ManifestStage]:
         """Return the manifest entries this declaration adds."""
-        target = self.loops_to.id if isinstance(self.loops_to, Stage) else self.loops_to
+        target = self.loops_to.entry_id if isinstance(self.loops_to, Stage) else self.loops_to
         return [ManifestStage(self.id, self.label, self.executor, target)]
 
     def __repr__(self) -> str:
@@ -98,6 +104,7 @@ class StageGroup:
         self.needs_workspace = needs_workspace
         self.needs_runner = False
         self.asks = any(s.asks for s in self.stages)
+        self.shares_stages = False
 
     def entries(self) -> list[ManifestStage]:
         return [e for s in self.stages for e in s.entries()]
@@ -125,6 +132,7 @@ def derive_manifest(
     stage may ask a person.
     """
     entries: list[ManifestStage] = []
+    shared: set[str] = set()
     in_runner = prepared = asks = False
     for declaration in declared:
         if (declaration.needs_runner or declaration.needs_workspace) and not in_runner:
@@ -134,7 +142,11 @@ def derive_manifest(
             entries += [e for s in workspace for e in s.entries()]
             prepared = True
         asks = asks or declaration.asks
-        entries += declaration.entries()
+        added = declaration.entries()
+        if declaration.shares_stages:
+            added = [e for e in added if e.id not in shared]
+            shared.update(e.id for e in added)
+        entries += added
     if asks:
         entries += [e for s in asking for e in s.entries()]
     _check(entries)

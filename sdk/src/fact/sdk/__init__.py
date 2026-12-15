@@ -8,7 +8,7 @@ It is the one module of fact a project workflow imports (`python -m fact.sdk.che
 class Standard(Workflow):
     harness = claude_code(model="opus")  # every agent step's, unless the step names its own
     implement = Agent("Implement", prompt="implement")
-    checks = Checks("Lint and test", ["lint", "test"], fix=implement, max_fixes=3)
+    checks = Checks(["lint", "test"], fix=implement, max_fixes=3)
     deploy = Script("Deploy preview", run=["uv", "run", ".fact/steps/deploy.py"], input=DeployIn, output=DeployOut)
     ship = ChangeSet(ci_fix=Agent("Fix CI", prompt="fix_ci"), max_ci_fixes=2, on_green="merge")
 

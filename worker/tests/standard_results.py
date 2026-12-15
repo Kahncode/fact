@@ -28,7 +28,7 @@ def finished_end(fakes: Calls) -> RunEnd | None:
 
 
 def checks(fakes: Calls) -> list[ShellStepInput]:
-    return [s for s in fakes.of(SHELL_STEP) if s.stage_id == "checks"]
+    return [s for s in fakes.of(SHELL_STEP) if s.check != "setup"]
 
 
 def change_set_states(fakes: Calls) -> list[str | None]:

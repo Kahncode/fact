@@ -3,7 +3,8 @@ Run the checks a change needs: `.fact/repo.yaml`'s `lint` and `test`, the Checks
 
     uv run python scripts/check.py [lint|test] [--paths PATH ...]
 
-No mode runs both. The changed paths are the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked
+No mode runs both. `lint` fixes what it can (ruff, ESLint, Prettier) before the checks that only report; the run's lint
+step commits those fixes. CI's own lint never fixes. The changed paths are the diff of `origin/<default branch>...HEAD` plus uncommitted and untracked
 files (`--paths` gives them instead); `plan` maps them to commands the way CI's `paths` job does, so a change that is
 only docs runs nothing and a change to one package runs its tests and its dependents'. CI runs the full suite on every
 PR (`.github/workflows/ci.yaml`); this is the quick local pass before it, never a replacement.
@@ -97,13 +98,14 @@ def _test_targets(paths: list[str], exists: Callable[[str], bool]) -> list[str] 
 
 def lint_commands(paths: list[str]) -> list[Command]:
     commands: list[Command] = []
+    lengths: list[Command] = []
     if not all(is_docs(path) for path in paths):
-        # no code file over 300 lines (AGENTS.md, Quality gates), whatever the change touches
-        commands.append(uv("python", "scripts/file_lengths.py"))
+        # no code file over 300 lines (AGENTS.md, Quality gates), whatever the change touches; last, on the fixed files
+        lengths.append(uv("python", "scripts/file_lengths.py"))
     if any(is_python(path) for path in paths):
         commands += [
-            uv("ruff", "check", "--no-fix", "."),  # pyproject.toml's `fix = true` would fix a violation and pass
-            uv("ruff", "format", "--check", "."),
+            uv("ruff", "check", "--fix", "."),
+            uv("ruff", "format", "."),
             uv("lint-imports"),
             uv("python", "scripts/docs_inert.py"),
         ]
@@ -113,8 +115,8 @@ def lint_commands(paths: list[str]) -> list[Command]:
                 uv("python", "-m", "fact.sdk.check", "factory/.fact"),
             ]
     if any(is_web(path) for path in paths):
-        commands += [pnpm("lint"), pnpm("typecheck")]
-    return commands
+        commands += [pnpm("lint:fix"), pnpm("format"), pnpm("typecheck")]
+    return commands + lengths
 
 
 def test_commands(paths: list[str], exists: Callable[[str], bool]) -> list[Command]:

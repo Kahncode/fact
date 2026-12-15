@@ -103,7 +103,7 @@ async def test_a_resolution_that_breaks_the_checks_ends_the_run_unpushed() -> No
     assert len(fakes.of(OPEN_CHANGE_SET)) == 1
     last_check = checks(fakes)[-1].attempt
     assert finished_end(fakes) == RunEnd(
-        stage="checks", attempt=last_check, limit=MAX_FIX_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
+        stage="test", attempt=last_check, limit=MAX_FIX_ATTEMPTS, cause=RunEndCause.OUT_OF_ATTEMPTS
     )
 
 
