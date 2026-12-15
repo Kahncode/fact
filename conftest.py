@@ -8,7 +8,9 @@ With `FACT_TEST_DATABASE_URL` set (a Postgres server URL whose user may create d
 """
 
 import asyncio
+import logging
 import os
+import shutil
 import sys
 import tempfile
 import uuid
@@ -18,10 +20,13 @@ from pathlib import Path
 import asyncpg
 import boto3
 import pytest
-from fact.core import betterleaks, secrets
+import structlog
+from fact.core import betterleaks, migrate, secrets
 from fact.core.db import render
+from fact.core.logging import QUIET_LIBRARIES
 from fact.core.migrate import upgrade
 from fact.core.settings_sections import S3Settings
+from filelock import FileLock
 from moto.server import ThreadedMotoServer
 from pydantic import SecretStr
 from sqlalchemy import URL, make_url
@@ -45,6 +50,9 @@ if _temp_root.name != TEMP_ROOT_NAME:
 TESTING = str(Path(__file__).parent / "testing")
 if TESTING not in sys.path:
     sys.path.insert(0, TESTING)
+
+# `--shard K/N` runs one part of the suite, as CI's test jobs do; `--store-durations` refreshes the table it splits by
+pytest_plugins = ["shard"]
 
 TEST_DATABASE_VAR = "FACT_TEST_DATABASE_URL"
 
@@ -84,6 +92,59 @@ async def _postgres_template() -> AsyncIterator[str | None]:
     await asyncio.to_thread(upgrade, template)
     yield template.database
     await _drop(server, template)
+
+
+def _sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    root = tmp_path_factory.getbasetemp()
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        root = root.parent  # the run's folder, which holds each worker's own
+    path = root / "sqlite-at-head" / "fact.db"
+    with FileLock(root / "sqlite-at-head.lock"):
+        if not path.is_file():
+            path.parent.mkdir(exist_ok=True)
+            partial = path.with_name("partial.db")
+            partial.unlink(missing_ok=True)  # a worker killed while migrating
+            upgrade(f"sqlite+aiosqlite:///{partial.as_posix()}")
+            partial.replace(path)
+    return path
+
+
+@pytest.fixture(scope="session")
+def sqlite_at_head(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """
+    Return a SQLite database migrated to head, for a test's app to copy: built once per run, not once per process.
+
+    Under xdist every worker shares it: the first migrates while the others wait on its lock. Each worker migrating
+    its own at the same time (about 80 migrations, each a disk sync) took 30 to 60 s on CI's 2-CPU Windows runner,
+    inside its first test's 60 s timeout, which then killed the worker.
+    """
+    return _sqlite_at_head(tmp_path_factory)
+
+
+@pytest.fixture(autouse=True)
+def _new_sqlite_starts_at_head(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Start a new SQLite factory DB that `migrate.upgrade` takes to head (the API's start) from `sqlite_at_head`'s copy.
+
+    The upgrade still runs, and finds nothing to do. From an empty file, the migrations took over a minute on CI's
+    Windows runner: past the test's 60 s timeout, whose end then hung the shard until the job's limit.
+    """
+    migrate_to = migrate.upgrade
+
+    def upgrade_from_copy(url: URL | str, revision: str = "head") -> None:
+        parsed = make_url(url)
+        if (
+            revision == "head"
+            and parsed.get_backend_name() == "sqlite"
+            and parsed.database not in (None, "", ":memory:")
+        ):
+            path = Path(parsed.database)
+            if not path.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(_sqlite_at_head(tmp_path_factory), path)
+        migrate_to(url, revision)
+
+    monkeypatch.setattr(migrate, "upgrade", upgrade_from_copy)
 
 
 @pytest.fixture
@@ -166,6 +227,28 @@ def _preinstalled_betterleaks() -> Path:
         " run `uv run python -I core/src/fact/core/betterleaks.py .tools` once"
     )
     raise betterleaks.BetterleaksError(msg)
+
+
+@pytest.fixture(autouse=True)
+def _restore_logging() -> Iterator[None]:
+    """
+    Give each test the logging it found: the root logger's handlers and level, the quiet libraries' levels, structlog.
+
+    The app (`create_app`) and the worker roles call `configure_logging`, which puts a DEBUG console handler on the
+    root logger. Left there, a later test in the same process renders every log line with it, and one a Temporal
+    workflow writes (a failure, with its traceback) can take longer than the workflow's 2 s deadlock limit, so the
+    workflow retries until the test times out.
+    """
+    root = logging.getLogger()
+    handlers, level = root.handlers[:], root.level
+    quiet = {name: logging.getLogger(name).level for name in QUIET_LIBRARIES}
+    config = structlog.get_config()
+    yield
+    root.handlers[:], root.level = handlers, level
+    for name, quiet_level in quiet.items():
+        logging.getLogger(name).setLevel(quiet_level)
+    structlog.configure(**config)
+    structlog.contextvars.clear_contextvars()
 
 
 @pytest.fixture(autouse=True, scope="session")

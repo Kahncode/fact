@@ -1,23 +1,9 @@
 import json
 import logging
-from collections.abc import Iterator
 
 import pytest
-import structlog
-from fact.core.logging import QUIET_LIBRARIES, bind_run, configure_logging, get_logger
+from fact.core.logging import bind_run, configure_logging, get_logger
 from fact.core.settings import AppEnv, Settings
-
-
-@pytest.fixture(autouse=True)
-def _restore_logging() -> Iterator[None]:
-    root = logging.getLogger()
-    handlers, level = root.handlers[:], root.level
-    yield
-    root.handlers[:], root.level = handlers, level
-    for name in QUIET_LIBRARIES:
-        logging.getLogger(name).setLevel(logging.NOTSET)
-    structlog.reset_defaults()
-    structlog.contextvars.clear_contextvars()
 
 
 def _lines(capsys: pytest.CaptureFixture[str]) -> list[dict[str, object]]:

@@ -12,7 +12,6 @@ from fact.api.routers.project_settings import forget_workflows
 from fact.core.db import database_url
 from fact.core.github.permissions import MAINTAINERS
 from fact.core.local_auth import auth_headers
-from fact.core.migrate import upgrade
 from fact.core.settings import CONFIG_VAR, REPO_ROOT, Settings, reset_settings
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -120,11 +119,9 @@ class NoTemporal:
 
 
 @pytest.fixture(scope="session")
-def sqlite_template(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Migrate a SQLite database to head once, for `app` to copy: a migration costs seconds a test."""
-    path = tmp_path_factory.mktemp("sqlite-template") / "fact.db"
-    upgrade(f"sqlite+aiosqlite:///{path.as_posix()}")
-    return path
+def sqlite_template(sqlite_at_head: Path) -> Path:
+    """Return a SQLite database at head for `app` to copy, migrated once per run (the root `sqlite_at_head`)."""
+    return sqlite_at_head
 
 
 @pytest.fixture

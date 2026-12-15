@@ -5,7 +5,7 @@ Fail on any tracked code file over 300 lines (AGENTS.md, Critical rules, Quality
 
 The limit is for code people write: tracked `.py`, `.ts`, `.tsx`, `.js` and `.css` files, the generated ones AGENTS.md
 exempts left out (`GENERATED`). It prints one line per file over the limit, `path: N lines (limit 300)`, and exits 1;
-with none it prints nothing and exits 0. CI's `check` and `web` jobs and `scripts/check.py lint` run it.
+with none it prints nothing and exits 0. CI's `lint`, `web` and `site` jobs and `scripts/check.py lint` run it.
 """
 
 from __future__ import annotations

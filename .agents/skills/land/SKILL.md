@@ -20,8 +20,8 @@ authorization to merge; nothing else is (the built-in `/ship` and `/steward` nev
 
 ## 2. Check locally
 
-Be optimistic and cheap: run only what the change touches, and CI runs the rest (`check`, `postgres`, `web`), so
-nothing is paid for twice. **Never run the full suite** (`uv run pytest` with no path, or every package's tests).
+Be optimistic and cheap: run only what the change touches, and CI runs the rest (`lint`, `test`, `test-windows`,
+`postgres`, `web`), so nothing is paid for twice. **Never run the full suite** (`uv run pytest` with no path, or every package's tests).
 Look at `git status` and `git diff --stat`, then all of this must pass before committing:
 
 - Python (`*.py`, `pyproject.toml`, `uv.lock`, `.fact/`): `uv run ruff check . --fix`, `uv run ruff format .` and

@@ -185,7 +185,7 @@ with the `default` namespace registered), `api` (the pre-deploy migrations, then
 
 **Deploys** (`docs/spec/19-cloud.md`, Upgrades; until 1.0, a version bump is a deploy): CI's `deploy` job runs on a
 push to `main` that moves the version in the root `pyproject.toml` (a patch included; `scripts/deploy_changes.py`
-compares it with the commit before the push), once every CI job but `check-windows` is green (a Windows-only failure
+compares it with the commit before the push), once every CI job but the Windows tests (`test-windows`) is green (a Windows-only failure
 turns `main` red but never holds a deploy). It applies `.railway/railway.py`, then deploys the pushed commit
 (`railway redeploy --commit`, `scripts/railway_deploy.py`) to `api` and `sync`, and to `control-worker`, `temporal`,
 `temporal-ui` and `cloudflared` only when what their image is built from changed since the commit the API runs (`IMAGE_SOURCES`); Railway builds it

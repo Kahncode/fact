@@ -7,8 +7,6 @@ from pathlib import Path
 
 import pytest
 from fact.api.app import create_app
-from fact.core import migrate
-from fact.core.db import database_url
 from fact.core.local_auth import auth_headers
 from fact.core.models import Project
 from fact.core.runner_settings import RunnerPool, RunnerSettings
@@ -67,19 +65,9 @@ def settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Settin
 
 
 @pytest.fixture(scope="session")
-def migrated_db(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """Migrate the schema once; each test starts its app from a copy."""
-    config = tmp_path_factory.mktemp("template") / "fact.yaml"
-    data_dir = config.parent / "data"
-    config.write_text(f"data_dir: {data_dir.as_posix()}\n", encoding="utf-8")
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setenv(CONFIG_VAR, str(config))
-        reset_settings()
-        template = Settings()
-        template.db_path.parent.mkdir(parents=True, exist_ok=True)
-        migrate.upgrade(database_url(template))
-        reset_settings()
-    return template.db_path
+def migrated_db(sqlite_at_head: Path) -> Path:
+    """Return the schema at head, migrated once per run (the root `sqlite_at_head`); each test copies it."""
+    return sqlite_at_head
 
 
 @pytest.fixture
