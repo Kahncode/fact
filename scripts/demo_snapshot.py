@@ -134,8 +134,20 @@ def _build(work: Path, options: Options, scrubber: Scrubber) -> Outcome:
     return Outcome(emptied, counts, idle, report)
 
 
+def _final_scan(work: Path, scrubber: Scrubber) -> None:
+    found = scan_bundle(work, DATABASE, scrubber)
+    if found.by_rule:
+        lines = "\n".join(found.lines())
+        msg = f"the finished bundle still holds what the scrub looks for, so it was deleted:\n{lines}"
+        raise SnapshotError(msg)
+
+
 def make_bundle(options: Options, *, after_scrub: Callable[[Path], None] | None = None) -> Outcome:
-    """Write the bundle at `options.out`, or raise `SnapshotError` leaving none; `after_scrub` sees it before the scan."""
+    """
+    Write the bundle at `options.out`, or raise `SnapshotError` leaving none; `after_scrub` sees it before the scan.
+
+    The final scan reads the work folder before it is renamed to `options.out`, so a bundle there has passed it.
+    """
     _check(options)
     secrets.use_binary(_find_betterleaks(options.data_dir))
     held = held_from_env(options.env_file)
@@ -146,16 +158,15 @@ def make_bundle(options: Options, *, after_scrub: Callable[[Path], None] | None 
         outcome = _build(work, options, scrubber)
         if after_scrub is not None:
             after_scrub(work)
+        _final_scan(work, scrubber)  # before the rename: only a scanned bundle reaches `--out`
         work.rename(options.out)
+    except secrets.SecretsError as exc:
+        remove(work)
+        msg = f"betterleaks failed, so no bundle was written: {exc}"
+        raise SnapshotError(msg) from exc
     except BaseException:
         remove(work)
         raise
-    found = scan_bundle(options.out, DATABASE, scrubber)
-    if found.by_rule:
-        remove(options.out)
-        lines = "\n".join(found.lines())
-        msg = f"the finished bundle still holds what the scrub looks for, so it was deleted:\n{lines}"
-        raise SnapshotError(msg)
     return outcome
 
 

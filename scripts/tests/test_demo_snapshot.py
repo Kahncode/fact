@@ -13,9 +13,11 @@ if str(SCRIPTS) not in sys.path:
 if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
+import demo_snapshot  # noqa: E402
 from demo_factory import AT, EMAIL, ENV_SECRET, TOKEN, UNLISTED, USER, Factory, contents, make_factory  # noqa: E402
 from demo_snapshot import Options, Outcome, make_bundle  # noqa: E402
 from demo_snapshot_tables import SnapshotError  # noqa: E402
+from fact.core.secrets import SecretsError  # noqa: E402
 
 EDITS = """
 leave_out:
@@ -135,5 +137,22 @@ def test_a_secret_planted_after_the_scrub_deletes_the_bundle(tmp_path: Path) -> 
 
     with pytest.raises(SnapshotError, match="deleted"):
         make_bundle(_options(factory, edits, out), after_scrub=plant)
+    assert not out.exists()
+    assert list(out.parent.iterdir()) == []
+
+
+def test_a_failing_final_scan_leaves_no_bundle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    factory = make_factory(tmp_path)
+    edits = tmp_path / "edits.yaml"
+    edits.write_text("leave_out: []\nstage: []\n", encoding="utf-8")
+    out = tmp_path / "out" / "bundle"
+
+    def fail(*_: object) -> None:
+        msg = "betterleaks timed out"
+        raise SecretsError(msg)
+
+    monkeypatch.setattr(demo_snapshot, "scan_bundle", fail)
+    with pytest.raises(SnapshotError, match="no bundle was written"):
+        make_bundle(_options(factory, edits, out))
     assert not out.exists()
     assert list(out.parent.iterdir()) == []
