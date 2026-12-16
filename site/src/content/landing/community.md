@@ -5,7 +5,7 @@ discord:
   cta: { label: Join the Discord, link: discord, primary: true }
 list:
   title: Keep me posted
-  body: Release notes and blog posts. Hosted access is coming soon.
+  body: Release notes, blog posts, and news of the hosted factory, now in private beta.
   label: Email
   placeholder: you@example.com
   button: Keep me posted

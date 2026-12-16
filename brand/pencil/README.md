@@ -16,6 +16,10 @@ original here as `<name>.png` or `<name>.jpg`, run `uv run scripts/pencil_masks.
 fails once so you add the masks) and commit the source with its masks. A background that is not flat, or an accent
 that is not one clear green, splits badly: re-roll rather than retouch.
 
+`brand/avatar.png` (1024 x 1024, square, never cropped round) is fact's picture on other services: the GitHub App and
+the Discord bot. It is the logomark's two masks filled with the light theme's `ink` and `sage` on `paper`: render it
+again and upload it there when the logomark or one of those tokens changes.
+
 ## Meta prompt
 
 ```text

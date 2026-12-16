@@ -1,20 +1,18 @@
 ---
 // "Fighting AI slop": the copy and the shepherd illustration; the lead-in, then the taped cards, one per practice,
-// two by two, a card about something not built yet stamped "soon".
+// two by two.
 import { z } from "astro/zod";
 import { IllustrationSlot, landing } from "../../lib/copy";
 import Illustration from "../Illustration.astro";
 import NoteCard from "../NoteCard.astro";
 import Section from "../Section.astro";
-import Soon from "../Soon.astro";
 import SectionHeading from "../SectionHeading.astro";
 
 const Practice = z.object({
   title: z.string(),
   eyebrow: z.string(),
-  soon: z.string(),
   lead: z.string(),
-  cards: z.array(z.object({ title: z.string(), body: z.string(), soon: z.boolean().optional() })),
+  cards: z.array(z.object({ title: z.string(), body: z.string() })),
   illustration: IllustrationSlot,
 });
 const { data, Content } = await landing("practice", Practice);
@@ -44,10 +42,7 @@ const looks = [
         const look = looks[i % looks.length] ?? looks[0];
         return (
           <NoteCard tilt={look?.tilt ?? 0} tapes={look ? [look.tape] : []} class="p-4">
-            <b class="mb-1 block font-heading text-base font-semibold">
-              {card.title}
-              {card.soon && <Soon label={data.soon} class="ml-1.5" />}
-            </b>
+            <b class="mb-1 block font-heading text-base font-semibold">{card.title}</b>
             <p class="text-sm leading-5 text-ink/90">{card.body}</p>
           </NoteCard>
         );
