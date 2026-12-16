@@ -49,6 +49,8 @@ Send each as `SUBJECT: ...`. The first word is the file name.
 - **signpost** (nothing here): A wooden signpost with two blank arrow boards pointing opposite ways and one single question mark floating above it. No writing on the boards. ACCENT: a sage disc behind the post.
 - **boat** (no run yet): A paper boat on calm water, with three simple gulls flying overhead. ACCENT: a sage disc low behind the boat, like a sun on the horizon.
 
+**cups** (below, the landing page's community section) is also the app's: no chat open, or a new one.
+
 ## Subjects: the landing page
 
 - **logomark** (the logo, and the template for any daily variant: change only the head, keep the pose): The head and neck of a calm cyborg woman in side profile, facing right. Her face is human and serene, eyes half closed. The back of her skull opens into fine mechanical detail: panel seams, a small circular port where the ear would be, and thin cables flowing back like hair. Very light hatching. ACCENT: a sage disc behind the head like a setting sun, slightly off-centre.

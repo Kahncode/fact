@@ -50,6 +50,56 @@ test("a chat opens beside the list, its conversation and composer there", async 
   await expect(page.getByRole("list", { name: "Chats" })).toBeVisible();
 });
 
+test("an open chat fills the window between its two sidebars, each resizable and remembered", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await page.goto("/projects/demo/chats");
+  await page.getByRole("button", { name: /Rename the queue states/ }).click();
+
+  const send = page.getByRole("button", { name: "Send", exact: true });
+  await expect(send).toBeInViewport(); // the composer is docked, whatever the conversation's length
+  const plan = await page.getByRole("region", { name: "Plan" }).boundingBox();
+  const right = await page.evaluate(() => document.body.offsetWidth); // less the scrollbar's gutter
+  expect((plan?.x ?? 0) + (plan?.width ?? 0)).toBe(right);
+  expect((plan?.y ?? 0) + (plan?.height ?? 0)).toBe(900); // down to its bottom
+
+  // the arrows move each splitter: right widens the left sidebar and narrows the right one
+  const sidebars = [
+    { name: "Resize the chat list", by: 32 },
+    { name: "Resize the side panel", by: -32 },
+  ];
+  const widths: string[] = [];
+  for (const { name, by } of sidebars) {
+    const handle = page.getByRole("separator", { name });
+    const width = String(Number(await handle.getAttribute("aria-valuenow")) + by);
+    await handle.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(handle).toHaveAttribute("aria-valuenow", width);
+    widths.push(width);
+  }
+  await page.reload();
+  for (const [index, { name }] of sidebars.entries()) {
+    await expect(page.getByRole("separator", { name })).toHaveAttribute(
+      "aria-valuenow",
+      widths[index] ?? "",
+    );
+  }
+});
+
+test("a long message grows the composer's field up to its limit, Send still in view", async ({
+  page,
+}) => {
+  await page.goto("/projects/demo/chats/new");
+  const field = page.getByRole("textbox", { name: "Message" });
+  const empty = (await field.boundingBox())?.height ?? 0;
+  await field.fill("a line\n".repeat(100));
+  const grown = (await field.boundingBox())?.height ?? 0;
+  expect(grown).toBeGreaterThan(empty * 2);
+  expect(grown).toBeLessThanOrEqual(720 * 0.4 + 1);
+  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeInViewport();
+});
+
 test("Home's Chats lists every project's chats, and New chat asks which project", async ({
   page,
 }) => {
