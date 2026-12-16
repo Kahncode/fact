@@ -1,10 +1,12 @@
 ---
 title: Get in touch.
+card: Keep me posted
 discord:
-  title: Discord
+  title: On Discord
+  body: Come and talk to us. Ask how fact works, say what it should do next, or tell us what's broken.
   cta: { label: Join the Discord, link: discord, primary: true }
 list:
-  title: Keep me posted
+  title: By email
   body: Release notes, blog posts, and news of the hosted factory, now in private beta.
   label: Email
   placeholder: you@example.com
