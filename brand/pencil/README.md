@@ -21,6 +21,12 @@ the Discord bot. It is the logomark's two masks filled with the light theme's `i
 again and upload it there when the logomark or one of those tokens changes. `web/public/brand/avatar.png`, the app's
 favicon, is the same picture at 500 x 500; the site builds its own from the masks (`site/src/pages/favicon.svg.ts`).
 
+`brand/share.html` draws `site/src/assets/share.png` (1200 x 630), the picture a link to `sofact.dev` unfurls to: the
+logomark, the hero's headline and the start of its lede, from the site's tokens and fonts (`pnpm install` in `site/`
+first). When one of those changes, render it again from the repository root with any Chromium: `chrome --headless
+--allow-file-access-from-files --hide-scrollbars --window-size=1200,630 --screenshot=<absolute path to share.png>
+<file:// URL of brand/share.html>`.
+
 ## Meta prompt
 
 ```text
