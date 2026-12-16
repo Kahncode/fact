@@ -28,7 +28,7 @@ The look of `sofact.dev` (`docs/spec/20-site.md`, Look). It is the web app's des
 - **Dot grid:** `dot-grid`, an absolute layer of faint graph dots fading towards the edges, inside a `relative` section.
 - **Split** (`split`, `split-rev`): copy and picture side by side (1 : 1.15), copy right with `split-rev`; one column below 900 px.
 - **Section heading** (`SectionHeading`): the mono uppercase eyebrow in `sage-ink`, the title in Fraunces at 32-48 px (36-64 px `display`), words to underline named by the copy (`mark`).
-- **Copy apart from layout:** every word comes from `src/content/landing/`, every link from `src/data/links.yaml`, every figure from `src/data/facts.json`, every number of a sample widget from `src/samples/landing.yaml`. A component types none.
+- **Copy apart from layout:** every word comes from `src/content/landing/`, every link from `src/data/links.yaml`, every figure from `src/data/facts.json` (the proof section's brought up to date by `/api/figures`), every number of a sample widget from `src/samples/landing.yaml`. A component types none.
 - **Reduced motion:** under `prefers-reduced-motion` nothing animates; strokes show finished and the wall of runs stands still.
 - **Below 900 px** the hero's right side (the wall, the cards) is hidden and the hero stacks; splits go to one column; the pencil draws no arrows.
 
