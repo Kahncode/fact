@@ -5,8 +5,6 @@ Needs the `temporal` CLI (dev server): the time-skipping test server has no Work
 """
 
 import asyncio
-import shutil
-import uuid
 from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from pathlib import Path
@@ -16,14 +14,15 @@ import httpx
 import pytest
 import temporal_server
 from fact.cli import drainage
+from fact.core.activity_contract import workflow_queue
 from fact.core.settings import Settings
+from fact.core.temporal_namespaces import project_namespace
 from temporalio import workflow
 from temporalio.api.workflowservice.v1 import SetWorkerDeploymentCurrentVersionRequest
 from temporalio.client import Client, WorkflowHandle
 from temporalio.common import VersioningBehavior, WorkerDeploymentVersion
 from temporalio.worker import UnsandboxedWorkflowRunner, Worker, WorkerDeploymentConfig
 
-TEMPORAL = shutil.which("temporal")
 # drainage is checked every few minutes by default; the test cannot wait that long
 FAST_DRAINAGE = [
     "--dynamic-config-value",
@@ -77,11 +76,12 @@ async def _until(predicate: Callable[[], Awaitable[bool]]) -> None:
             await asyncio.sleep(0.5)
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_an_old_version_needs_a_worker_until_its_last_run_ends() -> None:
-    queue = f"wf-drain-{uuid.uuid4().hex[:8]}"
+    queue = workflow_queue("drain")
     old, new = (queue, "old"), (queue, "new")
-    env_cm = await temporal_server.start_local(dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE)
+    # a project's versions are in its own namespace, where the check looks for them
+    namespace = project_namespace(Settings().temporal, "drain")
+    env_cm = await temporal_server.start_local(namespace=namespace, dev_server_extra_args=FAST_DRAINAGE)
     async with env_cm as env, AsyncExitStack() as stack:
         settings = Settings(temporal={"address": env.client.service_client.config.target_host})
         await stack.enter_async_context(_worker(env.client, queue, "old"))

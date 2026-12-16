@@ -5,23 +5,22 @@ Needs the `temporal` CLI (dev server): the time-skipping test server has no Work
 """
 
 import asyncio
-import shutil
 import uuid
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import pytest
 import temporal_server
 from fact.core.activity_contract import (
     NOTIFY,
     RECORD_RUN_FINISHED,
     RECORD_RUN_STARTED,
     REPORT_STATUS,
+    WRITE_HANDOFF,
     machine_queue,
     runner_queue,
 )
-from fact.core.activity_inputs import NotifyInput, ReportStatusInput, RunFinishedInput, RunStartedInput
+from fact.core.activity_inputs import HandoffInput, NotifyInput, ReportStatusInput, RunFinishedInput, RunStartedInput
 from fact.core.enums import RunOutcome
 from fact.core.types import RunInput, RunResult, Task
 from fact.worker.activity_workers import activity_workers
@@ -37,7 +36,6 @@ from temporalio.common import VersioningBehavior
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.worker import Worker
 
-TEMPORAL = shutil.which("temporal")
 CURRENT = WorkerDeploymentVersionStatus.WORKER_DEPLOYMENT_VERSION_STATUS_CURRENT
 PINNED = """
 from temporalio import workflow
@@ -92,10 +90,14 @@ class Build:
             self._record(NOTIFY, self.name)
             return 1
 
-        return [record_started, record_finished, report_status, notify]
+        @activity.defn(name=WRITE_HANDOFF)
+        async def write_handoff(note: HandoffInput) -> str:  # noqa: ARG001
+            self._record(WRITE_HANDOFF, self.name)
+            return ""
+
+        return [record_started, record_finished, report_status, notify, write_handoff]
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path) -> None:
     project, home_sha = f"pin-{uuid.uuid4().hex[:8]}", "c" * 40
     workflows_dir = tmp_path / ".fact" / "workflows"
@@ -106,9 +108,7 @@ async def test_run_is_pinned_and_runs_its_activities_on_its_build(tmp_path: Path
     other = ProjectWorkflows(project, "acme/home", home_sha, tmp_path, version_id("e" * 40, home_sha), workflows)
     builds = {current.version: Build(current.version), other.version: Build(other.version)}
 
-    env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
-    )
+    env_cm = await temporal_server.start_local(data_converter=pydantic_data_converter)
     async with env_cm as env, AsyncExitStack() as stack:
         # both builds poll `control`; only `current` runs the project's workflows
         workers = [
@@ -152,7 +152,6 @@ def _workflow_worker(client: object, project: ProjectWorkflows) -> Worker:
     )
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_two_generations_each_run_their_own_runs_activities(tmp_path: Path) -> None:
     """Generation A's waiting run ends on A once B is current and B's runs start on B, all on one `control` queue."""
     project, home_a, home_b = f"gen-{uuid.uuid4().hex[:8]}", "a" * 40, "b" * 40
@@ -167,9 +166,7 @@ async def test_two_generations_each_run_their_own_runs_activities(tmp_path: Path
     )
     builds = {gen_a.version: Build(gen_a.version), gen_b.version: Build(gen_b.version)}
 
-    env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
-    )
+    env_cm = await temporal_server.start_local(data_converter=pydantic_data_converter)
     async with env_cm as env, AsyncExitStack() as stack:
         for gen in (gen_a, gen_b):
             for worker in [
@@ -210,7 +207,6 @@ async def _noop() -> None:
     return None
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_a_new_version_is_made_current_while_the_old_runner_polls_its_queues(tmp_path: Path) -> None:
     """The new generation's runner starts only after its version is current: the old runner's queues do not block."""
     project, home = f"run-{uuid.uuid4().hex[:8]}", "c" * 40
@@ -222,9 +218,7 @@ async def test_a_new_version_is_made_current_while_the_old_runner_polls_its_queu
     new = ProjectWorkflows(project, "acme/home", home, tmp_path, version_id("e" * 40, home), workflows)
     runner_queues = {runner_queue(project), machine_queue(project, "pc")}
 
-    env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL
-    )
+    env_cm = await temporal_server.start_local(data_converter=pydantic_data_converter)
     async with env_cm as env, AsyncExitStack() as stack:
         old_workers = [
             _workflow_worker(env.client, old),

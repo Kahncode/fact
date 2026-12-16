@@ -175,6 +175,8 @@ jobs:
       # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
       # never downloads it
       - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
+      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
+      - run: uv run --no-project python -I testing/temporal_cli.py .tools
       # 4 xdist workers on the runner's 2 CPUs: the tests wait mostly on subprocesses (git) and the disk, not the CPU.
       # pytest-timeout fails a single deadlocked test after 60 s (pyproject.toml), but only once the test's thread is
       # back in Python: a test stuck past 120 s (in native code, say) gets every thread's stack dumped to the log by
@@ -210,6 +212,8 @@ jobs:
       # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
       # never downloads it
       - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
+      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
+      - run: uv run --no-project python -I testing/temporal_cli.py .tools
       # As `test`'s, with Windows' slower tests: a shard's pytest takes 3.5 to 4 min (more shards rather than a longer
       # cap keep the run within 10 min); `--durations=30` names the slowest tests in the log.
       - run: uv run pytest -n 4 --shard ${{ matrix.shard }}/${{ strategy.job-total }} --durations=30 -o faulthandler_timeout=120
@@ -243,6 +247,8 @@ jobs:
       # the pinned betterleaks, checked against its SHA-256, where the tests' scans find it (conftest.py): a test
       # never downloads it
       - run: uv run --no-project python -I core/src/fact/core/betterleaks.py .tools
+      # the pinned Temporal CLI, the same way, where testing/temporal_server.py finds its dev server
+      - run: uv run --no-project python -I testing/temporal_cli.py .tools
       - run: uv run pytest core/tests api/tests
         timeout-minutes: 10
 

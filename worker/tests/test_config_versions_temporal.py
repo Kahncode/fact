@@ -25,7 +25,7 @@ from temporalio.client import Client
 from temporalio.contrib.pydantic import pydantic_data_converter
 from temporalio.service import RPCError, RPCStatusCode
 from temporalio.worker import Worker
-from test_pinned_run import PINNED, TEMPORAL, Build
+from test_pinned_run import PINNED, Build
 
 FACTORY = "d" * 40
 # Temporal checks a version's drainage every few minutes, after a grace period for visibility: a second here
@@ -104,7 +104,6 @@ def _ops(
     )
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_the_old(tmp_path: Path) -> None:
     project, sha_a, sha_b = f"cfg-{uuid.uuid4().hex[:8]}", "a" * 40, "b" * 40
     versions = {sha: _version(project, tmp_path, sha) for sha in (sha_a, sha_b)}
@@ -113,7 +112,7 @@ async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_
     head = [sha_a]
 
     env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
+        data_converter=pydantic_data_converter, dev_server_extra_args=FAST_DRAINAGE
     )
     async with env_cm as env:
         manager = ConfigVersions(_ops(env.client, builds, versions, head), watch=lambda: True)
@@ -156,7 +155,6 @@ async def test_a_new_config_version_takes_new_runs_while_an_earlier_run_ends_on_
     assert [name for name, _ in ran_new].count(RECORD_RUN_FINISHED) == 1
 
 
-@pytest.mark.skipif(TEMPORAL is None, reason="the temporal CLI is not on PATH")
 async def test_a_deleted_project_has_its_workers_stopped_and_its_deployment_deleted(tmp_path: Path) -> None:
     project = f"del-{uuid.uuid4().hex[:8]}"
     old, current = (_version(project, tmp_path, sha) for sha in ("a" * 40, "b" * 40))
@@ -164,7 +162,7 @@ async def test_a_deleted_project_has_its_workers_stopped_and_its_deployment_dele
     registry = {project: current.home}
 
     env_cm = await temporal_server.start_local(
-        data_converter=pydantic_data_converter, dev_server_existing_path=TEMPORAL, dev_server_extra_args=FAST_DRAINAGE
+        data_converter=pydantic_data_converter, dev_server_extra_args=FAST_DRAINAGE
     )
     async with env_cm as env:
         ops = _ops(env.client, builds, {}, [current.home_sha], registry)
