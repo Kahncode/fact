@@ -21,6 +21,7 @@ from pathlib import Path
 import psutil
 from fact.cli.supervisor import Changes, DetachError, ignore_stop_signals
 from fact.cli.use import PinError, changed, current_pin
+from fact.core.process_records import process_alive
 from fact.core.settings import Settings
 
 RESTART = 75  # the supervising `fact dev`'s exit code asking its launcher to run it again from the current pin
@@ -101,7 +102,7 @@ class SelfRestart:
         if now < self._next:
             return None
         self._next = now + CHECK_INTERVAL_S
-        if self._watch and (self._launcher is None or not self._launcher.is_running()):
+        if self._watch and (self._launcher is None or not process_alive(self._launcher)):
             msg = "the fact command that launched this one is gone: exiting"
             raise DetachError(msg, 0)
         try:

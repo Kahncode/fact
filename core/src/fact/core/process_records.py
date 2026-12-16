@@ -6,6 +6,7 @@ started when recorded (within `START_TIME_TOLERANCE_S`), so a reused pid is neve
 """
 
 import json
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -49,11 +50,31 @@ def find_process(record: ProcessRecord) -> psutil.Process | None:
         proc = psutil.Process(record.pid)
         if abs(proc.create_time() - record.started) > START_TIME_TOLERANCE_S:
             return None
-        if proc.status() == psutil.STATUS_ZOMBIE:
-            return None
     except psutil.Error:
         return None
-    return proc
+    return proc if process_alive(proc) else None
+
+
+def process_alive(proc: psutil.Process) -> bool:
+    """
+    Return whether `proc` is alive: unless psutil says it is not running, it is a zombie, or (Windows only) it exited.
+
+    On Windows psutil counts an exited process as running while its pid is listed, which it is while any handle to it
+    is open, and there is no zombie status to catch it: only waiting tells. Never waits elsewhere, where it would reap
+    a child of ours whose exit code its `Popen` still has to read.
+    """
+    try:
+        if not proc.is_running() or proc.status() == psutil.STATUS_ZOMBIE:
+            return False
+        if sys.platform == "win32":
+            try:
+                proc.wait(timeout=0)
+            except psutil.TimeoutExpired:
+                return True
+            return False
+    except psutil.Error:
+        return False
+    return True
 
 
 def live_records(directory: Path) -> dict[str, ProcessRecord]:
