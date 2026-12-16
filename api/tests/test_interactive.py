@@ -207,7 +207,7 @@ async def _signed_in(app: FastAPI, supabase_id: str, identity: Identity, **user:
         project_id = await session.scalar(select(Project.id).where(Project.name == "open"))
         session.add(ProjectAccess(user_id=row.id, project_id=project_id, role="member", checked_at=now))
         user_id = row.id
-    cookie = app.state.auth.sessions.issue(replace(identity, user_id=user_id))
+    cookie = app.state.auth.sessions.issue(replace(identity, user_id=user_id, supabase_id=supabase_id))
     headers = cookie_headers(cookie, origin="http://test")
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 

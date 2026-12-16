@@ -102,7 +102,7 @@ async def _person(app: FastAPI, name: str) -> AsyncClient:
         user = User(supabase_id=name, factory_admin=True, created_at=T0)
         session.add(user)
         await session.flush()
-        cookie = app.state.auth.sessions.issue(Identity(user_id=user.id))
+        cookie = app.state.auth.sessions.issue(Identity(user_id=user.id, supabase_id=user.supabase_id))
     headers = {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers)
 

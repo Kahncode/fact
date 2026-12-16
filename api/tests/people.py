@@ -28,7 +28,7 @@ async def person(
             project_id = await session.scalar(select(Project.id).where(Project.name == project))
             session.add(ProjectAccess(user_id=user.id, project_id=project_id, role=role, checked_at=now))
         user_id = user.id
-    return app.state.auth.sessions.issue(Identity(user_id=user_id))
+    return app.state.auth.sessions.issue(Identity(user_id=user_id, supabase_id=name))
 
 
 async def admin_cookie(app: FastAPI) -> str:

@@ -59,5 +59,9 @@ async def sign_in_locally(request: Request) -> RedirectResponse:
         user = await local_user(session, datetime.now(UTC))
         await session.commit()
     response = RedirectResponse("/", status_code=HTTPStatus.SEE_OTHER)
-    set_cookie(response, request, request.app.state.auth.sessions.issue(Identity(user_id=user.id)))
+    set_cookie(
+        response,
+        request,
+        request.app.state.auth.sessions.issue(Identity(user_id=user.id, supabase_id=user.supabase_id)),
+    )
     return response

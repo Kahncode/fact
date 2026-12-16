@@ -20,7 +20,7 @@ resolved it (`load_access`), never GitHub.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from types import MappingProxyType
@@ -68,6 +68,8 @@ class Viewer:
     principal: Principal
     pools: frozenset[str] | None = None  # a runner's pool tokens' pools (`<project>/<pool>`); None: any
     user_id: int | None = None  # a signed-in person's (`fact.core.access_models.User`)
+    supabase_id: str | None = None  # their account's (`users.supabase_id`), which their `users` row must have
+    cookie: bool = False  # a person by the session cookie, a session only while a `users` row has both ids
     factory_admin: bool = False  # a person's `users.factory_admin`
     roles: Mapping[int, AccessRole] = field(default=NO_ROLES, hash=False, compare=False)
     internal: frozenset[int] = field(default=frozenset(), hash=False, compare=False)
@@ -132,11 +134,23 @@ def lists_unaddressed(viewer: Viewer) -> bool:
     return is_factory_admin(viewer)
 
 
-async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta) -> Viewer:
-    """Return the person `viewer` with their factory admin flag and the roles that count now; any other as it is."""
-    if viewer.principal is not Principal.USER or viewer.user_id is None:
+async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta) -> Viewer | None:
+    """
+    Return the person `viewer` with their factory admin flag and the roles that count now; any other as it is.
+
+    None when no `users` row has both the person's ids (`user_id` and `supabase_id`): a session cookie of an account
+    unknown here, or of a row that is now another account's, which never gets that row's flag or roles.
+    """
+    if viewer.principal is not Principal.USER:
         return viewer
-    admin = bool(await session.scalar(select(User.factory_admin).where(User.id == viewer.user_id)))
+    if viewer.user_id is None or viewer.supabase_id is None:
+        return None
+    user = (
+        await session.execute(select(User.supabase_id, User.factory_admin).where(User.id == viewer.user_id))
+    ).first()
+    if user is None or user.supabase_id != viewer.supabase_id:
+        return None
+    admin = bool(user.factory_admin)
     internal = Project.organization.has(Organization.name == FACTORY_ORGANIZATION)
     query = (
         select(ProjectAccess)
@@ -150,11 +164,4 @@ async def load_access(session: AsyncSession, viewer: Viewer, max_age: timedelta)
         for row in await session.scalars(query)
         if (role := effective_role(row, now, max_age)) is not None
     }
-    return Viewer(
-        viewer.principal,
-        pools=viewer.pools,
-        user_id=viewer.user_id,
-        factory_admin=admin,
-        roles=MappingProxyType(roles),
-        internal=frozenset(owned),
-    )
+    return replace(viewer, factory_admin=admin, roles=MappingProxyType(roles), internal=frozenset(owned))

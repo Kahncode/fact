@@ -7,15 +7,19 @@ is served by an `httpx.MockTransport`, so no Supabase is reached.
 
 import time
 from collections.abc import AsyncIterator, Callable
+from datetime import UTC, datetime
 from http import HTTPStatus
 
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from fact.api.auth.authenticator import AuthConfigError, authenticator
-from fact.api.auth.session import COOKIE
+from fact.api.auth.session import COOKIE, Identity
+from fact.core.access_models import User
 from fact.core.settings import Settings
+from fastapi import FastAPI
 from httpx import AsyncClient
+from people import cookie_headers, person
 from supabase_env import ISSUER, KID, SECRET, hosted_api, prod, token
 
 
@@ -108,6 +112,64 @@ async def test_logout_clears_the_cookie(hosted: tuple[AsyncClient, list[str]]) -
     assert response.headers["set-cookie"].startswith(f'{COOKIE}=""')
     assert COOKIE not in client.cookies
     assert (await client.get("/api/v1/auth/session")).status_code == HTTPStatus.UNAUTHORIZED
+
+
+@pytest.fixture
+async def factory(settings: Settings) -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
+    """Run a production API with the test Supabase project; yield it and its client."""
+    async with hosted_api(prod(settings)) as (app, client):
+        yield app, client
+
+
+async def _stale(app: FastAPI, case: str) -> str:
+    """Return a validly signed, unexpired cookie that names no known account, as `case` says how."""
+    async with app.state.sessions() as session, session.begin():
+        other = User(supabase_id="sb-root", factory_admin=True, created_at=datetime.now(UTC))
+        session.add(other)
+        await session.flush()
+    identity = {
+        "no identity": Identity(),  # issued before the cookie carried who signed in
+        "no user id": Identity(supabase_id="sb-ada"),
+        "no account": Identity(user_id=other.id),  # issued before the cookie carried the account
+        "no users row": Identity(user_id=other.id + 1000, supabase_id="sb-ada"),
+        "another account's row": Identity(user_id=other.id, supabase_id="sb-ada"),  # a recreated `users` table
+    }[case]
+    return app.state.auth.sessions.issue(identity)
+
+
+STALE = ["no identity", "no user id", "no account", "no users row", "another account's row"]
+
+
+@pytest.mark.parametrize("case", STALE)
+async def test_a_cookie_of_an_unknown_account_is_refused_and_never_gets_another_accounts_access(
+    factory: tuple[FastAPI, AsyncClient], case: str
+) -> None:
+    app, client = factory
+    headers = cookie_headers(await _stale(app, case), "https://fact.example")
+    for path in ["/api/v1/auth/session", "/api/v1/projects", "/api/v1/admin/halt"]:
+        assert (await client.get(path, headers=headers)).status_code == HTTPStatus.UNAUTHORIZED, path
+    assert (await client.get("/api/v1/version", headers=headers)).status_code == HTTPStatus.OK  # public: anonymous
+    logout = await client.post("/api/v1/auth/logout", headers=headers)  # sign-out still clears it
+    assert logout.status_code == HTTPStatus.NO_CONTENT
+    assert logout.headers["set-cookie"].startswith(f'{COOKIE}=""')
+
+
+async def test_signing_in_again_replaces_a_stale_cookie(factory: tuple[FastAPI, AsyncClient]) -> None:
+    app, client = factory
+    stale = cookie_headers(await _stale(app, "no account"))
+    exchange = {**stale, "Authorization": f"Bearer {token(sub='sb-ada')}"}  # the browser still sends the old one
+    response = await client.post("/api/v1/auth/session", headers=exchange)
+    assert response.status_code == HTTPStatus.NO_CONTENT
+    fresh = cookie_headers(client.cookies[COOKIE])
+    client.cookies.clear()
+    assert (await client.get("/api/v1/auth/session", headers=fresh)).json()["factory_admin"] is True
+
+
+async def test_a_known_person_with_no_role_keeps_their_session(factory: tuple[FastAPI, AsyncClient]) -> None:
+    app, client = factory
+    headers = cookie_headers(await person(app, "sb-nobody"))
+    assert (await client.get("/api/v1/auth/session", headers=headers)).status_code == HTTPStatus.OK
+    assert (await client.get("/api/v1/projects", headers=headers)).json() == []
 
 
 def test_supabase_without_a_session_secret_does_not_start(settings: Settings) -> None:
