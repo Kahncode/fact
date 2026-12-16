@@ -25,7 +25,7 @@ FILES = frozenset({"conftest.py"})
 EXEMPT = frozenset({"core/src/fact/core/process_records.py"})  # where `process_alive` is
 RULE = "use fact.core.process_records.process_alive"
 # the zombie status split, so this file never matches itself
-CALL = re.compile(r"\.is_running\(|pid_exists\(|STATUS_" + r"ZOMBIE|os\.kill\([^,()]+,\s*0\s*\)")
+CALL = re.compile(r"\.is_running\(|pid_exists\(|STATUS_" + r"ZOMBIE|os\.kill\(.+,\s*0\s*\)")
 
 
 def is_checked(path: str) -> bool:

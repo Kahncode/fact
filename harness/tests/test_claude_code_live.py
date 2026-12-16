@@ -195,7 +195,8 @@ async def test_teardown_stops_every_live_claude_of_the_workspace(live: Live) -> 
 
     assert end_all(live.cwd) == [record.pid]
 
-    assert await _ended(live, relay)
+    assert not process_alive(relay)  # the stop waited for the relay to end
+    assert not any(live_dir(live.cwd).glob("*.json"))
 
 
 async def test_a_turn_of_another_launch_stops_the_live_claude_and_resumes(
@@ -207,8 +208,7 @@ async def test_a_turn_of_another_launch_stops_the_live_claude_and_resumes(
 
     result = await live.turn("split it")
 
-    await _wait_end(relay)
-    assert not process_alive(relay)  # stopped: a new one took the turn
+    assert not process_alive(relay)  # stopped before the new one started
     assert (result.end, result.answer) == ("answered", {"turn": 1})
     assert "--resume" in live.starts()[1]["argv"]
 

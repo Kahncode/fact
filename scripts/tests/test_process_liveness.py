@@ -14,6 +14,7 @@ CALLS = [
     "psutil.pid_" + "exists(pid)",
     "proc.status() == psutil.STATUS_" + "ZOMBIE",
     "os.kill(proc.pid, " + "0)",
+    "os.kill(int(pid), " + "0)",
 ]
 
 
