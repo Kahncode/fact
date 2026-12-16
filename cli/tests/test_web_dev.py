@@ -10,6 +10,7 @@ import pytest
 import typer
 from fact.cli import web_dev
 from fact.cli.use import PinError
+from fact.core.process_records import process_alive
 
 WAIT_S = 10.0
 SLEEPER = [sys.executable, "-c", "import time; time.sleep(60)"]
@@ -53,8 +54,7 @@ def test_the_child_and_what_it_started_end_with_the_block() -> None:
         tree = [proc, *proc.children(recursive=True)]
         assert len(tree) > 1
 
-    _, alive = psutil.wait_procs(tree, timeout=WAIT_S)
-    assert alive == []
+    assert not any(process_alive(p) for p in tree)  # the block's end waited for the tree's
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the kill-on-close job object is Windows only")
@@ -66,13 +66,14 @@ def test_the_child_dies_when_the_process_that_started_it_is_killed() -> None:
             print(popen.pid, flush=True)
             time.sleep(60)
         """)
-    started = subprocess.Popen([sys.executable, "-c", holder], stdout=subprocess.PIPE, text=True)  # noqa: S603
-    try:
-        assert started.stdout is not None
-        child = psutil.Process(int(started.stdout.readline()))
-        started.kill()  # no cleanup runs: only the job object can end the child
-        started.wait(timeout=WAIT_S)
-        _, alive = psutil.wait_procs([child], timeout=WAIT_S)
-        assert alive == []
-    finally:
-        started.kill()
+    with subprocess.Popen([sys.executable, "-c", holder], stdout=subprocess.PIPE, text=True) as started:  # noqa: S603
+        try:
+            assert started.stdout is not None
+            child = psutil.Process(int(started.stdout.readline()))
+            started.kill()  # no cleanup runs: only the job object can end the child
+            started.wait(timeout=WAIT_S)
+            psutil.wait_procs([child], timeout=WAIT_S)  # Windows ends it once the job's last handle closed
+            assert not process_alive(child)
+        finally:
+            started.kill()
+            started.wait(timeout=WAIT_S)

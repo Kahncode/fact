@@ -74,7 +74,7 @@ def test_a_restarted_supervisor_adopts_the_live_children(run_dir: RunDir) -> Non
 
 def test_stale_records_are_removed_and_their_process_started_again(run_dir: RunDir) -> None:
     dead = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead.wait()
+    dead.wait(timeout=15)
     me = psutil.Process()
     run_dir.write("a", ProcessRecord("a", "source", dead.pid, time.time(), None, SLEEPER))
     run_dir.write("b", ProcessRecord("b", "source", me.pid, me.create_time() - 100, None, SLEEPER))  # a reused pid
@@ -89,7 +89,7 @@ def test_stale_records_are_removed_and_their_process_started_again(run_dir: RunD
         assert set(run_dir.records()) == {"a", "b"}
     finally:
         sup.stop_all()
-    assert me.is_running()  # the process that reused the pid was left alone
+    assert process_alive(me)  # the process that reused the pid was left alone
 
 
 def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -> None:
@@ -103,7 +103,7 @@ def test_an_adopted_child_running_another_command_is_replaced(run_dir: RunDir) -
     new.start_missing()
 
     try:
-        assert not old_proc.is_running()
+        assert not process_alive(old_proc)  # `adopt` waited for its end
         assert run_dir.records()["api"].build == "abc123"
     finally:
         new.stop_all()
@@ -152,7 +152,7 @@ def test_detaching_leaves_every_child_running(run_dir: RunDir, started: list[psu
     records = run_dir.records()
     started.extend(psutil.Process(r.pid) for r in records.values())
     assert sorted(records) == ["a", "b"]
-    assert all(p.is_running() for p in started)  # for the next `fact dev` to adopt
+    assert all(process_alive(p) for p in started)  # for the next `fact dev` to adopt
 
 
 def test_a_graceful_child_stops_on_its_stop_file(run_dir: RunDir, capsys: pytest.CaptureFixture[str]) -> None:

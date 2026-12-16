@@ -23,8 +23,11 @@ import signal
 import socket
 import subprocess
 import sys
+import time
 from pathlib import Path
 
+import psutil
+from fact.core.process_records import process_alive
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 LIVE_DIR = (".fact-harness", "live")  # under the workspace root, outside every clone
@@ -32,6 +35,8 @@ RELAY_PREFIX = "relay-"
 CONTROL = "fact_live"  # the key of a live process's own lines (no stream-json line has it)
 STOP_CONNECT_TIMEOUT_S = 2.0
 STOP_REPLY_TIMEOUT_S = 10.0  # for the process to reply and end (its end closes the connection)
+STOP_EXIT_TIMEOUT_S = 10.0  # for its process to be gone once it replied (Windows releases it after the connection)
+STOP_EXIT_POLL_S = 0.02
 
 
 class LiveRecord(BaseModel):
@@ -114,8 +119,10 @@ def request_stop(record: LiveRecord) -> bool:
     Ask the live process `record` names to end, and wait for it to; whether it did.
 
     It ends only when it holds the record's token: a refused connection, a wrong process on the port or no reply
-    ends nothing. It replies, then ends itself with its agent, which closes the connection: the wait.
+    ends nothing. It replies, then ends itself with its agent, which closes the connection; the connection closes
+    before Windows releases the process, so the wait goes on until its process, taken before asking, is gone.
     """
+    process = _process(record.pid)
     received = b""
     with (
         contextlib.suppress(OSError),  # refused, reset or timed out: gone, or not ours
@@ -125,7 +132,25 @@ def request_stop(record: LiveRecord) -> bool:
         conn.sendall(stop_line(record.token))
         while chunk := conn.recv(4096):
             received += chunk
-    return stopped_line() in received
+    stopped = stopped_line() in received
+    if stopped and process is not None:
+        _wait_gone(process)
+    return stopped
+
+
+def _process(pid: int) -> psutil.Process | None:
+    """Return the process `pid` names now (its pid and create time), or None when there is none."""
+    try:
+        return psutil.Process(pid)
+    except psutil.Error:
+        return None
+
+
+def _wait_gone(process: psutil.Process) -> None:
+    """Wait up to `STOP_EXIT_TIMEOUT_S` for `process` to be gone (not a child of ours: nothing reaps it here)."""
+    deadline = time.monotonic() + STOP_EXIT_TIMEOUT_S
+    while process_alive(process) and time.monotonic() < deadline:
+        time.sleep(STOP_EXIT_POLL_S)
 
 
 def end_all(root: Path) -> list[int]:
