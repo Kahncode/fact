@@ -211,7 +211,7 @@ export function FirstMessage({
           sending={pending}
           onPick={onChange}
           onSend={onChange}
-          empty={<li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
+          empty={<li>{empty}</li>}
         />
       }
       composer={

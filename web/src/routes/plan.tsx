@@ -15,7 +15,7 @@ import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { useSession } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
 import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
@@ -228,10 +228,9 @@ export function NewPlanningChat({ project }: { project: string }) {
         pending={create.isPending}
         error={create.error}
         empty={
-          <>
-            What should {project} do? An idea, a problem, a feature: the planner reads the code,
-            asks what it needs, and proposes the spec and the tasks.
-          </>
+          <Empty title={`What should ${project} do?`} sketch="cups">
+            Tell the planner what is on your mind.
+          </Empty>
         }
         guide={
           <Callout>

@@ -62,7 +62,7 @@ export function ChatList({
         className="self-start"
       />
       {shown.length === 0 ? (
-        <div className="py-6 text-sm text-ink-muted">{empty}</div>
+        empty
       ) : (
         <ul ref={list} aria-label="Chats" className="flex min-h-0 flex-col gap-0.5 overflow-auto">
           {shown.map((chat) => (

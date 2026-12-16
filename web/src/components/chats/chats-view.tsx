@@ -8,9 +8,10 @@ import { chatId, type Chat, type ChatFilter } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
 import { FillMain } from "@/components/fill-main";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
 import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
+import { cn } from "@/lib/utils";
 import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
 // Chats (docs/spec/11-ui-and-notifications.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
@@ -95,6 +96,7 @@ export function ChatsView({
   const chats = useQuery(chatsQuery(project));
   const sized = usePanelWidth(LIST_PANEL);
   const beside = sized.windowWidth >= SIDE_BY_SIDE_PX;
+  const none = chats.data?.length === 0;
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
@@ -123,9 +125,16 @@ export function ChatsView({
             }}
             newChat={home ? <NewChatPicker /> : <NewChatButton project={project} />}
             empty={
-              filter === "your_turn"
-                ? "No chat waits on you."
-                : "No chat going. New chat starts one: a planning session for an idea, a problem or a feature."
+              none ? (
+                opened && <p className="py-6 text-sm text-muted-foreground">No chats yet</p>
+              ) : (
+                <NoMatch
+                  title="No chat waits on you."
+                  onClear={() => {
+                    onFilter("all");
+                  }}
+                />
+              )
             }
           />
         )}
@@ -136,12 +145,16 @@ export function ChatsView({
           <OpenedPane opened={opened} chat={openedChat} home={home} />
         </OpenedAccess>
       ) : (
-        <section
-          aria-label="Chat"
-          className="m-6 hidden flex-1 items-center justify-center rounded-md border border-dashed text-sm text-ink-muted lg:flex"
-        >
-          Open a chat from the list, or start a new one.
-        </section>
+        chats.data && (
+          <section
+            aria-label="Chat"
+            className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}
+          >
+            <Empty title={none ? "No chats yet" : "No chat open"} sketch="cups" size="page">
+              {none ? "Pull up a chair." : "Pick up where you left off."}
+            </Empty>
+          </section>
+        )
       )}
     </FillMain>
   );
