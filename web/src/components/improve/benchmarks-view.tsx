@@ -189,7 +189,7 @@ export function BenchmarksView({ project }: { project: string }) {
         {(data) =>
           data.length === 0 ? (
             <Empty title="No benchmark task yet" sketch="boat">
-              Add a task to run again.
+              Same task, again and again.
             </Empty>
           ) : (
             <DataTable

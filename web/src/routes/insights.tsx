@@ -95,7 +95,7 @@ function ProjectBody({ project, range }: { project: string; range: Range }) {
   if (insights.data.runs === 0) {
     return (
       <Empty title="No runs in this range" sketch="boat" size="page">
-        Runs will show here.
+        A quiet stretch.
       </Empty>
     );
   }
