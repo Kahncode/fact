@@ -1,7 +1,6 @@
 ---
 title: Harness the harnesses.
 eyebrow: Fighting AI slop
-soon: soon
 lead: Claude can't fix it!
 cards:
   - {
@@ -15,7 +14,6 @@ cards:
   - {
       title: See where quality goes,
       body: "Analysis, benchmarks and dashboards show whether your code gets better or worse.",
-      soon: true,
     }
   - {
       title: You set the bar,

@@ -1,7 +1,6 @@
 ---
 title: Stop guessing. Start improving.
 eyebrow: Experiments
-soon: soon
 card_title: Cost per run, median per day
 sample_label: sample data
 legend: { median: median, half: half of the runs }

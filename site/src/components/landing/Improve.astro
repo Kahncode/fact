@@ -12,7 +12,6 @@ import SectionHeading from "../SectionHeading.astro";
 const Improve = z.object({
   title: z.string(),
   eyebrow: z.string(),
-  soon: z.string().optional(),
   card_title: z.string(),
   sample_label: z.string(),
   legend: z.object({ median: z.string(), half: z.string() }),
@@ -25,7 +24,7 @@ const { data, Content } = await landing("improve", Improve);
 <Section id="improve">
   <div class="split split-rev">
     <div class="copy">
-      <SectionHeading title={data.title} eyebrow={data.eyebrow} soon={data.soon} />
+      <SectionHeading title={data.title} eyebrow={data.eyebrow} />
       <div class="body-copy">
         <Content />
       </div>
