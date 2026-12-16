@@ -150,8 +150,8 @@ export function ChatsView({
             aria-label="Chat"
             className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}
           >
-            <Empty title={none ? "No chats yet" : "No chat open"} sketch="cups" size="page">
-              {none ? "Pull up a chair." : "Pick up where you left off."}
+            <Empty title="Sit down for a chat" sketch="cups" size="page">
+              The coffee is ready.
             </Empty>
           </section>
         )
