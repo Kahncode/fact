@@ -10,8 +10,8 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { server } from "@/test/server";
 
-// A running turn on the planning page: the reply grows as the step's text deltas arrive, then the recorded reply
-// takes its place.
+// A running turn on the planning page: the reply (the answer's `reply`, which the harness streams as text deltas) grows
+// as the step's text deltas arrive, then the recorded reply takes its place.
 
 const STREAM = `${window.location.origin}/api/v1/runs/r1/stages/plan/attempts/1/output/transcript/stream`;
 const ASKED: Schemas["MessageOut"] = {
@@ -105,6 +105,15 @@ test("a running turn shows its reply growing as it is written, then the recorded
     write(line({ event: "text_delta", text: " storage? Recommended: Postgres." }));
   });
   expect(await screen.findByText("1.1 Which storage? Recommended: Postgres.")).toBeInTheDocument();
+
+  act(() => {
+    // the deltas were the answer's `reply` as it was written: the call that gives the answer ends them
+    write(
+      line({ event: "tool_call", id: "t2", name: "StructuredOutput", input: { reply: REPLY } }),
+    );
+  });
+  expect(await screen.findByText("StructuredOutput")).toBeInTheDocument();
+  expect(screen.getAllByText("1.1 Which storage? Recommended: Postgres.")).toHaveLength(1); // still there, once
 
   act(() => {
     replied();
