@@ -77,6 +77,16 @@ fact runs on Windows, macOS and Linux, and agents test on Linux alone: most Wind
 - A path's length is the other Windows-only failure: Git for Windows opens no path over 260 characters unless `core.longpaths` is on, so the factory runs git through `fact.worker.host_git.run_git`, which turns it on. A test of a deep checkout pads its folder past 260 characters (`test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit` in `worker/tests/test_loader.py`).
 - Code that writes a path into a format for another platform (a unit file, a plist, a Scheduled Task, a command line) is tested with a `PureWindowsPath` and a `PurePosixPath` holding a space, read back from what it wrote (`cli/tests/test_runner_service.py`), so the Linux run checks the Windows spelling.
 
+## Processes, files and ports
+
+On Windows a process ends asynchronously and what it held is released later: an exited process stays listed while any handle to it is open, and its pid is soon reused; a file open in any process cannot be deleted or moved (WinError 32); a listening socket can outlive the connection that ended. Agents test on Linux, where an assertion made too early passes by luck; on Windows it fails one run in ten. Every Windows flake on `main` so far was one of these. So:
+
+- A process's liveness is `fact.core.process_records.process_alive(proc)`, in code and tests; never `is_running()`, `pid_exists()`, a zombie status or `os.kill(pid, 0)`, which `scripts/process_liveness.py` refuses in CI's `lint`. A process is a `psutil.Process` taken while it ran (its pid and create time), never a bare pid read again later.
+- Gone is waited for, never sampled: after a kill, terminate or stop, wait for the end with a short timeout (`Popen.wait(timeout=...)`, `asyncio.wait_for(proc.wait(), ...)`, `psutil.wait_procs`) before asserting it ended or touching what it held. When the code under test ends something, the code waits for the end itself, so the test asserts at once; a test that needs its own wait or retry there has found a product bug a Windows runner will hit: fix the code.
+- A test that starts a process ends it, waits for it and closes its pipes before the test ends (`with subprocess.Popen(...)`, `communicate(timeout=...)`, or a fixture's `finally`).
+- A file is opened with `with` and closed before anything may delete, move or rewrite it; a generator or stream reading a file opens, reads and closes it per chunk rather than holding it across an `await` or `yield` (as `presigned.file_chunks`). A folder holding git objects (read-only on Windows) is removed through `make_writable_and_retry`.
+- A port is closed once its owner has closed its listener and ended: assert on the owner (its record gone, its process waited for), never by connecting to the port (`harness/tests/test_claude_code_live.py`).
+
 ## Fast
 
 The suite runs on every check loop and every CI push. Guidelines, not limits:

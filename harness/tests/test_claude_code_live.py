@@ -5,15 +5,14 @@ And every way it ends. Against a fake `claude` that answers stream-json input; t
 """
 
 import asyncio
-import contextlib
 import json
-import socket
 import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+import psutil
 import pytest
 from fact.core.harness_protocol import HarnessRequest, HarnessResult, SessionEvent
 from fact.core.live_sessions import (
@@ -26,6 +25,7 @@ from fact.core.live_sessions import (
     session_record,
     write_record,
 )
+from fact.core.process_records import process_alive
 from fact.harness.claude_code import live as live_module
 from fact.harness.claude_code.adapter import run_claude_code
 from fact.harness.protocol_io import Events
@@ -94,26 +94,25 @@ def live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Live]:
     end_all(session.cwd)
 
 
-def _reachable(port: int) -> bool:
-    with socket.socket() as s:
-        s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+def _relay(live: Live) -> psutil.Process:
+    """Return the live relay's process, taken while it runs: its pid alone may name another process later."""
+    return psutil.Process(live.record().pid)
 
 
-async def _watch(port: int) -> tuple[asyncio.StreamReader, asyncio.StreamWriter]:
-    """Open a connection to the relay that says nothing: it closes when the relay exits."""
-    return await asyncio.open_connection("127.0.0.1", port)
+async def _wait_end(relay: psutil.Process) -> None:
+    """
+    Wait for the relay's process to end, never sampling its port.
+
+    The relay removes its records and closes its listener, then kills itself: the asking side sees its connection
+    close, and Windows releases the process a little later.
+    """
+    await asyncio.to_thread(psutil.wait_procs, [relay], timeout=EXIT_TIMEOUT_S)
 
 
-async def _exited(watch: tuple[asyncio.StreamReader, asyncio.StreamWriter]) -> None:
-    reader, writer = watch
-    with contextlib.suppress(ConnectionResetError):
-        await asyncio.wait_for(reader.read(), EXIT_TIMEOUT_S)
-    writer.close()
-
-
-def _ended(live: Live, port: int) -> bool:
-    return not any(live_dir(live.cwd).glob("*.json")) and not _reachable(port)
+async def _ended(live: Live, relay: psutil.Process) -> bool:
+    """Whether the relay ended, waited for, and left no record."""
+    await _wait_end(relay)
+    return not process_alive(relay) and not any(live_dir(live.cwd).glob("*.json"))
 
 
 async def test_a_second_turn_is_answered_by_the_claude_the_first_turn_started(live: Live) -> None:
@@ -138,14 +137,14 @@ async def test_a_second_turn_is_answered_by_the_claude_the_first_turn_started(li
 async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_session(live: Live, gone: str) -> None:
     await live.turn("plan the widget", resume=None)
     record = live.record()
+    relay = _relay(live)
     bystander = subprocess.Popen(  # noqa: ASYNC220 - killed below, never waited on while it runs
         [sys.executable, "-c", "input()"], stdin=subprocess.PIPE, start_new_session=True
     )
     try:
         if gone == "died uncleanly, its pid reused":  # a reboot, the OOM killer, a container restarted
-            watch = await _watch(record.port)
             end_process(record.pid)
-            await _exited(watch)
+            await _wait_end(relay)
             # the records outlive it, naming a pid that is now another process's
             stale = record.model_copy(update={"pid": bystander.pid})
             write_record(session_record(live.cwd, SESSION), stale)
@@ -159,7 +158,7 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
         assert bystander.poll() is None  # nothing but the relay that holds the record's token is ended
     finally:
         bystander.kill()
-        bystander.wait()
+        bystander.communicate(timeout=EXIT_TIMEOUT_S)  # its end, and its stdin closed
     first, second = live.starts()
     assert second["argv"][second["argv"].index("--resume") + 1] == SESSION
     assert second["pid"] != first["pid"]
@@ -170,18 +169,14 @@ async def test_once_the_live_claude_is_gone_the_next_turn_resumes_the_saved_sess
 
 async def test_a_live_claude_ends_after_its_keep_alive_without_a_turn(live: Live) -> None:
     await live.turn("plan the widget", resume=None, keep_alive_s=0.05)
-    port = live.record().port
-    watch = await _watch(port)
+    relay = _relay(live)
 
-    await _exited(watch)
-
-    assert _ended(live, port)
+    assert await _ended(live, relay)
 
 
 async def test_a_turn_canceled_mid_way_ends_its_live_claude(live: Live) -> None:
     await live.turn("plan the widget", resume=None)
-    port = live.record().port
-    watch = await _watch(port)
+    relay = _relay(live)
     events = _Reached(live.events_path)
     turn = asyncio.create_task(live.turn("hang on this", events=events))
     await asyncio.wait_for(events.reached.wait(), EXIT_TIMEOUT_S)  # claude has the message, and never answers it
@@ -190,29 +185,30 @@ async def test_a_turn_canceled_mid_way_ends_its_live_claude(live: Live) -> None:
     with pytest.raises(asyncio.CancelledError):
         await turn
 
-    await _exited(watch)
-    assert _ended(live, port)
+    assert await _ended(live, relay)
 
 
 async def test_teardown_stops_every_live_claude_of_the_workspace(live: Live) -> None:
     await live.turn("plan the widget", resume=None)
     record = live.record()
+    relay = _relay(live)
 
     assert end_all(live.cwd) == [record.pid]
 
-    assert _ended(live, record.port)  # the stop waited for the relay to end
+    assert await _ended(live, relay)
 
 
 async def test_a_turn_of_another_launch_stops_the_live_claude_and_resumes(
     live: Live, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await live.turn("plan the widget", resume=None)
-    record = live.record()
+    relay = _relay(live)
     monkeypatch.setenv("FACT_OTHER_LAUNCH", "1")  # another environment: another fingerprint
 
     result = await live.turn("split it")
 
-    assert not _reachable(record.port)  # stopped before the new one started
+    await _wait_end(relay)
+    assert not process_alive(relay)  # stopped: a new one took the turn
     assert (result.end, result.answer) == ("answered", {"turn": 1})
     assert "--resume" in live.starts()[1]["argv"]
 

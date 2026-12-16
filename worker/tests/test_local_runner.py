@@ -123,7 +123,10 @@ async def test_teardown_stops_the_live_sessions_the_workspace_records(runner: Lo
         assert not root.exists()  # noqa: ASYNC240
     finally:
         bystander.kill()
-        bystander.wait()
+        bystander.communicate(timeout=10)  # its end, and its stdin closed
+        if relay.returncode is None:  # the teardown failed: never leave it running
+            relay.kill()
+            await asyncio.wait_for(relay.wait(), 10)
 
 
 @pytest.mark.parametrize("run_id", ["..", "../x", "a/b", ""])
