@@ -48,6 +48,7 @@ classify:
     - "deploy/**"
     - "scripts/railway_config.py"
     - "scripts/railway_deploy.py"
+    - "scripts/manual_deploy.py"
     - "scripts/deploy_changes.py"
 # Each agent step's harness and model are in its workflow's code (`harness = claude_code(...)`, fact.sdk).
 # Step limits (timeout_minutes, max_turns, permission_mode per step executor) keep the SDK's defaults

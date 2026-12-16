@@ -1,0 +1,105 @@
+"""scripts/manual_deploy.py deploys an older commit of `main` only when the running database and workers allow it."""
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+GREEN = [{"name": "lint", "conclusion": "success"}, {"name": "test-windows (1/5)", "conclusion": "failure"}]
+RED = [{"name": "lint", "conclusion": "failure"}]
+
+
+def load_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("manual_deploy", SCRIPTS / "manual_deploy.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+manual_deploy = load_script()
+
+
+class Repository:
+    """A real repository whose `origin/main` holds four commits, and the fakes of what is outside: GitHub, Railway."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.git("init", "-q")
+        self.oldest = self.commit({"a_first.py": ""}, compat=1)
+        self.older = self.commit({"b_second.py": ""}, compat=1)
+        self.old = self.commit({}, compat=2)
+        self.new = self.commit({}, compat=2)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        self.off_main = self.commit({}, compat=2)
+        self.jobs = GREEN
+        self.deployed: str | None = self.new
+        self.went_out: list[str] = []
+
+    def git(self, *args: str) -> str:
+        command = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", *args]
+        return subprocess.run(command, cwd=self.path, capture_output=True, text=True, check=True).stdout.strip()  # noqa: S603
+
+    def commit(self, migrations: dict[str, str], compat: int) -> str:
+        files = {f"{manual_deploy.MIGRATIONS}/{name}": text for name, text in migrations.items()}
+        files[manual_deploy.API_COMPAT_FILE] = f"API_COMPAT = {compat}\n"
+        for name, text in files.items():
+            (self.path / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.path / name).write_text(text, encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "c")
+        return self.git("rev-parse", "HEAD")
+
+
+@pytest.fixture
+def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Repository:
+    found = Repository(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(manual_deploy.railway_deploy, "github", lambda _path: {"workflow_runs": [{"id": 1}]})
+    monkeypatch.setattr(manual_deploy.railway_deploy, "run_jobs", lambda _run_id: found.jobs)
+    monkeypatch.setattr(manual_deploy.railway_config, "deployed_sha", lambda _url: found.deployed)
+
+    def deploy(commit: str, _deployed: str | None, _version_url: str) -> int:
+        found.went_out.append(commit)
+        return 0
+
+    monkeypatch.setattr(manual_deploy.railway_deploy, "deploy", deploy)
+    return found
+
+
+def test_deploys_an_older_commit_named_by_its_short_sha(repository: Repository) -> None:
+    assert manual_deploy.main([repository.old[:10]]) == 0
+    assert repository.went_out == [repository.old]
+
+
+def test_refuses_a_commit_off_main_or_whose_ci_is_red(repository: Repository) -> None:
+    assert manual_deploy.main([repository.off_main]) == 1
+    repository.jobs = RED
+    assert manual_deploy.main([repository.old]) == 1
+    assert repository.went_out == []
+
+
+def test_refuses_to_go_back_past_a_migration(repository: Repository, capsys: pytest.CaptureFixture[str]) -> None:
+    assert manual_deploy.main([repository.oldest, "--allow-api-compat-change"]) == 1
+    assert "b_second" in capsys.readouterr().err
+    assert repository.went_out == []
+
+
+def test_goes_back_past_an_api_compat_change_only_when_told(repository: Repository) -> None:
+    assert manual_deploy.main([repository.older]) == 1
+    assert manual_deploy.main([repository.older, "--allow-api-compat-change"]) == 0
+    repository.deployed = repository.older
+    assert manual_deploy.main([repository.new]) == 0  # forward, as CI deploys it
+    assert repository.went_out == [repository.older, repository.new]
+
+
+def test_deploys_while_the_api_is_down(repository: Repository) -> None:
+    repository.deployed = None
+    assert manual_deploy.main([repository.old]) == 0
+    assert repository.went_out == [repository.old]

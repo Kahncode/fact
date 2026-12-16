@@ -82,6 +82,18 @@ def should_deploy(commit: str, deployed: str | None, status: Callable[[str, str]
     return status(deployed, commit) in {"ahead", "diverged"}
 
 
+def run_jobs(run_id: int) -> list[dict]:
+    """Return the jobs of a CI run, each one's latest attempt."""
+    return github(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"]
+
+
+def ci_green(jobs: list[dict]) -> bool:
+    """Return whether every job a deploy waits on passed, or was skipped (`site`, on a push not touching it)."""
+    ci = [job for job in jobs if job["name"] not in NOT_CI and not job["name"].startswith(NOT_CI_PREFIX)]
+    conclusions = {job["conclusion"] for job in ci}
+    return "success" in conclusions and conclusions <= {"success", "skipped"}
+
+
 def lost_deploys(runs: list[dict], jobs: Callable[[int], list[dict]]) -> list[str]:
     """
     Return the commits of `runs` (CI's push runs on `main`) whose `deploy` job was canceled, every other job green.
@@ -91,12 +103,11 @@ def lost_deploys(runs: list[dict], jobs: Callable[[int], list[dict]]) -> list[st
     """
     lost = []
     for run in runs:
-        run_jobs = {job["name"]: job for job in jobs(run["id"])}
-        deploy = run_jobs.get(DEPLOY_JOB)
+        found = jobs(run["id"])
+        deploy = next((job for job in found if job["name"] == DEPLOY_JOB), None)
         if deploy is None or deploy["conclusion"] != "cancelled":  # GitHub spells the conclusion this way
             continue
-        ci = [job for name, job in run_jobs.items() if name not in NOT_CI and not name.startswith(NOT_CI_PREFIX)]
-        if ci and all(job["conclusion"] == "success" for job in ci):
+        if ci_green(found):
             lost.append(run["head_sha"])
     return lost
 
@@ -110,7 +121,7 @@ def newest(commits: list[str], history: list[str]) -> str | None:
 def recent_lost_deploys() -> list[str]:
     """Return the version bumps of `main` whose deploy was canceled, among CI's recent push runs."""
     runs = github(f"actions/workflows/{WORKFLOW}/runs?branch=main&event=push&per_page={RECENT_RUNS}")["workflow_runs"]
-    return lost_deploys(runs, lambda run_id: github(f"actions/runs/{run_id}/jobs?per_page=100")["jobs"])
+    return lost_deploys(runs, run_jobs)
 
 
 def services_to_deploy(changed: Callable[[tuple[str, ...]], bool]) -> list[str]:
@@ -153,6 +164,21 @@ def wait_for(commit: str, deployed: Callable[[], str | None], clock: Callable[[]
     return False
 
 
+def deploy(commit: str, deployed: str | None, version_url: str = railway_config.VERSION_URL) -> int:
+    """
+    Deploy `commit` over `deployed` to the services it changes, and wait until the API runs it; an exit code.
+
+    `RAILWAY_TOKEN` decides the environment (a project token is of one); `version_url` is that environment's API.
+    """
+    if code := redeploy(services_to_deploy(changed_since(deployed, commit)), commit):
+        return code
+    if not wait_for(commit, lambda: railway_config.deployed_sha(version_url)):
+        print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)
+        return 1
+    print(f"railway_deploy: the API runs {commit}")
+    return 0
+
+
 def main(args: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("commit", nargs="?", help="the pushed version bump (the `deploy` job); none to catch up only")
@@ -179,13 +205,7 @@ def main(args: list[str]) -> int:
     apply = ["apply", "--yes", *(["--confirm-destructive"] if confirm else [])]
     if code := railway_config.main(apply):
         return code
-    if code := redeploy(services_to_deploy(changed_since(deployed, commit)), commit):
-        return code
-    if not wait_for(commit, railway_config.deployed_sha):
-        print(f"railway_deploy: the API does not run {commit} after {WAIT_SECONDS // 60} min", file=sys.stderr)
-        return 1
-    print(f"railway_deploy: the API runs {commit}")
-    return 0
+    return deploy(commit, deployed)
 
 
 if __name__ == "__main__":

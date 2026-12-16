@@ -1,0 +1,57 @@
+name: Deploy
+
+# Deploys a commit of `main` to an environment by hand, an older one included (docs/deploy.md §4, Deploying by hand).
+# CI's `deploy` job deploys every version bump by itself; this is for going back, or for a commit that kept the version.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Where to deploy"
+        required: true
+        type: choice
+        # each a GitHub environment holding its own RAILWAY_TOKEN, and a key of `VERSION_URLS` (scripts/railway_config.py)
+        options: [production]
+        default: production
+      sha:
+        description: "Commit of main to deploy (its CI must be green)"
+        required: true
+        type: string
+      allow_api_compat_change:
+        description: "Deploy even if API_COMPAT goes back (workers finishing runs on the newer version may fail)"
+        type: boolean
+        default: false
+
+run-name: Deploy ${{ inputs.sha }} to ${{ inputs.environment }}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}  # holds the RAILWAY_TOKEN secret; only `main` may use it
+    # CI's deploys (.github/workflows/ci.yaml): one at a time, whoever starts it
+    concurrency:
+      group: railway-${{ inputs.environment }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read  # the commit's CI run
+    steps:
+      # `main`'s history: the commit must be in it
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm install -g @railway/cli
+      - run: >-
+          uv run --no-project python scripts/manual_deploy.py "$SHA" --environment "$ENVIRONMENT"
+          ${{ inputs.allow_api_compat_change && '--allow-api-compat-change' || '' }}
+        timeout-minutes: 30
+        env:
+          SHA: ${{ inputs.sha }}  # through the environment: never text of the command
+          ENVIRONMENT: ${{ inputs.environment }}
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}  # a Railway project token for that environment alone
+          GITHUB_TOKEN: ${{ github.token }}

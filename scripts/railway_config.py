@@ -24,7 +24,9 @@ import sys
 import sysconfig
 import urllib.request
 
-VERSION_URL = "https://api.sofact.dev/api/v1/version"
+# Where each Railway environment's API says what it runs: the environments that can be deployed to
+VERSION_URLS = {"production": "https://api.sofact.dev/api/v1/version"}
+VERSION_URL = VERSION_URLS["production"]
 SHA = re.compile(r"[0-9a-f]{40}")
 
 
