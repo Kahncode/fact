@@ -12,6 +12,9 @@
 // to the session: a compaction, a rate limit, a retry, a background task, a native line not understood yet) is a row of
 // its own in its agent's items, between the work rows.
 
+import { linkTasks, noteTask, type BackgroundTask } from "@/lib/background-work";
+import { toNotice, type Notice } from "@/lib/transcript-notices";
+
 export type TranscriptEvent = Record<string, unknown>;
 
 export interface ToolCall {
@@ -20,6 +23,8 @@ export interface ToolCall {
   input: Record<string, unknown>;
   at: number | undefined;
   result?: { text: string; isError: boolean; at: number | undefined };
+  /** The task it started in the background: its result came at once, the task says how it goes. */
+  background?: BackgroundTask;
 }
 
 /** The session's usage so far, as its last `usage` event reported it. */
@@ -46,34 +51,6 @@ export interface Answer {
   durationMs: number | undefined;
 }
 
-export type NoticeType = "compaction" | "rate_limit" | "api_retry" | "background_task" | "unknown";
-export type NoticeSeverity = "info" | "warning" | "error";
-
-/** Something that happened to a session rather than in its conversation (the harness protocol's `notice`). */
-export interface Notice {
-  noticeType: NoticeType;
-  severity: NoticeSeverity;
-  text: string;
-  /** An `unknown` notice's native line type, such as `system/vcs_state_changed`. */
-  nativeType: string | undefined;
-}
-
-const NOTICE_TYPES: readonly NoticeType[] = [
-  "compaction",
-  "rate_limit",
-  "api_retry",
-  "background_task",
-  "unknown",
-];
-
-/** A `notice` event as a notice; an unknown notice type reads as `unknown`, an unknown severity as `info`. */
-export function toNotice(event: TranscriptEvent): Notice {
-  const noticeType = NOTICE_TYPES.find((t) => t === event.notice_type) ?? "unknown";
-  const severity =
-    event.severity === "warning" || event.severity === "error" ? event.severity : "info";
-  return { noticeType, severity, text: str(event.text) ?? "", nativeType: str(event.native_type) };
-}
-
 export type Item =
   | { itemType: "text"; key: string; role: "agent" | "user"; text: string }
   | { itemType: "notice"; key: string; notice: Notice }
@@ -90,6 +67,10 @@ export interface Agent {
   /** The step's session only: the usage it reported last, and the folder it ran in when known. */
   usage?: SessionUsage | undefined;
   cwd?: string | undefined;
+  /** The step's session only: the work started in the background, in order. */
+  tasks?: BackgroundTask[];
+  /** The step's session only: it ended a part and says nothing until something wakes it. */
+  idle?: boolean;
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -138,9 +119,19 @@ class Builder {
   private readonly calls = new Map<string, { call: ToolCall; agent: Agent }>();
   private readonly open = new Map<Agent, ToolCall[]>(); // each agent's work row still taking calls
   private growing: (Item & { itemType: "text" }) | undefined; // the main agent's message its deltas are writing
+  private readonly tasks = new Map<string, BackgroundTask>();
   private keys = 0;
 
+  /** The session as read so far; `ended`: its step ended, so nothing it left running is heard of again. */
+  session(ended: boolean): Agent {
+    const calls = [...this.calls.values()].map(({ call }) => call);
+    this.main.tasks = linkTasks(this.tasks.values(), calls, this.agents, ended);
+    return this.main;
+  }
+
   add(event: TranscriptEvent) {
+    if (event.event === "progress") this.main.idle = true;
+    else if (event.event !== "notice" && event.event !== "usage") this.main.idle = false;
     switch (event.event) {
       case "session":
         this.main.cwd ??= str(event.cwd);
@@ -164,7 +155,9 @@ class Builder {
       case "notice": {
         const agent = this.agent(event);
         this.open.delete(agent); // the tool activity after it folds into a row of its own
-        agent.items.push({ itemType: "notice", key: this.key(), notice: toNotice(event) });
+        const notice = toNotice(event);
+        if (notice.noticeType === "background_task") noteTask(this.tasks, notice.text, time(event));
+        agent.items.push({ itemType: "notice", key: this.key(), notice });
         break;
       }
       case "usage": {
@@ -290,11 +283,15 @@ class Builder {
 }
 
 /** The step's session from its transcript's events in order (the first `count`). */
-export function buildTranscript(events: readonly TranscriptEvent[], count = events.length): Agent {
+export function buildTranscript(
+  events: readonly TranscriptEvent[],
+  count = events.length,
+  ended = false,
+): Agent {
   const builder = new Builder();
   for (let i = 0; i < count; i++) {
     const event = events[i];
     if (event) builder.add(event);
   }
-  return builder.main;
+  return builder.session(ended);
 }

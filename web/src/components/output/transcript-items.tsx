@@ -92,6 +92,8 @@ const AGENT_STATUS = {
   running: "running",
   failed: "failed",
   done: "passed",
+  stopped: "queued",
+  unfinished: "queued",
 } as const satisfies Record<string, Status>;
 
 export function SubagentLine({

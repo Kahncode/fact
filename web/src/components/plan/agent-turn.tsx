@@ -3,9 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import type { Schemas } from "@/api/client";
 import { runQuery } from "@/api/run-queries";
 import { Markdown } from "@/components/markdown";
-import { StepLink, TurnWorkView, useTurn, type TurnStep } from "@/components/plan/turn-work";
+import { StepLink, type TurnStep } from "@/components/plan/step-link";
+import { TurnWorkView } from "@/components/plan/turn-work";
 import { RelativeTime } from "@/components/relative-time";
 import { useSessionCopy } from "@/lib/session-variant";
+import { endedTurn } from "@/lib/ended-turn";
+import { useTurn } from "@/lib/use-turn";
 import { useSeen } from "@/lib/use-seen";
 
 // A turn the agent ended, in the conversation: what it did (`TurnWorkView`), then its reply, or how it failed. Its
@@ -14,15 +17,6 @@ import { useSeen } from "@/lib/use-seen";
 
 type Message = Schemas["MessageOut"];
 type Run = Schemas["RunDetail"];
-
-/** fact's own message for a turn that ended without a reply (`InteractiveTurnSteps._take`). */
-const ENDED = /^The turn ended (\w+): ?([\s\S]*)$/;
-
-/** The outcome and summary of a turn that ended without a reply, from the message saying so; none for any other. */
-export function endedTurn(message: Message): { outcome: string; summary: string } | undefined {
-  const [, outcome, summary] = (message.author_type === "fact" && ENDED.exec(message.body)) || [];
-  return outcome === undefined ? undefined : { outcome, summary: summary ?? "" };
-}
 
 /** The step of the turn the message ended: its stage's last one started before it. */
 function stepOfTurn(run: Run | undefined, message: Message): TurnStep | undefined {
@@ -39,7 +33,7 @@ function stepOfTurn(run: Run | undefined, message: Message): TurnStep | undefine
 }
 
 function Recorded({ project, step }: { project: string; step: TurnStep }) {
-  const { work, cwd } = useTurn(step);
+  const { work, cwd } = useTurn(step, true);
   return <TurnWorkView project={project} step={step} work={work} cwd={cwd} />;
 }
 

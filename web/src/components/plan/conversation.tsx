@@ -2,7 +2,8 @@ import { useMemo, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
-import { AgentTurn, endedTurn } from "@/components/plan/agent-turn";
+import { AgentTurn } from "@/components/plan/agent-turn";
+import { endedTurn } from "@/lib/ended-turn";
 import { LiveTurn } from "@/components/plan/live-turn";
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";

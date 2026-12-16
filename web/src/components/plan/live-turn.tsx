@@ -1,7 +1,10 @@
 import type { Schemas } from "@/api/client";
 import { Icon } from "@/components/icons";
 import { Markdown } from "@/components/markdown";
-import { TurnWorkView, useTurn, type TurnStep } from "@/components/plan/turn-work";
+import type { TurnStep } from "@/components/plan/step-link";
+import { TurnWorkView } from "@/components/plan/turn-work";
+import { useTurn } from "@/lib/use-turn";
+import { countTasks } from "@/lib/background-work";
 import { phaseLabel, type SessionPhase } from "@/lib/session-phase";
 import { useSessionCopy } from "@/lib/session-variant";
 
@@ -12,10 +15,27 @@ import { useSessionCopy } from "@/lib/session-variant";
 
 type Run = Schemas["RunDetail"];
 
-function Streamed({ step, project }: { step: TurnStep; project: string }) {
-  const { work, cwd } = useTurn(step);
+/** Who answers, and where the turn is. */
+function Heading({ doing }: { doing: string }) {
+  const copy = useSessionCopy();
+  return (
+    <span className="flex items-baseline gap-2 text-sm">
+      <b className="font-medium">{copy.agent}</b>
+      <span className="inline-flex items-center gap-1 self-center text-xs text-muted-foreground">
+        <Icon name="agent" />
+        {doing}…
+      </span>
+    </span>
+  );
+}
+
+/** The turn once its step runs; only background work left, its heading says what it waits for. */
+function Streamed({ step, project, doing }: { step: TurnStep; project: string; doing: string }) {
+  const { work, cwd } = useTurn(step, false);
+  const running = work.background.filter((task) => task.status === "running");
   return (
     <>
+      <Heading doing={work.waiting ? `Waiting for ${countTasks(running)}` : doing} />
       <TurnWorkView project={project} step={step} work={work} cwd={cwd} live />
       {work.reply && <Markdown text={work.reply} reading={false} project={project} />}
     </>
@@ -49,17 +69,10 @@ export function LiveTurn({
   project: string;
 }) {
   const step = turnStep(run, stageId, since);
-  const copy = useSessionCopy();
+  const doing = phaseLabel(phase, useSessionCopy().agent);
   return (
     <li aria-live="polite" className="flex max-w-[72ch] flex-col gap-1">
-      <span className="flex items-baseline gap-2 text-sm">
-        <b className="font-medium">{copy.agent}</b>
-        <span className="inline-flex items-center gap-1 self-center text-xs text-muted-foreground">
-          <Icon name="agent" />
-          {phaseLabel(phase, copy.agent)}…
-        </span>
-      </span>
-      {step && <Streamed step={step} project={project} />}
+      {step ? <Streamed step={step} project={project} doing={doing} /> : <Heading doing={doing} />}
     </li>
   );
 }

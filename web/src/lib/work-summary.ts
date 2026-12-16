@@ -1,3 +1,4 @@
+import type { BackgroundStatus } from "@/lib/background-work";
 import { relativeTo } from "@/lib/files-edited";
 import { formatDuration } from "@/lib/format";
 import { readEdit, wroteWhole } from "@/lib/tool-edits";
@@ -91,15 +92,17 @@ export function callLabel(call: ToolCall, cwd?: string): string {
   return detail ? `${call.name}: ${detail}` : call.name;
 }
 
-export type AgentStatus = "running" | "failed" | "done";
+export type AgentStatus = BackgroundStatus;
 
 export function agentStatus(agent: Agent): AgentStatus {
+  if (agent.call?.background) return agent.call.background.status;
   if (!agent.call?.result) return "running";
   return agent.call.result.isError ? "failed" : "done";
 }
 
 export function agentSeconds(agent: Agent): number | undefined {
   const start = agent.call?.at;
-  const end = agent.call?.result?.at;
+  const background = agent.call?.background;
+  const end = background ? background.endedAt : agent.call?.result?.at;
   return start === undefined || end === undefined ? undefined : (end - start) / 1000;
 }

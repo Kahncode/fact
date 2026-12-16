@@ -1,55 +1,32 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useState } from "react";
 
-import { Icon } from "@/components/icons";
 import { NoticeRow } from "@/components/output/notice-row";
 import { CallRow } from "@/components/output/transcript-calls";
 import { SubagentLine } from "@/components/output/transcript-items";
-import { useOutputStream, type StepAttempt } from "@/lib/output-stream";
-import { buildTranscript, parseEvent, type Agent, type Item } from "@/lib/transcript";
+import { BackgroundList } from "@/components/plan/background-list";
+import { StepLink, type TurnStep } from "@/components/plan/step-link";
+import { countTasks } from "@/lib/background-work";
+import type { Agent, Item } from "@/lib/transcript";
 import { transcriptErrors } from "@/lib/transcript-places";
-import { turnWork, type TurnWork } from "@/lib/turn-transcript";
+import type { TurnWork } from "@/lib/turn-transcript";
 import { callLabel, workSummary } from "@/lib/work-summary";
 import { cn } from "@/lib/utils";
 
 // What a chat's agent did in one turn (docs/spec/11-ui-and-notifications.md, Planning view), from its step's transcript
 // and with the step transcript's own rows: one folded line above the reply ("Worked 41s · ran 3 commands · ● 1
 // failed"), opening to the calls, each opening to its input and result. A failed call only counts on the line, which
-// stays folded; a warning of the session shows under it, never folded. Search, errors one by one, usage and a
+// stays folded; a warning of the session shows under it, never folded. What it started in the background is a list of its
+// own (`BackgroundList`) while the turn runs, then joins the fold, but for a task that failed. Search, errors one by one, usage and a
 // subagent's own transcript are on the step's panel, one link away.
 
-/** A turn's step: the attempt, and its id, which opens its panel on the run's page. */
-export interface TurnStep extends StepAttempt {
-  id: string;
-}
-
-/** The turn's transcript as it stands, followed while its step runs. */
-export function useTurn(step: TurnStep): { work: TurnWork; cwd: string | undefined } {
-  const output = useOutputStream(step, "transcript", parseEvent);
-  return useMemo(() => {
-    const session = buildTranscript(output.items, output.count);
-    return { work: turnWork(session), cwd: session.cwd };
-  }, [output]);
-}
-
-export function StepLink({ project, step }: { project: string; step: TurnStep }) {
-  return (
-    <Link
-      to="/projects/$project/runs/$runId"
-      params={{ project, runId: step.run_id }}
-      search={{ step: step.id }}
-      className="inline-flex items-center gap-1 text-xs text-sage-ink hover:underline"
-    >
-      <Icon name="runs" />
-      Open the step
-    </Link>
-  );
-}
-
-function summary({ calls, agents }: TurnWork): string {
-  const started = `${String(agents.length)} ${agents.length === 1 ? "agent" : "agents"}`;
-  if (agents.length === 0) return workSummary(calls);
-  return calls.length === 0 ? `Ran ${started}` : `${workSummary(calls)} · ran ${started}`;
+/** The folded line; once the turn ended it counts its background work too, which the fold then holds. */
+function summary({ calls, agents, background }: TurnWork, live: boolean): string {
+  const parts = calls.length > 0 ? [workSummary(calls)] : [];
+  if (agents.length > 0)
+    parts.push(`ran ${String(agents.length)} ${agents.length === 1 ? "agent" : "agents"}`);
+  if (!live && background.length > 0) parts.push(`${countTasks(background)} in the background`);
+  return parts.join(" · ");
 }
 
 function WorkItem({
@@ -131,10 +108,14 @@ export function TurnWorkView({
       search: { step: step.id },
     });
   const running = live ? work.calls.findLast((call) => !call.result) : undefined;
-  const did = work.calls.length > 0 || work.agents.length > 0;
+  const line = summary(work, live);
+  // a live turn's background work is listed whole; an ended one's is in the fold, but for what failed
+  const failedTasks = work.background.filter((task) => task.status === "failed");
+  const listed = live ? work.background : failedTasks;
+  const folded = live ? [] : work.background.filter((task) => task.status !== "failed");
   return (
     <>
-      {did && (
+      {line && (
         <div
           className={cn("rounded-md border border-transparent", open && "border-border bg-card")}
         >
@@ -148,7 +129,7 @@ export function TurnWorkView({
           >
             <span aria-hidden="true">{open ? "▾" : "▸"}</span>
             <span>
-              {summary(work)}
+              {line}
               {work.failures > 0 && (
                 <>
                   {" · "}
@@ -176,6 +157,7 @@ export function TurnWorkView({
                   onAgent={toStep}
                 />
               ))}
+              <BackgroundList project={project} step={step} tasks={folded} cwd={cwd} />
               <div className="px-2 py-1">
                 <StepLink project={project} step={step} />
               </div>
@@ -188,6 +170,7 @@ export function TurnWorkView({
           {callLabel(running, cwd)}
         </p>
       )}
+      <BackgroundList project={project} step={step} tasks={listed} cwd={cwd} />
       {work.warnings.map((notice) => (
         <NoticeRow key={notice.noticeType} notice={notice} className="py-0" />
       ))}

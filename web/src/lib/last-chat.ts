@@ -44,9 +44,5 @@ export function chatToOpen(
 ): Chat | undefined {
   const listed = sortChats(filterChats(chats, filter));
   const last = remembered(scope);
-  return (
-    listed.find((chat) => chatId(chat) === last) ??
-    listed.find(isYourTurn) ??
-    listed[0]
-  );
+  return listed.find((chat) => chatId(chat) === last) ?? listed.find(isYourTurn) ?? listed[0];
 }

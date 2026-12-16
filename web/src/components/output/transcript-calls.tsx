@@ -7,7 +7,7 @@ import {
   type Mark,
 } from "@/components/output/transcript-highlight";
 import type { ToolCall } from "@/lib/transcript";
-import { failed } from "@/lib/transcript-places";
+import { failed as callFailed } from "@/lib/transcript-places";
 import { editRows, readEdit, rowStat, type EditedFile } from "@/lib/tool-edits";
 import { relativeTo } from "@/lib/files-edited";
 import { callLabel, workSummary } from "@/lib/work-summary";
@@ -110,7 +110,7 @@ export function CallRow({
   highlight: Highlight | undefined;
   mark: Mark;
 }) {
-  const failed = call.result?.isError === true;
+  const failed = callFailed(call);
   const ref = useScrollIntoView<HTMLDetailsElement>(highlight);
   const label = callLabel(call, cwd);
   const files = readEdit(call);
@@ -139,6 +139,9 @@ export function CallRow({
           {failed && " · failed"}
         </span>
         {stat && <EditStat {...stat} />}
+        {call.background && !failed && (
+          <span className="text-muted-foreground"> · background, {call.background.status}</span>
+        )}
         {!call.result && <span className="text-muted-foreground"> · running</span>}
       </summary>
       <div className="flex flex-col gap-2 py-2">
@@ -188,7 +191,7 @@ export function WorkRow({
   highlighted?: { call: string; highlight: Highlight } | undefined;
   mark?: Mark;
 }) {
-  const failures = calls.filter(failed).length;
+  const failures = calls.filter(callFailed).length;
   return (
     <div
       className={cn("my-1 rounded-md border border-transparent", open && "border-border bg-card")}
