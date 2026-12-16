@@ -14,7 +14,7 @@ if str(Path(__file__).parent) not in sys.path:
     sys.path.insert(0, str(Path(__file__).parent))
 
 import demo_snapshot  # noqa: E402
-from demo_factory import AT, EMAIL, ENV_SECRET, TOKEN, UNLISTED, USER, Factory, contents, make_factory  # noqa: E402
+from demo_factory import AT, EMAIL, ENV_SECRET, MACHINE, PROXY, TOKEN, UNLISTED, USER, Factory, contents, make_factory  # noqa: E402
 from demo_snapshot import Options, Outcome, make_bundle  # noqa: E402
 from demo_snapshot_tables import SnapshotError  # noqa: E402
 from fact.core.secrets import SecretsError  # noqa: E402
@@ -45,7 +45,7 @@ def made(tmp_path_factory: pytest.TempPathFactory) -> tuple[Factory, Path, Outco
 def _options(factory: Factory, edits: Path, out: Path) -> Options:
     return Options(
         data_dir=factory.data_dir, project="fact", at=AT, edits=edits, out=out, env_file=factory.env_file,
-        user=USER, home=factory.home,
+        user=USER, machine=MACHINE, home=factory.home,
     )  # fmt: skip
 
 
@@ -76,7 +76,7 @@ def test_the_factory_is_left_as_it_was(made: tuple) -> None:
 
 def test_the_moment_reopens_what_was_going_and_cuts_what_came_later(made: tuple) -> None:
     _, bundle, _, _ = made
-    assert {r for (r,) in _query(bundle, "SELECT id FROM runs")} == {"old", "going", _staged(bundle)}
+    assert {r for (r,) in _query(bundle, "SELECT id FROM runs")} == {"old", "reviewed", "going", _staged(bundle)}
     assert _query(bundle, "SELECT status, outcome, ended_at FROM runs WHERE id = 'going'") == [("running", None, None)]
     steps = _query(bundle, "SELECT stage_id, status, ended_at IS NULL FROM steps WHERE run_id = 'going' ORDER BY 1")
     assert steps == [("checks", "running", 1), ("implement", "finished", 0)]  # `review` started later
@@ -85,10 +85,18 @@ def test_the_moment_reopens_what_was_going_and_cuts_what_came_later(made: tuple)
     labels = dict(_query(bundle, "SELECT key, labels FROM tasks"))
     assert "fact:ready" in str(labels["gh:example/fact#3"])  # first run after the moment: in the queue
     assert "fact:ready" not in str(labels["gh:example/fact#1"])
+    trust = dict(_query(bundle, "SELECT key, trust FROM tasks"))
+    assert (trust["gh:example/fact#3"], trust["gh:example/fact#1"]) == ("trusted", None)  # else the queue holds it
 
 
 def _staged(bundle: Path) -> str:
     return next(r for (r,) in _query(bundle, "SELECT id FROM runs WHERE workflow_id LIKE 'demo-staged-%'"))
+
+
+def test_an_old_merge_no_one_acted_on_is_recorded_auto_merged(made: tuple) -> None:
+    _, bundle, _, _ = made
+    recorded = dict(_query(bundle, "SELECT run_id, json_extract(data, '$.merge_review') FROM run_outputs"))
+    assert recorded == {"old": "auto_merged", "reviewed": None}  # `reviewed` waited for a person's review
 
 
 def test_edits_leave_out_and_stage_runs_and_idle_days_go_with_durations_kept(made: tuple) -> None:
@@ -106,6 +114,9 @@ def test_edits_leave_out_and_stage_runs_and_idle_days_go_with_durations_kept(mad
     assert str(ended).startswith("2026-12-12 06:30")
     [(task,)] = _query(bundle, "SELECT created_at FROM tasks WHERE key = 'gh:example/fact#1'")
     assert str(task).startswith("2026-12-11 05:30")
+    # filed on the 10th, idle as no run was going: it moves to the start of the next day kept
+    [(filed,)] = _query(bundle, "SELECT created_at FROM tasks WHERE key = 'gh:example/fact#6'")
+    assert str(filed).startswith("2026-12-13 00:00")
     [(going,)] = _query(bundle, "SELECT created_at FROM runs WHERE id = 'going'")
     assert str(going).startswith("2026-12-13 04:30")
 
@@ -113,7 +124,7 @@ def test_edits_leave_out_and_stage_runs_and_idle_days_go_with_durations_kept(mad
 def test_planted_secrets_paths_user_and_email_are_absent(made: tuple) -> None:
     factory, bundle, outcome, _ = made
     blob = b"".join(contents(bundle).values()).decode("utf-8", errors="replace")
-    for planted in (TOKEN, ENV_SECRET, EMAIL, factory.home.as_posix(), USER):
+    for planted in (TOKEN, ENV_SECRET, EMAIL, factory.home.as_posix(), USER, MACHINE, PROXY):
         assert planted not in blob
     [(body,)] = _query(bundle, "SELECT body FROM notifications")
     assert "/home/user" in str(body)

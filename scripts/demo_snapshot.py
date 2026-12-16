@@ -19,6 +19,7 @@ local preview (`python -m fact.api.demo --bundle <bundle>`) before uploading it:
 import argparse
 import getpass
 import os
+import platform
 import sqlite3
 import sys
 import tempfile
@@ -30,7 +31,7 @@ from pathlib import Path
 
 from demo_snapshot_edits import EDITS, leave_out, load_edits, remove_idle_days, stage
 from demo_snapshot_files import copy_files, remove, run_files, scan_bundle, scrub_database
-from demo_snapshot_moment import apply_moment, recompute_totals
+from demo_snapshot_moment import apply_moment, recompute_totals, record_merges
 from demo_snapshot_scrub import Report, Scrubber, held_from_env
 from demo_snapshot_tables import SnapshotError, copy_database, keep_project
 from fact.api.demo.bundle import ARTIFACTS, DATABASE, HOME, Manifest, write_manifest
@@ -51,6 +52,7 @@ class Options:
     env_file: Path | None = None  # the factory's `.env`, whose values are scrubbed
     fact_dir: Path | None = None  # the project's `.fact/`; default: its checkout's, as the factory records it
     user: str | None = field(default_factory=getpass.getuser)
+    machine: str | None = field(default_factory=platform.node)
     home: Path = field(default_factory=Path.home)
 
 
@@ -103,6 +105,7 @@ def _edit(database: Path, options: Options) -> tuple[dict[str, int], list[str]]:
             project_id = session.scalars(select(Project.id)).one()
             counts["runs staged"] = len([stage(session, project_id, s, options.at) for s in edits.stage])
             session.flush()
+            counts["merges recorded as auto merged"] = record_merges(session)
             recompute_totals(session)
     finally:
         engine.dispose()
@@ -151,7 +154,9 @@ def make_bundle(options: Options, *, after_scrub: Callable[[Path], None] | None 
     _check(options)
     secrets.use_binary(_find_betterleaks(options.data_dir))
     held = held_from_env(options.env_file)
-    scrubber = Scrubber(home=options.home, data_dir=options.data_dir, user=_user(options), held=held)
+    scrubber = Scrubber(
+        home=options.home, data_dir=options.data_dir, user=_user(options), held=held, machine=options.machine
+    )
     options.out.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=f".{options.out.name}-", dir=options.out.parent))
     try:
