@@ -173,6 +173,19 @@ async def test_ci_that_never_finishes_times_out(reporter: StepReporter, run_id: 
     assert result.outputs == {"timed_out": True, "pending": ["test"]}
 
 
+@pytest.mark.parametrize(
+    ("conclusion", "outcome"), [("success", StepOutcome.PASSED), ("failure", StepOutcome.FAILED_CHECKS)]
+)
+async def test_a_concluded_check_github_left_in_progress_is_done(
+    reporter: StepReporter, run_id: str, conclusion: str, outcome: StepOutcome
+) -> None:
+    fake = FakeGitHub(polls=[[_run("paths", "in_progress", conclusion), _run("ci-ok", "completed", "success", 2)]])
+    result = await _wait(_activities(fake, reporter), run_id)
+
+    assert result.outcome == outcome
+    assert "timed_out" not in result.outputs
+
+
 async def test_no_checks_at_all_pass_after_the_grace(reporter: StepReporter, run_id: str) -> None:
     fake = FakeGitHub(polls=[[]])
     result = await _wait(_activities(fake, reporter), run_id, no_checks_grace_s=0)

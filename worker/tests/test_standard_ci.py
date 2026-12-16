@@ -87,6 +87,7 @@ async def test_ci_that_never_finishes_needs_a_human_without_a_fix() -> None:
     assert len(fakes.of(WAIT_FOR_CI)) == 1
     end = RunEnd(stage="wait_for_ci", attempt=1, limit=MAX_CI_FIX_ATTEMPTS, cause=RunEndCause.TIMED_OUT)
     assert finished_end(fakes) == end
+    assert "CI still running" in result.summary  # what the wait said, not fix sessions that never ran
 
 
 async def test_blocked_ci_fix_stops_the_loop() -> None:
