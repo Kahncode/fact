@@ -9,7 +9,7 @@ Both waits are polls, so no activity is held for a wait and no worker slot is ta
 - CI is at most an hour: each poll is a short activity with a 30 s workflow timer between two. The history stays small, and the poll's state lives in workflow code, where it is replayed.
 - A review may take 30 days: each round is one attempt of an activity that fails with a benign `NOTHING_YET`, and Temporal's retry timer waits 60 s on the server. It adds nothing to the history, where a timer per poll would pass Temporal's limit of 51,200 events within days.
 
-Attempts of the review wait are unlimited within its 30 days, so worker restarts do not use them up.
+Attempts of the review wait are unlimited within its 30 days, so worker restarts do not use them up. Each lasts at most 10 minutes.
 
 A webhook delivery about the PR ends the sleep or the retry backoff at once and makes the wait poll again. It carries no state to act on: GitHub is always read again, and the intervals do not change. Without webhooks the waits only poll.
 
@@ -31,14 +31,14 @@ Rules the App may not read (403, 404) leave GitHub Actions alone to decide, and 
 
 A required check that has not reported yet is pending, since GitHub blocks the merge until it does.
 
-`success`, `neutral` and `skipped` pass; any other conclusion fails.
+`success`, `neutral` and `skipped` pass; any other conclusion fails. Only the latest run of each check counts, and at most 1,000 check runs of a commit are read.
 
 ### When the wait ends
 
 - **Every check complete on two polls in a row.** Suites that start late (`needs:`, other workflows) appear after the first ones finish, so one complete poll could pass a commit whose CI has not ended.
 - **A conflict with the base**, read while no check has appeared: it fails at once with `outputs.conflict`. GitHub starts no `pull_request` workflow on a conflicting PR, so its missing checks must not pass as a repository without CI.
 - **No check at all after 5 minutes**, without a conflict: it passes, as a repository without CI. A commit whose only checks are ignored is one too. Required checks are read only once some check has appeared, so a commit with none passes here even where a rule requires one, and GitHub then refuses the merge.
-- **60 minutes**: failures already known are reported as failures; with none, `outputs.timed_out`.
+- **60 minutes**: failures already known are reported as failures; with none, or when the last poll could not read CI, `outputs.timed_out`.
 
 A job that waits for a deployment approval is neither pending nor failed and never counts toward the 60 minutes ([Change sets](change-sets.md)).
 

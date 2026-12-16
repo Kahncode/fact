@@ -8,7 +8,7 @@ fact acts as a GitHub App, so its pull requests and comments are the App's bot's
 
 It is configured with `github_app_id` (the App ID or the Client ID: GitHub accepts both as the issuer, so the setting is a string) and its private key. `github_app_private_key` holds the PEM itself and wins; `github_app_private_key_path` names a file, relative to the folder of `fact.yaml`.
 
-Only the API, its task sync and the control worker hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-credentials.md)).
+Only the API, its task sync and the control worker hold the key. A runner gets its tokens, and the identity its commits carry, from the API ([runner credentials](runner-access.md)).
 
 The commit author is the App's bot user, with its GitHub noreply address. That lookup is public, so it needs no token, and the address is github.com's: GitHub Enterprise Server is not supported.
 
@@ -53,7 +53,7 @@ A polling loop opens its clients with one `ETagCache`, which makes a repeated `G
 
 ## Reading repositories
 
-`is_public` reads a repository's visibility from GitHub every time and caches nothing, because making a project public depends on it.
+`is_public` reads a repository's visibility from GitHub every time (not private, and `visibility` is `public`) and caches nothing, because making a project public depends on it.
 
 `reachable_repositories` lists what the App reaches across its installations, for New project. An installation that cannot be listed is logged and skipped, and the call fails only when all of them do.
 

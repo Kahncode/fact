@@ -77,4 +77,10 @@ Scheduled tasks are in the project's Tasks tab like any task, and its Scheduled 
 
 ## Report tasks
 
-A scheduled task may run the planning workflow. An agent then explores the code with one subagent per axis, reports its findings in the planning session and proposes `planned` or `idea` tasks, never `ready` ones. That session's commit files them.
+A scheduled task may run the `report` workflow, which investigates and changes no code. Nobody is in the loop, so it has no planning session.
+
+An agent explores the code with one subagent per axis. Its summary is the report, shown on the run's page, and the tasks it proposes are filed at once as `planned` or `idea` tasks, never `ready` ones. Each sends one `task_filed` [notification](notifications.md).
+
+It only creates tasks, and never edits or links to one it did not file, since an injected agent must not touch the others. A run with no finding files nothing and ends `succeeded`.
+
+The agent cannot ask a person. A blocked one ends the run `needs_human`, which holds the scheduled task.

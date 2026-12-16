@@ -26,6 +26,7 @@ The prompt is `.fact/prompts/<name>.md`, rendered with Python's `string.Template
 | `$workspace` | The workspace root, which holds `WORKSPACE.md` and every repository's clone |
 | `$stage_id` | The step's stage, such as `implement` |
 | `$shared_<name>` | The whole text of `.fact/prompts/shared/<name>.md` |
+| `$sdk_api` | The SDK snapshot of the worker's fact version, for a prompt that writes `.fact/` |
 
 Write `$$` for a literal `$`. An unknown placeholder fails the step. So do the former task placeholders (`$task_id`, `$task_title`, `$task_body`, `$acceptance_criteria`, `$task_labels`, `$handoff`), with an error saying to delete them.
 

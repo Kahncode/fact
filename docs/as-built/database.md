@@ -38,7 +38,7 @@ Business logic is in Python: there are no triggers and no stored procedures.
 | `users` | One row per person who signed in, plus `local` for the local sign-in. |
 | `project_access` | A person's role on a project, read from GitHub. Every access check reads this row, never GitHub. |
 | `audit_log` | One row per action a person took, never updated. The service and runners record none. |
-| `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-credentials.md)). |
+| `sign_in_codes`, `pool_tokens`, `run_tokens` | Credentials, stored only as hashes ([runner credentials](runner-access.md)). |
 
 ### Runs
 

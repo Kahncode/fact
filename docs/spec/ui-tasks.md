@@ -45,7 +45,7 @@ A planned task not marked ready, and a scheduled task between its fires, are in 
 
 ### Scheduled
 
-Each row shows its cron, its next fire ("Running now" or "Due now" while a run goes or waits for a slot), its last run and its status. Running tasks come first, then due ones, then by next fire.
+Each row shows its cron, its next fire ("Running now" or "Due now" while a run goes or waits for a slot), its last run and its status. The next fire is read from Temporal, and computed from the cron when Temporal cannot be read. Running tasks come first, then due ones, then by next fire.
 
 A scheduled task's page adds its cron, its next fire and a link to its file on GitHub. Its sidebar has the Ready switch an issue has: off is Mark planned, on is Mark ready, and Mark ready is in its header while it is off. Mark ready never makes it due, since its schedule does.
 

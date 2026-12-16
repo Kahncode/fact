@@ -81,6 +81,8 @@ A row is the task's title linking to its page, its short key (mono, muted) and t
 
 - A node's 2 px border is its status, dashed when not started.
 - An edge the run took is solid `graph-taken`; one it did not take is dashed `graph-untaken`.
+- A loop back to an earlier row runs up the left margin, and overlapping loops stack.
+- Every graph canvas, the stage graph's included, uses the same dots.
 - The zoom and follow controls float over the canvas, so they take a border and a shadow.
 
 ### InstructionCard
@@ -99,6 +101,8 @@ Its border is dashed while queued, in the run page's main column: one card each,
 
 - The log's gutter is 56 px, at 12 px.
 - A transcript pane's gutter is 28 px, mono 11, muted, right-aligned. Each pane numbers its own rows from 1, with no number for what a subagent returned or for the step's end.
+
+A subagent's pane sits beside its parent's when the step panel is at least 56rem wide. Below that it takes the parent's place.
 
 **Errors are never hidden.**
 

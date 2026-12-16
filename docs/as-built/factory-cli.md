@@ -78,7 +78,7 @@ A running `fact dev` notices a stop file it did not write, or a child that exite
 
 ## Pinning the factory
 
-`fact use <ref>` fetches, resolves `origin/<ref>` before `<ref>`, and checks the commit out as a detached worktree of the source repository at `<data_dir>/pinned/factory/<sha>`.
+`fact use <ref>` fetches, resolves `origin/<ref>` before `<ref>` (`HEAD` is always the local one), and checks the commit out as a detached worktree of the source repository at `<data_dir>/pinned/factory/<sha>`.
 
 It then fetches LFS files, copies the source tree's `.env`, runs `uv sync --locked`, builds the UI and writes the SHA to `pinned/current`. Without git LFS or pnpm it fails before fetching anything.
 
@@ -160,7 +160,7 @@ A token it cannot revoke is named, to remove in its project's Settings. It print
 
 `fact cleanup` removes what old versions and ended runs leave, and is safe at any time. Each line it prints says `removed`, `would remove` or `kept`, and why. `--dry-run` changes nothing, and it exits 1 when something could not be removed.
 
-`--older-than <duration>` only filters by time: it keeps the files and sandboxes of runs that ended more recently, and changes nothing else.
+`--older-than <duration>` (a number with `s`, `m`, `h`, `d` or `w`) only filters by time: it keeps the files and sandboxes of runs that ended more recently, and changes nothing else.
 
 ### Old versions
 
@@ -186,7 +186,7 @@ It then removes what is left of those runs' sandboxes: their session folders, th
 
 ### Docker
 
-It removes each sandbox image that no kept project pin names and no container uses, and the harness and betterleaks volumes of versions that no kept factory pin nor this checkout uses. With Docker not running, this part is skipped and said so.
+It removes each sandbox image that no kept project pin names and no container uses, and the harness and betterleaks volumes of versions that no kept factory pin nor this checkout uses. When one pin's betterleaks version cannot be read, every betterleaks volume is kept. With Docker not running, this part is skipped and said so.
 
 An image is fact's only with both its label and a `fact-sandbox/` name. Why both: the label follows the image under any other name and into every image built from it.
 

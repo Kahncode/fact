@@ -18,7 +18,7 @@ The **overview** shows headline numbers: runs, the share that needed a human, th
 | Human actions per day | What waits on a person at each day's end, with what was opened and resolved |
 | Tokens | A table per harness and model |
 
-A project's [Home](ui-home.md) shows the same charts over 7 days. Each workflow's dashboard shows the first two, scoped to it.
+A project's [Home](ui-home.md) shows the same charts over 7 days, without Tokens. Each workflow's dashboard shows the first two and Tokens, scoped to it.
 
 **Change sets merged per day** counts each change set once, on the day it merged, however many PRs it holds, so its count matches the runs it links to. A person acted when they answered a question or gate, added an instruction, stopped the run, or had to review, approve or merge.
 

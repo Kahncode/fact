@@ -80,6 +80,8 @@ Every 24 hours (`task_sync.crawl_interval_seconds`) a lap lists each repository 
 
 The other phases see only what changed and what is already mirrored, so a row lost to a restored backup or a bug would never come back without it. The crawl only adds and updates, so it cannot cause the loss it repairs.
 
+The missing issues are read in one GraphQL batch with their relations, not taken from the REST listing. Each is then read once, and the hydrate phase has nothing left to do for it.
+
 A lap after the first that had to add a row logs `task_sync_crawl_drift` at error level, which is the mirror's only drift monitor. An admin starts a lap with `POST /projects/{project}/task-crawl`.
 
 ### Hydrate
@@ -177,7 +179,7 @@ The page adds what the task needs from a person (the newest open notification th
 
 ## Search
 
-`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched.
+`GET /search` finds projects by name, tasks, and runs by id prefix or by their task. It reads the mirror only, never a tracker, and searches only the projects the viewer may see. Bodies, comments and transcripts are not searched. It returns 5 projects, 5 tasks and 5 runs by default, at most 20 of each (`limit`).
 
 A task matches by key, by issue number in any project, or when every word is in its title, in any order. An exact key or number comes first, then a title that starts with the text, then the rest; open before closed, then the most recently updated.
 

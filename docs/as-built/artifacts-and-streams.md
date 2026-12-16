@@ -55,6 +55,8 @@ While a step runs, its runner uploads `output.log`, `transcript.jsonl` and `even
 
 The first upload goes at once, even empty, to clear that earlier try. Then a file goes at most every second, and no sooner than its size at 512 KiB/s after the previous upload, so a long transcript costs no more bandwidth than a short one.
 
+A live upload uses the same presigned URL for a minute before it asks for another.
+
 Live uploads are best effort: one that failed is tried again at the next tick. The upload at the step's end is the final one, and no live upload can land after it.
 
 An interactive turn is faster, because a person is reading it. Its runner reads the agent's events every 100 ms instead of every 2 s and uploads them after each read that added lines.

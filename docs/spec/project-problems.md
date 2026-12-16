@@ -84,6 +84,7 @@ The causes:
 - `.fact/` fails `fact.sdk.check`: an import error, a missing prompt or script, invalid step declarations, an invalid `project.yaml` or schedule;
 - there is no `.fact/` at that commit;
 - a workflow names a sandbox that has no folder, or a Dockerfile does not build;
+- it names a runner pool that it does not declare;
 - the project's `fact` range excludes the factory's version, usually after the factory is upgraded.
 
 A range refusal says what to change: "`<project>` declares fact `~0.2`; this factory runs 0.4.1: move its range in `.fact/project.yaml` and its workflows to it."

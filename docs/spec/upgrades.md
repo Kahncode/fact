@@ -38,7 +38,7 @@ The hosted factory upgrades itself, with nobody at a runner's machine, and never
 
    `upgrade.drain_limit` (2 hours) counts from when the version stopped being current. A run still open on it then is stopped gracefully with its handoff note, and its task starts again on the current version.
 
-   `upgrade.stop_limit` (10 minutes) bounds that stop. A run that has not shown `stopped` by then is terminated. Its task starts again from its pushed branch and PR with no handoff note, since every step that writes has already pushed its commits.
+   `upgrade.stop_limit` (10 minutes) bounds that stop. A run that has not shown `stopped` by then is terminated. Its task starts again from its pushed branch and PR with no handoff note, since every step that writes has already pushed its commits. A workspace it left is removed by the cleanup.
 
    Draining is bounded by time, not by a number of versions. However many versions land meanwhile, each active run keeps its full drain limit. A cap on the number would stop active runs whenever versions land quickly.
 

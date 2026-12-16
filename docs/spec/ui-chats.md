@@ -27,7 +27,7 @@ Rows are ordered by their latest message, newest first, so a chat moves up whene
 
 ### The page
 
-The page takes the whole window. The list is its left sidebar, and the open chat takes the rest, with its plan at the right edge. Both side panels are resized by hand and remembered.
+The page takes the whole window. The list is its left sidebar, and the open chat takes the rest, with its plan at the right edge. Both side panels are resized by hand and remembered. Below 1280 px the plan sits under the conversation.
 
 The tab opens on a chat by itself: the last one opened there while it is still listed (remembered in the browser, per project and for Home), else the newest that is Your turn, else the newest. With no chat to open, an empty state invites to start one.
 

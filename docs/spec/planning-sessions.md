@@ -22,7 +22,7 @@ The first message creates the session's internal task, `fact:<project>/plan-<n>`
 
 Plan is off while the task has a run going, as any start is.
 
-A planning run starts and resumes past its pool's cap, as onboarding does, since a person waits on it.
+A planning run starts and resumes past its pool's cap, as onboarding does, since a person waits on it. This is fine on a machine of one's own; at a larger scale planning needs pools that start compute on demand.
 
 ### Messages
 

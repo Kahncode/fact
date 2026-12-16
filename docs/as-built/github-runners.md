@@ -56,7 +56,7 @@ It exits 1 when it cannot serve the run, such as without Docker or without a con
 
 ### Credentials
 
-None of fact's own credentials is an Actions secret. The job asks GitHub for an OIDC token and exchanges it with the API for the run's Temporal JWT, its run token and its project ([runner credentials](runner-credentials.md)).
+None of fact's own credentials is an Actions secret. The job asks GitHub for an OIDC token and exchanges it with the API for the run's Temporal JWT, its run token and its project ([runner credentials](runner-access.md)).
 
 It refuses to go on with credentials of another run, on a fact that is not the run's factory SHA, or for a project whose `runner_pool` is not a `github` pool.
 

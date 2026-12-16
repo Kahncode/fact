@@ -47,7 +47,7 @@ A project hook is project code the factory calls outside a run: a typed decorato
 
 ## When routing fails
 
-Routing fails when the hook raises, returns something that is not a workflow of its version, or times out. There is no fallback workflow.
+Routing fails when the hook raises, returns something that is not a workflow of its version, or times out. There is no fallback workflow, because a silent default would hide a bug in the project's code.
 
 - **At a scheduled start**: no run is made. The task is held with `routing failed: <error>`, once per error message, and the scheduler takes its next candidate. A new config version made current releases these holds by itself.
 - **When a person starts the task**: the form shows the error, and nothing is held.

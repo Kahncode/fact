@@ -85,7 +85,7 @@ fact's own database holds what is kept about runs. Nothing reads Temporal for hi
 
 A waiting workflow holds no worker. Its state is in that database, and any worker on its queue resumes it by replaying its history.
 
-The server's schemas are brought up to date at every start, and the factory's namespace is registered when missing. An upgrade goes one minor version at a time.
+The server's schemas are brought up to date at every start, and the factory's namespace is registered when missing. fact's image does this itself, since Temporal no longer publishes its `auto-setup` image past 1.29. An upgrade goes one minor version at a time.
 
 ### Two frontends
 

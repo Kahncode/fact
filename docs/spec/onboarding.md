@@ -25,7 +25,9 @@ New project asks for:
 
 A project starts with one repository. A home that already has `.fact/project.yaml` is used as it is, and the form says so instead of asking for Tasks.
 
-The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit changes them later. The choices are asked before the run because a list of choices needs no run.
+The form offers no model, harness, merge policy or other knob, as a newcomer has no basis to choose them. They are the stock's, which the project extends, and AI edit changes them later. GitHub runners are not among the choices of where tasks run.
+
+The choices are asked before the run because a list of choices needs no run.
 
 Only a person with `admin` on the home registers a project, and becomes its admin.
 
@@ -59,7 +61,7 @@ It reads GitHub and finds one of these:
 
 It writes fact's template in the sandbox, only where `.fact/` lacks it: a `project.yaml` with `extends: stock` and the person's choices, and a `repo.yaml` per repository. It writes no workflow, hook or prompt file, which the stock gives.
 
-The `project.yaml` names the planning workflow `plan`, the planning paths `docs/**` and `*.md`, an empty `classify:`, and one pool `default` with `max_concurrent_runs: 2`.
+The `project.yaml` names the planning workflow `plan`, the planning paths `docs/**` and `*.md`, an empty `classify:`, and one pool `default` with `max_concurrent_runs: 2`, named as the project's `runner_pool`.
 
 ### 3. `write`
 

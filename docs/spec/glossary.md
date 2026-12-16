@@ -138,7 +138,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 - **Runner pool**: a named place runs execute, owned by one project or the factory.
 - **Pool token**: the secret a runner joins a pool with, bound to one machine.
 - **Connecting a runner**: joining a machine to a project's pool, with one command made for it.
-- **Paused**: said of a pool that starts no new task until a time.
+- **Paused**: said of a pool that starts no new task, until a time or until a person resumes it.
 - **Unavailable**: said of a pool that cannot take a new task, such as a paused one.
 - **Workspace**: the folder of one run, with a git clone per repository.
 - **Sandbox**: where a run's coding work happens. Nothing in it is trusted.
@@ -148,7 +148,7 @@ The words fact uses, in its code, its UI and its docs. How a thing behaves is on
 
 - **Harness**: a program that runs one agent session in a sandbox: Claude Code, Codex, Pi, or a project's own.
 - **Harness protocol**: the contract between fact and a harness.
-- **Session**: an agent step's conversation with its harness, from its prompt to its last answer.
+- **Session**: an agent step's conversation with its harness, from its prompt to its last answer. A background task may wake it after it stopped; its turns, tokens and cost count over the whole session.
 - **Turn**: one call to the model in a session: one response, with the tool calls it asks for. Running those tools is not a turn.
 - **Peak context**: the input of a session's largest turn.
 

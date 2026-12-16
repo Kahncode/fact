@@ -59,6 +59,8 @@ A step's input holds only its own parameters. The run page shows it in the step'
 
 The framework writes the run context for every `Script` step, one without input too. The workflow passes nothing for it.
 
+`dry` is true only for an external step with `dry="self"` in a dry run.
+
 ```json
 {
   "run_id": "...",

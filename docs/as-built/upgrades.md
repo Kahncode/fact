@@ -87,7 +87,7 @@ The new pin is prepared but not made current. The upgrade then goes through thre
 
 1. **Stopping.** The scheduler is turned off, and each open run is stopped with the reason `breaking upgrade`. Once all have ended, the open runs are listed again, as a start under way may have added one.
 2. **Upgrading.** The pin is made current and its generation started, and the API migrates. Once its worker is through its start, the older generations are stopped and forgotten.
-3. **Restarting.** Each stopped run's task is started again as a manual start, and the scheduler goes back to its previous state.
+3. **Restarting.** Each stopped run's task is started again as a manual start that overrides its dependencies, as it was already running, and the scheduler goes back to its previous state.
 
 A run that ended another way meanwhile (merged, closed, needing a person) is not started again. A start the API refuses is logged and skipped.
 

@@ -49,7 +49,7 @@ flowchart LR
 | Task sync | `python -m fact.api.sync` | One time-boxed pass over the trackers, the open runs and the pull requests, then exit ([task mirror](task-mirror.md)). |
 | Control worker | `python -m fact.worker --role control` | Hosts the factory project's workflows and control activities, and `fire_schedule` ([workers](workers.md)). |
 | Runner | `python -m fact.worker --role runner` | Hosts its pools' projects: their workflows, their control activities and every workspace activity ([runners](runners.md)). |
-| Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-credentials.md)). |
+| Temporal server | dev server locally, fact's own build hosted | Keeps workflow state and task queues ([runner credentials](runner-access.md)). |
 
 A project's code runs only on its runners: the control worker hosts nothing but the factory project's. Why: [Project code never runs in the factory](../adr/2026-12-04-project-code-never-runs-in-the-factory.md).
 
@@ -187,7 +187,7 @@ On Windows that check waits on the process's own handle. An exited process stays
 
 - [API](api.md): app start, route conventions, runs, steps and outputs, the published snapshot.
 - [Auth](auth.md): route classes and policies, sign-in, access to projects, public projects, the audit log.
-- [Runner credentials](runner-credentials.md): pool tokens, run tokens, Temporal namespaces and JWTs, GitHub's OIDC.
+- [Runner credentials](runner-access.md): pool tokens, run tokens, Temporal namespaces and JWTs, GitHub's OIDC.
 - [Projects](projects.md): the registry, pause and delete, visibility, setup checks.
 - [Onboarding](onboarding.md): from New project to an active project.
 - [Project problems](project-problems.md): what keeps a project from running, and refusals.

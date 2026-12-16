@@ -96,7 +96,7 @@ A change after which the API refuses an older generation's worker adds 1 to `API
 
 - [The API](../docs/as-built/api.md): start, routes, the published contract, runs, outputs, totals, search.
 - [Auth](../docs/as-built/auth.md): classes, policies, roles, public projects, sign-in, the audit log.
-- [Runner credentials](../docs/as-built/runner-credentials.md): pool and run tokens, GitHub tokens, Temporal JWTs, GitHub jobs.
+- [Runner credentials](../docs/as-built/runner-access.md): pool and run tokens, GitHub tokens, Temporal JWTs, GitHub jobs.
 - [Projects](../docs/as-built/projects.md), [onboarding](../docs/as-built/onboarding.md) and [project problems](../docs/as-built/project-problems.md).
 - [Scheduler](../docs/as-built/scheduler.md), [runner pools](../docs/as-built/runner-pools.md), [task holds](../docs/as-built/task-holds.md) and [run start](../docs/as-built/run-start.md).
 - [Task mirror](../docs/as-built/task-mirror.md), [internal tasks](../docs/as-built/internal-tasks.md) and [GitHub](../docs/as-built/github.md), webhooks included.

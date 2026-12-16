@@ -121,6 +121,7 @@ Several of these come from `docs/research/2026-12-software-factory-feature-gaps.
 
 None of these has an issue.
 
+- A harness's CLI checked before its project version is taken. Parked until a project ships its own harness command.
 - Orphan control: an agent or a shell process that outlives a killed worker can start a second session in the same clone. The worker does not close its processes with it.
 - `fact cleanup` leaves Docker's build cache, which carries no label of fact's. A builder of fact's own would let `cleanup` prune it and `reset` remove it.
 - Recovery of a lost workspace, with work in progress pushed to `refs/fact/<run>/wip`, and several named workspaces in one run.
@@ -130,10 +131,12 @@ None of these has an issue.
 
 Run the pinned local factory as containers, as the Supabase CLI runs its stack: Postgres, Temporal, the API and one worker container per generation, with the CLI a thin Docker client. `no issue`
 
-- It removes pinned checkouts and their builds, process adoption and stop files, the host's Temporal, Node and Python, most Windows-only failures, and the gap between a local and a hosted factory. A pin becomes a `docker pull`. Draining is unchanged.
+- It removes pinned checkouts and their builds, process adoption and stop files, the host's Temporal, Node and Python, most Windows-only failures, and the gap between a local and a hosted factory. CI builds one image per commit of `main`, so a pin becomes a `docker pull`. Draining is unchanged.
 - It costs a worker container that mounts the Docker socket, which is root on the host in effect. A `local` pool then needs an optional runner on the host, for projects that use host toolchains. A harness's credentials reach a runner container as environment variables or a mounted folder.
 - Developing fact stays on the host, because a Windows source tree mounted into Linux containers is slow.
-- With Postgres a service, SQLite could go from the factory. The tests are the cost: every run of them would need a Postgres, fact's own sandboxes included. Design that first.
+- With Postgres a service, SQLite could go from the factory. The tests are the cost: every run of them would need a Postgres, fact's own sandboxes included. Design that first. SQLite kept as a test-only backend is a transition, not an end state.
+- Order: the factory in Docker first, then SQLite out, once sandboxes can give a test run a Postgres. The Windows CI job would then cover only the CLI and the host runner.
+- It reverses an option rejected for the Docker socket ([the worker never runs where the agent runs](../adr/2026-11-28-the-worker-never-runs-where-the-agent-runs.md)), so taking it up needs a decision of its own.
 
 ### Product
 
@@ -143,6 +146,8 @@ None of these has an issue.
 - **Notification rules**: which events notify whom and on which channel, and notifications addressed to a person (who started the run, or is assigned) instead of the whole project. Slack and Discord are later channels.
 - **Quiet hours**: a span in which nothing but an error interrupts a person.
 - **Reminders**: a second notification for a gate or a review nobody answered.
+- Showing which workflow a task will get before it starts, by calling the project's `route` hook.
+- A project that adds prompts to its base's instead of replacing a whole file.
 - Review evidence on the PR: a Playwright screenshot of every screen the change touches, a preview link, a before and after diagram of the components touched, and findings of a static analyser such as SonarCloud with at most 3 fix passes. The files go to the artifact store and the PR links them. Screenshots first, on `web/`.
 - Preview deploys as project steps, designed when a project needs them.
 - Fleet-wide changes: one parent task fans out one run per repository, with a table of results.
@@ -162,6 +167,7 @@ None of these has an issue.
 - PRs opened against merged; runs by workflow, status, trigger and model; spend by who started it; tokens and cost per model per day.
 - Use of tools, skills, MCP servers and hooks per session; a person's turns; files by language; commits and PRs per day.
 - Releases marked on duration charts, a split by experiment variant, and insights per organization.
+- Usage windows on Insights, with alerts at 80% and 100%.
 
 ## Later
 

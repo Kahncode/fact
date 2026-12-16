@@ -39,7 +39,9 @@ Cost per task done is the window's whole known cost over the tasks done. Cost pe
 
 Stages, tokens and the totals per harness and model count finished steps only.
 
-Total time is from start to end, machine time the run's steps, waiting time the time spent waiting on a person. Percentiles interpolate between the two nearest values.
+Total time is from start to end, machine time the run's steps, waiting time the time spent waiting on a person. A workflow's times and cost per day are the median with the 25th and 75th percentiles, interpolated between the two nearest values.
+
+A day's cost covers only the runs whose every agent step reported one; the others are counted beside it as unknown.
 
 The share of a workflow's runs that succeeded is of the finished ones, and counts `nothing_to_do` as a success.
 

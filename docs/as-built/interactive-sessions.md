@@ -25,7 +25,7 @@ Everything a person does goes through one update, `send_message`, with the actio
 | `finish` | yes | no | ends the step |
 | `commit` | no | yes | lands and writes the plan, then ends the step |
 
-One action runs at a time. While a turn, its checkpoint, an apply or a commit runs, every action is refused with the reason, except a message during a turn, which is queued.
+One action runs at a time. While a turn, its checkpoint, an apply or a commit runs, every action is refused with the reason, except two: a message during a turn, which is queued, and Cancel, which drops the queued one.
 
 ### A turn
 

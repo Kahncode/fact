@@ -186,7 +186,7 @@ The z-index layers are sticky 20, dropdown 30, side panel 40, modal 50, tooltip 
 
 A page sits in `Page` (`web/src/components/page.tsx`), centred: `wide` is 1280 px (`max-w-7xl`: data pages, pane layouts), `narrow` 896 px (`max-w-4xl`: a page with little to show).
 
-Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. One table per page fills its column, so tables line up.
+Width goes to panes side by side (list and detail, main column and sidebar, graph and step panel), never to longer lines. One table per page fills its column, so tables line up. Two sections side by side stretch their cards to the taller one.
 
 A tab's left sidebar ([SideNav](components.md#sidenav)) takes its 13rem beside the title and content from `lg`, inside the 1280 px, and sits above them below `lg`. From a window of 108rem it hangs in the left margin, outside the 1280 px, so the content stays where it would be without a sidebar. The graph and the step panel share what remains.
 

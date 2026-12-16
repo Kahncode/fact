@@ -122,7 +122,7 @@ A benchmark run takes none. How a session receives them is in [agent sessions](a
 
 ## Drop
 
-Drop closes a task a person will not do: `POST /projects/{project}/tasks/{key}/drop`, with an optional note.
+Drop closes a task a person will not do: `POST /projects/{project}/tasks/{key}/drop`, with an optional note of at most 4,000 characters (longer is refused).
 
 It reads the task afresh and accepts only an open idea, planned or ready task. It refuses (409, saying why):
 

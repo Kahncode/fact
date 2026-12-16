@@ -30,6 +30,8 @@ Releasing a hold on an internal task removes the label from its row, from its Ne
 
 A project declares one scheduled task per file, `.fact/schedules/<name>.yaml`; the fields are in [configuration](configuration.md). `cron` has 5 fields and is always UTC, which keeps fire times free of daylight-saving ambiguity. There is no timezone field.
 
+`croniter` parses the cron: it is the maintained, widely used parser of 5-field expressions.
+
 The priority defaults to `low`, so maintenance yields to tracker work in the pool.
 
 A cron that can never fire, such as `0 6 31 2 *`, passes the check: only its syntax is checked.

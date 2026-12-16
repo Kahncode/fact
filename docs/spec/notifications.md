@@ -27,7 +27,7 @@ A failed notification never fails a run.
 
 The sender may give another severity. The Inbox sorts and filters on it.
 
-**`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
+**`prs_ready`** is sent before the run waits for its PRs, and again each time a review round asks for the review again, as a notification of its own. It carries why the change set needs a review: it was routed to one, auto-merge is off, or GitHub refused the merge. A change set fact merges itself sends none. The wait for a review is not a gate, so it sends no `gate_waiting`. A run that ends `succeeded` with its change set still open sends it at its end.
 
 **`run_finished`** is never sent for a run the scheduler started, nor for one whose change set fact merged itself: such a run notifies no one. A run that ends `nothing_to_do` always sends it, as a warning, so a person who disagrees can reopen the task. A draft's run that ends sends none.
 

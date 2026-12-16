@@ -9,12 +9,12 @@ This project's workflow code (`*.py`), each with its settings beside it (`<name>
 - Import only `fact.sdk`, and other `.fact` modules relatively.
 - Temporal replays workflow code: no I/O, clock, randomness or settings read in it.
 - Files starting with `_` are skipped. A file that fails to import stops the whole version from loading.
-- `<name>.yaml` sets, by stage id, the `prompt` (`../prompts/<name>.md`, over the one the code names) and `max_fixes`. A `Checks` step's id there is its attribute's name.
+- `<name>.yaml` sets, by stage id, the `prompt` (`../prompts/<name>.md`, over the one the code names) and `max_fixes`. A `Checks` step's id there is its attribute's name, its `prompt` that of its fix sessions and its `max_fixes` their limit. The limit of CI fixes is `max_fixes` of `wait_for_ci`.
 - An agent step's harness and model are in the code only: the step's `harness=`, else the class's `harness`, else Claude Code on sonnet.
 - Which workflow a task runs is the route hook's code (`../hooks/route.py`), never a setting.
 - A change that needs a newer fact raises the `fact` range in `../project.yaml`, so an older worker refuses it and keeps the previous version.
 
-Check with `uv run python -m fact.sdk.check .fact`, as CI does. The workflow tests are in `worker/tests/`.
+Check with `uv run python -m fact.sdk.check .fact`, as CI does. The workflow tests are in `worker/tests/`; `test_standard_workflow.py` replays a fresh green run, which fails when the workflow is not deterministic.
 
 A change merged to `main` loads in the running workers within about 30 seconds, without a restart. Runs going keep the version they started with (`docs/as-built/workflow-versions.md`).
 

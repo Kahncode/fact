@@ -42,7 +42,7 @@ A runner holds no GitHub App key and no service token. It refuses to start while
 
 Why: a project's workflow code runs in the process that imports it, so that process must hold no factory credential. The runner already loaded every version of its pools for their workspace steps.
 
-Every call a runner makes to the API goes to a `runner` route with its pools' tokens and its machine id, never the factory's own credential. Every GitHub token its commands need, and the identity its clones commit as, comes from the API for the run ([runner credentials](runner-credentials.md)).
+Every call a runner makes to the API goes to a `runner` route with its pools' tokens and its machine id, never the factory's own credential. Every GitHub token its commands need, and the identity its clones commit as, comes from the API for the run ([runner credentials](runner-access.md)).
 
 At start a runner asks the API for the App's identity. A 503 means the API has no GitHub App: the runner then runs its commands and pushes without tokens, which is what a local factory on bare remotes needs. Any other failure keeps asking for tokens later.
 
@@ -52,7 +52,7 @@ A token the API refuses with 403 or 409 (another pool's run, a repository outsid
 
 A runner serves exactly the pools of its `runner.pools` settings and its `--pool` options, and reads nothing of a pool from the factory. With none it says so and exits. It never serves a `github` pool.
 
-A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, its slots, and for `docker` the limits `memory`, `cpus`, `pids` and `run_args`. A bare `--pool` runs `docker` with fact's default limits.
+A pool with a `runner.pools` entry runs as the entry says: `type` `docker` (the default) or `local`, its slots, and for `docker` the limits `memory`, `cpus`, `pids` and `run_args`. A `local` entry that sets one of these limits is refused. A bare `--pool` runs `docker` with fact's default limits.
 
 A runner reads its settings again every minute, so a pool joined or left needs no restart ([the factory CLI](factory-cli.md), The runner home). Settings that do not read change nothing.
 
@@ -110,9 +110,11 @@ An activity that writes in a workspace for long (`agent_step`, `shell_step`, `sc
 
 Why: with Temporal's default the workflow would see the cancellation at once and tear the workspace down while the agent still writes in it.
 
-Long waits hold no worker slot: no activity runs longer than one poll, and the wait between two polls is a timer or a retry.
+Waits on CI and on reviews hold no worker slot: their activities run no longer than one poll, and the wait between two polls is a timer or a retry.
 
-`wait_for_ci` is one poll per activity with a 30 s workflow timer between polls, at most an hour, so its history stays small. `wait_for_review`, up to 30 days, and `wait_for_answer` are one round per attempt, 60 s apart by Temporal's retry timer.
+`wait_for_ci` is one poll per activity with a 30 s workflow timer between polls, at most an hour, so its history stays small. `wait_for_review`, up to 30 days, is one round per attempt, 60 s apart by Temporal's retry timer.
+
+`wait_for_answer` is the one exception: a single activity stays open and reads the issue every 60 s ([agent sessions](agent-sessions.md), Asking a person).
 
 Why: a workflow timer per poll would pass Temporal's 51,200-event limit within days, while retries do not grow the history.
 

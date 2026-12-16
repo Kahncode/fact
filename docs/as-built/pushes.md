@@ -8,7 +8,7 @@ Every git command on a run's clone, the push included, runs through `Runner.exec
 
 The PR is opened by another activity, which reads the pushed branch's head from GitHub, never from the clone.
 
-Git runs by its absolute path, with the clone's hooks and the user's config off ([Sandboxes](sandboxes.md)), so a `git`, a hook or a credential helper the agent installed never sees the write token.
+Git runs by its absolute path, with the clone's hooks off and, on `docker`, the agent user's and the system's git config too ([Runners](runners.md), Git in a clone), so a `git`, a hook or a credential helper the agent installed never sees the write token.
 
 ## What a push refuses
 
@@ -19,7 +19,7 @@ The workflow's input names the branch to push, never the clone's `HEAD`. An agen
 - the repository's default branch, and a branch name that is blank or starts with `-`;
 - a clone on another branch, or on a detached `HEAD`;
 - a clone whose `remote.origin.url` is not exactly the URL fact cloned from, with no normalising;
-- a clone whose own git config sets something that could start a program, redirect the transport or weaken TLS while git holds the token: any `http.*`, `url.*`, `credential.*`, `include.*`, `includeIf.*` or `gpg.*`, git-lfs transfer settings, proxies, push URLs, and the programs of a remote (`UNSAFE_KEYS` and its neighbours in `fact.worker.git_push`).
+- a clone whose own git config sets something that could start a program, redirect the transport or weaken TLS while git holds the token: any `http.*`, `url.*`, `credential.*`, `include.*`, `includeIf.*` or `gpg.*`, any `lfs.*` but the keys git-lfs writes itself, proxies, push URLs, and the programs of a remote (`UNSAFE_KEYS` and its neighbours in `fact.worker.git_push`).
 
 The config check exists because `-c` on the command line cannot take back every setting of the clone's `.git/config`.
 
@@ -80,7 +80,7 @@ A clone has new commits when its branch's head is not one the run pushed, not `o
 | The clone is refused (`origin`, config) | a warning on the checkpoint step at once; the run goes on |
 | Any other failure | retried; on the last attempt a warning, and the run goes on |
 
-Each checkpoint also reports the clones with uncommitted changes. A long wait keeps such a workspace instead of tearing it down ([Run lifecycle](run-lifecycle.md)).
+Each checkpoint also reports the clones with uncommitted changes, and a clone whose status git cannot read counts as one. A long wait keeps such a workspace instead of tearing it down ([Run lifecycle](run-lifecycle.md)).
 
 A step declared `writes=False` never checkpoints. If it moved a branch's head, its step gets `outputs.warning`.
 
@@ -107,7 +107,7 @@ A step that writes reads each clone's head as it starts. Its end checkpoint, aft
 
 The list is the artifact `runs/<run>/<stage>/<attempt>/changes.json`, scrubbed like any other. A file's diff is cut with a notice past 50 kB, and all of them together past 200 kB. The step's row holds only the counts (`files_changed`, `lines_added`, `lines_removed`) and the key (`changes_ref`).
 
-A step that changed nothing, or whose clone git cannot read, records nothing.
+A step that changed nothing, or whose clone git cannot read, records nothing. Neither does a long wait's checkpoint or a planning one.
 
 ## Path limits
 

@@ -59,7 +59,7 @@ Read this file whole: the rules first, then the everyday commands, then where to
   - Never squeeze a file under the limit: no deleting comments or docstrings, no joining lines, no formatter exceptions.
   - Update every importer to the new module; add no re-export only to keep an old import path working, except the names `fact.sdk` exports, which stay exported from `fact.sdk`.
   - Move code only: no behaviour change, no rename, and no change to Temporal activity or workflow names, database models or `api/openapi.json`.
-- `AGENTS.md` stays at most 32 KiB (32,768 bytes): Codex reads only its first 32 KiB, and every agent reads it whole. It holds the rules and the pointers every agent needs; detail goes to the doc that owns the area (`docs/README.md`). `uv run python scripts/agents_size.py` checks it (CI's `lint` job, on a change of `AGENTS.md` alone too, pre-commit and `scripts/check.py lint`).
+- `AGENTS.md` stays at most 32 KiB (32,768 bytes): Codex reads only its first 32 KiB, and every agent reads it whole. It holds the rules and the pointers every agent needs; detail goes to the package README or doc that owns the area (the index below). `uv run python scripts/agents_size.py` checks it (CI's `lint` job, on a change of `AGENTS.md` alone too, pre-commit and `scripts/check.py lint`).
 - No function over 50 lines; extract helpers.
 - `ruff check`, `ruff format`, `lint-imports` and `pytest` must pass before committing.
 - **CI runs the full suite, and is the only place that does.** Locally, a run's lint and test steps run `scripts/check.py`, which runs only what the change touches; an agent session runs the tests relevant to its own change, chosen itself, never the whole `uv run pytest`.

@@ -56,6 +56,10 @@ The Tasks tab reads fact's copy of the tasks, the task mirror ([task mirror](tas
 
 Rows have no actions, so a run starts only where the task is in view.
 
+A task shows one state everywhere, written by the UI from the API's fields: Idea, Planning (a planning run is open), Planned, Ready, Running, Needs you, In review, Done or Dropped ([ui-tasks](../spec/ui-tasks.md)). Closed shows only for a task its tracker deleted or moved.
+
+What holds a ready task (a dependency, a parent, a paused project, a full pool) is its detail line, never a state. A run waiting at a gate and a task held for a person, the failure cap included, show as Needs you.
+
 A task's page shows fact's copy first, then the tracker's live text, and says which parts are still being read. The description is shown whole and never parsed. Everything fact does not control is edited in the tracker.
 
 Run now is off with its reason while the task cannot start. It opens a form for optional instructions, then the run's page. A scheduled task can be run whether due or not. An idea or a planned task offers Plan instead.
@@ -162,7 +166,7 @@ The repository setup checklist is advice, read from GitHub, with a sync of the t
 
 ### Runners
 
-The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-credentials.md). A person's pause has no timer: it lasts until someone resumes.
+The Runners section lists the project's pools, their runners and the tokens waiting for one. How a pool and its tokens work is in [runner pools](runner-pools.md) and [runner credentials](runner-access.md). A person's pause has no timer: it lasts until someone resumes.
 
 Connect a runner makes a pool token when it opens and shows it once, inside the commands to install and join, with the secrets the project's workflows ask for. It turns to Connected when the first heartbeat arrives.
 

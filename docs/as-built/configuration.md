@@ -26,6 +26,8 @@ Without `FACT_CONFIG`, the file is the repository root's when fact runs from a c
 
 `${NAME}` in YAML expands from the environment variable, else from the contents of the file at that path (a mounted secret). A reference that resolves to neither is left as written.
 
+A duration whose key names no unit is a number of seconds or ISO 8601 (`PT2H`).
+
 A section of the settings refuses an unknown key. An unknown top-level key is ignored, since `.env` also carries variables that are not settings.
 
 Secrets are settings too and come from `.env` or the environment, never from a YAML file in git.

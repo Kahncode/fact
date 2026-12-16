@@ -43,7 +43,7 @@ class Standard(Workflow):
 
 Code is the one place. No YAML file of a project names a harness or a model, and a planner writes no override for a task.
 
-Pointing Claude Code at another endpoint is only its environment, so fact has no model of providers or accounts.
+Pointing Claude Code at another endpoint is only its environment (`ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_DEFAULT_*_MODEL`), so fact has no model of providers or accounts.
 
 What a harness reports for cost is what is recorded, right or wrong. fact never corrects it, and an unreported cost stays unknown: [Unknown cost is null](../adr/2026-11-27-unknown-cost-is-null.md).
 
@@ -68,6 +68,8 @@ The step's harness value travels as data, with the names of its secrets and neve
 They ship as `fact-harness`, a small package of fact's own version. A run always uses the adapter that matches its SDK.
 
 An image that uses a harness fact ships has `uv` and that harness's CLI. fact's stock images carry `uv` and the harnesses fact ships. A project's own image carries what its own harnesses need, and a custom harness needs nothing of fact's.
+
+OpenCode is left out for now: it is being rewritten, and its prompts may block a headless run.
 
 A session reads no configuration of the machine's own user: its config folder is on the run's volume, `~/.claude` is never mounted, and Claude Code's memory between sessions is off, so no notes carry between runs or projects.
 

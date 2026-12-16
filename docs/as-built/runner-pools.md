@@ -1,6 +1,6 @@
 # Runner pools
 
-A runner pool as the factory sees it: its cap, the capacity its runners advertise, what pauses it, how a Claude account's usage pauses it, and the halt that stops everything. The machines behind it are in [workers](workers.md) and [runners](runners.md), their tokens in [runner credentials](runner-credentials.md).
+A runner pool as the factory sees it: its cap, the capacity its runners advertise, what pauses it, how a Claude account's usage pauses it, and the halt that stops everything. The machines behind it are in [workers](workers.md) and [runners](runners.md), their tokens in [runner credentials](runner-access.md).
 
 ## Pools
 
@@ -107,5 +107,7 @@ Releasing it fills every pool. Halting twice keeps the first halt's time, author
 On Windows, a runner keeps its machine awake while a run of its pools' projects is queued, running or waiting (`worker.keep_awake`, on by default). Elsewhere it does nothing.
 
 It asks `GET /runner/active-runs` every 60 seconds and holds `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)` while the count is above zero. An API out of reach keeps the state as it was, and stopping the runner releases it.
+
+It counts the projects' runs and not the workspaces this machine holds, which would let it sleep while a run of its pool is still queued.
 
 Windows ties the hold to the thread that asked for it. The watch therefore runs on the worker's event-loop thread, never through `asyncio.to_thread` or an executor.

@@ -1,6 +1,6 @@
 # Auth
 
-Who a request is and what it may do: route classes and policies, project roles, public projects, sign-in, the session cookie and the audit log. The credentials of runners and of runs are in [runner credentials](runner-credentials.md); the target is in [access](../spec/access.md).
+Who a request is and what it may do: route classes and policies, project roles, public projects, sign-in, the session cookie and the audit log. The credentials of runners and of runs are in [runner credentials](runner-access.md); the target is in [access](../spec/access.md).
 
 ## Deny by default
 
@@ -189,7 +189,7 @@ Both routes exist only in those environments.
 
 Hosted, `FACT_SERVICE_TOKEN` is the service credential. `fact.core.local_auth.auth_headers` sends it instead of the local token when it is set, so the control worker and the task sync use it.
 
-A runner never holds it ([runner credentials](runner-credentials.md)).
+A runner never holds it ([runner credentials](runner-access.md)).
 
 ## Audit log
 
@@ -197,11 +197,15 @@ Every `user` route that writes records who did it, in its own transaction: one `
 
 A factory admin acting on a project they have no role on is recorded with `via: factory_admin`. The service and runners record nothing.
 
+Any role row counts for `via`, a stale one included: `via` says how the person reached a project they are not listed on, and a stale row still lists it.
+
 Deleting or abandoning a project records the action with no project, since the project's own audit rows go with it.
 
 A run a person starts also keeps them in `runs.started_by_user`.
 
 `api/tests/test_audit.py` fails on a `user` write route whose own body does not call `audit.record`, unless its `UNRECORDED` list says why.
+
+The call is in the route's own body because a reviewer sees it there in the diff. A decorator or a registry could be declared without anything being recorded.
 
 No route returns the log. Product analytics reads it, for who registered a project and how many messages a chat has had.
 

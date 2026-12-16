@@ -1,6 +1,6 @@
 # The factory project
 
-`_factory` is the project for the work fact does for itself: onboarding a project, editing a project's `.fact/` with an agent (AI edit), and analysing an experiment. This page covers how it is registered and loaded, and its three workflows. The design is in [onboarding](../spec/onboarding.md) and [ui-settings](../spec/ui-settings.md).
+`_factory` is the project for the work fact does for itself: onboarding a project, editing a project's `.fact/` with an agent (AI edit), and analysing an experiment. This page covers how it is registered and loaded, and its three workflows. The design is in [onboarding](../spec/onboarding.md), [ui-chats](../spec/ui-chats.md) (AI edit) and [experiments](../spec/experiments.md).
 
 ## Registration
 

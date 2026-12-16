@@ -6,7 +6,7 @@ The page is about the vision, not the features. fact is not "something that writ
 
 Each section's purpose and call to action are below. Its copy lives in the site's content files and follows [the brand voice](../brand/voice.md).
 
-The page has no top navigation.
+The page has no top navigation, and its hero has no margin note.
 
 ## Honesty rules
 
@@ -45,7 +45,7 @@ fact automates the whole development process: plan, implement, checks, review, s
 
 The process is yours to change: the stages, where a human is asked, the model per step.
 
-It is shown with the run graph's own widgets, captioned in handwriting "What will your loop look like?".
+It is shown with the run graph's own widgets, captioned in handwriting "What will your loop look like?", with the factory illustration behind the heading's right side.
 
 ### 3. Bring your own key and machines
 
@@ -53,7 +53,7 @@ Full control. Bring your own model key or subscription and your own compute, lap
 
 You pay what fact costs plus a tip. An all-inclusive offer at a fair price comes later, stamped "soon".
 
-It is a major design point, so it comes right after what fact does.
+It is a major design point, so it comes right after what fact does. The `keys` illustration is on its right.
 
 ### 4. Integrations
 
@@ -65,7 +65,7 @@ Each source card is stamped: GitHub Issues "today"; Slack and Linear "soon"; err
 
 The factory is code: workflows, prompts, checks, schedules and experiments are files in your repository, reviewed and versioned. A merged change runs within the minute.
 
-It is shown as a real workflow.
+It is shown as a real workflow, its code beside its graph.
 
 ### 6. A process that improves itself
 
@@ -73,7 +73,7 @@ Every run is measured: every step, token and dollar. You experiment on your own 
 
 It never says "wall time", and it is not about the learn step, which section 2 shows.
 
-It is shown as the workflow dashboard's chart, on sample data: a cost per run's daily median over its half-of-the-runs band, falling with each version mark.
+It is shown as the workflow dashboard's chart, on sample data: a cost per run's daily median over its half-of-the-runs band, falling with each version mark. It has no illustration.
 
 ### 7. Sounds scary? It's because it is.
 
@@ -98,7 +98,7 @@ The proof: fact is built with fact, in public.
 
 Its figures are the days since the first commit and the commits on `main`, right when the page opens. The days come from the date. The commits come from the Worker, which reads GitHub and keeps the answer ten minutes; the figures of the build stand in when it has no answer.
 
-The calls to action come before the figures, with the self-building arm illustration alone beside them.
+The calls to action come before the figures, with the self-building arm illustration alone beside them and no UI re-render.
 
 Calls to action: **See it for yourself** and **Read the code**.
 

@@ -94,6 +94,8 @@ A step declared `writes=False` never checkpoints. One that moved a branch head g
 
 The exit code alone never makes a step pass.
 
+A session that answered also returns its final text, cut at 64 KiB with a notice. An interactive turn shows it when its answer has no `reply` ([interactive-sessions.md](interactive-sessions.md)).
+
 The turn limit has an outcome of its own because it is a guard fact imposes: "stopped by our limit" is not "the agent broke".
 
 An answer that does not parse as the step's `answer` model also makes the step `failed_error`.
@@ -119,7 +121,7 @@ A step records only what its harness reported: tokens, cost, turns and peak cont
 
 A step records what its own process consumed, not a resumed session's running total, so the sum over a run's steps is what was consumed. A step that was cancelled or crashed keeps the last usage its events reported.
 
-The subscription windows a session saw go to the runner's usage watch, which pauses its pools before the limit ([scheduler.md](scheduler.md)).
+The subscription windows a session saw go to the runner's usage watch, which pauses its pools before the limit ([runner-pools.md](runner-pools.md)).
 
 A step the usage limit refused is a failed step like any other. It is tried once more, then the run fails and counts toward `concurrency.max_failed_runs`. No run waits for a reset.
 

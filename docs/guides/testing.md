@@ -71,5 +71,7 @@ How scenarios are seeded and served is in `web/e2e/` (`global-setup.ts`, `fixtur
 - Locally, `scripts/check.py` runs only the tests the change needs, by package, as the whole suite takes minutes on every change. CI alone runs the full suite, on every PR that touches Python.
 - CI runs each test once. There are no repeated, nightly or rerun jobs: a flaky test is prevented where it is written and fixed at its cause.
 - CI splits the suite into shards of whole test files (`pytest --shard K/N`, `testing/shard.py`), so a module's shared server starts in one job only. The split reads only the collected files and `testing/durations.json`, never their order, so every shard computes the same one whatever the seed.
+- The split is a small plugin of fact's own rather than `pytest-split`: it adds no dependency, keeps files whole, and is the same whatever the random order.
 - The shards run 4 xdist workers on 2 CPUs, as the tests mostly wait on subprocesses and the disk.
 - When the shards' times drift apart, refresh the table from a full run with `pytest --store-durations`. A stale table only unbalances them.
+- A new push to a pull request cancels its CI still running. Every other run (`main`, by hand) is in a concurrency group of its own and is never canceled: GitHub cancels a pending run of a shared group even without `cancel-in-progress`, so grouping by branch could drop a queued run of `main`.

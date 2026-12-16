@@ -110,7 +110,7 @@ Set **SSL/TLS > Overview** to **Full (strict)**: Railway serves its own certific
 
 Turn off **Security > Settings > Browser Integrity Check** and **Security > Bots > Bot Fight Mode** for the zone. Both answer `403` (error 1010) to clients that are not browsers: the runners, the GitHub App's deliveries and your `curl` commands.
 
-Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the webhook, the runners, CI and the health check use `api.sofact.dev`.
+Both hosts reach the same `api` service. Browsers use `app.sofact.dev`; the webhook, the runners, CI and the health check use `api.sofact.dev`. `app.sofact.dev` answers those clients too, so one still set to it keeps working.
 
 Cloudflare keeps the UI's static files, `/brand/*.png` included, past a deploy. After a deploy that fixes an image, purge them in **Caching > Configuration > Purge Cache**.
 

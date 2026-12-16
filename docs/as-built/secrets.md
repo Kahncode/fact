@@ -1,6 +1,6 @@
 # Secrets
 
-How fact keeps secrets out of what it stores, posts and pushes: who holds them, the scrubber, the places it runs, and the check before a push. How each credential is issued is in [runner credentials](runner-credentials.md).
+How fact keeps secrets out of what it stores, posts and pushes: who holds them, the scrubber, the places it runs, and the check before a push. How each credential is issued is in [runner credentials](runner-access.md).
 
 Secrets are scrubbed where text is written, and nothing is scrubbed on read. Why: [Secrets are scrubbed where text is written](../adr/2026-12-03-secrets-are-scrubbed-where-text-is-written.md).
 

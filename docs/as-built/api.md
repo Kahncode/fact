@@ -55,6 +55,8 @@ A list that pages takes `limit` and `offset`.
 
 `api/tests/test_openapi_compat.py` compares the live schema with it. A removed or changed path, method, parameter, field, field schema or `required` entry is breaking, and so is a field that becomes required. An addition fails too, until the snapshot is regenerated.
 
+An addition fails so that every change of the API shows as a diff of the snapshot in review. A field that becomes required is breaking because it refuses every client that does not send it.
+
 The comparison is `fact.core.schema_diff`, which the SDK's API snapshot uses as well.
 
 A project's settings are returned as plain JSON, not as the config's schema, so a change to `.fact/project.yaml` does not break the published API.

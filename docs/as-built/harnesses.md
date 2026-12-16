@@ -124,7 +124,7 @@ The first turn starts a small relay process, detached so that the end of the har
 A turn uses the recorded process only when all of these hold, else it asks that process to stop and starts a new relay that resumes the saved session:
 
 - it accepts the connection;
-- it has the same launch: arguments, environment and working folder;
+- it has the same launch: arguments, environment and working folder, the resumed session and the GitHub tokens aside, since those tokens change at every command;
 - it is under 40 minutes old.
 
 The process is a speed cache and nothing more: losing it costs one slow turn. The harness writes the session file as it goes, so nothing a run needs lives only there.

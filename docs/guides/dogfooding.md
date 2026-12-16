@@ -28,7 +28,7 @@ It checks `origin/main` every 60 s and upgrades when fact's version there change
 
 It never waits for runs: those already going finish on their version, new ones start on the new one. A failed check or pin is printed and retried at the next check.
 
-A breaking upgrade (a breaking migration, or a changed `API_COMPAT`) is handled without you: every open run is stopped, the factory upgrades, and their tasks start again from their branches. A run that will not stop keeps it waiting: stop that one on its page with **Terminate at once**.
+A breaking upgrade (a breaking migration, or a changed `API_COMPAT`) is handled without you: every open run is stopped, the factory upgrades, and their tasks start again from their branches, unfinished dependencies or not. A run that will not stop keeps it waiting: stop that one on its page with **Terminate at once**.
 
 Everything `fact dev` says is also in `<data_dir>/run/fact-dev.log`.
 
@@ -106,7 +106,7 @@ uv run fact cleanup
 
 It removes the versions nothing uses and what ended runs left: workspaces' containers and volumes, unused sandbox images, artifacts and step logs. The runs' rows and costs stay. Open runs are never touched, so it is safe at any time.
 
-Add `--older-than 30d` to keep what more recent runs left. No flag changes what it removes.
+Add `--older-than 30d` to keep what more recent runs left: it only filters by time.
 
 Artifacts are kept forever on the hosted factory. On this machine they last until you run the cleanup.
 

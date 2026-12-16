@@ -68,7 +68,7 @@ Two layers find a secret, and each finding is replaced by `[scrubbed]`.
 
 **The exact values of the secrets the process holds** are matched too, and each as it reads encoded in base64, in a URL and in JSON. No tool can know those.
 
-A regex list of fact's own is not worth maintaining for something this critical.
+A regex list of fact's own is not worth maintaining for something this critical. A line-level detector says that a line holds a secret, not where, and its entropy rules flag every commit SHA.
 
 ### Where
 
@@ -76,7 +76,7 @@ A regex list of fact's own is not worth maintaining for something this critical.
 
 **Database text.** One hook scrubs every text column that holds what agents and people wrote, so no route or column can forget. A test fails on a text column marked neither scrubbed nor exempt with a reason.
 
-**A person's text** is never refused for looking like a secret. It is stored scrubbed.
+**A person's text** is never refused for looking like a secret, since a false positive would stand in their way. It is stored scrubbed.
 
 ### Posts to GitHub
 

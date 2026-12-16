@@ -14,6 +14,13 @@ In the control worker, that code would reach the GitHub App key, the service tok
 
 On the project's own runner, with access scoped to its namespace and its confirmed repositories, a hostile workflow reaches only what its project already owns.
 
+### Options that were rejected
+
+- **A Temporal server per project.** The API starts, signals, queries and stops runs, reads how versions drain and keeps the schedules. It would need inbound connections to every project's server, or the whole seam turned into a pull model.
+- **A separate long-lived worker per project beside its runner.** The self-hosted runner already is that process.
+- **Checking every control activity's inputs in the factory.** Running them with the project's own credentials removes the need.
+- **Configuration only for outside projects.** They would lose workflows as code.
+
 ## Control and runners
 
 There are three places:

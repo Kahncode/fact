@@ -33,7 +33,7 @@ A gate can stay open for weeks. Its only cost is that its run's version keeps it
 ## Changing a workflow
 
 1. Open a task on the project; fact can do the work.
-2. The PR's CI checks the workflows, and the run that made the change has checked them in its workspace.
+2. The PR's CI checks the workflows, and the run that made the change has checked them in its workspace. fact's own CI also replays recorded run histories through the workflow code, so code that is not deterministic fails a test.
 3. Once it merges, the new config version is made current and new runs use it.
 4. Runs in flight finish on the old one.
 
@@ -84,7 +84,7 @@ Routes only the UI and the factory's own processes call are not committed. They 
 ### Removing something committed
 
 - It is removed, or changed incompatibly, only after at least 30 days marked deprecated (`DEPRECATION_DAYS`, one constant), with its replacement beside it meanwhile. A changed signature or field is the removal of the old one.
-- The mark is in its snapshot, with the date and the replacement. The snapshot's test refuses a removal that `main` did not mark long enough ago.
+- The mark is in its snapshot, with the date and the replacement. In code it is PEP 702's `@deprecated`, and in the OpenAPI schema `deprecated` with `x-deprecated-since`. The snapshot's test refuses a removal that `main` did not mark long enough ago.
 - The removal is a major version of fact. Breaking changes will be frequent with agents writing the code, and the declared range must keep its meaning.
 
 ### Telling projects

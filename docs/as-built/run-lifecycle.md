@@ -139,6 +139,8 @@ The note says how the run ended and why, the last stage reached, the last commit
 
 The note is written once per run, before the end is recorded. It is best effort: one that fails to write changes nothing of the run's end.
 
+The note's key derives from the run's id. No column has to name it, and a retried write replaces the same file. The next run's input carries the key and never the text, which stays out of Temporal's payloads.
+
 The next run gets the note of the task's latest finished run, whatever its outcome (`latest_handoff` in `api/src/fact/api/run_start.py`). It gets none in these cases:
 
 - That run left none: a forced stop, or a run whose end was recorded from Temporal.
