@@ -24,13 +24,13 @@ EDITED = {"create": [{"ref": "api", "title": "feat(api): the widget route, edite
 OUTSIDE = "the plan changes files outside the planning paths (docs/**), nothing was merged: acme/widget: core/app.py"
 
 
-def _assert_replies_are_final_texts(planner: Planner, turns: list[dict]) -> None:
-    """Each turn's recorded reply is its final text; `output` and `plan_complete` came from the structured answer."""
+def _assert_replies_are_the_answers(planner: Planner, turns: list[dict]) -> None:
+    """Each turn's recorded reply is its answer's `reply`, which the turn's schema requires, as `output` and the rest."""
     replies = [m.body for m in planner.messages if m.author_type == AuthorType.AGENT]
     assert replies == [t["reply"] for t in turns]
     schema = planner.turns[0].output_schema or {}
-    assert "reply" not in schema["properties"]
-    assert "reply" not in schema.get("required", [])
+    assert "reply" in schema["properties"]
+    assert "reply" in schema["required"]
 
 
 async def test_plan_stores_its_proposal_and_writes_nothing_before_a_commit_that_lands_then_writes_the_tasks() -> None:
@@ -118,7 +118,7 @@ async def test_commit_plan_merges_a_pr_from_the_work_branch_and_never_pushes_the
             await terminate_if_running(handle)
 
     assert result.outcome == RunOutcome.SUCCEEDED
-    _assert_replies_are_final_texts(planner, turns)  # committed: plan_complete and output came from the answer
+    _assert_replies_are_the_answers(planner, turns)  # committed: plan_complete and output came from the answer
     assert planner.order == ["land", "open_pr", "plan_ci", "merge", "apply"]  # checked and merged before the tasks
     (opened,) = planner.opened
     assert (opened.repo, opened.branch, opened.head_sha) == (REPO, BRANCH, "work1")  # the work branch fact pushed

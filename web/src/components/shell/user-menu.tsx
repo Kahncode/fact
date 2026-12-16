@@ -8,6 +8,7 @@ import { Icon } from "@/components/icons";
 import { Menu, MenuGroupTitle, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Popover } from "@/components/ui/popover";
 import type { IconName } from "@/lib/icons";
+import { currentDemo } from "@/lib/demo";
 import { LOGIN_PATH, PRIVACY_PATH, signOut } from "@/lib/session";
 import { openShortcutsHelp } from "@/lib/shortcuts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "@/lib/theme";
@@ -31,7 +32,10 @@ const SHORTCUTS: MenuEntry[] = [
   { label: "Keyboard shortcuts", icon: "shortcuts", kbd: "?", onSelect: openShortcutsHelp },
 ];
 
-/** The menu's groups after the theme: Sign out, or for a visitor not signed in (a public project's page), Sign in, back here. */
+/**
+ * The menu's groups after the theme: Sign out, or for a visitor not signed in (a public project's page), Sign in, back
+ * here; none in the demo, which has no sign-in (lib/demo.ts).
+ */
 function groups(signedOut: boolean): MenuEntry[][] {
   const session: MenuEntry = signedOut
     ? {
@@ -52,7 +56,7 @@ function groups(signedOut: boolean): MenuEntry[][] {
       window.location.assign(PRIVACY_PATH);
     },
   };
-  return [[...SHORTCUTS, privacy], [session]];
+  return currentDemo() ? [[...SHORTCUTS, privacy]] : [[...SHORTCUTS, privacy], [session]];
 }
 
 /** Who the session is, as the menu names them: a local `fact dev` session has no account. */

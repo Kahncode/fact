@@ -1,3 +1,5 @@
+import { now as clockNow } from "@/lib/clock";
+
 // The geometry the per-day charts share (`components/insights/day-charts.tsx`, and the trend charts' bars).
 
 export const WIDTH = 720;
@@ -15,7 +17,7 @@ export function dayLabel(day: string): string {
 }
 
 /** A per-day tooltip's title: the day, and `, so far` on the current UTC day, whose figures are not complete yet. */
-export function dayTitle(day: string, now: Date = new Date()): string {
+export function dayTitle(day: string, now: Date = clockNow()): string {
   const today = now.toISOString().slice(0, 10);
   return day === today ? `${dayLabel(day)}, so far` : dayLabel(day);
 }

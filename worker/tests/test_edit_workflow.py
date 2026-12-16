@@ -50,8 +50,9 @@ class Session:
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         self.turns.append(spec)
-        outputs = {"status": "done", "summary": "turn", **({"output": PR_TEXT} if len(self.turns) > 1 else {})}
-        return StepResult(outcome=StepOutcome.PASSED, outputs=outputs, session_id="s-1", final_message="reply")
+        output = {"output": PR_TEXT} if len(self.turns) > 1 else {}
+        outputs = {"reply": "reply", "status": "done", "summary": "turn", **output}
+        return StepResult(outcome=StepOutcome.PASSED, outputs=outputs, session_id="s-1")
 
     @activity.defn(name=SCRIPT_STEP)
     async def script_step(self, spec: ScriptStepInput) -> StepResult:

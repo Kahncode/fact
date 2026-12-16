@@ -19,7 +19,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import psutil
-from fact.core.process_records import UPGRADE_FILE, ProcessRecord
+from fact.core.process_records import UPGRADE_FILE, ProcessRecord, process_alive
 from fact.core.stop_file import STOP_FILE_VAR
 
 IS_WINDOWS = sys.platform == "win32"
@@ -102,10 +102,7 @@ class Child:
             return self.popen.poll() is not None
         if self.proc is None:
             return True
-        try:
-            return not self.proc.is_running() or self.proc.status() == psutil.STATUS_ZOMBIE
-        except psutil.Error:
-            return True
+        return not process_alive(self.proc)
 
     def exit_code(self) -> int | None:
         """Return the exit code of a child this `fact dev` started (signal deaths as in shells); None if unknown."""

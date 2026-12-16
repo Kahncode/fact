@@ -11,17 +11,22 @@ from fact.core.types import RunOutput
 from pydantic import BaseModel, ValidationError
 
 OUTPUT_DESCRIPTION = "The current structured output, whole, when you have one; leave it out to keep the last one."
+REPLY_DESCRIPTION = (
+    "Your whole reply to the person this turn, in markdown: everything they must read, questions included. "
+    "Nothing written outside this field reaches them."
+)
 
 
 def turn_schema(output: type[BaseModel] | None) -> dict[str, Any]:
     """
-    Return what a turn's answer adds to the prompt's schema: `output` as the step's model, none without one.
+    Return what a turn's answer adds to the prompt's schema: the required `reply`, then `output` as the step's model.
 
-    The reply is no field of the answer: it is the agent's final text, written before the answer (`StepResult.final_message`),
-    so the person reads it as it is written.
+    The reply is a field of the answer, not the agent's text before it: a model may return that text as a summarized
+    progress update (a `thinking` block), and a tool's input is never summarized. It comes first, so it is written, and
+    streamed (`fact.harness.claude_code.reply_stream`), before the output.
     """
-    properties: dict[str, Any] = {}
-    extra: dict[str, Any] = {"properties": properties}
+    properties: dict[str, Any] = {"reply": {"type": "string", "description": REPLY_DESCRIPTION}}
+    extra: dict[str, Any] = {"properties": properties, "required": ["reply"]}
     if output is not None:
         schema = output.model_json_schema()
         if defs := schema.pop("$defs", None):
@@ -35,11 +40,15 @@ NO_REPLY = "(No reply this turn: the agent gave only its structured answer.)"
 
 def turn_reply(final_message: str, outputs: dict[str, Any]) -> str:
     """
-    Return a turn's reply: the agent's final text, unless that text is the structured answer itself.
+    Return a turn's reply: its answer's `reply`, else the agent's final text, else its `question`, else `NO_REPLY`.
 
-    A harness whose answer is the agent's last message (Codex's `--output-schema`) gives the answer as its final
-    message when the agent wrote no text before it: never a reply to show.
+    The final text stands in for an answer without a `reply` (a session that started before the field), unless that
+    text is the structured answer itself: a harness whose answer is the agent's last message (Codex's
+    `--output-schema`) gives the answer as its final message when the agent wrote no text before it.
     """
+    reply = outputs.get("reply")
+    if isinstance(reply, str) and reply.strip():
+        return reply
     try:
         parsed = json.loads(final_message)
     except ValueError:

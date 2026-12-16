@@ -65,12 +65,9 @@ class Planner:
     @activity.defn(name=AGENT_STEP)
     async def agent_step(self, spec: AgentStepInput) -> StepResult:
         answer = dict(self.answers[len(self.turns)])
-        reply = answer.pop("reply", "")  # the final text, never a field of the answer
         outputs = {"status": "done", "summary": "turn", **answer}
         self.turns.append(spec)
-        return StepResult(
-            outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1", final_message=reply
-        )
+        return StepResult(outcome=StepOutcome.PASSED, summary="turn", outputs=outputs, session_id="s-1")
 
     @activity.defn(name=RECORD_MESSAGE)
     async def record_message(self, spec: RecordMessageInput) -> None:
