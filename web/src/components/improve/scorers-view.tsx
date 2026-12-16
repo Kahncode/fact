@@ -160,7 +160,7 @@ export function ScorersView({ project }: { project: string }) {
         {(data) =>
           data.length === 0 ? (
             <Empty title="No scorer yet" sketch="folder">
-              Everyone gets a gold star.
+              Nobody is keeping score.
             </Empty>
           ) : (
             <DataTable

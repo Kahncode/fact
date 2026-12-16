@@ -128,12 +128,7 @@ export function ChatsView({
               none ? (
                 opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
               ) : (
-                <NoMatch
-                  title="Nobody's waiting. You're off the hook!"
-                  onClear={() => {
-                    onFilter("all");
-                  }}
-                />
+                <NoMatch title="Nobody's waiting. You're off the hook!" />
               )
             }
           />
