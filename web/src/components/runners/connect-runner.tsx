@@ -1,23 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState, type ReactNode } from "react";
 
-import { LIMITS } from "@/api/limits";
 import { projectPoolsQuery } from "@/api/pool-queries";
 import { versionQuery } from "@/api/queries";
+import { PrepareServer } from "@/components/runners/prepare-server";
 import { Requirements } from "@/components/runners/requirements";
+import { RunnerCommand } from "@/components/runners/runner-command";
+import { RunnerSecrets, type Where } from "@/components/runners/runner-secrets";
+import { RunnerWaiting } from "@/components/runners/runner-waiting";
+import { Code, Step } from "@/components/runners/setup-parts";
 import { useConnectToken } from "@/components/runners/use-connect-token";
-import { ErrorState, Loading } from "@/components/states";
-import { Callout } from "@/components/ui/callout";
 import { CloseButton } from "@/components/ui/close-button";
-import { CopyBox } from "@/components/ui/copy-button";
 import { Heading } from "@/components/ui/heading";
-import { Field, Input } from "@/components/ui/input";
 import { RadioCards } from "@/components/ui/radio-cards";
 import { Surface } from "@/components/ui/surface";
-import { overLimit } from "@/lib/limits";
+import { SERVER_ACCOUNT, serverInstall } from "@/lib/runner-setup";
 import {
-  envFiles,
-  envLines,
   installCommand,
   joinCommand,
   nextRunnerName,
@@ -28,19 +26,22 @@ import {
 } from "@/lib/runners";
 
 // Connect a runner (docs/spec/11-ui-and-notifications.md, Connect a runner): one panel, the same in Settings and in
-// onboarding (which has no Close), in four steps: Where, Requirements, the command with a new pool token (made when
-// the panel opens, shown once; the join line alone for a machine that already runs a fact runner) and the secrets the
-// project's harnesses reference, with the file they go in on that OS, then Waiting for your runner, which
-// turns into Connected once the runner's first heartbeat comes down the stream (the pools read refetches on the
-// project's hint, `@/api/pool-queries`).
-
-type Where = "new" | "existing";
+// onboarding (which has no Close), that takes the person from a bare machine to a connected runner. Where it runs
+// decides the steps: what the machine needs (a server's, as root, its account included), the command with a new pool
+// token (made when the panel opens, shown once), the secrets the project's harnesses reference, then Waiting for your
+// runner, which turns into Connected once the runner's first heartbeat comes down the stream (the pools read refetches
+// on the project's hint, `@/api/pool-queries`).
 
 const WHERE = [
   {
-    value: "new",
-    title: "A new machine",
-    help: "Install the runner and join this pool. It starts at sign-in from then on.",
+    value: "computer",
+    title: "My computer",
+    help: "Windows, macOS or Linux, under your own account. It starts when you sign in.",
+  },
+  {
+    value: "server",
+    title: "A Linux server",
+    help: "A VPS or a dedicated machine. The runner gets an account of its own and starts at boot.",
   },
   {
     value: "existing",
@@ -49,52 +50,37 @@ const WHERE = [
   },
 ] as const;
 
-const CODE_BOX = "rounded-md border bg-paper-sunken px-3 py-2";
-
-function Step({ n, title, children }: { n: number; title?: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3">
-      <span
-        aria-hidden="true"
-        className="flex size-6 shrink-0 items-center justify-center rounded-md border bg-card font-mono text-xs font-bold"
-      >
-        {n}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        {title && <Heading level="subsection">{title}</Heading>}
-        {children}
-      </div>
-    </li>
-  );
+interface SetupStep {
+  id: string;
+  title?: string;
+  content: ReactNode;
 }
 
-function Code({ text, label }: { text: string; label: string }) {
-  return (
-    <CopyBox text={text} label={`Copy ${label.toLowerCase()}`} className={CODE_BOX}>
-      <pre aria-label={label} className="font-mono text-xs leading-5 break-all whitespace-pre-wrap">
-        {text}
-      </pre>
-    </CopyBox>
-  );
-}
-
-function Waiting({ connected }: { connected: { machine: string; slots: number } | undefined }) {
-  if (connected) {
+/** What to do right before the command: whose shell it runs in. */
+function BeforeCommand({
+  where,
+  account,
+  runType,
+}: {
+  where: Where;
+  account: string;
+  runType: RunType;
+}) {
+  if (where === "computer") return null;
+  if (where === "existing") {
     return (
-      <Callout tone="success" role="status">
-        Connected: <code>{connected.machine}</code>, {connected.slots}{" "}
-        {connected.slots === 1 ? "slot" : "slots"}.
-      </Callout>
+      <p className="text-sm">
+        Run it on that machine, signed in as the account its runner uses.
+        {runType === "docker" && " Docker must be running there: each task runs in a container."}
+      </p>
     );
   }
   return (
-    <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-      <span
-        aria-hidden="true"
-        className="size-4 rounded-full border-2 border-sage-soft border-t-primary motion-safe:animate-spin"
-      />
-      Waiting for the first heartbeat…
-    </p>
+    <>
+      <p className="text-sm">Still as root, switch to the runner&apos;s account:</p>
+      <Code text={`su - ${account}`} label="The account switch" />
+      <p className="text-sm">Then install the runner and join this pool:</p>
+    </>
   );
 }
 
@@ -118,30 +104,97 @@ export function ConnectRunner({
   const titleId = useId();
   const pools = useQuery(projectPoolsQuery(project));
   const version = useQuery(versionQuery);
-  const [where, setWhere] = useState<Where>("new");
-  const [os, setOs] = useState<MachineOs>(thisOs);
-  const existing = where === "existing";
-  const files = envFiles(os, project, pool);
+  const [where, setWhere] = useState<Where>("computer");
+  const [pickedOs, setOs] = useState<MachineOs>(thisOs);
+  const [account, setAccount] = useState(SERVER_ACCOUNT);
+  const os = where === "server" ? "linux" : pickedOs;
   const [firstName] = useState(() => nextRunnerName(pools.data?.find((p) => p.name === key)));
-  const [name, setName] = useState(firstName);
   const token = useConnectToken(project, pool, firstName);
-  const rename = () => {
-    if (!overLimit(name, LIMITS.PoolTokenCreate.name)) token.rename(name);
-  };
   const record = token.created?.record;
   const runner = pools.data
     ?.find((p) => p.name === key)
     ?.connections?.find((each) => each.token_id === record?.id);
-  const join =
-    token.created &&
-    joinCommand({
+
+  const command = () => {
+    if (!token.created) return undefined;
+    const join = joinCommand({
       api: window.location.origin,
       pool: key,
       token: token.created.token,
       runType,
     });
-  const install = version.data && installCommand(version.data.factory_sha);
-  const command = existing ? join : join && install && `${install}\n${join}`;
+    if (where === "existing") return join;
+    if (!version.data) return undefined;
+    const install = installCommand(version.data.factory_sha);
+    return where === "server" ? serverInstall(install, join) : `${install}\n${join}`;
+  };
+
+  const steps: SetupStep[] = [
+    {
+      id: "where",
+      content: (
+        <RadioCards title="Where will it run?" value={where} options={WHERE} onChange={setWhere} />
+      ),
+    },
+  ];
+  if (where === "server") {
+    steps.push({
+      id: "server",
+      title: "Prepare the server",
+      content: <PrepareServer account={account} onAccount={setAccount} runType={runType} />,
+    });
+  } else if (where === "computer") {
+    steps.push({
+      id: "requirements",
+      title: "Install what it needs",
+      content: <Requirements os={os} onOs={setOs} runType={runType} />,
+    });
+  }
+  steps.push({
+    id: "command",
+    title: where === "existing" ? "Join this pool" : "Install the runner",
+    content: (
+      <>
+        <BeforeCommand where={where} account={account} runType={runType} />
+        <RunnerCommand
+          command={command()}
+          token={token}
+          firstName={firstName}
+          connected={runner !== undefined}
+        />
+      </>
+    ),
+  });
+  if (secrets.length > 0) {
+    steps.push({
+      id: "secrets",
+      title: "Add your agent's secrets",
+      content: (
+        <RunnerSecrets
+          where={where}
+          account={account}
+          os={os}
+          onOs={setOs}
+          project={project}
+          pool={pool}
+          secrets={secrets}
+        />
+      ),
+    });
+  }
+  steps.push({
+    id: "waiting",
+    title: runner ? "Your runner is connected" : "Waiting for your runner",
+    content: (
+      <RunnerWaiting
+        connected={runner && { machine: runner.machine_id, slots: runner.slots }}
+        where={where}
+        account={account}
+        runType={runType}
+      />
+    ),
+  });
+
   return (
     <Surface aria-labelledby={titleId} role="region" className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-3">
@@ -154,64 +207,11 @@ export function ConnectRunner({
         {onClose && <CloseButton label="Close" onClick={onClose} />}
       </div>
       <ol className="flex flex-col gap-5">
-        <Step n={1}>
-          <RadioCards title="Where" value={where} options={WHERE} onChange={setWhere} />
-        </Step>
-        <Step n={2} title="Requirements">
-          <Requirements os={os} onOs={setOs} runType={runType} installed={existing} />
-        </Step>
-        <Step n={3} title="Run this on the machine">
-          <Field
-            label="Name this runner"
-            className="max-w-60"
-            limit={{ value: name, max: LIMITS.PoolTokenCreate.name }}
-          >
-            <Input
-              value={name}
-              disabled={runner !== undefined || token.pending}
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-              onBlur={rename}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") rename();
-              }}
-            />
-          </Field>
-          {token.error && (
-            <ErrorState
-              message={`Could not make the token: ${token.error.message}`}
-              onRetry={token.retry}
-            />
-          )}
-          {!token.error &&
-            (command ? (
-              <Code text={command} label="The command" />
-            ) : (
-              <Loading label="Making the token…" />
-            ))}
-          <p className="text-xs text-muted-foreground">
-            The token is shown once, joins this pool only and works on one machine. Remove the
-            runner here any time.
-          </p>
-          {secrets.length > 0 && (
-            <>
-              <span className="text-xs font-medium text-muted-foreground">
-                Then add the secrets this project&apos;s agent needs to{" "}
-                <code className="break-all">{files.shared}</code> on that machine
-              </span>
-              <Code text={envLines(secrets)} label="The secrets" />
-              <p className="text-xs text-muted-foreground">
-                The command makes that file and prints its path. Its secrets are shared by every
-                project on that runner: put a key only this project uses in{" "}
-                <code className="break-all">{files.own}</code> instead. fact never sees the values.
-              </p>
-            </>
-          )}
-        </Step>
-        <Step n={4} title={runner ? "Your runner is connected" : "Waiting for your runner"}>
-          <Waiting connected={runner && { machine: runner.machine_id, slots: runner.slots }} />
-        </Step>
+        {steps.map((step, index) => (
+          <Step key={step.id} n={index + 1} title={step.title}>
+            {step.content}
+          </Step>
+        ))}
       </ol>
     </Surface>
   );
