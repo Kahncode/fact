@@ -152,7 +152,7 @@ async def start_edit(project: str, body: EditIn, request: Request, session: Sess
     return started
 
 
-@router.get("/projects/{project}/edit", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}/edit", dependencies=[project("read", by_project(), anonymous=True)])
 async def read_edit(project: str, session: Session) -> CurrentEdit:
     """Read the project's current AI edit: none, a draft, an open PR, or running."""
     row = await _project(session, project)

@@ -11,20 +11,20 @@ import { useAllowed, type Allowed } from "@/lib/access";
 import type { IconName } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
-/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Chats and Improve, signed in; Settings,
- *  admin. */
+/** The tabs; `needs` what the viewer must be allowed to see one (`@/lib/access`): Settings, admin. Every other tab is
+ *  every reader's, a public project's visitor included, its calls to action off for a `read` viewer. */
 interface Tab {
   label: string;
   to: string;
   exact: boolean;
   icon: IconName;
-  needs?: keyof Pick<Allowed, "admin" | "signedIn">;
+  needs?: keyof Pick<Allowed, "admin">;
 }
 
 const TABS: readonly Tab[] = [
   { label: "Home", to: "/projects/$project", exact: true, icon: "home" },
   { label: "Inbox", to: "/projects/$project/inbox", exact: false, icon: "inbox" },
-  { label: "Chats", to: "/projects/$project/chats", exact: false, icon: "ai", needs: "signedIn" },
+  { label: "Chats", to: "/projects/$project/chats", exact: false, icon: "ai" },
   { label: "Tasks", to: "/projects/$project/tasks", exact: false, icon: "tasks" },
   { label: "Runs", to: "/projects/$project/runs", exact: false, icon: "runs" },
   {
@@ -38,7 +38,6 @@ const TABS: readonly Tab[] = [
     to: "/projects/$project/improve",
     exact: false,
     icon: "improve",
-    needs: "signedIn",
   },
   {
     label: "Settings",

@@ -16,8 +16,12 @@ export type Target =
       to:
         | "/projects/$project"
         | "/projects/$project/inbox"
+        | "/projects/$project/chats"
         | "/projects/$project/runs"
         | "/projects/$project/insights"
+        | "/projects/$project/improve/benchmarks"
+        | "/projects/$project/improve/experiments"
+        | "/projects/$project/improve/scorers"
         | "/projects/$project/settings";
       params: { project: string };
     }

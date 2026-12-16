@@ -1,10 +1,11 @@
 """
 Chats (`docs/spec/11-ui-and-notifications.md`, Chats; `fact.api.chats`): the list of a person's unsettled chats.
 
-`GET /projects/{project}/chats` lists a project's (an AI edit counts for its subject), `GET /chats` those of every
-project the person's pages list (`access.listed`), newest message first. `POST /runs/{run_id}/chat/read` marks the
-chat of a run's task read by the person who opened it, for them alone: like an Inbox item's read, it is a write, so a
-`viewer` of the project gets 403 and their list stays as it is.
+`GET /projects/{project}/chats` lists a project's (an AI edit counts for its subject; anyone's on a public project, none
+unread for a visitor), `GET /chats` those of every project the person's pages list (`access.listed`), newest message
+first. `POST /runs/{run_id}/chat/read` marks the chat of a run's task read by the person who opened it, for them alone:
+like an Inbox item's read, it is a write, so a `viewer` of the project gets 403 (an anonymous visitor 401) and their
+list stays as it is.
 """
 
 from typing import Annotated
@@ -25,7 +26,7 @@ router = APIRouter(prefix="/api/v1", dependencies=[USER])
 Session = Annotated[AsyncSession, Depends(get_session)]
 
 
-@router.get("/projects/{project}/chats", dependencies=[project("read", by_project())])
+@router.get("/projects/{project}/chats", dependencies=[project("read", by_project(), anonymous=True)])
 async def project_chats(project: str, request: Request, session: Session) -> list[ChatOut]:
     """List the project's unsettled chats (its AI edits included), newest message first."""
     project_id = await session.scalar(select(Project.id).where(Project.name == project))

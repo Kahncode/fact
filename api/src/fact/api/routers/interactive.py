@@ -196,7 +196,7 @@ async def finish(run_id: str, request: Request, session: Session) -> Touched:
     return await touch(session, run)
 
 
-@router.get("/runs/{run_id}/session", dependencies=[USER, project("read", by_run())])
+@router.get("/runs/{run_id}/session", dependencies=[USER, project("read", by_run(), anonymous=True)])
 async def session_status(run_id: str, request: Request, session: Session) -> SessionStatus:
     """
     Read the interactive step's state (thinking, applying, waiting for you), last reply and output; 409 if none.

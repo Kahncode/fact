@@ -6,6 +6,8 @@ out by the edits), `going` (started an hour before: its `implement` ended, its `
 started later, and the run ended later), `late` (the first run of `#3`, started later); task `#4` has none. Beside it,
 what must never reach a bundle: another project and its run, users, an audit row, a webhook delivery, a runner's
 heartbeat, and a table no one listed. Things to scrub are planted in a notification, a step's outputs and the logs.
+What the Improve tab reads, made before the moment and after it: a benchmark task and its points, `old` a run of the
+first, exposures and scores of `old`, `going` and `left`, and scorers (`_improve`).
 """
 
 import asyncio
@@ -17,9 +19,13 @@ from pathlib import Path
 
 from fact.core import migrate
 from fact.core.access_models import User
+from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkTask
 from fact.core.enums import RunStatus, StepStatus
+from fact.core.exposures import RunExposure
 from fact.core.models import Notification, Project, Run, Step
 from fact.core.runner_models import RunnerHeartbeat
+from fact.core.score_models import RunScore
+from fact.core.scorers import ScorerRow
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.webhook_models import WebhookDelivery
 from sqlalchemy import URL, create_engine, text
@@ -93,6 +99,30 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
     return [*tasks, *runs, *steps, *notes, *people]
 
 
+def _improve(project_id: int) -> list[object]:
+    """Return the Improve tab's rows, each named `before`/`kept` or `after`/`later` by when it was made, or after `left`."""
+    bench = {"project_id": project_id, "task_key": "gh:example/fact#1"}
+    point = {**bench, "config_version": "c1", "fact_version": "0.1.0"}
+    scorer = {"project_id": project_id, "task_key": "fact:fact/scorer-x", "version": "c1"}
+    return [
+        BenchmarkTask(**bench, created_at=_at(days=-10), deleted_at=_at(hours=1)),  # deleted later: still there then
+        BenchmarkTask(project_id=project_id, task_key="gh:example/fact#2", created_at=_at(hours=1)),
+        BenchmarkPoint(id=1, **point, created_at=_at(days=-5)),
+        BenchmarkPoint(id=2, **point, experiment="e", variant="v", created_at=_at(hours=1)),
+        BenchmarkRun(run_id="old", point_id=1),
+        BenchmarkRun(run_id="late", point_id=2),
+        RunExposure(run_id="old", experiment="e", variant="default", recorded_at=_at(days=-5)),
+        RunExposure(run_id="going", experiment="e", variant="v", recorded_at=_at(minutes=30)),
+        RunExposure(run_id="left", experiment="e", variant="v", recorded_at=_at(days=-2)),
+        RunScore(run_id="old", name="kept", value=1, scorer="x", recorded_at=_at(days=-5)),
+        RunScore(run_id="old", name="later", value=2, scorer="x", recorded_at=_at(minutes=30)),
+        RunScore(run_id="left", name="of_left", value=3, scorer="x", recorded_at=_at(days=-2)),
+        RunScore(run_id="old", name="by_left", value=4, scorer="x", scoring_run_id="left", recorded_at=_at(days=-5)),
+        ScorerRow(**scorer, name="before", created_at=_at(days=-10), deleted_at=_at(hours=1)),
+        ScorerRow(**{**scorer, "task_key": "fact:fact/scorer-y"}, name="after", created_at=_at(hours=1)),
+    ]
+
+
 def _database(path: Path, home: Path, checkout: Path) -> None:
     asyncio.run(asyncio.to_thread(migrate.upgrade, URL.create("sqlite+aiosqlite", database=path.as_posix())))
     engine = create_engine(URL.create("sqlite", database=path.as_posix()))
@@ -102,6 +132,8 @@ def _database(path: Path, home: Path, checkout: Path) -> None:
         session.add_all([fact, other, Project(name="_factory", home_repo="example/factory")])
         session.flush()
         session.add_all(_rows(fact.id, other.id, home))
+        session.flush()
+        session.add_all(_improve(fact.id))
         session.flush()
         session.execute(text(f"CREATE TABLE {UNLISTED} (note TEXT)"))
         session.execute(text(f"INSERT INTO {UNLISTED} VALUES ('private')"))  # noqa: S608 - the test's own table

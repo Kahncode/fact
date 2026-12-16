@@ -12,7 +12,8 @@ Its state (`ChatState`) comes from that run and the task's conversation: `draft`
 workflow knows: its status query is asked for those chats alone, at once, and a query that fails reads `your_turn`.
 
 Unread is per person (`fact.core.conversation_models.ChatRead`): a chat whose last message is not a person's and is
-newer than the reader's last opening of it (`mark_read`).
+newer than the reader's last opening of it (`mark_read`). A reader who is no person (an anonymous visitor of a public
+project, the service) has read nothing and has nothing unread: every chat reads `unread` false.
 """
 
 import asyncio
@@ -156,7 +157,8 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
     runs = await _last_runs(session, projects)
     messages = await _last_messages(session, runs)
     tasks = await _tasks(session, runs)
-    reads = await _reads(session, request.state.viewer.user_id, runs)
+    reader = request.state.viewer.user_id
+    reads = await _reads(session, reader, runs)
     names = dict((await session.execute(select(Project.id, Project.name))).all())
     waiting = [
         run
@@ -190,7 +192,7 @@ async def list_chats(request: Request, session: AsyncSession, projects: frozense
                 ],
                 last_author_type=author,
                 last_at=at,
-                unread=author != AuthorType.PERSON and (read is None or read < at),
+                unread=reader is not None and author != AuthorType.PERSON and (read is None or read < at),
             )
         )
     return sorted(chats, key=lambda chat: chat.last_at, reverse=True)
