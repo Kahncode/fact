@@ -47,6 +47,7 @@ class ChangeSetCI:
         self.run = run
         self.review = review
         self.reasons: Sequence[str] = ()  # why a person reviews, from classify: told again on every ask
+        self.ci_timeout = ""  # what the last wait for CI that timed out said: the checks still running
         self.asks = 0  # the review rounds asked of a person, each its own `prs_ready`
         self.held: Sequence[str] = ()  # the reasons `hold_for_approval` added: replaced by the current ones on an ask
         # approvals of PRs whose CI still waits for a deployment approval: they merge once it settles green
@@ -82,7 +83,8 @@ class ChangeSetCI:
                 end = stage_end(self.run, SYNC_STAGE, RunEndCause.OUT_OF_ATTEMPTS, sync_limit)
             else:
                 fixes = self.step.max_ci_fixes_on(self.run)
-                msg = f"CI not green after up to {fixes} fix sessions: {urls}"
+                not_green = f"CI not green after up to {fixes} fix sessions"
+                msg = f"{self.ci_timeout if ci == 'timed_out' else not_green}: {urls}"
                 end = stage_end(self.run, CI_STAGE, RunEndCause(ci), fixes)
             raise needs_human(msg, end=end)
 
@@ -109,7 +111,8 @@ class ChangeSetCI:
                 return "passed"
             if any(r.outputs.get("conflict") for _, r in failed):
                 return "conflict"
-            if any(r.outputs.get("timed_out") for _, r in failed):
+            if stuck := [r.summary for _, r in failed if r.outputs.get("timed_out")]:
+                self.ci_timeout = "; ".join(stuck)
                 return "timed_out"  # a fix cannot make a stuck CI finish
             if fixes == limit:
                 return "out_of_attempts"

@@ -40,13 +40,19 @@ class CICheck:
 
 
 def _check_run(run: dict[str, Any]) -> CICheck:
+    """
+    Normalize a check run. One with a conclusion is completed whatever its `status` says.
+
+    GitHub can leave a finished run `in_progress` for good, its `conclusion` and `completed_at` set (#1083).
+    """
     app = (run.get("app") or {}).get("slug")
     out = run.get("output") or {}
     text = "\n\n".join(str(out[k]) for k in ("title", "summary", "text") if out.get(k))
+    conclusion = run.get("conclusion")
     return CICheck(
         name=str(run.get("name", "")),
-        status=str(run.get("status", "")),
-        conclusion=run.get("conclusion"),
+        status=COMPLETED if conclusion else str(run.get("status", "")),
+        conclusion=conclusion,
         url=str(run.get("html_url") or run.get("details_url") or ""),
         job_id=run.get("id") if app == ACTIONS_APP else None,
         output=text,
