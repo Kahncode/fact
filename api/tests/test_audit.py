@@ -115,7 +115,7 @@ async def _person(app: FastAPI, name: str, *, admin: bool, role: bool) -> dict[s
         if role:
             now = datetime.now(UTC)  # a `member` row counts only while fresh (`access.max_age`)
             session.add(ProjectAccess(user_id=user.id, project_id=project.id, role="member", checked_at=now))
-        cookie = app.state.auth.sessions.issue(Identity(user_id=user.id))
+        cookie = app.state.auth.sessions.issue(Identity(user_id=user.id, supabase_id=user.supabase_id))
     return {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
 
 

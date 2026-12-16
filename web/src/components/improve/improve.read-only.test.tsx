@@ -9,11 +9,11 @@ import { ExperimentsView } from "@/components/improve/experiments-view";
 import { BENCH, PROJECT, serveImprove } from "@/components/improve/improve.fixtures";
 import { ScorersView } from "@/components/improve/scorers-view";
 import { AI_EDIT_ADMINS } from "@/components/settings/ai-edit";
-import { VIEWER_HINT } from "@/lib/access";
-import { asSignedIn, expectReadOnly } from "@/test/read-only";
+import { READ_ONLY_HINT, VIEWER_HINT } from "@/lib/access";
+import { asReader, asSignedIn, expectReadOnly } from "@/test/read-only";
 import { renderWithRouter } from "@/test/render";
 
-// A `read` viewer sees every Improve action disabled with the viewer's tooltip; a member sees the ones that open AI edit
+// A `read` viewer, signed in or a public project's visitor, sees every Improve action disabled with its tooltip; a member sees the ones that open AI edit
 // (an admin's, as AI edit is) disabled with AI edit's.
 
 const VIEWS: [string, ReactElement, string[]][] = [
@@ -28,14 +28,22 @@ const VIEWS: [string, ReactElement, string[]][] = [
   ["Scorers", <ScorersView project={PROJECT} />, ["New scorer", "Score past runs"]],
 ];
 
-test.each(VIEWS)("a reader sees %s's actions off, saying why", async (_, view, actions) => {
+// a public project's visitor and a signed-in viewer: each with its own tooltip
+const READERS = [
+  ["a visitor", (ui: ReactElement) => asReader(ui), READ_ONLY_HINT],
+  ["a viewer", (ui: ReactElement) => asSignedIn("read", ui), VIEWER_HINT],
+] as const;
+
+test.each(
+  READERS.flatMap(([who, as, hint]) => VIEWS.map((view) => [who, ...view, as, hint] as const)),
+)("%s sees %s's actions off, saying why", async (_, __, view, actions, as, hint) => {
   serveImprove();
-  renderWithRouter(asSignedIn("read", view));
+  renderWithRouter(as(view));
 
   for (const name of actions) {
     const [button] = await screen.findAllByRole("button", { name });
     if (!button) throw new Error(`no ${name}`);
-    await expectReadOnly(button, VIEWER_HINT);
+    await expectReadOnly(button, hint);
   }
 });
 

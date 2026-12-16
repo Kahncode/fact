@@ -1,5 +1,5 @@
 ---
-// "Get in touch": the copy (an invitation to say anything) and the two-cups illustration; the Discord card and the "Keep me posted" card.
+// "Get in touch": the copy (an invitation to say anything) and the two-cups illustration; one "Keep me posted" card, by email and on Discord.
 import { z } from "astro/zod";
 import { Cta, IllustrationSlot, landing, links, resolve } from "../../lib/copy";
 import Button from "../Button.astro";
@@ -10,7 +10,8 @@ import SubscribeForm from "../SubscribeForm.astro";
 
 const Community = z.object({
   title: z.string(),
-  discord: z.object({ title: z.string(), cta: Cta }),
+  card: z.string(),
+  discord: z.object({ title: z.string(), body: z.string(), cta: Cta }),
   list: z.object({
     title: z.string(),
     body: z.string(),
@@ -40,17 +41,17 @@ const { discord, list } = data;
       </div>
       <Illustration {...data.illustration} width={360} height={400} class="mt-6" />
     </div>
-    <div class="grid gap-4">
-      <div class="rounded-md border bg-card px-5 py-4 text-sm shadow-popover">
-        <h3 class="mb-3 text-lg leading-7">{discord.title}</h3>
+    <div class="self-start rounded-md border bg-card px-5 py-4 text-sm shadow-popover">
+      <h3 class="text-lg leading-7">{data.card}</h3>
+      <h4 class="mt-3 font-sans text-sm font-semibold">{list.title}</h4>
+      <p class="mt-0.5 mb-1 text-ink/90">{list.body}</p>
+      <SubscribeForm {...list} privacyHref={resolve("privacy", all) ?? "/privacy"} />
+      <div class="mt-5 border-t pt-4">
+        <h4 class="font-sans text-sm font-semibold">{discord.title}</h4>
+        <p class="mt-0.5 mb-3 text-ink/90">{discord.body}</p>
         <Button href={resolve(discord.cta.link, all)} variant="primary">
           {discord.cta.label}
         </Button>
-      </div>
-      <div class="rounded-md border bg-card px-5 py-4 text-sm shadow-popover">
-        <h3 class="text-lg leading-7">{list.title}</h3>
-        <p class="mt-0.5 mb-1 text-ink/90">{list.body}</p>
-        <SubscribeForm {...list} privacyHref={resolve("privacy", all) ?? "/privacy"} />
       </div>
     </div>
   </div>

@@ -262,4 +262,6 @@ async def _seed_people(seeded: Seeded, now: datetime) -> None:
             await session.flush()
             for project_id in project_ids if role else []:
                 session.add(ProjectAccess(user_id=user.id, project_id=project_id, role=role, checked_at=now))
-            seeded.cookies[name] = seeded.app.state.auth.sessions.issue(Identity(user_id=user.id))
+            seeded.cookies[name] = seeded.app.state.auth.sessions.issue(
+                Identity(user_id=user.id, supabase_id=user.supabase_id)
+            )

@@ -69,7 +69,7 @@
     "method": "POST",
     "path": "/api/v1/auth/logout",
     "class": "user",
-    "policy": "signed_in"
+    "policy": "signed_in(stale)"
   },
   {
     "method": "GET",
@@ -231,7 +231,7 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -249,7 +249,7 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/points",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -267,25 +267,25 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}",
     "class": "user",
-    "policy": "project(read, by_task(key))"
+    "policy": "project(read, by_task(key), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/benchmarks/tasks/{key:path}/points",
     "class": "user",
-    "policy": "project(read, by_task(key))"
+    "policy": "project(read, by_task(key), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/chats",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/edit",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -303,13 +303,13 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/experiments",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "GET",
     "path": "/api/v1/projects/{project}/experiments/{name}",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -441,7 +441,7 @@
     "method": "GET",
     "path": "/api/v1/projects/{project}/scorers",
     "class": "user",
-    "policy": "project(read, by_project(project))"
+    "policy": "project(read, by_project(project), anonymous)"
   },
   {
     "method": "POST",
@@ -777,7 +777,7 @@
     "method": "GET",
     "path": "/api/v1/runs/{run_id}/session",
     "class": "user",
-    "policy": "project(read, by_run(run_id))"
+    "policy": "project(read, by_run(run_id), anonymous)"
   },
   {
     "method": "POST",

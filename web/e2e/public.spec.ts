@@ -17,9 +17,11 @@ test("signed out, a public project opens read only", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Project" }).getByRole("link")).toHaveText([
     "Home",
     "Inbox",
+    /^Chats\d*$/, // its Your turn count beside it: `demo` has a chat waiting on a person
     "Tasks",
     "Runs",
     "Insights",
+    "Improve",
   ]);
   await expect(page.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
   await page.goto("/projects/demo/tasks");
@@ -70,6 +72,23 @@ test("signed out, a public project's Inbox opens read only: a review's card writ
   const card = pane.getByRole("region", { name: "Needs you" });
   await expect(card.getByRole("link", { name: /Review PR #7/ })).toBeVisible();
   await expect(card.getByRole("button", { disabled: false })).toHaveCount(0);
+});
+
+test("signed out, a public project's Chats and Improve open read only", async ({ page }) => {
+  await page.goto("/projects/demo/chats");
+  await expect(page.getByRole("button", { name: /New chat/ })).toBeDisabled();
+  // a chat opens beside the list, its conversation there and its composer off
+  await page.getByRole("list", { name: "Chats" }).getByRole("button").first().click();
+  await expect(page).toHaveURL(/\/projects\/demo\/chats\/[^/?]+/);
+  await expect(page.getByRole("button", { name: "Send" })).toBeDisabled();
+
+  await page.goto("/projects/demo/improve");
+  await expect(page).toHaveURL(/\/projects\/demo\/improve\/benchmarks$/);
+  await expect(page.getByRole("button", { name: /Add task/ })).toBeDisabled();
+  await page.goto("/projects/demo/improve/experiments/verify_tool");
+  await expect(page.getByRole("button", { name: "Analyze" })).toBeDisabled();
+  await page.goto("/projects/demo/improve/scorers");
+  await expect(page.getByRole("button", { name: "Score past runs" }).first()).toBeDisabled();
 });
 
 test("signed out, a private project goes to the login page", async ({ page }) => {

@@ -2,7 +2,8 @@ import type { CommandContext, CommandItem, PageRights, Target } from "@/lib/comm
 
 const EVERY_RIGHT: PageRights = { write: true, admin: true };
 
-/** A project's pages: its tabs, the Tasks tab's views and its settings, with the words that find them. */
+/** A project's pages: its tabs, the Tasks tab's and the Improve tab's views and its settings, with the words that find
+ *  them. Every one but Settings is every reader's (`@/lib/access`). */
 const PROJECT_PAGES: readonly {
   label: string;
   words: string;
@@ -19,6 +20,11 @@ const PROJECT_PAGES: readonly {
     label: "Inbox",
     words: "notifications",
     target: (project) => ({ to: "/projects/$project/inbox", params: { project } }),
+  },
+  {
+    label: "Chats",
+    words: "planning sessions",
+    target: (project) => ({ to: "/projects/$project/chats", params: { project } }),
   },
   {
     label: "Tasks",
@@ -52,6 +58,21 @@ const PROJECT_PAGES: readonly {
     label: "Insights",
     words: "cost usage tokens",
     target: (project) => ({ to: "/projects/$project/insights", params: { project } }),
+  },
+  {
+    label: "Benchmarks",
+    words: "improve points",
+    target: (project) => ({ to: "/projects/$project/improve/benchmarks", params: { project } }),
+  },
+  {
+    label: "Experiments",
+    words: "improve variants",
+    target: (project) => ({ to: "/projects/$project/improve/experiments", params: { project } }),
+  },
+  {
+    label: "Scorers",
+    words: "improve scores",
+    target: (project) => ({ to: "/projects/$project/improve/scorers", params: { project } }),
   },
   {
     label: "Settings",

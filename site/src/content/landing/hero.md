@@ -24,4 +24,4 @@ cards:
 wall_label: Runs going through fact, scrolling past.
 ---
 
-Agents write the code. You specify, architect, steer and decide, and fact asks you only when it matters. Be the creative engineer you always wanted to be.
+Agents write the code. You specify, architect, steer and decide. fact asks you only when it matters. Be the creative engineer you always wanted to be.

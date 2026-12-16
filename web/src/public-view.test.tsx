@@ -90,7 +90,7 @@ test.each(["/", "/projects/secret/runs", "/projects"])(
   },
 );
 
-test("signed out, a public project's page shows read only: the banner, its Inbox, no Settings or switcher", async () => {
+test("signed out, a public project's page shows read only: the banner, its Inbox, Chats and Improve, no Settings or switcher", async () => {
   serve("anonymous");
   const router = renderAt("/projects/demo/runs");
 
@@ -101,9 +101,11 @@ test("signed out, a public project's page shows read only: the banner, its Inbox
   expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
     "Home",
     "Inbox",
+    "Chats",
     "Tasks",
     "Runs",
     "Insights",
+    "Improve",
   ]);
   expect(screen.queryByRole("button", { expanded: false, name: /^demo/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /^Notifications/ })).not.toBeInTheDocument();
@@ -193,6 +195,30 @@ test("an admin has every tab, the switcher, and Settings with its Danger zone", 
   expect(screen.getByRole("button", { name: "Pause project" })).toBeEnabled();
   expect(screen.queryByText("Public view, read only.")).not.toBeInTheDocument();
 });
+
+test.each([
+  ["anonymous", READ_ONLY_HINT],
+  ["viewer", VIEWER_HINT],
+] as const)(
+  "a public project's Chats and Improve open to the %s, their actions off",
+  async (role, hint) => {
+    serve(role);
+    server.use(
+      http.get("/api/v1/projects/{project}/benchmarks", ({ response }) => response(200).json([])),
+      http.get("/api/v1/projects/{project}/experiments", ({ response }) => response(200).json([])),
+    );
+    const router = renderAt("/projects/demo/chats");
+
+    await expectReadOnly(await screen.findByRole("button", { name: /New chat/ }), hint);
+    expect(router.state.location.pathname).toBe("/projects/demo/chats");
+    await router.navigate({ to: "/projects/$project/improve", params: { project: "demo" } });
+    await expect
+      .poll(() => router.state.location.pathname)
+      .toBe("/projects/demo/improve/benchmarks");
+    expect(await screen.findByText("No benchmark task yet")).toBeInTheDocument();
+    await expectReadOnly(screen.getByRole("button", { name: /Add task/ }), hint);
+  },
+);
 
 test("Improve, after Insights, opens Benchmarks with its sidebar item current", async () => {
   serve("member");

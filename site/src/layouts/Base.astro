@@ -1,12 +1,19 @@
 ---
+// The document every page shares: its head, with what a shared link unfurls to (Open Graph, which X reads too, beside
+// its own card size). Absolute URLs, as the readers of these tags need, from `site` in astro.config.mjs.
+import share from "../assets/share.png";
 import "../styles/global.css";
 
 interface Props {
   title: string;
   description: string;
+  /** A shared link's title, where it says more than the tab's. */
+  shareTitle?: string;
+  shareAlt?: string;
 }
 
-const { title, description } = Astro.props;
+const { title, description, shareTitle = title, shareAlt } = Astro.props;
+const absolute = (path: string) => new URL(path, Astro.site).href;
 ---
 
 <!doctype html>
@@ -16,6 +23,16 @@ const { title, description } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="fact" />
+    <meta property="og:title" content={shareTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={absolute(Astro.url.pathname)} />
+    <meta property="og:image" content={absolute(share.src)} />
+    <meta property="og:image:width" content={String(share.width)} />
+    <meta property="og:image:height" content={String(share.height)} />
+    {shareAlt && <meta property="og:image:alt" content={shareAlt} />}
+    <meta name="twitter:card" content="summary_large_image" />
     <title>{title}</title>
   </head>
   <body>

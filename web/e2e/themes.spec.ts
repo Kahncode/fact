@@ -12,57 +12,12 @@ import {
   withSystemTheme,
 } from "./theme-helpers";
 
-// The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the theme is on <html>
-// before first paint (the saved choice, else the system's), the user menu's choice persists, and the key pages render
-// in both themes: every page the scenarios visit, the login page, AI edit's page, Admin's Kill switch halted and not
+// The light and dark themes (docs/web/design/DESIGN.md, Dark theme) against the seeded API: the key pages render
+// in both themes (choosing one is `themes-choice.spec.ts`'s): every page the scenarios visit, the login page, AI edit's page, Admin's Kill switch halted and not
 // (with the halted banner), an inbox item, the run graph, a step's log, a step's
 // filed tasks and the Insights charts included. With FACT_SCREENS set (`pnpm e2e:screens`), each screenshot is also
 // written to `e2e/.screens/<name>-<theme>.png`, and each key page is screenshotted, for a person or an agent to open and
 // compare before and after a UI change. The run and Insights pages are `themes-runs.spec.ts`'s.
-
-test("with no saved choice, the system's dark setting is on <html> before the body exists", async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: "dark" });
-  // runs before the page's own scripts: records the theme the moment <body> is created, before anything is painted
-  await page.addInitScript(() => {
-    const seen = new MutationObserver(() => {
-      if ((document.body as HTMLElement | null) !== null) {
-        document.documentElement.dataset.themeAtBody =
-          document.documentElement.getAttribute("data-theme") ?? "none";
-        seen.disconnect();
-      }
-    });
-    seen.observe(document, { childList: true, subtree: true });
-  });
-  await page.goto("/projects/demo");
-  await expect(page.locator("html")).toHaveAttribute("data-theme-at-body", "dark");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(await background(page, "body")).toBe(PAPER.dark);
-});
-
-test("choosing Dark in the user menu turns the app dark and persists across reloads", async ({
-  page,
-}) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await page.goto("/projects/demo");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-
-  await page.getByRole("button", { name: /^Account menu/ }).click();
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await background(page, "body")).toBe(PAPER.dark);
-
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-
-  // System goes back to the system's (light) setting and forgets the choice
-  await page.getByRole("button", { name: /^Account menu/ }).click();
-  await page.getByRole("menuitemradio", { name: "System" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-});
 
 for (const theme of THEMES) {
   test(`the key pages render in the ${theme} theme`, async ({ page }) => {

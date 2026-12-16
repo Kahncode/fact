@@ -1,5 +1,5 @@
 // `pnpm build`'s prebuild: replace the git LFS pointers under a folder with their objects, from GitHub's LFS batch API,
-// as deploy/api/lfs_fetch.py does for the api image. The pencil masks (src/assets/pencil/) are in LFS, and a Cloudflare
+// as deploy/api/lfs_fetch.py does for the api image. The images (src/assets/) are in LFS, and a Cloudflare
 // Pages build checks out without it, so they arrive as pointer files. Each pointer is swapped for its object, checked
 // against the pointer's size and SHA-256; a file that is not a pointer is left alone, so a checkout with LFS (CI, a
 // local clone) downloads nothing. Any failure fails the build. No Python, no packages: Node alone (its type stripping).

@@ -1,8 +1,9 @@
 """
 The demo snapshot's moment (`docs/spec/20-site.md`, The demo: one moment): the project as it was at `--at`.
 
-Whatever was created after it is cut: runs and their steps, outputs, notifications, messages and instructions, and tasks
-no run kept names. What was still open then is open again: a run, a step, a notification resolved or read later, a
+Whatever was created after it is cut: runs and their steps, outputs, notifications, messages and instructions, tasks
+no run kept names, and what the Improve tab reads (benchmark tasks and points, exposures, scores and scorers); a
+benchmark task or a scorer deleted later is there again. What was still open then is open again: a run, a step, a notification resolved or read later, a
 task closed later, a change set merged or closed later; a step that started later is cut, and a run that started later
 is queued. Old task labels were not recorded, so the queue is rebuilt: a task whose first run started after the moment
 is ready. Trust is kept only while a task is open, so a ready task opened again is trusted again: a run of it started
@@ -14,11 +15,15 @@ from datetime import datetime
 
 from fact.api.mirror.issue import TRUSTED
 from fact.api.run_predicates import MergedBy, merged_by
+from fact.core.benchmarks import BenchmarkPoint, BenchmarkRun, BenchmarkTask
 from fact.core.conversation_models import PendingInstruction, TaskMessage
 from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, RunStatus, StepStatus
+from fact.core.exposures import RunExposure
 from fact.core.models import Notification, Run, Step
 from fact.core.models import RunOutputRow as RunOutput
 from fact.core.run_output_keys import MERGE_REVIEW_FIELD
+from fact.core.score_models import RunScore
+from fact.core.scorers import ScorerRow
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
 from sqlalchemy import delete, select
@@ -33,12 +38,13 @@ def _after(value: datetime | None, at: datetime) -> bool:
 
 
 def delete_runs(session: Session, ids: Iterable[str]) -> None:
-    """Delete these runs and every row of them; an instruction they took is pending again."""
+    """Delete these runs and every row naming them (a score they wrote too); an instruction they took is pending again."""
     ids = list(ids)
     if not ids:
         return
-    for model in (Step, RunOutput, Notification, TaskMessage):
+    for model in (Step, RunOutput, Notification, TaskMessage, BenchmarkRun, RunExposure, RunScore):
         session.execute(delete(model).where(model.run_id.in_(ids)))
+    session.execute(delete(RunScore).where(RunScore.scoring_run_id.in_(ids)))
     for instruction in session.scalars(select(PendingInstruction).where(PendingInstruction.run_id.in_(ids))):
         instruction.run_id = None
     session.execute(delete(Run).where(Run.id.in_(ids)))
@@ -55,6 +61,7 @@ def apply_moment(session: Session, at: datetime) -> dict[str, int]:
     reopened = sum(_reopen_run(session, run, at) for run in kept)
     counts = {"runs cut": len(cut), "runs open again": reopened}
     counts |= _events(session, at)
+    counts |= _improve(session, at)
     counts |= _tasks(session, at, first_start, {r.task_key for r in kept})
     return counts
 
@@ -116,6 +123,27 @@ def _events(session: Session, at: datetime) -> dict[str, int]:
     for instruction in session.scalars(select(PendingInstruction).where(PendingInstruction.run_id.in_(later))):
         instruction.run_id = None
     return {"notifications, messages and instructions cut": cut, "notifications open again": reopened}
+
+
+def _improve(session: Session, at: datetime) -> dict[str, int]:
+    """Cut the benchmark tasks and points, exposures, scores and scorers made later; bring back those deleted later."""
+    later = select(BenchmarkPoint.id).where(BenchmarkPoint.created_at > at)
+    session.execute(delete(BenchmarkRun).where(BenchmarkRun.point_id.in_(later)))
+    cut = 0
+    for model, column in (
+        (BenchmarkTask, BenchmarkTask.created_at),
+        (BenchmarkPoint, BenchmarkPoint.created_at),
+        (RunExposure, RunExposure.recorded_at),
+        (RunScore, RunScore.recorded_at),
+        (ScorerRow, ScorerRow.created_at),
+    ):
+        cut += session.execute(delete(model).where(column > at)).rowcount
+    back = 0
+    for model in (BenchmarkTask, ScorerRow):
+        for row in session.scalars(select(model).where(model.deleted_at > at)):
+            row.deleted_at = None
+            back += 1
+    return {"benchmark tasks, points, exposures, scores and scorers cut": cut, "deleted later, kept": back}
 
 
 def _tasks(session: Session, at: datetime, first_start: dict[str, datetime], named: set[str]) -> dict[str, int]:

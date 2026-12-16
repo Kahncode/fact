@@ -63,7 +63,7 @@ async def seed_roles(app: FastAPI) -> dict[str, str]:
             session.add(user)
             await session.flush()
             await record(session, user.id, project.id, role, now)
-            identity = Identity(user_id=user.id, name=f"Seeded {role}", provider="github")
+            identity = Identity(user_id=user.id, supabase_id=login, name=f"Seeded {role}", provider="github")
             cookies[role] = app.state.auth.sessions.issue(identity)
         await session.commit()
     return cookies

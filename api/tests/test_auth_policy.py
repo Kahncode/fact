@@ -2,6 +2,7 @@
 
 from collections.abc import AsyncIterator
 from http import HTTPStatus
+from uuid import uuid4
 
 import pytest
 from fact.api import organizations
@@ -19,7 +20,6 @@ from fact.api.auth.policy import (
     webhook,
 )
 from fact.api.auth.resolvers import By, by_artifact, by_gate, by_project, by_run, by_task
-from fact.api.auth.session import COOKIE
 from fact.core.enums import AccessRole
 from fact.core.factory_project import DEFAULT_ORGANIZATION, FACTORY_ORGANIZATION, FACTORY_PROJECT
 from fact.core.local_auth import auth_headers
@@ -30,6 +30,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.params import Depends as DependsParam
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
+from people import cookie_headers, person
 
 FACTORY, DEFAULT = Organization(name=FACTORY_ORGANIZATION), Organization(name=DEFAULT_ORGANIZATION)
 
@@ -187,9 +188,9 @@ async def test_resolvers(probe: AsyncClient, path: str, status: HTTPStatus) -> N
     assert (await probe.get(path)).status_code == status
 
 
-def _headers(app: FastAPI, settings: Settings, principal: str) -> dict[str, str]:
+async def _headers(app: FastAPI, settings: Settings, principal: str) -> dict[str, str]:
     return {
-        "user": {"Cookie": f"{COOKIE}={app.state.auth.sessions.issue()}"},
+        "user": cookie_headers(await person(app, f"stranger-{uuid4().hex[:8]}")) if principal == "user" else {},
         "service": auth_headers(settings),
         "runner": {"Authorization": f"Bearer {app.state.runner_token}", "X-Fact-Machine-Id": "m-1"},
         "anonymous": {},
@@ -208,7 +209,7 @@ def _headers(app: FastAPI, settings: Settings, principal: str) -> dict[str, str]
 async def test_a_project_policy_answers_404_to_whoever_may_not(
     seeded: FastAPI, settings: Settings, principal: str, normal: HTTPStatus, internal: HTTPStatus
 ) -> None:
-    headers = _headers(seeded, settings, principal)
+    headers = await _headers(seeded, settings, principal)
     transport = ASGITransport(app=seeded, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as c:
         assert (await c.get("/runs/r-acme")).status_code == normal
@@ -238,7 +239,7 @@ async def test_a_policy_about_no_project_checks_the_credential(
     seeded: FastAPI, settings: Settings, policy: DependsParam, principal: str, status: HTTPStatus
 ) -> None:
     seeded.get("/global", dependencies=[policy])(lambda: None)
-    headers = _headers(seeded, settings, principal)
+    headers = await _headers(seeded, settings, principal)
     transport = ASGITransport(app=seeded, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test", headers=headers) as c:
         assert (await c.get("/global")).status_code == status

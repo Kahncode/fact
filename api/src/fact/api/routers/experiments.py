@@ -1,7 +1,7 @@
 """
 A project's experiments for the Experiments view (`docs/spec/21-experiments-and-benchmarks.md`, Experiments).
 
-- `GET /api/v1/projects/{project}/experiments` (`project(read)`): every experiment, declared in `.fact/project.yaml`
+- `GET /api/v1/projects/{project}/experiments` (`project(read)`, anyone on a public project): every experiment, declared in `.fact/project.yaml`
   or ended (only in its runs' exposures), each with its declaration, its arms (exposed live runs that ended, the
   built-in measures and scores per arm: medians with bootstrap intervals, whole and by work type and complexity) and
   its latest report.
@@ -114,7 +114,7 @@ async def _project(session: AsyncSession, name: str) -> Project:
     return row
 
 
-@router.get("/projects/{project}/experiments", dependencies=[project_policy("read", by_project())])
+@router.get("/projects/{project}/experiments", dependencies=[project_policy("read", by_project(), anonymous=True)])
 async def list_experiments(project: str, request: Request, session: Session) -> list[ExperimentOut]:
     """List the project's experiments, declared ones first in config order, then ended ones by name."""
     row = await _project(session, project)
@@ -128,7 +128,9 @@ async def list_experiments(project: str, request: Request, session: Session) -> 
     ]
 
 
-@router.get("/projects/{project}/experiments/{name}", dependencies=[project_policy("read", by_project())])
+@router.get(
+    "/projects/{project}/experiments/{name}", dependencies=[project_policy("read", by_project(), anonymous=True)]
+)
 async def read_experiment(project: str, name: Name, request: Request, session: Session) -> ExperimentDetail:
     """Read one experiment, with its exposed runs and every report."""
     return await _found(request, session, await _project(session, project), name)

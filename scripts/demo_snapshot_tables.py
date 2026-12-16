@@ -48,6 +48,20 @@ KEPT: dict[str, frozenset[str]] = {
         "id", "project_id", "task_key", "run_id", "key", "stage_id", "author_type", "author", "source", "body", "at",
     }),
     "pending_instructions": frozenset({"id", "project_id", "task_key", "author", "body", "at", "run_id"}),
+    # what the Improve tab reads (`docs/spec/21-experiments-and-benchmarks.md`, The Improve tab)
+    "benchmark_tasks": frozenset({"id", "project_id", "task_key", "base_sha", "copied_from", "created_at", "deleted_at"}),
+    "benchmark_points": frozenset({
+        "id", "project_id", "task_key", "config_version", "fact_version", "experiment", "variant", "repetitions",
+        "created_at",
+    }),
+    "benchmark_runs": frozenset({"run_id", "point_id", "scorers"}),
+    "run_exposures": frozenset({"id", "run_id", "experiment", "variant", "stage", "recorded_at"}),
+    "run_scores": frozenset({
+        "id", "run_id", "name", "value", "scorer", "scorer_version", "scoring_run_id", "note", "recorded_at",
+    }),
+    "scorers": frozenset({
+        "id", "project_id", "name", "task_key", "sample", "batch", "version", "ranges", "created_at", "deleted_at",
+    }),
 }  # fmt: skip
 
 # What a kept table's rows of the project are: a WHERE clause over `:project_id` and `:project`
@@ -61,6 +75,12 @@ _PROJECT_ROWS = {
     "notifications": "project_id = :project_id AND (run_id IS NULL OR run_id IN (SELECT id FROM runs))",
     "task_messages": "project_id = :project_id AND run_id IN (SELECT id FROM runs)",
     "pending_instructions": "project_id = :project_id",
+    "benchmark_tasks": "project_id = :project_id",
+    "benchmark_points": "project_id = :project_id",
+    "benchmark_runs": "run_id IN (SELECT id FROM runs) AND point_id IN (SELECT id FROM benchmark_points)",
+    "run_exposures": "run_id IN (SELECT id FROM runs)",
+    "run_scores": "run_id IN (SELECT id FROM runs) AND (scoring_run_id IS NULL OR scoring_run_id IN (SELECT id FROM runs))",
+    "scorers": "project_id = :project_id",
 }
 
 
@@ -106,7 +126,7 @@ def keep_project(db: sqlite3.Connection, project: str) -> list[str]:
     Keep the project's rows of the listed tables and their listed columns; empty every other table.
 
     Return the tables emptied, by name. The order matters: runs first, as the rows of the tables after them are found
-    through the runs kept.
+    through the runs kept (and a benchmark run through its point, kept before it).
     """
     found = db.execute("SELECT id FROM projects WHERE name = ?", (project,)).fetchone()
     if found is None:

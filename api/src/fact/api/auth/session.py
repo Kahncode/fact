@@ -2,9 +2,14 @@
 The browser's session cookie: signed, so it holds across API restarts with nothing stored.
 
 Its value is `<expiry>.<nonce>.<identity>.<signature>`, the HMAC-SHA256 of `<expiry>.<nonce>.<identity>` under a key
-derived from the provider's secret (locally `fact dev`'s token). `<identity>` is who signed in: their `users` id and,
-with Supabase, their name, email, avatar and provider (each field capped, so the cookie stays small), as base64url JSON. It is httpOnly, `SameSite=Strict`, and `Secure` unless the API is
-reached on localhost. A write it authenticates must come with the API's own `Origin`.
+derived from the provider's secret (locally `fact dev`'s token). `<identity>` is who signed in: their `users` id and
+their account's (`users.supabase_id`: the Supabase JWT's `sub`, `local` for the local sign-in) and, with Supabase, their
+name, email, avatar and provider (each field capped, so the cookie stays small), as base64url JSON. It is httpOnly,
+`SameSite=Strict`, and `Secure` unless the API is reached on localhost. A write it authenticates must come with the
+API's own `Origin`.
+
+The signature and expiry only say the API issued it: a cookie is a person's session only while a `users` row has both
+its ids (`fact.api.auth.viewer.with_access`), else it answers 401 like any credential that is not valid.
 """
 
 import base64
@@ -29,9 +34,15 @@ FIELD_MAX = 300  # characters of each identity field kept in the cookie
 
 @dataclass(frozen=True)
 class Identity:
-    """Who a session cookie belongs to: their `users` id, and how the sign-in provider named them (None locally)."""
+    """
+    Who a session cookie belongs to: their `users` id and account, and how the sign-in provider named them.
+
+    The provider's fields are None locally; the account (`users.supabase_id`) is the row's own, so a cookie whose
+    `users` id has since become another account's row (a recreated table) is never that account's session.
+    """
 
     user_id: int | None = None
+    supabase_id: str | None = None
     name: str | None = None
     email: str | None = None
     avatar_url: str | None = None
@@ -70,7 +81,7 @@ class Identity:
         user_id = fields.get("user_id")
         return cls(
             user_id=user_id if isinstance(user_id, int) and not isinstance(user_id, bool) else None,
-            **{key: _text(fields.get(key)) for key in ("name", "email", "avatar_url", "provider")},
+            **{key: _text(fields.get(key)) for key in ("supabase_id", "name", "email", "avatar_url", "provider")},
         )
 
 

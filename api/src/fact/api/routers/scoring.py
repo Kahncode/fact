@@ -5,7 +5,7 @@ Scorers' routes (`docs/spec/21-experiments-and-benchmarks.md`, Scorers; `fact.co
   `scorer.score`): stores a date range, so the scorer's current version scores the runs that ended in it and it has
   not scored yet; then the project's pool is filled, which starts a scoring run when nothing else waits
   (`fact.api.scoring_starts`). Answers how many runs wait for the scorer now (at most `WAITING_SHOWN`).
-- `GET /api/v1/projects/{project}/scorers` (`project(read)`): the project's scorers still defined, by name, each with
+- `GET /api/v1/projects/{project}/scorers` (`project(read)`, anyone on a public project): the project's scorers still defined, by name, each with
   its scores, what it runs as, what asks for it, the runs it scored and its cost (`fact.api.scorer_list`), for Improve's
   Scorers view.
 - `GET /api/v1/runner/runs/{run_id}/score-targets` (`runner(run=True)`): what a scoring run scores, each of its scored
@@ -66,7 +66,7 @@ def _utc(when: datetime) -> datetime:
     return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
-@router.get("/projects/{project}/scorers", dependencies=[USER, project_policy("read", by_project())])
+@router.get("/projects/{project}/scorers", dependencies=[USER, project_policy("read", by_project(), anonymous=True)])
 async def list_scorers(project: str, request: Request, session: Session) -> list[ScorerOut]:
     """List the project's scorers still defined, by name."""
     row = await find_project(session, project)

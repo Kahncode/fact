@@ -19,10 +19,19 @@ import Sources from "../components/landing/Sources.astro";
 import Base from "../layouts/Base.astro";
 import { landing } from "../lib/copy";
 
-const { data } = await landing("header", z.object({ title: z.string(), description: z.string() }));
+const { data } = await landing(
+  "header",
+  z.object({ title: z.string(), description: z.string(), share_alt: z.string() }),
+);
+const { data: hero } = await landing("hero", z.object({ title: z.string() }));
 ---
 
-<Base title={data.title} description={data.description}>
+<Base
+  title={data.title}
+  description={data.description}
+  shareTitle={`${data.title} · ${hero.title}`}
+  shareAlt={data.share_alt}
+>
   <main class="relative">
     <Hero />
     <Humans />

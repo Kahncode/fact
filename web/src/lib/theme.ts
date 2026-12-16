@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 // The app's theme (docs/web/design/DESIGN.md, Dark theme): `data-theme` on <html>, light or dark. The user menu's
-// choice is Light, Dark or System; Light and Dark are saved in localStorage, System saves nothing and follows the
-// system's setting, live. web/index.html's inline script applies the same rule before first paint, so the page never
+// choice is Light (the default), Dark or System, saved in localStorage; System follows the system's setting, live. web/index.html's inline script applies the same rule before first paint, so the page never
 // flashes the other theme (keep its storage key in step with `STORAGE_KEY`).
 
 export type ThemeChoice = "light" | "dark" | "system";
@@ -15,7 +14,7 @@ function systemDark(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia(DARK_QUERY).matches;
 }
 
-/** The saved choice, System when none is saved (or storage is unavailable). */
+/** The saved choice, Light when none is saved (or storage is unavailable). */
 export function themeChoice(): ThemeChoice {
   let saved: string | null;
   try {
@@ -23,7 +22,7 @@ export function themeChoice(): ThemeChoice {
   } catch {
     saved = null;
   }
-  return saved === "light" || saved === "dark" ? saved : "system";
+  return saved === "dark" || saved === "system" ? saved : "light";
 }
 
 /** Put the theme a choice means on <html>. */
@@ -32,11 +31,10 @@ export function applyTheme(choice: ThemeChoice = themeChoice()) {
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
 }
 
-/** Save a choice (System forgets the saved one) and apply it at once. */
+/** Save a choice and apply it at once. */
 export function setThemeChoice(choice: ThemeChoice) {
   try {
-    if (choice === "system") localStorage.removeItem(STORAGE_KEY);
-    else localStorage.setItem(STORAGE_KEY, choice);
+    localStorage.setItem(STORAGE_KEY, choice);
   } catch {
     // storage refused (private mode): the choice holds for this page only
   }
@@ -68,5 +66,5 @@ function subscribe(onChange: () => void): () => void {
 
 /** The current choice, re-rendering when it changes (here or in another tab). */
 export function useThemeChoice(): ThemeChoice {
-  return useSyncExternalStore(subscribe, themeChoice, () => "system");
+  return useSyncExternalStore(subscribe, themeChoice, () => "light");
 }
