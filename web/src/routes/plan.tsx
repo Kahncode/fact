@@ -229,7 +229,7 @@ export function NewPlanningChat({ project }: { project: string }) {
         error={create.error}
         empty={
           <Empty title={`What should ${project} do?`} sketch="cups">
-            Tell the planner what is on your mind.
+            Tell me what&apos;s on your mind.
           </Empty>
         }
         guide={

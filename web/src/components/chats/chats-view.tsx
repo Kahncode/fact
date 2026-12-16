@@ -126,10 +126,10 @@ export function ChatsView({
             newChat={home ? <NewChatPicker /> : <NewChatButton project={project} />}
             empty={
               none ? (
-                opened && <p className="py-6 text-sm text-muted-foreground">No chats yet</p>
+                opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
               ) : (
                 <NoMatch
-                  title="No chat waits on you."
+                  title="Nobody's waiting. You're off the hook!"
                   onClear={() => {
                     onFilter("all");
                   }}
