@@ -1,7 +1,8 @@
 # Every link on the landing page reads this file (docs/spec/20-site.md); a component never types a URL.
 github: https://github.com/Kahncode/fact
-# The public instance, once it exists. Until then "See it for yourself" opens the repository, where fact builds itself.
-see_it: https://github.com/Kahncode/fact
+# "See it for yourself": the demo, a read-only snapshot of fact building fact (docs/spec/20-site.md, The demo), until
+# the project itself is public on the hosted factory.
+see_it: https://demo.sofact.dev
 # The Discord invite, set by a person; while it is empty the Discord button shows disabled.
 discord: "https://discord.gg/DvYPAGf4uT"
 docs: /docs/

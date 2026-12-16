@@ -6,6 +6,9 @@ logo_alt: fact's logomark, a pencil portrait on a sage disc
 ctas:
   - { label: See it for yourself →, link: see_it, primary: true }
   - { label: Keep me posted, link: "#community" }
+# One line under the buttons, beside its stamp: no link, "Keep me posted" is right above it.
+beta:
+  { stamp: Private beta, text: "Hosted fact is in private beta. Join our community to hear more." }
 # What waits in the Inbox: an agent's question and a change to review. Two of them, never a red CI.
 cards:
   - chip: Needs you
