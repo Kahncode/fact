@@ -1,0 +1,155 @@
+"""
+The demo snapshot's moment (`docs/spec/20-site.md`, The demo: one moment): the project as it was at `--at`.
+
+Whatever was created after it is cut: runs and their steps, outputs, notifications, messages and instructions, and tasks
+no run kept names. What was still open then is open again: a run, a step, a notification resolved or read later, a
+task closed later, a change set merged or closed later; a step that started later is cut, and a run that started later
+is queued. Old task labels were not recorded, so the queue is rebuilt: a task whose first run started after the moment
+is ready. Each run's totals are summed again over its steps left (`recompute_totals`), as the API does.
+"""
+
+from collections.abc import Iterable
+from datetime import datetime
+
+from fact.core.conversation_models import PendingInstruction, TaskMessage
+from fact.core.enums import ChangeSetState, OutputType, RunStatus, StepStatus
+from fact.core.models import Notification, Run, Step
+from fact.core.models import RunOutputRow as RunOutput
+from fact.core.task_mirror_models import MirroredTask
+from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+NEEDS_HUMAN_LABEL = "fact:needs-human"
+WAITING_EXECUTORS = frozenset({"gate", "human"})  # a step at a gate waits on a person
+
+
+def _after(value: datetime | None, at: datetime) -> bool:
+    return value is not None and value > at
+
+
+def delete_runs(session: Session, ids: Iterable[str]) -> None:
+    """Delete these runs and every row of them; an instruction they took is pending again."""
+    ids = list(ids)
+    if not ids:
+        return
+    for model in (Step, RunOutput, Notification, TaskMessage):
+        session.execute(delete(model).where(model.run_id.in_(ids)))
+    for instruction in session.scalars(select(PendingInstruction).where(PendingInstruction.run_id.in_(ids))):
+        instruction.run_id = None
+    session.execute(delete(Run).where(Run.id.in_(ids)))
+
+
+def apply_moment(session: Session, at: datetime) -> dict[str, int]:
+    """Put the project's rows as they were at `at`; return what changed, counted."""
+    runs = list(session.scalars(select(Run)))
+    first_start = _first_starts(runs)
+    cut = [r.id for r in runs if r.created_at > at]
+    delete_runs(session, cut)
+    session.flush()
+    kept = [r for r in runs if r.id not in set(cut)]
+    reopened = sum(_reopen_run(session, run, at) for run in kept)
+    counts = {"runs cut": len(cut), "runs open again": reopened}
+    counts |= _events(session, at)
+    counts |= _tasks(session, at, first_start, {r.task_key for r in kept})
+    return counts
+
+
+def _first_starts(runs: list[Run]) -> dict[str, datetime]:
+    first: dict[str, datetime] = {}
+    for run in runs:
+        start = run.started_at or run.created_at
+        if run.task_key not in first or start < first[run.task_key]:
+            first[run.task_key] = start
+    return first
+
+
+def _reopen_run(session: Session, run: Run, at: datetime) -> bool:
+    """Cut the run's steps that started later, open those still going then, and the run; True when it was ended."""
+    steps = list(session.scalars(select(Step).where(Step.run_id == run.id)))
+    for step in steps:
+        if _after(step.started_at or step.queued_at, at):
+            session.delete(step)
+        elif _after(step.ended_at, at):
+            step.ended_at, step.outcome, step.outputs = None, None, None
+            step.status = StepStatus.WAITING if step.executor in WAITING_EXECUTORS else StepStatus.RUNNING
+    for output in session.scalars(select(RunOutput).where(RunOutput.run_id == run.id)):
+        if output.created_at > at:
+            session.delete(output)
+        elif _after(output.updated_at, at) and output.output_type == OutputType.CHANGE_SET:
+            output.state, output.updated_at = ChangeSetState.OPEN, at
+    session.flush()
+    if _after(run.started_at, at):
+        ended = run.ended_at is not None
+        run.started_at, run.status, run.holds_slot = None, RunStatus.QUEUED, False
+        run.ended_at, run.outcome, run.end = None, None, None
+        return ended
+    if not _after(run.ended_at, at):
+        return False
+    run.ended_at, run.outcome, run.end = None, None, None
+    left = session.scalars(select(Step.status).where(Step.run_id == run.id)).all()
+    run.status = RunStatus.WAITING if StepStatus.WAITING in left else RunStatus.RUNNING
+    return True
+
+
+def _events(session: Session, at: datetime) -> dict[str, int]:
+    """Cut the notifications, messages and instructions made later; open the notifications resolved or read later."""
+    cut = 0
+    for model, column in (
+        (Notification, Notification.created_at),
+        (TaskMessage, TaskMessage.at),
+        (PendingInstruction, PendingInstruction.at),
+    ):
+        cut += session.execute(delete(model).where(column > at)).rowcount
+    reopened = 0
+    for notification in session.scalars(select(Notification)):
+        if _after(notification.resolved_at, at):
+            notification.resolved_at = None
+            reopened += 1
+        if _after(notification.read_at, at):
+            notification.read_at = None
+    later = select(Run.id).where(Run.started_at.is_(None))  # an instruction a queued run will take is still pending
+    for instruction in session.scalars(select(PendingInstruction).where(PendingInstruction.run_id.in_(later))):
+        instruction.run_id = None
+    return {"notifications, messages and instructions cut": cut, "notifications open again": reopened}
+
+
+def _tasks(session: Session, at: datetime, first_start: dict[str, datetime], named: set[str]) -> dict[str, int]:
+    """Cut the tasks made later that no run names, open those closed later, and mark ready those first run later."""
+    cut = reopened = ready = 0
+    for task in session.scalars(select(MirroredTask)):
+        if task.created_at is not None and task.created_at > at and task.key not in named:
+            session.delete(task)
+            cut += 1
+            continue
+        if _after(task.closed_at, at):
+            task.state, task.close_reason, task.closed_at = "open", None, None
+            reopened += 1
+        start = first_start.get(task.key)
+        if start is not None and start > at and task.key not in named:
+            labels = [n for n in task.labels or [] if n.lower() not in {PLANNED_LABEL, NEEDS_HUMAN_LABEL, READY_LABEL}]
+            task.labels, task.held_for, task.state = [*labels, READY_LABEL], None, "open"
+            ready += 1
+    return {"tasks cut": cut, "tasks open again": reopened, "tasks ready again": ready}
+
+
+def recompute_totals(session: Session) -> None:
+    """Sum each run's totals over its finished steps, as `fact.api.run_totals.recompute_totals` does."""
+    for run in session.scalars(select(Run)):
+        finished = [
+            s for s in session.scalars(select(Step).where(Step.run_id == run.id)) if s.status == StepStatus.FINISHED
+        ]
+        run.machine_seconds = sum(_machine_seconds(s) for s in finished)
+        run.human_wait_seconds = sum(s.wait_seconds or 0.0 for s in finished)
+        run.tokens_in = sum(s.tokens_in or 0 for s in finished)
+        run.tokens_out = sum(s.tokens_out or 0 for s in finished)
+        run.cache_read_tokens = sum(s.cache_read_tokens or 0 for s in finished)
+        run.cache_write_tokens = sum(s.cache_write_tokens or 0 for s in finished)
+        run.cost_usd = sum((s.cost_usd for s in finished if s.cost_usd is not None), start=0)
+        run.cost_unknown_steps = sum(1 for s in finished if s.harness is not None and s.cost_usd is None)
+
+
+def _machine_seconds(step: Step) -> float:
+    if step.started_at is None or step.ended_at is None:
+        return 0.0
+    return max((step.ended_at - step.started_at).total_seconds() - (step.wait_seconds or 0.0), 0.0)

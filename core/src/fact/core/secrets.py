@@ -184,8 +184,16 @@ def _binary_in(data_dir: Path) -> Path:
     return betterleaks.binary(betterleaks.host_platform(), data_dir)
 
 
+_chosen: list[Path] = []  # the binary `use_binary` named, which wins over the settings' data folder
+
+
+def use_binary(path: Path) -> None:
+    """Scan with this betterleaks from now on: a script that must never write the factory's data folder finds its own."""
+    _chosen[:] = [path]
+
+
 def _binary() -> Path:
-    return _binary_in(get_settings().data_dir)
+    return _chosen[0] if _chosen else _binary_in(get_settings().data_dir)
 
 
 def binary() -> Path:

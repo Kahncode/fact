@@ -1,0 +1,140 @@
+"""
+A made-up factory to make demo snapshots of (`scripts/demo_snapshot.py`): data folder, database, artifacts and `.env`.
+
+Project `fact`, at the moment `AT`: `old` ended five days before (two idle days follow), `left` (two days before, left
+out by the edits), `going` (started an hour before: its `implement` ended, its `checks` still going then, a `review`
+started later, and the run ended later), `late` (the first run of `#3`, started later); task `#4` has none. Beside it,
+what must never reach a bundle: another project and its run, users, an audit row, a webhook delivery, a runner's
+heartbeat, and a table no one listed. Things to scrub are planted in a notification, a step's outputs and the logs.
+"""
+
+import asyncio
+import sqlite3
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from fact.core import migrate
+from fact.core.access_models import User
+from fact.core.enums import RunStatus, StepStatus
+from fact.core.models import Notification, Project, Run, Step
+from fact.core.runner_models import RunnerHeartbeat
+from fact.core.task_mirror_models import MirroredTask
+from fact.core.webhook_models import WebhookDelivery
+from sqlalchemy import URL, create_engine, text
+from sqlalchemy.orm import Session
+
+AT = datetime(2026, 12, 13, 5, 30, tzinfo=UTC)
+USER = "adalove"
+EMAIL = "ada.lovelace@example.org"
+# written in pieces, so no scanner of this repository takes the file for a leak
+TOKEN = "ghp" + "_" + "Zq8Lr2Vx6Nc4Tb1Wm9Ky3Hd7Gf5Js0Pa2Ue8"
+ENV_SECRET = "s3cr3t-" + "value-of-the-factory-0042"
+UNLISTED = "custom_notes"
+
+
+@dataclass
+class Factory:
+    home: Path
+    data_dir: Path
+    env_file: Path
+    checkout: Path
+
+
+def _at(**delta: float) -> datetime:
+    return AT + timedelta(**delta)
+
+
+def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
+    common = {"project_id": project_id, "workflow_type": "standard"}
+    tasks = [
+        MirroredTask(key=f"gh:example/fact#{n}", project="fact", state="open", labels=["fact:planned"],
+                     title=f"Task {n}", created_at=_at(days=-10))
+        for n in range(1, 6)
+    ]  # fmt: skip
+    runs = [
+        Run(id="old", workflow_id="wf-old", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
+            outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),
+            manifest={"stages": [{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}]},
+            **common),
+        Run(id="left", workflow_id="wf-left", task_key="gh:example/fact#5", status=RunStatus.FINISHED,
+            outcome="failed", created_at=_at(days=-2), started_at=_at(days=-2), ended_at=_at(days=-2, hours=1),
+            cost_usd=7, **common),
+        Run(id="going", workflow_id="wf-going", task_key="gh:example/fact#2", status=RunStatus.FINISHED,
+            outcome="succeeded", created_at=_at(hours=-1), started_at=_at(hours=-1), ended_at=_at(hours=1),
+            cost_usd=3, **common),
+        Run(id="late", workflow_id="wf-late", task_key="gh:example/fact#3", status=RunStatus.FINISHED,
+            outcome="succeeded", created_at=_at(hours=2), started_at=_at(hours=2), ended_at=_at(hours=3), **common),
+        Run(id="elsewhere", workflow_id="wf-else", task_key="gh:example/other#1", project_id=other_id,
+            workflow_type="standard", created_at=_at(days=-1)),
+    ]  # fmt: skip
+    steps = [
+        Step(id="old-1", run_id="old", stage_id="implement", executor="agent", status=StepStatus.FINISHED,
+             outcome="passed", started_at=_at(days=-5), ended_at=_at(days=-5, minutes=30)),
+        Step(id="going-1", run_id="going", stage_id="implement", executor="agent", status=StepStatus.FINISHED,
+             outcome="passed", started_at=_at(hours=-1), ended_at=_at(minutes=-40), cost_usd=1, harness="claude-code",
+             outputs={"summary": f"edited {home.as_posix()}/fact/app.py with {ENV_SECRET}"}),
+        Step(id="going-2", run_id="going", stage_id="checks", executor="shell", status=StepStatus.FINISHED,
+             outcome="passed", started_at=_at(minutes=-10), ended_at=_at(minutes=10), cost_usd=2, harness="x"),
+        Step(id="going-3", run_id="going", stage_id="review", executor="agent", status=StepStatus.FINISHED,
+             outcome="passed", started_at=_at(minutes=20), ended_at=_at(minutes=50)),
+    ]  # fmt: skip
+    notes = [
+        Notification(project_id=project_id, run_id="going", notification_type="run_failed", title="Failed",
+                     dedupe_key="going:x", created_at=_at(minutes=-5), resolved_at=_at(minutes=30),
+                     body=f"See {home}{'/'}notes by {USER} <{EMAIL}>, token {TOKEN}"),
+    ]  # fmt: skip
+    people = [
+        User(supabase_id="u1", github_login="ada", factory_admin=True, created_at=_at(days=-30)),
+        WebhookDelivery(id="d1", event="push", received_at=_at(days=-1)),
+        RunnerHeartbeat(pool="fact/docker", machine_id="pc", slots=1, free=1, taken=0, last_seen=_at(days=-1)),
+    ]  # fmt: skip
+    return [*tasks, *runs, *steps, *notes, *people]
+
+
+def _database(path: Path, home: Path, checkout: Path) -> None:
+    asyncio.run(asyncio.to_thread(migrate.upgrade, URL.create("sqlite+aiosqlite", database=path.as_posix())))
+    engine = create_engine(URL.create("sqlite", database=path.as_posix()))
+    with Session(engine) as session, session.begin():
+        fact = Project(name="fact", home_repo="example/fact", path=checkout.as_posix())
+        other = Project(name="other", home_repo="example/other")
+        session.add_all([fact, other, Project(name="_factory", home_repo="example/factory")])
+        session.flush()
+        session.add_all(_rows(fact.id, other.id, home))
+        session.flush()
+        session.execute(text(f"CREATE TABLE {UNLISTED} (note TEXT)"))
+        session.execute(text(f"INSERT INTO {UNLISTED} VALUES ('private')"))  # noqa: S608 - the test's own table
+        session.execute(
+            text("INSERT INTO audit_log (at, actor, action, subject) VALUES (:at, 1, 'run.stop', 'going')"),
+            {"at": _at(days=-1).strftime("%Y-%m-%d %H:%M:%S.%f")},
+        )
+    engine.dispose()
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("PRAGMA journal_mode=WAL")  # as the running factory has it
+
+
+def _write(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+def make_factory(root: Path) -> Factory:
+    home = root / "home" / USER
+    data_dir, checkout = home / ".fact", home / "code" / "fact"
+    data_dir.mkdir(parents=True)
+    _database(data_dir / "fact.db", home, checkout)
+    runs = data_dir / "artifacts" / "runs"
+    _write(runs / "going" / "implement" / "1" / "output.log", f"cd {home}\nhello from {USER} {EMAIL}\n")
+    _write(runs / "going" / "sessions" / "s.jsonl", "a session file\n")
+    _write(runs / "going" / "handoff.md", "the note\n")
+    _write(runs / "old" / "implement" / "1" / "output.log", f"export GITHUB_TOKEN={TOKEN}\n")
+    _write(runs / "elsewhere" / "implement" / "1" / "output.log", "another project's\n")
+    _write(checkout / ".fact" / "project.yaml", "name: fact\nrepositories:\n  - full_name: example/fact\n")
+    env_file = root / "factory.env"
+    _write(env_file, f"FACT_ENV=production\nFACT_SOMETHING={ENV_SECRET}\n")
+    return Factory(home, data_dir, env_file, checkout)
+
+
+def contents(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
