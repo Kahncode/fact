@@ -48,10 +48,11 @@ ACCENT_PERCENTILE = 90
 # Pixels counted for the accent's luminance: at least this far from the background's chromaticity to the accent's.
 ACCENT_CORE = 0.8
 # The accent's coverage is smoothed over this window (odd, in pixels), so a dark stroke punches no hole in it,
-# then stretched from ACCENT_LOW..ACCENT_LOW + ACCENT_SPAN to 0..1.
+# then stretched from ACCENT_LOW..ACCENT_LOW + ACCENT_SPAN to 0..1: a generated green is never quite even, so anything
+# from 65% of its full chromaticity up is solid, or the unevenness shows as blotches.
 ACCENT_SMOOTHING = 5
 ACCENT_LOW = 0.15
-ACCENT_SPAN = 0.7
+ACCENT_SPAN = 0.5
 # A line opacity below this is paper grain and dropped; the rest is stretched back to 0..1 and lifted by this curve.
 GRAIN = 0.06
 LINE_CURVE = 0.85

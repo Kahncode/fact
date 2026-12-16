@@ -12,6 +12,7 @@ from PIL import Image, ImageChops, ImageDraw
 SCRIPT = Path(__file__).resolve().parents[1] / "pencil_masks.py"
 CREAM = (240, 236, 225)
 SAGE = (116, 141, 120)
+DULL_SAGE = (119, 139, 125)  # as light as SAGE, about 70% as green
 PENCIL = (50, 50, 50)  # what graphite multiplies the paper by: a stroke darkens what lies under it
 SOLID = 180 / 255  # at least this: clearly there (graphite is not black, so its stroke is not fully opaque)
 CLEAR = 20 / 255  # at most this: not there
@@ -71,6 +72,17 @@ def test_a_small_accent_is_found() -> None:
     assert at(masks.accent, 120, 120) >= SOLID
     assert at(masks.line, 120, 120) <= CLEAR
     assert at(masks.accent, 30, 30) <= CLEAR
+
+
+def test_an_uneven_accent_comes_out_solid() -> None:
+    """A duller patch in the accent, as a generated image's green has, leaves no blotch in its mask."""
+    image = drawing()
+    ImageDraw.Draw(image).ellipse((100, 75, 140, 105), fill=DULL_SAGE)
+
+    masks = pencil_masks.split(image)
+
+    assert at(masks.accent, 120, 90) == 1
+    assert at(masks.line, 120, 90) <= CLEAR
 
 
 def test_an_image_is_framed_to_its_drawing() -> None:
