@@ -233,10 +233,6 @@ alembic.local.ini
 node_modules/
 CLAUDE.local.md
 .claude/settings.local.json
-.claude/skills
-.claude/skills.*
-.claude/agents
-.claude/agents.*
 .claude/worktrees/
 
 # betterleaks for the tests (conftest.py)

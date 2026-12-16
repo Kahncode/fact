@@ -193,7 +193,6 @@
   "scripts/tests/test_design_system.py": 0.0,
   "scripts/tests/test_docs_inert.py": 2.7,
   "scripts/tests/test_pencil_masks.py": 0.3,
-  "scripts/tests/test_project_dot_agents.py": 0.1,
   "scripts/tests/test_railway_deploy.py": 0.0,
   "scripts/tests/test_site_copy.py": 0.0,
   "scripts/tests/test_site_facts.py": 0.2,

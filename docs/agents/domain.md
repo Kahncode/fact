@@ -14,7 +14,7 @@ How the engineering skills consume fact's domain documentation. fact is single-c
 
 ## Writing
 
-`docs/spec/` is the design. Planning (grilling, `/grill-with-docs`, `/domain-modeling`) keeps it current as each decision is made, not at the end:
+`docs/spec/` is the design. Planning (`/kahnclaude:plan`, `/kahnclaude:grill`, `/domain-modeling`) keeps it current as each decision is made, not at the end:
 
 - A new or sharpened domain term goes into `docs/spec/05-domain-model.md` (the Terms paragraph or the entity table).
 - A design decision goes into `docs/spec/16-decisions.md` (the Decided table or the "Also decided" list; move items out of "Still open" once resolved), with the details in the section it changes.

@@ -48,13 +48,13 @@ A question the person skips stays open: ask it again in the next round, or say w
 
 ### 3. Write each decision into the spec as it is made
 
-In the same turn the person settles a question, write it down, where the project's conventions say (its domain docs rules, such as `docs/agents/domain.md`; without them, the design doc the decision changes):
+In the same turn the person settles a question, write it down, where the project's conventions say (its rules for agents and its existing docs; without them, the documentation rules below):
 
 - a new or sharpened domain term goes into the glossary or domain model;
-- a design decision goes into the design decision record, dated, with the details in the section it changes; move a question out of the record's open list once resolved;
+- a design decision goes into the spec page it changes, with its reason beside it, and also gets an ADR when it meets the bar in the documentation rules below (a project that keeps a design decision record takes it there, dated); an unsettled question goes under "Still open" in that page, and leaves it once resolved;
 - every other design change goes into the section it affects. The spec describes the target application, not progress: do not mark what is not built yet.
 
-Never write implementation decision logs (they are the implementers'), and never invent a new docs layout. An idea you plan becomes tasks and leaves the backlog; a new idea the person does not want planned now goes into the backlog. Commit as you go: the commit lands the spec on the default branch before it creates the tasks, so the spec a task's `Read first` points at exists when it is created.
+Never write implementation decisions (they are the implementers'). An idea you plan becomes tasks and leaves the backlog; a new idea the person does not want planned now goes into the backlog. Commit as you go: the commit lands the spec on the default branch before it creates the tasks, so the spec a task's `Read first` points at exists when it is created.
 
 ### 4. Propose the breakdown
 
@@ -98,6 +98,8 @@ Your answer's `output` is the whole current proposal: `create`, the tasks to cre
 - An edit names an existing task by its key and sets only what changes.
 - **The task you plan**, when it is a tracker task (its key starts `gh:`), must not stay an idea: set `subject` to `edit` and rewrite its description as the plan through an edit of its key (`body`, `acceptance_criteria`, and `ready` true or false, which marks it ready or planned), keeping the person's original text at the end in a collapsed `<details><summary>Original description</summary>` section; or set `subject` to `supersede` when the tasks you create replace it: fact closes it as not planned with a comment linking them. The commit refuses a proposal that leaves it an idea. A task key starting `fact:` (a planning session task or another internal task) is not in the tracker: leave `subject` out and propose new tasks instead of editing it.
 - If a commit failed after it created tasks, keep their refs in the proposal so committing again updates them instead of creating them twice.
+
+$shared_docs
 
 ## Your reply, in your answer, each turn
 

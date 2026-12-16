@@ -81,27 +81,15 @@
       "Bash(rm -rf $HOME:*)"
     ]
   },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/project_dot_agents.py\" \"$CLAUDE_PROJECT_DIR\""
-          }
-        ]
+  "extraKnownMarketplaces": {
+    "kahnclaude": {
+      "source": {
+        "source": "github",
+        "repo": "Kahncode/kahnclaude"
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|NotebookEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-write-outside-repo.py\""
-          }
-        ]
-      }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "kahnclaude@kahnclaude": true
   }
 }

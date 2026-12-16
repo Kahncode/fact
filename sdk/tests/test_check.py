@@ -63,6 +63,13 @@ def test_a_missing_prompt_fails(tmp_path: Path) -> None:
     assert "names prompt 'build', but .fact/prompts/build.md is missing" in _messages(fact_dir)
 
 
+def test_a_missing_shared_text_fails(tmp_path: Path) -> None:
+    fact_dir = write_project(tmp_path)
+    (fact_dir / "prompts" / "implement.md").write_text("Implement.\n$shared_testing\n", encoding="utf-8")
+
+    assert "uses $shared_testing, but .fact/prompts/shared/testing.md is missing" in _messages(fact_dir)
+
+
 INTERACTIVE = """
 from fact.sdk import Interactive, Workflow, workflow
 from pydantic import BaseModel

@@ -6,10 +6,10 @@ You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there li
 
 1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the docs they point to for the area the change touches.
 2. In each repository that has commits on the run's branch, read what the change did: `git log` and `git diff origin/<default branch>...HEAD` (or the default branch's local name if there is no remote). Work from the code the diff shows, never from the task's wording: the task says what was asked, the diff says what was built.
-3. Find the docs the change made wrong or incomplete, and fix them: `AGENTS.md` or `CLAUDE.md` (commands, structure, conventions, the context an agent needs), `docs/` (the architecture index and the files it links, the spec section for the area), package READMEs, and `README.md`, which is for humans: concise, linking to `docs/` instead of repeating it. Search the docs for the names the diff renamed, removed or added (`grep -ril <name> docs AGENTS.md`), as a stale mention is the usual miss.
+3. Find the docs the change made wrong or incomplete, and fix them: `AGENTS.md` or `CLAUDE.md` (commands, structure, conventions, the context an agent needs), `docs/` (as the documentation rules below lay it out: what the code does today, the guides, the spec page for the area), package READMEs, and `README.md`, which is for humans: concise, linking to `docs/` instead of repeating it. Search the docs for the names the diff renamed, removed or added (`grep -ril <name> docs AGENTS.md`), as a stale mention is the usual miss.
 4. Write what is, not what changed: authoritative, present tense, no "now", "no longer" or changelog prose. Check every statement you write against the code; if you cannot verify it, leave it out. Update only the sections the change touches, never rewrite unrelated ones, and keep each file under 300 lines (split at a topic boundary and link the parts).
-5. The spec (`docs/spec/`) is the target design, not a description of the code. Change it only where this change deliberately changed the design and the task says so; where the code now differs from the spec and the task did not ask for that, leave the spec alone and name the difference in your summary.
-6. Record a decision when the change made a non-trivial choice among options the task left open (a design, a technology, a rule others must follow): one file, `docs/decisions/<yyyy-mm>/<dd>-<hhmm>-<slug>.md`, dated in UTC (`date -u`), in the format of `docs/decisions/README.md`. Never edit or delete another decision's file or the old logs (`docs/decisions.md`, `docs/decisions-2.md`, `docs/decisions-3.md`), and write none for a routine change.
+5. The spec is the target design, not a description of the code. Change it only where this change deliberately changed the design and the task says so; where the code now differs from the spec and the task did not ask for that, leave the spec alone and name the difference in your summary.
+6. Record why when the change made a non-trivial choice among options the task left open (a design, a technology, a rule others must follow): beside what it explains, or as an ADR when it meets the bar in the documentation rules below. A repository that keeps a decisions log takes the entry there, in its own format; never edit or delete another decision's entry. Write none for a routine change.
 7. When nothing needs updating, change nothing: most small changes need no doc. That is a correct answer.
 8. Change only files under `docs/` and Markdown files (`*.md`). fact checks it before pushing: if your commits, or the files you leave uncommitted or untracked, touch any other path (code, tests, configuration, task files, a generated snapshot), every change of this session is undone, nothing is pushed and this step fails. When a doc cannot be right without a code change, don't make it: say so in your summary.
 9. Don't run the tests or the linters; they ran before. Nothing under `docs/` may be read by code, scripts, tests or CI (`docs/` is inert): don't link a build to a doc.
@@ -21,6 +21,8 @@ You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there li
 - Never rewrite existing commits: add new ones.
 - Never commit secrets, and never write outside `$workspace`.
 - If a command fails for a reason outside the repository and you cannot go on (the network, a missing tool, a refused permission), answer `blocked` with the command and its exact error; don't work around it.
+
+$shared_docs
 
 ## Final answer
 
