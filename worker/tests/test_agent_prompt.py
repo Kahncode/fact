@@ -88,6 +88,7 @@ async def test_home_repo_selects_the_prompt_source(env: Env) -> None:
     harness = FakeHarness()
     await env.run(harness, home_repo="acme/other")
     assert harness.requests[0].prompt.endswith("---\n\nfrom other")
+    assert harness.requests[0].working_directory is None  # several repositories: the agent starts in the root
 
 
 async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(env: Env, tmp_path: Path) -> None:
@@ -110,6 +111,7 @@ async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(en
     assert request.answer_schema is not None
     assert "notes" in request.answer_schema["properties"]
     assert request.tools == ["Read", "Bash(git:*)"]
+    assert request.working_directory is None  # a factory run's agent starts in the workspace root
     inputs = (await env.step())["inputs"]
     assert inputs["template"] == "factory/.fact/prompts/repair.md"
     assert inputs["context"]["sdk_api"].startswith("(fact's SDK API snapshot")  # the row keeps a note, not the text

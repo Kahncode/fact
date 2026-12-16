@@ -147,6 +147,32 @@ async def test_a_container_session_keeps_its_store_on_the_volume_and_resumes_fro
     assert run.recorded()["config_dir"] == str(run.cwd / ".claude-config")
 
 
+async def test_a_session_runs_in_its_clone_keeps_its_files_at_the_root_and_resumes_one_started_there(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-fake")
+    clone = run.cwd / "répo one"
+    clone.mkdir()
+    await run(HarnessRequest(prompt="go", isolation="container"))  # started in the workspace root
+
+    resumed = await run(
+        HarnessRequest(prompt="go on", isolation="container", resume_session_id=SESSION, working_directory="répo one")
+    )
+
+    assert resumed.end == "no_answer", resumed.final_message  # the session was found where --resume looks
+    assert Path(run.recorded()["cwd"]) == clone
+    (saved,) = resumed.session_files
+    assert Path(saved).is_relative_to(run.cwd / ".claude-config")
+    assert not any(clone.iterdir())  # nothing of the harness's in the clone
+
+
+@pytest.mark.parametrize("folder", ["../elsewhere", "/abs", "C:/abs", "a/../../b"])
+async def test_a_working_directory_outside_the_workspace_is_refused(run: Run, folder: str) -> None:
+    result = await run(HarnessRequest(prompt="go", working_directory=folder))
+    assert result.end == "error"
+    assert not run.record.exists()  # claude never started
+
+
 async def test_a_missing_token_in_a_container_is_a_credential_error(run: Run, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
     result = await run(HarnessRequest(prompt="go", isolation="container"))

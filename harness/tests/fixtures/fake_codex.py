@@ -77,6 +77,7 @@ def main() -> int:
             "prompt": prompt,
             "home": os.environ.get("CODEX_HOME"),
             "api_key": os.environ.get("CODEX_API_KEY"),
+            "cwd": str(Path.cwd()),
         }
         Path(record).write_text(json.dumps(recorded), encoding="utf-8")
     home = _home()

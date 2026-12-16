@@ -1,9 +1,11 @@
 """
 `fact-harness pi`: `pi --mode json`, the prompt on stdin, by the harness protocol.
 
-It runs in the run's sandbox, in the workspace root, with every extension off but fact's own (`-ne -e`), which gives
-the session its `submit_answer` tool (`fact.harness.pi.extension`). The session's folder is under the workspace root
-(`fact.harness.pi.sessions`), given as `--session-dir`; a new session takes an id the harness picks (`--session-id`),
+It runs in the run's sandbox, in the workspace root, and starts `pi` in the request's working directory (the clone of
+a workspace's one repository, whose `AGENTS.md` and skills Pi then loads itself; `--approve`, without which Pi skips a
+project's skills when it does not run interactively), else in the root. Every extension is off but fact's own (`-ne
+-e`), which gives the session its `submit_answer` tool (`fact.harness.pi.extension`). The session's folder is under the
+workspace root, outside every clone (`fact.harness.pi.sessions`), given as `--session-dir`; a new session takes an id the harness picks (`--session-id`),
 a resumed one is opened by its file (`--session`). The provider's key comes from the harness's environment (the
 pool's secrets the step's harness value names): Pi reads `OPENROUTER_API_KEY`, `OPENAI_API_KEY` and the like itself.
 
@@ -36,7 +38,7 @@ from fact.core.harness_protocol import (
 from fact.harness.pi import extension, sessions
 from fact.harness.pi.stream import Stream, error_end, limit_resets_at, parse_line
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args, cli_version
-from fact.harness.protocol_io import Events
+from fact.harness.protocol_io import Events, agent_folder
 
 NOT_INHERITED = frozenset({REQUEST_ENV, EVENTS_ENV, RESULT_ENV})  # the protocol's variables are the harness's alone
 CORRECTIVE_PROMPT = (
@@ -56,7 +58,8 @@ class Session:
 
     session_id: str
     folder: Path
-    cwd: Path
+    cwd: Path  # where `pi` runs
+    in_clone: bool = False  # `cwd` is a repository's clone, not the workspace root: its skills are approved
     max_turns: int | None = None  # Pi is stopped once the session took this many turns without an answer
     resume: Path | None = None  # the file `--session` opens; None for a new session
     stream: Stream = field(default_factory=Stream)
@@ -86,6 +89,8 @@ def build_argv(request: HarnessRequest, session: Session, command: Sequence[str]
         argv += ["--model", request.model]
     if request.tools:  # only these tools exist, and the answer's
         argv += ["--tools", ",".join([*request.tools, extension.SUBMIT_TOOL])]
+    if session.in_clone:  # the repository's own skills, which Pi skips in json mode without it
+        argv.append("--approve")
     argv += request.arguments
     argv += ["--session", str(session.resume)] if session.resume else ["--session-id", session.session_id]
     try:
@@ -101,14 +106,19 @@ def build_env(inherited: Mapping[str, str] | None = None) -> dict[str, str]:
     return {k: v for k, v in source.items() if k.upper() not in NOT_INHERITED}
 
 
-def open_session(request: HarnessRequest, cwd: Path) -> Session:
-    """Return the session to run: the request's to resume, its file pointed at `cwd`, else a new one."""
+def open_session(request: HarnessRequest, root: Path) -> Session:
+    """
+    Return the session to run, its folder under the workspace `root`: the request's to resume, else a new one.
+
+    `pi` runs in the request's working directory under `root`, a resumed session's file pointed at it.
+    """
     session_id = request.resume_session_id or str(uuid.uuid4())
     try:
-        folder = sessions.folder(cwd, session_id)
+        folder = sessions.folder(root, session_id)
+        cwd = agent_folder(root, request)
     except ValueError as exc:
         raise HarnessError(str(exc)) from exc
-    session = Session(session_id=session_id, folder=folder, cwd=cwd, max_turns=request.max_turns)
+    session = Session(session_id=session_id, folder=folder, cwd=cwd, max_turns=request.max_turns, in_clone=cwd != root)
     if request.resume_session_id:
         file = sessions.session_file(folder, session_id)
         if file is None:
@@ -158,15 +168,20 @@ def _needs_correction(session: Session) -> bool:
 
 
 async def run_pi(
-    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, cwd: Path | None = None
+    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, root: Path | None = None
 ) -> HarnessResult:
-    """Run one session to its end, with its one corrective turn, and return its result; canceling it kills `pi`."""
-    cwd = cwd or Path.cwd()
+    """
+    Run one session to its end, with its one corrective turn, and return its result; canceling it kills `pi`.
+
+    `root` is the workspace root (default: the current folder), `pi` runs in the request's working directory under it.
+    """
+    root = root or Path.cwd()
     try:
-        session = open_session(request, cwd)
+        session = open_session(request, root)
         argv = build_argv(request, session, command)
     except HarnessError as exc:
         return HarnessResult(end="error", final_message=str(exc))
+    cwd = session.cwd
     version = await cli_version(list(command or _binary()), cwd, build_env())
     events.write(MessageEvent(role="user", text=request.prompt))
     try:

@@ -1,6 +1,6 @@
 # Classify the task above
 
-You are classifying a change in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The change is committed on the run's branch, reviewed, and its PR's CI is green. You did not write it: judge whether it can be merged without a person's review.
+You are classifying a change in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. The change is committed on the run's branch, reviewed, and its PR's CI is green. You did not write it: judge whether it can be merged without a person's review.
 
 **Never change anything.** Don't edit, create or delete files in any repository, don't commit or push, and don't run anything that writes to the repositories (formatters, `--fix`, installs). Read the code and run read-only commands only. Don't run the tests or the linters: CI is green, and this session judges the change, it doesn't check it again.
 
@@ -8,7 +8,7 @@ $context
 
 ## How to work
 
-1. Read `WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the change touches.
+1. Read `$workspace/WORKSPACE.md`, then the instructions of each repository (`AGENTS.md` or `CLAUDE.md`) and the design docs they point to for the area the change touches.
 2. In each repository, read the diff of the run's branch against its default branch: `git diff origin/<default branch>...HEAD` (or the default branch's local name if there is no remote), and `git log` over the same range.
 3. Judge the whole change set, using the task, the review result, the assumptions and the rules' signals above. Base every rating on what you read in the diff and the code around it, not on the task's wording or the PR's size alone, and check what the tests cover: green CI says the tests pass, not that they test the behavior that changed.
    - **Risk**: `high` when a mistake would be costly or hard to notice: it touches data integrity, money, authentication or permissions, concurrency or durability, migrations, deployment or CI, public interfaces other code or people rely on, or it is large and spread over many areas. `low` when it is contained, covered by tests and easy to verify.

@@ -3,7 +3,7 @@
 import json
 import os
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import IO
 
 from fact.core.harness_protocol import (
@@ -38,6 +38,23 @@ def read_request() -> HarnessRequest:
     except (OSError, ValueError) as exc:
         msg = f"cannot read the request {path}: {exc}"
         raise ProtocolError(msg) from exc
+
+
+def agent_folder(root: Path, request: HarnessRequest) -> Path:
+    """
+    Return the folder the agent CLI starts in: the request's `working_directory` under `root`, else `root` itself.
+
+    `ValueError` for one that is absolute or leaves `root`. The harness keeps running in `root`, where the session's
+    files stay: only the agent moves.
+    """
+    raw = request.working_directory
+    if not raw or raw == ".":
+        return root
+    relative = PurePosixPath(raw.replace("\\", "/"))
+    if relative.is_absolute() or ".." in relative.parts or ":" in raw:  # `C:/x` is absolute on Windows
+        msg = f"working directory {raw!r} is not a folder under the workspace root"
+        raise ValueError(msg)
+    return root.joinpath(*relative.parts)
 
 
 def steering_file() -> Path | None:

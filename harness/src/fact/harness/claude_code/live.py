@@ -9,7 +9,8 @@ nothing that does not hold the record's token), removes the record and starts a 
 session as a batch turn would: the live process is only a speed cache.
 
 The live process is a relay (`fact.harness.claude_code.live_relay`, started by `live_launch`): it holds `claude` between
-turns and listens for one turn at a time.
+turns and listens for one turn at a time. Its records are under the workspace root; its `claude` runs in the request's
+working directory, which is part of the launch's fingerprint.
 
 The harness reads the relayed lines exactly as a batch `claude`'s stdout (raw transcript, events, `Collector`), from
 the echo of its own message (`isReplay`, same uuid) to the first `result` after it.
@@ -67,14 +68,18 @@ def relay_argv(argv: Sequence[str]) -> list[str]:
     return [*argv[:at], *RELAY_FLAGS, *argv[at:]]
 
 
-def fingerprint(argv: Sequence[str], env: Mapping[str, str]) -> str:
-    """How a `claude` was started, but which session it resumes: its command line and its environment, hashed."""
+def fingerprint(argv: Sequence[str], env: Mapping[str, str], cwd: Path) -> str:
+    """
+    How a `claude` was started, but which session it resumes: its command line, environment and folder, hashed.
+
+    The folder counts: a live `claude` started in the workspace root does not take a turn meant for a clone.
+    """
     args = list(argv)
     if "--resume" in args:
         at = args.index("--resume")
         del args[at : at + 2]
     kept = sorted((k, v) for k, v in env.items() if k.upper() not in PER_COMMAND_ENV)
-    return hashlib.sha256(json.dumps([args, kept]).encode("utf-8")).hexdigest()
+    return hashlib.sha256(json.dumps([args, kept, str(cwd)]).encode("utf-8")).hexdigest()
 
 
 # --- the turn, in the harness ---------------------------------------------------------------------------------------
@@ -142,11 +147,11 @@ def _forget(root: Path, record: LiveRecord) -> None:
         session_record(root, record.session_id).unlink(missing_ok=True)
 
 
-def _spawn(config: bytes, env: Mapping[str, str], cwd: Path) -> dict[str, Any]:
+def _spawn(config: bytes, env: Mapping[str, str], root: Path) -> dict[str, Any]:
     """Start a relay through `launch` (which exits at once, leaving it detached); return its ready line."""
     launcher = subprocess.Popen(  # noqa: S603 - this interpreter, this module
         [sys.executable, "-P", "-m", MODULE, "launch"],
-        cwd=cwd,
+        cwd=root,
         env=dict(env),
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -163,14 +168,19 @@ def _spawn(config: bytes, env: Mapping[str, str], cwd: Path) -> dict[str, Any]:
     return ready or {"error": "the live session's relay did not start"}
 
 
-async def _start(
-    argv: Sequence[str], env: Mapping[str, str], cwd: Path, request: HarnessRequest, print_: str
+async def _start(  # noqa: PLR0913 - the relay's parts
+    argv: Sequence[str], env: Mapping[str, str], request: HarnessRequest, print_: str, *, root: Path, cwd: Path
 ) -> LiveRecord | str:
-    """Start a relay running `argv` (with `--resume` when the request resumes); its record, or why it did not start."""
+    """
+    Start a relay running `argv` (with `--resume` when the request resumes); its record, or why it did not start.
+
+    Its `claude` runs in `cwd`, its records are under the workspace root `root`.
+    """
     token = secrets.token_hex(16)
     config = {
         "argv": relay_argv(argv),
-        "root": str(cwd),
+        "root": str(root),
+        "cwd": str(cwd),
         "token": token,
         "fingerprint": print_,
         "keep_alive_s": request.keep_alive_s,
@@ -178,7 +188,7 @@ async def _start(
     }
     try:
         ready = await asyncio.wait_for(
-            asyncio.to_thread(_spawn, json.dumps(config).encode("utf-8"), env, cwd), START_TIMEOUT_S
+            asyncio.to_thread(_spawn, json.dumps(config).encode("utf-8"), env, root), START_TIMEOUT_S
         )
     except (OSError, TimeoutError) as exc:
         return f"cannot start the live session's relay: {exc}"
@@ -189,14 +199,14 @@ async def _start(
     )
 
 
-async def _reach(
-    request: HarnessRequest, events: Events, argv: Sequence[str], env: Mapping[str, str], cwd: Path
+async def _reach(  # noqa: PLR0913 - the turn's parts
+    request: HarnessRequest, events: Events, argv: Sequence[str], env: Mapping[str, str], *, root: Path, cwd: Path
 ) -> _Turn | str:
     """Send the turn to the session's live process, else to a new one; the open turn, or why there is none."""
-    print_ = fingerprint(argv, env)
+    print_ = fingerprint(argv, env, cwd)
     message_id = str(uuid.uuid4())
     sid = request.resume_session_id
-    found = read_record(session_record(cwd, sid)) if sid else None
+    found = read_record(session_record(root, sid)) if sid else None
     if found is not None:
         fresh = found.fingerprint == print_ and time.time() - found.started_at < MAX_AGE_S
         turn = await _open_turn(found, request, message_id) if fresh else None
@@ -206,16 +216,16 @@ async def _reach(
             return turn
         why = "another launch or too old" if not fresh else "gone or busy"
         events.write(ProgressEvent(text=f"live session {sid}: {why}; resuming it in a new claude"))
-        await asyncio.to_thread(_forget, cwd, found)
+        await asyncio.to_thread(_forget, root, found)
     if sid:
-        config = sessions.config_dir(cwd, in_container=request.isolation == "container")
+        config = sessions.config_dir(root, in_container=request.isolation == "container")
         sessions.put_in_place(config, cwd, sid)
-    started = await _start(argv, env, cwd, request, print_)
+    started = await _start(argv, env, request, print_, root=root, cwd=cwd)
     if isinstance(started, str):
         return started
     turn = await _open_turn(started, request, message_id)
     if turn is None:
-        await asyncio.to_thread(_forget, cwd, started)
+        await asyncio.to_thread(_forget, root, started)
         return "the live session's relay started but refused the turn"
     events.write(ProgressEvent(text=f"live session: a new claude (relay pid {started.pid}) takes the turn"))
     return turn
@@ -261,11 +271,16 @@ async def run_live_turn(  # noqa: PLR0913 - the turn's parts
     argv: Sequence[str],
     env: Mapping[str, str],
     *,
+    root: Path,
     cwd: Path,
     config: Path,
 ) -> HarnessResult:
-    """Run one turn through the session's live `claude` (started when there is none) and return its result."""
-    reached = await _reach(request, events, argv, env, cwd)
+    """
+    Run one turn through the session's live `claude` (started when there is none) and return its result.
+
+    `root` is the workspace root, which holds the live records; `claude` runs in `cwd`.
+    """
+    reached = await _reach(request, events, argv, env, root=root, cwd=cwd)
     if isinstance(reached, str):
         return HarnessResult(end="error", final_message=reached)
     collector = Collector(

@@ -17,7 +17,7 @@ outcome (`fact.worker.activities.agent_outcome`); a session that answered also r
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from fact.core.activity_contract import AGENT_INTERRUPTED, AGENT_STEP
 from fact.core.claude_usage import ClaudeUsage
@@ -50,9 +50,28 @@ type HarnessCommand = Callable[[AgentStepInput], Awaitable[list[str]]]
 type Secrets = Callable[[], Mapping[str, str]]
 
 
+def session_folder(spec: AgentStepInput) -> str | None:
+    """
+    Return the folder the agent starts in, relative to the workspace root: the clone of its one repository.
+
+    The agent then loads that repository's own setup (`AGENTS.md`, its settings, skills and subagents). None, the
+    workspace root, for a workspace of several repositories and for the factory project's own runs
+    (`factory_prompts`: onboarding, AI edit, analysis), and for a clone that is not under the root.
+    """
+    repos = spec.handle.repos
+    if spec.factory_prompts or len(repos) != 1:
+        return None
+    (clone,) = repos.values()
+    root = PurePosixPath(spec.handle.root.replace("\\", "/"))
+    path = PurePosixPath(clone.replace("\\", "/"))
+    if not path.is_relative_to(root) or path == root:
+        return None
+    return path.relative_to(root).as_posix()
+
+
 class AgentActivities:
     """
-    `runner` holds the run's workspace: the prompts are read from its clone, where the harness runs too.
+    `runner` holds the run's workspace: the prompts are read from its clone; the harness runs in its root.
 
     `secrets` reads the environment the runner's pool supplies (default: the runner's `.env` and environment), from
     which each secret a harness references is filled, for that command alone. `on_usage` is the runner's usage watch.
@@ -157,6 +176,7 @@ class AgentActivities:
             permission_mode=spec.permission_mode,
             isolation=isolation,
             keep_alive_s=spec.keep_alive_s,
+            working_directory=session_folder(spec),
         )
         folder = harness_files.attempt_folder(self._runner, spec.handle, spec.stage_id, spec.attempt)
         try:
@@ -184,6 +204,7 @@ class AgentActivities:
         harness = spec.harness
         step.log(
             f"{spec.stage_id}: {harness.name} / {harness.model}, prompt {spec.prompt_name!r}, cwd {spec.handle.root}"
+            + (f", agent in {request.working_directory}" if request.working_directory else "")
         )
         step.log(f"$ {' '.join(argv)}")
         if spec.resume_session_id:

@@ -2,7 +2,7 @@
 
 You are doing a scheduled investigation of this project for fact, with nobody to talk to: no one answers questions during this session, and nothing you write is committed. What you find is filed as tasks for a person to decide on.
 
-The workspace at `$workspace` holds every repository of the project, checked out on its default branch; `WORKSPACE.md` there lists each repository's folder and role.
+The workspace at `$workspace` holds every repository of the project, checked out on its default branch; `$workspace/WORKSPACE.md` lists each repository's folder and role.
 
 The investigation to do is the task above.
 

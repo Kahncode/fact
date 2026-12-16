@@ -64,10 +64,20 @@ class Live:
         monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / "config"))
 
     async def turn(
-        self, prompt: str, *, resume: str | None = SESSION, keep_alive_s: float = 60, events: Events | None = None
+        self,
+        prompt: str,
+        *,
+        resume: str | None = SESSION,
+        keep_alive_s: float = 60,
+        events: Events | None = None,
+        working_directory: str | None = None,
     ) -> HarnessResult:
         request = HarnessRequest(
-            prompt=prompt, answer_schema=SCHEMA, resume_session_id=resume, keep_alive_s=keep_alive_s
+            prompt=prompt,
+            answer_schema=SCHEMA,
+            resume_session_id=resume,
+            keep_alive_s=keep_alive_s,
+            working_directory=working_directory,
         )
         events = events or Events(self.events_path.open("a", encoding="utf-8", newline="\n"))
         try:
@@ -211,6 +221,23 @@ async def test_a_turn_of_another_launch_stops_the_live_claude_and_resumes(
     assert not process_alive(relay)  # stopped before the new one started
     assert (result.end, result.answer) == ("answered", {"turn": 1})
     assert "--resume" in live.starts()[1]["argv"]
+
+
+async def test_a_session_started_at_the_root_resumes_in_a_new_claude_in_the_clone(live: Live) -> None:
+    clone = live.cwd / "répo one"
+    clone.mkdir()
+    await live.turn("plan the widget", resume=None)  # a live claude in the workspace root, from before
+    relay = _relay(live)
+
+    result = await live.turn("split it", working_directory="répo one")
+
+    assert not process_alive(relay)  # the root's claude does not take a turn meant for the clone
+    first, second = live.starts()
+    assert (Path(first["cwd"]), Path(second["cwd"])) == (live.cwd, clone)
+    assert second["argv"][second["argv"].index("--resume") + 1] == SESSION
+    assert (result.end, result.answer) == ("answered", {"turn": 1})
+    assert read_record(session_record(live.cwd, SESSION)) is not None  # its records stay at the root
+    assert not any(clone.iterdir())
 
 
 async def test_a_turn_without_keep_alive_runs_a_batch_claude_and_leaves_nothing_alive(live: Live) -> None:

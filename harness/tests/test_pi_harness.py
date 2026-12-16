@@ -144,6 +144,22 @@ async def test_a_session_saved_in_another_workspace_resumes_in_this_one(run: Run
     assert file.read_text(encoding="utf-8").splitlines()[1] == json.dumps({"type": "message"})
 
 
+async def test_a_session_started_at_the_root_resumes_in_the_clone_with_its_skills_approved(run: Run) -> None:
+    clone = run.cwd / "répo one"
+    clone.mkdir()
+    run.streams(submit(ANSWER))
+    first = await run()
+
+    resumed = await run(resume_session_id=first.session_id, working_directory="répo one")
+
+    at_root, in_clone = run.calls()
+    assert (Path(at_root["cwd"]), Path(in_clone["cwd"])) == (run.cwd, clone)
+    assert ("--approve" in at_root["argv"], "--approve" in in_clone["argv"]) == (False, True)
+    assert resumed.end == "answered"
+    assert all(Path(f).is_relative_to(run.cwd / SESSIONS_DIR) for f in resumed.session_files)
+    assert not any(clone.iterdir())  # nothing of the harness's in the clone
+
+
 async def test_resuming_a_session_that_is_not_there_is_an_error(run: Run) -> None:
     result = await run(resume_session_id="missing-session")
     assert result.end == "error"

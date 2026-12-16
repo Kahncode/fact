@@ -56,7 +56,8 @@ class Relay:
 
     def __init__(self, config: dict[str, Any]) -> None:
         self.argv: list[str] = config["argv"]
-        self.root = Path(config["root"])
+        self.root = Path(config["root"])  # the workspace root: the relay's records
+        self.cwd = Path(config.get("cwd") or config["root"])  # where `claude` runs
         self.token: str = config["token"]
         self.fingerprint: str = config["fingerprint"]
         self.keep_alive_s = float(config["keep_alive_s"])
@@ -92,7 +93,7 @@ class Relay:
     async def run(self) -> None:
         self.proc = await asyncio.create_subprocess_exec(
             *self.argv,
-            cwd=self.root,
+            cwd=self.cwd,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,

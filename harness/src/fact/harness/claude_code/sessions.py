@@ -3,11 +3,12 @@ Claude Code's session files: where a session's file is, and putting a restored o
 
 Claude Code keeps each session in `<config dir>/projects/<cwd, every character but letters and digits as ->/<id>.jsonl`;
 `--resume <id>` reads it from there. The result names that file, so fact saves it over a long wait and puts it back
-at the same path. A session saved by another run's workspace (a planning draft resumed by the next run) comes back
-under that workspace's folder: before resuming, the file is moved under the current one.
+at the same path. A session saved under another folder (another run's workspace, as a planning draft resumed by the
+next run; or the workspace root, where sessions started before they started in the clone) comes back under that
+folder: before resuming, the file is copied under the current one.
 
-In a container the config dir is on the run's volume (`CLAUDE_CONFIG_DIR` under the workspace root, gone with it); on
-the runner's own machine it is your own (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
+In a container the config dir is on the run's volume (`CLAUDE_CONFIG_DIR` under the workspace root, outside every clone,
+gone with it); on the runner's own machine it is your own (`CLAUDE_CONFIG_DIR`, else `~/.claude`).
 """
 
 import os
@@ -24,10 +25,10 @@ def project_folder(root: str) -> str:
     return _UNSAFE.sub("-", root)
 
 
-def config_dir(cwd: Path, *, in_container: bool) -> Path:
-    """Return the config dir sessions are kept in: on the run's volume in a container, else this machine's own."""
+def config_dir(root: Path, *, in_container: bool) -> Path:
+    """Return the config dir sessions are kept in: under the workspace root in a container, else this machine's own."""
     if in_container:
-        return cwd / CONFIG_DIR
+        return root / CONFIG_DIR
     configured = os.environ.get("CLAUDE_CONFIG_DIR")
     return Path(configured) if configured else Path.home() / ".claude"
 
@@ -46,7 +47,7 @@ def files_of(config: Path, cwd: Path, session_id: str | None) -> list[str]:
 
 
 def put_in_place(config: Path, cwd: Path, session_id: str) -> None:
-    """Before a resume: copy the session's file from another workspace's folder when the current one lacks it."""
+    """Before a resume: copy the session's file from another folder's (a workspace's, a root's) when `cwd`'s lacks it."""
     target = session_file(config, cwd, session_id)
     if target.is_file():
         return

@@ -7,7 +7,8 @@ so the folder holds the session and the extension it ran with, and the result na
 from the harness (`--session-id`); a resume opens the file by path (`--session`).
 
 Pi runs a resumed session in the working directory its header names, and exits when that directory is gone: before a
-resume, a header naming another directory (a session restored into another workspace) is pointed at the current one.
+resume, a header naming another directory (a session restored into another workspace, or started in the workspace
+root and now resumed in its clone) is pointed at the one `pi` runs in.
 """
 
 import json
@@ -19,12 +20,12 @@ SESSIONS_DIR = ".pi-sessions"  # under the workspace root, on the run's volume i
 SESSION_ID = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$")
 
 
-def folder(cwd: Path, session_id: str) -> Path:
-    """Return the session's folder: `ValueError` for an id Pi would refuse or that names another folder."""
+def folder(root: Path, session_id: str) -> Path:
+    """Return the session's folder under the workspace `root`: `ValueError` for an id Pi would refuse or another folder."""
     if not SESSION_ID.match(session_id) or ".." in session_id:
         msg = f"{session_id!r} is not a Pi session id"
         raise ValueError(msg)
-    return cwd / SESSIONS_DIR / session_id
+    return root / SESSIONS_DIR / session_id
 
 
 def session_file(session_folder: Path, session_id: str) -> Path | None:

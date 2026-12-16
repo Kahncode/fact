@@ -1,9 +1,11 @@
 """
 `fact-harness claude-code`: `claude -p --output-format stream-json`, the prompt on stdin, by the harness protocol.
 
-It runs in the run's sandbox, in the workspace root: in the run's container on `docker`, where it signs in with
-`CLAUDE_CODE_OAUTH_TOKEN` (given to this command alone by the runner) and keeps its sessions in `CLAUDE_CONFIG_DIR` on
-the run's volume; on the runner's own machine with your own login and config dir. Every stream-json line is printed on
+It runs in the run's sandbox, in the workspace root, and starts `claude` in the request's working directory (the clone
+of a workspace's one repository, whose `AGENTS.md`, settings and skills Claude Code then loads itself), else in the
+root: in the run's container on `docker`, where it signs in with `CLAUDE_CODE_OAUTH_TOKEN` (given to this command alone
+by the runner) and keeps its sessions in `CLAUDE_CONFIG_DIR` under the workspace root, on the run's volume and outside
+every clone; on the runner's own machine with your own login and config dir. Every stream-json line is printed on
 stdout as it comes (the raw transcript), translated into fact's events, and read into the result; the partial messages
 (`--include-partial-messages`, the text as it is written) become `text_delta` events and stay out of the raw transcript,
 which gets each message whole.
@@ -36,7 +38,7 @@ from fact.harness.claude_code.events import EventTranslator, is_partial
 from fact.harness.claude_code.live import run_live_turn
 from fact.harness.claude_code.steered import SteeredSession
 from fact.harness.process import Child, UnsafeBatchArgumentError, check_batch_args
-from fact.harness.protocol_io import Events, steering_file
+from fact.harness.protocol_io import Events, agent_folder, steering_file
 
 # Runs must not read or write Claude Code's per-project auto-memory, which would carry notes between runs and projects.
 _ISOLATION_ENV = {"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
@@ -133,11 +135,11 @@ def build_argv(request: HarnessRequest, command: Sequence[str] | None = None) ->
     return argv
 
 
-def build_env(request: HarnessRequest, cwd: Path, inherited: Mapping[str, str] | None = None) -> dict[str, str]:
+def build_env(request: HarnessRequest, root: Path, inherited: Mapping[str, str] | None = None) -> dict[str, str]:
     """
     Return the `claude` command's environment: the harness's own, auto-memory off.
 
-    In a container also the config dir on the run's volume, and the OAuth token must be there (`CredentialError`);
+    In a container also the config dir on the run's volume, under the workspace root `root`, and the OAuth token must be there (`CredentialError`);
     on this machine neither: Claude Code uses your own login.
     """
     source = os.environ if inherited is None else inherited
@@ -146,7 +148,7 @@ def build_env(request: HarnessRequest, cwd: Path, inherited: Mapping[str, str] |
         if not env.get(OAUTH_TOKEN_ENV):
             msg = f"{OAUTH_TOKEN_ENV} is not set: make one with `claude setup-token` and put it in .env"
             raise CredentialError(msg)
-        env[CONFIG_DIR_ENV] = str(sessions.config_dir(cwd, in_container=True))
+        env[CONFIG_DIR_ENV] = str(sessions.config_dir(root, in_container=True))
     return env
 
 
@@ -156,26 +158,28 @@ def _write_raw(line: str) -> None:
 
 
 async def run_claude_code(
-    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, cwd: Path | None = None
+    request: HarnessRequest, events: Events, command: Sequence[str] | None = None, root: Path | None = None
 ) -> HarnessResult:
     """
     Run one session to its end and return its result; canceling it kills `claude`.
 
-    With `keep_alive_s`, run the turn through the session's live `claude`, which stays for the next turn (canceling it
-    ends that `claude` too).
+    `root` is the workspace root (default: the current folder), `claude` runs in the request's working directory under
+    it. With `keep_alive_s`, run the turn through the session's live `claude`, which stays for the next turn (canceling
+    it ends that `claude` too).
     """
-    cwd = cwd or Path.cwd()
+    root = root or Path.cwd()
     try:
+        cwd = agent_folder(root, request)
         argv = build_argv(request, command)
-        env = build_env(request, cwd)
+        env = build_env(request, root)
     except CredentialError as exc:
         return HarnessResult(end="credential_error", final_message=str(exc))
-    except HarnessError as exc:
+    except (HarnessError, ValueError) as exc:
         return HarnessResult(end="error", final_message=str(exc))
-    config = sessions.config_dir(cwd, in_container=_in_container(request))
+    config = sessions.config_dir(root, in_container=_in_container(request))
     events.write(MessageEvent(role="user", text=request.prompt))
     if request.keep_alive_s:
-        return await run_live_turn(request, events, argv, env, cwd=cwd, config=config)
+        return await run_live_turn(request, events, argv, env, root=root, cwd=cwd, config=config)
     return await _run_batch(request, events, argv, env, cwd=cwd, config=config)
 
 

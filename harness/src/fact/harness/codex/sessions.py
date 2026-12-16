@@ -16,9 +16,9 @@ from fact.core.types import Usage
 CODEX_HOME = ".codex-home"  # under the workspace root, on the run's volume in a container
 
 
-def codex_home(cwd: Path) -> Path:
-    """Return the Codex home of a session run in `cwd`, the workspace root."""
-    return cwd / CODEX_HOME
+def codex_home(root: Path) -> Path:
+    """Return the Codex home of a session in the workspace `root`, wherever in it `codex` runs."""
+    return root / CODEX_HOME
 
 
 def session_file(home: Path, session_id: str) -> Path | None:

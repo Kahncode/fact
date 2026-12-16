@@ -1,6 +1,6 @@
 # Fix failing checks for the task above
 
-You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is already committed on the run's branch; some checks fail on it.
+You are working in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. The work for this task is already committed on the run's branch; some checks fail on it.
 
 ## Failing checks
 

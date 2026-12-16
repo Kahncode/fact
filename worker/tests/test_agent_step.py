@@ -37,6 +37,7 @@ async def test_success_records_harness_model_usage_and_both_transcripts(env: Env
     ((record,),) = [harness.records()]
     request = harness.requests[0]
     assert record["cwd"] == str(Path(env.handle.root).resolve())  # the harness runs in the workspace root
+    assert request.working_directory == "widget"  # the agent starts in the one repository's clone
     assert Path(record["env"][REQUEST_ENV]).is_relative_to(Path(env.handle.root).resolve() / ".fact-harness")
     assert request.model == "opus"
     assert (request.max_turns, request.permission_mode, request.isolation) == (100, "auto", "none")

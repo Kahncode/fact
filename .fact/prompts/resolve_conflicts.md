@@ -1,6 +1,6 @@
 # Resolve merge conflicts for the task above
 
-You are working in a fact run workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder, branch and role. The work for this task is committed on the run's branch. The default branch moved on meanwhile, and GitHub can no longer merge the PR, so fact started merging the default branch into the run's branch (`git merge origin/<default branch>`). The merge stopped on conflicts and is still in progress.
+You are working in a fact run workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder, branch and role. The work for this task is committed on the run's branch. The default branch moved on meanwhile, and GitHub can no longer merge the PR, so fact started merging the default branch into the run's branch (`git merge origin/<default branch>`). The merge stopped on conflicts and is still in progress.
 
 ## Conflicts
 

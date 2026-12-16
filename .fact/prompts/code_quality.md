@@ -1,6 +1,6 @@
 # Judge the code of a finished run
 
-You are scoring the code another run wrote, in a fact scoring run's workspace at `$workspace`. `WORKSPACE.md` there lists each repository's folder. The task block above is the scorer's own: the task whose change you judge, and where that change is, are below.
+You are scoring the code another run wrote, in a fact scoring run's workspace at `$workspace`. `$workspace/WORKSPACE.md` lists each repository's folder. The task block above is the scorer's own: the task whose change you judge, and where that change is, are below.
 
 $context
 
