@@ -27,7 +27,7 @@ from fact.cli.runner_home_status import pool_runs, runner_running, status_lines,
 from fact.cli.runner_service import SERVICE_LOG, Service, ServiceError
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
-from fact.core.runner_home import runner_home
+from fact.core.runner_home import pool_env_file, runner_home
 from fact.core.runner_settings import RunType
 
 
@@ -101,6 +101,10 @@ def join(  # noqa: PLR0913 - its command-line options
     typer.echo(f"Joined {pool}." + (" The runner takes it within a minute." if running else ""))
     for line in status_lines(home):
         typer.echo(line)
+    typer.echo(
+        f"Secrets: add those Connect a runner lists to {home.dotenv} (for this pool alone: "
+        f"{pool_env_file(home.folder, pool)}). `fact runner status` names any still missing."
+    )
     if running:
         return
     if no_service:

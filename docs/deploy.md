@@ -526,8 +526,8 @@ A runner serves exactly the pools it holds a pool token of: the token is its onl
 credential (the service token) serves no pool. A runner (step 12) needs one per pool it serves: the factory's
 own, `_factory/docker` (from `fact.production.yaml`: onboarding and AI edit run there), and the pool each project runs
 on (fact's own is `fact/docker`, the `docker` pool its `.fact/project.yaml` declares). A pool is its project's, keyed
-`<project>/<pool>`, and a token serves that pool alone. A project's admins make one in its Settings, Runners; for the
-first ones use the API: the route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from
+`<project>/<pool>`, and a token serves that pool alone. A project's admins make one in its Settings, Runners, and a
+factory admin the factory's own in Admin, Pools (`/admin/pools`). Without the UI, use the API: the route is a `user` route, so the service token is accepted. Set `FACT_SERVICE_TOKEN` (from
 your password manager) in the shell for these commands only, never in the runner's `.env`. For each pool, named after
 the machine (`pc`):
 
@@ -590,7 +590,7 @@ On each machine:
    uv tool install "fact-cli @ git+https://github.com/Kahncode/fact@<SHA>#subdirectory=cli"
    ```
 
-3. Join each pool with its token (step 10, or the command its project's Settings, Runners shows):
+3. Join each pool with its token (step 10, or the command Connect a runner shows):
 
    ```
    fact runner join --api https://api.sofact.dev --pool _factory/docker --token <its token>

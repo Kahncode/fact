@@ -1,78 +1,31 @@
 """
 The runner's user service on each platform: the definition it writes and the OS commands it runs, faked (`RUN`).
+
+Linux's unit and its user session are in `test_runner_service_linux.py`.
 """
 
+# ruff: noqa: F811 - the tests take the fixtures imported from runner_service_fakes by name
+
 import plistlib
-import re
 import xml.etree.ElementTree as ET
 from collections.abc import Sequence
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 import pytest
-from fact.cli import runner_service, runner_service_posix, runner_service_windows
+from fact.cli import runner_service
 from fact.cli.runner_service import Done, Service, ServiceState
 from fact.cli.runner_service_posix import LaunchAgent, SystemdService
 from fact.cli.runner_service_windows import ScheduledTask
+from runner_service_fakes import (
+    PYTHON,
+    FakeOs,
+    folder,  # noqa: F401 - fixture
+    os_commands,  # noqa: F401 - fixture
+    service_argv,
+    systemd_argv,
+)
 
-PYTHON = Path("/tools/fact-cli/bin/python")
 ROUNDS = 3
-
-
-class FakeOs:
-    """Records each command; answers from `answers` by the command's first words, else success."""
-
-    def __init__(self) -> None:
-        self.commands: list[list[str]] = []
-        self.answers: dict[tuple[str, ...], Done] = {}
-        self.seen: dict[str, str] = {}  # a file's text at the moment a command read it
-
-    def __call__(self, argv: Sequence[str]) -> Done:
-        argv = list(argv)
-        self.commands.append(argv)
-        if "/XML" in argv:
-            self.seen["xml"] = Path(argv[argv.index("/XML") + 1]).read_text(encoding="utf-16")
-        for prefix, done in self.answers.items():
-            if tuple(argv[: len(prefix)]) == prefix:
-                return done
-        return Done(0)
-
-
-@pytest.fixture
-def os_commands(monkeypatch: pytest.MonkeyPatch) -> FakeOs:
-    fake = FakeOs()
-    monkeypatch.setattr(runner_service, "RUN", fake)
-    monkeypatch.setattr(runner_service_posix, "RUN", fake)
-    monkeypatch.setattr(runner_service_windows, "RUN", fake)
-    return fake
-
-
-@pytest.fixture
-def folder(tmp_path: Path) -> Path:
-    return tmp_path / "runner home"
-
-
-def _service_argv(folder: Path) -> list[str]:
-    return [str(PYTHON), "-m", "fact.cli.main", "runner", "--service-home", str(folder)]
-
-
-_SYSTEMD_WORD = re.compile(r'"((?:[^"\\%]|\\[\\"]|%%)*)"')
-
-
-def _systemd_argv(unit: str) -> list[str]:
-    """
-    Read back a unit's `ExecStart=` as systemd splits it: quoted words, backslash escapes, `%%` for `%`.
-
-    Strict: a backslash escapes only a backslash or a quote, and a lone backslash or `%` would be an escape or a specifier to systemd, so it fails here.
-    """
-    line = next(line for line in unit.splitlines() if line.startswith("ExecStart="))
-    args: list[str] = []
-    rest = line.removeprefix("ExecStart=")
-    while rest:
-        word = _SYSTEMD_WORD.match(rest)
-        assert word, f"not a quoted systemd word: {rest!r}"
-        args.append(re.sub(r"\\(.)|%(%)", lambda m: m.group(1) or m.group(2), word.group(1)))
-        rest = rest[word.end() :].removeprefix(" ")
-    return args
 
 
 def _windows_argv(command_line: str) -> list[str]:
@@ -136,7 +89,7 @@ SHAPED = [
 def _definition_argv(service: Service) -> list[str]:
     """Read back the command a service's written definition runs."""
     if isinstance(service, SystemdService):
-        return _systemd_argv(service.unit())
+        return systemd_argv(service.unit())
     if isinstance(service, LaunchAgent):
         return plistlib.loads(service.plist())["ProgramArguments"]
     assert isinstance(service, ScheduledTask)
@@ -160,35 +113,6 @@ def test_each_definition_reads_back_as_the_python_and_home_it_was_given(
         assert shape(_task_argv(service.xml())[1]) == home
 
 
-def test_linux_writes_a_user_unit_restarting_the_runner_enables_it_with_lingering_and_removes_it(
-    folder: Path, tmp_path: Path, os_commands: FakeOs, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-    service = SystemdService(folder, user_home=tmp_path / "user", python=PYTHON)
-
-    service.install()
-
-    unit = tmp_path / "user" / ".config" / "systemd" / "user" / "fact-runner.service"
-    text = unit.read_text(encoding="utf-8")
-    assert _systemd_argv(text) == _service_argv(folder)
-    assert "Restart=always" in text
-    assert "WantedBy=default.target" in text
-    assert os_commands.commands == [
-        ["systemctl", "--user", "daemon-reload"],
-        ["systemctl", "--user", "enable", "fact-runner.service"],
-        ["loginctl", "enable-linger"],
-    ]
-    os_commands.answers[("systemctl", "--user", "is-active")] = Done(0, "active\n")
-    assert service.state() == ServiceState.RUNNING
-
-    os_commands.commands.clear()
-    service.uninstall()
-
-    assert not unit.exists()
-    assert ["systemctl", "--user", "disable", "--now", "fact-runner.service"] in os_commands.commands
-    assert service.state() == ServiceState.NOT_INSTALLED
-
-
 def test_macos_writes_a_launch_agent_kept_alive_and_removes_it(
     folder: Path, tmp_path: Path, os_commands: FakeOs
 ) -> None:
@@ -198,7 +122,7 @@ def test_macos_writes_a_launch_agent_kept_alive_and_removes_it(
 
     plist = tmp_path / "user" / "Library" / "LaunchAgents" / "dev.sofact.runner.plist"
     agent = plistlib.loads(plist.read_bytes())
-    assert agent["ProgramArguments"] == _service_argv(folder)
+    assert agent["ProgramArguments"] == service_argv(folder)
     assert (agent["RunAtLoad"], agent["KeepAlive"]) == (True, True)
     assert os_commands.commands == []  # loaded at the next sign-in, or by `start`
 
@@ -226,7 +150,7 @@ def test_windows_registers_a_scheduled_task_at_logon_and_deletes_it(folder: Path
     assert "<RestartOnFailure>" in xml
     assert "<ExecutionTimeLimit>PT0S</ExecutionTimeLimit>" in xml
     argv, working = _task_argv(xml)
-    assert argv == _service_argv(folder)  # its path has a space: still one argument
+    assert argv == service_argv(folder)  # its path has a space: still one argument
     assert Path(working) == folder
 
     os_commands.answers[("schtasks", "/Query")] = Done(0, '"\\fact-runner","N/A","Running"\n')
