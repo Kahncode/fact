@@ -3,9 +3,10 @@ name: CI
 on:
   push:
     branches: [main]
-    # Planning pushes spec changes straight to main; a push of only docs needs no checks. (A pull request never filters
-    # here, as a required check that never starts blocks its merge: the `paths` job below does it.)
-    paths-ignore: ["docs/**", "AGENTS.md", "CLAUDE.md", "**/README*.md"]
+    # Planning pushes spec changes straight to main; a push of only docs needs no checks, but one changing AGENTS.md
+    # runs them, for its size check in `lint`. (A pull request never filters here, as a required check that never
+    # starts blocks its merge: the `paths` job below does it.)
+    paths-ignore: ["docs/**", "CLAUDE.md", "**/README*.md"]
   pull_request:
   workflow_dispatch:
 
@@ -19,13 +20,15 @@ jobs:
   paths:
     # What a PR touches, so each job below runs only for what it checks. A push to `main` and a run by hand always run
     # every job: the deploy needs them all green. A change that is only docs (docs/, AGENTS.md, CLAUDE.md, READMEs:
-    # inert files for agents) runs none, and `ci-ok` passes at once.
+    # inert files for agents) runs none, and `ci-ok` passes at once, but for `lint` when it changes AGENTS.md, whose
+    # size `lint` checks (scripts/agents_size.py).
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read  # the PR's changed files
     outputs:
       python: ${{ github.event_name != 'pull_request' || steps.filter.outputs.python == 'true' }}
+      agents: ${{ github.event_name != 'pull_request' || steps.touched.outputs.agents == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.touched.outputs.web == 'true' }}
       temporal: ${{ github.event_name != 'pull_request' || steps.touched.outputs.temporal == 'true' }}
       windows: ${{ github.event_name != 'pull_request' || steps.touched.outputs.windows == 'true' }}
@@ -61,6 +64,8 @@ jobs:
         uses: dorny/paths-filter@v4
         with:
           filters: |
+            agents:
+              - "AGENTS.md"
             web:
               - "web/**"
               - "api/**"
@@ -115,7 +120,7 @@ jobs:
 
   lint:
     needs: paths
-    if: needs.paths.outputs.python == 'true'
+    if: needs.paths.outputs.python == 'true' || needs.paths.outputs.agents == 'true'
     # The Python checks but the tests, once, on Linux: none of them depends on the OS. The tests are `test` and
     # `test-windows`, below.
     runs-on: ubuntu-latest
@@ -134,6 +139,8 @@ jobs:
       - run: uv run lint-imports
       # no code file over 300 lines (AGENTS.md, Quality gates); the `web` and `site` jobs run it too
       - run: uv run python scripts/file_lengths.py
+      # the root AGENTS.md within 32 KiB (AGENTS.md, Quality gates), on a change of AGENTS.md alone too
+      - run: uv run python scripts/agents_size.py
       # one process liveness check, `process_alive` (testing skill, Processes, files and ports)
       - run: uv run python scripts/process_liveness.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it

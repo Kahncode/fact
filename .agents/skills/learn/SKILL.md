@@ -71,7 +71,7 @@ Pass to the agent:
 - The resolved diff, commit range, task intent or plain-text fact as context
 - The source type and any SHA(s) for Decisions log entries
 - The mode: "interactive" or "unattended"
-- Instruction: "Update only the docs relevant to what changed. Append Decisions entries where appropriate. Target project files (AGENTS.md, docs/*.md, README.md) — auto-memory files are not a substitute. Always review README.md for staleness; it is for human readers, so keep it concise and link to docs/ rather than duplicating them." Add "Ask the user before writing significant changes." in interactive mode, or "Unattended: don't ask, write the updates and list them in your report." in unattended mode.
+- Instruction: "Update only the docs relevant to what changed. Append Decisions entries where appropriate. Target project files (the package READMEs and docs/*.md that own the area, README.md; AGENTS.md only for a rule or a pointer every agent needs, as it stays under 32 KiB) — auto-memory files are not a substitute. Always review README.md for staleness; it is for human readers, so keep it concise and link to docs/ rather than duplicating them." Add "Ask the user before writing significant changes." in interactive mode, or "Unattended: don't ask, write the updates and list them in your report." in unattended mode.
 
 ## Output
 

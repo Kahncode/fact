@@ -120,12 +120,12 @@ Rules:
 
 When asked for a high-level pass (no subsystem specified):
 
-1. Read `AGENTS.md` (project root) — use its file/component hierarchy as the canonical reference for all paths and module names in the documentation
+1. Read `AGENTS.md` (project root) and the repository layout it points to (`docs/development.md`, Repository layout) — use that hierarchy as the canonical reference for all paths and module names in the documentation
 2. Read project root for tech stack files (`package.json`, `pyproject.toml`, `Cargo.toml`, `go.mod`, etc.)
 3. Read entry points and main files
 4. Identify top-level components/services
 5. **Write or update `docs/ARCHITECTURE.md`** — do not create subsystem files unless they already exist
-6. Ensure every file path referenced in `docs/ARCHITECTURE.md` matches the canonical paths from `AGENTS.md`
+6. Ensure every file path referenced in `docs/ARCHITECTURE.md` matches the canonical paths from the repository layout
 7. **Add a link to `docs/ARCHITECTURE.md` in `AGENTS.md`** if it is not already present — top-level docs must be discoverable from `AGENTS.md` directly
 8. **Update `README.md`** per the README section: sync overview, setup, usage, and component lists with the code, and link to `docs/ARCHITECTURE.md`
 9. Keep under 300 lines
@@ -134,12 +134,12 @@ When asked for a high-level pass (no subsystem specified):
 
 When asked to document a specific subsystem:
 
-1. Read `AGENTS.md` (project root) — use its file/component hierarchy as the canonical reference for all paths
+1. Read `AGENTS.md` (project root) and the repository layout it points to — use that hierarchy as the canonical reference for all paths
 2. Read all files relevant to that subsystem
 3. Identify key concepts, entry points, data flow, and responsible boundaries
 4. Write `docs/<subsystem>.md` with the full structure above
 5. Update `docs/ARCHITECTURE.md` to link to the new or updated subsystem file
-6. Ensure every file path referenced matches the canonical paths from `AGENTS.md`
+6. Ensure every file path referenced matches the canonical paths from the repository layout
 7. Verify `docs/ARCHITECTURE.md` is linked from `AGENTS.md` (subsystem files are reachable via ARCHITECTURE.md — no direct AGENTS.md link needed for them)
 8. **Update `README.md`** per the README section if the subsystem is user-visible (features, commands, components, structure); link to the new doc only if it helps a human reader
 9. Keep all files under 300 lines
@@ -165,14 +165,14 @@ When asked to document a specific subsystem:
 
 You may edit any relevant project documentation:
 
-- `AGENTS.md` — project rules, conventions, and architecture constraints (NOT Decisions — those go in docs/)
+- `AGENTS.md` — project rules and the index of where to read what, at most 32 KiB (NOT Decisions, NOT detail — detail goes to the package README or `docs/` file that owns the area)
 - `README.md` — human-facing project overview, usage, component lists (checked on every run)
 - `docs/ARCHITECTURE.md` and subsystem docs
 - `docs/decisions.md` — the primary Decisions log (create if it doesn't exist)
 - Progress-tracking files (`docs/PROGRESS.md`, `TODO.md`, feature roadmaps)
 - Any other documentation identified as relevant
 
-**Important:** When writing documentation updates via `/learn`, always place Decisions in `docs/` files, not in root `AGENTS.md`. Root AGENTS.md is for conventions and project rules only.
+**Important:** When writing documentation updates via `/learn`, always place Decisions in `docs/` files, not in root `AGENTS.md`. Root AGENTS.md is for project rules and pointers every agent needs only; a component's conventions go to its package README or `docs/` file.
 
 Never leave documentation in a contradictory state after a run.
 
