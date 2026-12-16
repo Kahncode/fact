@@ -1,4 +1,6 @@
 import type { Schemas } from "@/api/client";
+import { taskStatus } from "@/lib/task-status";
+import type { TaskStatusName } from "@/lib/task-states";
 
 // A planning session's draft (docs/spec/08-planning.md, Drafts): what a session whose run ended uncommitted keeps, the
 // proposal, the conversation, the work branch and the agent's saved session. The API's `latest_draft` decides it the
@@ -40,7 +42,14 @@ export function hasDraft(task: { runs: Schemas["RunOut"][] }): boolean {
   return holdsDraft(lastRun(task.runs));
 }
 
-/** Plan's label on a task: Open draft while it holds a draft (its chat, where a message resumes it), else Plan. */
-export function planLabel(task: { runs: Schemas["RunOut"][] }): string {
-  return hasDraft(task) ? "Open draft" : "Plan";
+/** The states of a task still to plan; a dropped one's session starts afresh. Past them, its session is a chat. */
+const TO_PLAN: ReadonlySet<TaskStatusName> = new Set(["idea", "planning", "planned", "dropped"]);
+
+/**
+ * The label of the action that starts a session on a task: Open draft while it holds a draft (its chat, where a
+ * message resumes it), Plan up to `Planned`, Chat once the task is past it (ready, held for a person, ...).
+ */
+export function planLabel(task: Schemas["TaskDetail"]): string {
+  if (hasDraft(task)) return "Open draft";
+  return TO_PLAN.has(taskStatus(task).state) ? "Plan" : "Chat";
 }

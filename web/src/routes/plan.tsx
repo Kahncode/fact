@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { Schemas } from "@/api/client";
@@ -200,11 +200,12 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
   );
 }
 
-/** A new chat before its first message (New chat, New task): Send creates the session task and opens its chat. */
+/** A new chat before its first message (New chat, New task): Send creates the session task and opens its chat. `?message=` prefills it. */
 export function NewPlanningChat({ project }: { project: string }) {
   const create = useNewTask(project);
   const navigate = useNavigate();
-  const [composing, setComposing] = useState("");
+  const prefilled = useSearch({ strict: false, select: (search) => search.message });
+  const [composing, setComposing] = useState(prefilled ?? "");
   const [tab, setTab] = useState<PlanTab>("tasks");
   return (
     <SessionVariantContext value="planning">

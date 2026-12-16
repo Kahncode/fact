@@ -1,8 +1,13 @@
+import { useNavigate } from "@tanstack/react-router";
+
 import { CodeSpans } from "@/components/home/banners";
 import { Resume, ToSettings, type Paused } from "@/components/home/problem-actions";
+import { Icon } from "@/components/icons";
 import { NeedsYouCard } from "@/components/needs-you/card";
 import type { Need } from "@/components/needs-you/need";
+import { Button } from "@/components/ui/button";
 import { useAllowed } from "@/lib/access";
+import { NEW_CHAT } from "@/lib/chats";
 
 // The Inbox card of a project problem the API keeps or a project's runner sent (docs/spec/11-ui-and-notifications.md,
 // Project problems): what it stops, and for an admin the banner's action. It leaves the inbox once its cause passes.
@@ -18,6 +23,30 @@ const RUNNER_FIXES: Record<string, (machine: string) => string> = {
 function pauseOf(key: string): { pool: string; paused: Paused } {
   const [, , pool = "", paused] = key.split(":");
   return { pool, paused: paused === "pool_reserve" ? "pool_reserve" : "pool_paused" };
+}
+
+/** Plan a fix: a new chat whose first message is the red branch and its failed checks, sent only by Send. */
+function PlanFix({ need, project }: { need: Need; project: string }) {
+  const navigate = useNavigate();
+  const checks = need.body.replace(/\s*This item leaves the inbox[^\n]*$/, "");
+  const message = `${need.title}. Find the cause and plan the fix.\n\n${checks}`;
+  return (
+    <Button
+      writes
+      size="sm"
+      variant="secondary"
+      onClick={() => {
+        void navigate({
+          to: "/projects/$project/chats/$key",
+          params: { project, key: NEW_CHAT },
+          search: { message },
+        });
+      }}
+    >
+      <Icon name="ai" />
+      Plan a fix
+    </Button>
+  );
 }
 
 export function ProblemCard({ need, project }: { need: Need; project: string }) {
@@ -62,9 +91,11 @@ export function ProblemCard({ need, project }: { need: Need; project: string }) 
         </NeedsYouCard>
       );
     case "default_branch_red":
-      // informational: nothing to do here, it leaves the inbox once the branch is green again
+      // informational: it leaves the inbox once the branch is green again, whoever fixes it
       return (
-        <NeedsYouCard reason="The default branch is red: its failed checks are listed above. This leaves the inbox once they pass." />
+        <NeedsYouCard reason="The default branch is red: its failed checks are listed above. This leaves the inbox once they pass.">
+          <PlanFix need={need} project={project} />
+        </NeedsYouCard>
       );
     default:
       return null;

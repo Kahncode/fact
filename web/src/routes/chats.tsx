@@ -50,7 +50,7 @@ export function ProjectChatPage() {
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: chat.key },
-          search,
+          search: asSearch(filterOf(search)),
         })
       }
     />
