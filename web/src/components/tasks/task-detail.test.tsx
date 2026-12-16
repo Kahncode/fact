@@ -131,7 +131,7 @@ test("an idea plans, and is never marked ready nor run", async () => {
   expect(screen.getAllByText("Idea").length).toBeGreaterThan(0);
 });
 
-test("a task with a planning run open shows Planning and opens its planning view", async () => {
+test("a task with a planning run open shows Planning and opens its chat", async () => {
   const run = { id: "p1", status: "waiting", outcome: null, created_at: "2026-12-01T09:00:00Z" };
   const planning: Schemas["TaskDetail"] = {
     ...HELD,
@@ -149,12 +149,12 @@ test("a task with a planning run open shows Planning and opens its planning view
   );
   renderWithRouter(<TaskDetail project="acme" task={planning} />);
 
-  expect(await screen.findByRole("link", { name: "Open the planning view" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Open chat" })).toBeInTheDocument();
   expect(screen.getAllByText("Planning").length).toBeGreaterThan(0);
 });
 
 test.each([
-  { trigger: "plan", links: ["Open the planning view", "Open the run"] },
+  { trigger: "plan", links: ["Open chat", "Open the run"] },
   { trigger: "manual", links: ["Open the run"] },
 ])("a task with a $trigger run going offers $links", async ({ trigger, links }) => {
   server.use(
@@ -165,7 +165,7 @@ test.each([
   ] as unknown as Schemas["TaskDetail"]["runs"];
   renderWithRouter(<TaskDetail project="acme" task={{ ...HELD, state: "running", runs }} />);
 
-  const actions = await screen.findAllByRole("link", { name: /^Open the/ });
+  const actions = await screen.findAllByRole("link", { name: /^Open (the run|chat)/ });
   expect(actions.map((link) => link.textContent)).toEqual(links);
   expect(screen.getByRole("link", { name: "Open the run" })).toHaveAttribute(
     "href",

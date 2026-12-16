@@ -8,12 +8,12 @@ import { runDetail, step } from "@/test/fixtures";
 import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
-// A held task's card offers Plan beside Done: a person who would rather discuss the task than do what it asks plans it,
-// and lands in its planning view (docs/spec/11-ui-and-notifications.md, Needs you card).
+// A held task's card offers Chat beside Done: a person who would rather discuss the task than do what it asks starts a
+// session on it and lands in its chat (docs/spec/11-ui-and-notifications.md, Needs you card).
 
 const KEY = "gh:Kahncode/fact#512";
 
-test("Plan on a held task's card starts its planning and opens the planning view", async () => {
+test("Chat on a held task's card starts a session on it and opens its chat", async () => {
   const planned: string[] = [];
   server.use(
     http.post("/api/v1/projects/{project}/tasks/{key}/plan", ({ params, response }) => {
@@ -37,7 +37,7 @@ test("Plan on a held task's card starts its planning and opens the planning view
   expect(within(card).getByLabelText("Instructions (optional)")).toBeInTheDocument();
   expect(within(card).getByRole("button", { name: "Done" })).toBeEnabled();
   expect(within(card).queryByRole("button", { name: /Stop/ })).toBeNull();
-  fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
+  fireEvent.click(within(card).getByRole("button", { name: "Chat" }));
 
   await expect.poll(() => planned).toEqual([KEY]);
   await expect
@@ -91,9 +91,9 @@ test("A held card names the stage that ended the run and its limit of attempts, 
     "href",
     "/projects/fact/runs/r1?step=ci3",
   );
-  // held by a run's end: Reschedule first, the last run to open, Plan; the run ended, so no Stop
+  // held by a run's end: Reschedule first, the last run to open, Chat; the run ended, so no Stop
   const actions = [...card.querySelectorAll("a, button")].map((each) => each.textContent);
-  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Plan"]);
+  expect(actions).toEqual(["Reschedule", "Open the last run", "Open the step", "Chat"]);
   expect(within(card).queryByRole("button", { name: /Done|Stop/ })).toBeNull();
 });
 

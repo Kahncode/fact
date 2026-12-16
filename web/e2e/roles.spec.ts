@@ -58,7 +58,7 @@ test("a viewer reads vault: the viewer's banner, no Settings, New task off", asy
   await expect(page).toHaveURL(/\/projects\/vault$/);
 });
 
-test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
+test("a viewer opens vault's Inbox: its held task, Done and Chat off", async ({
   page,
   seededApi,
 }) => {
@@ -70,7 +70,7 @@ test("a viewer opens vault's Inbox: its held task, Done and Plan off", async ({
   await expect(pane.getByRole("heading", { name: "Rotate the vault keys" }).first()).toBeVisible();
   const done = pane.getByRole("button", { name: "Done" });
   await expect(done).toBeDisabled();
-  await expect(pane.getByRole("button", { name: "Plan" })).toBeDisabled();
+  await expect(pane.getByRole("button", { name: "Chat" })).toBeDisabled();
   await expect(async () => {
     await page.mouse.move(0, 0);
     await done.locator("..").hover();

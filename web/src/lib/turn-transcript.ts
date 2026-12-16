@@ -30,6 +30,13 @@ function isWarning(item: Item): boolean {
   return item.itemType === "notice" && item.notice.severity !== "info";
 }
 
+/** The reply its answer gives, once it answered (a field of the answer, which the harness streams as text deltas). */
+function answeredReply(items: readonly Item[]): string | undefined {
+  const calls = items.flatMap((item) => (item.itemType === "work" ? item.calls : []));
+  const reply = calls.findLast((call) => call.name === ANSWER_TOOL)?.input.reply;
+  return typeof reply === "string" && reply.trim() ? reply : undefined;
+}
+
 /** The session's items that are its own work: no prompt, no structured answer, nothing of its background work. */
 function worked(items: readonly Item[]): Item[] {
   const kept: Item[] = [];
@@ -58,7 +65,12 @@ export function turnWork(session: Agent): TurnWork {
   );
   const shown = all.filter((item) => !isWarning(item));
   const last = shown.findLast((item) => item.itemType !== "notice");
-  const reply = last?.itemType === "text" ? last : undefined;
+  const answered = answeredReply(session.items);
+  // words before an answer that gives another reply are among what it did
+  const reply =
+    last?.itemType === "text" && (answered === undefined || last.text.trim() === answered.trim())
+      ? last
+      : undefined;
   const items = shown.filter((item) => item !== reply);
   const calls = items.flatMap((item) => (item.itemType === "work" ? item.calls : []));
   const background = session.tasks ?? [];
@@ -73,6 +85,6 @@ export function turnWork(session: Agent): TurnWork {
     agents: items.flatMap((item) => (item.itemType === "subagent" ? [item.agent] : [])),
     failures: calls.filter(failed).length,
     warnings: [...warnings.values()],
-    reply: reply?.text,
+    reply: reply?.text ?? answered,
   };
 }

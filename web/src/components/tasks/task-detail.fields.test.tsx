@@ -45,6 +45,8 @@ test("a public view shows the task's actions and fields, each off with why", asy
     state: "planned",
     labels: [],
     blocked_by: [],
+    queue: "not_ready",
+    hold: null,
     task_hold: null,
   };
   server.use(

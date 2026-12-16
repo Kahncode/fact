@@ -9,7 +9,7 @@ import { renderWithRouter } from "@/test/render";
 import { http, server } from "@/test/server";
 
 // The Inbox cards of project problems (docs/spec/11-ui-and-notifications.md, Project problems): a project's runner's
-// problem, fixed on its machine, a paused pool an admin resumes, and a red default branch, which only informs.
+// problem, fixed on its machine, a paused pool an admin resumes, and a red default branch, which a chat plans the fix of.
 
 test("a project runner's problem says the fix is on its machine, with Open Runners for an admin only", async () => {
   const item = notification({
@@ -60,18 +60,36 @@ test("a paused pool's card resumes that pool", async () => {
   });
 });
 
-test("a red default branch's card only informs: no action, even for an admin", async () => {
+test("Plan on a red default branch's card starts a chat with its failed checks and opens it", async () => {
+  const sent: string[] = [];
+  server.use(
+    http.post("/api/v1/projects/{project}/planning-sessions", async ({ request, response }) => {
+      sent.push((await request.json()).message);
+      return response(201).json({
+        key: "fact:acme/plan-7",
+        run: { run_id: "p7", project: "acme", workflow_id: "wf", workflow_type: "plan" },
+      });
+    }),
+  );
   const item = notification({
     notification_type: "default_branch_red",
     run_id: null,
     task_key: null,
     title: "acme/app: main is red",
+    body: "These checks failed:\n\n- lint: https://ci/1\n\nThis item leaves the inbox once the branch is green again.",
     dedupe_key: "default_branch_red:acme:acme/app",
   });
-  renderWithRouter(asSignedIn("admin", <NeedsYou need={needOf(item)} project="acme" />));
+  const { router } = renderWithRouter(
+    asSignedIn("write", <NeedsYou need={needOf(item)} project="acme" />),
+  );
 
   const card = await screen.findByRole("region", { name: "Needs you" });
-  expect(card).toHaveTextContent("The default branch is red");
-  expect(within(card).queryByRole("button")).not.toBeInTheDocument();
-  expect(within(card).queryByRole("link")).not.toBeInTheDocument();
+  expect(card).toHaveTextContent(/The default branch is red.*lint: https:\/\/ci\/1/);
+  fireEvent.click(within(card).getByRole("button", { name: "Plan" }));
+
+  await expect
+    .poll(() => router.state.location.pathname)
+    .toBe(`/projects/acme/chats/${encodeURIComponent("fact:acme/plan-7")}`);
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toMatch(/^acme\/app: main is red\..*- lint: https:\/\/ci\/1$/s);
 });
