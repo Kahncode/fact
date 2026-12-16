@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { use, type ReactNode } from "react";
 
 import type { Schemas } from "@/api/client";
-import { StatusChip } from "@/components/ui/chip";
+import { StatusChip, Tag } from "@/components/ui/chip";
 import { Heading } from "@/components/ui/heading";
+import { ShowProjectContext } from "@/lib/chats";
 import { formatUsd } from "@/lib/format";
 import { isDiscarded } from "@/lib/planning-draft";
 import { useSessionCopy, type SessionCopy } from "@/lib/session-variant";
@@ -89,6 +90,7 @@ export function PlanHeader({
   session: Session | undefined;
 }) {
   const copy = useSessionCopy();
+  const showProject = use(ShowProjectContext);
   const state = sessionState(run, session, copy);
   const facts = [
     copy.session,
@@ -99,6 +101,11 @@ export function PlanHeader({
     <header className="flex flex-wrap items-start gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <nav aria-label="Breadcrumb" className="text-xs text-muted-foreground">
+          {showProject && (
+            <>
+              <Tag muted>{project}</Tag>{" "}
+            </>
+          )}
           {crumbs}
         </nav>
         <Heading level="page">{title}</Heading>

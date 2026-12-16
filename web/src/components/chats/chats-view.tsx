@@ -7,14 +7,13 @@ import { ChatList } from "@/components/chats/chat-list";
 import { chatId, type Chat, type ChatFilter } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
+import { FillMain } from "@/components/fill-main";
 import { ErrorState, Loading } from "@/components/states";
 import { ProjectAccess, useAllowed } from "@/lib/access";
-import { PAGE_CLASSES } from "@/lib/page";
-import { cn } from "@/lib/utils";
 
 // Chats (docs/spec/11-ui-and-notifications.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
-// across projects (no `project`: each row names its project, and New chat asks which). The list sits on the left and
-// the opened chat beside it; opening one marks it read for this person, and so does a message arriving while it is open.
+// across projects (no `project`: each row names its project, and New chat asks which). The list is the page's left sidebar
+// and the opened chat takes the rest of the window; opening one marks it read for this person, and so does a message arriving while it is open.
 
 export interface OpenedChat {
   project: string;
@@ -85,13 +84,8 @@ export function ChatsView({
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
   return (
-    <main
-      className={cn(
-        "grid gap-6 py-6 sm:py-8 lg:grid-cols-[300px_minmax(0,1fr)]",
-        PAGE_CLASSES.wide,
-      )}
-    >
-      <div className="flex min-h-0 flex-col lg:h-[calc(100vh-170px)]">
+    <FillMain>
+      <div className="flex min-h-0 shrink-0 flex-col border-b px-4 pt-6 pb-3 lg:w-[300px] lg:border-r lg:border-b-0">
         {chats.isPending && <Loading label="Loading the chats…" />}
         {chats.isError && (
           <ErrorState
@@ -125,11 +119,11 @@ export function ChatsView({
       ) : (
         <section
           aria-label="Chat"
-          className="hidden items-center justify-center rounded-md border border-dashed text-sm text-ink-muted lg:flex"
+          className="m-6 hidden flex-1 items-center justify-center rounded-md border border-dashed text-sm text-ink-muted lg:flex"
         >
           Open a chat from the list, or start a new one.
         </section>
       )}
-    </main>
+    </FillMain>
   );
 }

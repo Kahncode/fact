@@ -9,9 +9,11 @@ import { CommitButton } from "@/components/plan/session-actions";
 import { SessionMain, SessionView } from "@/components/plan/session-view";
 import { useSession } from "@/components/plan/use-session";
 import { ErrorState, Loading } from "@/components/states";
+import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges } from "@/lib/plan-changes";
 import { openPrWhy } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
+import { cn } from "@/lib/utils";
 
 // AI edit's page (docs/spec/11-ui-and-notifications.md, AI edit), `/projects/<project>/edit`: the session page's AI edit
 // variant (`SessionView`, shared with planning's), on the project's current edit (`GET /projects/{project}/edit`).
@@ -123,10 +125,12 @@ function EditSession({
     <>
       {edit.isPending && <Loading label="Loading the edit session…" size="page" />}
       {edit.isError && (
-        <ErrorState
-          message={`Could not load ${project}'s AI edit: ${edit.error.message}`}
-          onRetry={() => void edit.refetch()}
-        />
+        <div className={cn("py-6", PAGE_CLASSES.wide)}>
+          <ErrorState
+            message={`Could not load ${project}'s AI edit: ${edit.error.message}`}
+            onRetry={() => void edit.refetch()}
+          />
+        </div>
       )}
       {edit.data && (
         <Editing
