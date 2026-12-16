@@ -16,7 +16,7 @@ The look matches: hand-drawn, muted, polished; a coffee shop, not a tech company
 
 | Word | Means | Used |
 | --- | --- | --- |
-| **fact** | the product, in the third person, always lowercase | everywhere. fact never says "I". |
+| **fact** | the product, in the third person, always lowercase | everywhere. fact never says "I"; an agent speaking in its own chat may ("Tell me what's on your mind."). |
 | **we** | the authors and maintainers (one person today) | landing page, docs, blog. The app's status text has no "we". |
 | **you** | the reader, one person, addressed directly | everywhere: "Needs you", "See it for yourself." |
 | **humans** | the role beside the agents | metrics ("PRs that needed a human") and the thesis ("a software factory for humans") |

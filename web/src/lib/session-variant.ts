@@ -59,7 +59,7 @@ export const SESSION_COPY: Record<SessionVariant, SessionCopy> = {
     committed: "PR opened",
     changes: ".fact/ changes",
     noChange: "No change yet",
-    noChangeWords: "The agent changes .fact/ once you agree on what to change.",
+    noChangeWords: "Talk first, edit later.",
     notPushed: "Nothing reaches the default branch: Open PR opens a PR you review and merge.",
     landed: "In the PR, for you to review and merge on GitHub.",
     discardStays:

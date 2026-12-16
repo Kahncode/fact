@@ -15,12 +15,14 @@ import { FirstMessage, SessionView } from "@/components/plan/session-view";
 import { SpecChanges } from "@/components/plan/spec-changes";
 import { useSession } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
-import { ErrorState, Loading } from "@/components/states";
+import { Empty, ErrorState, Loading } from "@/components/states";
+import { PAGE_CLASSES } from "@/lib/page";
 import { latestChanges, type FileChange } from "@/lib/plan-changes";
 import { asApplied, asProposal, type Proposal } from "@/lib/proposal";
 import { outputData, planSummary } from "@/lib/session-outputs";
 import { SessionVariantContext } from "@/lib/session-variant";
 import { isSessionTaskKey } from "@/lib/task-key";
+import { cn } from "@/lib/utils";
 
 // The planning chat (docs/spec/11-ui-and-notifications.md, Planning view), the session page's planning variant
 // (`SessionView`, shared with AI edit's), opened beside the Chats list: its panel is the plan, Spec and Tasks, and its
@@ -189,7 +191,9 @@ export function PlanningChat({ project, taskKey }: { project: string; taskKey: s
     <SessionVariantContext value="planning">
       {task.isPending && <Loading label="Loading the planning session…" size="page" />}
       {task.isError && (
-        <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
+        <div className={cn("py-6", PAGE_CLASSES.wide)}>
+          <ErrorState message={`Could not load ${taskKey}.`} onRetry={() => void task.refetch()} />
+        </div>
       )}
       {task.data && <Planning project={project} task={task.data} />}
     </SessionVariantContext>
@@ -224,10 +228,9 @@ export function NewPlanningChat({ project }: { project: string }) {
         pending={create.isPending}
         error={create.error}
         empty={
-          <>
-            What should {project} do? An idea, a problem, a feature: the planner reads the code,
-            asks what it needs, and proposes the spec and the tasks.
-          </>
+          <Empty title={`What should ${project} do?`} sketch="cups">
+            Tell me what&apos;s on your mind.
+          </Empty>
         }
         guide={
           <Callout>

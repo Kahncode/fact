@@ -421,7 +421,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
 .fx-pr { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-muted); font-size: 14px; } .fx-pr span { font-family: var(--font-mono); }
 /* the planning page: the docked composer, a file's diff block, a proposal card */
 .fx-composer { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
-.fx-composer textarea.fx-field { height: auto; padding: 8px 12px; resize: none; width: 100%; }
+.fx-composer textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; field-sizing: content; min-height: 60px; max-height: 40vh; width: 100%; }
 .fx-composer .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .fx-composer .bar .sp { flex: 1; text-align: right; font-size: 12px; color: var(--muted-foreground); }
 .fx-diffcard { padding: 0; overflow: hidden; } .fx-diffcard .fh { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--paper-sunken); font: 12px/16px var(--font-mono); }
 .fx-diff { padding: 8px 0; font: 12px/18px var(--font-mono); } .fx-diff div { padding: 0 12px; white-space: pre-wrap; }
@@ -593,6 +593,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
     <div><div class="wire" style="padding:10px 36px"><div style="padding:14px">Page (narrow, 896)</div></div><p class="cap" style="margin-top:6px">Settings, New project, Projects.</p></div>
     <div><div class="wire" style="grid-template-columns:2fr 1fr"><div style="padding:14px">Main column</div><div style="padding:14px">Sidebar</div></div><p class="cap" style="margin-top:6px">Task detail. Sidebar goes under below 1280 px.</p></div>
     <div><div class="wire" style="grid-template-columns:1.4fr 1fr"><div style="padding:14px">Graph / list</div><div style="padding:14px">Side panel</div></div><p class="cap" style="margin-top:6px">Run page, Inbox, stage panel; a sheet below 1280 px.</p></div>
+    <div><div class="wire" style="grid-template-columns:.7fr 2fr 1fr"><div style="padding:14px">Chats</div><div style="padding:14px">Conversation</div><div style="padding:14px">Plan</div></div><p class="cap" style="margin-top:6px">Chats, the whole window (<code>FillMain</code>). Both sidebars are dragged by their <code>PanelHandle</code>; the plan goes under below 1280 px.</p></div>
   </div>
 </section>
 
@@ -748,7 +749,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
       </ul>
       <p class="cap" style="font-size:12px"><kbd class="fx-kbd">j</kbd> <kbd class="fx-kbd">k</kbd> move · <kbd class="fx-kbd">c</kbd> new chat</p>
     </div>
-    <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, the opened chat beside the list. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit <code>passed</code>; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code> or <code>AI edit</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. On Home, New chat asks which project first.</p>
+    <p class="note"><code>ChatList</code> and <code>ChatRow</code> (<code>chats/</code>): every chat not settled yet, newest message first, in the page's resizable left sidebar, the opened chat taking the rest of the window. A row: its state's dot (Answering <code>running</code>, pulsing; Your turn <code>waiting</code>; Ready to commit <code>passed</code>; Draft <code>queued</code>), the title, semibold while unread, the state's word, the last message's first lines, its age and a <code>plan</code> or <code>AI edit</code> tag (on Home the project's tag too). The opened row is <code>sage-soft</code>. On Home, New chat asks which project first.</p>
   </div></div>
   <h3 class="sub">Side navigation</h3>
   <p class="lede"><code>SideNav</code>: a tab's left sidebar, 13rem, not collapsible, navigation only. Items are links with an icon and an optional mono count; a group's title is in the Label style with its items indented on a left rule; the current item is <code>sage-soft</code>. Shown as on Insights, then a group with a count.</p>
@@ -868,6 +869,7 @@ textarea.fx-field { height: auto; padding: 8px 12px; resize: vertical; }
         <figure><span class="fx-sketch" aria-hidden="true" style="width:149px;height:110px"><span class="fx-pencil" data-name="folder"></span></span><figcaption>folder: no file</figcaption></figure>
         <figure><span class="fx-sketch" aria-hidden="true" style="width:95px;height:173px"><span class="fx-pencil" data-name="signpost"></span></span><figcaption>signpost: nothing here</figcaption></figure>
         <figure><span class="fx-sketch" aria-hidden="true" style="width:159px;height:103px"><span class="fx-pencil" data-name="boat"></span></span><figcaption>boat: no run yet</figcaption></figure>
+        <figure><span class="fx-sketch" aria-hidden="true" style="width:105px;height:156px"><span class="fx-pencil" data-name="cups"></span></span><figcaption>cups: no chat open</figcaption></figure>
       </div></div>
     </div>
   </div></div>
@@ -911,7 +913,7 @@ uv run pytest core/tests</pre></div>
 <section id="planning">
   <header>
     <h2>Planning page</h2>
-    <p>The planning page is the conversation, with the plan in a 400 px side panel (<b>Spec</b> and <b>Tasks</b>, a Segmented control with counts and a live dot). The <b>composer</b> is docked at the bottom of the conversation and carries every action: the guide callout, the field, then Abandon and Pause, the key hint, Send and Commit plan (primary only once the planner says the plan is complete, with what it writes in mono). A file of the Spec tab is a card with its path and a mono tag, then its <b>diff block</b>: an added line on a green tint, a removed one struck through on a red tint. A <b>proposal card</b> has its title, a small status chip (new, edited, created), its tags, and the planned/ready Segmented control.</p>
+    <p>The planning page is the conversation, with the plan in a resizable side panel at the window's right edge (<b>Spec</b> and <b>Tasks</b>, a Segmented control with counts and a live dot). The <b>composer</b> is docked at the bottom of the conversation and carries every action: the guide callout, the field, then Abandon and Pause, the key hint, Send and Commit plan (primary only once the planner says the plan is complete, with what it writes in mono). A file of the Spec tab is a card with its path and a mono tag, then its <b>diff block</b>: an added line on a green tint, a removed one struck through on a red tint. A <b>proposal card</b> has its title, a small status chip (new, edited, created), its tags, and the planned/ready Segmented control.</p>
   </header>
   <div class="pair"><div class="specimen">
     <div class="stack" style="gap:16px">

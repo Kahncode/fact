@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { LIMITS } from "@/api/limits";
+import { FillMain } from "@/components/fill-main";
 import { Composer } from "@/components/plan/composer";
 import { Conversation } from "@/components/plan/conversation";
 import { PlanHeader } from "@/components/plan/plan-header";
@@ -8,9 +9,7 @@ import { PlanLayout } from "@/components/plan/plan-panel";
 import { DiscardButton, PauseButton } from "@/components/plan/session-actions";
 import type { SessionModel } from "@/components/plan/use-session";
 import { Callout } from "@/components/ui/callout";
-import { PAGE_CLASSES } from "@/lib/page";
 import { SessionVariantContext, useSessionCopy, type SessionVariant } from "@/lib/session-variant";
-import { cn } from "@/lib/utils";
 
 // The session page (docs/spec/11-ui-and-notifications.md, Planning view; AI edit): a full-page conversation beside a
 // live side panel, every action docked beside Send (Discard, Pause, Send, then the commit), each with its icon, and the
@@ -27,7 +26,7 @@ export function SessionMain({
 }) {
   return (
     <SessionVariantContext value={variant}>
-      <main className={cn("flex flex-col gap-4 py-6 sm:py-8", PAGE_CLASSES.wide)}>{children}</main>
+      <FillMain className="lg:flex-col">{children}</FillMain>
     </SessionVariantContext>
   );
 }
@@ -78,78 +77,84 @@ export function SessionView({
   const { live, waiting, pause, actionError } = model;
   const working = `The ${copy.agent.toLowerCase()} is working: pause once it answers`;
   return (
-    <>
-      <PlanHeader project={project} title={title} crumbs={crumbs} run={model.run} session={live} />
-      <PlanLayout
-        conversation={
-          <Conversation
-            project={project}
-            run={model.run}
-            session={live}
-            messages={model.messages}
-            opening={opening}
-            sending={model.send.isPending}
-            onPick={model.append}
+    <PlanLayout
+      header={
+        <PlanHeader
+          project={project}
+          title={title}
+          crumbs={crumbs}
+          run={model.run}
+          session={live}
+        />
+      }
+      conversation={
+        <Conversation
+          project={project}
+          run={model.run}
+          session={live}
+          messages={model.messages}
+          opening={opening}
+          sending={model.send.isPending}
+          onPick={model.append}
+          onSend={model.onSend}
+          pending={model.pending}
+          cancelling={model.cancel.isPending}
+          onCancel={model.onCancel}
+          empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
+        />
+      }
+      composer={
+        model.going ? (
+          <Composer
+            guide={guide}
+            value={model.composing}
+            max={LIMITS.MessageIn.text}
+            onChange={model.setComposing}
             onSend={model.onSend}
-            pending={model.pending}
-            cancelling={model.cancel.isPending}
-            onCancel={model.onCancel}
-            empty={empty && <li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
-          />
-        }
-        composer={
-          model.going ? (
-            <Composer
-              guide={guide}
-              value={model.composing}
-              max={LIMITS.MessageIn.text}
-              onChange={model.setComposing}
-              onSend={model.onSend}
-              canSend={model.canSend}
-              sending={model.send.isPending}
-              sendPrimary={sendPrimary}
-              placeholder={placeholder}
-              fieldRef={model.field}
-              error={
-                actionError ? (
-                  <Callout tone="error" role="alert">
-                    {actionError.message}
+            canSend={model.canSend}
+            sending={model.send.isPending}
+            sendPrimary={sendPrimary}
+            placeholder={placeholder}
+            fieldRef={model.field}
+            error={
+              actionError ? (
+                <Callout tone="error" role="alert">
+                  {actionError.message}
+                </Callout>
+              ) : (
+                model.replaced && (
+                  <Callout role="status">
+                    Your new message replaced the one queued: only the last one runs.
                   </Callout>
-                ) : (
-                  model.replaced && (
-                    <Callout role="status">
-                      Your new message replaced the one queued: only the last one runs.
-                    </Callout>
-                  )
                 )
-              }
-              before={
-                <>
-                  <DiscardButton
-                    project={project}
-                    taskKey={discardKey}
-                    disabled={live?.state === "committing"}
-                    why={`${copy.committing}…`}
-                  />
-                  <PauseButton
-                    disabled={!waiting}
-                    why={working}
-                    pending={pause.isPending}
-                    onPause={() => {
-                      pause.mutate(undefined, { onSuccess: () => onPaused?.() });
-                    }}
-                  />
-                </>
-              }
-              after={commit}
-            />
-          ) : (
-            ended
-          )
-        }
-        panel={panel}
-      />
-    </>
+              )
+            }
+            before={
+              <>
+                <DiscardButton
+                  project={project}
+                  taskKey={discardKey}
+                  disabled={live?.state === "committing"}
+                  why={`${copy.committing}…`}
+                />
+                <PauseButton
+                  disabled={!waiting}
+                  why={working}
+                  pending={pause.isPending}
+                  onPause={() => {
+                    pause.mutate(undefined, { onSuccess: () => onPaused?.() });
+                  }}
+                />
+              </>
+            }
+            after={commit}
+          />
+        ) : (
+          ended
+        )
+      }
+      panel={panel}
+    />
   );
 }
 
@@ -187,56 +192,56 @@ export function FirstMessage({
 }) {
   const before = "Nothing exists before your first message";
   return (
-    <>
-      <PlanHeader
-        project={project}
-        title={title}
-        crumbs={crumbs}
-        run={undefined}
-        session={undefined}
-      />
-      <PlanLayout
-        conversation={
-          <Conversation
-            project={project}
-            run={undefined}
-            session={undefined}
-            messages={[]}
-            sending={pending}
-            onPick={onChange}
-            onSend={onChange}
-            empty={<li className="max-w-[72ch] text-sm text-muted-foreground">{empty}</li>}
-          />
-        }
-        composer={
-          <Composer
-            guide={guide}
-            value={value}
-            max={max}
-            onChange={onChange}
-            onSend={onSend}
-            canSend
-            sending={pending}
-            sendPrimary
-            placeholder={placeholder}
-            error={
-              error && (
-                <Callout tone="error" role="alert">
-                  Could not start the session: {error.message}
-                </Callout>
-              )
-            }
-            before={
-              <>
-                <DiscardButton project={project} taskKey="" disabled why={before} />
-                <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
-              </>
-            }
-            after={commit}
-          />
-        }
-        panel={panel}
-      />
-    </>
+    <PlanLayout
+      header={
+        <PlanHeader
+          project={project}
+          title={title}
+          crumbs={crumbs}
+          run={undefined}
+          session={undefined}
+        />
+      }
+      conversation={
+        <Conversation
+          project={project}
+          run={undefined}
+          session={undefined}
+          messages={[]}
+          sending={pending}
+          onPick={onChange}
+          onSend={onChange}
+          empty={<li>{empty}</li>}
+        />
+      }
+      composer={
+        <Composer
+          guide={guide}
+          value={value}
+          max={max}
+          onChange={onChange}
+          onSend={onSend}
+          canSend
+          sending={pending}
+          sendPrimary
+          placeholder={placeholder}
+          error={
+            error && (
+              <Callout tone="error" role="alert">
+                Could not start the session: {error.message}
+              </Callout>
+            )
+          }
+          before={
+            <>
+              <DiscardButton project={project} taskKey="" disabled why={before} />
+              <PauseButton disabled why={before} pending={false} onPause={() => undefined} />
+            </>
+          }
+          after={commit}
+        />
+      }
+      panel={panel}
+    />
   );
 }

@@ -12,10 +12,11 @@ import { TokensSection } from "@/components/insights/tokens";
 import { VersionBar } from "@/components/insights/version-bar";
 import { VersionsTable } from "@/components/insights/versions";
 import { RunGraph, type StageLink } from "@/components/run/run-graph";
-import { StepLayout, type PanelType } from "@/components/run/step-layout";
+import { StepLayout } from "@/components/run/step-layout";
 import { Heading } from "@/components/ui/heading";
 import type { DrillScope } from "@/lib/drill";
 import { RANGE_LABELS, stageLines, type Range } from "@/lib/insights";
+import type { PanelType } from "@/lib/use-panel-width";
 import { newIn, versionCovers, versionLines } from "@/lib/workflow-versions";
 
 type WorkflowInsights = Schemas["WorkflowInsights"];

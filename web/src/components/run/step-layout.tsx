@@ -1,13 +1,8 @@
-import {
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
+import { PanelHandle } from "@/components/ui/panel-handle";
 import { PAGE_CLASSES } from "@/lib/page";
+import { SPLIT_PX, usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 import { useWindowWidth } from "@/lib/use-window-width";
 import { cn } from "@/lib/utils";
 
@@ -18,41 +13,8 @@ import { cn } from "@/lib/utils";
 // browser per sort of panel: the run page's step panel, Insights' stage panel); below 1280 px the panel is a sheet
 // over the page from the right.
 
-export const SPLIT_PX = 1280;
-const MIN_PX = 480;
-const MAX_SHARE = 0.75;
-const STEP_PX = 32; // an arrow key on the handle
-const WIDTH_KEY = "fact:step-panel-width";
-
-/** Which panel the layout holds: its name for the drag handle and where its width is remembered. */
-export interface PanelType {
-  name: string; // "step panel"
-  storageKey: string;
-}
-
-const STEP_PANEL: PanelType = { name: "step panel", storageKey: WIDTH_KEY };
+const STEP_PANEL: PanelType = { name: "step panel", storageKey: "fact:step-panel-width" };
 const CLOSE_MS = 220; // the closing animation (`--animate-panel-close`)
-
-function stored(key: string): number | undefined {
-  try {
-    const value = Number(localStorage.getItem(key));
-    return value > 0 ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function store(key: string, width: number) {
-  try {
-    localStorage.setItem(key, String(Math.round(width)));
-  } catch {
-    // no storage (a private window): the width lasts for this page only
-  }
-}
-
-function clamp(width: number, windowWidth: number): number {
-  return Math.round(Math.min(Math.max(width, MIN_PX), windowWidth * MAX_SHARE));
-}
 
 /** How far below the window's top the split view starts: the header's height until the page scrolls past it. */
 function useTopOffset(): [RefObject<HTMLDivElement | null>, number] {
@@ -74,55 +36,6 @@ function useTopOffset(): [RefObject<HTMLDivElement | null>, number] {
   return [ref, offset];
 }
 
-function Handle({
-  name,
-  width,
-  windowWidth,
-  onWidth,
-}: {
-  name: string;
-  width: number;
-  windowWidth: number;
-  onWidth: (width: number, save: boolean) => void;
-}) {
-  const onKeyDown = (event: KeyboardEvent) => {
-    const by = { ArrowLeft: STEP_PX, ArrowRight: -STEP_PX }[event.key];
-    if (by === undefined) return;
-    event.preventDefault();
-    onWidth(width + by, true);
-  };
-  return (
-    <div
-      role="separator"
-      aria-label={`Resize the ${name}`}
-      aria-orientation="vertical"
-      aria-valuenow={width}
-      aria-valuemin={MIN_PX}
-      aria-valuemax={Math.round(windowWidth * MAX_SHARE)}
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-      onPointerDown={(event) => {
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerMove={(event) => {
-        if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-          onWidth(windowWidth - event.clientX, false);
-        }
-      }}
-      onPointerUp={(event) => {
-        event.currentTarget.releasePointerCapture(event.pointerId);
-        onWidth(windowWidth - event.clientX, true);
-      }}
-      className="group relative w-1.5 shrink-0 cursor-col-resize touch-none focus-visible:outline-none"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-line transition-colors group-hover:w-0.5 group-hover:bg-sage group-focus-visible:w-0.5 group-focus-visible:bg-sage"
-      />
-    </div>
-  );
-}
-
 function Split({
   main,
   panel,
@@ -134,9 +47,8 @@ function Split({
   closing: boolean;
   panelType: PanelType;
 }) {
-  const windowWidth = useWindowWidth();
-  const [wanted, setWanted] = useState(() => stored(panelType.storageKey) ?? windowWidth / 2);
-  const width = clamp(wanted, windowWidth);
+  const sized = usePanelWidth(panelType);
+  const { width } = sized;
   const [ref, offset] = useTopOffset();
   return (
     <div ref={ref} className="flex w-full items-start">
@@ -151,16 +63,7 @@ function Split({
         style={{ width: `${String(width)}px`, height: `calc(100dvh - ${String(offset)}px)` }}
       >
         <div className="flex h-full shrink-0" style={{ width: `${String(width)}px` }}>
-          <Handle
-            name={panelType.name}
-            width={width}
-            windowWidth={windowWidth}
-            onWidth={(next, save) => {
-              const bounded = clamp(next, windowWidth);
-              setWanted(bounded);
-              if (save) store(panelType.storageKey, bounded);
-            }}
-          />
+          <PanelHandle name={panelType.name} sized={sized} />
           <div className="@container min-w-0 flex-1 border-l bg-card">{panel}</div>
         </div>
       </div>

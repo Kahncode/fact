@@ -43,7 +43,7 @@ export function ChatList({
   useRowKeys("Chats", list);
   const shown = sortChats(filterChats(chats, filter));
   return (
-    <section aria-labelledby="chats-heading" className="flex min-h-0 flex-col gap-2">
+    <section aria-labelledby="chats-heading" className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex items-center gap-2">
         {/* the page's h1 while no chat is open; an open chat's title is then */}
         <Heading id="chats-heading" level="section" as={opened === undefined ? "h1" : "h2"}>
@@ -62,7 +62,7 @@ export function ChatList({
         className="self-start"
       />
       {shown.length === 0 ? (
-        <div className="py-6 text-sm text-ink-muted">{empty}</div>
+        empty
       ) : (
         <ul ref={list} aria-label="Chats" className="flex min-h-0 flex-col gap-0.5 overflow-auto">
           {shown.map((chat) => (

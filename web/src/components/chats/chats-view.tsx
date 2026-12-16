@@ -7,14 +7,27 @@ import { ChatList } from "@/components/chats/chat-list";
 import { chatId, type Chat, type ChatFilter } from "@/components/chats/model";
 import { NewChatButton, NewChatPicker } from "@/components/chats/new-chat";
 import { OpenChat } from "@/components/chats/open-chat";
-import { ErrorState, Loading } from "@/components/states";
+import { FillMain } from "@/components/fill-main";
+import { Empty, ErrorState, Loading, NoMatch } from "@/components/states";
+import { PanelHandle } from "@/components/ui/panel-handle";
 import { ProjectAccess, useAllowed } from "@/lib/access";
-import { PAGE_CLASSES } from "@/lib/page";
 import { cn } from "@/lib/utils";
+import { usePanelWidth, type PanelType } from "@/lib/use-panel-width";
 
 // Chats (docs/spec/11-ui-and-notifications.md, Chats): one view in two scopes, a project's tab (`project`) and Home's
-// across projects (no `project`: each row names its project, and New chat asks which). The list sits on the left and
-// the opened chat beside it; opening one marks it read for this person, and so does a message arriving while it is open.
+// across projects (no `project`: each row names its project, and New chat asks which). The list is the page's left sidebar
+// and the opened chat takes the rest of the window; opening one marks it read for this person, and so does a message arriving while it is open.
+
+/** The list's width, dragged from the window's width its panes sit side by side at (`lg`). */
+const LIST_PANEL: PanelType = {
+  name: "chat list",
+  storageKey: "fact:chat-list-width",
+  side: "left",
+  minPx: 240,
+  maxShare: 0.25,
+  defaultShare: 0.18,
+};
+const SIDE_BY_SIDE_PX = 1024;
 
 export interface OpenedChat {
   project: string;
@@ -81,17 +94,18 @@ export function ChatsView({
   onOpen: (chat: OpenedChat) => void;
 }) {
   const chats = useQuery(chatsQuery(project));
+  const sized = usePanelWidth(LIST_PANEL);
+  const beside = sized.windowWidth >= SIDE_BY_SIDE_PX;
+  const none = chats.data?.length === 0;
   const home = project === undefined;
   const openedId = opened ? chatId(opened) : undefined;
   const openedChat = chats.data?.find((chat) => chatId(chat) === openedId);
   return (
-    <main
-      className={cn(
-        "grid gap-6 py-6 sm:py-8 lg:grid-cols-[300px_minmax(0,1fr)]",
-        PAGE_CLASSES.wide,
-      )}
-    >
-      <div className="flex min-h-0 flex-col lg:h-[calc(100vh-170px)]">
+    <FillMain>
+      <div
+        className="flex min-h-0 shrink-0 flex-col border-b px-4 pt-6 pb-3 lg:border-b-0"
+        style={beside ? { width: `${String(sized.width)}px` } : undefined}
+      >
         {chats.isPending && <Loading label="Loading the chats…" />}
         {chats.isError && (
           <ErrorState
@@ -111,25 +125,32 @@ export function ChatsView({
             }}
             newChat={home ? <NewChatPicker /> : <NewChatButton project={project} />}
             empty={
-              filter === "your_turn"
-                ? "No chat waits on you."
-                : "No chat going. New chat starts one: a planning session for an idea, a problem or a feature."
+              none ? (
+                opened && <p className="py-6 text-sm text-muted-foreground">So quiet in here.</p>
+              ) : (
+                <NoMatch title="Nobody's waiting. You're off the hook!" />
+              )
             }
           />
         )}
       </div>
+      {beside && <PanelHandle name={LIST_PANEL.name} sized={sized} />}
       {opened ? (
         <OpenedAccess home={home} project={opened.project}>
           <OpenedPane opened={opened} chat={openedChat} home={home} />
         </OpenedAccess>
       ) : (
-        <section
-          aria-label="Chat"
-          className="hidden items-center justify-center rounded-md border border-dashed text-sm text-ink-muted lg:flex"
-        >
-          Open a chat from the list, or start a new one.
-        </section>
+        chats.data && (
+          <section
+            aria-label="Chat"
+            className={cn("flex-1 flex-col justify-center px-4", none ? "flex" : "hidden lg:flex")}
+          >
+            <Empty title="Sit down for a chat" sketch="cups" size="page">
+              The coffee is ready.
+            </Empty>
+          </section>
+        )
       )}
-    </main>
+    </FillMain>
   );
 }

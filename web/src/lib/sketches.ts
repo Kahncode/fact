@@ -11,6 +11,7 @@ export const SKETCH_NAMES = [
   "signpost", // nothing here: a signpost pointing both ways, a question above it
   "boat", // no run yet: a paper boat on calm water, gulls overhead
   "factory", // no runner connected: a small factory, nothing running in it
+  "cups", // no chat open or said yet: two cups of coffee on a table, waiting for two
 ] as const;
 
 export type SketchName = (typeof SKETCH_NAMES)[number];
@@ -28,4 +29,5 @@ export const SKETCH_ASPECTS: Record<SketchName, number> = {
   signpost: 0.55,
   boat: 1.54,
   factory: 0.83,
+  cups: 0.67,
 };

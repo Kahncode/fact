@@ -57,7 +57,7 @@ export function ExperimentReport({ project, experiment }: { project: string; exp
         </div>
       ) : (
         <Empty title="Not analysed yet" sketch="coffee">
-          Analyze it when both arms have runs.
+          The jury is still out.
         </Empty>
       )}
     </Section>

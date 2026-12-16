@@ -118,7 +118,7 @@ function Body({
   if (points.length === 0) {
     return (
       <Empty title="No point yet" sketch="clock">
-        Run it to make the first.
+        It takes a few laps.
       </Empty>
     );
   }
