@@ -22,7 +22,7 @@ export function ProjectChatsPage() {
       opened={undefined}
       filter={filterOf(search)}
       onFilter={(filter) => void navigate({ search: asSearch(filter), replace: true })}
-      onOpen={(chat, replace) =>
+      onOpen={(chat, replace = false) =>
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: chat.key },
@@ -47,7 +47,7 @@ export function ProjectChatPage() {
       onFilter={(filter) =>
         void navigate({ search: asSearch(filter), replace: true, resetScroll: false })
       }
-      onOpen={(chat, replace) =>
+      onOpen={(chat, replace = false) =>
         void navigate({
           to: "/projects/$project/chats/$key",
           params: { project, key: chat.key },
@@ -74,7 +74,7 @@ export function HomeChatsPage() {
           replace: true,
         })
       }
-      onOpen={(chat, replace) =>
+      onOpen={(chat, replace = false) =>
         void navigate({
           search: { ...asSearch(filterOf(search)), project: chat.project, key: chat.key },
           replace,

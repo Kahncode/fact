@@ -95,7 +95,7 @@ function EditBody({ files, cwd }: { files: EditedFile[]; cwd: string | undefined
 }
 
 /** A tool call; open or not is kept by the transcript, as a row out of view is unmounted. */
-function CallRow({
+export function CallRow({
   call,
   cwd,
   open,
