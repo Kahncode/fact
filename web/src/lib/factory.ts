@@ -8,7 +8,7 @@ export function isFactory(project: string): boolean {
   return project === FACTORY_PROJECT;
 }
 
-/** Whether the registry holds no project but the factory's own: the user home is then its welcome. */
+/** Whether the registry holds no project but the factory's own: the user home then opens New project. */
 export function noProjectYet(projects: readonly { name: string }[]): boolean {
   return projects.every((project) => isFactory(project.name));
 }
