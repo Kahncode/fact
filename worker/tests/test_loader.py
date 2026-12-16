@@ -59,9 +59,10 @@ async def test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows
     sha = home.push({".fact/workflows/hello.py": HELLO})
     project = _project()
     # a runner's data dir under a user name such as `José` and deep enough that the clone's pack files pass 260
-    # characters (MAX_PATH), while the checkout and its `.fact/` files stay under it
+    # characters (MAX_PATH), while the checkout and its `.fact/` files stay under it,
+    # and the partial clone's `.git`, whose name holds this process's pid, under the 220 bytes git takes as a GIT_DIR
     folder = tmp_path / "José data"
-    pad = WINDOWS_MAX_PATH - 30 - len(str(folder / "x" / "projects" / project / sha))
+    pad = WINDOWS_MAX_PATH - 40 - len(str(folder / "x" / "projects" / project / sha))
     pinned_dir = folder / ("p" * pad)
 
     loaded = await load_project(project, HOME, runner.remote_url, pinned_dir, "f" * 40)
