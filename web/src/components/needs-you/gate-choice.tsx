@@ -18,7 +18,7 @@ export interface ChoiceLabels {
   decline_label?: string | null | undefined;
 }
 
-/** A gate that is a choice (onboarding's, a project's own): its two buttons, with an optional note. */
+/** A gate that is a choice (a project's own): its two buttons, with an optional note. */
 export function DecisionCard({
   question,
   labels,

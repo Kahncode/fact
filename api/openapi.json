@@ -1701,6 +1701,15 @@
         "title": "GateAnswerIn",
         "type": "object"
       },
+      "GateCard": {
+        "description": "The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).\n\nOnboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.",
+        "enum": [
+          "review",
+          "connect"
+        ],
+        "title": "GateCard",
+        "type": "string"
+      },
       "GateDecision": {
         "enum": [
           "approve",
@@ -3187,6 +3196,16 @@
             "title": "Body",
             "type": "string"
           },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3295,6 +3314,17 @@
           "severity": {
             "title": "Severity",
             "type": "string"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "task_key": {
             "anyOf": [
@@ -10478,6 +10508,16 @@
             "title": "Body",
             "type": "string"
           },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "decline_label": {
             "anyOf": [
               {
@@ -10539,6 +10579,17 @@
               }
             ],
             "title": "Run Id"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject"
           },
           "task_key": {
             "anyOf": [

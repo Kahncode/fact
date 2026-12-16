@@ -11,7 +11,9 @@ no setup command and nothing of the repository executed in a factory process.
 - `connect` (a gate opened beside the other stages, `open_gate`) is the project's runner: it opens once `detect`
   found a home to onboard, the other stages go on meanwhile, and it is awaited only before `activate`. The API answers
   it at the first heartbeat of the project's pool (its data the machine id), and a person's Connect later (approving
-  it in the onboarding view, as whoever answers `review`) answers it too, so activation never waits on a machine.
+  it in the onboarding view or on its card, as whoever answers `review`) answers it too, so activation never waits on
+  a machine. Its card (`card: connect`) offers Connect a runner, which opens the project's onboarding view, and
+  Connect later: never a reject.
 - The person's choices come from the task, asked by New project before the run started (`OnboardingChoices`, the run
   input's `onboarding_choices`; no `configure` gate): its task source and runner pool. An empty
   home first gets its first commit (`seed_home`).
@@ -25,13 +27,15 @@ no setup command and nothing of the repository executed in a factory process.
 - `check` (`Checks`) runs `fact-check .fact` as a `Script` in the sandbox, as this `.fact/` is not trusted yet; its
   fix is an agent session at `write`'s stage, with its tools, on the prompt `repair`: given the check's output, fact's
   SDK API snapshot and the authoring rules, it ports workflows written for an older SDK, moves the `fact` range and
-  completes what is missing. Out of fixes, the `needs_human` gate asks (approve checks again, reject ends the run).
+  completes what is missing. Out of fixes, the `needs_human` gate asks (Try again checks again, Stop ends the run).
 - `setup` (`SetupChecklist`, a control activity) reads the repository setup checklist of the home and its task
   repository (`docs/spec/12-integrations.md`, Repository setup), once, after the first `check`; the onboarding view
   shows it as advice. It never fails the run and never waits for a person.
-- `review` (a gate) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and `write`'s notes:
-  approving opens the onboarding PR, or, when the default branch's `.fact/` needed no change, activates the project
-  at once; rejecting with a note goes back to `write` with it, and rejecting without one ends the run `needs_human`.
+- `review` (a gate, `card: review`) shows the `.fact/` diff as the agents left it (`scaffold` again, `diff_only`) and
+  `write`'s notes. Open PR approves it, which opens the onboarding PR, or, when the default branch's `.fact/` needed no
+  change, the button is Activate project, which activates the project at once; Request changes rejects it with a note,
+  which goes back to `write` with it; Stop stops the run. A reject without a note (only through the API) ends the run
+  `needs_human`.
 - `ship` (`ChangeSet(on_green="wait")`) opens the onboarding PR on the home and waits for it on GitHub; a closed PR
   ends the run `stopped`. Once it is merged and `connect` answered, `activate` makes the project `active`, creates fact's labels on its task
   repository when its tasks are GitHub issues and closes the task as completed; a `project.yaml` listing a repository
@@ -73,10 +77,11 @@ FACT_SDK = "fact-sdk @ git+https://github.com/Kahncode/fact@main#subdirectory=sd
 UVX = ["uvx", "--python", "3.15", "--from", FACT_SDK]
 TEMPLATED = (HomeState.EMPTY, HomeState.NO_FACT)  # a home without `project.yaml`: the person's choices write it
 PR_TITLE = "chore(fact): onboard this repository onto fact"
-CONNECT_SUMMARY = (
-    "Connect a machine to run this project's tasks (Connect a runner), or choose Connect later: the project is"
-    " activated once its onboarding PR merges and this is answered."
-)
+CONNECT_SUMMARY = "This project needs a machine to run its tasks."
+# the cards of onboarding's two gates, in their details' `card` (`fact.core.enums.GateCard`), with `subject` the
+# project: the Inbox and the Needs you card show their own buttons for them
+REVIEW_CARD = "review"
+CONNECT_CARD = "connect"
 # Read, search and edit files, and run git: no general shell, so nothing of the repository runs (Claude Code's names)
 AGENT_TOOLS = ("Read", "Glob", "Grep", "Edit", "Write", "Bash(git:*)")
 
@@ -120,11 +125,12 @@ class Onboard(Workflow):
         home = await self.detect()
         if home.ends:
             return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary=home.reason)
-        connection = await self.open_gate(self.connect, {"summary": CONNECT_SUMMARY})
+        connect = {"summary": CONNECT_SUMMARY, "card": CONNECT_CARD, "subject": self._subject()}
+        connection = await self.open_gate(self.connect, connect)
         if home.state != HomeState.PR_OPEN:
             written = await self._written(home)
             if written is None:
-                return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary="a person rejected the onboarding")
+                return RunResult(outcome=RunOutcome.NEEDS_HUMAN, summary="review ended without asking for changes")
             if not written.changed:  # the default branch's `.fact/` is valid as it is
                 await self._activate(connection)
                 return None
@@ -139,11 +145,15 @@ class Onboard(Workflow):
         await connection.wait()
         await self.activate()
 
+    def _subject(self) -> str:
+        """Return the project being onboarded."""
+        return self.input.subject or self.input.project
+
     async def _written(self, home: Home) -> ScaffoldResult | None:
-        """Write the config, check it and ask for review; the `.fact/` diff, or None if a person said no."""
+        """Write the config, check it and ask for review; the `.fact/` diff, or None if review ended without a note."""
         choices = OnboardingChoices.stored(self.input.onboarding_choices)
         await seed_home(self, home)  # an empty home's first commit; any other is left as it is
-        subject = self.input.subject or self.input.project
+        subject = self._subject()
         spec = ScaffoldInput(project=subject, home=home.home, default_branch=home.default_branch, choices=choices)
         written = await self.scaffold(spec)
         # the scaffold wrote into a repository with code (on a restart, the branch holds it already): fill it in
@@ -163,8 +173,12 @@ class Onboard(Workflow):
                 "diff": final.diff,
                 "written": written.written,
                 "notes": notes,
+                "card": REVIEW_CARD,
+                "subject": subject,
             }
-            answer = await self.gate(self.review, details)
+            # approving opens the PR, or activates the project when nothing changed
+            first = "Open PR" if final.changed else "Activate project"
+            answer = await self.gate(self.review, details, approve=first, decline="Request changes")
             if answer.decision == GateDecision.APPROVE:
                 return final
             if not answer.note:
@@ -187,8 +201,5 @@ class Onboard(Workflow):
     @staticmethod
     def _review_summary(written: ScaffoldResult) -> str:
         if not written.changed:
-            return "The default branch's .fact/ passes the check as it is. Approve to activate the project."
-        return (
-            "Review what onboarding wrote in .fact/ and where each command came from. Approve to open the onboarding"
-            " PR, decline with a note to have it rewritten, or decline without one to end the run."
-        )
+            return "The config on your default branch passes the check as it is: nothing needs to change."
+        return "Review the config fact wrote for this project. Nothing is on your default branch yet."

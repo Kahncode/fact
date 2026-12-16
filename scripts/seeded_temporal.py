@@ -21,7 +21,7 @@ from fact.core.settings import Settings
 from fact.core.types import RunInput
 from fastapi import FastAPI, HTTPException
 from seeded_demo import PROJECT, _client, _send
-from seeded_onboarding import move_on, record_start
+from seeded_onboarding import BESIDE, move_on, record_start
 
 
 class _SeededHandle:
@@ -52,7 +52,8 @@ class _SeededHandle:
             outputs = {**step["outputs"], "decision": answer.decision, "note": answer.note}
             update = {"status": "finished", "outcome": outcome, "outputs": outputs}
             await _send(client, "PATCH", f"/api/v1/steps/{step['id']}", update)
-            await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
+            if step["stage_id"] != BESIDE:  # a gate opened beside the others never held the run
+                await _send(client, "PATCH", f"/api/v1/runs/{run_id}", {"status": "running"})
             if answer.decision == GateDecision.APPROVE:
                 await move_on(client, run_id, step["stage_id"])
 

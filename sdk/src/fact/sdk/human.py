@@ -26,10 +26,11 @@ from temporalio.exceptions import ActivityError, ApplicationError
 with workflow.unsafe.imports_passed_through():
     from fact.core.activity_contract import NOTIFY, RECORD_GATE_ANSWERED, RECORD_GATE_OPENED
     from fact.core.activity_inputs import GateAnsweredInput, GateOpenedInput, NotifyInput
-    from fact.core.enums import HumanNeed, NotificationSeverity, NotificationType, StepOutcome
+    from fact.core.enums import GateCard, HumanNeed, NotificationSeverity, NotificationType, StepOutcome
     from fact.core.gates import (
         APPROVE_LABEL,
         DECLINE_LABEL,
+        GATE_CARD,
         GateAnswer,
         GateDecision,
         OpenGate,
@@ -194,18 +195,18 @@ class HumanSteps(SteeringSteps):
         await self.notify(NotificationType.PRS_READY, title, body, link, key)
 
     def _gate_need(self, gate: OpenGate) -> str:
-        """
-        Say what a gate no agent asked for needs, for the task's comment: its summary, and how to answer.
-
-        The words are its buttons' in the Inbox: Try again or Stop for checks out of fixes (`retry`), else the labels
-        its workflow gave, Approve and Decline without. `ask_person` words its own comment (Done or Answer, or Stop).
-        """
-        need = str(gate.details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
-        if gate.details.get("human_need") == HumanNeed.RETRY:
-            yes, no = "Try again", "Stop"
-        else:
-            yes, no = gate.details.get(APPROVE_LABEL) or "Approve", gate.details.get(DECLINE_LABEL) or "Decline"
-        return f"{need} (choose **{yes}** or **{no}** in fact's inbox)"
+        """Say what a gate no agent asked for needs, for the task's comment: its summary, and its Inbox buttons."""
+        details = gate.details
+        need = str(details.get("summary", "")) or f"gate {gate.gate_id} ({gate.stage})"
+        yes, no = details.get(APPROVE_LABEL), details.get(DECLINE_LABEL)
+        buttons = {
+            GateCard.REVIEW: [yes or "Open PR", no or "Request changes", "Stop"],
+            GateCard.CONNECT: ["Connect a runner", yes or "Connect later"],
+        }.get(details.get(GATE_CARD), [yes or "Approve", no or "Decline"])
+        if details.get("human_need") == HumanNeed.RETRY:  # checks out of fixes; `ask_person` words its own comment
+            buttons = ["Try again", "Stop"]
+        named = [f"**{button}**" for button in buttons]
+        return f"{need} (choose {', '.join(named[:-1])} or {named[-1]} in fact's inbox)"
 
     async def _notify_gate(self, gate: OpenGate) -> None:
         """Notify `gate_waiting` with the gate's summary alone: the Inbox card says how to answer it, by its need."""

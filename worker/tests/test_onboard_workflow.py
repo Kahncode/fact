@@ -8,6 +8,7 @@ from fact.core.activity_contract import (
     OPEN_CHANGE_SET,
     PREPARE_WORKSPACE,
     RECORD_GATE_OPENED,
+    REPORT_STATUS,
     SCRIPT_STEP,
     SEED_HOME,
 )
@@ -44,7 +45,20 @@ async def test_a_home_without_fact_gets_the_template_through_a_pr_then_is_activa
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _asked(onboarding) == ["review"]  # no `configure`: the choices came with the task
     assert "configure" not in {stage["id"] for stage in Onboard.manifest()}
-    assert _gate(onboarding, "review").details["diff"] == DIFF
+    review = _gate(onboarding, "review").details
+    assert review["diff"] == DIFF
+    # each gate says its card, the project it is about and, for review, what approving does
+    assert (review["card"], review["subject"], review["approve_label"]) == ("review", "widget", "Open PR")
+    assert review["decline_label"] == "Request changes"
+    connect = _gate(onboarding, "connect").details
+    assert (connect["card"], connect["subject"]) == ("connect", "widget")
+    asked = [r.detail for r in fakes.of(REPORT_STATUS) if r.event == "gate_opened"]
+    connect_comment = "(choose **Connect a runner** or **Connect later** in fact's inbox)"
+    review_comment = "(choose **Open PR**, **Request changes** or **Stop** in fact's inbox)"
+    assert asked == [  # the task's comment names the buttons the cards show
+        f"This project needs a machine to run its tasks. {connect_comment}",
+        f"Review the config fact wrote for this project. Nothing is on your default branch yet. {review_comment}",
+    ]
     [scaffold, _, shown] = onboarding.of(SCRIPT_STEP)
     assert scaffold.input["choices"] == CHOICES  # New project's, from the run input
     assert shown.input["diff_only"]  # review shows the diff as the agents left it
@@ -67,6 +81,7 @@ async def test_a_home_whose_fact_is_valid_is_activated_on_approval_without_a_pr(
 
     assert result.outcome == RunOutcome.SUCCEEDED
     assert _asked(onboarding) == ["review"]
+    assert _gate(onboarding, "review").details["approve_label"] == "Activate project"
     assert fakes.of(OPEN_CHANGE_SET) == []
     assert len(onboarding.of(ACTIVATE_PROJECT)) == 1
 

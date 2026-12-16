@@ -143,6 +143,17 @@ class HumanNeed(StrEnum):
     RETRY = "retry"  # checks out of fixes: they try again, with instructions or without (never an agent's answer)
 
 
+class GateCard(StrEnum):
+    """
+    The card of a gate that is not a plain choice, in its details' `card` (`fact.core.gates.GATE_CARD`).
+
+    Onboarding's two gates (`factory/.fact/workflows/onboard.py`) write it; any other gate has none.
+    """
+
+    REVIEW = "review"  # Open PR (or Activate project), Request changes with a required note, and Stop
+    CONNECT = "connect"  # Connect a runner (opens the onboarding view of the gate's `subject`) and Connect later
+
+
 class NotificationType(StrEnum):
     GATE_WAITING = "gate_waiting"  # a run waits at a gate for a person's answer
     PRS_READY = "prs_ready"  # a run's PRs are open and green, ready for review
