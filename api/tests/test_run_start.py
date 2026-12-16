@@ -116,7 +116,7 @@ async def test_a_person_s_start_records_them_and_the_service_s_does_not(app: Fas
     async with app.state.sessions() as session, session.begin():
         ada = User(supabase_id="ada", factory_admin=True, created_at=datetime.now(UTC))
         session.add(ada)
-    cookie = app.state.auth.sessions.issue(Identity(user_id=ada.id))
+    cookie = app.state.auth.sessions.issue(Identity(user_id=ada.id, supabase_id=ada.supabase_id))
     headers = {"Cookie": f"{COOKIE}={cookie}", "Origin": "http://test"}
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test", headers=headers) as person:
         mine = await start(person, task_key="gh:acme/app#6")

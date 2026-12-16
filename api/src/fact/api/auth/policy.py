@@ -2,7 +2,8 @@
 Policies: what each route allows, declared as a reusable dependency that carries its data (`19-cloud.md`, Auth).
 
 A route declares one beside its class: `public()`, `webhook()`, `presigned()`, `runner()`, `service()`,
-`signed_in()` (a person's own session), `stream()` (the change stream, whose topics the route scopes),
+`signed_in()` (a person's own session; `signed_in(stale=True)`, sign-out, also takes a session cookie of an
+unknown account, which every other route refuses with 401, `fact.api.auth.viewer`), `stream()` (the change stream, whose topics the route scopes),
 `listed()` (a list across projects, which the route narrows to what `listed` lets through: projects, search,
 notifications, Home's aggregates), `home_admin()` (registering a project: the route checks the person's `admin` on
 the home repository with GitHub, a factory admin skips it), `factory_admin()` (the global operator routes),
@@ -89,6 +90,7 @@ class Policy:
     anonymous: bool = False  # a project read an anonymous visitor may make, on a public project
     run: bool = False  # a runner route that checks the run itself, so a run token passes it
     pool: bool = False  # a runner route only pool tokens pass: the factory's own credential serves no pool
+    stale: bool = False  # a session cookie of an unknown account passes too, with no flag or role: sign-out clears it
 
     def __str__(self) -> str:
         """Write the policy as the route snapshot does: `runner`, `project(read, by_run(run_id), anonymous)`."""
@@ -96,6 +98,8 @@ class Policy:
             return "runner(run)"
         if self.policy_type is PolicyType.RUNNER and self.pool:
             return "runner(pool)"
+        if self.policy_type is PolicyType.SIGNED_IN and self.stale:
+            return "signed_in(stale)"
         if self.policy_type is not PolicyType.PROJECT:
             return str(self.policy_type)
         suffix = ", anonymous" if self.anonymous else ""
@@ -116,7 +120,7 @@ class Policy:
             viewer = await lenient_viewer(request)
         else:
             viewer = await resolve_viewer(request, webhook=self.policy_type is PolicyType.WEBHOOK)
-        viewer = await with_access(request, viewer)
+            viewer = await with_access(request, viewer, stale=self.stale)
         anonymous = viewer.principal is Principal.ANONYMOUS
         if anonymous and self.admits_anonymous and request.method not in READ_METHODS:
             raise unauthorized(SIGNED_OUT)  # `mount` refuses such a route; this keeps it so
@@ -226,8 +230,14 @@ def service() -> DependsParam:
     return Depends(Policy(PolicyType.SERVICE))
 
 
-def signed_in() -> DependsParam:
-    return Depends(Policy(PolicyType.SIGNED_IN))
+def signed_in(*, stale: bool = False) -> DependsParam:
+    """
+    Declare a person's or the service's own session.
+
+    `stale=True`: a session cookie whose account no `users` row has (`fact.api.auth.viewer`) passes too, as a person with
+    no flag and no role, rather than 401: sign-out, which must clear such a cookie.
+    """
+    return Depends(Policy(PolicyType.SIGNED_IN, stale=stale))
 
 
 def stream() -> DependsParam:

@@ -9,8 +9,12 @@ The UI's session, hosted or local (`docs/spec/19-cloud.md`, Auth).
 - `GET /api/v1/auth/session` (`user`): whether the caller is signed in, and who (from the JWT's identity claims,
   carried in the cookie; all null for a local sign-in or a service token), and whether they are a factory admin (the
   UI's Admin entry; the local sign-in is one), and the factory's halt, which every page shows (`fact.api.factory_halt`);
-  the UI sends a 401 to its login page
-- `POST /api/v1/auth/logout` (`user`): clear the session cookie
+  the UI sends a 401 to its login page, which a cookie whose account no `users` row has gets too
+  (`fact.api.auth.viewer`)
+- `POST /api/v1/auth/logout` (`user`, `signed_in(stale=True)`): clear the session cookie, one of an unknown account
+  included
+
+The cookie the exchange sets names the account's `users` row and its Supabase user id (`users.supabase_id`).
 
 The JWT is that first route's credential: without one, or with one that is not valid (badly signed, expired, another
 issuer or audience, or no Supabase set up), it answers 401 like any route without valid credentials.
@@ -83,7 +87,7 @@ async def create_session(request: Request, response: Response) -> None:
     user = await admit(state.settings, state.sessions, claims, identity)
     if user is None:
         raise HTTPException(HTTPStatus.FORBIDDEN, NO_ACCESS)
-    identity = replace(request.state.identity, user_id=user.id)
+    identity = replace(request.state.identity, user_id=user.id, supabase_id=user.supabase_id)
     set_cookie(response, request, state.auth.sessions.issue(identity))
 
 
@@ -103,6 +107,6 @@ async def read_session(request: Request, session: Annotated[AsyncSession, Depend
     )
 
 
-@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER, signed_in()])
+@router.post("/logout", status_code=HTTPStatus.NO_CONTENT, dependencies=[USER, signed_in(stale=True)])
 async def logout(request: Request, response: Response) -> None:
     clear_cookie(response, request)
