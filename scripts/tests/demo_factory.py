@@ -18,7 +18,7 @@ from pathlib import Path
 from fact.core import migrate
 from fact.core.access_models import User
 from fact.core.enums import RunStatus, StepStatus
-from fact.core.models import Notification, Project, Run, Step
+from fact.core.models import Notification, Project, Run, RunOutputRow, Step
 from fact.core.runner_models import RunnerHeartbeat
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.webhook_models import WebhookDelivery
@@ -27,6 +27,8 @@ from sqlalchemy.orm import Session
 
 AT = datetime(2026, 12, 13, 5, 30, tzinfo=UTC)
 USER = "adalove"
+MACHINE = "adapc"
+PROXY = "kite.proxy.rlwy.net:4242"
 EMAIL = "ada.lovelace@example.org"
 # written in pieces, so no scanner of this repository takes the file for a leak
 TOKEN = "ghp" + "_" + "Zq8Lr2Vx6Nc4Tb1Wm9Ky3Hd7Gf5Js0Pa2Ue8"
@@ -53,10 +55,16 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
                      title=f"Task {n}", created_at=_at(days=-10))
         for n in range(1, 6)
     ]  # fmt: skip
+    # filed on a day no run was going (the 10th)
+    tasks.append(MirroredTask(key="gh:example/fact#6", project="fact", state="open", title="Task 6",
+                              created_at=_at(days=-3)))  # fmt: skip
     runs = [
         Run(id="old", workflow_id="wf-old", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
             outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),
             manifest={"stages": [{"id": "implement", "executor": "agent"}, {"id": "checks", "executor": "shell"}]},
+            **common),
+        Run(id="reviewed", workflow_id="wf-reviewed", task_key="gh:example/fact#1", status=RunStatus.FINISHED,
+            outcome="succeeded", created_at=_at(days=-5), started_at=_at(days=-5), ended_at=_at(days=-5, hours=1),
             **common),
         Run(id="left", workflow_id="wf-left", task_key="gh:example/fact#5", status=RunStatus.FINISHED,
             outcome="failed", created_at=_at(days=-2), started_at=_at(days=-2), ended_at=_at(days=-2, hours=1),
@@ -72,6 +80,8 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
     steps = [
         Step(id="old-1", run_id="old", stage_id="implement", executor="agent", status=StepStatus.FINISHED,
              outcome="passed", started_at=_at(days=-5), ended_at=_at(days=-5, minutes=30)),
+        Step(id="reviewed-1", run_id="reviewed", stage_id="wait_for_review", executor="gate",
+             status=StepStatus.FINISHED, outcome="passed", started_at=_at(days=-5), ended_at=_at(days=-5, minutes=30)),
         Step(id="going-1", run_id="going", stage_id="implement", executor="agent", status=StepStatus.FINISHED,
              outcome="passed", started_at=_at(hours=-1), ended_at=_at(minutes=-40), cost_usd=1, harness="claude-code",
              outputs={"summary": f"edited {home.as_posix()}/fact/app.py with {ENV_SECRET}"}),
@@ -80,17 +90,22 @@ def _rows(project_id: int, other_id: int, home: Path) -> list[object]:
         Step(id="going-3", run_id="going", stage_id="review", executor="agent", status=StepStatus.FINISHED,
              outcome="passed", started_at=_at(minutes=20), ended_at=_at(minutes=50)),
     ]  # fmt: skip
+    merged = [  # both merged before fact recorded how
+        RunOutputRow(run_id=run, key="change_set", output_type="change_set", state="merged", data={},
+                     created_at=_at(days=-5), updated_at=_at(days=-5))
+        for run in ("old", "reviewed")
+    ]  # fmt: skip
     notes = [
         Notification(project_id=project_id, run_id="going", notification_type="run_failed", title="Failed",
                      dedupe_key="going:x", created_at=_at(minutes=-5), resolved_at=_at(minutes=30),
-                     body=f"See {home}{'/'}notes by {USER} <{EMAIL}>, token {TOKEN}"),
+                     body=f"See {home}{'/'}notes by {USER} <{EMAIL}>, token {TOKEN}, {MACHINE} at {PROXY}"),
     ]  # fmt: skip
     people = [
         User(supabase_id="u1", github_login="ada", factory_admin=True, created_at=_at(days=-30)),
         WebhookDelivery(id="d1", event="push", received_at=_at(days=-1)),
         RunnerHeartbeat(pool="fact/docker", machine_id="pc", slots=1, free=1, taken=0, last_seen=_at(days=-1)),
     ]  # fmt: skip
-    return [*tasks, *runs, *steps, *notes, *people]
+    return [*tasks, *runs, *steps, *merged, *notes, *people]
 
 
 def _database(path: Path, home: Path, checkout: Path) -> None:

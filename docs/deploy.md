@@ -734,12 +734,12 @@ data folder, through a read-only copy of the database, and writes nothing there)
 2. Run, with the moment you chose (the first one: 13 Dec 2026, 05:30 UTC) and a new folder outside the data folder:
 
    ```
-   uv run python scripts/demo_snapshot.py --data-dir ~/.fact --project fact --at 2026-12-13T05:30:00Z --edits scripts/demo_edits.yaml --out ../demo-bundle
+   uv run python scripts/demo_snapshot.py --data-dir ~/.fact --project fact --at 2026-12-13T05:30:00Z --edits scripts/demo_edits.yaml --fact-dir .fact --out ../demo-bundle
    ```
 
    `--env-file` names the factory's `.env`, whose values it scrubs (default: this checkout's `.env`); `--fact-dir`
-   the project's `.fact/` when the factory records no checkout for it; `--user` the OS user name to scrub (default:
-   yours). betterleaks must be installed ahead (`uv run python -I core/src/fact/core/betterleaks.py .tools`, once).
+   the project's `.fact/`, needed when the factory records no checkout for it; `--user` the OS user name to scrub (default:
+   yours; this machine's name and Railway TCP proxy addresses are scrubbed too). betterleaks must be installed ahead (`uv run python -I core/src/fact/core/betterleaks.py .tools`, once).
 3. Read what it prints: the tables it emptied (every table it does not list, by name), the runs cut, opened again,
    left out and staged, the days removed, and what the scrub found, counted per rule and per place, never a value.
    A file betterleaks finds something in is left out whole and named. If the final scan of the finished bundle finds
@@ -753,10 +753,10 @@ project's settings and workflows) and `demo.json` (the project and the moment). 
 Build the UI once (`pnpm build` in `web/`), then serve the bundle exactly as the image does:
 
 ```
-uv run python -m fact.api.demo --bundle ../demo-bundle --port 8000
+uv run python -m fact.api.demo --bundle ../demo-bundle --port 8010
 ```
 
-Open `http://127.0.0.1:8000` in a private window: `/` opens the project, the banner reads "Demo: a static snapshot of
+Open `http://127.0.0.1:8010` (8000 is the running factory's) in a private window: `/` opens the project, the banner reads "Demo: a static snapshot of
 fact building fact, edited to show every state. Read only.", relative times and "last 7 days" are those of the moment,
 and nothing can be changed. Read the runs, their logs and transcripts, the Inbox and the tasks as a visitor will:
 **what is published cannot be recalled.** The server works on a copy, so the bundle stays as it was.

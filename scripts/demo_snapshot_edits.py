@@ -10,7 +10,7 @@ The demo snapshot's edits (`docs/spec/20-site.md`, The demo: edited, and said so
 
 import sqlite3
 from collections.abc import Iterable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from enum import StrEnum
 from pathlib import Path
 
@@ -157,17 +157,31 @@ def _datetime_columns(db: sqlite3.Connection) -> list[tuple[str, str]]:
     return found
 
 
+def _moved(moment: datetime, idle: list[date]) -> datetime:
+    """Return where `moment` goes once the `idle` days are gone; one on an idle day starts the next day kept."""
+    while moment.date() in idle:
+        moment = datetime.combine(moment.date() + timedelta(days=1), time.min)
+    return moment + timedelta(days=sum(1 for d in idle if d > moment.date()))
+
+
 def remove_idle_days(db: sqlite3.Connection, at: datetime) -> list[date]:
-    """Remove each day with no activity before `at`'s by moving every earlier time forward; return the days removed."""
+    """
+    Remove each idle day before `at`'s by moving every earlier time forward; return the days removed.
+
+    From the first run on, a day is idle when no run was going, whatever else happened on it (a task filed, say): that
+    moves to the start of the next day kept. Before the first run, a day is idle when nothing happened at all.
+    """
     at = at.astimezone(UTC).replace(tzinfo=None)
     busy: set[date] = {at.date()}
     for start, end in db.execute("SELECT created_at, ended_at FROM runs"):
         first, last = _stored(start).date(), _stored(end).date() if end else at.date()
         busy.update(first + timedelta(days=n) for n in range((last - first).days + 1))
+    first_run = min(busy)
     cells = _datetime_columns(db)
     for table, column in cells:
         for (value,) in db.execute(f'SELECT "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL'):  # noqa: S608
-            busy.add(_stored(value).date())
+            if (day := _stored(value).date()) < first_run:
+                busy.add(day)
     first = min(busy)
     idle = [d for d in (first + timedelta(days=n) for n in range((at.date() - first).days)) if d not in busy]
     if not idle:
@@ -175,9 +189,6 @@ def remove_idle_days(db: sqlite3.Connection, at: datetime) -> list[date]:
     for table, column in cells:
         rows = db.execute(f'SELECT rowid, "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL').fetchall()  # noqa: S608
         for rowid, value in rows:
-            moment = _stored(value)
-            days = sum(1 for d in idle if d > moment.date())
-            if days:
-                moved = (moment + timedelta(days=days)).strftime(STORED)
-                db.execute(f'UPDATE "{table}" SET "{column}" = ? WHERE rowid = ?', (moved, rowid))  # noqa: S608
+            if (moved := _moved(_stored(value), idle)) != _stored(value):
+                db.execute(f'UPDATE "{table}" SET "{column}" = ? WHERE rowid = ?', (moved.strftime(STORED), rowid))  # noqa: S608
     return idle

@@ -4,8 +4,8 @@ The demo snapshot's scrub (`docs/spec/20-site.md`, The demo: scrubbed twice): wh
 `Scrubber.scrub` takes texts and returns them clean, in two layers:
 
 - **Neutral text** for what names the machine: the home folder and the factory's data folder (native and POSIX forms,
-  each also JSON-escaped) become `/home/user` and `/data`, the OS user name (a whole word) `user`, and every email
-  address `someone@example.com`.
+  each also JSON-escaped) become `/home/user` and `/data`, the OS user name (a whole word) `user`, the machine's name
+  `machine`, a Railway TCP proxy's address `proxy.example.com` and every email address `someone@example.com`.
 - **`[scrubbed]`** for a secret, by the rules fact applies everywhere (`fact.core.secrets`: betterleaks, then the exact
   values held, here the factory's `.env` values, each in its encoded forms too).
 
@@ -26,10 +26,13 @@ from fact.core import secrets
 HOME_TEXT = "/home/user"
 DATA_TEXT = "/data"
 USER_TEXT = "user"
+MACHINE_TEXT = "machine"
+PROXY_TEXT = "proxy.example.com"
 EMAIL_TEXT = "someone@example.com"
 KEPT_EMAILS = frozenset({EMAIL_TEXT, "git@github.com", "noreply@github.com", "noreply@anthropic.com"})
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-MIN_USER_LENGTH = 3  # a shorter user name would mangle ordinary text
+PROXY = re.compile(r"[A-Za-z0-9-]+\.proxy\.rlwy\.net(?::\d+)?", re.IGNORECASE)
+MIN_USER_LENGTH = 3  # a shorter user or machine name would mangle ordinary text
 BATCH_BYTES = 4_000_000  # one betterleaks scan reads at most about this much
 _PLAIN = re.compile(r"(?:[A-Za-z]{1,15}|[0-9.]+|true|false)", re.IGNORECASE)  # a setting, not a secret
 
@@ -75,23 +78,24 @@ class Cleaned:
 
 
 class Scrubber:
-    def __init__(self, *, home: Path, data_dir: Path, user: str | None, held: dict[str, str]) -> None:
+    def __init__(
+        self, *, home: Path, data_dir: Path, user: str | None, held: dict[str, str], machine: str | None = None
+    ) -> None:
         self.held = held
         places = [(form, DATA_TEXT, "data folder") for form in _path_forms(data_dir) if form != DATA_TEXT]
         places += [(form, HOME_TEXT, "home folder") for form in _path_forms(home) if form != HOME_TEXT]
         self._paths = [(re.compile(re.escape(form), re.IGNORECASE), text, rule) for form, text, rule in places]
-        self._user = None
-        if user and len(user) >= MIN_USER_LENGTH:
-            self._user = re.compile(rf"(?<![A-Za-z0-9]){re.escape(user)}(?![A-Za-z0-9])", re.IGNORECASE)
+        self._names = [
+            (re.compile(rf"(?<![A-Za-z0-9]){re.escape(name)}(?![A-Za-z0-9])", re.IGNORECASE), text, rule)
+            for name, text, rule in ((user, USER_TEXT, "user name"), (machine, MACHINE_TEXT, "machine name"))
+            if name and len(name) >= MIN_USER_LENGTH
+        ]
 
     def _neutral(self, text: str) -> tuple[str, list[str]]:
         found: list[str] = []
-        for pattern, replacement, rule in self._paths:
+        for pattern, replacement, rule in (*self._paths, *self._names, (PROXY, PROXY_TEXT, "proxy address")):
             text, n = pattern.subn(replacement, text)
             found += [rule] * n
-        if self._user is not None:
-            text, n = self._user.subn(USER_TEXT, text)
-            found += ["user name"] * n
 
         def email(match: re.Match[str]) -> str:
             if match.group().lower() in KEPT_EMAILS:

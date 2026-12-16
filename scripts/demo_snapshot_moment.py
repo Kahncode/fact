@@ -5,16 +5,20 @@ Whatever was created after it is cut: runs and their steps, outputs, notificatio
 no run kept names. What was still open then is open again: a run, a step, a notification resolved or read later, a
 task closed later, a change set merged or closed later; a step that started later is cut, and a run that started later
 is queued. Old task labels were not recorded, so the queue is rebuilt: a task whose first run started after the moment
-is ready. Each run's totals are summed again over its steps left (`recompute_totals`), as the API does.
+is ready. Trust is kept only while a task is open, so a ready task opened again is trusted again: a run of it started
+later, or it ran before. Each run's totals are summed again over its steps left (`recompute_totals`), as the API does.
 """
 
 from collections.abc import Iterable
 from datetime import datetime
 
+from fact.api.mirror.issue import TRUSTED
+from fact.api.run_predicates import MergedBy, merged_by
 from fact.core.conversation_models import PendingInstruction, TaskMessage
-from fact.core.enums import ChangeSetState, OutputType, RunStatus, StepStatus
+from fact.core.enums import ChangeSetState, MergeReview, OutputType, RunOutcome, RunStatus, StepStatus
 from fact.core.models import Notification, Run, Step
 from fact.core.models import RunOutputRow as RunOutput
+from fact.core.run_output_keys import MERGE_REVIEW_FIELD
 from fact.core.task_mirror_models import MirroredTask
 from fact.core.tasks.github_fields import PLANNED_LABEL, READY_LABEL
 from sqlalchemy import delete, select
@@ -130,7 +134,35 @@ def _tasks(session: Session, at: datetime, first_start: dict[str, datetime], nam
             labels = [n for n in task.labels or [] if n.lower() not in {PLANNED_LABEL, NEEDS_HUMAN_LABEL, READY_LABEL}]
             task.labels, task.held_for, task.state = [*labels, READY_LABEL], None, "open"
             ready += 1
+        if task.state == "open" and task.trust is None and READY_LABEL in (task.labels or []):
+            task.trust = TRUSTED
     return {"tasks cut": cut, "tasks open again": reopened, "tasks ready again": ready}
+
+
+def record_merges(session: Session) -> int:
+    """
+    Record as auto merged each change set merged by a run no person acted on, where nothing says how; return how many.
+
+    Runs older than the record of how a change set merged have none, and Insights counts those as human reviews. Only
+    the run's own history fills it: it succeeded and Insights already counts its merge under "No human action" (no gate
+    answered, no human touch, no wait for a review). Any other stays without a record.
+    """
+    merged = (
+        select(RunOutput)
+        .join(Run, Run.id == RunOutput.run_id)
+        .where(
+            RunOutput.output_type == OutputType.CHANGE_SET,
+            RunOutput.state == ChangeSetState.MERGED,
+            Run.outcome == RunOutcome.SUCCEEDED,
+            merged_by(MergedBy.NO_PERSON),
+        )
+    )
+    recorded = 0
+    for output in session.scalars(merged):
+        if not (output.data or {}).get(MERGE_REVIEW_FIELD):
+            output.data = {**(output.data or {}), MERGE_REVIEW_FIELD: MergeReview.AUTO_MERGED.value}
+            recorded += 1
+    return recorded
 
 
 def recompute_totals(session: Session) -> None:
