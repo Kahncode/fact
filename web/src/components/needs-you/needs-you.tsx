@@ -105,7 +105,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
       <GateCard
         question={question}
         need={need.human_need}
-        labels={need}
+        details={need}
         runId={need.run_id}
         controls={gate}
       />
@@ -116,7 +116,7 @@ function Gate({ need, gate }: { need: Need; gate: GateControls | undefined }) {
       gateId={need.gate_id}
       question={question}
       need={need.human_need}
-      labels={need}
+      details={need}
     />
   ) : null;
 }

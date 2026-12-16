@@ -22,7 +22,7 @@ from fact.api.auth.scope import refuse_pool_token, require_run_notification
 from fact.api.deps import get_session
 from fact.api.human_needs import ItemNeed, human_needs
 from fact.api.notification_resolve import key_prefix, notification_created, resolve
-from fact.core.enums import DEFAULT_SEVERITY, HumanNeed, NotificationSeverity, NotificationType
+from fact.core.enums import DEFAULT_SEVERITY, GateCard, HumanNeed, NotificationSeverity, NotificationType
 from fact.core.model_columns import utcnow
 from fact.core.models import Notification, Project, Run
 from fact.core.refusals import REFUSAL_PREFIXES, VERSION_REFUSED, Refusal, RefusalClass, is_factory_problem
@@ -71,6 +71,8 @@ class NotificationOut(BaseModel):
     human_need: HumanNeed | None = None
     approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
     decline_label: str | None = None
+    card: GateCard | None = None  # an onboarding gate's own card (`review`, `connect`); None for any other
+    subject: str | None = None  # the project an onboarding gate is about: its onboarding view
 
 
 async def _out(session: AsyncSession, *items: Notification) -> list[NotificationOut]:

@@ -11,7 +11,7 @@ $context
 ## How to work
 
 1. Read the failures above and reproduce them by running the same failing command in the repository it came from: only that one, not the other checks.
-2. Find why it fails before you change anything, and fix the cause in the code or the tests, not the symptom. Don't weaken, skip or delete a check or a test to make it pass unless the check itself is wrong, and say so if you do. A test you write or change follows the `testing` skill (without it, `.agents/skills/testing/SKILL.md`).
+2. Find why it fails before you change anything, and fix the cause in the code or the tests, not the symptom. Don't weaken, skip or delete a check or a test to make it pass unless the check itself is wrong, and say so if you do. A test you write or change follows the testing rules below.
 3. Re-run the failing command until it passes, and lint and format if you changed code. Never run the whole suite: fact runs the checks again once you finish.
 4. Commit the fix locally on the branch you are on, with a clear message such as `fix(sdk): <what was wrong>`; the scope names the area of the code it touches, never the task id.
 
@@ -24,6 +24,8 @@ $context
 - A real problem outside this fix that you checked and that is worth a person's time goes in `follow_ups` (a `title` and a `body` that opens in plain words with the area, what a person would notice and why it matters, then the technical detail), never into the change; fact files them as one idea a person plans later. What a static check could catch (a file or function over a limit, a lint or format rule, a dead export, a stale snapshot) is never filed as work to fix by hand: the follow-up worth filing is the check that catches it, run in CI and `scripts/check.py`, once. Most fixes leave none: `[]` is the expected answer.
 - A check that fails for a reason of the machine and not of your change (network or DNS, a package registry, a missing tool, disk space, Docker, a version mismatch: the error is about the environment and its traceback never reaches a file you changed): never edit code or tests to get around it. Answer `blocked` with the command and the exact error, and `retryable` `true` only if it looks temporary. When you are not sure, treat it as a problem in your change and try once.
 - Finish what you start. A command you ran in the background (a long test run, a server, a watcher) lives only as long as your session: when you give your final answer the session ends and anything still running is killed, its output lost. Wait for each one to finish and read its result, or stop it, before you answer.
+
+$shared_testing
 
 ## Final answer
 

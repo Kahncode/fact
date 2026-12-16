@@ -141,7 +141,7 @@ jobs:
       - run: uv run python scripts/file_lengths.py
       # the root AGENTS.md within 32 KiB (AGENTS.md, Quality gates), on a change of AGENTS.md alone too
       - run: uv run python scripts/agents_size.py
-      # one process liveness check, `process_alive` (testing skill, Processes, files and ports)
+      # one process liveness check, `process_alive` (testing guide, Processes, files and ports)
       - run: uv run python scripts/process_liveness.py
       # docs/ is inert (AGENTS.md): nothing outside it reads a path under it
       - run: uv run python scripts/docs_inert.py

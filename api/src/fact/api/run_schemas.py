@@ -7,6 +7,7 @@ from typing import Any
 from fact.api.run_predicates import Merge
 from fact.core.conversation import StepInstruction
 from fact.core.enums import (
+    GateCard,
     HumanNeed,
     OutputType,
     RunOutcome,
@@ -256,6 +257,8 @@ class TaskNeeds(BaseModel):
     human_need: HumanNeed | None = None
     approve_label: str | None = None  # a gate's own names for its two buttons, where its workflow gave them
     decline_label: str | None = None
+    card: GateCard | None = None  # an onboarding gate's own card (`review`, `connect`); None for any other
+    subject: str | None = None  # the project an onboarding gate is about: its onboarding view
 
 
 class RunDetail(RunOut):

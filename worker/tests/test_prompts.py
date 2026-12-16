@@ -9,6 +9,7 @@ from fact.core.activity_inputs import CheckResult
 from fact.core.enums import StepOutcome
 from fact.core.payload_text import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from fact.core.settings import REPO_ROOT
+from fact.core.shared_prompts import shared_file, shared_placeholders
 from fact.core.types import PRRef, StepResult, Task
 from fact.sdk.failures import ci_failure_context, failure_context
 from fact.worker.prompts import (
@@ -92,8 +93,12 @@ SHIPPED = sorted(
 @pytest.mark.parametrize("prompt", SHIPPED, ids=lambda path: str(path.relative_to(REPO_ROOT)))
 def test_every_shipped_prompt_starts_with_the_same_task_block(prompt: Path) -> None:
     handoff = "## Handoff from a stopped run\n\nstopped at review"
-    values = {**variables("ctx", "/ws", "stage"), SDK_API: "{}"}  # `$sdk_api`, filled only where named
-    text = first_prompt(prompt.read_text(encoding="utf-8"), values, TASK, handoff)
+    template = prompt.read_text(encoding="utf-8")
+    shared = {
+        name: (prompt.parent / shared_file(name)).read_text(encoding="utf-8") for name in shared_placeholders(template)
+    }
+    values = {**variables("ctx", "/ws", "stage"), SDK_API: "{}", **shared}  # `$sdk_api`, filled only where named
+    text = first_prompt(template, values, TASK, handoff)
     assert text.startswith(task_block(TASK, handoff))
     assert text.count("Add a thing") == 1  # the task's title, once: no prompt repeats it
 
@@ -169,7 +174,7 @@ def _fix_checks_context() -> str:
 
 @pytest.mark.parametrize(("name", "context"), [("fix_ci", _fix_ci_context), ("fix_checks", _fix_checks_context)])
 def test_ci_and_check_output_reach_a_fix_only_as_untrusted_data(name: str, context: Callable[[], str]) -> None:
-    text = render_template((REPO_ROOT / PROMPTS_DIR / f"{name}.md").read_text(encoding="utf-8"), TASK, context(), "/ws")
+    text = render_prompt(REPO_ROOT, name, TASK, context(), "/ws")
 
     start = text.index(f"{UNTRUSTED_OPEN}\nsource:")  # the block, not the prompt's note naming it
     end = text.index(UNTRUSTED_CLOSE, start)

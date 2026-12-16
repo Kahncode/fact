@@ -1,5 +1,5 @@
 """
-Fail on any process liveness check but `process_alive` (testing skill, Processes, files and ports).
+Fail on any process liveness check but `process_alive` (testing guide, Processes, files and ports).
 
     uv run python scripts/process_liveness.py
 

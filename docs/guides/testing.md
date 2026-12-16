@@ -1,0 +1,55 @@
+# Testing fact
+
+fact's own testing rules. They add to the general ones, and win where they differ: `/kahnclaude:testing` in a person's session, `.fact/prompts/shared/testing.md` in a run's prompts (the same text).
+
+## What counts here
+
+- **Spec rules** are what `docs/spec/` or the task states: the failure cap counts back to the latest manual run; an unknown cost is NULL, never 0.
+- **Published contracts** are the API and its OpenAPI snapshot, Temporal handler names and payloads, the database schema and migrations, task-source write-backs, CLI exit codes and machine-readable (`--json`) output.
+- **Entry points** are the route, activity, workflow or command a caller uses.
+- **Safety invariants** include secrets kept out of logs, argv and payloads, workspace isolation, and workflow determinism under replay.
+- **Read, not tested**: the values of `fact.yaml` and `.fact/*`, what Pydantic, FastAPI (422s), SQLAlchemy, Typer, httpx and Temporal guarantee, and the wording of prompts. Text that is the product (a PR body, a handoff note) gets one golden test per renderer.
+- **Behavior shared by many callers** (an unknown run is non-retryable, an API that is down exits 1, a failed best-effort step leaves the run going) is tested once, where it is implemented; variants are one `pytest.mark.parametrize` table.
+- **Real over mocked** means real SQLite with migrations, real git repositories, Temporal's time-skipping environment and `httpx.MockTransport` fakes that keep state. Only what is slow or outside (GitHub, Claude) is faked.
+- A new page in `web/` joins `web/e2e/themes.spec.ts`, which renders it in both themes.
+
+## Independent
+
+pytest, Vitest and Playwright are all covered.
+
+- No `dependencies` between Playwright projects to sequence scenarios.
+- Tests run in random order (`pytest-randomly`); a failure prints its seed, and `--randomly-seed=<seed>` reproduces it.
+
+## Deterministic
+
+- Time is Temporal's time-skipping environment, an injected clock, or an `asyncio.Event` or future the test sets. pytest-timeout's 60 s is the last resort, never the wait itself.
+- A Temporal environment starts through `testing/temporal_server.py` (`start_time_skipping`, `start_local`), never `WorkflowEnvironment` directly: it uses the servers fact's sandbox image ships, so a test never downloads one.
+- A scan (`fact.core.secrets`) uses the betterleaks fact's sandbox image installs, or the one in `.tools/` (CI and `scripts/setup.py` install it there, or a developer once: `uv run python -I core/src/fact/core/betterleaks.py .tools`); the root `conftest.py` never lets a test download it.
+- A fixture that betterleaks would flag (it scans fact's repository in pre-commit and CI) is obviously fake text or built at runtime (`"ghp_" + "..."`). Never an inline allow comment (pre-commit and CI pass `--ignore-gitleaks-allow`) and never an entry in `.github/betterleaks.toml`, which is for known non-secrets outside tests.
+- A test on a shared Temporal server reads time from the server (`await env.get_current_time()`); earlier tests have skipped its clock ahead.
+- A worker test that starts Temporal workers on the shared server starts them inside `temporal_env.holding_workers()`, as `standard_harness.workers` does. A test that pytest-timeout fails never leaves its `async with`. The autouse fixture `_no_abandoned_workers` (`worker/tests/conftest.py`) cancels its task, so its workers shut down, and replaces the server. The timed-out test then fails alone, and the next test can still register its workers on the same task queue.
+- Logging is put back after every test: the root `conftest.py`'s autouse fixture `_restore_logging` restores the root logger's handlers and level, the quiet libraries' levels and structlog's config, and clears structlog's context variables. Without it the DEBUG console handler that `configure_logging` adds (through `create_app` or a worker role) stays for the next test in the same xdist process, and a Temporal workflow's log line with a traceback can outlast the workflow's 2 s deadlock limit. A test never restores logging itself.
+- A Temporal server's workflow listing (`list_workflows`) reads its visibility store, which the server writes asynchronously after a start with no event to wait for: a listing right after a start misses it. A test of code that lists workflows answers that listing from the workflows it started, read by `describe` (consistent at once), as `api/tests/test_orphan_workflows.py` does.
+
+## Paths
+
+fact runs on Windows, macOS and Linux, and agents test on Linux alone.
+
+- Every `tmp_path` already holds a space and a non-ASCII character (the root `conftest.py` puts pytest's temp folders under `fact tmp é`): a path a test or the code quotes, escapes or joins by hand breaks on Linux too.
+- The formatters expected text is built with are the code's own: `_systemd_quote`, `shlex.join`, `subprocess.list2cmdline`, `Path.as_posix()`.
+- A path's length is the other Windows-only failure: Git for Windows opens no path over 260 characters unless `core.longpaths` is on, so the factory runs git through `fact.worker.host_git.run_git`, which turns it on. A test of a deep checkout pads its folder past 260 characters (`test_loads_from_a_data_dir_whose_pinned_clone_s_own_files_pass_windows_path_limit` in `worker/tests/test_loader.py`).
+- Code that writes a path into a format for another platform (a unit file, a plist, a Scheduled Task, a command line) is tested with a `PureWindowsPath` and a `PurePosixPath` holding a space, read back from what it wrote (`cli/tests/test_runner_service.py`), so the Linux run checks the Windows spelling.
+
+## Processes, files and ports
+
+Every Windows flake on `main` so far was a process, file or port taken as gone too early.
+
+- A process's liveness is `fact.core.process_records.process_alive(proc)`, in code and tests; never `is_running()`, `pid_exists()`, a zombie status or `os.kill(pid, 0)`, which `scripts/process_liveness.py` refuses in CI's `lint`. A process is a `psutil.Process` taken while it ran (its pid and create time), never a bare pid read again later.
+- Gone is waited for with `Popen.wait(timeout=...)`, `asyncio.wait_for(proc.wait(), ...)` or `psutil.wait_procs`. A test that starts a process ends it with `with subprocess.Popen(...)`, `communicate(timeout=...)` or a fixture's `finally`.
+- A file is opened with `with` and closed before anything may delete, move or rewrite it; a generator or stream reading a file opens, reads and closes it per chunk rather than holding it across an `await` or `yield` (as `presigned.file_chunks`). A folder holding git objects (read-only on Windows) is removed through `make_writable_and_retry`.
+- A port is closed once its owner has closed its listener and ended: assert on the owner (its record gone, its process waited for), never by connecting to the port (`harness/tests/test_claude_code_live.py`).
+
+## Fast
+
+- A Temporal test server is shared per module, never per run.
+- The SQLite database at head is built once per run, not once per xdist worker: the root `conftest.py`'s session fixture `sqlite_at_head` migrates it under a file lock while the other workers wait, and each test copies it (the API's `sqlite_template`, the worker's `migrated_db`). Every worker migrating its own at once outlasted the 60 s test timeout on CI's 2-CPU Windows runner. A test that starts the API on a new SQLite file needs no copy of its own: the root autouse fixture `_new_sqlite_starts_at_head` makes `migrate.upgrade` to head copy that database first, so the start's upgrade finds nothing to do (from an empty file it outlasted the timeout too).

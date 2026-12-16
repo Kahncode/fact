@@ -5,7 +5,7 @@ fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.y
 ## Writing an issue (a ticket)
 
 - **The spec lives in the issue body**, as the latest plan (`docs/spec/16-decisions.md`, "Where specs live"). Keep it current by editing the body, not by adding comments.
-- **Body sections**, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`. The factory reads the acceptance criteria from the `- [ ]` checklist under the `Acceptance criteria` heading, so every item must be checkable: an observable behavior a reviewer can confirm by a test, a `file:line` or a command. Which criteria get a test is the `testing` skill's call, not the issue's.
+- **Body sections**, in this order: `## Goal`, `## Read first` (exact files and spec sections), `## Do`, `## Out of scope`, `## Acceptance criteria`. The factory reads the acceptance criteria from the `- [ ]` checklist under the `Acceptance criteria` heading, so every item must be checkable: an observable behavior a reviewer can confirm by a test, a `file:line` or a command. Which criteria get a test is the testing rules' call (`docs/guides/testing.md`), not the issue's.
 - **Approved mockups** (`docs/mockups/`): when a design was approved as an HTML mockup, the issue has an `## Approved mockup` section after `## Do`: the file, the elements by their `data-approved` attribute (or selector), and, for each, the literal HTML (a fenced block, trimmed to what the task builds) or the exact path and line range. The task reproduces the markup, classes, styles and approved copy, translated into the project's components; a difference needs a reason in the PR. Never replace the HTML with a description of it: the description would be built differently. An element the mockup does not mark approved is a sketch. A mockup is temporary: the epic's last task deletes it once everything it shows is built (`docs/mockups/README.md`), so write that task whenever you plan work from one.
 - **Labels**: one `fact:*` (below), one work type (`type:feature`, `bug`, `chore` or `incident`) and one `complexity:*` (`trivial`, `standard`, `complex`) for anything that runs; `type:epic` on parents (below); optionally one `priority:*` (`urgent`, `high`, `medium`, `low`; none means `medium`), which orders the scheduler's starts within the project and raises the issues it waits on. See `docs/agents/triage-labels.md`.
 - **`fact:ready` or `fact:planned`** (until the M5 planner): a leaf issue, standalone or a sub-issue, is created `fact:ready`; a parent issue (one with sub-issues, only once the person asked for it: see below) is created `fact:planned` unless they said `fact:ready`. The person approves a plan by setting its parent `fact:ready`; a sub-issue runs only once every ancestor is ready (`docs/spec/08-planning.md`, Parent issues and sub-issues). Create issues only after the person confirmed the breakdown in the conversation. Never set a parent `fact:ready` yourself.
@@ -39,6 +39,21 @@ fact's own work is planned as GitHub issues on `Kahncode/fact` (`.fact/project.y
 - **Comment**: `gh issue comment <n> --body-file <file>`.
 - **Labels**: `gh issue edit <n> --add-label ... --remove-label ...`.
 - **Close**: `gh issue close <n> --reason "not planned" --comment "..."`. Close as completed only for work that is really done: the factory closes its own issues when their PRs merge, and a completed close satisfies dependencies.
+
+## Overrides for the kahnclaude skills
+
+Plan with `/kahnclaude:plan` (its grilling is `/kahnclaude:grill`). Its `references/issues.md` is a generic form of this file; where they differ, this file and `docs/agents/domain.md` win. fact's docs are not laid out as the skills expect:
+
+| The skill says | In fact |
+| --- | --- |
+| `docs/spec/<area>.md`, the reason beside the design | the `docs/spec/` section it affects (`docs/spec/README.md`); the decision and its reason in `docs/spec/16-decisions.md` |
+| "Still open" in the page | "Still open" in `docs/spec/16-decisions.md` |
+| `docs/spec/glossary.md` | `docs/spec/05-domain-model.md` |
+| `docs/spec/backlog.md` | `docs/spec/999-backlog.md` (`/next-in-backlog` surveys it) |
+| `docs/spec/mockups/<name>/` | `docs/mockups/<name>/` (`docs/mockups/README.md`) |
+| `docs/design/` | `docs/web/design/DESIGN.md` for the web app, `site/DESIGN.md` for the site |
+| `docs/as-built/` | `docs/ARCHITECTURE.md` and the package READMEs |
+| `docs/adr/` | `docs/spec/16-decisions.md` for design decisions, `docs/decisions/` for implementation ones |
 
 ## Overrides for the mattpocock skills
 

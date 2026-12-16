@@ -33,6 +33,12 @@ function mayOpen(pathname: string, allowed: Allowed): boolean {
   return needs === undefined || allowed[needs];
 }
 
+/** Whether `pathname` is a page of `project`. */
+function isPageOf(project: string, pathname: string): boolean {
+  const base = `/projects/${encodeURIComponent(project)}`;
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
 export function ProjectLayout() {
   const { project } = useParams({ from: "/projects/$project" });
   const { pathname } = useLocation();
@@ -47,11 +53,13 @@ export function ProjectLayout() {
       </Page>
     );
   }
+  // While a navigation to another project is pending, the location is already its path: no redirect from that
   const data = known.data;
-  if (data && !mayOpen(pathname, allowed)) {
+  const settled = data && isPageOf(project, pathname);
+  if (settled && !mayOpen(pathname, allowed)) {
     return <Navigate to="/projects/$project" params={{ project }} replace />;
   }
-  if (data && allowed.write) {
+  if (settled && allowed.write) {
     const onboarding = data.status === "onboarding";
     if (onboarding !== isOnboardingPath(pathname)) {
       return onboarding ? (

@@ -1,4 +1,3 @@
-import type { Decision } from "@/components/inbox/actions";
 import type { Notification } from "@/components/inbox/model";
 import { useShortcuts } from "@/lib/shortcuts";
 
@@ -7,7 +6,8 @@ interface Keys {
   cursor: number | undefined;
   setCursor: (id: number | undefined) => void;
   open: (item: Notification) => void;
-  decide: (decision: Decision) => void;
+  /** The open item's `a` and `x` (`useOpened`'s `press`). */
+  press: (key: "a" | "x") => void;
 }
 
 /** Whether the key press lands on a control of its own (a button, a link), whose Enter is its own action. */
@@ -23,11 +23,12 @@ function move(order: readonly Notification[], at: number, step: number) {
 }
 
 /**
- * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` answers a gate or marks it done
- * (a choice's first button), `x` opens its Stop (a choice's second button). Nothing
+ * The inbox's shortcuts, in the registry under "Inbox": `j`/`k` move, Enter opens, `a` is a gate's primary action
+ * (answer, mark done, a choice's first button, Open PR, onboarding's Connect a runner), `x` opens its Stop (a choice's
+ * second button; nothing on onboarding's connect gate). Nothing
  * dismisses an item: it leaves the inbox once what it asks for is done.
  */
-export function useInboxKeys({ order, cursor, setCursor, open, decide }: Keys) {
+export function useInboxKeys({ order, cursor, setCursor, open, press }: Keys) {
   const at = order.findIndex((item) => item.id === cursor);
   useShortcuts("Inbox", [
     {
@@ -55,16 +56,16 @@ export function useInboxKeys({ order, cursor, setCursor, open, decide }: Keys) {
     },
     {
       keys: ["a"],
-      label: "Answer, or mark done",
+      label: "Answer, or the card's first action",
       run: () => {
-        decide("approve");
+        press("a");
       },
     },
     {
       keys: ["x"],
       label: "Stop the run",
       run: () => {
-        decide("reject");
+        press("x");
       },
     },
   ]);

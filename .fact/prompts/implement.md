@@ -13,7 +13,7 @@ $context
    - **Build or change something** (a feature, a chore, a refactor): implement it so every acceptance criterion holds.
    - **Fix a bug:** reproduce it first, with a test that fails for the right reason, then find why it happens before you change anything. Fix it where it originates, even when that is broader than the symptom, as long as it fits this session. A guard, a special case, a retry or a swallowed error placed where the bug shows rather than where it comes from is a workaround, and a workaround is never shipped quietly: when the fix at the cause is a large refactor, stop and answer `blocked` with `human_need` `instruction` and a `question` that lays out the options (the workaround now, the full fix in this run, or splitting the work), what each costs and the one you recommend. When the fix at the cause is done and a larger cleanup stays outside this task, leave that as a follow-up (below).
    - **Design or investigate** (the task asks for options, an analysis or a plan, and no code): change no code. Write the deliverable as one follow-up (below): its `body` is the document, with the context, what you found, two or three options with their tradeoffs, and the one you recommend. A person continues from it in planning.
-3. Write tests with the code, by the `testing` skill (without it, `.agents/skills/testing/SKILL.md`): only the tests that earn their place, and update or delete the existing tests your change makes wrong.
+3. Write tests with the code, by the testing rules below: only the tests that earn their place, and update or delete the existing tests your change makes wrong.
 4. Check your work as below, and fix what fails.
 5. Commit your work locally in each repository you changed, on the branch you are on, with a clear message: a conventional commit subject such as `feat(worker): <what changed>` and a short body saying why. The scope is the area of the code the change touches (a package, module or component), using the scopes the repository's `git log` already uses; leave it out when the change spans several areas. Never use the task or issue id as the scope: the PR links the issue. Examples: `feat(worker): ...`, `fix(sdk): ...`, `docs(spec): ...`.
 
@@ -55,6 +55,8 @@ No one is there to talk to during this session, so decide and go on: when the ta
 - Stay within the task: what is outside it goes in `follow_ups`, never in the change.
 - In a review round (the context starts with `## Review round`), the change is already committed and its PR open: make what the reviewer asked on top of it. Never change a repository whose PR is already merged; if the review needs one, answer `blocked` and say so.
 - Never commit secrets, and never write outside `$workspace`.
+
+$shared_testing
 
 ## Final answer
 

@@ -1,6 +1,6 @@
 [project]
 name = "fact"
-version = "0.24.2"
+version = "0.24.3"
 description = "fact: a software factory that turns tasks into reviewed GitHub PRs"
 requires-python = ">=3.15"
 dependencies = []
@@ -83,18 +83,7 @@ extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 "core/migrations/*" = [
     "INP001",
 ] # Alembic env and versions are scripts, not packages
-".claude/skills/*" = ["INP001", "T201"] # standalone scripts that print
-".claude/hooks/*" = [
-    "INP001",
-    "T201",
-    "S603",
-    "S607",
-    "PLW1510",
-    "C901",
-    "PLR0911",
-    "FBT001",
-] # hook scripts talk through stdout/stderr and run git/formatters
-".agents/skills/*/*.py" = [
+".claude/skills/*/*.py" = [
     "INP001",
     "T201",
     "S603",

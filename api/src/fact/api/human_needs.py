@@ -6,7 +6,8 @@ Inbox), read from state, never stored on the notification:
 
 - a `gate_waiting`: its gate's `human_need`, from the details its gate step recorded (`fact.sdk.asking`); None for a gate
   that is a choice (onboarding's `review` and `connect`, a project's own), answered with Approve or Decline, or the
-  names its workflow gave them (`approve_label`, `decline_label`); checks out of fixes need a `retry`;
+  names its workflow gave them (`approve_label`, `decline_label`); checks out of fixes need a `retry`. Onboarding's
+  two gates say their own card (`card`, `fact.core.enums.GateCard`) and the project they are about (`subject`);
 - a `task_held`: from what held the task. With no run (a person's task, a hold set by hand, untrusted text, a routing
   failure) a person acts and answers Done; held by a run's end or the failure cap, it needs an instruction to reschedule.
 
@@ -16,8 +17,8 @@ Any other notification type needs neither.
 from collections.abc import Sequence
 from typing import Any, NamedTuple
 
-from fact.core.enums import HumanNeed, NotificationType, StepExecutor
-from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL
+from fact.core.enums import GateCard, HumanNeed, NotificationType, StepExecutor
+from fact.core.gates import APPROVE_LABEL, DECLINE_LABEL, GATE_CARD, GATE_SUBJECT
 from fact.core.models import Notification, Step
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,11 +35,17 @@ def gate_id_of(item: Notification) -> str | None:
 
 
 class ItemNeed(NamedTuple):
-    """What an item needs (None for a gate that is a choice), and the names its workflow gave the choice's buttons."""
+    """
+    What an item needs (None for a gate that is a choice), and the names its workflow gave the choice's buttons.
+
+    `card` and `subject`: an onboarding gate's own card, and the project it is about (`GateCard`).
+    """
 
     human_need: HumanNeed | None = None
     approve_label: str | None = None
     decline_label: str | None = None
+    card: GateCard | None = None
+    subject: str | None = None
 
 
 def _held_need(item: Notification) -> ItemNeed:
@@ -55,9 +62,14 @@ def _gate_need(step: Step) -> tuple[str, ItemNeed] | None:
     details, gate_id = outputs.get("details"), outputs.get("gate_id")
     if not isinstance(gate_id, str) or not isinstance(details, dict):
         return None
-    need = details.get("human_need")
-    human_need = HumanNeed(need) if need in {n.value for n in HumanNeed} else None
-    return gate_id, ItemNeed(human_need, _label(details, APPROVE_LABEL), _label(details, DECLINE_LABEL))
+    need, card = details.get("human_need"), details.get(GATE_CARD)
+    return gate_id, ItemNeed(
+        HumanNeed(need) if need in {n.value for n in HumanNeed} else None,
+        _label(details, APPROVE_LABEL),
+        _label(details, DECLINE_LABEL),
+        GateCard(card) if card in {c.value for c in GateCard} else None,
+        _label(details, GATE_SUBJECT),
+    )
 
 
 async def _gate_needs(session: AsyncSession, gates: Sequence[Notification]) -> dict[tuple[str, str], ItemNeed]:

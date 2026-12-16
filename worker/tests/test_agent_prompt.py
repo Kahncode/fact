@@ -115,6 +115,33 @@ async def test_a_factory_run_s_prompts_come_from_the_factory_with_the_sdk_api(en
     assert inputs["context"]["sdk_api"].startswith("(fact's SDK API snapshot")  # the row keeps a note, not the text
 
 
+async def test_a_shared_text_is_put_whole_in_the_prompt_from_the_home_else_its_base(env: Env, tmp_path: Path) -> None:
+    home = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
+    (home / "implement.md").write_text("$shared_testing\n$shared_docs", encoding="utf-8")
+    (home / "shared").mkdir()
+    (home / "shared" / "testing.md").write_text("The home's $rules.\n", encoding="utf-8")
+    base = tmp_path / "combined" / ".fact" / "prompts" / "shared"
+    base.mkdir(parents=True)
+    (base / "testing.md").write_text("The base's rules.", encoding="utf-8")
+    (base / "docs.md").write_text("The base's docs.", encoding="utf-8")
+    env.base_root = tmp_path / "combined"
+    harness = FakeHarness()
+
+    await env.run(harness)
+
+    assert harness.requests[0].prompt.endswith("---\n\nThe home's $rules.\nThe base's docs.")
+    context = (await env.step())["inputs"]["context"]
+    assert context["shared_docs"].startswith("(.fact/prompts/shared/docs.md")  # the row keeps a note, not the text
+
+
+async def test_a_missing_shared_text_fails_the_step(env: Env) -> None:
+    prompts = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
+    (prompts / "implement.md").write_text("$shared_testing", encoding="utf-8")
+    with pytest.raises(ApplicationError, match=r"shared/testing\.md") as info:
+        await env.run(FakeHarness())
+    assert info.value.non_retryable
+
+
 async def test_resume_sends_the_resume_prompt_and_keeps_the_schema(env: Env) -> None:
     prompts = Path(env.handle.repos[HOME]) / ".fact" / "prompts"
     (prompts / "implement.schema.json").write_text('{"properties": {"title": {"type": "string"}}}', encoding="utf-8")

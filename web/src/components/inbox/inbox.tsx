@@ -117,7 +117,7 @@ export function Inbox({
     setCursor(each.id);
     item.open(each);
   };
-  useInboxKeys({ order, cursor, setCursor, open, decide: item.decide });
+  useInboxKeys({ order, cursor, setCursor, open, press: item.press });
   useOpenFirst(order, list.data !== undefined, selected, item.hidden, onSelect);
   const nameOf = (id: number | null | undefined) =>
     projects.data?.find((known) => known.id === id)?.name;

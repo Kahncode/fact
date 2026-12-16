@@ -34,6 +34,10 @@ SEND_MESSAGE = "send_message"
 # in a gate's `details`: the names its workflow gave its two buttons (`self.gate(..., approve=, decline=)`)
 APPROVE_LABEL = "approve_label"
 DECLINE_LABEL = "decline_label"
+# in a gate's `details`: its card when it is not a plain choice (`fact.core.enums.GateCard`), and the project an
+# onboarding gate is about, whose onboarding view its card links to
+GATE_CARD = "card"
+GATE_SUBJECT = "subject"
 
 NOTE_MAX_CHARS = 4000
 STEER_MAX_CHARS = 8000
